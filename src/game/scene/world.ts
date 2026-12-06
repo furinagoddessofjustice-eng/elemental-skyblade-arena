@@ -57,8 +57,8 @@ const ARENAS: readonly Theme[] = [
   { skyBot: 0xff5a1f, skyMid: 0x8f2214, skyTop: 0x1a0808, cloud: 0x4a1e19, sun: 0xff822e, fog: 0x5c1c12, hemiSky: 0xff8c52, hemiGnd: 0x2e110d, hemiInt: 1.25, dlCol: 0xff9b4a, dlInt: 1.9, floor: 0x332b2d, stone: 0x1f191c, ruin: 0x332528, rune1: 0xff3b0a, rune2: 0xffb833, cry: 0xff6b26, cryEm: 0x9e2508, mote1: 0xff5e1a, mote2: 0xffc84a, fall: 1.3, stars: 0.1, eclipse: 0, voidHole: 0, grass: false },
   // Stage 75: Abyssal Cosmic Void (cincin rune ungu, nebula galaksi, lubang hitam di langit)
   { skyBot: 0x3d1c73, skyMid: 0x170b38, skyTop: 0x04020d, cloud: 0x34195e, sun: 0xc278ff, fog: 0x1b0d38, hemiSky: 0xa96eff, hemiGnd: 0x1a0d30, hemiInt: 1.15, dlCol: 0xc99eff, dlInt: 1.55, floor: 0x4a3b6e, stone: 0x1a132e, ruin: 0x3a2961, rune1: 0xa348ff, rune2: 0xf0d6ff, cry: 0xb86eff, cryEm: 0x571d9e, mote1: 0xb866ff, mote2: 0xf2dbff, fall: 0.2, stars: 1, eclipse: 0, voidHole: 1, grass: false },
-  // Stage 100: Eclipse Realm (reruntuhan kuil terbelah crimson, gerhana cincin darah, petir merah-hitam)
-  { skyBot: 0x8a1826, skyMid: 0x380b15, skyTop: 0x0d0306, cloud: 0x3d121a, sun: 0xff2e3d, fog: 0x3d0d16, hemiSky: 0xff5e66, hemiGnd: 0x1f080d, hemiInt: 1.2, dlCol: 0xff7066, dlInt: 1.75, floor: 0x3b292e, stone: 0x1f1418, ruin: 0x3d2229, rune1: 0xe6192e, rune2: 0xff8070, cry: 0xff3849, cryEm: 0x8c0e1c, mote1: 0xff3344, mote2: 0xffa699, fall: 0.9, stars: 0.45, eclipse: 1, voidHole: 0, grass: false },
+  // Stage 100: Divine Dawn (marmer emas, lautan awan dan berkas cahaya surgawi)
+  { skyBot: 0xffe7ad, skyMid: 0x89c9ef, skyTop: 0x3968b5, cloud: 0xfff7df, sun: 0xfff3b0, fog: 0xc9e2ef, hemiSky: 0xfff2cf, hemiGnd: 0x8294b5, hemiInt: 1.65, dlCol: 0xffe8a3, dlInt: 2.35, floor: 0xfff7e0, stone: 0xc4c2b8, ruin: 0xe5d9b7, rune1: 0xffcf55, rune2: 0xffffff, cry: 0xffe8a3, cryEm: 0x9a7426, mote1: 0xffe599, mote2: 0xffffff, fall: 0.35, stars: 0.08, eclipse: 0, voidHole: 0, grass: false },
 ];
 
 function floorTexture() {
@@ -160,11 +160,16 @@ export function createWorld() {
           col = mix(col, vec3(.02,.0,.01), core * uEclipse);
         }
         if(uVoidHole > .01){
-          float halo = smoothstep(.982,.990,s) * (1. - smoothstep(.990,.994,s));
+          float halo = smoothstep(.978,.987,s) * (1. - smoothstep(.987,.994,s));
           float core = smoothstep(.990,.9925,s);
-          col += vec3(.65,.28,1.) * pow(max(s,0.), 18.) * .7 * uVoidHole;
-          col = mix(col, vec3(.85,.65,1.), halo * uVoidHole);
-          col = mix(col, vec3(.01,.0,.03), core * uVoidHole);
+          float accretion = smoothstep(.972,.978,s) * (1. - smoothstep(.978,.983,s));
+          col += vec3(.65,.28,1.) * pow(max(s,0.), 18.) * .9 * uVoidHole;
+          col = mix(col, vec3(.95,.58,1.), max(halo,accretion*.75) * uVoidHole);
+          col = mix(col, vec3(.005,.0,.015), core * uVoidHole);
+          // A broad, textured Milky Way crosses the sky behind the black hole.
+          float lane = h - .22 - sin(d.x*3.4 + d.z*2.)*.13;
+          float milky = exp(-lane*lane*26.) * (.45 + fbm(d.xz*7. + d.xy*3.));
+          col += mix(vec3(.28,.38,.75),vec3(.82,.48,1.),fbm(d.xz*4.)) * milky * .7 * uVoidHole;
         }
         // Nebula & starfield for Cosmic Void / Aurora / Eclipse
         if(uStars > .01){
@@ -179,11 +184,13 @@ export function createWorld() {
         float c1 = smoothstep(.52,.54,n), c2 = smoothstep(.62,.64,n);
         col = mix(col, mix(uSkyMid, uCloudCol, .65), c1*fade*(1.-uVoidHole*.65));
         col = mix(col, uCloudCol, c2*fade*(1.-uVoidHole*.7));
-        // Crimson lightning flash during Eclipse Realm
-        col += vec3(1.,.24,.28) * uFlash * smoothstep(.0,.5,h);
+        // Broad god rays sweep through the heavenly cloud layer on Stage 100.
         if(uArena > 2.5){
-          float bolt = abs(d.x - .32*sin(h*14.) - .07*sin(h*47.));
-          col += uSunCol * (1.-smoothstep(.003,.015,bolt)) * uFlash * smoothstep(.02,.16,h);
+          float a = atan(d.z,d.x);
+          float rays = pow(.5+.5*sin(a*18. + sin(h*9.) + uTime*.06), 10.);
+          float vertical = smoothstep(-.05,.22,h) * (1.-smoothstep(.72,.98,h));
+          col += uSunCol * rays * vertical * .28;
+          col += uSunCol * pow(max(s,0.), 7.) * .42;
         }
         if(uArena > .5 && uArena < 1.5){
           vec2 ash = vec2(d.x*11.+h*5., h*14.+uTime*.22);
@@ -442,7 +449,7 @@ export function createWorld() {
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0;
-      clouds.visible = arenaIdx < 0;
+      clouds.visible = arenaIdx < 0 || arenaIdx === 3;
       isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0;
       dark.value = dk;
       const th = arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : WEATHERS[weatherIdx] ?? WEATHERS[0]!;

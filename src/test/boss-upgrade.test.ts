@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGame, startWorldBossTest, step, type Input } from "../game/engine";
-import { BOSS_BLESSING, constrainTerrain, WORLD_ATTACKS } from "../game/rules";
+import { BOSS_BLESSING, constrainTerrain, organicArenaRadius, WORLD_ATTACKS, WORLD_NUKES } from "../game/rules";
 import { resolutionRatio } from "../game/performance";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
@@ -32,28 +32,63 @@ describe("boss battle upgrades", () => {
     expect(hero.eCd).toBeCloseTo(9.885);
     expect(g.hp).toBeCloseTo(1000+g.maxHp*.012*.05);
   });
-  it.each([25,50,75,100])("cycles five distinct patterns with visible warnings at stage %i", (stage) => {
+  it.each([25,50,75,100])("cycles seven patterns and a cinematic nuke at stage %i", (stage) => {
     vi.spyOn(Math,"random").mockReturnValue(.1);
     const g=createGame();startWorldBossTest(g,stage);
     const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
     boss.spawnT=0;
     const patterns=[];
-    for(let i=0;i<5;i++) {
-      boss.wind=0;boss.atkCd=0;
+    for(let i=0;i<8;i++) {
+      boss.wind=0;boss.atkCd=0;g.bossNuke=null;
       g.tele=[];g.timed=[];
       step(g,idle(),.02);
       patterns.push(boss.attack);
-      expect(g.tele.length+g.timed.length).toBeGreaterThan(0);
+      expect(g.tele.length+g.timed.length+(g.bossNuke ? 1 : 0)).toBeGreaterThan(0);
     }
-    expect(patterns).toEqual([0,1,2,3,4]);
-    expect(WORLD_ATTACKS[(stage/25)-1]).toHaveLength(5);
+    expect(patterns).toEqual([0,1,2,3,4,5,6,7]);
+    expect(WORLD_ATTACKS[(stage/25)-1]).toHaveLength(8);
   });
-  it("allows square corners, clips basalt banks and confines cosmic bridges to their actual footprints", () => {
-    expect(constrainTerrain(25,20,20)).toEqual({x:20,z:20});
+  it.each([25,50,75,100])("stage %i nuke preserves its safe counterplay and damages an exposed hero", (stage) => {
+    const prepare = () => {
+      const g=createGame();startWorldBossTest(g,stage);
+      const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
+      boss.spawnT=0;boss.attack=6;boss.wind=0;boss.atkCd=0;
+      step(g,idle(),.02);
+      const nuke=g.bossNuke;if(!nuke) throw new Error("Missing nuke");
+      nuke.t=nuke.dur-.02;nuke.tick=99;
+      return {g,nuke};
+    };
+    const safe=prepare();
+    if(safe.nuke.safe[0]) { safe.g.p.x=safe.nuke.safe[0].x;safe.g.p.z=safe.nuke.safe[0].z; }
+    else { safe.g.p.x=19;safe.g.p.z=0; }
+    const safeHp=safe.g.hp;
+    step(safe.g,idle(),.02);
+    expect(safe.nuke.done).toBe(true);
+    expect(safe.g.hp).toBe(safeHp);
+    const exposed=prepare();
+    exposed.g.p.x=0;exposed.g.p.z=0;exposed.g.p.iframe=0;
+    const exposedHp=exposed.g.hp;
+    step(exposed.g,idle(),.02);
+    expect(exposed.g.hp).toBeLessThan(exposedHp);
+    expect(WORLD_NUKES[(stage/25)-1]?.dur).toBeGreaterThanOrEqual(4);
+  });
+  it("ring attacks spare their inner safe zone but hit the marked band", () => {
+    const g=createGame();startWorldBossTest(g,50);
+    const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
+    boss.freezeT=99;boss.spawnT=0;
+    g.p.x=0;g.p.z=0;g.p.iframe=0;
+    g.tele.push({shape:2,x:0,z:0,yaw:0,r:10,ang:.6,t:0,dur:.01,dmg:400});
+    const hp=g.hp;step(g,idle(),.02);expect(g.hp).toBe(hp);
+    g.p.x=8;g.p.z=0;g.p.iframe=0;
+    g.tele.push({shape:2,x:0,z:0,yaw:0,r:10,ang:.6,t:0,dur:.01,dmg:400});
+    step(g,idle(),.02);expect(g.hp).toBeLessThan(hp);
+  });
+  it("matches organic ice/cosmic/celestial floors and clips the basalt banks", () => {
+    expect(constrainTerrain(25,30,0).x).toBeCloseTo(organicArenaRadius(25,0));
     expect(constrainTerrain(50,30,21)).toEqual({x:17.8,z:21});
-    expect(constrainTerrain(75,20,0)).toEqual({x:20,z:0});
-    expect(constrainTerrain(75,20,15)).toEqual({x:12,z:15});
-    expect(constrainTerrain(100,30,30)).toEqual({x:20,z:21});
+    expect(constrainTerrain(75,30,0).x).toBeCloseTo(organicArenaRadius(75,0));
+    expect(constrainTerrain(100,30,0)).toEqual({x:20,z:0});
+    expect(constrainTerrain(100,0,30)).toEqual({x:0,z:22});
     expect(Math.hypot(...Object.values(constrainTerrain(1,20,20)))).toBeCloseTo(20);
   });
 });

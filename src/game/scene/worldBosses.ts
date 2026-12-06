@@ -247,85 +247,101 @@ function voidDragon(): BossRig {
   } };
 }
 
-/** Stage 100: the final dark knight, jagged crimson sword, torn cape and True Form silhouette. */
+/** Stage 100: a gigantic six-winged celestial with an ivory mask, radiant halos and a flowing robe. */
 function archon(): BossRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const ARM = 0x302d35, ARM2 = 0x59434b, RED = 0xe52838, HOT = 0xff7a65, CAPE = 0x7b2532;
+  const IVORY = 0xf2eee2, PEARL = 0xffffff, GOLD = 0xdcbf63, LIGHT = 0xffe9a0, BLUE = 0x91cde8;
   const b = new PB()
-    .add(gem(0.55, 1.45, 0.55), ARM, [0, 1.65, 0])
-    .add(gem(0.32, 0.9, 0.4), RED, [0, 1.7, 0.48], Z, 1, "glow")
-    .add(cyl(0.3, 0.58, 0.85, 8), ARM2, [0, 0.65, 0]);
-  for (const s of [1, -1]) {
-    b.add(gem(0.23, 1.1, 0.45), ARM, [s * 0.3, 0.5, 0])
-      .add(box(.32,.16,.55), ARM2, [s*.3,.05,.14])
-      .add(new THREE.IcosahedronGeometry(0.43, 1), ARM2, [s * 0.67, 2.05, 0])
-      .add(gem(0.24, 0.85, 0.45), ARM, [s * 0.7, 1.25, 0.1]);
-    for (let i = 0; i < 4; i++) b.aim(crystal(0.1, 0.75 + i * 0.12, 5, 0.12), i === 2 ? RED : ARM2, [s * (0.5 + i * 0.13), 2.18, -0.1], [s * (0.5 + i * 0.2), 1, -0.2], 1, i === 2 ? "glow" : "lit");
+    .add(cyl(0.48, 1.05, 2.25, 12), IVORY, [0, 0.85, 0])
+    .add(gem(0.62, 1.45, 0.5), IVORY, [0, 2.05, 0])
+    .add(gem(0.27, 0.95, 0.25), LIGHT, [0, 2.05, 0.48], Z, 1, "glow")
+    .add(tor(0.58, 0.07, TAU, 32), GOLD, [0, 1.35, 0], [PI / 2, 0, 0]);
+  // Layered robe panels and golden seams make a soaring silhouette rather than armoured legs.
+  for (let i = 0; i < 10; i++) {
+    const a = i * TAU / 10;
+    b.aim(crystal(0.24, 1.8 + i % 2 * 0.35, 4, 0.32, 0.2), i % 2 ? IVORY : PEARL, [Math.cos(a) * 0.58, 0.15, Math.sin(a) * 0.58], [Math.cos(a) * 0.18, -1, Math.sin(a) * 0.18]);
+    b.aim(crystal(0.035, 1.5, 4, 0.2), GOLD, [Math.cos(a) * 0.73, 0.1, Math.sin(a) * 0.73], [Math.cos(a) * 0.18, -1, Math.sin(a) * 0.18], 1, "glow");
   }
-  for (let i = 0; i < 7; i++) b.aim(crystal(0.09, 0.5 + (i % 2) * 0.25, 4, 0.15), ARM2, [(i - 3) * 0.14, 1.0, -0.3], [(i - 3) * 0.2, -0.7, -1]);
-  for (let i = 0; i < 4; i++) b.add(gem(.32,.3,.55), ARM2, [0,1.65-i*.22,.4]);
-  for (const side of [-1,1]) {
-    b.aim(cyl(.16,.21,.75,7), ARM2, [side*.64,1.9,.05], [side*.22,-1,.1])
-      .add(gem(.24,.8,1.5), ARM, [side*.8,1.18,.1], [0,0,side*.15])
-      .add(new THREE.IcosahedronGeometry(.2,1), ARM2, [side*.82,.87,.2]);
-    for(let i=0;i<3;i++) b.add(gem(.27,.38,1.8), i%2 ? ARM : ARM2, [side*.26,1.97-i*.23,.37], [0,0,side*.3]);
-    b.add(gem(.22,.65,1.5), ARM2, [side*.3,.3,.16]);
+  for (const side of [-1, 1]) {
+    b.add(new THREE.IcosahedronGeometry(0.38, 1), GOLD, [side * 0.7, 2.25, 0])
+      .aim(cyl(0.16, 0.24, 1.25, 8), IVORY, [side * 0.78, 1.65, 0.05], [side * 0.25, -1, 0.1])
+      .add(sph(0.2, 8, 6), LIGHT, [side * 0.95, 1.02, 0.12], Z, 1, "glow");
+    for (let i = 0; i < 3; i++) b.add(tor(0.26 + i * 0.05, 0.025, TAU, 16), LIGHT, [side * 0.92, 1.08 + i * 0.12, 0.12], [PI / 2, 0, 0], 1, "glow");
   }
   b.build(body);
+
   const head = new THREE.Group();
-  head.position.set(0, 2.65, 0.08);
-  const h = new PB().add(gem(0.32, 0.85, 0.45), ARM, Z).add(box(0.45, 0.09, 0.08), RED, [0, 0.03, 0.35], Z, 1, "glow");
-  for (const s of [1, -1]) {
-    h.add(sph(0.045, 5, 4), HOT, [s * 0.12, 0.02, 0.4], Z, 1, "glow")
-      .aim(crystal(0.09, 0.95, 5, 0.1), ARM2, [s * 0.22, 0.22, -0.05], [s * 0.65, 1, -0.2]);
+  head.position.set(0, 3.05, 0.06);
+  const hp = new PB()
+    .add(sph(0.38, 12, 9), IVORY, Z, Z, [0.82, 1.12, 0.72])
+    .add(gem(0.28, 0.72, 0.22), PEARL, [0, -0.08, 0.28])
+    .add(box(0.42, 0.045, 0.06), LIGHT, [0, 0.05, 0.36], Z, 1, "glow");
+  for (const side of [-1, 1]) {
+    hp.add(sph(0.045, 6, 5), 0xffffff, [side * 0.13, 0.06, 0.39], Z, 1, "glow")
+      .aim(crystal(0.06, 0.7, 5, 0.12), GOLD, [side * 0.24, 0.22, -0.05], [side * 0.4, 1, -0.15]);
   }
-  for (let i = 0; i < 5; i++) h.aim(crystal(0.07, 0.7 + (i === 2 ? 0.4 : 0), 5, 0.12), i === 2 ? RED : ARM2, [(i - 2) * 0.13, 0.26, -0.08], [(i - 2) * 0.35, 1, 0], 1, i === 2 ? "glow" : "lit");
-  h.build(head);
+  hp.aim(crystal(0.09, 0.85, 5, 0.12), LIGHT, [0, 0.32, -0.05], [0, 1, 0], 1, "glow");
+  hp.build(head);
   body.add(head);
-  const sword = new THREE.Group();
-  sword.position.set(-0.82, 1.55, 0.15);
-  const sp = new PB().aim(cyl(0.055, 0.055, 1.1, 6), ARM2, [0, -0.6, 0.2], [0, -0.2, 1])
-    .add(gem(.22,.9,.7), ARM, [0,-.25,0])
-    .add(sph(.17,7,5), ARM2, [0,-.55,.4])
-    .aim(crystal(0.32, 3.5, 5, 0.18, 0.25), ARM, [0, 0, 1.0], [0, 0.15, 1])
-    .aim(crystal(0.11, 3.55, 4, 0.18, 0.2), RED, [0, 0, 1.02], [0, 0.15, 1], 1, "glow")
-    .aim(crystal(0.035, 3.6, 4, 0.18), HOT, [0, 0.02, 1.02], [0, 0.15, 1], 1, "glow");
-  for (let i = 0; i < 6; i++) sp.aim(crystal(0.08, 0.45, 4, 0.12), RED, [0, -0.15, 1.4 + i * 0.45], [i % 2 ? 1 : -1, 0.2, 0.3], 1, "glow");
-  sp.build(sword);
-  body.add(sword);
-  const cape = new THREE.Group();
-  cape.position.set(0, 2.05, -0.3);
-  const cp = new PB();
-  for (let i = 0; i < 7; i++) {
-    const x = (i-3)*.22, h = 1.8 + (i%3)*.22;
-    cp.add(sheet([[x-.13,0,0],[x+.13,0,0],[x+.23,-h*.65,-.6],[x+.16,-h,-.85],[x,-h+.3,-.78],[x-.18,-h-.12,-.8],[x-.23,-h*.65,-.6]]), i%2 ? CAPE : 0x2e0c16);
+
+  const halo = new THREE.Group();
+  halo.position.set(0, 3.08, -0.42);
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(tor(0.72 + i * 0.24, 0.035 - i * 0.006, TAU, 40), new THREE.MeshBasicMaterial({ color: i === 1 ? 0xffffff : 0xffd76a, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    ring.rotation.set(i * 0.3, i * 0.4, 0);
+    halo.add(ring);
   }
-  cp.build(cape);
-  body.add(cape);
+  halo.add(glowSprite(0xffdf78, 3.8, 0.45));
+  body.add(halo);
+
+  // Three articulated pairs of wings: six unmistakable planes of feathered light.
+  const wings: { group: THREE.Group; side: number; tier: number }[] = [];
+  for (const side of [-1, 1]) for (let tier = 0; tier < 3; tier++) {
+    const group = new THREE.Group();
+    group.position.set(side * 0.42, 2.35 - tier * 0.42, -0.34 - tier * 0.08);
+    const feathers = new PB();
+    const count = 7 - tier;
+    for (let i = 0; i < count; i++) {
+      const u = i / Math.max(1, count - 1);
+      const length = (2.4 + tier * 0.35) * (0.72 + Math.sin(u * PI) * 0.38);
+      const dir: V3 = [side * (0.75 + u * 0.35), 0.6 - u * 1.05 - tier * 0.12, -0.2 - u * 0.28];
+      feathers.aim(crystal(0.14, length, 4, 0.24, 0.16), i % 2 ? IVORY : LIGHT, [side * u * 0.25, -u * 0.12, 0], dir, 1, i % 2 ? "lit" : "glow");
+      feathers.aim(crystal(0.035, length * 0.9, 4, 0.18), PEARL, [side * u * 0.25, 0.02 - u * 0.12, 0.02], dir, 1, "glow");
+    }
+    feathers.add(tor(0.28, 0.035, TAU, 18), GOLD, Z, [PI / 2, 0, 0]);
+    feathers.build(group);
+    body.add(group);
+    wings.push({ group, side, tier });
+  }
   const mantle = new THREE.Group();
-  const mb = new PB();
-  for (const side of [-1,1]) for (let i=0;i<4;i++) {
-    mb.add(sheet([[side*.4,2,-.4],[side*(1.7+i*.24),2.6-i*.42,-.85],[side*(1.25+i*.2),1.75-i*.48,-1.15],[side*.45,1.3,-.6]]), i%2 ? CAPE : ARM2);
-    mb.aim(crystal(.04,1.8,4,.12), RED, [side*.5,1.9-i*.25,-.45], [side,.22-i*.2,-.3], 1, "glow");
+  const mp = new PB();
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+    mp.add(sheet([[side * 0.35, 2.25, -0.4], [side * (1.2 + i * 0.24), 2.7 - i * 0.38, -0.85], [side * (1.05 + i * 0.2), 1.5 - i * 0.35, -1.1], [side * 0.4, 1.35, -0.55]]), i % 2 ? IVORY : BLUE);
   }
-  mb.build(mantle); body.add(mantle);
-  body.add(at(glowSprite(0xe52838, 3.8, 0.4), 0, 1.7, 0.5));
+  mp.build(mantle);
+  body.add(mantle);
+  body.add(at(glowSprite(0xffdf78, 4.8, 0.42), 0, 2.05, 0.45));
   outline(root, 900);
   const state = { v: 0 };
-  return { root, scale: 2.85, update(e, t, dt) {
+  return { root, scale: 3.15, update(e, t, dt) {
     const w = wind(e, dt, state);
     mantle.visible = e.phase === 2;
-    mantle.rotation.y = Math.sin(t*1.5)*.08;
-    const target = e.phase === 2 ? 1.12 : 1;
+    mantle.rotation.y = Math.sin(t * 1.5) * 0.08;
+    const target = e.phase === 2 ? 1.13 : 1;
     const scale = body.scale.x + (target - body.scale.x) * (1 - Math.exp(-4 * dt));
     body.scale.setScalar(scale);
-    body.position.y = e.phase === 2 ? 0.25 + Math.sin(t * 2) * 0.12 : 0;
-    head.rotation.set(-w * 0.25, Math.sin(t * 1.2) * 0.12, 0);
-    sword.rotation.set(-w * (e.attack === 4 ? 2.6 : 1.5) + Math.sin(t)*.05, w * Math.sin(t*2)*.3, -.25-w*.5);
-    cape.rotation.x = -0.1 + Math.sin(t * 2.4) * 0.08;
-    cape.rotation.y = Math.sin(t * 1.3) * 0.1;
+    body.position.y = 0.55 + Math.sin(t * 1.7) * 0.16 + w * (e.attack === 7 ? 1.2 : 0.25);
+    head.rotation.set(-w * 0.18, Math.sin(t * 1.2) * 0.1, 0);
+    halo.rotation.z = t * 0.22;
+    halo.rotation.y = Math.sin(t * 0.7) * 0.25;
+    halo.scale.setScalar(1 + Math.sin(t * 3) * 0.04 + w * 0.22 + (e.phase === 2 ? 0.15 : 0));
+    wings.forEach(({ group, side, tier }) => {
+      const flap = Math.sin(t * (e.attack === 7 ? 5 : 2.2) + tier * 0.65);
+      group.rotation.z = side * (0.1 + tier * 0.22 + flap * 0.12 + w * 0.38);
+      group.rotation.y = side * (-0.15 + w * 0.18);
+    });
   } };
 }
 

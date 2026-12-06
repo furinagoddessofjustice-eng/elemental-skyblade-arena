@@ -11,20 +11,40 @@ export const FINAL_STAGE = 100;
 /** Battle-only blessings supplement earned ascension; campaign stats stay unchanged outside boss fights. */
 export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cooldown: 1.3, move: 1.12, dash: 0.75 };
 export const WORLD_ATTACKS = [
-  ["Napas Tiga Kepala", "Hujan Kristal", "Letusan Glasial", "Terjangan Gorgon", "Dinding Es Berantai"],
-  ["Gempa Kaldera", "Hantaman Gada", "Jejak Magma", "Retakan Basalt", "Palu Meteor"],
-  ["Sinar Orbit", "Singularitas", "Hujan Bintang Mati", "Gerbang Void", "Spiral Nebula"],
-  ["Tebasan Cataclysm", "Petir Darah", "Kiamat Gerhana", "Langkah Bayangan", "Salib Penghakiman"],
+  ["Napas Tri-Glasial", "Hujan Icicle", "Letusan Glasial", "Terjangan Gorgon", "Dinding Es Berantai", "Cermin Kristal", "Cincin Nol Mutlak", "NUKE: Badai Nol Absolut"],
+  ["Gempa Kaldera", "Hantaman Gada", "Jejak Magma", "Retakan Basalt", "Palu Meteor", "Sungai Lava", "Rantai Erupsi", "NUKE: Hujan Meteor Kaldera"],
+  ["Sinar Orbit", "Singularitas", "Hujan Bintang Mati", "Gerbang Void", "Spiral Nebula", "Komet Pembelah", "Lensa Gravitasi", "NUKE: Singularity Collapse"],
+  ["Tebasan Fajar", "Pilar Ilahi", "Halo Penghakiman", "Langkah Seraph", "Salib Cakrawala", "Pedang Surga", "Sayap Firmament", "NUKE: Divine Judgment"],
 ] as const;
-/** The terrain and simulation share these footprints, so no invisible circular wall remains. */
+/** Ultimate charge time and counterplay labels shown in the HUD. */
+export const WORLD_NUKES = [
+  { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "Berlindung di dalam lingkaran kristal!" },
+  { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "Keluar dari kawah dan hindari meteor!" },
+  { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "Lawan gravitasi — jauhi lubang hitam!" },
+  { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "Masuk ke sanctuary cahaya!" },
+] as const;
+/** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
+export function organicArenaRadius(stage: number, angle: number) {
+  if (stage === 25) return 18.8 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1;
+  if (stage === 75) return 17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9;
+  if (stage === 100) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return 1 / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
+  }
+  return ARENA_R;
+}
+/** The basalt caldera keeps its hexagonal banks; the other World Boss floors are organic. */
 export function terrainHalfWidth(stage: number, z: number) {
-  if (!isWorldBossWave(stage)) return ARENA_R;
-  if (stage === 25) return 21;
   if (stage === 50) return 22 - Math.abs(z) * 0.2;
-  if (stage === 75) return Math.abs(z) < 7 ? 21 : 12;
-  return 20;
+  return ARENA_R;
 }
 export function constrainTerrain(stage: number, x: number, z: number) {
+  if (stage === 25 || stage === 75 || stage === 100) {
+    const length = Math.hypot(x, z);
+    const limit = organicArenaRadius(stage, Math.atan2(z, x));
+    const scale = length > limit ? limit / length : 1;
+    return { x: x * scale, z: z * scale };
+  }
   if (!isWorldBossWave(stage)) {
     const length = Math.hypot(x, z);
     const scale = length > ARENA_R ? ARENA_R / length : 1;
@@ -116,7 +136,7 @@ export const WORLD_BOSSES = [
   { name: "Gorgon Kristal Purba", title: "Crystalline Chimera", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
   { name: "Colossus Obsidian", title: "Titan of the Dark Frost", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
   { name: "Naga Void Bintang Mati", title: "Abyssal Void Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
-  { name: "Archon of Cataclysm", title: "Raja Terakhir", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
+  { name: "Celestial Sovereign", title: "Penjaga Tahta Fajar", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
 ] as const;
 export function bossDef(boss: number) {
   return boss >= 3 ? WORLD_BOSSES[boss - 3]! : BOSSES[boss]!;
@@ -166,7 +186,7 @@ export function capitanoLifeSteal(chilled: boolean) {
   return chilled ? 0.12 : 0.06;
 }
 
-export const ARENA_NAMES = ["Glacial Frozen Citadel", "Volcanic Caldera", "Abyssal Cosmic Void", "Eclipse Realm"] as const;
+export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan"] as const;
 export const WEATHER_NAMES = ["Siang Salju Cerah", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {

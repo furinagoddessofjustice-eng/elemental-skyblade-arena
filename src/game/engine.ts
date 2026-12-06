@@ -18,6 +18,7 @@ import {
   MOVE_SPEED,
   SWITCH_CD,
   VOID_E,
+  WORLD_NUKES,
   ascension,
   bossDef,
   bossType,
@@ -118,7 +119,7 @@ export interface Proj {
   home: Enemy | null;
 }
 export interface Tele {
-  shape: 0 | 1; // circle, cone
+  shape: 0 | 1 | 2; // circle, cone, ring (ang is the safe inner-radius ratio)
   x: number;
   z: number;
   yaw: number;
@@ -236,6 +237,8 @@ export interface Game {
   orbTick: number;
   vortex: { x: number; z: number; t: number; tick: number } | null;
   domain: { t: number; n: number; next: number } | null;
+  /** One cinematic World Boss ultimate; safe circles or an outer escape zone provide counterplay. */
+  bossNuke: { boss: number; x: number; z: number; t: number; dur: number; radius: number; safe: { x: number; z: number; r: number }[]; tick: number; done: boolean } | null;
   hailT: number;
   /** seconds of 'frozen night' left: purely visual, set by Anastasya's ultimate */
   dark: number;
@@ -277,6 +280,7 @@ export function createGame(): Game {
     orbTick: 0,
     vortex: null,
     domain: null,
+    bossNuke: null,
     hailT: 0,
     dark: 0,
     peg: null,
@@ -389,15 +393,15 @@ function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     e.speed *= 1.15;
     const def = bossDef(e.boss);
     g.banner = { text: `${def.name} — FASE II`, t: 3 };
-    addFx(g, FX.DOME, e.x, 0, e.z, 1, e.r * 3, 0, e.boss === 4 ? 4 : e.boss === 5 ? 3 : e.boss === 6 ? 4 : 0);
-    addFx(g, FX.RING, e.x, 0.1, e.z, 1, e.r * 4, 0, e.boss === 5 ? 3 : e.boss === 4 || e.boss === 6 ? 4 : 0);
-    puff(g, e.boss === 5 ? 3 : e.boss === 4 || e.boss === 6 ? 4 : 0, e.x, e.r, e.z, 70, 12);
+    addFx(g, FX.DOME, e.x, 0, e.z, 1, e.r * 3, 0, e.boss === 4 ? 4 : e.boss === 5 ? 3 : e.boss === 6 ? 1 : 0);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 1, e.r * 4, 0, e.boss === 5 ? 3 : e.boss === 4 ? 4 : e.boss === 6 ? 1 : 0);
+    puff(g, e.boss === 5 ? 3 : e.boss === 4 ? 4 : e.boss === 6 ? 1 : 0, e.x, e.r, e.z, 70, 12);
     g.shake = 1;
     if (e.boss === 6) {
-      e.shieldEl = 2;
+      e.shieldEl = 1;
       e.maxShield = e.maxHp * 0.22;
       e.shield = e.maxShield;
-      g.banner = { text: "ARCHON — TRUE FORM · SHIELD ABSOLUT", t: 3.5 };
+      g.banner = { text: "CELESTIAL — ENAM SAYAP FAJAR · SHIELD SUCI", t: 3.5 };
     }
     sfx(g, "boss");
   }
@@ -410,9 +414,10 @@ function areaDamage(g: Game, x: number, z: number, r: number, base: number, o: H
 }
 function kill(g: Game, e: Enemy) {
   e.dead = true;
+  if (g.bossNuke?.boss === e.boss) g.bossNuke = null;
   g.kills++;
   sfx(g, "kill");
-  puff(g, e.kind === 0 ? 5 : e.boss >= 3 ? [0, 4, 3, 4][e.boss - 3] ?? 4 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
+  puff(g, e.kind === 0 ? 5 : e.boss >= 3 ? [0, 4, 3, 1][e.boss - 3] ?? 1 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
   const drops = e.kind === 2 ? (e.boss >= 3 ? 10 : 6) : rnd() < 0.4 ? 1 : 0;
   for (let i = 0; i < drops; i++) g.pickups.push({ x: e.x + (rnd() - 0.5) * e.r * 2, z: e.z + (rnd() - 0.5) * e.r * 2, t: 0 });
   if (e.kind === 2) {
@@ -818,11 +823,11 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const barrier = shieldElement(g.wave, kind, rnd());
   const elite = kind !== 2 && g.wave >= 30 && rnd() < Math.min(0.12 + (g.wave - 30) * 0.007, 0.55) ? 1 + Math.floor(rnd() * 3) : 0;
   const shield = kind === 2 ? (boss >= 4 ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
-  const shieldEl = kind === 2 && shield > 0 ? (boss - 4) % 3 : barrier;
+  const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 ? 4 : boss === 5 ? 2 : 1) : barrier;
   g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul, r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false });
-  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 3, 4][boss - 3] ?? 4 : 4);
+  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 3, 1][boss - 3] ?? 1 : 4);
   if (kind === 2 && boss >= 3) {
-    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 3, 4][boss - 3] ?? 4);
+    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 3, 1][boss - 3] ?? 1);
     g.shake = 0.7;
   }
 }
@@ -841,9 +846,74 @@ function spawnWave(g: Game) {
   sfx(g, w.boss ? "boss" : "wave");
 }
 
+/** Every World Boss has seven normal patterns plus one charged ultimate with explicit counterplay. */
+function beginWorldNuke(g: Game, e: Enemy) {
+  const index = e.boss - 3;
+  const cfg = WORLD_NUKES[index] ?? WORLD_NUKES[0];
+  const safe = index === 0 || index === 3
+    ? [{ x: -7, z: 5, r: cfg.safeR }, { x: 7, z: 5, r: cfg.safeR }, { x: 0, z: -8, r: cfg.safeR }]
+    : [];
+  g.bossNuke = { boss: e.boss, x: 0, z: 0, t: 0, dur: cfg.dur, radius: cfg.radius, safe, tick: 0.15, done: false };
+  g.banner = { text: `ULTIMATE — ${cfg.hint}`, t: cfg.dur };
+  e.atkCd = cfg.dur + 1.5;
+  sfx(g, index === 0 ? "ice_e" : index === 1 ? "obs_boom" : index === 2 ? "pillar" : "holy_q");
+}
+
+function updateWorldNuke(g: Game, dt: number) {
+  const n = g.bossNuke;
+  if (!n) return;
+  const e = g.enemies.find((enemy) => enemy.id !== 0 && enemy.boss === n.boss && enemy.kind === 2 && !enemy.dead);
+  if (!e) { g.bossNuke = null; return; }
+  n.t += dt;
+  n.tick -= dt;
+  const cfg = WORLD_NUKES[n.boss - 3] ?? WORLD_NUKES[0];
+  const p = g.p;
+  if (!n.done) {
+    if (n.boss === 5) {
+      const dx = n.x - p.x, dz = n.z - p.z, length = Math.hypot(dx, dz);
+      if (length > 1 && length < 20 && n.t < n.dur - 0.45) {
+        const pull = 3.4 * (1 - length / 24);
+        p.x += dx / length * pull * dt;
+        p.z += dz / length * pull * dt;
+      }
+    }
+    if (n.tick <= 0 && n.t < n.dur - 0.7) {
+      n.tick = n.boss === 4 ? 0.48 : 0.78;
+      if (n.boss === 4) {
+        // Lava meteors mark snapshots, leaving time to dash away before each impact.
+        for (let i = 0; i < 2; i++) {
+          const a = rnd() * TAU, r = i * (2 + rnd() * 3);
+          g.tele.push({ shape: 0, x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r, yaw: 0, r: 3.2, ang: 0, t: 0, dur: 0.85, dmg: e.atk * 0.9, c: 4, v: 2, owner: e.id });
+        }
+      } else if (n.boss === 5) {
+        const a = rnd() * TAU, r = 4 + rnd() * 7;
+        g.tele.push({ shape: 0, x: Math.cos(a) * r, z: Math.sin(a) * r, yaw: 0, r: 3.4, ang: 0, t: 0, dur: 0.95, dmg: e.atk, c: 3, v: 6, owner: e.id });
+      } else if (n.boss === 6) {
+        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 3.5, ang: 0, t: 0, dur: 1, dmg: e.atk, c: 1, v: 4, owner: e.id });
+      }
+    }
+    if (n.t >= n.dur) {
+      n.done = true;
+      const distance = Math.hypot(p.x - n.x, p.z - n.z);
+      const sheltered = n.safe.some((zone) => Math.hypot(p.x - zone.x, p.z - zone.z) <= zone.r);
+      const escaped = n.safe.length === 0 && distance > n.radius;
+      if (!sheltered && !escaped) hurt(g, e.atk * cfg.damage, false);
+      const colour = [0, 4, 3, 1][n.boss - 3] ?? 1;
+      addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
+      addFx(g, FX.RING, n.x, 0.1, n.z, 1.2, Math.min(n.radius, 22), 0, colour);
+      puff(g, colour, n.x, 1, n.z, 90, 16);
+      g.shake = 1;
+      g.banner = { text: sheltered || escaped ? "NUKE BERHASIL DIHINDARI" : "NUKE MENGHANTAM", t: 1.5 };
+      sfx(g, n.boss === 3 ? "ice_boom" : n.boss === 6 ? "holy_boom" : "boom");
+    }
+  }
+  if (n.t > n.dur + 1.25) g.bossNuke = null;
+}
+
 /** World Bosses have separate attack families and a faster, more dangerous second phase. */
 function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const p = g.p;
+  if (g.bossNuke?.boss === e.boss) { e.wind = Math.max(e.wind, 0.2); return; }
   if (e.wind > 0) {
     e.wind -= dt * sm;
     return;
@@ -857,22 +927,22 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   }
   e.atkCd -= dt * sm * (e.phase === 2 ? 1.3 : 1);
   if (e.atkCd > 0) return;
-  const pat = e.attack < 0 ? Math.floor(rnd() * 5) : (e.attack + 1) % 5;
+  const pat = e.attack < 0 ? Math.floor(rnd() * 7) : (e.attack + 1) % 8;
   e.attack = pat;
-  const colour = [0, 4, 3, 4][e.boss - 3] ?? 4;
-  const T = (shape: 0 | 1, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) =>
+  const colour = [0, 4, 3, 1][e.boss - 3] ?? 1;
+  if (pat === 7) { beginWorldNuke(g, e); return; }
+  const T = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) =>
     g.tele.push({ shape, x, z, yaw, r, ang, t: 0, dur, dmg: e.atk * mul, c: colour, v, elite: e.elite, owner: e.id });
   const sy = Math.sin(e.yaw), cy = Math.cos(e.yaw);
   let wind = 1.8;
   if (e.boss === 3) {
-    // Gorgon: three-headed frost breath, crystal storm, then a radial glacial eruption.
     if (pat === 0) {
       for (let i = -1; i <= 1; i++) T(1, e.x, e.z, 14, 1.25 + Math.abs(i) * 0.16, 1.15, 0.42, 1, e.yaw + i * 0.48);
       wind = 1.7;
     } else if (pat === 1) {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 12; i++) {
         const a = i * 2.4, r = i === 0 ? 0 : 2.5 + (i % 4) * 2;
-        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.3, 0.9 + i * 0.13, 0.85, 0, 1);
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.1, 0.9 + i * 0.11, 0.85, 0, 1);
       }
       wind = 2.4;
     } else if (pat === 2) {
@@ -881,10 +951,9 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       wind = 2.2;
     }
   } else if (e.boss === 4) {
-    // Colossus: mace sweep, volcanic shockwave and a trail of magma eruptions.
     if (pat === 0) {
       T(0, e.x, e.z, 9, 1.5, 1.5, 0, 2);
-      for (let i = 0; i < 8; i++) T(0, e.x + Math.cos(i * TAU / 8) * 13.5, e.z + Math.sin(i * TAU / 8) * 13.5, 4, 2.1, 1.05, 0, 2);
+      T(2, e.x, e.z, 16, 2, 1.1, 0.72, 2);
       wind = 2.4;
     } else if (pat === 1) {
       T(1, e.x, e.z, 16, 1.25, 1.55, 0.8, 2);
@@ -892,12 +961,11 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       wind = 1.9;
     } else if (pat === 2) {
       for (let i = 0; i < 7; i++) sched(g, i * 0.18, () => {
-        if (!e.dead) T(0, p.x, p.z, 4.2, 0.95, 1, 0, 2);
+        if (!e.dead && g.phase === "playing") T(0, p.x, p.z, 4.2, 0.95, 1, 0, 2);
       });
       wind = 2.5;
     }
   } else if (e.boss === 5) {
-    // Void Dragon: crossing orbital beams, a pulling singularity and cosmic meteor rain.
     if (pat === 0) {
       for (let i = 0; i < 4; i++) T(1, e.x, e.z, 20, 1.2 + i * 0.14, 1.05, 0.17, 5, e.yaw + i * Math.PI / 4);
       wind = 2.1;
@@ -914,12 +982,11 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     } else if (pat === 2) {
       for (let i = 0; i < 12; i++) {
         const a = i * 2.4, r = Math.sqrt(i / 12) * 10;
-        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.6, 0.8 + i * 0.12, 0.9, 0, 2);
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.6, 0.8 + i * 0.12, 0.9, 0, 6);
       }
       wind = 2.6;
     }
   } else {
-    // Archon: crimson greatsword, sequential lightning and an apocalyptic final-phase storm.
     if (pat === 0) {
       T(1, e.x, e.z, 17, 1.05, 1.55, 0.62, 4);
       for (let i = 1; i <= 4; i++) T(0, e.x + sy * i * 3.6, e.z + cy * i * 3.6, 2.7, 1.1 + i * 0.12, 0.8, 0, 4);
@@ -931,24 +998,23 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       }
       wind = 2.4;
     } else if (pat === 2) {
-      T(0, e.x, e.z, e.phase === 2 ? 11 : 8, 1.4, 1.6, 0, 4);
-      const n = e.phase === 2 ? 16 : 10;
-      for (let i = 0; i < n; i++) T(0, e.x + Math.cos(i * TAU / n) * 15, e.z + Math.sin(i * TAU / n) * 15, 4, 1.55 + (i % 4) * 0.18, 1, 0, 4);
+      T(2, e.x, e.z, e.phase === 2 ? 15 : 12, 1.6, 1.6, 0.58, 4);
+      const n = e.phase === 2 ? 12 : 8;
+      for (let i = 0; i < n; i++) T(0, e.x + Math.cos(i * TAU / n) * 17, e.z + Math.sin(i * TAU / n) * 17, 3.5, 1.55 + (i % 4) * 0.18, 1, 0, 4);
       wind = 2.7;
     }
   }
   if (pat === 3) {
-    // A marked lunge/teleport followed by a delayed strike; the destination is visible first.
     const dest = constrainTerrain(g.wave, p.x - sy * 3, p.z - cy * 3);
     const ox = e.x, oz = e.z;
     if (e.boss === 4) {
-      // Basalt fault advances along two diverging fissures instead of a teleport.
       for (let i = 1; i <= 6; i++) for (const side of [-1, 1]) {
         T(0, ox + sy * i * 3 + cy * side * i, oz + cy * i * 3 - sy * side * i, 2.5, 0.8 + i * 0.22, 0.9, 0, 2);
       }
     } else {
-      for (let i = 1; i <= 5; i++) T(0, ox + (dest.x - ox) * i / 5, oz + (dest.z - oz) * i / 5, 2.4, 0.9 + i * 0.08, 0.8, 0, e.boss === 3 ? 1 : e.boss === 5 ? 3 : 4);
-      T(0, dest.x, dest.z, 5, 1.7, 1.3, 0, e.boss === 3 ? 1 : e.boss === 5 ? 3 : 4);
+      const family = e.boss === 3 ? 1 : e.boss === 5 ? 3 : 4;
+      for (let i = 1; i <= 5; i++) T(0, ox + (dest.x - ox) * i / 5, oz + (dest.z - oz) * i / 5, 2.4, 0.9 + i * 0.08, 0.8, 0, family);
+      T(0, dest.x, dest.z, 5, 1.7, 1.3, 0, family);
       sched(g, 1.25, () => {
         if (e.dead || g.phase !== "playing") return;
         e.x = dest.x; e.z = dest.z;
@@ -958,24 +1024,56 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     wind = 2.4;
   } else if (pat === 4) {
     if (e.boss === 3) {
-      // Two sweeping ice walls with gaps to dash through.
       for (let row = 0; row < 2; row++) for (let i = -3; i <= 3; i++) {
         if (i === (row === 0 ? -1 : 1)) continue;
         T(0, i * 5.2, p.z - 5 + row * 9, 2.3, 1.1 + row * 0.75 + Math.abs(i) * 0.08, 1, 0, 1);
       }
     } else if (e.boss === 4) {
-      // Three hammer impacts track snapshots of the player, not unavoidable homing hits.
       for (let i = 0; i < 3; i++) sched(g, i * 0.7, () => {
         if (!e.dead && g.phase === "playing") T(0, p.x, p.z, 4.5, 1.1, 1.2, 0, 2);
       });
     } else if (e.boss === 5) {
-      // Opposing rotating beam pairs leave generous safe sectors.
       for (let i = 0; i < 4; i++) for (const side of [0, Math.PI]) T(1, e.x, e.z, 25, 1.1 + i * 0.5, 0.85, 0.16, 5, e.yaw + side + i * 0.5);
     } else {
       for (let axis = 0; axis < 4; axis++) T(1, e.x, e.z, 26, 1.6 + (axis % 2) * 0.65, 1.2, 0.19, 4, e.yaw + axis * Math.PI / 2);
       T(0, e.x, e.z, 4, 2.6, 1.5, 0, 4);
     }
     wind = 3;
+  } else if (pat === 5) {
+    if (e.boss === 3) {
+      for (let i = 0; i < 6; i++) T(1, p.x, p.z, 11, 1.25 + i * 0.08, 0.95, 0.22, 1, i * TAU / 6);
+    } else if (e.boss === 4) {
+      for (const side of [-1, 1]) T(1, e.x + cy * side * 4, e.z - sy * side * 4, 20, 1.5, 1.2, 0.32, 2, e.yaw);
+      T(2, e.x, e.z, 14, 2.1, 1.1, 0.7, 2);
+    } else if (e.boss === 5) {
+      for (let i = -3; i <= 3; i++) {
+        T(0, p.x + i * 3.1, p.z + i * 1.4, 2.8, 0.9 + (i + 3) * 0.14, 0.95, 0, 6);
+        T(0, p.x - i * 1.4, p.z + i * 3.1, 2.8, 1.35 + (i + 3) * 0.14, 0.95, 0, 6);
+      }
+    } else {
+      for (let i = 0; i < 7; i++) T(0, p.x + Math.cos(i * TAU / 7) * 7, p.z + Math.sin(i * TAU / 7) * 7, 3.1, 1 + i * 0.16, 1.15, 0, 4);
+      T(0, p.x, p.z, 4.2, 2.25, 1.4, 0, 4);
+    }
+    wind = 2.8;
+  } else if (pat === 6) {
+    if (e.boss === 3) {
+      T(2, e.x, e.z, 10, 1.4, 1.15, 0.64, 1);
+      T(2, e.x, e.z, 18, 2.15, 1.25, 0.78, 1);
+      for (let i = 0; i < 6; i++) T(0, Math.cos(i * TAU / 6) * 12, Math.sin(i * TAU / 6) * 12, 2.8, 1.7 + i * 0.1, 0.9, 0, 1);
+    } else if (e.boss === 4) {
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.72, r = 2 + i * 1.05;
+        T(0, Math.cos(a) * r, Math.sin(a) * r, 3.2, 0.85 + i * 0.12, 0.95, 0, 2);
+      }
+      T(2, 0, 0, 18, 2.8, 1.3, 0.82, 2);
+    } else if (e.boss === 5) {
+      for (let i = 0; i < 3; i++) T(2, 0, 0, 7 + i * 5, 1.3 + i * 0.55, 1.1, 0.68, 6);
+      T(0, 0, 0, 4.5, 2.9, 1.4, 0, 3);
+    } else {
+      for (let i = 0; i < 6; i++) T(1, e.x, e.z, 24, 1.4 + i * 0.18, 1.1, 0.2, 4, e.yaw + i * TAU / 6);
+      T(2, e.x, e.z, 18, 2.8, 1.35, 0.76, 4);
+    }
+    wind = 3.2;
   }
   e.wind = wind;
   e.atkCd = (e.phase === 2 ? 0.85 : 1.35) + rnd() * 1.1;
@@ -1500,12 +1598,14 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   }
   if (es.some((e) => e.dead)) g.enemies = es.filter((e) => !e.dead);
 
+  updateWorldNuke(g, dt);
+
   // boss telegraphs
   for (const t of g.tele) {
     t.t += dt;
     if (t.t < t.dur) continue;
     const d = Math.sqrt(d2(t.x, t.z, p.x, p.z));
-    const inside = d <= t.r && (t.shape === 0 || d < 1 || Math.abs(angDiff(Math.atan2(p.x - t.x, p.z - t.z), t.yaw)) <= t.ang);
+    const inside = d <= t.r && (t.shape !== 2 || d >= t.r * t.ang) && (t.shape !== 1 || d < 1 || Math.abs(angDiff(Math.atan2(p.x - t.x, p.z - t.z), t.yaw)) <= t.ang);
     if (inside) {
       const before = g.hp;
       hurt(g, t.dmg, false);
@@ -1520,14 +1620,19 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       addFx(g, FX.SPIKES, t.x, 0, t.z, 1.2, Math.max(0.8, t.r * 0.45), t.yaw, 0);
       addFx(g, FX.DOME, t.x, 0, t.z, 0.55, t.r, 0, 0);
     } else if (t.v === 2) {
-      addFx(g, FX.STRIKE, t.x, 0, t.z, 0.45, 1.2, 0, colour);
-      addFx(g, FX.ERUPTION, t.x, 0, t.z, 0.7, t.r, 0, colour);
+      // Pure magma: a molten eruption and basalt fragments, never a lightning strike.
+      addFx(g, FX.ERUPTION, t.x, 0, t.z, 0.8, t.r, 0, 4);
+      addFx(g, FX.DOME, t.x, 0, t.z, 0.65, t.r, 0, 4);
     } else if (t.v === 3) {
       addFx(g, FX.VORTEX, t.x, 1.4, t.z, 1.4, t.r / 5.6, 0, 3);
       addFx(g, FX.DOME, t.x, 0, t.z, 0.8, t.r, 0, 3);
     } else if (t.v === 4) {
-      addFx(g, FX.STRIKE, t.x, 0, t.z, 0.5, 1.4, 0, 4);
-      addFx(g, FX.SLASH, t.x, 1, t.z, 0.5, t.r, t.yaw, 4, 3);
+      // Holy impacts are columns of dawn and feathered light, not blood lightning.
+      addFx(g, FX.BEAM, t.x, 0, t.z, 0.65, Math.max(0.8, t.r * 0.22), t.yaw, 1);
+      addFx(g, FX.FEATHERS, t.x, 0.8, t.z, 0.6, Math.min(t.r, 7), t.yaw, 1);
+    } else if (t.v === 6) {
+      addFx(g, FX.DOME, t.x, 0, t.z, 0.75, t.r, 0, 3);
+      addFx(g, FX.ERUPTION, t.x, 0, t.z, 0.75, t.r, 0, 3);
     } else if (t.v === 5) {
       addFx(g, FX.BEAM, t.x, 0, t.z, 0.65, Math.max(0.7, t.r * 0.25), t.yaw, 3);
       addFx(g, FX.SLASH, t.x, 0.8, t.z, 0.5, t.r, t.yaw, 3, 0);

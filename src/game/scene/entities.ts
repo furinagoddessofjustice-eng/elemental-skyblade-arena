@@ -6,6 +6,7 @@ import { CAP_Q, PEGASUS } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, mats, outline, shard, sph, tor, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { batGeo, bruteGeo, buildBosses, shamanGeo, type BossRig } from "./bosses";
+import { createUltimates } from "./ultimates";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -385,6 +386,8 @@ export function createEntities() {
   const m = mats();
   const parts = createParticles(1600);
   root.add(parts.points);
+  const ultimates = createUltimates();
+  root.add(ultimates.root);
   const emit = parts.emit;
   const o = new THREE.Object3D();
   o.rotation.order = "YXZ";
@@ -951,19 +954,21 @@ export function createEntities() {
   const WARNING_SLOTS = 96;
   const warningAngle = new THREE.InstancedBufferAttribute(new Float32Array(WARNING_SLOTS), 1);
   const warningProgress = new THREE.InstancedBufferAttribute(new Float32Array(WARNING_SLOTS), 1);
+  const warningInner = new THREE.InstancedBufferAttribute(new Float32Array(WARNING_SLOTS), 1);
   const warningGeo = new THREE.CircleGeometry(1, 48);
   warningGeo.rotateX(-PI / 2);
   warningGeo.setAttribute("aAngle", warningAngle);
   warningGeo.setAttribute("aProgress", warningProgress);
+  warningGeo.setAttribute("aInner", warningInner);
   const warnings = inst(warningGeo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `attribute float aAngle; attribute float aProgress;
-      varying vec2 vP; varying vec3 vC; varying float vA; varying float vT;
-      void main(){vP=position.xz;vC=instanceColor;vA=aAngle;vT=aProgress;
+      vertexShader: `attribute float aAngle; attribute float aProgress; attribute float aInner;
+      varying vec2 vP; varying vec3 vC; varying float vA; varying float vT; varying float vI;
+      void main(){vP=position.xz;vC=instanceColor;vA=aAngle;vT=aProgress;vI=aInner;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 vP;varying vec3 vC;varying float vA;varying float vT;
+    fragmentShader: `varying vec2 vP;varying vec3 vC;varying float vA;varying float vT;varying float vI;
       void main(){float r=length(vP);float a=abs(atan(vP.x,vP.y));
-        if(a>vA)discard;
+        if(a>vA || r<vI)discard;
         float edge=smoothstep(.94,.975,r);
         float sides=vA<3.14 ? 1.-smoothstep(.0,.025,vA-a) : 0.;
         float fill=1.-smoothstep(vT-.02,vT+.02,r);
@@ -1235,14 +1240,16 @@ export function createEntities() {
       o.updateMatrix();
       warnings.setMatrixAt(warningCount, o.matrix);
       warnings.setColorAt(warningCount, tint.set(TINT[tl.c ?? 4] ?? 0xffffff));
-      warningAngle.setX(warningCount, tl.shape === 0 ? PI : tl.ang);
+      warningAngle.setX(warningCount, tl.shape === 1 ? tl.ang : PI);
+      warningInner.setX(warningCount, tl.shape === 2 ? tl.ang : 0);
       warningProgress.setX(warningCount, Math.min(tl.t / tl.dur, 1));
       warningCount++;
     }
     warnings.count = warningCount;
-    warnings.instanceMatrix.needsUpdate = warningAngle.needsUpdate = warningProgress.needsUpdate = true;
+    warnings.instanceMatrix.needsUpdate = warningAngle.needsUpdate = warningProgress.needsUpdate = warningInner.needsUpdate = true;
     if (warnings.instanceColor) warnings.instanceColor.needsUpdate = true;
 
+    ultimates.update(g, t);
     parts.update(dt);
   }
   return { root, update };

@@ -18,3 +18,7 @@
 - [x] Pertahankan revisi Rinnedottir, Anastasya, critical hit, dan boss solid yang sudah dibuat.
 - [x] Jalankan tes aturan & verifikasi visual di browser.
 - [x] Verifikasi alur utama di desktop, lalu simpan perubahan.
+- [ ] Perbanyak moveset keempat World Boss dan tambahkan nuke elemen dengan pola bertahan yang adil.
+- [ ] Ganti arena bertema: pegunungan es organik, kawah lava aktif, pecahan kosmik, dan tahta celestial di atas awan.
+- [ ] Ubah Archon menjadi makhluk celestial raksasa bersayap enam dengan cahaya ilahi.
+- [ ] Uji aturan jurus, cek visual empat arena di desktop/mobile, dan simpan perubahan.

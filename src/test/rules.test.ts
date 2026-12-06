@@ -148,7 +148,7 @@ describe("game rules", () => {
       "Gorgon Kristal Purba",
       "Colossus Obsidian",
       "Naga Void Bintang Mati",
-      "Archon of Cataclysm",
+      "Celestial Sovereign",
     ]);
     expect([0, 1, 2, 3, 4, 9].map(weatherIndex)).toEqual([0, 1, 2, 3, 4, 4]);
   });
