@@ -898,7 +898,7 @@ function updateWorldNuke(g: Game, dt: number) {
       const sheltered = n.safe.some((zone) => Math.hypot(p.x - zone.x, p.z - zone.z) <= zone.r);
       const escaped = n.safe.length === 0 && distance > n.radius;
       if (!sheltered && !escaped) hurt(g, e.atk * cfg.damage, false);
-      const colour = [0, 4, 3, 1][n.boss - 3] ?? 1;
+      const colour = [0, 4, 3, 1][e.boss - 3] ?? 1;
       addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
       addFx(g, FX.RING, n.x, 0.1, n.z, 1.2, Math.min(n.radius, 22), 0, colour);
       puff(g, colour, n.x, 1, n.z, 90, 16);
