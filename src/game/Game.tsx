@@ -32,9 +32,14 @@ const NUM_RISE = 1.5;
 const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)"];
 const _proj = new THREE.Vector3();
 
-export function begin() {
+import { saveProgress } from "./auth-save";
+
+export function begin(targetWave = 1) {
   initAudio();
   startGame(game);
+  if (targetWave > 1) {
+    game.wave = targetWave;
+  }
   cam.yaw = 0;
   cam.pitch = 0.38;
   cam.zoom = 1;
