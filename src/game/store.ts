@@ -1,0 +1,47 @@
+import { create } from "zustand";
+import { BASE_HP } from "./rules";
+
+export interface Hud {
+  phase: "menu" | "playing" | "dead" | "victory";
+  hp: number;
+  maxHp: number;
+  wave: number;
+  left: number;
+  kills: number;
+  active: number;
+  heroes: { eCd: number; qCd: number; eT: number; qT: number }[];
+  switchCd: number;
+  dashCd: number;
+  boss: { hp: number; max: number; name: string } | null;
+  stacks: number;
+  banner: string;
+  covenant: number;
+  pegasus: number;
+  plunge: boolean;
+  envLabel: string;
+  bossTest: boolean;
+  blessing: boolean;
+  bossAttack: string;
+}
+export const useHud = create<Hud>(() => ({
+  phase: "menu",
+  hp: BASE_HP,
+  maxHp: BASE_HP,
+  wave: 1,
+  left: 0,
+  kills: 0,
+  active: 0,
+  heroes: [0, 1, 2, 3].map(() => ({ eCd: 0, qCd: 0, eT: 0, qT: 0 })),
+  switchCd: 0,
+  dashCd: 0,
+  boss: null,
+  stacks: 0,
+  banner: "",
+  covenant: 0,
+  pegasus: 0,
+  plunge: false,
+  envLabel: "",
+  bossTest: false,
+  blessing: false,
+  bossAttack: "",
+}));

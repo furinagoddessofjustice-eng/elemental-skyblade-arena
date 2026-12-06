@@ -1,0 +1,1249 @@
+// Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FX, type Fx, type Game } from "../engine";
+import { CAP_Q, PEGASUS } from "../rules";
+import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, mats, outline, shard, sph, tor, type V3 } from "./builders";
+import { addLance, buildHeroes, type Anim } from "./heroes";
+import { batGeo, bruteGeo, buildBosses, shamanGeo, type BossRig } from "./bosses";
+
+const PI = Math.PI;
+/** Soft light blooms available per frame (one draw call each). */
+const HALOS = 32;
+const TAU = PI * 2;
+const Z: V3 = [0, 0, 0];
+const ease = (k: number) => 1 - (1 - k) * (1 - k);
+const fxMat = (color: number, opacity = 1, add = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+
+// ---------------------------------------------------------------- particles (1 draw call)
+function createParticles(N: number) {
+  let colorDirty = false;
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N);
+  const vel = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N), grav = new Float32Array(N), base = new Float32Array(N);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uScale: { value: 600 } },
+    vertexShader: `attribute vec3 aColor; attribute float aSize; uniform float uScale; varying vec3 vC;
+    void main(){ vC = aColor; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vC; void main(){ vec2 c = abs(gl_PointCoord - .5); float d = length(c);
+    float core = smoothstep(.2, .02, d); float halo = smoothstep(.5, .1, d) * .35;
+    float star = max(0., 1. - c.x * c.y * 160.) * smoothstep(.5, .08, max(c.x, c.y));
+    float a = max(core, max(star * .9, halo)); if (a < .03) discard;
+    gl_FragColor = vec4(mix(vC, vec3(1.), core * .85), a); }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.renderOrder = 5;
+  const c = new THREE.Color();
+  let cur = 0;
+  return {
+    points,
+    mat,
+    emit(ci: number, x: number, y: number, z: number, n: number, sp: number, g = -9, lf = 0.6, sz = 0.3) {
+      colorDirty = true;
+      c.set(PALETTE[ci] ?? 0xffffff);
+      for (let i = 0; i < n; i++) {
+        const k = cur;
+        cur = (cur + 1) % N;
+        const a = Math.random() * TAU, u = Math.random() * 2 - 1, s = Math.sqrt(1 - u * u), v = sp * (0.3 + Math.random() * 0.7);
+        pos[k * 3] = x;
+        pos[k * 3 + 1] = y;
+        pos[k * 3 + 2] = z;
+        vel[k * 3] = Math.cos(a) * s * v;
+        vel[k * 3 + 1] = u * v + (g < 0 ? sp * 0.35 : 0);
+        vel[k * 3 + 2] = Math.sin(a) * s * v;
+        const f = 0.75 + Math.random() * 0.5;
+        col[k * 3] = Math.min(c.r * f, 1);
+        col[k * 3 + 1] = Math.min(c.g * f, 1);
+        col[k * 3 + 2] = Math.min(c.b * f, 1);
+        life[k] = max[k] = lf * (0.6 + Math.random() * 0.8);
+        grav[k] = g;
+        base[k] = sz * (0.6 + Math.random() * 0.8);
+      }
+    },
+    update(dt: number) {
+      for (let k = 0; k < N; k++) {
+        const l = life[k]!;
+        if (l <= 0) continue;
+        const nl = l - dt;
+        life[k] = nl;
+        if (nl <= 0) {
+          size[k] = 0;
+          continue;
+        }
+        vel[k * 3 + 1] = vel[k * 3 + 1]! + grav[k]! * dt;
+        const dr = Math.exp(-2.5 * dt);
+        vel[k * 3] = vel[k * 3]! * dr;
+        vel[k * 3 + 2] = vel[k * 3 + 2]! * dr;
+        pos[k * 3] = pos[k * 3]! + vel[k * 3]! * dt;
+        pos[k * 3 + 1] = Math.max(pos[k * 3 + 1]! + vel[k * 3 + 1]! * dt, 0.03);
+        pos[k * 3 + 2] = pos[k * 3 + 2]! + vel[k * 3 + 2]! * dt;
+        size[k] = base[k]! * Math.min(1, (nl / max[k]!) * 2);
+      }
+      geo.attributes["position"]!.needsUpdate = true;
+      const colors = geo.getAttribute("aColor");
+      if (colorDirty) { colors.needsUpdate = true; colorDirty = false; }
+      geo.attributes["aSize"]!.needsUpdate = true;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- lightning ribbon
+function createBolt(color: number, width: number, add = false) {
+  const SEG = 9;
+  const pos = new Float32Array((SEG + 1) * 4 * 3);
+  const idx: number[] = [];
+  for (let i = 0; i < SEG; i++) {
+    const a = i * 4, b = a + 4;
+    idx.push(a, a + 1, b, a + 1, b + 1, b, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, fxMat(color, 1, add));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return {
+    mesh,
+    set(x: number, y: number, z: number, x2: number, y2: number, z2: number, jit: number, w = width) {
+      const len = Math.hypot(x2 - x, y2 - y, z2 - z) || 1;
+      // side vector perpendicular to the bolt
+      let sx = -(z2 - z) / len, sz = (x2 - x) / len;
+      if (Math.abs(sx) + Math.abs(sz) < 0.01) {
+        sx = 1;
+        sz = 0;
+      }
+      for (let i = 0; i <= SEG; i++) {
+        const k = i / SEG;
+        const j = i === 0 || i === SEG ? 0 : jit;
+        const px = x + (x2 - x) * k + (Math.random() - 0.5) * j;
+        const py = y + (y2 - y) * k + (Math.random() - 0.5) * j;
+        const pz = z + (z2 - z) * k + (Math.random() - 0.5) * j;
+        const o = i * 12;
+        pos[o] = px - sx * w;
+        pos[o + 1] = py;
+        pos[o + 2] = pz - sz * w;
+        pos[o + 3] = px + sx * w;
+        pos[o + 4] = py;
+        pos[o + 5] = pz + sz * w;
+        pos[o + 6] = px;
+        pos[o + 7] = py - w;
+        pos[o + 8] = pz;
+        pos[o + 9] = px;
+        pos[o + 10] = py + w;
+        pos[o + 11] = pz;
+      }
+      geo.attributes["position"]!.needsUpdate = true;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- static models
+function slimeGeo() {
+  return new PB()
+    .add(sph(0.72, 12, 9), 0xffffff, [0, 0.52, 0], Z, [1, 0.78, 1])
+    .add(sph(0.1, 6, 5), 0x16202c, [0.24, 0.62, 0.6])
+    .add(sph(0.1, 6, 5), 0x16202c, [-0.24, 0.62, 0.6])
+    .add(sph(0.16, 6, 5), 0xffffff, [0.2, 0.92, 0.2], Z, [1, 0.5, 1])
+    .geometry("lit")!;
+}
+function goblinGeo() {
+  const SK = 0x7fb05c, TU = 0x6d4a35, WD = 0x4c3626;
+  return new PB()
+    .add(box(0.5, 0.55, 0.34), TU, [0, 0.72, 0])
+    .add(sph(0.3, 8, 7), SK, [0, 1.22, 0.03])
+    .aim(cone(0.08, 0.34, 4), SK, [0.26, 1.24, 0], [1, 0.3, -0.2])
+    .aim(cone(0.08, 0.34, 4), SK, [-0.26, 1.24, 0], [-1, 0.3, -0.2])
+    .add(box(0.08, 0.05, 0.02), 0xffd23a, [0.11, 1.26, 0.3])
+    .add(box(0.08, 0.05, 0.02), 0xffd23a, [-0.11, 1.26, 0.3])
+    .add(cone(0.2, 0.3, 5), 0x8a2f2f, [0, 1.58, 0])
+    .add(cyl(0.08, 0.07, 0.46, 5), SK, [0.14, 0.23, 0])
+    .add(cyl(0.08, 0.07, 0.46, 5), SK, [-0.14, 0.23, 0])
+    .add(cyl(0.07, 0.06, 0.5, 5), SK, [0.32, 0.72, 0.08], [-0.5, 0, 0.2])
+    .add(cyl(0.07, 0.06, 0.5, 5), SK, [-0.32, 0.85, 0.2], [-1.3, 0, -0.2])
+    .add(cyl(0.11, 0.05, 0.9, 6), WD, [-0.36, 1.25, 0.48], [0.5, 0, 0])
+    .aim(cone(0.04, 0.14, 4), 0xd8d8d8, [-0.36, 1.5, 0.62], [0, 0.3, 1])
+    .geometry("lit")!;
+}
+function buildPegasus() {
+  const root = new THREE.Group();
+  const G = 0xf2c248, G2 = 0xc8922e, W = 0xf6f1e6, W2 = 0xd9d6e6, GL = 0xffe98a, VI = 0x5a62d8;
+  const g = new THREE.Group();
+  g.scale.setScalar(2.1);
+  root.add(g);
+  // white body under layered gold barding
+  const b = new PB()
+    .add(sph(0.5, 12, 9), W, Z, Z, [0.66, 0.74, 1.45])
+    .add(sph(0.36, 10, 8), W, [0, 0.08, 0.5], Z, [0.9, 1.05, 0.9])
+    .add(sph(0.36, 10, 8), W2, [0, 0.04, -0.52], Z, [0.92, 1, 0.95])
+    // chest plate, saddle plate, croup plate
+    .add(gem(0.3, 0.62, 0.5), G, [0, 0.0, 0.8], [0.25, 0, 0])
+    .add(gem(0.1, 0.26, 0.5), 0xffffff, [0, 0.02, 0.9], [0.25, 0, 0], 1, "glow")
+    .add(box(0.5, 0.1, 0.62), G, [0, 0.36, -0.02])
+    .add(box(0.3, 0.06, 0.5), VI, [0, 0.42, -0.02])
+    .add(gem(0.3, 0.7, 0.3), G2, [0, 0.3, -0.62], [1.2, 0, 0])
+    ;
+  const neck = new THREE.Group();
+  neck.position.set(0, 0.3, 0.66);
+  g.add(neck);
+  const headPB = new PB()
+    // articulated neck, skull and horn
+    .aim(cyl(0.15, 0.25, 0.9, 8), W, [0, 0.55, 0.8], [0, 1, 0.5])
+    .aim(cyl(0.16, 0.22, 0.34, 8), G, [0, 0.3, 0.66], [0, 1, 0.5])
+    // skull, muzzle and the gold chanfron
+    .add(sph(0.19, 9, 7), W, [0, 1.02, 1.08], [0.55, 0, 0], [0.8, 0.9, 1.25])
+    .aim(cyl(0.075, 0.125, 0.36, 7), W, [0, 0.9, 1.32], [0, -0.5, 1])
+    .add(gem(0.12, 0.52, 0.3), G, [0, 1.04, 1.24], [1.05, 0, 0])
+    .add(gem(0.035, 0.18, 0.5), 0x8fb4ff, [0, 1.1, 1.22], [1.05, 0, 0], 1, "glow")
+    .aim(crystal(0.045, 0.75, 5, 0.15), GL, [0, 1.14, 1.18], [0, 1, 0.7], 1, "glow")
+    .aim(crystal(0.07, 0.5, 5, 0.2), G, [0, 1.12, 1.16], [0, 1, 0.7])
+    .add(sph(0.032, 5, 4), 0x6f9cff, [0.125, 1.02, 1.17], Z, 1, "glow")
+    .add(sph(0.032, 5, 4), 0x6f9cff, [-0.125, 1.02, 1.17], Z, 1, "glow");
+  for (const s of [1, -1]) {
+    // crescent horns sweeping forward, ear blades, cheek guards, flank blades
+    headPB.add(tor(0.26, 0.035, 2.3, 12), G, [s * 0.17, 1.22, 0.92], [0.3, s * 1.25, 0.5])
+      .aim(crystal(0.04, 0.34, 4, 0.2), G, [s * 0.12, 1.14, 0.98], [s * 0.5, 1, -0.5])
+      .aim(crystal(0.05, 0.3, 4, 0.3, 0.4), G2, [s * 0.15, 0.95, 1.12], [s * 0.4, -0.6, -1])
+      ;
+    b.aim(crystal(0.1, 0.6, 4, 0.3, 0.3), G, [s * 0.3, 0.2, 0.25], [s * 0.5, -0.5, -1])
+      .aim(crystal(0.1, 0.7, 4, 0.3, 0.3), G, [s * 0.3, 0.15, -0.45], [s * 0.6, -0.3, -1])
+      .aim(crystal(0.05, 0.5, 4, 0.3, 0.3), VI, [s * 0.32, 0.12, -0.1], [s * 0.3, -0.2, -1]);
+  }
+  for (let i = 0; i < 7; i++) headPB.aim(crystal(0.07, 0.4 + (i % 2) * 0.12, 4, 0.25, 0.35), i % 2 ? GL : G, [0, 1.0 - i * 0.11, 0.96 - i * 0.085], [0, 0.7, -1], 1, i % 2 ? "glow" : "lit");
+  const neckMesh = headPB.build(neck);
+  neckMesh.position.set(0, -0.3, -0.66);
+  // tail: a fan of long gold blades
+  for (let i = 0; i < 7; i++) {
+    const k = i - 3;
+    b.aim(crystal(0.09, 1.5 - Math.abs(k) * 0.22, 4, 0.2, 0.3), i % 2 ? G : GL, [k * 0.03, 0.12, -0.72], [k * 0.16, -0.45 + Math.abs(k) * 0.12, -1], 1, i % 2 ? "lit" : "glow");
+  }
+  b.build(g);
+  const legs = [[0.2, 0.5], [-0.2, 0.5], [0.2, -0.5], [-0.2, -0.5]].map(([x, z]) => {
+    const l = new THREE.Group();
+    l.position.set(x ?? 0, -0.25, z ?? 0);
+    new PB().add(cyl(0.1, 0.065, 0.42, 6), W, [0, -0.2, 0])
+      .add(gem(0.09, 0.2, 0.6), G, [0, -0.18, 0.06]).build(l);
+    const knee = new THREE.Group();
+    knee.position.y = -0.42;
+    l.add(knee);
+    new PB().add(cyl(0.07, 0.06, 0.36, 6), G, [0, -0.14, 0])
+      .add(gem(0.07, 0.22, 0.6), G, [0, 0.04, 0.03])
+      .add(cyl(0.065, 0.095, 0.12, 6), G2, [0, -0.36, 0])
+      .add(cyl(0.1, 0.1, 0.02, 6), GL, [0, -0.43, 0], Z, 1, "glow").build(knee);
+    g.add(l);
+    return { upper: l, knee };
+  });
+  // giant wings of sword-like light feathers, three layers that flap in sequence
+  const wings = [1, -1].map((s) => {
+    const w = new THREE.Group();
+    w.position.set(s * 0.26, 0.36, 0.2);
+    g.add(w);
+    new PB()
+      .add(tor(0.26, 0.04, TAU, 16), G, [s * 0.3, 0.04, -0.05], [PI / 2, 0, 0])
+      .add(tor(0.15, 0.03, 4.2, 12), GL, [s * 0.3, 0.05, -0.05], [PI / 2, 0, s], 1, "glow")
+      .add(sph(0.07, 6, 5), 0xffffff, [s * 0.3, 0.05, -0.05], Z, 1, "glow")
+      .aim(cyl(0.06, 0.025, 1.9, 5), G2, [s * 1.0, 0.05, 0.12], [s, 0, 0.1])
+      .build(w);
+    const layers = [0, 1, 2].map((j) => {
+      const L = new THREE.Group();
+      const pb = new PB();
+      const n = 8 - j;
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1);
+        const th = 0.05 + u * 1.45;
+        const len = [3.3, 1.9, 1.0][j]! * (0.5 + Math.sin(Math.min(u * 1.25 + 0.25, 1) * PI) * 0.55);
+        const p: V3 = [s * (1.75 - u * 1.5), 0.05 * j, 0.14 - u * 0.2 - j * 0.02];
+        const d: V3 = [s * Math.cos(th), 0, -Math.sin(th)];
+        pb.aim(crystal(0.13 - j * 0.02, len, 4, 0.22, 0.14), [GL, G, W][j] ?? W, p, d, 1, j === 0 ? "glow" : "lit");
+        if (j === 0) pb.aim(crystal(0.045, len * 0.8, 4, 0.2, 0.3), 0xffffff, [p[0], 0.03, p[2]], d, 1, "glow");
+      }
+      pb.build(L);
+      w.add(L);
+      return L;
+    });
+    return { w, layers, s };
+  });
+  // radiant sun orb floating above the head, ringed by crescents
+  const sun = new THREE.Group();
+  sun.position.set(0, 2.0, 1.15);
+  g.add(sun);
+  new PB().add(sph(0.2, 12, 9), 0xfff6c8, Z, Z, 1, "glow").build(sun);
+  sun.add(glowSprite(0xffd76a, 1.6, 0.8));
+  const rings = [0, 1].map((i) => {
+    const rg = new THREE.Group();
+    new PB().add(tor(0.36 + i * 0.12, 0.03, 1.9, 12), G, Z, Z, 1, "glow").add(tor(0.36 + i * 0.12, 0.03, 1.9, 12), GL, Z, [0, 0, PI], 1, "glow").build(rg);
+    sun.add(rg);
+    return rg;
+  });
+  outline(g);
+  return { root, g, neck, legs, wings, sun, rings };
+}
+/** Falling ice lance: the hero's volumetric lance, tip down, its point just under the ground. */
+function lanceModel(big: boolean) {
+  const g = new THREE.Group();
+  const pb = addLance(new PB());
+  if (big) {
+    pb.add(tor(0.9, 0.03, TAU, 32), 0xffffff, [0, -0.6, 0], [PI / 2, 0, 0], 1, "glow").add(tor(0.6, 0.02, TAU, 28), 0xcfeeff, [0, 0.3, 0], [PI / 2, 0, 0], 1, "glow");
+    for (let i = 0; i < 6; i++) {
+      const a = (i * TAU) / 6;
+      pb.aim(crystal(0.07, 0.6, 5, 0.25), 0xf2faff, [Math.cos(a) * 0.9, -0.6, Math.sin(a) * 0.9], [Math.cos(a), -0.5, Math.sin(a)], 1, "glow");
+      pb.aim(crystal(0.12, 1.3, 5, 0.2), 0xd4f1ff, [0, 1.2, 0], [Math.cos(a), -0.45, Math.sin(a)], 1, "ice");
+    }
+  }
+  const inner = pb.build(g);
+  inner.rotation.x = PI;
+  inner.position.y = 3.0;
+  const glow = glowSprite(0xbfe6ff, big ? 3.2 : 2.2, 0.55);
+  glow.position.y = 1.4;
+  g.add(glow);
+  return g;
+}
+/** Compact columnar basalt: cyan ice base, charcoal upper faces, broken hexagonal crowns. */
+// Faceted obsidian spire with a crisp 5:2 colour split (bottom 2/7 icy cyan, upper 5/7 deep obsidian black).
+function obsidianSpire(w: number, len: number, seg = 6, thick = 0.85) {
+  const l = new THREE.LatheGeometry([
+    new THREE.Vector2(w * 0.72, 0),
+    new THREE.Vector2(w, len * 0.15),
+    new THREE.Vector2(w * 0.89, len * 0.28),
+    new THREE.Vector2(w * 0.85, len * 0.305),
+    new THREE.Vector2(w * 0.52, len * 0.66),
+    new THREE.Vector2(0.0001, len),
+  ], seg);
+  const geo = l.toNonIndexed();
+  l.dispose();
+  if (thick !== 1) geo.scale(1, 1, thick);
+  geo.computeVertexNormals();
+  const ps = geo.getAttribute("position");
+  // Shared-position deformation keeps adjacent faces joined, but breaks regular needle symmetry.
+  for (let j = 0; j < ps.count; j++) {
+    const y = ps.getY(j), k = y / len;
+    const a = Math.atan2(ps.getZ(j), ps.getX(j));
+    const rough = 1 + Math.sin(a * 3.1 + k * 13) * 0.16 + Math.cos(a * 5.3 - k * 9) * 0.1;
+    ps.setXYZ(j, ps.getX(j) * rough + Math.sin(k * 5) * w * 0.22, y, ps.getZ(j) * rough + Math.sin(k * 8) * w * 0.12);
+  }
+  geo.computeVertexNormals();
+  const colours = new Float32Array(ps.count * 3);
+  const ice = new THREE.Color(0x66dcff), obsidian = new THREE.Color(0x0b0e15), colour = new THREE.Color();
+  for (let j = 0; j < ps.count; j++) {
+    const k = Math.max(0, Math.min(1, ps.getY(j) / len));
+    // Sharp 2/7 (~0.286) ice base -> 5/7 (~0.714) pitch-black obsidian body & tip
+    const t = Math.min(1, Math.max(0, (k - 0.275) / 0.035));
+    colour.copy(ice).lerp(obsidian, t);
+    colours[j * 3] = colour.r; colours[j * 3 + 1] = colour.g; colours[j * 3 + 2] = colour.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  return geo;
+}
+
+function boulderModel(seed: number) {
+  // Jagged obsidian mountain monolith: 5:2 colour ratio (5 parts deep obsidian black, 2 parts icy cyan).
+  const m = mats();
+  const geos: THREE.BufferGeometry[] = [];
+  const glowPb = new PB();
+  const up = new THREE.Vector3(0, 1, 0);
+  const addSpire = (rad: number, h: number, pos: THREE.Vector3, dir: THREE.Vector3, sides = 6) => {
+    const geo = obsidianSpire(rad, h, sides, 0.86);
+    geo.applyMatrix4(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+    geos.push(geo);
+  };
+  // Towering jagged main peak + twin flanking obsidian ridges
+  addSpire(0.88, 4.1 + Math.sin(seed * 1.9) * 0.3, new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.sin(seed) * 0.08, 1, Math.cos(seed) * 0.08), 6);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6 + seed * 0.45;
+    const dist = 0.48 + (i % 2) * 0.26;
+    const h = (i % 2 === 0 ? 2.9 : 2.0) + Math.sin(seed + i * 2.1) * 0.22;
+    const lean = i % 2 === 0 ? 0.2 : 0.38;
+    addSpire(i % 2 === 0 ? 0.5 : 0.38, h, new THREE.Vector3(Math.cos(a) * dist, 0, Math.sin(a) * dist), new THREE.Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean), 5);
+  }
+  // Sharp glacial ice shards erupting only along the lower 2/7 base to keep the 5:2 black-to-ice balance
+  for (let i = 0; i < 5; i++) {
+    const a = (i * TAU) / 5 + seed * 0.9 + 0.3;
+    const r = 0.82 + (i % 2) * 0.2;
+    glowPb.aim(crystal(0.14, 0.95 + (i % 2) * 0.2, 4, 0.15), i % 2 ? 0x9beeff : 0x5cd6ff, [Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * 0.65, 1, Math.sin(a) * 0.65], 1, "glow");
+  }
+  const g = new THREE.Group();
+  const merged = mergeGeometries(geos);
+  if (merged) g.add(new THREE.Mesh(merged, m.lit));
+  glowPb.build(g);
+  return g;
+}
+
+// ---------------------------------------------------------------- scene objects
+interface Pool {
+  items: THREE.Object3D[];
+  used: number;
+  upd: (o: THREE.Object3D, f: Fx, k: number, t: number) => void;
+}
+
+export function createEntities() {
+  const root = new THREE.Group();
+  const m = mats();
+  const parts = createParticles(1600);
+  root.add(parts.points);
+  const emit = parts.emit;
+  const o = new THREE.Object3D();
+  o.rotation.order = "YXZ";
+  const col = new THREE.Color();
+  const tint = new THREE.Color();
+  const upVector = new THREE.Vector3(0, 1, 0);
+  const direction = new THREE.Vector3();
+
+  const heroes = buildHeroes();
+  for (const h of heroes) {
+    h.root.rotation.order = "YXZ";
+    root.add(h.root);
+  }
+  const anim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0 };
+
+  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    im.frustumCulled = false;
+    im.count = 0;
+    root.add(im);
+    return im;
+  };
+  const slimes = inst(slimeGeo(), m.lit, 40);
+  const goblins = inst(goblinGeo(), m.lit, 40);
+  const bats = inst(batGeo(), m.lit, 24);
+  const brutes = inst(bruteGeo(), m.lit, 12);
+  const shamans = inst(shamanGeo(), m.lit, 12);
+  const arrows = inst(new PB().aim(cyl(0.02, 0.02, 1.1, 4), 0xe8f6ff, [0, 0, -0.3], [0, 0, 1], 1, "glow").aim(shard(0.09, 0.5, 0.5), 0xffffff, [0, 0, 0.2], [0, 0, 1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, 0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, -0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0.6, 0, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [-0.6, 0, -1], 1, "glow").geometry("glow")!, m.glow, 48);
+  const bigGeo = new PB().aim(cone(0.42, 2.6, 6), 0xf2faff, [0, 0, 0.6], [0, 0, 1], 1, "glow").aim(cyl(0.05, 0.05, 2, 5), 0xcfeeff, [0, 0, -1.4], [0, 0, 1], 1, "glow").add(tor(0.75, 0.04, TAU, 20), 0xbfe6ff, [0, 0, -0.6], Z, 1, "glow").add(tor(0.5, 0.03, TAU, 16), 0xffffff, [0, 0, -1.3], Z, 1, "glow");
+  for (let i = 0; i < 4; i++) bigGeo.aim(shard(0.12, 0.8), 0x9fd4ff, [0, 0, -2.2], [Math.cos(i * PI / 2) * 0.7, Math.sin(i * PI / 2) * 0.7, -1], 1, "glow");
+  const bigArrows = inst(bigGeo.geometry("glow")!, m.glow, 24);
+  const orbs = inst(new PB().add(sph(0.32, 8, 6), 0xffe28a, Z, Z, 1, "glow").add(sph(0.18, 6, 5), 0xffffff, Z, Z, 1, "glow").add(tor(0.45, 0.02, TAU, 14), 0xffd24a, Z, Z, 1, "glow").geometry("glow")!, m.glow, 32);
+  const crystals = inst(new PB().add(gem(0.22, 0.6), 0x4dff8a, Z, Z, 1, "glow").add(gem(0.1, 0.3), 0xdcffe8, Z, Z, 1, "glow").geometry("glow")!, m.glow, 48);
+  // ice block that encases a frozen enemy
+  const iceBlocks = inst(new PB().aim(crystal(0.95, 2.3, 6, 0.3), 0xcfeeff, Z, [0, 1, 0], 1, "ice").aim(crystal(0.5, 1.5, 5, 0.3), 0xe6f6ff, [0.45, 0, 0.2], [0.5, 1, 0.2], 1, "ice").aim(crystal(0.45, 1.3, 5, 0.3), 0xe6f6ff, [-0.4, 0, -0.3], [-0.5, 1, -0.3], 1, "ice").aim(crystal(0.4, 1.1, 5, 0.3), 0xbfe6ff, [-0.1, 0, 0.5], [-0.1, 1, 0.6], 1, "ice").geometry("ice")!, m.ice, 48);
+  iceBlocks.renderOrder = 2;
+  const shadowGeo = new THREE.CircleGeometry(1, 16);
+  shadowGeo.rotateX(-PI / 2);
+  const shadows = inst(shadowGeo, new THREE.MeshBasicMaterial({ color: 0x1a2040, transparent: true, opacity: 0.3, depthWrite: false }), 64);
+  const shieldBubbles = inst(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), 64);
+  shieldBubbles.renderOrder = 2;
+  const eliteGeo = new THREE.RingGeometry(0.78, 1, 24);
+  eliteGeo.rotateX(-PI / 2);
+  const eliteRings = inst(eliteGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), 64);
+  const shieldCol = new THREE.Color();
+
+  const bosses = buildBosses();
+  for (const b of bosses) {
+    b.root.visible = false;
+    root.add(b.root);
+  }
+  const peg = buildPegasus();
+  peg.root.visible = false;
+  peg.root.rotation.order = "YXZ";
+  root.add(peg.root);
+
+  // ---- pooled VFX
+  const pools = new Map<number, Pool>();
+  const pool = (kind: number, n: number, make: (i: number) => THREE.Object3D, upd: Pool["upd"]) => {
+    const items: THREE.Object3D[] = [];
+    for (let i = 0; i < n; i++) {
+      const it = make(i);
+      it.visible = false;
+      root.add(it);
+      items.push(it);
+    }
+    pools.set(kind, { items, used: 0, upd });
+  };
+  const matOf = (obj: THREE.Object3D) => (obj as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  /** Additive material whose vertex colours act as brightness, for gradient glows. */
+  const addV = (color = 0xffffff) => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+  /** Brighter per-element tints for glows (the obsidian palette colour is too dark to glow). */
+  const TINT = [0x9fd8ff, 0xffd866, 0x6f8cff, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff];
+  // soft light blooms, re-assigned every frame to projectiles and impacts
+  // Billboard halos share one draw call rather than one transparent sprite per glow.
+  const haloOpacity = new THREE.InstancedBufferAttribute(new Float32Array(HALOS), 1);
+  const haloGeo = new THREE.PlaneGeometry(1, 1);
+  haloGeo.setAttribute("aOpacity", haloOpacity);
+  const halos = inst(haloGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aOpacity; varying vec2 vUv; varying vec3 vC; varying float vO;
+      void main(){ vUv=uv; vC=instanceColor; vO=aOpacity; vec4 mv=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
+      mv.xy+=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz)); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vC; varying float vO; void main(){ float d=length(vUv-.5)*2.; if(d>1.)discard;
+      float a=pow(max(0.,1.-d),3.); gl_FragColor=vec4(vC,a*vO); }`,
+  }), HALOS);
+  for (let i = 0; i < HALOS; i++) halos.setColorAt(i, col.setRGB(1, 1, 1));
+  halos.renderOrder = 3;
+  let hi = 0;
+  const halo = (x: number, y: number, z: number, size: number, c: number, op = 0.7) => {
+    if (hi >= HALOS || size <= 0.01) return;
+    o.position.set(x, y, z); o.rotation.set(0, 0, 0); o.scale.setScalar(size); o.updateMatrix();
+    halos.setMatrixAt(hi, o.matrix); halos.setColorAt(hi, tint.set(TINT[c] ?? 0xffffff));
+    haloOpacity.setX(hi++, op);
+  };
+  // spiral arms, for vortexes and storm domains
+  const swirlTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 256;
+    const x = cv.getContext("2d")!;
+    x.translate(128, 128);
+    for (let arm = 0; arm < 5; arm++) {
+      for (let i = 0; i < 70; i++) {
+        const k = i / 70, a = (arm * TAU) / 5 + k * 4.4, r = 8 + k * 114;
+        x.fillStyle = `rgba(255,255,255,${((1 - k) * 0.45).toFixed(3)})`;
+        x.beginPath();
+        x.arc(Math.cos(a) * r, Math.sin(a) * r, 2 + (1 - k) * 8, 0, TAU);
+        x.fill();
+      }
+    }
+    return new THREE.CanvasTexture(cv);
+  })();
+  const swirl = (color: number, r: number) => {
+    const me = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ map: swirlTex, color, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }));
+    me.rotation.x = -PI / 2;
+    return me;
+  };
+  // tapered crescent, bright on its outer edge and fading inward
+  const crescentGeo = (() => {
+    const N = 32, pos: number[] = [], cl: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i / N, a = -PI / 2 - 1.45 + k * 2.9, tp = Math.sin(k * PI) ** 0.7, ri = 1 - 0.7 * tp;
+      pos.push(Math.cos(a) * 1.04, 0, -Math.sin(a) * 1.04, Math.cos(a) * ri, 0, -Math.sin(a) * ri);
+      cl.push(tp, tp, tp, 0, 0, 0);
+      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(cl, 3));
+    geo.setIndex(idx);
+    return geo;
+  })();
+  // shockwave band: bright rim, fading towards the centre
+  const waveGeo = new THREE.RingGeometry(0.3, 1, 48, 3);
+  {
+    const ps = waveGeo.getAttribute("position"), cl = new Float32Array(ps.count * 3);
+    for (let i = 0; i < ps.count; i++) {
+      const v = ((Math.hypot(ps.getX(i), ps.getY(i)) - 0.3) / 0.7) ** 2.2;
+      cl[i * 3] = cl[i * 3 + 1] = cl[i * 3 + 2] = v;
+    }
+    waveGeo.setAttribute("color", new THREE.BufferAttribute(cl, 3));
+    waveGeo.rotateX(-PI / 2);
+  }
+
+  const slashGeo = new THREE.RingGeometry(0.88, 1, 28, 1, -PI / 2 - 1.3, 2.6);
+  slashGeo.rotateX(-PI / 2);
+  pool(FX.SLASH, 6, () => {
+    const g = new THREE.Group();
+    const tilt = new THREE.Group();
+    tilt.add(new THREE.Mesh(slashGeo, fxMat(0xffffff)), new THREE.Mesh(crescentGeo, addV()));
+    g.add(tilt);
+    return g;
+  }, (ob, f, k) => {
+    const me = ob.children[0]!;
+    const mt = matOf(me.children[0]!);
+    const gl = matOf(me.children[1]!);
+    gl.color.set(TINT[f.c] ?? 0xffffff);
+    gl.opacity = (1 - k) ** 0.6;
+    ob.position.set(f.x, f.y, f.z);
+    const dir = f.v === 1 ? -1 : 1;
+    ob.rotation.y = f.yaw + (f.v === 3 ? k * TAU * 2 : (1 - 2 * ease(k)) * dir);
+    me.rotation.z = f.v === 0 ? 0.6 : f.v === 1 ? -0.6 : 0;
+    ob.scale.setScalar(f.r);
+    mt.color.set(f.c === 2 ? 0xc4d6ff : 0xffffff);
+    mt.opacity = 0.9 * (1 - k);
+  });
+
+  const ringGeo = new THREE.RingGeometry(0.8, 1, 48);
+  ringGeo.rotateX(-PI / 2);
+  pool(FX.RING, 16, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(ringGeo, fxMat(0xffffff)), new THREE.Mesh(waveGeo, addV()));
+    return g;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, 0.06, f.z);
+    ob.scale.setScalar(f.r * (0.15 + 0.85 * ease(k)));
+    const mt = matOf(ob.children[0]!);
+    mt.color.set(PALETTE[f.c] ?? 0xffffff);
+    mt.opacity = 0.9 * (1 - k);
+    const wv = matOf(ob.children[1]!);
+    wv.color.set(TINT[f.c] ?? 0xffffff);
+    wv.opacity = 0.8 * (1 - k);
+  });
+
+  pool(FX.LANCE, 18, () => lanceModel(false), (ob, f, k) => {
+    const fall = Math.min(f.t / 0.4, 1);
+    ob.position.set(f.x, (1 - fall * fall) * 24 - 0.4, f.z);
+    ob.rotation.set(0.15 * Math.sin(f.yaw * 3), f.yaw, 0.15 * Math.cos(f.yaw * 5));
+    ob.scale.setScalar(k > 0.8 ? (1 - k) * 5 : 1);
+    if (fall >= 1 && f.t < 0.75) halo(f.x, 0.5, f.z, 6 * (1 - (f.t - 0.4) / 0.35), 0, 0.8);
+  });
+  pool(FX.GLANCE, 1, () => lanceModel(true), (ob, f, k, t) => {
+    const fall = Math.min(f.t / 0.55, 1);
+    ob.position.set(f.x, (1 - fall * fall) * 45 - 1.5, f.z);
+    ob.rotation.y = t * 2;
+    ob.scale.setScalar(4.2 * (k > 0.85 ? (1 - k) / 0.15 : 1));
+    halo(f.x, ob.position.y + 3, f.z, fall < 1 ? 14 : 26 * Math.max(0, 1 - (f.t - 0.55) / 0.6), 0, 0.85);
+  });
+  pool(FX.SKYHALO, 1, () => {
+    const pb = new PB().add(tor(1, 0.03, TAU, 40), 0xffffff, Z, [PI / 2, 0, 0], 1, "glow").add(tor(0.72, 0.02, TAU, 32), 0xcfeeff, Z, [PI / 2, 0, 0], 1, "glow").add(tor(1.15, 0.012, TAU, 40), 0x9fd4ff, Z, [PI / 2, 0, 0], 1, "glow");
+    for (let i = 0; i < 12; i++) {
+      const a = (i * TAU) / 12;
+      pb.aim(shard(0.07, i % 3 === 0 ? 0.6 : 0.3), 0xf2faff, [Math.cos(a), 0, Math.sin(a)], [Math.cos(a), 0, Math.sin(a)], 1, "glow");
+      pb.aim(shard(0.05, 0.28), 0xcfeeff, [Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72], [-Math.cos(a), 0, -Math.sin(a)], 1, "glow");
+      if (i % 3 === 0) pb.aim(shard(0.09, 0.7), 0xf2faff, [Math.cos(a), 0, Math.sin(a)], [Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3], 1, "glow");
+    }
+    pb.add(new THREE.CircleGeometry(1, 40), 0xbfe6ff, Z, [PI / 2, 0, 0], 1, "ice");
+    return pb.build();
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, f.y, f.z);
+    ob.rotation.y = t * 0.8;
+    ob.scale.setScalar(f.r * ease(Math.min(f.t / 0.5, 1)) * (k > 0.9 ? (1 - k) * 10 : 1));
+  });
+  const hailGeo = new THREE.CylinderGeometry(1, 1, 7, 32, 1, true);
+  hailGeo.translate(0, 3.5, 0);
+  pool(FX.HAIL, 1, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(hailGeo, fxMat(0xa8ffd8, 0.12)));
+    const ring = new THREE.Mesh(ringGeo, fxMat(0x7dffb0, 0.8));
+    ring.position.y = 0.05;
+    g.add(ring);
+    return g;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, 0, f.z);
+    ob.scale.set(f.r, 1, f.r);
+    matOf(ob.children[0]!).opacity = 0.14 * Math.min(1, (1 - k) * 6);
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * f.r;
+      emit(Math.random() < 0.5 ? 5 : 0, f.x + Math.cos(a) * r, 6 + Math.random() * 2, f.z + Math.sin(a) * r, 1, 0.2, -14, 0.9, 0.26);
+    }
+  });
+  pool(FX.MOUNTAIN, CAP_Q.count, (i) => boulderModel(i + 1), (ob, f, k, t) => {
+    const fall = Math.min(f.t / CAP_Q.fall, 1);
+    const standing = f.t >= CAP_Q.fall;
+    const y = (1 - fall * fall) * 32;
+    ob.position.set(f.x, y, f.z);
+    ob.rotation.set((1 - fall) * 0.15, f.yaw, (1 - fall) * 0.12);
+    const pulse = standing ? 1 + Math.sin(t * 5 + f.yaw) * 0.008 : 1;
+    ob.scale.setScalar(f.r * pulse);
+    halo(f.x, standing ? 1.8 : y + 1, f.z, standing ? 10 + Math.sin(t * 4) * 1.5 : 5, 0, standing ? 0.5 : 0.4);
+    emit(0, f.x + (Math.random() - 0.5) * f.r, standing ? Math.random() * 3.5 : y + 0.5, f.z + (Math.random() - 0.5) * f.r, standing ? 3 : 2, 1.5, standing ? 1.4 : 0, 0.5, 0.24);
+    if (standing && k < 0.98 && Math.random() < 0.35) emit(6, f.x, 0.3, f.z, 2, 4, 0, 0.6, 0.3);
+  });
+  // Shorter overlapping fractured ridges, with the same 5:2 obsidian/ice colour balance.
+  pool(FX.OBSPIKES, 6, (i) => {
+    const Q = (j: number) => {
+      const v = Math.sin((j + i * 19) * 53.17) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const geos: THREE.BufferGeometry[] = [];
+    const glowPb = new PB();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let j = 0; j < 30; j++) {
+      const a = j * 2.39996 + Q(j) * 0.5;
+      const r = Math.sqrt(j / 30) * 4.5;
+      const len = (1.8 + Q(j + 7) * 2.6) * (1.2 - r / 14);
+      const lean = 0.14 + Q(j + 9) * 0.46;
+      const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+      const d = new THREE.Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize();
+      const geo = obsidianSpire(0.4 + Q(j + 3) * 0.38, len, 5, 0.72 + Q(j + 5) * 0.35);
+      geo.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(up, d), new THREE.Vector3(1, 1, 1)));
+      geos.push(geo);
+      if (j % 2 === 0) glowPb.aim(crystal(0.085, len * 0.24, 4, 0.16), 0x8ceaff, [p.x, 0, p.z], [d.x, d.y, d.z], 1, "glow");
+    }
+    const g = new THREE.Group();
+    const merged = mergeGeometries(geos);
+    if (merged) g.add(new THREE.Mesh(merged, m.lit));
+    glowPb.build(g);
+    return g;
+  }, (ob, f, k) => {
+    const grow = ease(Math.min(f.t / 0.28, 1));
+    const gone = k > 0.85 ? 1 - (k - 0.85) / 0.15 : 1;
+    ob.position.set(f.x, 0, f.z);
+    ob.rotation.y = f.yaw;
+    ob.scale.set(f.r, f.r * grow * gone, f.r);
+    halo(f.x, 0.8, f.z, 18 * gone, 0, 0.4 + 0.1 * Math.sin(f.t * 9));
+    if (Math.random() < 0.7) {
+      const a = Math.random() * TAU, r = 2 + Math.random() * CAP_Q.spikeR;
+      emit(Math.random() < 0.65 ? 0 : 2, f.x + Math.cos(a) * r, 0.2, f.z + Math.sin(a) * r, 1, 1.8, 3, 0.8, 0.3);
+    }
+  });
+  // ground sigil: Anastasya's ultimate, and her permafrost aura (v = 1) that follows her
+  const sg = new PB();
+  for (const [r0, r1, n] of [[0.965, 1, 72], [0.87, 0.885, 72], [0.5, 0.525, 48], [0.2, 0.215, 32]] as const) sg.add(new THREE.RingGeometry(r0, r1, n), 0xffffff, Z, [-PI / 2, 0, 0], 1, "glow");
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6;
+    const dx = -Math.sin(a), dz = -Math.cos(a);
+    sg.add(new THREE.PlaneGeometry(0.016, 0.66), 0xcfeeff, [dx * 0.55, 0, dz * 0.55], [-PI / 2, 0, a], 1, "glow");
+    sg.add(new THREE.RingGeometry(0.04, 0.055, 6), 0xffffff, [dx * 0.945, 0, dz * 0.945], [-PI / 2, 0, a], 1, "glow");
+    for (const sgn of [-1, 1]) {
+      for (const rad of [0.42, 0.68]) {
+        const b = a + sgn * 0.9, len = rad * 0.26;
+        sg.add(new THREE.PlaneGeometry(0.012, len), 0xcfeeff, [dx * rad - Math.sin(b) * len * 0.5, 0, dz * rad - Math.cos(b) * len * 0.5], [-PI / 2, 0, b], 1, "glow");
+      }
+    }
+  }
+  const sigilGeo = sg.geometry("glow")!;
+  pool(FX.SIGIL, 5, () => new THREE.Mesh(sigilGeo, addV()), (ob, f, k, t) => {
+    ob.position.set(f.x, 0.08, f.z);
+    ob.rotation.y = t * (f.v ? 0.6 : 0.35) * (f.c === 2 ? -1 : 1);
+    matOf(ob).color.set(f.c === 0 ? 0xffffff : TINT[f.c] ?? 0xffffff);
+    ob.scale.setScalar(f.r * ease(Math.min(f.t / 0.5, 1)));
+    matOf(ob).opacity = (f.v ? 0.6 + Math.sin(t * 3) * 0.12 : 0.95) * Math.min(1, (1 - k) * 10);
+    if (f.v && Math.random() < 0.5) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * f.r;
+      emit(Math.random() < 0.5 ? 6 : f.c, f.x + Math.cos(a) * r, 0.1, f.z + Math.sin(a) * r, 1, 0.6, 2.5, 0.8, 0.16);
+    }
+  });
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 60, 20, 1, true);
+  beamGeo.translate(0, 30, 0);
+  pool(FX.BEAM, 10, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(beamGeo, fxMat(0xffffff, 0.4, true)), new THREE.Mesh(beamGeo, fxMat(0xffffff, 0.9, true)));
+    g.children[1]!.scale.set(0.4, 1, 0.4);
+    return g;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, 0, f.z);
+    const s = f.r * (0.35 + 0.65 * Math.sin(Math.min(k * 1.1, 1) * PI));
+    ob.scale.set(s, 1, s);
+    const fade = Math.sin(k * PI) ** 0.6;
+    const outer = matOf(ob.children[0]!);
+    outer.color.set(PALETTE[f.c] ?? 0xffffff);
+    outer.opacity = 0.45 * fade;
+    matOf(ob.children[1]!).opacity = 0.9 * fade;
+    halo(f.x, 0.6, f.z, (4 + f.r * 4) * fade, f.c, 0.8);
+  });
+  // crystal spikes bursting out of the ground
+  pool(FX.SPIKES, 20, (i) => {
+    const pb = new PB();
+    const Q = (j: number) => {
+      const v = Math.sin((j + i * 13) * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    pb.aim(crystal(0.34, 2.6, 6, 0.22), 0xd8f1ff, Z, [0.1, 1, 0]);
+    for (let j = 0; j < 6; j++) {
+      const a = (j * TAU) / 6 + Q(j) * 0.6;
+      const len = 1.1 + Q(j + 7) * 1.1;
+      pb.aim(crystal(0.2 + Q(j + 3) * 0.1, len, 5, 0.25), j % 2 ? 0xa9dcff : 0xeaf7ff, [Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], [Math.cos(a) * 0.75, 1, Math.sin(a) * 0.75]);
+    }
+    return new THREE.Mesh(pb.geometry("lit")!, m.lit);
+  }, (ob, f, k) => {
+    const grow = ease(Math.min(f.t / 0.14, 1));
+    const gone = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+    ob.position.set(f.x, 0, f.z);
+    ob.rotation.y = f.yaw;
+    ob.scale.set(f.r * (0.6 + 0.4 * grow), f.r * grow * gone, f.r * (0.6 + 0.4 * grow));
+  });
+  // ice lotus that blooms where the giant lance lands
+  pool(FX.BLOOM, 1, () => {
+    const g = new THREE.Group();
+    const pb = new PB();
+    pb.aim(crystal(0.9, 7.5, 6, 0.2), 0xf4fbff, Z, [0, 1, 0], 1, "glow").aim(crystal(1.5, 8.5, 6, 0.2), 0xcfeeff, Z, [0, 1, 0], 1, "ice");
+    for (let ring = 0; ring < 3; ring++) {
+      const n = [8, 10, 12][ring] ?? 8;
+      const out = [0.45, 0.95, 1.7][ring] ?? 1;
+      const len = [5.2, 5.6, 4.6][ring] ?? 5;
+      for (let i = 0; i < n; i++) {
+        const a = (i * TAU) / n + ring * 0.3;
+        const d: V3 = [Math.cos(a) * out, 1, Math.sin(a) * out];
+        const p: V3 = [Math.cos(a) * (0.6 + ring * 0.9), 0, Math.sin(a) * (0.6 + ring * 0.9)];
+        pb.aim(crystal(0.55, len, 5, 0.3, 0.5), ring === 1 ? 0xbfe6ff : 0xdff3ff, p, d, 1, "lit");
+        pb.aim(crystal(0.8, len * 1.08, 5, 0.3, 0.5), 0xcfeeff, p, d, 1, "ice");
+        if (i % 2 === 0) pb.aim(crystal(0.14, len * 1.15, 4, 0.3), 0xffffff, p, d, 1, "glow");
+      }
+    }
+    pb.build(g);
+    const glow = glowSprite(0xbfe6ff, 14, 0.6);
+    glow.position.y = 3;
+    g.add(glow);
+    return g;
+  }, (ob, f, k, t) => {
+    const open = ease(Math.min(f.t / 0.4, 1));
+    const gone = k > 0.82 ? 1 - (k - 0.82) / 0.18 : 1;
+    ob.position.set(f.x, 0, f.z);
+    ob.rotation.y = f.yaw + t * 0.25;
+    ob.scale.set(0.3 + 0.7 * open, open * gone, 0.3 + 0.7 * open);
+    if (Math.random() < 0.6) {
+      const a = Math.random() * TAU, r = Math.random() * 6;
+      emit(6, f.x + Math.cos(a) * r, 0.5 + Math.random() * 4, f.z + Math.sin(a) * r, 1, 1, 2, 0.8, 0.22);
+    }
+  });
+  const domeGeo = new THREE.SphereGeometry(1, 28, 12, 0, TAU, 0, PI / 2);
+  // shockwave shell: glows on its rim like an energy bubble
+  const domeMat = () => new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color() }, uO: { value: 1 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uC; uniform float uO; varying vec3 vN; varying vec3 vV; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC, (.1 + pow(f, 2.2)) * uO); }`,
+  });
+  pool(FX.DOME, 5, () => new THREE.Mesh(domeGeo, domeMat()), (ob, f, k) => {
+    ob.position.set(f.x, 0, f.z);
+    ob.scale.setScalar(f.r * (0.1 + 0.9 * ease(k)));
+    const u = ((ob as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+    (u["uC"]!.value as THREE.Color).set(TINT[f.c] ?? 0xffffff);
+    u["uO"]!.value = 1.1 * (1 - k) ** 1.5;
+  });
+  pool(FX.BOLT, 12, () => {
+    const g = new THREE.Group();
+    const a = createBolt(0xffffff, 0.05), b = createBolt(0xffffff, 0.2, true);
+    g.add(b.mesh, a.mesh);
+    g.userData["b"] = [a, b];
+    return g;
+  }, (ob, f, k) => {
+    const [a, b] = ob.userData["b"] as ReturnType<typeof createBolt>[];
+    if (!a || !b) return;
+    a.set(f.x, f.y, f.z, f.x2, f.y2, f.z2, 0.9 * f.r, 0.06 * f.r);
+    b.set(f.x, f.y, f.z, f.x2, f.y2, f.z2, 0.6 * f.r, 0.22 * f.r);
+    matOf(a.mesh).color.set(f.c === 3 ? 0xf3e6ff : 0xffffff);
+    matOf(a.mesh).opacity = 1 - k * k;
+    matOf(b.mesh).color.set(TINT[f.c] ?? 0xffffff);
+    matOf(b.mesh).opacity = 0.7 * (1 - k);
+    halo(f.x2, f.y2, f.z2, 3.2 * f.r * (1 - k), f.c, 0.8);
+  });
+  const strikes: ReturnType<typeof createBolt>[] = [];
+  pool(FX.STRIKE, 8, () => {
+    const g = new THREE.Group();
+    const a = createBolt(0xe9d4ff, 0.22), b = createBolt(0x8a3dff, 0.5, true);
+    strikes.push(a, b);
+    g.add(b.mesh, a.mesh);
+    g.userData["b"] = [a, b];
+    return g;
+  }, (ob, f, k) => {
+    const [a, b] = ob.userData["b"] as ReturnType<typeof createBolt>[];
+    a?.set(f.x, 30, f.z, f.x, 0, f.z, 2.2);
+    b?.set(f.x, 30, f.z, f.x, 0, f.z, 2.6);
+    if (a) {
+      matOf(a.mesh).opacity = 1 - k;
+      matOf(a.mesh).color.set(f.c === 4 ? 0xffd0c8 : 0xe9d4ff);
+    }
+    if (b) {
+      matOf(b.mesh).opacity = 0.6 * (1 - k);
+      matOf(b.mesh).color.set(TINT[f.c] ?? 0x8a3dff);
+    }
+    halo(f.x, 0.8, f.z, 11 * (1 - k), f.c, 0.9);
+    halo(f.x, 16, f.z, 7 * (1 - k), f.c, 0.5);
+  });
+  const pillarGeo = new THREE.CylinderGeometry(1, 1, 50, 20, 1, true);
+  pillarGeo.translate(0, 25, 0);
+  pool(FX.PILLAR, 1, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(pillarGeo, fxMat(0x7a2cff, 0.6, true)), new THREE.Mesh(pillarGeo, fxMat(0xf0e0ff, 0.9)));
+    g.children[1]!.scale.set(0.5, 1, 0.5);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0, f.z);
+    const s = f.r * Math.sin(Math.min(k * 1.15, 1) * PI) ** 0.5 * (1 + Math.sin(t * 40) * 0.08);
+    ob.scale.set(s, 1, s);
+    halo(f.x, 1.5, f.z, s * 7, 3, 0.9);
+    halo(f.x, 14, f.z, s * 5, 6, 0.5);
+    for (let i = 0; i < 4; i++) emit(3, f.x + (Math.random() - 0.5) * s * 2, Math.random() * 12, f.z + (Math.random() - 0.5) * s * 2, 1, 6, 2, 0.5, 0.4);
+  });
+  pool(FX.VORTEX, 3, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 10), new THREE.MeshBasicMaterial({ color: 0x12062a, fog: false })));
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(1.3 + i * 0.5, 0.05, 5, 32), fxMat(i === 1 ? 0xe2c4ff : 0x9a4dff, 0.9));
+      r.rotation.set(PI / 2 + (i - 1) * 0.5, 0, i);
+      g.add(r);
+    }
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(5, 32), fxMat(0x3a1470, 0.35));
+    disc.rotation.x = -PI / 2;
+    disc.position.y = -1.34;
+    g.add(disc);
+    const sw = swirl(0xc79bff, 5.6);
+    sw.position.y = -1.3;
+    const sw2 = swirl(0x8a3dff, 3);
+    g.add(sw, sw2);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, f.y, f.z);
+    const s = Math.min(1, f.t * 3) * Math.min(1, (1 - k) * 8);
+    ob.scale.setScalar(s);
+    for (let i = 1; i <= 3; i++) ob.children[i]!.rotation.z = t * (2 + i) * (i % 2 ? 1 : -1);
+    ob.children[5]!.rotation.z = t * 2.6;
+    ob.children[6]!.rotation.z = t * 5;
+    halo(f.x, f.y, f.z, 8 * s * (1 + Math.sin(t * 9) * 0.08), 3, 0.75);
+    const a = Math.random() * TAU, reach = 5.6 * f.r;
+    emit(3, f.x + Math.cos(a) * reach, 0.3 + Math.random() * 2, f.z + Math.sin(a) * reach, 2, 1.5, 0, 0.6, 0.36);
+  });
+  pool(FX.DOMAIN, 1, () => {
+    const g = new THREE.Group();
+    const d = new THREE.Mesh(new THREE.CircleGeometry(1, 48), fxMat(0x1a0838, 0.45));
+    d.rotation.x = -PI / 2;
+    const r = new THREE.Mesh(ringGeo, fxMat(0xb46cff, 0.9));
+    const r2 = new THREE.Mesh(ringGeo, fxMat(0xe2c4ff, 0.8));
+    r2.scale.setScalar(0.5);
+    const sig = new THREE.Mesh(sigilGeo, addV(0xc79bff));
+    sig.scale.setScalar(0.8);
+    sig.position.y = 0.02;
+    const sw = swirl(0x7a3dff, 1);
+    sw.position.y = 0.01;
+    g.add(d, r, r2, sig, sw);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(0, 0.05, 0);
+    ob.scale.set(f.r, 1, f.r);
+    matOf(ob.children[0]!).opacity = 0.45 * Math.min(1, f.t * 2) * Math.min(1, (1 - k) * 6);
+    ob.children[2]!.rotation.y = t;
+    const fade = Math.min(1, f.t * 2) * Math.min(1, (1 - k) * 6);
+    ob.children[3]!.rotation.y = -t * 0.25;
+    matOf(ob.children[3]!).opacity = 0.9 * fade;
+    ob.children[4]!.rotation.z = t * 0.5;
+    matOf(ob.children[4]!).opacity = 0.3 * fade;
+  });
+  pool(FX.LASER, 5, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(cyl(0.25, 0.25, 1, 10), fxMat(0xffe99a, 0.3, true)),
+      new THREE.Mesh(cyl(0.1, 0.1, 1, 8), fxMat(0xfff9de, 0.95, true)));
+    return g;
+  }, (ob, f, k) => {
+    const dx = f.x2 - f.x, dy = f.y2 - f.y, dz = f.z2 - f.z;
+    const length = Math.hypot(dx, dy, dz);
+    ob.position.set((f.x + f.x2) / 2, (f.y + f.y2) / 2, (f.z + f.z2) / 2);
+    ob.quaternion.setFromUnitVectors(upVector, direction.set(dx, dy, dz).normalize());
+    ob.scale.set(f.r * 4 * (1 - k * 0.6), length, f.r * 4 * (1 - k * 0.6));
+    for (const child of ob.children) matOf(child).opacity = (child === ob.children[0] ? 0.28 : 0.95) * (1 - k);
+    halo(f.x, f.y, f.z, 2.5 * (1 - k), 1, 0.8);
+  });
+  const featherGeo = crystal(0.07, 1.1, 4, 0.3, 0.35);
+  featherGeo.rotateX(PI / 2);
+  pool(FX.FEATHERS, 8, () => {
+    const mesh = new THREE.InstancedMesh(featherGeo, fxMat(0xfff5cf, 1, true), 16);
+    mesh.frustumCulled = false; return mesh;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, f.y + Math.sin(k * PI) * 0.7, f.z);
+    ob.rotation.y = f.yaw;
+    const mesh = ob as THREE.InstancedMesh;
+    for (let i = 0; i < 16; i++) {
+      const a = i * TAU / 16, r = f.r * ease(k);
+      o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); o.rotation.set(0, a, 0); o.scale.setScalar((1 - k) * 1.8); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true; matOf(mesh).color.set(TINT[f.c] ?? 0xffffff); matOf(mesh).opacity = 1 - k;
+  });
+  const fragmentGeo = new THREE.OctahedronGeometry(0.3);
+  pool(FX.ERUPTION, 12, () => {
+    const mesh = new THREE.InstancedMesh(fragmentGeo, fxMat(0xffffff), 10); mesh.frustumCulled = false; return mesh;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, f.y, f.z);
+    const mesh = ob as THREE.InstancedMesh;
+    for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10 + f.yaw, r = f.r * k;
+      o.position.set(Math.cos(a) * r, Math.sin(k * PI) * (2 + i % 3), Math.sin(a) * r); o.rotation.set(k * 5, a + k * 3, k * 2); o.scale.set((1 - k) * (0.9 + i % 3 * 0.35), (1 - k) * (1.3 + i % 2), (1 - k) * .7); o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, tint.set(i % 2 ? TINT[f.c] ?? 0xffffff : f.c === 2 ? 0x151a24 : TINT[f.c] ?? 0xffffff));
+    }
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; matOf(mesh).opacity = 1 - k;
+    halo(f.x, 0.5, f.z, f.r * 2 * (1 - k), f.c, 0.5);
+  });
+  const thrustGeo = shard(0.22, 1, 0.35);
+  thrustGeo.rotateX(PI / 2);
+  pool(FX.THRUST, 4, () => new THREE.Mesh(thrustGeo, fxMat(0xdff3ff)), (ob, f, k) => {
+    ob.position.set(f.x, f.y, f.z);
+    ob.rotation.y = f.yaw;
+    ob.scale.set(1 + (f.v === 3 ? 1.5 : 0), 1, f.r * (0.4 + 0.6 * ease(k)));
+    matOf(ob).opacity = 0.75 * (1 - k);
+    const reach = f.r * (0.4 + 0.6 * ease(k));
+    halo(f.x + Math.sin(f.yaw) * reach, f.y, f.z + Math.cos(f.yaw) * reach, (f.v === 3 ? 5 : 3) * (1 - k), 0, 0.8);
+  });
+
+  // ---- boss telegraphs
+  // All danger zones share one draw, with the exact simulation cone angle.
+  const WARNING_SLOTS = 96;
+  const warningAngle = new THREE.InstancedBufferAttribute(new Float32Array(WARNING_SLOTS), 1);
+  const warningProgress = new THREE.InstancedBufferAttribute(new Float32Array(WARNING_SLOTS), 1);
+  const warningGeo = new THREE.CircleGeometry(1, 48);
+  warningGeo.rotateX(-PI / 2);
+  warningGeo.setAttribute("aAngle", warningAngle);
+  warningGeo.setAttribute("aProgress", warningProgress);
+  const warnings = inst(warningGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute float aAngle; attribute float aProgress;
+      varying vec2 vP; varying vec3 vC; varying float vA; varying float vT;
+      void main(){vP=position.xz;vC=instanceColor;vA=aAngle;vT=aProgress;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 vP;varying vec3 vC;varying float vA;varying float vT;
+      void main(){float r=length(vP);float a=abs(atan(vP.x,vP.y));
+        if(a>vA)discard;
+        float edge=smoothstep(.94,.975,r);
+        float sides=vA<3.14 ? 1.-smoothstep(.0,.025,vA-a) : 0.;
+        float fill=1.-smoothstep(vT-.02,vT+.02,r);
+        float stripes=.5+.5*sin((vP.x+vP.y)*45.);
+        gl_FragColor=vec4(vC,.13+fill*.18+max(edge,sides)*.55+stripes*.035);}`,
+  }), WARNING_SLOTS);
+  // Allocate instanceColor before the first shader compile, including the empty menu.
+  warnings.setColorAt(0, new THREE.Color(0xffffff));
+  warnings.renderOrder = 1;
+
+  let lastActive = -1;
+  let pop = 0;
+
+  function update(g: Game, dt: number, t: number, pxScale: number) {
+    parts.mat.uniforms["uScale"]!.value = pxScale;
+    hi = 0;
+    for (const q of g.puffs) emit(q.c, q.x, q.y, q.z, Math.min(q.n, 18), q.sp);
+    g.puffs.length = 0;
+
+    // ---- hero
+    const p = g.p;
+    if (lastActive !== g.active) {
+      lastActive = g.active;
+      pop = 0.25;
+    }
+    pop = Math.max(0, pop - dt);
+    anim.t = t;
+    anim.dt = dt;
+    anim.mv += ((p.moving ? 1 : 0) - anim.mv) * (1 - Math.exp(-12 * dt));
+    anim.walk += dt * 11 * anim.mv;
+    anim.k = p.atkT > 0 ? 1 - p.atkT / p.atkDur : -1;
+    anim.step = (p.atkStep + 3) % 4;
+    anim.cast = p.castT;
+    let si = 0;
+    const shadow = (x: number, z: number, r: number) => {
+      if (si >= 64) return;
+      o.position.set(x, 0.035, z);
+      o.rotation.set(0, 0, 0);
+      o.scale.setScalar(r);
+      o.updateMatrix();
+      shadows.setMatrixAt(si++, o.matrix);
+    };
+    heroes.forEach((h, i) => {
+      const on = i === g.active && g.phase !== "menu";
+      h.root.visible = on && !(p.hurtT > 0 && Math.floor(t * 30) % 2 === 0);
+      if (!on) return;
+      h.root.position.set(p.x, p.y, p.z);
+      h.root.rotation.set(p.dashT > 0 ? 0.55 : 0, p.yaw, 0);
+      const s = 1 - pop * 1.5;
+      h.root.scale.set(s, 1 + pop, s);
+      h.update(g, anim, emit);
+    });
+    if (g.phase !== "menu") shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
+    if (p.dashT > 0) emit(g.active === 2 ? 2 : g.active === 3 ? 3 : g.active === 1 ? 1 : 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
+
+    // ---- enemies
+    let ns = 0, ng = 0, ni = 0, nbat = 0, nbr = 0, nsh = 0, nshield = 0, nelite = 0;
+    let bossSeen: BossRig | null = null;
+    for (const e of g.enemies) {
+      const sc = e.spawnT > 0 ? 1 - e.spawnT / 0.7 : 1;
+      const hit = e.hitT > 0;
+      if (e.freezeT > 0) col.setRGB(0.65, 0.95, 1.5);
+      else if (hit) col.setRGB(2, 2, 2);
+      else if (e.slowT > 0) col.setRGB(0.75, 0.9, 1.25);
+      else col.setRGB(1, 1, 1);
+      shadow(e.x, e.z, e.r * sc);
+      if (e.shield > 0 && e.kind !== 2 && nshield < 64) {
+        o.position.set(e.x, e.y + e.r * 0.8, e.z);
+        o.rotation.set(0, t * 0.35, 0);
+        const sr = e.r * 1.75 * (1 + Math.sin(t * 5 + e.id) * 0.035);
+        o.scale.setScalar(sr);
+        o.updateMatrix();
+        shieldBubbles.setMatrixAt(nshield, o.matrix);
+        shieldBubbles.setColorAt(nshield++, shieldCol.set(PALETTE[e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff));
+      }
+      if ((e.elite > 0 || (e.kind === 2 && e.shield > 0)) && nelite < 64) {
+        o.position.set(e.x, 0.09, e.z);
+        o.rotation.set(0, t * (e.elite === 2 ? 2.5 : -1.2), 0);
+        o.scale.setScalar(e.r * (1.65 + Math.sin(t * 6 + e.id) * 0.15));
+        o.updateMatrix();
+        eliteRings.setMatrixAt(nelite, o.matrix);
+        eliteRings.setColorAt(nelite++, shieldCol.set(e.kind === 2 ? PALETTE[e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff : [0xffffff, 0xff5a4a, 0xffd866, 0xb46cff][e.elite] ?? 0xffffff));
+      }
+      if (e.kind === 2) {
+        const rig = bosses[e.boss] ?? bosses[0]!;
+        bossSeen = rig;
+        rig.root.visible = true;
+        rig.root.position.x = e.x;
+        rig.root.position.z = e.z;
+        rig.root.rotation.y = e.yaw;
+        rig.root.scale.setScalar(rig.scale * sc * (hit ? 1.04 : 1));
+        rig.update(e, t, dt);
+        continue;
+      }
+      if (e.freezeT > 0 && ni < 48) {
+        o.position.set(e.x, e.kind === 3 ? e.y - 1 : 0, e.z);
+        o.rotation.set(0, e.id * 1.7, 0);
+        o.scale.setScalar((e.kind === 4 ? 1.5 : e.kind === 0 ? 1 : 0.95) * Math.min(1, e.freezeT * 5));
+        o.updateMatrix();
+        iceBlocks.setMatrixAt(ni++, o.matrix);
+      }
+      o.position.set(e.x, e.y, e.z);
+      if (e.kind === 0) {
+        if (ns >= 40) continue;
+        const sq = 1 + Math.sin(e.anim * 10) * 0.12 + (e.wind > 0 ? 0.3 : 0);
+        o.rotation.set(0, e.yaw, 0);
+        o.scale.set(sc * (2 - sq) * (hit ? 1.15 : 1), sc * sq, sc * (2 - sq));
+        o.updateMatrix();
+        slimes.setMatrixAt(ns, o.matrix);
+        if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : e.id % 3 === 0 ? 0x66c8ff : 0x7fe06a));
+        slimes.setColorAt(ns++, col);
+      } else if (e.kind === 3) {
+        if (nbat >= 24) continue;
+        const flap = e.freezeT > 0 ? 0 : Math.sin(t * 20 + e.id);
+        o.rotation.set(0.2, e.yaw, flap * 0.3);
+        o.scale.set(sc * (0.85 + 0.2 * Math.abs(flap)) * (hit ? 1.15 : 1), sc, sc);
+        o.updateMatrix();
+        bats.setMatrixAt(nbat, o.matrix);
+        bats.setColorAt(nbat++, col);
+      } else if (e.kind === 4) {
+        if (nbr >= 12) continue;
+        o.rotation.set(e.wind > 0 ? -0.35 : Math.sin(e.anim * 6) * 0.06, e.yaw, Math.sin(e.anim * 6) * 0.08);
+        o.scale.setScalar(sc * (hit ? 1.06 : 1));
+        o.updateMatrix();
+        brutes.setMatrixAt(nbr, o.matrix);
+        brutes.setColorAt(nbr++, col);
+      } else if (e.kind === 5) {
+        if (nsh >= 12) continue;
+        o.rotation.set(e.wind > 0 ? -0.3 : 0, e.yaw, Math.sin(e.anim * 8) * 0.06);
+        o.scale.setScalar(sc * (hit ? 1.12 : 1));
+        o.updateMatrix();
+        shamans.setMatrixAt(nsh, o.matrix);
+        shamans.setColorAt(nsh++, col);
+      } else {
+        if (ng >= 40) continue;
+        o.rotation.set(e.wind > 0 ? 0.5 : Math.sin(e.anim * 9) * 0.08, e.yaw, Math.sin(e.anim * 9) * 0.1);
+        o.scale.setScalar(sc * (hit ? 1.12 : 1));
+        o.updateMatrix();
+        goblins.setMatrixAt(ng, o.matrix);
+        goblins.setColorAt(ng++, col);
+      }
+    }
+    for (const b of bosses) if (b !== bossSeen) b.root.visible = false;
+    shieldBubbles.count = nshield;
+    eliteRings.count = nelite;
+    shieldBubbles.instanceMatrix.needsUpdate = eliteRings.instanceMatrix.needsUpdate = true;
+    if (shieldBubbles.instanceColor) shieldBubbles.instanceColor.needsUpdate = true;
+    if (eliteRings.instanceColor) eliteRings.instanceColor.needsUpdate = true;
+    for (const [im, n] of [[bats, nbat], [brutes, nbr], [shamans, nsh]] as const) {
+      im.count = n;
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    slimes.count = ns;
+    goblins.count = ng;
+    iceBlocks.count = ni;
+    iceBlocks.instanceMatrix.needsUpdate = true;
+    slimes.instanceMatrix.needsUpdate = goblins.instanceMatrix.needsUpdate = true;
+    if (slimes.instanceColor) slimes.instanceColor.needsUpdate = true;
+    if (goblins.instanceColor) goblins.instanceColor.needsUpdate = true;
+
+    // ---- projectiles
+    let na = 0, nb = 0, no = 0;
+    for (const pr of g.proj) {
+      o.position.set(pr.x, pr.y, pr.z);
+      o.rotation.set(0, Math.atan2(pr.vx, pr.vz), pr.kind === 1 ? t * 10 : 0);
+      o.scale.setScalar(1);
+      if (pr.kind === 2) o.rotation.set(t * 4, t * 6, 0);
+      o.updateMatrix();
+      if (pr.kind === 0 && na < 48) {
+        arrows.setMatrixAt(na++, o.matrix);
+        if (na <= 8) halo(pr.x, pr.y, pr.z, 1.3, 0, 0.55);
+        if (Math.random() < 0.5) emit(0, pr.x, pr.y, pr.z, 1, 0.5, 0, 0.3, 0.18);
+      } else if (pr.kind === 1 && nb < 24) {
+        bigArrows.setMatrixAt(nb++, o.matrix);
+        if (nb <= 6) halo(pr.x, pr.y, pr.z, 3.4, 0, 0.7);
+        emit(0, pr.x, pr.y, pr.z, 2, 1.5, 0, 0.4, 0.3);
+      } else if (pr.kind === 2 && no < 32) {
+        orbs.setMatrixAt(no++, o.matrix);
+        if (no <= 8) halo(pr.x, pr.y, pr.z, 2, 1, 0.6);
+        emit(1, pr.x, pr.y, pr.z, 1, 0.6, 0, 0.35, 0.2);
+      }
+    }
+    if (g.orbsT > 0) {
+      for (let i = 0; i < 3 && no < 32; i++) {
+        const a = t * 3.2 + (i * TAU) / 3;
+        o.position.set(p.x + Math.cos(a) * 1.5, p.y + 1.2 + Math.sin(t * 2 + i) * 0.25, p.z + Math.sin(a) * 1.5);
+        o.rotation.set(t * 3, t * 5, 0);
+        o.scale.setScalar(1.15);
+        o.updateMatrix();
+        orbs.setMatrixAt(no++, o.matrix);
+        halo(o.position.x, o.position.y, o.position.z, 2.6, 1, 0.65);
+        emit(1, o.position.x, o.position.y, o.position.z, 1, 0.2, 0, 0.45, 0.22);
+        if (Math.random() < 0.4) emit(1, o.position.x, o.position.y, o.position.z, 1, 0.4, 0, 0.4, 0.2);
+      }
+    }
+    arrows.count = na;
+    bigArrows.count = nb;
+    orbs.count = no;
+    arrows.instanceMatrix.needsUpdate = bigArrows.instanceMatrix.needsUpdate = orbs.instanceMatrix.needsUpdate = true;
+
+    let nc = 0;
+    for (const c of g.pickups) {
+      if (nc >= 48) break;
+      o.position.set(c.x, 0.6 + Math.sin(t * 3 + c.x) * 0.15, c.z);
+      o.rotation.set(0, t * 2 + c.z, 0);
+      o.scale.setScalar(Math.min(1, c.t * 4));
+      o.updateMatrix();
+      crystals.setMatrixAt(nc++, o.matrix);
+    }
+    crystals.count = nc;
+    crystals.instanceMatrix.needsUpdate = true;
+
+    // ---- pegasus
+    const pg = g.peg;
+    peg.root.visible = !!pg;
+    if (pg) {
+      const gal = t * 10;
+      const dive = pg.ph === 1, rad = pg.ph === 2, tempest = pg.ph === 3;
+      const u = dive ? Math.min(1, 1 - Math.max(0, pg.pt) / PEGASUS.dive) : 0;
+      const fold = dive ? Math.sin(u * PI) : 0;
+      const landing = dive ? Math.max(0, (u - 0.65) / 0.35) : 0;
+      peg.root.position.set(pg.x, pg.y + (dive ? 0 : Math.sin(t * 4) * 0.1), pg.z);
+      peg.root.rotation.set(pg.pitch, pg.yaw, tempest ? Math.sin(t * 5) * 0.12 : 0);
+      peg.sun.scale.setScalar((rad ? 1.8 : 1) * (1 + Math.sin(t * 5) * 0.05));
+      peg.rings.forEach((rg, i) => rg.rotation.set(t * (1.3 + i), t * (i ? -2.1 : 1.7), 0));
+      peg.root.scale.setScalar(Math.max(0.01, Math.min(1, (PEGASUS.dur - pg.t) * 3, pg.t * 3)));
+      peg.g.rotation.x = dive ? 0 : Math.sin(gal) * 0.025;
+      peg.neck.rotation.x = dive ? -fold * 0.22 + landing * 0.18 : rad ? -0.2 : Math.sin(t * 2.5) * 0.05;
+      peg.legs.forEach((leg, i) => {
+        const front = i < 2;
+        leg.upper.rotation.x = dive ? (front ? -fold * 0.8 + landing * 0.2 : fold * 0.55) : rad ? (front ? -0.8 : 0.2) : Math.sin(gal + (front ? 0 : PI) + i % 2 * 0.5) * 0.45;
+        leg.knee.rotation.x = dive ? (front ? fold * 1.4 : -fold * 0.8) : Math.max(0, Math.sin(gal + i * 0.6)) * (front ? 0.65 : -0.65);
+      });
+      for (const w of peg.wings) {
+        const flap = Math.sin(t * (tempest ? 15 : 7));
+        w.w.rotation.z = w.s * (dive ? fold * 0.9 - landing * 0.45 : rad ? 0.3 + flap * 0.1 : flap * (tempest ? 0.8 : 0.35) + 0.15);
+        w.w.rotation.y = w.s * fold * 0.85;
+        w.layers.forEach((L, j) => { L.rotation.z = w.s * Math.sin(t * 7 - j * 0.5) * (dive ? 0.05 : 0.15); L.rotation.y = w.s * fold * (0.15 + j * 0.13); });
+      }
+      shadow(pg.x, pg.z, 1.6);
+      emit(1, pg.x + (Math.random() - 0.5) * 5, pg.y + 0.5 + Math.random() * 2, pg.z + (Math.random() - 0.5) * 5, 2, 1, -2, 0.7, 0.24);
+      if (dive) emit(Math.random() < 0.4 ? 6 : 1, pg.x + (Math.random() - 0.5) * 2, pg.y + 1 + Math.random() * 2, pg.z + (Math.random() - 0.5) * 2, 6, 2, 0, 0.6, 0.4);
+    }
+    shadows.count = si;
+    shadows.instanceMatrix.needsUpdate = true;
+
+    // ---- VFX pools
+    for (const pl of pools.values()) pl.used = 0;
+    for (const f of g.fx) {
+      const pl = pools.get(f.kind);
+      if (!pl) continue;
+      const it = pl.items[pl.used];
+      if (!it) continue;
+      pl.used++;
+      it.visible = true;
+      pl.upd(it, f, Math.min(f.t / f.dur, 1), t);
+    }
+    for (const pl of pools.values()) for (let i = pl.used; i < pl.items.length; i++) pl.items[i]!.visible = false;
+    halos.count = hi; halos.instanceMatrix.needsUpdate = true; haloOpacity.needsUpdate = true;
+    if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
+
+    let warningCount = 0;
+    for (const tl of g.tele) {
+      if (warningCount >= WARNING_SLOTS) break;
+      o.position.set(tl.x, 0.07, tl.z);
+      o.rotation.set(0, tl.yaw, 0);
+      o.scale.setScalar(tl.r);
+      o.updateMatrix();
+      warnings.setMatrixAt(warningCount, o.matrix);
+      warnings.setColorAt(warningCount, tint.set(TINT[tl.c ?? 4] ?? 0xffffff));
+      warningAngle.setX(warningCount, tl.shape === 0 ? PI : tl.ang);
+      warningProgress.setX(warningCount, Math.min(tl.t / tl.dur, 1));
+      warningCount++;
+    }
+    warnings.count = warningCount;
+    warnings.instanceMatrix.needsUpdate = warningAngle.needsUpdate = warningProgress.needsUpdate = true;
+    if (warnings.instanceColor) warnings.instanceColor.needsUpdate = true;
+
+    parts.update(dt);
+  }
+  return { root, update };
+}

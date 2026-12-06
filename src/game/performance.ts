@@ -1,0 +1,72 @@
+// Browser-side render diagnostics; no React state in the frame loop.
+import type { Camera, Object3D, WebGLRenderer } from "three";
+
+export const TARGET_RESOLUTION = 740;
+/** Keep the shortest render axis at least 740px, even on portrait phones. */
+export function resolutionRatio(width: number, height: number, tier = 0) {
+  const shortest = Math.max(1, Math.min(width, height));
+  const floor = Math.max(1, Math.ceil(TARGET_RESOLUTION / shortest * 10000) / 10000);
+  return floor * ([1, 1.1, 1.2][tier] ?? 1);
+}
+export function createFrameProbe(gl: WebGLRenderer) {
+  let last = 0, elapsed = 0, sum = 0, count = 0, slow = 0, fast = 0;
+  let tier = 0;
+  const samples: { interval: number; work: number; calls: number; triangles: number }[] = [];
+  const dips: { wave: number; fx: number; ms: number; programs: number }[] = [];
+  let latest = { fps: 0, work: 0, calls: 0, triangles: 0, ratio: 1 };
+  const resize = () => {
+    const target = resolutionRatio(gl.domElement.clientWidth, gl.domElement.clientHeight, tier);
+    if (Math.abs(gl.getPixelRatio() - target) > 0.01) gl.setPixelRatio(target);
+  };
+  return {
+    sample(now: number, work: number, dt: number, wave: number, fx: number) {
+      const interval = last ? now - last : 0;
+      last = now;
+      if (document.hidden || interval <= 0 || interval > 500) return;
+      const row = { interval, work, calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+      if (import.meta.env.DEV) {
+        samples.push(row);
+        if (samples.length > 600) samples.shift();
+        if (interval > 45) {
+          const prev = dips[dips.length - 1];
+          if (!prev || prev.wave !== wave || prev.fx !== fx) dips.push({ wave, fx, ms: interval, programs: gl.info.programs?.length ?? 0 });
+          else prev.ms = Math.max(prev.ms, interval);
+          if (dips.length > 30) dips.shift();
+        }
+      }
+      elapsed += dt; sum += interval; count++;
+      if (elapsed < 1) return;
+      const average = sum / count;
+      latest = { fps: Math.round(1000 / average), work, calls: row.calls, triangles: row.triangles, ratio: gl.getPixelRatio() };
+      slow = average > 24 ? slow + elapsed : 0;
+      fast = average < 17.5 ? fast + elapsed : 0;
+      if (slow > 3 && tier > 0) { tier--; slow = fast = 0; }
+      else if (fast > 12 && tier < 2) { tier++; slow = fast = 0; }
+      resize();
+      elapsed = sum = count = 0;
+    },
+    resize,
+    get latest() { return latest; },
+    report() {
+      const sorted = samples.map((s) => s.interval).sort((a, b) => a - b);
+      const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+      return `# Skyfrost render report\nFrames: ${samples.length}\nFPS: ${latest.fps}\nFrame p95: ${p95.toFixed(1)} ms\nGame work: ${latest.work.toFixed(2)} ms\nDraw calls: ${latest.calls}\nTriangles: ${latest.triangles}\nPixel ratio: ${gl.getPixelRatio()}\nGPU time: unavailable; frame interval also includes browser/display wait\nRenderer: ${gl.getContext().getParameter(gl.getContext().RENDERER)}\nDips: ${JSON.stringify(dips)}`;
+    },
+    async sweep(scene: Object3D, camera: Camera) {
+      // Diagnostic-only weighing at a fixed camera; never leave a group hidden.
+      const results: { group: string; calls: number; triangles: number; cpuMs: number }[] = [];
+      const render = async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const start = performance.now(); gl.render(scene, camera);
+        return { calls: gl.info.render.calls, triangles: gl.info.render.triangles, cpuMs: performance.now() - start };
+      };
+      results.push({ group: "all", ...await render() });
+      for (const group of scene.children.filter((o) => o.visible)) {
+        const visible = group.visible;
+        try { group.visible = false; results.push({ group: group.name || group.type, ...await render() }); }
+        finally { group.visible = visible; }
+      }
+      return results;
+    },
+  };
+}

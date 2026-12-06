@@ -1,0 +1,327 @@
+// Canvas, single stepper, camera rig and input wiring. The simulation lives in ./engine.
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { createGame, startGame, startWorldBossTest, step } from "./engine";
+import { createFrameProbe } from "./performance";
+import { cam, held, input, joy, keys } from "./input";
+import { initAudio, play } from "./audio";
+import { useHud } from "./store";
+import { createWorld } from "./scene/world";
+import { createEntities } from "./scene/entities";
+import { Hud } from "./Hud";
+import { ARENA_NAMES, bossDef, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS } from "./rules";
+
+export const game = createGame();
+let diagnostics: ReturnType<typeof createFrameProbe> | null = null;
+export const performanceReport = () => diagnostics?.report() ?? "Belum ada frame.";
+
+const CAM_DIST = 10.5;
+const CAM_HEIGHT = 1.5;
+const CAM_FOLLOW = 9;
+const LOOK_SENS_MOUSE = 0.0026;
+const LOOK_SENS_TOUCH = 0.0055;
+const PITCH_MIN = 0.06;
+const PITCH_MAX = 1.15;
+/** How far the sky dims while Anastasya is in her ice form (her ultimate dims it fully). */
+const DUSK_ICE_FORM = 0.55;
+const DUSK_SPEED = 3;
+/** Floating damage numbers: pooled DOM labels, coloured by the element that dealt the hit. */
+const NUM_SLOTS = 40;
+const NUM_RISE = 1.5;
+const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)"];
+const _proj = new THREE.Vector3();
+
+export function begin() {
+  initAudio();
+  startGame(game);
+  cam.yaw = 0;
+  cam.pitch = 0.38;
+  cam.zoom = 1;
+  useHud.setState({ phase: "playing" });
+}
+
+export function beginWorldBoss(stage: number) {
+  initAudio();
+  if (!startWorldBossTest(game, stage)) return;
+  held.mouse = held.key = held.touch = false;
+  keys.clear(); joy.x = joy.y = 0;
+  Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
+  cam.yaw = 0; cam.pitch = 0.38; cam.zoom = 1.55;
+  syncHud();
+}
+
+function syncHud() {
+  const g = game;
+  const boss = g.enemies.find((e) => e.kind === 2 && !e.dead);
+  const arena = worldArena(g.wave);
+  const envLabel = (arena >= 0 ? ARENA_NAMES[arena] : WEATHER_NAMES[weatherIndex(g.worldKills)]) ?? "";
+  useHud.setState({
+    phase: g.phase,
+    hp: g.hp,
+    maxHp: g.maxHp,
+    wave: g.wave,
+    left: g.enemies.length,
+    kills: g.kills,
+    active: g.active,
+    heroes: g.heroes.map((h) => ({ eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
+    switchCd: g.switchCd,
+    dashCd: g.p.dashCd,
+    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossDef(boss.boss).name } : null,
+    stacks: g.bossKills,
+    banner: g.banner.t > 0 ? g.banner.text : "",
+    covenant: g.orbsT,
+    pegasus: g.peg?.t ?? 0,
+    plunge: g.plunge !== null,
+    envLabel,
+    bossTest: g.bossTest,
+    blessing: !!boss,
+    bossAttack: boss && boss.boss >= 3 && boss.wind > 0 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : "",
+  });
+}
+
+function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTMLDivElement | null> }) {
+  const scene = useThree((s) => s.scene);
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const probe = useMemo(() => createFrameProbe(gl), [gl]);
+  const world = useMemo(createWorld, []);
+  const ents = useMemo(createEntities, []);
+  const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
+  const hudT = useRef(0);
+  const frames = useRef(0);
+  const dark = useRef(0);
+
+  useEffect(() => {
+    diagnostics = probe;
+    probe.resize();
+    window.addEventListener("resize", probe.resize);
+    world.root.name = "world"; ents.root.name = "entities";
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>)["__render"] = {
+        report: probe.report,
+        stats: () => ({ ...probe.latest, calls: gl.info.render.calls, triangles: gl.info.render.triangles, ratio: gl.getPixelRatio() }),
+        sweep: () => probe.sweep(scene, camera),
+      };
+    }
+    scene.fog = world.fog;
+    return () => {
+      scene.fog = null;
+      window.removeEventListener("resize", probe.resize);
+    };
+  }, [scene, world, ents, gl, camera, probe]);
+
+  useFrame((st, delta) => {
+    const frameStart = performance.now();
+    const dt = Math.min(delta, 0.05);
+    const t = st.clock.elapsedTime;
+
+    // 1. input
+    let mx = joy.x;
+    let my = joy.y;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) my += 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) my -= 1;
+    input.mx = mx;
+    input.my = my;
+    input.camYaw = cam.yaw;
+    input.attack = held.mouse || held.key || held.touch;
+    if (game.phase === "menu") cam.yaw += dt * 0.12;
+
+    // 2. simulation
+    const was = game.phase;
+    step(game, input, dt);
+
+    // 3. audio
+    for (const s of game.sfx) play(s);
+    game.sfx.length = 0;
+
+    // 4. camera
+    const p = game.p;
+    const worldBoss = game.enemies.find((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
+    const bossDistance = worldBoss ? Math.hypot(worldBoss.x - p.x, worldBoss.z - p.z) : 30;
+    const bossFraming = worldBoss ? Math.max(0, 1 - bossDistance / 32) : 0;
+    const k = 1 - Math.exp(-CAM_FOLLOW * dt);
+    tgt.current.x += (p.x - tgt.current.x) * k;
+    tgt.current.y += (p.y + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * k;
+    tgt.current.z += (p.z - tgt.current.z) * k;
+    const c = st.camera as THREE.PerspectiveCamera;
+    const portrait = st.size.height > st.size.width;
+    const dist = CAM_DIST * (portrait ? 1.25 : 1) * Math.max(cam.zoom, worldBoss ? 1.65 : 1);
+    const cp = Math.cos(cam.pitch);
+    const sh = game.shake * 0.35;
+    c.position.set(
+      tgt.current.x + Math.sin(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
+      Math.max(tgt.current.y + Math.sin(cam.pitch) * dist + (Math.random() - 0.5) * sh, 0.4),
+      tgt.current.z + Math.cos(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
+    );
+    c.lookAt(tgt.current);
+
+    // 5. scene
+    const pxScale = (st.size.height * gl.getPixelRatio()) / (2 * Math.tan((c.fov * Math.PI) / 360));
+    const anaIce = game.phase === "playing" && game.active === 0 && (game.heroes[0]?.eT ?? 0) > 0;
+    const dkTarget = game.dark > 0 ? 1 : anaIce ? DUSK_ICE_FORM : 0;
+    dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
+    world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills));
+    ents.update(game, dt, t, pxScale);
+
+    // 5b. damage numbers: project each hit to the screen and move its pooled label
+    const host = numsEl.current;
+    if (host) {
+      const small = st.size.width < 640;
+      for (let i = 0; i < NUM_SLOTS; i++) {
+        const el = host.children[i] as HTMLElement | undefined;
+        if (!el) break;
+        const n = game.nums[i];
+        if (n) _proj.set(n.x, n.y + (1 - (1 - n.t / DMG_NUM_LIFE) ** 2) * NUM_RISE, n.z).project(c);
+        if (!n || _proj.z > 1 || _proj.z < -1) {
+          if (el.style.display !== "none") el.style.display = "none";
+          continue;
+        }
+        const k = n.t / DMG_NUM_LIFE;
+        const id = String(n.id);
+        if (el.dataset["id"] !== id) {
+          el.dataset["id"] = id;
+          el.textContent = `${n.crit ? "✦ " : ""}${n.v}`;
+          el.dataset["crit"] = String(n.crit);
+          el.style.color = NUM_COLORS[n.c] ?? "var(--foreground)";
+          el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
+        }
+        el.style.display = "block";
+        el.style.opacity = String(k > 0.6 ? (1 - k) / 0.4 : 1);
+        const popS = k < 0.15 ? 1.6 - (k / 0.15) * 0.6 : 1;
+        el.style.transform = `translate3d(${((_proj.x * 0.5 + 0.5) * st.size.width).toFixed(1)}px,${((0.5 - _proj.y * 0.5) * st.size.height).toFixed(1)}px,0) translate(-50%,-50%) scale(${popS.toFixed(2)})`;
+      }
+    }
+
+    // 6. HUD (10 Hz)
+    hudT.current -= dt;
+    if (hudT.current <= 0 || was !== game.phase) {
+      hudT.current = 0.1;
+      syncHud();
+    }
+    if (frames.current < 3 && ++frames.current === 3) onReady();
+    probe.sample(frameStart, performance.now() - frameStart, Math.min(delta, 0.25), game.wave, game.fx.length);
+  });
+
+  return (
+    <>
+      <primitive object={world.root} />
+      <primitive object={ents.root} />
+    </>
+  );
+}
+
+export default function GameScreen() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const nums = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>)["__game"] = {
+        game,
+        input,
+        cam,
+        begin,
+        bossTest: beginWorldBoss,
+        sim(seconds: number) {
+          for (let i = 0; i < seconds * 60; i++) step(game, input, 1 / 60);
+        },
+      };
+    }
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const c = e.code;
+      keys.add(c);
+      if (c === "KeyE") input.skill = true;
+      else if (c === "KeyQ") input.burst = true;
+      else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
+      else if (c === "KeyJ") held.key = true;
+      else if (c >= "Digit1" && c <= "Digit4") input.switchTo = Number(c.slice(5)) - 1;
+      else if (c === "Enter" && game.phase !== "playing") begin();
+      if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.delete(e.code);
+      if (e.code === "KeyJ") held.key = false;
+    };
+    const blur = () => {
+      keys.clear();
+      held.key = held.mouse = held.touch = false;
+      joy.x = joy.y = 0;
+    };
+    const touches = new Map<number, { x: number; y: number }>();
+    const look = (dx: number, dy: number, s: number) => {
+      cam.yaw -= dx * s;
+      cam.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, cam.pitch + dy * s));
+    };
+    const pd = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") {
+        if (e.button === 0 && game.phase === "playing") {
+          initAudio();
+          held.mouse = true;
+          if (document.pointerLockElement !== el) {
+            try {
+              void Promise.resolve(el.requestPointerLock()).catch(() => {});
+            } catch {
+              /* pointer lock unavailable: drag still rotates */
+            }
+          }
+        }
+      } else touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    };
+    const pm = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") {
+        if (document.pointerLockElement === el || e.buttons) look(e.movementX, e.movementY, LOOK_SENS_MOUSE);
+        return;
+      }
+      const l = touches.get(e.pointerId);
+      if (!l) return;
+      look(e.clientX - l.x, e.clientY - l.y, LOOK_SENS_TOUCH);
+      l.x = e.clientX;
+      l.y = e.clientY;
+    };
+    const pu = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") held.mouse = false;
+      else touches.delete(e.pointerId);
+    };
+    const ctx = (e: Event) => e.preventDefault();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    el.addEventListener("pointerdown", pd);
+    el.addEventListener("pointermove", pm);
+    window.addEventListener("pointerup", pu);
+    window.addEventListener("pointercancel", pu);
+    el.addEventListener("contextmenu", ctx);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+      el.removeEventListener("pointerdown", pd);
+      el.removeEventListener("pointermove", pm);
+      window.removeEventListener("pointerup", pu);
+      window.removeEventListener("pointercancel", pu);
+      el.removeEventListener("contextmenu", ctx);
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 touch-none overflow-hidden bg-ink select-none">
+      <div ref={wrap} className="absolute inset-0">
+        <Canvas flat dpr={1} camera={{ fov: 55, near: 0.1, far: 1200, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+          <Scene numsEl={nums} onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")} />
+        </Canvas>
+      </div>
+      <div ref={nums} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: NUM_SLOTS }, (_, i) => (
+          <span key={i} data-testid="dmg-num" className="dmg-num absolute top-0 left-0" style={{ display: "none" }} />
+        ))}
+      </div>
+      <Hud />
+    </div>
+  );
+}

@@ -1,0 +1,493 @@
+// Floating stone arena above a bright anime sky.
+import * as THREE from "three";
+import { ARENA_R } from "../rules";
+import { mats } from "./builders";
+import { createSanctums } from "./sanctum";
+import { createBossTerrain } from "./terrain";
+
+const FLOOR_R = ARENA_R + 1.6;
+const NOISE = `
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<3;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }`;
+
+interface Theme {
+  skyBot: number;
+  skyMid: number;
+  skyTop: number;
+  cloud: number;
+  sun: number;
+  fog: number;
+  hemiSky: number;
+  hemiGnd: number;
+  hemiInt: number;
+  dlCol: number;
+  dlInt: number;
+  floor: number;
+  stone: number;
+  ruin: number;
+  rune1: number;
+  rune2: number;
+  cry: number;
+  cryEm: number;
+  mote1: number;
+  mote2: number;
+  fall: number; // +1 rises, -1 falls (snow/rain)
+  stars: number; // 0..1 starfield & nebula strength
+  eclipse: number; // 0..1 blood ring eclipse
+  voidHole: number; // 0..1 cosmic black hole disc
+  grass: boolean;
+}
+
+// 5 regular-stage weather moods (shifting after each World Boss defeat)
+const WEATHERS: readonly Theme[] = [
+  { skyBot: 0xfff2db, skyMid: 0x8fccff, skyTop: 0x3880f5, cloud: 0xffffff, sun: 0xfffae6, fog: 0xcfe6ff, hemiSky: 0xdcefff, hemiGnd: 0x8a94c8, hemiInt: 1.5, dlCol: 0xfff4dd, dlInt: 2.2, floor: 0xffffff, stone: 0x66708f, ruin: 0x8792b4, rune1: 0xffb840, rune2: 0xfff2b3, cry: 0xbfeaff, cryEm: 0x2a5f88, mote1: 0xffc7db, mote2: 0xfff2b3, fall: 0.4, stars: 0, eclipse: 0, voidHole: 0, grass: true },
+  { skyBot: 0xff9e5e, skyMid: 0xf07855, skyTop: 0x3b2c6e, cloud: 0xffd1a8, sun: 0xffc86b, fog: 0xd99b82, hemiSky: 0xffd2a6, hemiGnd: 0x6e475c, hemiInt: 1.35, dlCol: 0xffb470, dlInt: 2.0, floor: 0xf5decb, stone: 0x6b5663, ruin: 0x8f747d, rune1: 0xff9830, rune2: 0xffe49e, cry: 0xffc58a, cryEm: 0x6e351c, mote1: 0xffb36b, mote2: 0xffe3a1, fall: 0.35, stars: 0.2, eclipse: 0, voidHole: 0, grass: true },
+  { skyBot: 0x2b457a, skyMid: 0x162452, skyTop: 0x070c26, cloud: 0x5c75a8, sun: 0xa8e0ff, fog: 0x1d2e5c, hemiSky: 0x7cb8e8, hemiGnd: 0x2a3559, hemiInt: 1.15, dlCol: 0xa6dcff, dlInt: 1.5, floor: 0xc9dbff, stone: 0x424e73, ruin: 0x5a6b94, rune1: 0x4de6ff, rune2: 0xb8f7ff, cry: 0x8ce8ff, cryEm: 0x1b5c7a, mote1: 0x66f0ff, mote2: 0xd6fcff, fall: 0.25, stars: 0.85, eclipse: 0, voidHole: 0, grass: true },
+  { skyBot: 0x3a2a4d, skyMid: 0x221736, skyTop: 0x0c0718, cloud: 0x4e3c66, sun: 0xc89eff, fog: 0x241936, hemiSky: 0x9b7cc4, hemiGnd: 0x261a33, hemiInt: 1.05, dlCol: 0xc7a3ff, dlInt: 1.35, floor: 0xb8acc9, stone: 0x372d47, ruin: 0x4d4061, rune1: 0xb86eff, rune2: 0xe8ccff, cry: 0xc28cff, cryEm: 0x421d6b, mote1: 0xb56eff, mote2: 0xe3ccff, fall: -0.7, stars: 0.55, eclipse: 0, voidHole: 0, grass: false },
+  { skyBot: 0xffd7c2, skyMid: 0xffb3c6, skyTop: 0x6b7be8, cloud: 0xfff3eb, sun: 0xfff7cf, fog: 0xf2d9e6, hemiSky: 0xffeef2, hemiGnd: 0x9e8ec4, hemiInt: 1.65, dlCol: 0xfff2cf, dlInt: 2.35, floor: 0xfff7f2, stone: 0x7a7699, ruin: 0xa39cc2, rune1: 0xffc852, rune2: 0xffffff, cry: 0xffe8a3, cryEm: 0x755924, mote1: 0xffe599, mote2: 0xffcce0, fall: 0.5, stars: 0.15, eclipse: 0, voidHole: 0, grass: true },
+];
+
+// 4 World Boss thematic arenas (Stage 25 / 50 / 75 / 100) matching the visual reference
+const ARENAS: readonly Theme[] = [
+  // Stage 25: Glacial Frozen Citadel (es kristal glasial, badai salju lebat, rune es biru)
+  { skyBot: 0xa8dcff, skyMid: 0x4a82bd, skyTop: 0x132b54, cloud: 0xd6f0ff, sun: 0xd9f7ff, fog: 0x78b0dc, hemiSky: 0xc4ecff, hemiGnd: 0x3b638f, hemiInt: 1.45, dlCol: 0xdcf4ff, dlInt: 2.0, floor: 0x9cd8ff, stone: 0x355c85, ruin: 0x75b8e3, rune1: 0x38d4ff, rune2: 0xd9fbff, cry: 0x8ce8ff, cryEm: 0x1c79a8, mote1: 0xffffff, mote2: 0xa6e8ff, fall: -1.8, stars: 0.25, eclipse: 0, voidHole: 0, grass: false },
+  // Stage 50: Volcanic Caldera / Obsidian Rift (obsidian hitam dengan retakan lava, hujan abu bara api)
+  { skyBot: 0xff5a1f, skyMid: 0x8f2214, skyTop: 0x1a0808, cloud: 0x4a1e19, sun: 0xff822e, fog: 0x5c1c12, hemiSky: 0xff8c52, hemiGnd: 0x2e110d, hemiInt: 1.25, dlCol: 0xff9b4a, dlInt: 1.9, floor: 0x332b2d, stone: 0x1f191c, ruin: 0x332528, rune1: 0xff3b0a, rune2: 0xffb833, cry: 0xff6b26, cryEm: 0x9e2508, mote1: 0xff5e1a, mote2: 0xffc84a, fall: 1.3, stars: 0.1, eclipse: 0, voidHole: 0, grass: false },
+  // Stage 75: Abyssal Cosmic Void (cincin rune ungu, nebula galaksi, lubang hitam di langit)
+  { skyBot: 0x3d1c73, skyMid: 0x170b38, skyTop: 0x04020d, cloud: 0x34195e, sun: 0xc278ff, fog: 0x1b0d38, hemiSky: 0xa96eff, hemiGnd: 0x1a0d30, hemiInt: 1.15, dlCol: 0xc99eff, dlInt: 1.55, floor: 0x4a3b6e, stone: 0x1a132e, ruin: 0x3a2961, rune1: 0xa348ff, rune2: 0xf0d6ff, cry: 0xb86eff, cryEm: 0x571d9e, mote1: 0xb866ff, mote2: 0xf2dbff, fall: 0.2, stars: 1, eclipse: 0, voidHole: 1, grass: false },
+  // Stage 100: Eclipse Realm (reruntuhan kuil terbelah crimson, gerhana cincin darah, petir merah-hitam)
+  { skyBot: 0x8a1826, skyMid: 0x380b15, skyTop: 0x0d0306, cloud: 0x3d121a, sun: 0xff2e3d, fog: 0x3d0d16, hemiSky: 0xff5e66, hemiGnd: 0x1f080d, hemiInt: 1.2, dlCol: 0xff7066, dlInt: 1.75, floor: 0x3b292e, stone: 0x1f1418, ruin: 0x3d2229, rune1: 0xe6192e, rune2: 0xff8070, cry: 0xff3849, cryEm: 0x8c0e1c, mote1: 0xff3344, mote2: 0xffa699, fall: 0.9, stars: 0.45, eclipse: 1, voidHole: 0, grass: false },
+];
+
+function floorTexture() {
+  const S = 1024;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#6e7b9b";
+  x.fillRect(0, 0, S, S);
+  x.translate(S / 2, S / 2);
+  const rings = [0.12, 0.26, 0.42, 0.6, 0.78, 0.93, 1];
+  for (let i = rings.length - 1; i > 0; i--) {
+    const r0 = rings[i - 1]! * S * 0.5, r1 = rings[i]! * S * 0.5;
+    const n = 6 + i * 5;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2 + i * 0.3, a1 = ((k + 1) / n) * Math.PI * 2 + i * 0.3;
+      const v = 95 + Math.floor(Math.random() * 28);
+      x.fillStyle = `rgb(${v},${v + 12},${v + 42})`;
+      x.beginPath();
+      x.arc(0, 0, r1, a0, a1);
+      x.arc(0, 0, r0, a1, a0, true);
+      x.closePath();
+      x.fill();
+      x.strokeStyle = "rgba(40,48,80,0.55)";
+      x.lineWidth = 3;
+      x.stroke();
+    }
+  }
+  x.fillStyle = "#8590b4";
+  x.beginPath();
+  x.arc(0, 0, rings[0]! * S * 0.5, 0, 7);
+  x.fill();
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = `rgba(${Math.random() < 0.5 ? "255,255,255" : "20,30,60"},${Math.random() * 0.06})`;
+    x.fillRect((Math.random() - 0.5) * S, (Math.random() - 0.5) * S, 3 + Math.random() * 14, 3 + Math.random() * 14);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export function createWorld() {
+  const root = new THREE.Group();
+  const sanctums = createSanctums();
+  const terrains = createBossTerrain();
+  root.add(...terrains);
+  root.add(...sanctums);
+  const m = mats();
+  const time = { value: 0 };
+  const dark = { value: 0 };
+  const flash = { value: 0 };
+  const sun = new THREE.Vector3(0.45, 0.5, -0.74).normalize();
+  const uSkyBot = { value: new THREE.Color(WEATHERS[0]!.skyBot) };
+  const uSkyMid = { value: new THREE.Color(WEATHERS[0]!.skyMid) };
+  const uSkyTop = { value: new THREE.Color(WEATHERS[0]!.skyTop) };
+  const uCloudCol = { value: new THREE.Color(WEATHERS[0]!.cloud) };
+  const uSunCol = { value: new THREE.Color(WEATHERS[0]!.sun) };
+  const uStars = { value: 0 };
+  const uEclipse = { value: 0 };
+  const uVoidHole = { value: 0 };
+  const uArena = { value: -1 };
+  const uRune1 = { value: new THREE.Color(WEATHERS[0]!.rune1) };
+  const uRune2 = { value: new THREE.Color(WEATHERS[0]!.rune2) };
+  const uMote1 = { value: new THREE.Color(WEATHERS[0]!.mote1) };
+  const uMote2 = { value: new THREE.Color(WEATHERS[0]!.mote2) };
+  const uFall = { value: WEATHERS[0]!.fall };
+
+  // toon sky with dynamic weather, nebula, black hole & blood-ring eclipse
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(500, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTime: time, uSun: { value: sun }, uDark: dark, uFlash: flash,
+        uSkyBot, uSkyMid, uSkyTop, uCloudCol, uSunCol, uStars, uEclipse, uVoidHole, uArena,
+      },
+      vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+      fragmentShader: `varying vec3 vDir; uniform float uTime; uniform vec3 uSun; uniform float uDark; uniform float uFlash;
+      uniform vec3 uSkyBot; uniform vec3 uSkyMid; uniform vec3 uSkyTop; uniform vec3 uCloudCol; uniform vec3 uSunCol;
+      uniform float uStars; uniform float uEclipse; uniform float uVoidHole; uniform float uArena; ${NOISE}
+      void main(){
+        vec3 d = normalize(vDir); float h = d.y;
+        vec3 col = mix(uSkyBot, uSkyMid, smoothstep(-.02,.24,h));
+        col = mix(col, uSkyTop, smoothstep(.15,.85,h));
+        col = mix(col, mix(uSkyBot, uSkyMid, .5), smoothstep(0.,-.35,h));
+        float s = dot(d, uSun);
+        // Normal sun, Blood-Ring Eclipse (Stage 100), or Cosmic Black Hole (Stage 75)
+        float normalSun = max(0., 1. - uEclipse - uVoidHole);
+        col += uSunCol * pow(max(s,0.), 20.) * .4 * normalSun;
+        col = mix(col, uSunCol, smoothstep(.9965,.9972,s) * normalSun);
+        if(uEclipse > .01){
+          float ring = smoothstep(.984,.991,s) * (1. - smoothstep(.991,.995,s));
+          float core = smoothstep(.991,.993,s);
+          col += vec3(1.,.14,.18) * pow(max(s,0.), 16.) * .65 * uEclipse;
+          col = mix(col, vec3(1.,.22,.22), ring * uEclipse);
+          col = mix(col, vec3(.02,.0,.01), core * uEclipse);
+        }
+        if(uVoidHole > .01){
+          float halo = smoothstep(.982,.990,s) * (1. - smoothstep(.990,.994,s));
+          float core = smoothstep(.990,.9925,s);
+          col += vec3(.65,.28,1.) * pow(max(s,0.), 18.) * .7 * uVoidHole;
+          col = mix(col, vec3(.85,.65,1.), halo * uVoidHole);
+          col = mix(col, vec3(.01,.0,.03), core * uVoidHole);
+        }
+        // Nebula & starfield for Cosmic Void / Aurora / Eclipse
+        if(uStars > .01){
+          float neb = fbm(vec2(d.x*2.6 + uTime*.02, d.z*2.6 - uTime*.015)) * smoothstep(.02,.35,h);
+          col += mix(vec3(.25,.75,.85), vec3(.62,.24,.95), uVoidHole) * smoothstep(.42,.78,neb) * .48 * uStars;
+          vec2 sg = floor(d.xz / (abs(h)+.2) * 68.);
+          col += vec3(.92,.95,1.) * step(.989, hash(sg)) * smoothstep(.03,.25,h) * (.55+.45*sin(uTime*3.+hash(sg+1.)*40.)) * uStars;
+        }
+        vec2 uv = d.xz / (abs(h) + .22) * 1.3 + vec2(uTime*.012, 0.);
+        float n = fbm(uv);
+        float fade = smoothstep(.0,.16,h) * (1.-smoothstep(.6,.95,h));
+        float c1 = smoothstep(.52,.54,n), c2 = smoothstep(.62,.64,n);
+        col = mix(col, mix(uSkyMid, uCloudCol, .65), c1*fade*(1.-uVoidHole*.65));
+        col = mix(col, uCloudCol, c2*fade*(1.-uVoidHole*.7));
+        // Crimson lightning flash during Eclipse Realm
+        col += vec3(1.,.24,.28) * uFlash * smoothstep(.0,.5,h);
+        if(uArena > 2.5){
+          float bolt = abs(d.x - .32*sin(h*14.) - .07*sin(h*47.));
+          col += uSunCol * (1.-smoothstep(.003,.015,bolt)) * uFlash * smoothstep(.02,.16,h);
+        }
+        if(uArena > .5 && uArena < 1.5){
+          vec2 ash = vec2(d.x*11.+h*5., h*14.+uTime*.22);
+          float streak = (1.-smoothstep(.006,.025,abs(fract(ash.x)-.5))) * pow(max(0.,1.-fract(ash.y)),12.);
+          col += uSunCol * streak * step(.75,hash(floor(ash))) * smoothstep(.03,.25,h);
+        }
+        if(uArena > -.5 && uArena < .5){
+          float curtain = .5+.5*sin(d.x*8.+d.z*5.+sin(h*7.+uTime*.12));
+          col += uSunCol * pow(curtain,7.) * smoothstep(.12,.35,h)*(1.-smoothstep(.5,.85,h))*.18;
+        }
+        // frozen night: deep blue dusk with stars and a drifting aurora
+        if(uDark > .01){
+        vec3 night = mix(vec3(.20,.30,.62), vec3(.03,.05,.20), smoothstep(-.05,.75,h));
+        night = mix(night, vec3(.30,.42,.74), smoothstep(0.,-.35,h));
+        float au = fbm(vec2(d.x*3. + uTime*.05, d.z*3.)) * smoothstep(.08,.3,h) * (1.-smoothstep(.45,.8,h));
+        night += vec3(.25,.75,.85) * smoothstep(.45,.8,au) * .45;
+        vec2 sg = floor(d.xz / (abs(h)+.2) * 60.);
+        night += vec3(.9,.95,1.) * step(.992, hash(sg)) * smoothstep(.05,.3,h) * (.6+.4*sin(uTime*3.+hash(sg+1.)*40.));
+        night = mix(night, vec3(.42,.52,.80), c1*fade*.5);
+        col = mix(col, night, uDark);
+        }
+        gl_FragColor = vec4(col,1.);
+      }`,
+    }),
+  );
+  sky.renderOrder = -10;
+  sky.frustumCulled = false;
+  root.add(sky);
+
+  const hemi = new THREE.HemisphereLight(0xdcefff, 0x8a94c8, 1.5);
+  root.add(hemi);
+  const dl = new THREE.DirectionalLight(0xfff4dd, 2.2);
+  dl.position.copy(sun).multiplyScalar(50);
+  root.add(dl);
+
+  // sea of clouds below
+  const cloudMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: m.grad });
+  const clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), cloudMat, 110);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < 110; i++) {
+    // the cloud sea stays far below the floor; the few high clouds sit far out on the horizon, so none can drift over the arena
+    const high = i < 14;
+    const a = Math.random() * 6.283, r = high ? 230 + Math.random() * 120 : 60 + Math.random() * 190;
+    const s = 8 + Math.random() * 22;
+    o.position.set(Math.cos(a) * r, high ? 30 + Math.random() * 70 : -34 - Math.random() * 14, Math.sin(a) * r);
+    o.scale.set(s * 1.6, s * 0.55, s * 1.3);
+    o.updateMatrix();
+    clouds.setMatrixAt(i, o.matrix);
+  }
+  root.add(clouds);
+
+  // stone platform
+  const stone = new THREE.MeshToonMaterial({ color: 0x66708f, gradientMap: m.grad });
+  const top = new THREE.MeshToonMaterial({ map: floorTexture(), gradientMap: m.grad });
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(FLOOR_R, FLOOR_R - 0.6, 1.4, 64), [stone, top, stone]);
+  floor.position.y = -0.7;
+  root.add(floor);
+  const underMat = new THREE.MeshToonMaterial({ color: 0x4d5674, gradientMap: m.grad });
+  const under = new THREE.Mesh(new THREE.ConeGeometry(FLOOR_R - 0.6, 20, 11), underMat);
+  under.rotation.x = Math.PI;
+  under.position.y = -11.4;
+  root.add(under);
+  const rocks = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3, 5), new THREE.MeshToonMaterial({ color: 0x586285, gradientMap: m.grad }), 16);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * 6.283 + Math.random() * 0.3, r = FLOOR_R * (0.45 + Math.random() * 0.5);
+    o.position.set(Math.cos(a) * r, -3 - Math.random() * 2, Math.sin(a) * r);
+    o.rotation.set(Math.PI, Math.random() * 6, 0);
+    o.scale.set(1.5 + Math.random() * 1.5, 1 + Math.random() * 2, 1.5 + Math.random() * 1.5);
+    o.updateMatrix();
+    rocks.setMatrixAt(i, o.matrix);
+  }
+  root.add(rocks);
+
+  // low ruined wall stones on the rim (kept short so they never hide the fight)
+  const ruinMat = new THREE.MeshToonMaterial({ color: 0x8792b4, gradientMap: m.grad });
+  const ruins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), ruinMat, 44);
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * 6.283 + (Math.random() - 0.5) * 0.05;
+    const hgt = i % 4 === 0 ? 1.3 + Math.random() * 1.1 : 0.35 + Math.random() * 0.5;
+    o.position.set(Math.cos(a) * (FLOOR_R - 0.55), hgt / 2, Math.sin(a) * (FLOOR_R - 0.55));
+    o.rotation.set((Math.random() - 0.5) * 0.12, -a + Math.PI / 2 + (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.12);
+    o.scale.set(i % 4 === 0 ? 0.9 : 2.4 + Math.random() * 0.5, hgt, i % 4 === 0 ? 0.9 : 0.6);
+    o.updateMatrix();
+    ruins.setMatrixAt(i, o.matrix);
+  }
+  root.add(ruins);
+
+  // distant floating islands, each with a tall monolith and a glowing crystal
+  const NI = 9;
+  const isl = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1.6, 7), new THREE.MeshToonMaterial({ color: 0x5c6688, gradientMap: m.grad }), NI);
+  const islTop = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.12, 7), new THREE.MeshToonMaterial({ color: 0x6fc27a, gradientMap: m.grad }), NI);
+  const mono = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.16, 1, 5), ruinMat, NI);
+  const monoGemMat = new THREE.MeshBasicMaterial({ color: 0xbfeaff, fog: false });
+  const monoGem = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), monoGemMat, NI);
+  for (let i = 0; i < NI; i++) {
+    const a = (i / NI) * 6.283 + Math.random() * 0.4, r = 62 + Math.random() * 55;
+    const s = 7 + Math.random() * 7, y = -14 + Math.random() * 22;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    o.rotation.set(Math.PI, Math.random() * 6, 0);
+    o.position.set(x, y - s * 0.8, z);
+    o.scale.set(s, s, s);
+    o.updateMatrix();
+    isl.setMatrixAt(i, o.matrix);
+    o.rotation.set(0, Math.random() * 6, 0);
+    o.position.set(x, y, z);
+    o.scale.set(s, 1, s);
+    o.updateMatrix();
+    islTop.setMatrixAt(i, o.matrix);
+    o.position.set(x, y + s * 0.9, z);
+    o.scale.set(s * 0.9, s * 1.8, s * 0.9);
+    o.updateMatrix();
+    mono.setMatrixAt(i, o.matrix);
+    o.position.set(x, y + s * 2.1, z);
+    o.scale.set(s * 0.12, s * 0.26, s * 0.12);
+    o.updateMatrix();
+    monoGem.setMatrixAt(i, o.matrix);
+  }
+  root.add(isl, islTop, mono, monoGem);
+
+  // glowing golden rune inlay
+  const inlay = new THREE.Mesh(
+    new THREE.CircleGeometry(ARENA_R + 0.6, 64),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: time, uC1: uRune1, uC2: uRune2, uArena },
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xy / ${(ARENA_R + 0.6).toFixed(1)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+      fragmentShader: `varying vec2 vP; uniform float uTime; uniform vec3 uC1; uniform vec3 uC2; uniform float uArena; ${NOISE}
+      float ring(float r, float c, float w){ return 1. - smoothstep(w*.5, w, abs(r-c)); }
+      void main(){
+        float r = length(vP); float a = atan(vP.y, vP.x);
+        float v = ring(r,.18,.008) + ring(r,.44,.006) + ring(r,.52,.006) + ring(r,.80,.01) + ring(r,.955,.012);
+        // rune glyph band
+        float seg = floor((a + uTime*.05) * 28. / 6.2832);
+        vec2 cell = vec2(fract((a + uTime*.05) * 28. / 6.2832), (r-.455)/.05);
+        float glyph = step(.2,cell.x)*step(cell.x,.8)*step(.1,cell.y)*step(cell.y,.9);
+        vec2 q = floor(cell * vec2(3.,4.));
+        glyph *= step(.45, hash(q + seg*7.3));
+        v += glyph * .9;
+        // eight-point star and spokes
+        float star = abs(cos(a*4. - uTime*.03)) ;
+        v += ring(r, .62 + star*.12, .006) * step(.52,r);
+        v += (1.-smoothstep(.0,.012,abs(sin(a*8.)) * r)) * step(.2,r) * step(r,.42) * .8;
+        v += ring(r,.30 + .03*sin(a*12.),.006);
+        if(uArena > -.5){
+          vec2 p = vP*9.; p += vec2(noise(p*1.5),noise(p.yx*1.3))*.7;
+          vec2 cellEdge = abs(fract(p)-.5);
+          float crack = 1.-smoothstep(.465,.495,max(cellEdge.x,cellEdge.y));
+          crack = 1.-crack;
+          v += crack * (uArena > .5 && uArena < 1.5 ? .9 : .18) * step(r,.96);
+          v += ring(r,.985,.01);
+        }
+        float pulse = .6 + .4*sin(uTime*1.6 - r*9.);
+        vec3 col = mix(uC1, uC2, pulse);
+        gl_FragColor = vec4(col, clamp(v,0.,1.) * (.45 + .5*pulse));
+      }`,
+    }),
+  );
+  inlay.rotation.x = -Math.PI / 2;
+  inlay.position.y = 0.02;
+  root.add(inlay);
+
+  // instanced crystal rocks around the rim
+  const cryMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: m.grad, emissive: 0x2a5f88 });
+  const cry = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), cryMat, 70);
+  const col = new THREE.Color();
+  for (let i = 0; i < 70; i++) {
+    const cluster = Math.floor(i / 5);
+    const a = cluster * 0.449 + (Math.random() - 0.5) * 0.16, r = FLOOR_R - 0.5 - Math.random() * 0.9;
+    const s = 0.25 + Math.random() * 0.55;
+    o.position.set(Math.cos(a) * r, s * 0.9, Math.sin(a) * r);
+    o.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * 6, (Math.random() - 0.5) * 0.7);
+    o.scale.set(s * 0.5, s * (1.6 + Math.random() * 1.6), s * 0.5);
+    o.updateMatrix();
+    cry.setMatrixAt(i, o.matrix);
+    cry.setColorAt(i, col.setHSL(0.52 + Math.random() * 0.1, 0.75, 0.68 + Math.random() * 0.15));
+  }
+  root.add(cry);
+
+  // wind-blown grass (custom vertex shader)
+  const blade = new THREE.BufferGeometry();
+  blade.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-0.05, 0, 0, 0.05, 0, 0, 0, 1, 0]), 3));
+  const N = 2600;
+  const grass = new THREE.InstancedMesh(
+    blade,
+    new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { uTime: time },
+      vertexShader: `uniform float uTime; varying float vH; varying float vT;
+      void main(){ vH = position.y; vec4 wp = instanceMatrix * vec4(position,1.);
+        float w = sin(uTime*2.2 + wp.x*.6 + wp.z*.45) + .5*sin(uTime*3.7 + wp.x*1.3);
+        wp.x += w * .16 * vH * vH; wp.z += w * .09 * vH * vH; vT = w;
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * wp; }`,
+      fragmentShader: `varying float vH; varying float vT;
+      void main(){ vec3 c = mix(vec3(.18,.52,.36), vec3(.62,.92,.50), vH); c += vT*.04*vH; gl_FragColor = vec4(c,1.); }`,
+    }),
+    N,
+  );
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * 6.283;
+    const r = FLOOR_R - 0.15 - Math.pow(Math.random(), 1.8) * 3.4;
+    o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    o.rotation.set(0, Math.random() * 6.283, 0);
+    const s = 0.35 + Math.random() * 0.5;
+    o.scale.set(1.6, s, 1);
+    o.updateMatrix();
+    grass.setMatrixAt(i, o.matrix);
+  }
+  grass.frustumCulled = false;
+  root.add(grass);
+
+  // ambient motes and petals
+  const MN = 260;
+  const mp = new Float32Array(MN * 3), ms = new Float32Array(MN);
+  for (let i = 0; i < MN; i++) {
+    mp[i * 3] = (Math.random() - 0.5) * 52;
+    mp[i * 3 + 1] = Math.random() * 12;
+    mp[i * 3 + 2] = (Math.random() - 0.5) * 52;
+    ms[i] = Math.random();
+  }
+  const mg = new THREE.BufferGeometry();
+  mg.setAttribute("position", new THREE.BufferAttribute(mp, 3));
+  mg.setAttribute("aSeed", new THREE.BufferAttribute(ms, 1));
+  const motes = new THREE.Points(
+    mg,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: time, uScale: { value: 600 }, uC1: uMote1, uC2: uMote2, uFall },
+      vertexShader: `uniform float uTime; uniform float uScale; uniform float uFall; attribute float aSeed; varying float vS;
+      void main(){ vS = aSeed; vec3 p = position;
+        p.y = mod(p.y + uTime*uFall*(.6+aSeed*.8), 12.);
+        p.x += sin(uTime*.5 + aSeed*40.)*1.2; p.z += cos(uTime*.4 + aSeed*30.)*1.2;
+        vec4 mv = modelViewMatrix * vec4(p,1.);
+        gl_PointSize = (.10 + aSeed*.14) * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vS; uniform vec3 uC1; uniform vec3 uC2; void main(){ vec2 c = gl_PointCoord - .5; float d = length(c * vec2(1., 1.6));
+        if(d>.5) discard; vec3 col = vS > .55 ? uC1 : uC2;
+        gl_FragColor = vec4(col, (1.-d*2.)*.9); }`,
+    }),
+  );
+  motes.frustumCulled = false;
+  root.add(motes);
+
+  const fog = new THREE.Fog(0xcfe6ff, 60, 330);
+  const FOG_NIGHT = new THREE.Color(0x24336e);
+  const fogBase = new THREE.Color(WEATHERS[0]!.fog);
+  const tmp = new THREE.Color();
+  let lightningT = 2.5;
+  return {
+    root,
+    fog,
+    /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0) {
+      time.value = t;
+      uArena.value = arenaIdx;
+      sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
+      terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
+      floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0;
+      clouds.visible = arenaIdx < 0;
+      isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0;
+      dark.value = dk;
+      const th = arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+      const k = 1 - Math.exp(-2.6 * dt);
+      const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
+      lerpC(uSkyBot.value, th.skyBot);
+      lerpC(uSkyMid.value, th.skyMid);
+      lerpC(uSkyTop.value, th.skyTop);
+      lerpC(uCloudCol.value, th.cloud);
+      lerpC(uSunCol.value, th.sun);
+      lerpC(fogBase, th.fog);
+      lerpC(hemi.color, th.hemiSky);
+      lerpC(hemi.groundColor, th.hemiGnd);
+      lerpC(dl.color, th.dlCol);
+      lerpC(top.color, th.floor);
+      lerpC(stone.color, th.stone);
+      lerpC(underMat.color, th.stone);
+      lerpC(ruinMat.color, th.ruin);
+      lerpC(cloudMat.color, th.cloud);
+      lerpC(uRune1.value, th.rune1);
+      lerpC(uRune2.value, th.rune2);
+      lerpC(cryMat.color, th.cry);
+      lerpC(cryMat.emissive, th.cryEm);
+      lerpC(monoGemMat.color, th.cry);
+      lerpC(uMote1.value, th.mote1);
+      lerpC(uMote2.value, th.mote2);
+      uFall.value += (th.fall - uFall.value) * k;
+      uStars.value += (th.stars - uStars.value) * k;
+      uEclipse.value += (th.eclipse - uEclipse.value) * k;
+      uVoidHole.value += (th.voidHole - uVoidHole.value) * k;
+      grass.visible = th.grass;
+      if (th.eclipse > 0.5) {
+        lightningT -= dt;
+        if (lightningT <= 0) {
+          flash.value = 0.85;
+          lightningT = 2.4 + Math.random() * 3.8;
+        }
+      }
+      flash.value = Math.max(0, flash.value - dt * 3.2);
+      hemi.intensity = (th.hemiInt - 0.6 * dk) + flash.value * 0.5;
+      dl.intensity = (th.dlInt - 1.3 * dk) + flash.value * 0.8;
+      fog.color.copy(fogBase).lerp(FOG_NIGHT, dk);
+      sky.position.copy(camera.position);
+      clouds.rotation.y = t * 0.004;
+      (motes.material as THREE.ShaderMaterial).uniforms["uScale"]!.value = pxScale;
+    },
+  };
+}

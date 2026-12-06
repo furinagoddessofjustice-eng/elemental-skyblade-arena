@@ -1,0 +1,869 @@
+// Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
+import * as THREE from "three";
+import type { Game } from "../engine";
+import { PB, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
+
+const PI = Math.PI;
+const TAU = PI * 2;
+const Z: V3 = [0, 0, 0];
+const R = (i: number) => {
+  const v = Math.sin(i * 127.1 + 3.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const ease = (k: number) => 1 - (1 - k) * (1 - k);
+
+export interface Anim {
+  walk: number;
+  mv: number;
+  /** attack progress 0..1, or -1 when idle */
+  k: number;
+  step: number;
+  t: number;
+  dt: number;
+  cast: number;
+}
+export type Emit = (c: number, x: number, y: number, z: number, n: number, sp: number, grav?: number, life?: number, size?: number) => void;
+export interface HeroView {
+  root: THREE.Group;
+  update(g: Game, a: Anim, emit: Emit): void;
+}
+interface Rig {
+  root: THREE.Group;
+  body: THREE.Group;
+  hips: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
+}
+function grp(parent: THREE.Object3D, x = 0, y = 0, z = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+}
+function makeRig(scale: number): Rig {
+  const root = new THREE.Group();
+  const body = grp(root);
+  body.scale.setScalar(scale);
+  const hips = grp(body, 0, 0.92, 0);
+  const torso = grp(hips);
+  return { root, body, hips, torso, head: grp(torso, 0, 0.62, 0), armL: grp(torso, 0.2, 0.44, 0), armR: grp(torso, -0.2, 0.44, 0), legL: grp(hips, 0.08, 0, 0), legR: grp(hips, -0.08, 0, 0) };
+}
+interface Look {
+  skin: number;
+  leg: number;
+  boot: number;
+  arm: number;
+  hand: number;
+  torso: number;
+  eye: number;
+  w?: number;
+}
+function baseBody(r: Rig, c: Look, face = true) {
+  const w = c.w ?? 1;
+  for (const leg of [r.legL, r.legR])
+    new PB()
+      .add(cyl(0.065 * w, 0.05 * w, 0.82, 6), c.leg, [0, -0.43, 0])
+      .add(box(0.1 * w, 0.1, 0.21), c.boot, [0, -0.87, 0.04])
+      .build(leg);
+  for (const arm of [r.armL, r.armR])
+    new PB()
+      .add(cyl(0.048 * w, 0.04 * w, 0.56, 6), c.arm, [0, -0.28, 0])
+      .add(sph(0.05 * w, 6, 5), c.hand, [0, -0.6, 0])
+      .add(sph(0.06 * w, 6, 5), c.arm, [0, 0, 0])
+      .build(arm);
+  new PB()
+    .add(cyl(0.15 * w, 0.11 * w, 0.46, 8), c.torso, [0, 0.25, 0], Z, [1, 1, 0.72])
+    .add(cyl(0.04, 0.05, 0.12, 6), c.skin, [0, 0.5, 0])
+    .build(r.torso);
+  const h = new PB().add(sph(0.16), c.skin);
+  if (face)
+    h.add(box(0.036, 0.05, 0.012), c.eye, [0.06, 0, 0.15]).add(box(0.036, 0.05, 0.012), c.eye, [-0.06, 0, 0.15]);
+  h.build(r.head);
+}
+/** Ring of crystal blades hanging from a hem. */
+function hem(pb: PB, n: number, r: number, y: number, color: number, len: number, w: number, kind: Kind, a0 = 0, a1 = TAU, tilt = 0.2) {
+  for (let i = 0; i < n; i++) {
+    const a = a0 + ((a1 - a0) * i) / Math.max(n - 1, 1);
+    pb.aim(shard(w, len * (0.7 + R(i) * 0.6)), color, [Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(a) * Math.sin(tilt), -Math.cos(tilt), Math.cos(a) * Math.sin(tilt)], 1, kind);
+  }
+}
+function walkPose(r: Rig, a: Anim, legs = 0.7, arms = 0.5) {
+  const sw = Math.sin(a.walk) * a.mv;
+  r.legL.rotation.x = sw * legs;
+  r.legR.rotation.x = -sw * legs;
+  r.armL.rotation.set(-sw * arms, 0, 0.1);
+  r.armR.rotation.set(sw * arms, 0, -0.1);
+  r.torso.rotation.set(a.mv * 0.08, 0, 0);
+  r.body.position.y = Math.sin(a.t * 2) * 0.012 + Math.abs(Math.cos(a.walk)) * a.mv * 0.04;
+  r.body.rotation.set(0, 0, 0);
+  r.head.rotation.set(0, 0, 0);
+}
+
+// ================================================================ Anastasya (Cryo)
+const LANCE_TIP = 3.45;
+const LANCE_S = 0.72;
+/** Volumetric ice lance along +Y: grip at the origin, tip at y = 3.45. Shared with the ultimate's falling lances. */
+export function addLance(lp: PB) {
+  const GLW = 0xf4fbff, ICE = 0xcfeeff, MID = 0xdff3ff;
+  lp.add(cyl(0.03, 0.03, 2.9, 6), MID, [0, 0.15, 0], Z, 1, "glow")
+    .aim(crystal(0.15, 1.95, 4, 0.2, 0.62), GLW, [0, 1.5, 0], [0, 1, 0], 1, "glow")
+    .aim(crystal(0.25, 2.2, 4, 0.2, 0.62), ICE, [0, 1.42, 0], [0, 1, 0], 1, "ice")
+    .add(gem(0.1, 0.34), 0x7fb8ff, [0, 1.55, 0], Z, 1, "glow")
+    .add(tor(0.34, 0.014, TAU, 28), GLW, [0, 1.2, 0], [PI / 2, 0, 0], 1, "glow")
+    .add(tor(0.2, 0.01, TAU, 20), ICE, [0, 0.95, 0], [PI / 2, 0, 0], 1, "glow")
+    .aim(crystal(0.075, 0.8, 4, 0.2, 0.7), GLW, [0, -1.28, 0], [0, -1, 0], 1, "glow")
+    .aim(crystal(0.13, 0.95, 4, 0.2, 0.7), ICE, [0, -1.22, 0], [0, -1, 0], 1, "ice");
+  for (const y of [-0.85, -0.25, 0.4]) lp.add(tor(0.05, 0.014, TAU, 8), GLW, [0, y, 0], [PI / 2, 0, 0], 1, "glow");
+  for (let i = 0; i < 4; i++) {
+    const a = (i * PI) / 2, cx = Math.cos(a), cz = Math.sin(a);
+    const big = i % 2 === 0;
+    const len = big ? 0.9 : 0.6;
+    lp.aim(crystal(0.06, len, 5, 0.25), 0xe6f5ff, [cx * 0.06, 1.5, cz * 0.06], [cx * 0.8, 0.62, cz * 0.8], 1, "glow")
+      .aim(crystal(0.11, len * 1.15, 5, 0.25), ICE, [cx * 0.05, 1.47, cz * 0.05], [cx * 0.8, 0.62, cz * 0.8], 1, "ice")
+      .aim(crystal(0.045, big ? 0.5 : 0.36, 5, 0.25), 0xe6f5ff, [cx * 0.06, 1.42, cz * 0.06], [cx * 0.85, -0.55, cz * 0.85], 1, "glow")
+      .aim(crystal(0.035, 0.3, 5, 0.25), GLW, [cx * 0.04, -1.2, cz * 0.04], [cx * 0.8, -0.6, cz * 0.8], 1, "glow");
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6;
+    lp.aim(crystal(0.03, 0.17, 4, 0.3), GLW, [Math.cos(a) * 0.34, 1.2, Math.sin(a) * 0.34], [Math.cos(a), 0, Math.sin(a)], 1, "glow");
+  }
+  return lp;
+}
+/** Six-pointed volumetric star. */
+function star(pb: PB, p: V3, up: number, side: number, color: number, w = 0.03, down = side) {
+  pb.aim(crystal(w, up, 6, 0.2), color, p, [0, 1, 0], 1, "glow").aim(crystal(w, down, 6, 0.2), color, p, [0, -1, 0], 1, "glow");
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]] as const) pb.aim(crystal(w * 0.8, side, 6, 0.2), color, p, d, 1, "glow");
+}
+const DOWN = new THREE.Vector3(0, -1, 0);
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+/** Point an arm (rest pose hanging down) at a torso-space target. */
+function reach(arm: THREE.Group, x: number, y: number, z: number) {
+  _v.set(x - arm.position.x, y - arm.position.y, z - arm.position.z).normalize();
+  arm.quaternion.setFromUnitVectors(DOWN, _v);
+}
+const sm = (a: number, b: number, k: number) => {
+  const t = Math.min(1, Math.max(0, (k - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+function anastasya(): HeroView {
+  const r = makeRig(1);
+  const SK = 0xffe9df, HAIR = 0xd6d9ee, HAIR2 = 0xbcc0de, WH = 0xf7f9ff, BL = 0x3f63d6, LB = 0xa9d0ff, ICE = 0xcfeeff, GOLD = 0xf0d48a, GLW = 0xf4fbff;
+
+  // ---- body shared by both looks
+  for (const leg of [r.legL, r.legR])
+    new PB()
+      .add(cyl(0.072, 0.056, 0.44, 8), WH, [0, -0.22, 0])
+      .add(cyl(0.054, 0.036, 0.42, 8), WH, [0, -0.64, 0])
+      .add(sph(0.058, 8, 6), WH, [0, -0.43, 0.005])
+      .add(box(0.07, 0.05, 0.19), WH, [0, -0.875, 0.045])
+      .add(cyl(0.014, 0.008, 0.09, 5), LB, [0, -0.875, -0.05])
+      .add(gem(0.022, 0.07), 0x7fb8ff, [0, -0.8, 0.05], Z, 1, "glow")
+      .build(leg);
+  for (const arm of [r.armL, r.armR])
+    new PB()
+      .add(sph(0.056, 8, 6), SK)
+      .add(cyl(0.046, 0.038, 0.3, 7), SK, [0, -0.15, 0])
+      .add(cyl(0.039, 0.03, 0.28, 7), WH, [0, -0.43, 0])
+      .add(sph(0.04, 7, 6), WH, [0, -0.6, 0], Z, [1, 1.35, 0.75])
+      .build(arm);
+  new PB()
+    .add(cyl(0.104, 0.118, 0.22, 10), WH, [0, 0.1, 0], Z, [1, 1, 0.76])
+    .add(cyl(0.142, 0.104, 0.22, 10), WH, [0, 0.3, 0], Z, [1, 1, 0.78])
+    .add(sph(0.064, 8, 6), WH, [0.058, 0.33, 0.066])
+    .add(sph(0.064, 8, 6), WH, [-0.058, 0.33, 0.066])
+    .add(cyl(0.132, 0.142, 0.06, 10), SK, [0, 0.435, 0], Z, [1, 1, 0.72])
+    .add(cyl(0.036, 0.046, 0.13, 7), SK, [0, 0.51, 0])
+    .add(tor(0.047, 0.008, TAU, 10), BL, [0, 0.5, 0], [PI / 2, 0, 0])
+    .add(gem(0.018, 0.05), GOLD, [0, 0.47, 0.05], Z, 1, "glow")
+    .build(r.torso);
+  // face
+  const hd = new PB().add(sph(0.165, 14, 10), SK, Z, Z, [0.95, 1, 0.95]);
+  for (const s of [-1, 1]) {
+    hd.add(box(0.05, 0.062, 0.012), 0x4f7fe8, [s * 0.062, -0.012, 0.146], [0, s * 0.4, 0])
+      .add(box(0.062, 0.014, 0.014), 0x4a4f78, [s * 0.062, 0.024, 0.148], [0, s * 0.4, s * -0.1])
+      .add(oct(0.011), 0xffffff, [s * 0.052, 0.002, 0.156], Z, 1, "glow")
+      .aim(cone(0.032, 0.17, 4), SK, [s * 0.15, 0.0, -0.01], [s, 0.35, -0.4])
+      .add(gem(0.012, 0.07), 0x9fd0ff, [s * 0.165, -0.1, 0.0], Z, 1, "glow");
+  }
+  hd.add(box(0.022, 0.006, 0.01), 0xd88f95, [0, -0.086, 0.152]);
+  // hair: cap, bangs, face-framing locks, long layered back
+  hd.add(sph(0.181, 14, 10), HAIR, [0, 0.022, -0.026]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2) * 0.34;
+    hd.petal(crystal(0.05, 0.19 - Math.abs(i - 2) * 0.02, 4, 0.3, 0.35), i % 2 ? HAIR2 : HAIR, [Math.sin(a) * 0.168, 0.125, Math.cos(a) * 0.168 - 0.026], a, 0.12);
+  }
+  for (const s of [-1, 1]) hd.petal(crystal(0.04, 0.5, 5, 0.25, 0.6), HAIR, [s * 0.158, 0.04, 0.05], s * 1.2, 0.1).petal(crystal(0.03, 0.34, 5, 0.25, 0.6), HAIR2, [s * 0.172, 0.02, -0.02], s * 1.6, 0.16);
+  hd.add(cyl(0.165, 0.1, 0.62, 9), HAIR, [0, -0.3, -0.125], [0.06, 0, 0], [1, 1, 0.5]);
+  for (let i = 0; i < 7; i++) {
+    const a = PI + (i - 3) * 0.3;
+    const c = 1 - Math.abs(i - 3) / 3;
+    hd.petal(crystal(0.075, 0.75 + c * 0.4 + R(i) * 0.12, 5, 0.3, 0.5), i % 2 ? HAIR : HAIR2, [Math.sin(a) * 0.15, -0.02, Math.cos(a) * 0.15 - 0.03], a, 0.1 + R(i + 5) * 0.1);
+  }
+  hd.add(gem(0.06, 0.1, 0.5), BL, [0.06, -0.2, -0.215], [0, 0, 1.2]).add(gem(0.06, 0.1, 0.5), BL, [-0.06, -0.2, -0.215], [0, 0, -1.2]).add(oct(0.025), 0x9fd0ff, [0, -0.2, -0.225], Z, 1, "glow");
+  hd.build(r.head);
+
+  // ---- default look: round ice tiara, blue puff sleeves, fur shawl, white-blue dress
+  const tiara = new PB().add(tor(0.15, 0.012, TAU, 20), 0x8fb4ff, [0, 0.145, -0.02], [PI / 2, 0, 0]);
+  for (let i = 0; i < 11; i++) {
+    const a = (i * TAU) / 11;
+    const f = Math.max(0, Math.cos(a));
+    tiara.aim(crystal(0.022, 0.06 + f * f * 0.12, 5, 0.25), i % 2 ? 0x8fb4ff : 0x6d95ff, [Math.sin(a) * 0.15, 0.145, Math.cos(a) * 0.15 - 0.02], [Math.sin(a) * 0.3, 1, Math.cos(a) * 0.3], 1, "glow");
+  }
+  const baseParts: THREE.Object3D[] = [tiara.build(r.head)];
+  baseParts.push(
+    new PB()
+      .add(sph(0.12, 8, 6), WH, [-0.25, 0.5, -0.02])
+      .add(sph(0.09, 8, 6), WH, [-0.3, 0.38, 0.0])
+      .add(sph(0.08, 8, 6), WH, [-0.17, 0.52, -0.09])
+      .add(gem(0.05, 0.12), 0x6d95ff, [0, 0.4, 0.115], Z, 1, "glow")
+      .add(box(0.03, 0.22, 0.01), BL, [0, 0.24, 0.112])
+      .build(r.torso),
+  );
+  for (const arm of [r.armL, r.armR]) baseParts.push(new PB().add(sph(0.088, 8, 6), BL, [0, -0.13, 0], Z, [1, 1.25, 1]).add(tor(0.058, 0.014, TAU, 8), WH, [0, -0.25, 0], [PI / 2, 0, 0]).build(arm));
+  const sb = new PB()
+    .add(tube(0.125, 0.36, 0.98, 0.95, 16), WH, [0, -0.5, 0])
+    .add(tube(0.118, 0.33, 0.9, 1.15, 16), LB, [0, -0.47, 0])
+    .add(cyl(0.12, 0.21, 0.32, 10), 0x8eb0f2, [0, -0.17, 0])
+    .add(tor(0.07, 0.012, 2.6, 10), GOLD, [0.19, -0.45, 0.21], [0, 0.5, 0.3])
+    .add(tor(0.07, 0.012, 2.6, 10), GOLD, [-0.19, -0.45, 0.21], [0, -0.5, 2.6]);
+  for (let i = 0; i < 10; i++) {
+    const a = 0.6 + ((TAU - 1.2) * i) / 9;
+    sb.petal(crystal(0.07, 0.2 + R(i) * 0.14, 4, 0.3, 0.35), i % 2 ? LB : 0x7fa6ff, [Math.sin(a) * 0.35, -0.97, Math.cos(a) * 0.35], a, 0.14);
+  }
+  const skirtBase = sb.build(r.hips);
+  baseParts.push(skirtBase);
+
+  // ---- E look: luminous layered gown with a crystal train, sheer gloves, round floating crown
+  const eParts: THREE.Object3D[] = [];
+  const SLIT = 0.32;
+  const ge = new PB()
+    .add(tube(0.118, 0.43, 1.02, 0.75, 18), WH, [0, -0.53, 0], [0, SLIT, 0])
+    .add(tube(0.126, 0.56, 1.1, 0.55, 18), ICE, [0, -0.57, 0], [0, SLIT, 0], 1, "ice")
+    .add(cyl(0.122, 0.13, 0.07, 10), 0xbcdcff, [0, -0.02, 0], Z, [1, 1, 0.78], "glow");
+  // mid tier of petals
+  for (let i = 0; i < 9; i++) {
+    const a = SLIT + 0.7 + ((TAU - 1.4) * i) / 8;
+    ge.petal(crystal(0.1, 0.5 + R(i + 3) * 0.2, 4, 0.25, 0.3), 0xdcefff, [Math.sin(a) * 0.3, -0.5, Math.cos(a) * 0.3], a, 0.42, "ice");
+  }
+  // hem blades growing into a long train at the back
+  for (let i = 0; i < 13; i++) {
+    const a = SLIT + 0.6 + ((TAU - 1.2) * i) / 12;
+    const back = Math.max(0, 1 - Math.abs(a - SLIT - PI) / PI);
+    const len = 0.38 + R(i) * 0.25 + back * back * 1.25;
+    const tilt = 0.4 + back * 0.72;
+    const pos: V3 = [Math.sin(a) * 0.44, -1.0, Math.cos(a) * 0.44];
+    ge.petal(crystal(0.075, len, 4, 0.22, 0.38), 0xeef8ff, pos, a, tilt, "glow").petal(crystal(0.14, len * 1.16, 4, 0.22, 0.3), ICE, [pos[0], -0.97, pos[2]], a, tilt, "ice");
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = SLIT + 1 + i * 0.85, y = -0.3 - R(i + 11) * 0.55, rr = 0.118 + ((0.43 - 0.118) * (-y - 0.02)) / 1.02 + 0.012;
+    star(ge, [Math.sin(a) * rr, y, Math.cos(a) * rr], 0.07, 0.04, GLW, 0.014);
+  }
+  const gown = ge.build(r.hips);
+  eParts.push(gown);
+  const te = new PB();
+  star(te, [0, 0.36, 0.125], 0.11, 0.08, 0xbfe0ff, 0.022);
+  for (const s of [-1, 1]) {
+    te.petal(crystal(0.07, 0.85, 4, 0.3, 0.2), ICE, [s * 0.19, 0.42, -0.07], PI - s * 0.5, 0.75, "ice")
+      .petal(crystal(0.035, 0.6, 4, 0.3, 0.3), GLW, [s * 0.19, 0.42, -0.07], PI - s * 0.5, 0.75, "glow")
+      .petal(crystal(0.05, 0.5, 4, 0.3, 0.2), ICE, [s * 0.2, 0.4, -0.04], PI - s * 1.1, 0.55, "ice");
+  }
+  eParts.push(te.build(r.torso));
+  const chestGlow = glowSprite(0x9fd4ff, 0.9, 0.5);
+  chestGlow.position.set(0, 0.3, 0);
+  r.torso.add(chestGlow);
+  eParts.push(chestGlow);
+  for (const arm of [r.armL, r.armR])
+    eParts.push(
+      new PB()
+        .add(cyl(0.05, 0.035, 0.42, 7), ICE, [0, -0.37, 0], Z, 1, "ice")
+        .add(tor(0.05, 0.01, TAU, 10), GLW, [0, -0.17, 0], [PI / 2, 0, 0], 1, "glow")
+        .add(tor(0.042, 0.009, TAU, 10), GLW, [0, -0.53, 0], [PI / 2, 0, 0], 1, "glow")
+        .aim(crystal(0.018, 0.08, 5, 0.3), GLW, [0, -0.53, 0.04], [0, 0.3, 1], 1, "glow")
+        .build(arm),
+    );
+
+  // crown: a horizontal ring of crystal spires floating above the head, with a tall star at the front
+  const cr = new PB().add(tor(0.21, 0.014, TAU, 30), GLW, Z, [PI / 2, 0, 0], 1, "glow").add(tor(0.14, 0.008, TAU, 24), 0xbfe0ff, [0, 0.03, 0], [PI / 2, 0, 0], 1, "glow");
+  const SPIRE = [0.2, 0.3, 0.46, 0.26, 0.34];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8;
+    const h = SPIRE[i <= 4 ? i : 8 - i] ?? 0.25;
+    const sx = Math.sin(a), cz = Math.cos(a);
+    const pos: V3 = [sx * 0.21, 0, cz * 0.21];
+    const dir: V3 = [sx * 0.28, 1, cz * 0.28];
+    cr.aim(crystal(0.032, h, 6, 0.18), GLW, pos, dir, 1, "glow")
+      .aim(crystal(0.058, h * 1.14, 6, 0.18), ICE, [pos[0], -0.02, pos[2]], dir, 1, "ice")
+      .aim(crystal(0.02, 0.09, 5, 0.3), 0xbfe0ff, pos, [sx * 0.3, -1, cz * 0.3], 1, "glow");
+    if (h > 0.4) cr.aim(crystal(0.022, 0.17, 5, 0.25), GLW, [sx * 0.235, 0.14, cz * 0.235], [sx, 0.55, cz], 1, "glow").aim(crystal(0.018, 0.12, 5, 0.25), GLW, [sx * 0.24, 0.26, cz * 0.24], [sx * 0.3, 0.6, cz * 0.3 + 0.6], 1, "glow");
+    const a2 = a + TAU / 16;
+    cr.aim(crystal(0.016, 0.09, 5, 0.25), 0xdff3ff, [Math.sin(a2) * 0.21, 0, Math.cos(a2) * 0.21], [Math.sin(a2) * 0.2, 1, Math.cos(a2) * 0.2], 1, "glow");
+  }
+  const SY = 0.36, SZ = 0.2;
+  star(cr, [0, SY, SZ], 0.42, 0.15, GLW, 0.045, 0.2);
+  cr.aim(crystal(0.085, 0.52, 6, 0.2), ICE, [0, SY - 0.03, SZ], [0, 1, 0], 1, "ice").add(gem(0.05, 0.13), 0x7fb8ff, [0, SY, SZ + 0.035], Z, 1, "glow");
+  const crown = grp(r.head, 0, 0.3, -0.02);
+  cr.build(crown);
+  const crownGlow = glowSprite(0xbfe6ff, 1.25, 0.55);
+  crownGlow.position.set(0, 0.22, 0);
+  crown.add(crownGlow);
+  eParts.push(crown);
+
+  // ---- giant ice lance, held in the right hand
+  const hold = grp(r.torso);
+  hold.rotation.order = "YXZ";
+  const lance = addLance(new PB()).build(hold);
+  lance.scale.setScalar(LANCE_S);
+  const lanceGlow = glowSprite(0xbfe6ff, 2.4, 0.6);
+  lanceGlow.position.set(0, 1.7, 0);
+  lance.add(lanceGlow);
+  eParts.push(hold);
+  const cur = { x: -0.34, y: -0.06, z: 0.1, yaw: 0.3, pitch: PI / 2 + 0.28, roll: 0, grip: 0.45 };
+
+  // ---- ice bow + buff ring
+  const bow = grp(r.body);
+  const bp = new PB().add(tor(0.55, 0.022, 2.2, 14), 0xbfe4ff, Z, [0, 0, -1.1], 1, "glow").add(gem(0.05, 0.2), 0x6d95ff, [0.55, 0, 0], Z, 1, "glow").add(cyl(0.004, 0.004, 0.98, 3), 0xffffff, [0.25, 0, 0], Z, 1, "glow");
+  for (const s of [-1, 1]) bp.aim(crystal(0.035, 0.28, 5, 0.25), GLW, [Math.cos(1.1) * 0.55, s * Math.sin(1.1) * 0.55, 0], [-0.3, s, 0], 1, "glow").aim(crystal(0.03, 0.2, 5, 0.25), ICE, [0.5, s * 0.2, 0], [1, s * 0.8, 0], 1, "glow");
+  const bowMesh = bp.build(bow);
+  bowMesh.rotation.y = -PI / 2;
+  baseParts.push(bow);
+  const ring = grp(bow, 0, 0, 0.75);
+  const rp = new PB().add(tor(0.5, 0.02, TAU, 24), GLW, Z, Z, 1, "glow").add(tor(0.34, 0.012, TAU, 20), ICE, Z, Z, 1, "glow");
+  for (let i = 0; i < 6; i++) rp.aim(crystal(0.04, 0.3, 5, 0.25), GLW, [Math.cos(i * 1.047) * 0.5, Math.sin(i * 1.047) * 0.5, 0], [Math.cos(i * 1.047), Math.sin(i * 1.047), 0], 1, "glow");
+  rp.build(ring);
+
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      const h = g.heroes[0]!;
+      const fly = h.eT > 0;
+      for (const o of baseParts) o.visible = !fly;
+      for (const o of eParts) o.visible = fly;
+      walkPose(r, a, fly ? 0 : 0.6, fly ? 0 : 0.4);
+      const p = g.p;
+      if (fly) {
+        r.legL.rotation.x = 0.06;
+        r.legR.rotation.x = 0.3;
+        r.body.position.y = Math.sin(a.t * 2.2) * 0.08;
+        gown.rotation.x = 0.1 + a.mv * 0.3 + Math.sin(a.t * 1.7) * 0.04;
+        gown.rotation.z = Math.sin(a.t * 1.3) * 0.03;
+        crown.rotation.y = Math.sin(a.t * 0.7) * 0.2;
+        crown.position.y = 0.3 + Math.sin(a.t * 1.5) * 0.025;
+        const pulse = 1 + Math.sin(a.t * 3) * 0.12;
+        crownGlow.scale.setScalar(1.25 * pulse);
+        lanceGlow.scale.setScalar(2.4 * pulse);
+
+        // target pose of the lance grip in torso space
+        let x = -0.34, y = -0.06, z = 0.1, yaw = 0.3, pitch = PI / 2 + 0.28 + Math.sin(a.t * 1.6) * 0.04, roll = 0, grip = 0.45;
+        let twist = 0, lean = 0, lift = 0, two = 0, spin = false, fast = false;
+        const k = a.k;
+        if (k >= 0) {
+          if (a.step === 0) {
+            // thrust: coil back, then stab with the whole body
+            const w = sm(0, 0.18, k), e = sm(0.18, 0.38, k), f = e * (1 - sm(0.72, 1, k)), back = w * (1 - e);
+            x = -0.27 + 0.15 * f;
+            y = 0.26;
+            z = 0.05 - 0.2 * back + 0.47 * f;
+            yaw = 0.04;
+            pitch = PI / 2 + 0.03;
+            grip = 0.5 + 0.5 * back - 1.3 * f;
+            twist = -0.55 * back + 0.5 * f;
+            lean = 0.22 * f;
+            fast = k > 0.15 && k < 0.5;
+          } else if (a.step === 1) {
+            // wide sweep from her right to her left
+            const e = sm(0.06, 0.55, k), rc = sm(0.78, 1, k);
+            yaw = mix(-1.9 + 3.7 * e, 0.3, rc);
+            pitch = PI / 2 + 0.12;
+            grip = -0.5;
+            x = -0.12 + Math.sin(yaw) * 0.2;
+            y = 0.2;
+            z = 0.12 + Math.cos(yaw) * 0.25;
+            twist = mix(-0.7 + 1.4 * e, 0, rc);
+            lean = 0.1;
+            fast = k < 0.6;
+          } else if (a.step === 2) {
+            // twirl: the lance spins like a wheel in front of her
+            const e = ease(Math.min(k / 0.8, 1));
+            x = -0.08;
+            y = 0.3;
+            z = 0.45;
+            yaw = 0;
+            pitch = 0.3;
+            roll = -TAU * 2 * e;
+            grip = 0.7;
+            two = -0.16;
+            lean = 0.08;
+            spin = true;
+            fast = k < 0.8;
+          } else {
+            // finisher: leap, raise the lance overhead and drive it into the ground
+            const up = sm(0, 0.28, k), slam = sm(0.3, 0.46, k), rc = sm(0.84, 1, k);
+            x = -0.2;
+            y = mix(mix(0.2, 0.9, up), 0.12, slam);
+            z = mix(-0.05, 0.5, slam);
+            yaw = 0.02;
+            pitch = mix(mix(PI / 2, -0.55, up), PI / 2 + 0.8, slam);
+            grip = mix(0.3, -0.4, slam);
+            two = -0.3;
+            lift = Math.sin(Math.min(k / 0.5, 1) * PI) * 0.9;
+            lean = (-0.25 * up * (1 - slam) + 0.5 * slam) * (1 - rc);
+            fast = k > 0.28 && k < 0.6;
+          }
+        }
+        const s = 1 - Math.exp(-26 * a.dt);
+        cur.x += (x - cur.x) * s;
+        cur.y += (y - cur.y) * s;
+        cur.z += (z - cur.z) * s;
+        cur.yaw += (yaw - cur.yaw) * s;
+        cur.pitch += (pitch - cur.pitch) * s;
+        cur.grip += (grip - cur.grip) * s;
+        if (spin) cur.roll = roll;
+        else {
+          cur.roll -= Math.round(cur.roll / TAU) * TAU;
+          cur.roll += (0 - cur.roll) * s;
+        }
+        hold.position.set(cur.x, cur.y, cur.z);
+        hold.rotation.set(cur.pitch, cur.yaw, cur.roll);
+        lance.position.y = -cur.grip * LANCE_S;
+        r.torso.rotation.set(lean + a.mv * 0.1, twist, 0);
+        r.body.position.y += lift;
+        reach(r.armR, cur.x, cur.y, cur.z);
+        if (two) {
+          _w.set(0, two, 0).applyEuler(hold.rotation);
+          reach(r.armL, cur.x + _w.x, cur.y + _w.y, cur.z + _w.z);
+        } else r.armL.rotation.set(k >= 0 ? 0.5 : 0.12, 0, k >= 0 ? 0.75 : 0.5);
+        if (fast) {
+          hold.updateWorldMatrix(true, true);
+          for (const ty of [LANCE_TIP, LANCE_TIP * 0.6]) {
+            lance.localToWorld(_w.set(0, ty, 0));
+            emit(Math.random() < 0.5 ? 6 : 0, _w.x, _w.y, _w.z, 2, 0.8, -1, 0.4, 0.26);
+          }
+        }
+        if (Math.random() < 0.6) emit(6, p.x + (Math.random() - 0.5) * 3, p.y + 2.6 + Math.random(), p.z + (Math.random() - 0.5) * 3, 1, 0.3, -1.5, 1.6, 0.16);
+        if (Math.random() < 0.3) emit(0, p.x + (Math.random() - 0.5), p.y + 0.3, p.z + (Math.random() - 0.5), 1, 0.6, 0.5, 0.9, 0.22);
+      } else {
+        const buff = h.qT > 0;
+        ring.visible = buff;
+        ring.rotation.z = a.t * 3;
+        skirtBase.rotation.x = a.mv * 0.12;
+        if (a.k >= 0) {
+          const pull = a.k < 0.35 ? a.k / 0.35 : 0;
+          r.armL.rotation.set(-PI / 2, 0, 0.25);
+          r.armR.rotation.set(-PI / 2 + pull * 0.2, 0, -0.5 - pull * 0.6);
+          r.torso.rotation.y = 0.45;
+          bow.position.set(0.12, 1.34, 0.62);
+          bow.rotation.set(0, 0, 0);
+        } else {
+          bow.position.set(0.34, 1.0, 0.18);
+          bow.rotation.set(0.3, -0.5, 0.2);
+        }
+      }
+    },
+  };
+}
+
+// ================================================================ Rinnedottir (Holy Light)
+function rinnedottir(): HeroView {
+  const r = makeRig(1);
+  const SK = 0xffe4d6, HAIR = 0xf6cf52, WH = 0xf4f1ee, NV = 0x1d1b3c, GOLD = 0xd8b45a, GG = 0xffcf45;
+  baseBody(r, { skin: SK, leg: SK, boot: GOLD, arm: NV, hand: NV, torso: NV, eye: 0x7a7cd8, w: 0.92 });
+  new PB()
+    .add(sph(0.176), HAIR, [0, 0.02, -0.02])
+    .add(box(0.28, 0.07, 0.05), HAIR, [0, 0.09, 0.135], [0.3, 0, 0])
+    .add(cyl(0.2, 0.44, 1.45, 9), HAIR, [0, -0.85, -0.2], [0.06, 0, 0], [1, 1, 0.42])
+    .add(cyl(0.04, 0.02, 0.75, 5), HAIR, [0.15, -0.32, 0.08])
+    .add(cyl(0.04, 0.02, 0.75, 5), HAIR, [-0.15, -0.32, 0.08])
+    // white hood and veil
+    .add(sph(0.2), WH, [0, 0.035, -0.045])
+    .add(cyl(0.2, 0.34, 0.95, 9), WH, [0, -0.5, -0.25], [0.08, 0, 0], [1, 1, 0.4])
+    .add(tor(0.165, 0.012, PI, 10), GOLD, [0, 0.07, 0.03], [-PI / 2 + 0.2, 0, 0])
+    .build(r.head);
+  const hairTips = new PB();
+  hem(hairTips, 9, 0.36, -1.5, HAIR, 0.3, 0.07, "lit", PI * 0.5, PI * 1.5, 0.3);
+  hairTips.build(r.head).scale.z = 0.5;
+  // golden floral halo behind the head
+  const halo = grp(r.torso, 0, 0.72, -0.34);
+  const hp = new PB().add(tor(0.4, 0.02, TAU, 28), GG, Z, Z, 1, "glow").add(tor(0.2, 0.014, TAU, 16), GG, Z, Z, 1, "glow").add(gem(0.05, 0.1), 0x4a5cff, [0, 0, 0.02], Z, 1, "glow");
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8;
+    hp.add(tor(0.17, 0.014, TAU, 12), GG, [Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0], Z, 1, "glow");
+    hp.aim(shard(0.03, i % 2 ? 0.2 : 0.3), 0xfff0b0, Z, [Math.cos(a), Math.sin(a), 0], 1, "glow");
+  }
+  hp.build(halo);
+  new PB()
+    .add(tube(0.14, 0.33, 0.24, 0.9, 10), WH, [0, 0.38, 0])
+    .add(cyl(0.07, 0.09, 0.07, 6), 0x15142a, [0, 0.47, 0])
+    .add(gem(0.03, 0.14), GOLD, [0, 0.3, 0.11])
+    .add(box(0.02, 0.3, 0.01), GOLD, [0, 0.15, 0.108])
+    .build(r.torso);
+  for (const arm of [r.armL, r.armR]) new PB().add(box(0.012, 0.34, 0.01), GG, [0, -0.36, 0.045]).add(cyl(0.06, 0.1, 0.2, 6), NV, [0, -0.15, 0]).build(arm);
+  // asymmetric skirt: white drape, navy panel, long white diamond sash, gold lattice hem
+  const sk = new PB()
+    .add(tube(0.125, 0.4, 1.02, 1.3), WH, [0, -0.52, 0], [0, -0.45, 0])
+    .add(tube(0.132, 0.42, 1.0, 4.9), NV, [0, -0.51, 0], [0, 1.0 - PI, 0])
+    .add(cyl(0.12, 0.17, 0.2, 8), 0x2a2536, [0, -0.1, 0]);
+  for (let i = 0; i < 4; i++) sk.add(gem(0.07, 0.24, 0.15), WH, [0.06, -0.28 - i * 0.2, 0.2 + i * 0.03]).add(gem(0.03, 0.1, 0.2), GOLD, [0.06, -0.28 - i * 0.2, 0.215 + i * 0.03]);
+  for (let i = 0; i < 12; i++) {
+    const a = 0.3 + (i * (TAU - 0.6)) / 11;
+    const x = Math.sin(a) * 0.4, z = Math.cos(a) * 0.4;
+    sk.aim(shard(0.035, 0.26), GOLD, [x, -0.98, z], [Math.sin(a) * 0.1, -1, Math.cos(a) * 0.1]).add(gem(0.045, 0.14, 0.2), GOLD, [x * 0.97, -0.86, z * 0.97], [0, a, 0]);
+  }
+  const skirt = sk.build(r.hips);
+  // floating holy book
+  const book = grp(r.body, -0.42, 1.2, 0.4);
+  new PB()
+    .add(box(0.24, 0.02, 0.3), 0xfff8e0, [0.12, 0, 0], [0, 0, 0.3])
+    .add(box(0.24, 0.02, 0.3), 0xfff8e0, [-0.12, 0, 0], [0, 0, -0.3])
+    .add(box(0.26, 0.02, 0.33), GOLD, [0.125, -0.02, 0], [0, 0, 0.3])
+    .add(box(0.26, 0.02, 0.33), GOLD, [-0.125, -0.02, 0], [0, 0, -0.3])
+    .add(gem(0.05, 0.14), 0xfff2a8, [0, 0.2, 0], Z, 1, "glow")
+    .build(book);
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.55, 0.35);
+      halo.rotation.z = a.t * (g.orbsT > 0 ? 1.4 : 0.5);
+      halo.scale.setScalar(g.orbsT > 0 ? 1.2 + Math.sin(a.t * 4) * 0.04 : 1);
+      skirt.rotation.x = a.mv * 0.14;
+      book.position.y = 1.2 + Math.sin(a.t * 2.4) * 0.06;
+      book.rotation.y = Math.sin(a.t) * 0.3;
+      if (a.k >= 0 || a.cast > 0) {
+        r.armR.rotation.set(-1.7 + Math.sin(a.k * PI) * 0.3, 0, -0.2);
+        book.position.y += 0.15;
+        if (g.orbsT > 0) { r.armL.rotation.set(-1.2, 0, 0.3); book.rotation.x = -0.35; }
+      } else book.rotation.x = 0;
+      if (Math.random() < 0.15) emit(1, g.p.x + (Math.random() - 0.5), g.p.y + 2 + Math.random() * 0.4, g.p.z + (Math.random() - 0.5), 1, 0.3, 0.6, 0.8, 0.14);
+    },
+  };
+}
+
+// ================================================================ Il Capitano (Obsidian Cryo)
+function capitano(): HeroView {
+  const r = makeRig(1.2);
+  const BK = 0x14151c, CH = 0x262835, CH2 = 0x343747, BLU = 0x2a3f9c, FUR = 0x5b6f8c, FUR2 = 0x2e3b52, FUR3 = 0x8da2bd, GOLD = 0xd0ab5c, SIL = 0xc6cfdd;
+  baseBody(r, { skin: BK, leg: BK, boot: 0x0c0d12, arm: CH, hand: BK, torso: CH, eye: BK, w: 1.25 }, false);
+  // ---- helm: peaked officer cap, faceless pointed black mask, gold star crest, long black hair
+  const hd = new PB()
+    .add(sph(0.172), BK, [0, 0.01, 0])
+    .add(box(0.21, 0.2, 0.07), 0x08080c, [0, -0.03, 0.135])
+    .aim(cone(0.105, 0.2, 4), 0x08080c, [0, -0.1, 0.1], [0, -1, 0.25], [1, 1, 0.6])
+    .add(box(0.014, 0.3, 0.02), GOLD, [0, -0.06, 0.176])
+    .add(box(0.012, 0.16, 0.016), GOLD, [0.075, -0.07, 0.165], [0, 0, 0.45])
+    .add(box(0.012, 0.16, 0.016), GOLD, [-0.075, -0.07, 0.165], [0, 0, -0.45])
+    .add(cyl(0.2, 0.205, 0.05, 10), 0x0c0d12, [0, 0.09, 0])
+    .add(cyl(0.21, 0.185, 0.1, 10), CH, [0, 0.16, -0.01], [-0.12, 0, 0])
+    .add(box(0.3, 0.02, 0.14), 0x0c0d12, [0, 0.075, 0.2], [0.3, 0, 0])
+    .add(cyl(0.203, 0.207, 0.016, 10), GOLD, [0, 0.118, 0])
+    // four-point star crest with a tall centre spike
+    .add(gem(0.045, 0.3, 0.35), GOLD, [0, 0.19, 0.2])
+    .add(gem(0.04, 0.22, 0.35), GOLD, [0, 0.19, 0.2], [0, 0, PI / 2])
+    .add(gem(0.022, 0.1, 0.5), 0xfff0c0, [0, 0.19, 0.215], Z, 1, "glow")
+    .aim(crystal(0.03, 0.34, 4, 0.2), GOLD, [0, 0.24, 0.17], [0, 1, 0.12])
+    .aim(crystal(0.026, 0.24, 4, 0.2), 0x1a1b24, [0.07, 0.2, 0.15], [0.55, 1, 0])
+    .aim(crystal(0.026, 0.24, 4, 0.2), 0x1a1b24, [-0.07, 0.2, 0.15], [-0.55, 1, 0])
+    .aim(crystal(0.03, 0.3, 4, 0.2), SIL, [0.19, 0.1, -0.02], [0.45, 0.7, -1])
+    .aim(crystal(0.03, 0.3, 4, 0.2), SIL, [-0.19, 0.1, -0.02], [-0.45, 0.7, -1])
+    // chain hanging beside the mask
+    .add(tor(0.06, 0.007, PI, 10), GOLD, [0.15, 0.02, 0.1], [0, PI / 2, PI])
+    .add(oct(0.018), GOLD, [0.15, -0.05, 0.1])
+    // long hair down the back
+    .add(cyl(0.13, 0.07, 0.5, 7), 0x0b0b10, [0, -0.2, -0.13], [0.12, 0, 0], [1, 1, 0.5])
+    .add(cyl(0.075, 0.02, 0.6, 6), 0x0b0b10, [0, -0.7, -0.17], [-0.04, 0, 0], [1, 1, 0.6])
+    .add(cyl(0.05, 0.015, 0.5, 5), 0x101118, [0.07, -0.5, -0.15], [0.05, 0, 0.08], [1, 1, 0.6])
+    .add(cyl(0.05, 0.015, 0.5, 5), 0x101118, [-0.07, -0.5, -0.15], [0.05, 0, -0.08], [1, 1, 0.6]);
+  hd.build(r.head);
+  // ---- uniform: double-breasted jacket with gold braid, belt, hanging chains, tailcoat
+  const un = new PB()
+    .add(cyl(0.07, 0.085, 0.09, 8), 0x0c0d12, [0, 0.5, 0])
+    .add(box(0.014, 0.42, 0.012), GOLD, [0, 0.26, 0.137])
+    .add(cyl(0.175, 0.18, 0.07, 8), 0x0c0d12, [0, 0.03, 0], Z, [1, 1, 0.75])
+    .add(gem(0.05, 0.13, 0.4), GOLD, [0, 0.03, 0.14])
+    .add(gem(0.022, 0.06, 0.5), 0xfff0c0, [0, 0.03, 0.15], Z, 1, "glow")
+    .add(box(0.12, 0.03, 0.2), CH2, [0.2, 0.47, 0])
+    .add(box(0.12, 0.03, 0.2), CH2, [-0.2, 0.47, 0]);
+  for (let i = 0; i < 3; i++) {
+    const y = 0.4 - i * 0.11, w = 0.2 - i * 0.03;
+    un.add(box(w, 0.012, 0.012), GOLD, [0, y, 0.136 - i * 0.004], [0, 0, 0.5]).add(box(w, 0.012, 0.012), GOLD, [0, y, 0.136 - i * 0.004], [0, 0, -0.5]);
+    un.add(sph(0.014, 5, 4), GOLD, [0.085 - i * 0.012, y, 0.125]).add(sph(0.014, 5, 4), GOLD, [-0.085 + i * 0.012, y, 0.125]);
+  }
+  un.build(r.torso);
+  const tail = new PB()
+    .add(tube(0.17, 0.33, 0.78, 1.5), CH, [0, -0.39, 0], Z, [1, 1, 0.8])
+    .add(tube(0.165, 0.32, 0.76, 1.5), 0x10111a, [0, -0.39, 0], Z, [1, 1, 0.8])
+    .add(gem(0.03, 0.09), 0x3a5cff, [0.17, -0.06, 0.03], Z, 1, "glow")
+    .add(gem(0.03, 0.09), 0x3a5cff, [-0.17, -0.06, 0.03], Z, 1, "glow")
+    .add(gem(0.05, 0.2, 0.3), SIL, [0, -0.5, -0.24], [0.2, 0, 0]);
+  for (const s of [1, -1]) {
+    tail
+      .add(cyl(0.008, 0.008, 0.6, 4), GOLD, [s * 0.055, -0.3, 0.15])
+      .add(gem(0.035, 0.16, 0.4), GOLD, [s * 0.055, -0.66, 0.15])
+      .add(gem(0.028, 0.1, 0.4), SIL, [s * 0.055, -0.8, 0.15])
+      .add(tor(0.07, 0.006, PI, 8), GOLD, [s * 0.11, -0.05, 0.13], [0, 0, PI]);
+  }
+  hem(tail, 9, 0.31, -0.76, CH, 0.2, 0.08, "lit", 0.85, TAU - 0.85, 0.12);
+  tail.build(r.hips);
+  // armoured gauntlets with elbow blades
+  for (const [arm, s] of [[r.armL, 1], [r.armR, -1]] as const)
+    new PB()
+      .add(cyl(0.07, 0.058, 0.26, 6), BK, [0, -0.43, 0])
+      .add(cyl(0.074, 0.074, 0.025, 6), GOLD, [0, -0.3, 0])
+      .aim(crystal(0.035, 0.26, 4, 0.25), CH2, [0, -0.32, -0.04], [s * 0.3, 0.9, -1])
+      .aim(crystal(0.03, 0.2, 4, 0.25), CH2, [s * 0.06, -0.4, 0], [s, 0.5, -0.3])
+      .aim(crystal(0.026, 0.16, 4, 0.25), CH2, [s * 0.055, -0.48, 0], [s, 0.4, -0.3])
+      .add(gem(0.03, 0.1, 0.4), GOLD, [s * 0.062, -0.14, 0], [0, PI / 2, 0])
+      .build(arm);
+  // tall boots with buckles
+  for (const leg of [r.legL, r.legR])
+    new PB()
+      .add(cyl(0.085, 0.075, 0.4, 6), 0x0c0d12, [0, -0.62, 0])
+      .add(gem(0.03, 0.1, 0.4), GOLD, [0, -0.43, 0.08])
+      .add(box(0.13, 0.025, 0.14), SIL, [0, -0.78, 0.02])
+      .build(leg);
+  // ---- long coat with a thick fur collar; worn on the ground, shed while flying
+  const coat = grp(r.torso);
+  const ZS = 0.82;
+  const ck = new PB()
+    .add(tube(0.3, 0.52, 1.22, 1.7), CH, [0, -0.2, 0], Z, [1, 1, ZS])
+    .add(tube(0.29, 0.5, 1.2, 1.7), BLU, [0, -0.2, 0], Z, [1, 1, ZS])
+    .add(gem(0.09, 0.34, 0.2), GOLD, [0, -0.45, -0.39])
+    .add(gem(0.05, 0.6, 0.2), SIL, [0, -0.1, -0.33])
+    .add(gem(0.035, 0.14, 0.3), 0x3a5cff, [0, -0.45, -0.4], Z, 1, "glow");
+  for (const s of [1, -1]) {
+    const a = s * 0.87;
+    const top: V3 = [Math.sin(a) * 0.3, 0.4, Math.cos(a) * 0.3 * ZS];
+    const dir: V3 = [Math.sin(a) * 0.19, -1, Math.cos(a) * 0.19 * ZS];
+    // silver blade trim and blue stripes along the open front edges
+    ck.aim(crystal(0.045, 1.3, 4, 0.5, 0.35), SIL, top, dir);
+    ck.aim(crystal(0.03, 1.15, 4, 0.5, 0.35), 0x1a1b24, [top[0] + s * 0.06, 0.36, top[2] - 0.03], dir);
+    for (let i = 0; i < 3; i++) {
+      const y = 0.12 - i * 0.36, rr = 0.335 + (0.4 - y) * 0.18;
+      ck.add(gem(0.04, 0.15, 0.25), GOLD, [Math.sin(a + s * 0.3) * rr, y, Math.cos(a + s * 0.3) * rr * ZS], [0, a + s * 0.3, 0]);
+    }
+    // white leaf brooches on the chest
+    for (let i = 0; i < 3; i++) ck.aim(gem(0.022, 0.13, 0.4), 0xf2f5fb, [s * 0.21, 0.31, 0.2], [s * (i - 1) * 0.8, 1 - Math.abs(i - 1) * 0.5, 0.2]);
+    for (let i = 0; i < 3; i++) {
+      const b = s * (1.6 + i * 0.5), rr = 0.47;
+      ck.add(gem(0.045, 0.2, 0.2), i === 1 ? GOLD : SIL, [Math.sin(b) * rr, -0.62, Math.cos(b) * rr * ZS], [0, b, 0]);
+    }
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = 0.95 + (i * (TAU - 1.9)) / 12;
+    ck.aim(crystal(0.085, 0.3 + (i % 2) * 0.12, 4, 0.3, 0.3), i % 3 === 1 ? BLU : i % 3 === 2 ? 0x1a1b24 : SIL, [Math.sin(a) * 0.51, -0.78, Math.cos(a) * 0.51 * ZS], [Math.sin(a) * 0.15, -1, Math.cos(a) * 0.15]);
+  }
+  // fur: three shaggy rows over the shoulders, open in a V at the front
+  for (let row = 0; row < 3; row++) {
+    const n = 16 + row * 2;
+    for (let i = 0; i < n; i++) {
+      const a = 0.42 + ((i + (row % 2) * 0.5) * (TAU - 0.84)) / n;
+      const sx = Math.sin(a), cz = Math.cos(a);
+      const rx = 0.2 + row * 0.07, rz = 0.13 + row * 0.045;
+      const len = (0.24 + row * 0.05 + R(i + row * 31) * 0.1) * (cz < 0 ? 1.2 : 1);
+      ck.aim(cone(0.085 + row * 0.01, len, 5), [FUR3, FUR, FUR2][(i + row) % 3]!, [sx * rx, 0.53 - row * 0.07, cz * rz], [sx, 0.55 - row * 0.5 + R(i + row * 7) * 0.3, cz * 0.8]);
+    }
+  }
+  ck.build(coat);
+  // greatsword: steel blade, ice-crystal flower guard, crystal pommel
+  const sword = grp(r.armR, 0, -0.6, 0);
+  const sp = new PB()
+    .add(box(0.2, 1.75, 0.035), 0x9aa3b2, [0, 1.1, 0])
+    .add(box(0.08, 1.6, 0.045), 0x4d5361, [0, 1.05, 0])
+    .aim(shard(0.1, 0.3, 0.18), 0x9aa3b2, [0, 1.97, 0], [0, 1, 0])
+    .add(box(0.012, 1.75, 0.04), 0xe8f2ff, [0.1, 1.1, 0], Z, 1, "glow")
+    .add(box(0.012, 1.75, 0.04), 0xe8f2ff, [-0.1, 1.1, 0], Z, 1, "glow")
+    .add(cyl(0.022, 0.022, 0.5, 5), 0x8aa0d8, [0, -0.1, 0])
+    .add(gem(0.07, 0.34), 0xcfe2ff, [0, -0.5, 0], Z, 1, "glow")
+    .add(gem(0.12, 0.44), 0xb9d4ff, [0, -0.5, 0], Z, 1, "ice")
+    .add(gem(0.075, 0.12, 0.5), 0x1a1c26, [0, 0.2, 0.03])
+    .add(oct(0.018), 0xffffff, [0.03, 0.2, 0.06], Z, 1, "glow")
+    .add(oct(0.018), 0xffffff, [-0.03, 0.2, 0.06], Z, 1, "glow");
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8 + 0.2;
+    const l = i % 2 ? 0.22 : 0.34;
+    sp.aim(shard(0.05, l), 0xdcebff, [0, 0.2, 0], [Math.cos(a), Math.sin(a) * 0.8, 0], 1, "glow").aim(shard(0.09, l * 1.2), 0xb9d4ff, [0, 0.2, 0], [Math.cos(a), Math.sin(a) * 0.8, 0], 1, "ice");
+  }
+  sp.build(sword);
+  // dark obsidian aura (smooth, no spikes)
+  const aura = grp(r.body, 0, 0.95, 0);
+  new PB().add(sph(1, 14, 10), 0x0e1330, Z, Z, [0.6, 1.1, 0.6], "ice").build(aura);
+  const halo = glowSprite(0x4a6cff, 3.8, 0.42);
+  aura.add(halo);
+  // swirling ribbons of black ice mist
+  const swirls = [0, 1, 2].map((i) => {
+    const s = grp(aura, 0, -0.55 + i * 0.55, 0);
+    const rr = 0.95 + (i % 2) * 0.18;
+    new PB()
+      .add(tor(rr, 0.03, 2.4, 18), 0x7f9cff, Z, [PI / 2, 0, 0], 1, "glow")
+      .add(tor(rr, 0.1, 2.9, 18), 0x1a2250, Z, [PI / 2, 0, 0.4], 1, "ice")
+      .add(tor(rr * 0.92, 0.025, 1.5, 14), 0xdfe8ff, Z, [PI / 2, 0, PI], 1, "glow")
+      .add(tor(rr * 1.08, 0.07, 2.0, 14), 0x10153a, Z, [PI / 2, 0, PI + 0.5], 1, "ice")
+      .build(s);
+    return s;
+  });
+  // small obsidian fragments circling the body
+  const frags = grp(aura);
+  const fb = new PB();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6;
+    const p: V3 = [Math.cos(a) * 1.3, -0.7 + R(i + 40) * 1.6, Math.sin(a) * 1.3];
+    const rot: V3 = [R(i + 50) * 1.2, a, 0.5];
+    fb.add(gem(0.06, 0.34), 0x0c1028, p, rot).add(gem(0.022, 0.44), 0x8fb0ff, p, rot, 1, "glow");
+  }
+  fb.build(frags);
+  let wasFly = false;
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      const fly = (g.heroes[2]?.eT ?? 0) > 0 || g.plunge !== null;
+      walkPose(r, a, fly ? 0.05 : 0.6, 0.35);
+      aura.visible = fly;
+      if (fly !== wasFly) {
+        // the coat is thrown off on take-off and returns on landing
+        wasFly = fly;
+        emit(2, g.p.x, g.p.y + 1.2, g.p.z, 40, 6, 3, 0.7, 0.4);
+        emit(6, g.p.x, g.p.y + 1.6, g.p.z, 16, 4, 2, 0.6, 0.25);
+      }
+      coat.visible = !fly;
+      coat.rotation.x = a.mv * 0.1 + Math.sin(a.t * 1.7) * 0.015;
+      sword.rotation.set(PI / 2 + 0.35, 0, 0);
+      r.armR.rotation.set(-0.25, 0, -0.25);
+      const p = g.p;
+      if (fly) {
+        aura.scale.setScalar(1 + Math.sin(a.t * 5) * 0.05);
+        swirls.forEach((s, i) => s.rotation.set((i - 1) * 0.4 + Math.sin(a.t * 1.3 + i) * 0.12, a.t * [3.4, -4.3, 5.2][i]!, 0));
+        frags.rotation.y = -a.t * 1.7;
+        frags.position.y = Math.sin(a.t * 2.3) * 0.12;
+        halo.scale.setScalar(3.8 + Math.sin(a.t * 6) * 0.35);
+        if (Math.random() < 0.35) emit(6, p.x + (Math.random() - 0.5) * 1.2, p.y + 0.4 + Math.random() * 1.6, p.z + (Math.random() - 0.5) * 1.2, 1, 1.4, 3, 0.45, 0.14);
+        r.legL.rotation.x = 0.15;
+        r.legR.rotation.x = 0.4;
+        r.body.position.y = Math.sin(a.t * 2) * 0.1;
+        if (Math.random() < 0.7) emit(2, p.x + (Math.random() - 0.5) * 1.6, p.y + Math.random() * 2, p.z + (Math.random() - 0.5) * 1.6, 1, 0.8, 2, 0.8, 0.3);
+      }
+      if (g.plunge) {
+        const u = 1 - g.plunge.t / 0.6;
+        r.armR.rotation.set(-2.5 + u * 1.6, 0, -0.1);
+        r.armL.rotation.set(-2.2, 0, 0.2);
+        sword.rotation.set(PI, 0, 0);
+        r.torso.rotation.x = 0.45;
+        r.body.rotation.y = u * TAU;
+        emit(0, p.x, p.y + 1, p.z, 3, 2, 0, 0.35, 0.2);
+      } else if (a.k >= 0) {
+        const e = ease(Math.min(a.k / 0.55, 1));
+        const v = fly ? [0, 1, 2, 4][a.step] ?? 0 : a.step;
+        if (v === 0) {
+          r.armR.rotation.set(-2.9 + e * 3.1, 0, -0.2);
+          r.torso.rotation.set(e * 0.35, 0.5 - e, 0);
+        } else if (v === 1) {
+          r.armR.rotation.set(0.3 - e * 2.9, 0, -0.5);
+          r.torso.rotation.set(0.1, -0.6 + e * 1.2, 0);
+        } else if (v === 2) {
+          r.armR.rotation.set(-1.45, 0, -0.1);
+          r.torso.rotation.set(0.1, 1.3 - e * 2.6, 0);
+          sword.rotation.set(PI / 2 + 0.2, 0, 1.2);
+        } else if (v === 3) {
+          r.armR.rotation.set(-3.1 + e * 3.4, 0, 0);
+          r.armL.rotation.set(-3.0 + e * 3.2, 0, 0.3);
+          r.torso.rotation.set(-0.3 + e * 0.8, 0, 0);
+          r.body.position.y += Math.sin(a.k * PI) * 0.3;
+        } else {
+          // spinning plunge
+          r.body.rotation.y = a.k * TAU * 2;
+          r.body.position.y = -Math.sin(Math.min(a.k * 1.4, 1) * PI) * 1.6;
+          r.armR.rotation.set(-1.5, 0, -0.8);
+          sword.rotation.set(PI / 2, 0, 1.4);
+        }
+        if (fly) r.torso.rotation.x += 0.3;
+      }
+    },
+  };
+}
+
+// ================================================================ Pierro (Dark Electro)
+function pierro(): HeroView {
+  const r = makeRig(1.13);
+  const SK = 0xf2dccf, HAIR = 0xd9dde8, WH = 0xf3f3f7, BLU = 0x2c40b4, NV = 0x22254a, GOLD = 0xc9ad62, BK = 0x14141c;
+  baseBody(r, { skin: SK, leg: WH, boot: WH, arm: WH, hand: WH, torso: WH, eye: 0x6ea0e8, w: 1.15 });
+  new PB()
+    .add(sph(0.178), HAIR, [0, 0.03, -0.03])
+    .aim(cone(0.07, 0.2, 5), HAIR, [0, 0.12, -0.02], [0, 0.5, -1])
+    .aim(cone(0.05, 0.16, 5), HAIR, [0.08, 0.13, 0.02], [0.4, 0.6, -0.8])
+    .add(cyl(0.03, 0.012, 0.3, 4), HAIR, [0.11, -0.03, 0.12], [0, 0, 0.15])
+    .add(cyl(0.1, 0.06, 0.2, 6), HAIR, [0, -0.12, -0.12], Z, [1, 1, 0.5])
+    // half mask on his right side
+    .add(box(0.11, 0.2, 0.03), BK, [-0.065, 0.0, 0.14], [0, -0.35, 0])
+    .add(box(0.012, 0.21, 0.035), GOLD, [-0.012, 0.0, 0.158])
+    .aim(shard(0.035, 0.3), BK, [-0.12, 0.08, 0.1], [-0.3, 1, -0.1])
+    .aim(shard(0.02, 0.22), GOLD, [-0.1, 0.09, 0.12], [-0.2, 1, 0])
+    .build(r.head);
+  const fur = new PB();
+  for (let i = 0; i < 20; i++) {
+    const a = (i * TAU) / 20;
+    const back = Math.cos(a) < 0.2 ? 1.3 : 0.8;
+    fur.aim(shard(0.07, 0.34 * back, 0.4), i % 2 ? NV : 0x2e3262, [Math.sin(a) * 0.17, 0.47, Math.cos(a) * 0.12], [Math.sin(a), 0.15 + R(i) * 0.4, Math.cos(a) * 0.8]);
+  }
+  fur.build(r.torso);
+  new PB()
+    .add(box(0.06, 0.42, 0.012), BLU, [0.085, 0.25, 0.112], [0, 0, 0.12])
+    .add(box(0.06, 0.42, 0.012), BLU, [-0.085, 0.25, 0.112], [0, 0, -0.12])
+    .add(box(0.012, 0.42, 0.014), GOLD, [0.045, 0.25, 0.118], [0, 0, 0.12])
+    .add(box(0.012, 0.42, 0.014), GOLD, [-0.045, 0.25, 0.118], [0, 0, -0.12])
+    .add(cyl(0.155, 0.16, 0.05, 8), BK, [0, 0.06, 0], Z, [1, 1, 0.75])
+    .add(gem(0.025, 0.1), 0x42d8d0, [0.13, 0.33, 0.1], Z, 1, "glow")
+    .build(r.torso);
+  for (const arm of [r.armL, r.armR])
+    new PB()
+      .add(cyl(0.07, 0.1, 0.14, 7), BLU, [0, -0.42, 0])
+      .add(tor(0.1, 0.014, TAU, 10), GOLD, [0, -0.49, 0], [PI / 2, 0, 0])
+      .add(tor(0.07, 0.012, TAU, 10), GOLD, [0, -0.35, 0], [PI / 2, 0, 0])
+      .build(arm);
+  for (const leg of [r.legL, r.legR]) new PB().add(box(0.11, 0.05, 0.1), GOLD, [0, -0.89, 0.1]).add(tor(0.07, 0.012, TAU, 8), GOLD, [0, -0.5, 0], [PI / 2, 0, 0]).build(leg);
+  const ck = new PB()
+    .add(tube(0.17, 0.4, 1.0, 0.85), WH, [0, -0.52, 0])
+    .add(tube(0.16, 0.37, 0.96, 1.2), NV, [0, -0.5, 0])
+    .add(tube(0.175, 0.41, 0.98, 5.6), BLU, [0, -0.51, 0], [0, 0.85 - PI, 0])
+    .add(tube(0.175, 0.41, 0.98, 5.6), BLU, [0, -0.51, 0], [0, PI - 0.85, 0])
+    .add(tube(0.175, 0.41, 0.98, 5.95), BLU, [0, -0.51, 0], [0, 2.2 - PI, 0])
+    .add(tube(0.175, 0.41, 0.98, 5.95), BLU, [0, -0.51, 0], [0, PI - 2.2, 0]);
+  for (let i = 0; i < 9; i++) {
+    const a = 0.5 + (i * (TAU - 1)) / 8;
+    const x = Math.sin(a) * 0.4, z = Math.cos(a) * 0.4;
+    ck.aim(shard(0.045, 0.24), GOLD, [x, -1.0, z], [Math.sin(a) * 0.1, -1, Math.cos(a) * 0.1]).add(gem(0.04, 0.12, 0.2), i % 2 ? BLU : GOLD, [x * 0.98, -0.86, z * 0.98], [0, a, 0]);
+  }
+  const coat = ck.build(r.hips);
+  const book = grp(r.body, -0.45, 1.25, 0.4);
+  new PB()
+    .add(box(0.26, 0.03, 0.32), 0x1a1433, [0.13, 0, 0], [0, 0, 0.3])
+    .add(box(0.26, 0.03, 0.32), 0x1a1433, [-0.13, 0, 0], [0, 0, -0.3])
+    .add(box(0.22, 0.012, 0.28), 0xc59bff, [0.12, 0.022, 0], [0, 0, 0.3], 1, "glow")
+    .add(box(0.22, 0.012, 0.28), 0xc59bff, [-0.12, 0.022, 0], [0, 0, -0.3], 1, "glow")
+    .add(gem(0.06, 0.16), 0x9a4dff, [0, 0.22, 0], Z, 1, "glow")
+    .build(book);
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.55, 0.35);
+      coat.rotation.x = a.mv * 0.14;
+      book.position.y = 1.25 + Math.sin(a.t * 2.2) * 0.06;
+      book.rotation.y = Math.sin(a.t * 1.3) * 0.3;
+      if (a.k >= 0 || a.cast > 0) {
+        r.armR.rotation.set(-1.6, 0, -0.15);
+        r.armL.rotation.set(a.cast > 0 ? -2.6 : -0.3, 0, 0.4);
+        book.position.y += 0.15;
+        emit(3, g.p.x + Math.sin(g.p.yaw) * 0.6, g.p.y + 1.6, g.p.z + Math.cos(g.p.yaw) * 0.6, 1, 2, 0, 0.3, 0.2);
+      }
+    },
+  };
+}
+
+export function buildHeroes(): HeroView[] {
+  const all = [anastasya(), rinnedottir(), capitano(), pierro()];
+  for (const h of all) outline(h.root);
+  return all;
+}

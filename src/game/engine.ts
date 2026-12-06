@@ -1,0 +1,1586 @@
+// Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
+import {
+  ANA_E,
+  ANA_Q,
+  RIN_E,
+  criticalHit,
+  ANA_LANCE_LIFESTEAL,
+  ARENA_R,
+  CAP_E,
+  CAP_Q,
+  DMG_NUM_LIFE,
+  PEGASUS,
+  BASE_HP,
+  DASH,
+  ENEMY_STATS,
+  FINAL_STAGE,
+  HEROES,
+  MOVE_SPEED,
+  SWITCH_CD,
+  VOID_E,
+  ascension,
+  bossDef,
+  bossType,
+  bossTestBuffs,
+  BOSS_BLESSING,
+  constrainTerrain,
+  capitanoLifeSteal,
+  isWorldBossWave,
+  shieldDamage,
+  shieldElement,
+  waveSpec,
+} from "./rules";
+
+export const FX = {
+  SLASH: 0,
+  RING: 1,
+  LANCE: 2,
+  GLANCE: 3,
+  SKYHALO: 4,
+  HAIL: 5,
+  MOUNTAIN: 6,
+  BOLT: 7,
+  STRIKE: 8,
+  PILLAR: 9,
+  VORTEX: 10,
+  DOMAIN: 11,
+  THRUST: 12,
+  SIGIL: 13,
+  BEAM: 14,
+  SPIKES: 15,
+  BLOOM: 16,
+  DOME: 17,
+  OBSPIKES: 18,
+  LASER: 19,
+  FEATHERS: 20,
+  ERUPTION: 21,
+} as const;
+/** palette index: 0 ice, 1 gold, 2 obsidian, 3 violet, 4 red, 5 green, 6 white */
+export interface Fx {
+  kind: number;
+  x: number;
+  y: number;
+  z: number;
+  x2: number;
+  y2: number;
+  z2: number;
+  t: number;
+  dur: number;
+  r: number;
+  yaw: number;
+  c: number;
+  v: number;
+}
+export interface Enemy {
+  id: number;
+  kind: 0 | 1 | 2 | 3 | 4 | 5; // slime, goblin, boss, bat, brute, shaman
+  /** 0..2 mini-bosses, 3..6 World Bosses; 0 for normal enemies */
+  boss: number;
+  shield: number;
+  maxShield: number;
+  /** 0 Cryo, 1 Holy, 2 Electro; -1 means no barrier */
+  shieldEl: number;
+  /** 0 normal, 1 vampiric, 2 swift, 3 thorns */
+  elite: number;
+  /** World Bosses enter their second phase below half HP. */
+  phase: number;
+  attack: number;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  r: number;
+  speed: number;
+  slowT: number;
+  freezeT: number;
+  hitT: number;
+  wind: number;
+  atkCd: number;
+  anim: number;
+  spawnT: number;
+  dead: boolean;
+}
+export interface Proj {
+  kind: 0 | 1 | 2; // arrow, giant arrow, holy orb
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+  life: number;
+  dmg: number;
+  pierce: boolean;
+  r: number;
+  hit: number[];
+  home: Enemy | null;
+}
+export interface Tele {
+  shape: 0 | 1; // circle, cone
+  x: number;
+  z: number;
+  yaw: number;
+  r: number;
+  ang: number;
+  t: number;
+  dur: number;
+  dmg: number;
+  c?: number;
+  /** Optional impact family used by World Boss attacks. */
+  v?: number;
+  /** Elite modifier of the attacker, for vampiric telegraphed hits. */
+  elite?: number;
+  owner?: number;
+}
+export interface Player {
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  moving: boolean;
+  dashT: number;
+  dashCd: number;
+  dx: number;
+  dz: number;
+  iframe: number;
+  atkT: number;
+  atkDur: number;
+  atkStep: number;
+  comboT: number;
+  hurtT: number;
+  castT: number;
+}
+export interface HeroState {
+  eCd: number;
+  qCd: number;
+  eT: number;
+  qT: number;
+}
+export interface Input {
+  mx: number;
+  my: number;
+  camYaw: number;
+  attack: boolean;
+  skill: boolean;
+  burst: boolean;
+  dash: boolean;
+  switchTo: number;
+}
+export interface Puff {
+  c: number;
+  x: number;
+  y: number;
+  z: number;
+  n: number;
+  sp: number;
+}
+/** Floating damage number; `c` is the element palette index of the hit. */
+export interface DmgNum {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  v: number;
+  c: number;
+  t: number;
+  big: boolean;
+  crit: boolean;
+}
+export interface Peg {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  t: number;
+  /** 0 climbing, 1 diving, 2 rearing while the sun orb rains light */
+  ph: 0 | 1 | 2 | 3;
+  /** strikes done so far */
+  n: number;
+  pt: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  tx: number;
+  tz: number;
+}
+export interface Game {
+  phase: "menu" | "playing" | "dead" | "victory";
+  bossTest: boolean;
+  time: number;
+  p: Player;
+  hp: number;
+  maxHp: number;
+  bossKills: number;
+  worldKills: number;
+  kills: number;
+  active: number;
+  switchCd: number;
+  heroes: HeroState[];
+  enemies: Enemy[];
+  proj: Proj[];
+  fx: Fx[];
+  tele: Tele[];
+  pickups: { x: number; z: number; t: number }[];
+  timed: { t: number; fn: () => void }[];
+  sfx: string[];
+  puffs: Puff[];
+  wave: number;
+  waveT: number;
+  banner: { text: string; t: number };
+  shake: number;
+  plunge: { t: number; x: number; z: number; height: number } | null;
+  orbsT: number;
+  orbTick: number;
+  vortex: { x: number; z: number; t: number; tick: number } | null;
+  domain: { t: number; n: number; next: number } | null;
+  hailT: number;
+  /** seconds of 'frozen night' left: purely visual, set by Anastasya's ultimate */
+  dark: number;
+  peg: Peg | null;
+  /** ground hazards that keep damaging enemies inside them (Capitano's obsidian spikes) */
+  zones: { x: number; z: number; r: number; t: number; tick: number }[];
+  nums: DmgNum[];
+  nextId: number;
+}
+
+export function createGame(): Game {
+  return {
+    phase: "menu",
+    bossTest: false,
+    time: 0,
+    p: { x: 0, z: 0, y: 0, yaw: 0, moving: false, dashT: 0, dashCd: 0, dx: 0, dz: 1, iframe: 0, atkT: 0, atkDur: 0.4, atkStep: 0, comboT: 0, hurtT: 0, castT: 0 },
+    hp: BASE_HP,
+    maxHp: BASE_HP,
+    bossKills: 0,
+    worldKills: 0,
+    kills: 0,
+    active: 0,
+    switchCd: 0,
+    heroes: HEROES.map(() => ({ eCd: 0, qCd: 0, eT: 0, qT: 0 })),
+    enemies: [],
+    proj: [],
+    fx: [],
+    tele: [],
+    pickups: [],
+    timed: [],
+    sfx: [],
+    puffs: [],
+    wave: 1,
+    waveT: 1.5,
+    banner: { text: "Wave 1", t: 2 },
+    shake: 0,
+    plunge: null,
+    orbsT: 0,
+    orbTick: 0,
+    vortex: null,
+    domain: null,
+    hailT: 0,
+    dark: 0,
+    peg: null,
+    zones: [],
+    nums: [],
+    nextId: 1,
+  };
+}
+
+export function startGame(g: Game) {
+  Object.assign(g, createGame());
+  g.phase = "playing";
+}
+
+/** Separate practice run: invalid stages never reset the current run. */
+export function startWorldBossTest(g: Game, stage: number) {
+  if (!isWorldBossWave(stage)) return false;
+  startGame(g);
+  const buffs = bossTestBuffs(stage);
+  g.bossTest = true;
+  g.wave = stage;
+  g.waveT = 0;
+  g.bossKills = buffs.stacks;
+  g.worldKills = Math.floor(stage / 25) - 1;
+  g.maxHp = g.hp = BASE_HP * buffs.maxHpMul;
+  g.p.z = 9;
+  g.p.yaw = Math.PI;
+  spawnEnemy(g, 2, waveSpec(stage).bossHpMul, waveSpec(stage).atkMul, { x: 0, z: -6 });
+  g.banner = { text: `Stage ${stage} — TES WORLD BOSS`, t: 2.5 };
+  return true;
+}
+
+// Resolve Math.random at call time so deterministic rule tests can mock it.
+const rnd = () => Math.random();
+const TAU = Math.PI * 2;
+const max0 = (v: number) => (v > 0 ? v : 0);
+const d2 = (ax: number, az: number, bx: number, bz: number) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
+function angDiff(a: number, b: number) {
+  let d = (a - b) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return d;
+}
+
+function sched(g: Game, t: number, fn: () => void) {
+  g.timed.push({ t: g.time + t, fn });
+}
+function addFx(g: Game, kind: number, x: number, y: number, z: number, dur: number, r = 1, yaw = 0, c = 0, v = 0): Fx {
+  const f: Fx = { kind, x, y, z, x2: 0, y2: 0, z2: 0, t: 0, dur, r, yaw, c, v };
+  g.fx.push(f);
+  return f;
+}
+function bolt(g: Game, x: number, y: number, z: number, x2: number, y2: number, z2: number, c: number, r = 1) {
+  const f = addFx(g, FX.BOLT, x, y, z, 0.22, r, 0, c);
+  f.x2 = x2;
+  f.y2 = y2;
+  f.z2 = z2;
+}
+const sfx = (g: Game, s: string) => g.sfx.push(s);
+const puff = (g: Game, c: number, x: number, y: number, z: number, n: number, sp: number) => g.puffs.push({ c, x, y, z, n, sp });
+function heal(g: Game, amt: number) {
+  g.hp = Math.min(g.maxHp, g.hp + amt);
+}
+
+interface HitOpt {
+  slow?: number;
+  freeze?: number;
+  ls?: number;
+  cap?: boolean;
+  c?: number;
+}
+function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
+  if (e.dead || e.spawnT > 0) return;
+  const asc = ascension(g.bossKills);
+  const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead) ? BOSS_BLESSING.damage : 1;
+  const hit = criticalHit(base * asc.dmgMul * battleMul * (0.9 + rnd() * 0.2), g.orbsT > 0, rnd());
+  let d = hit.damage;
+  let shown = d;
+  if (e.shield > 0) {
+    const before = e.shield;
+    const absorbed = shieldDamage(d, o.c ?? 6, e.shieldEl);
+    e.shield = Math.max(0, before - absorbed);
+    d = Math.max(0, absorbed - before);
+    shown = Math.min(before, absorbed);
+    if (before > 0 && e.shield === 0) {
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, e.r * 2.4, 0, e.shieldEl);
+      addFx(g, FX.DOME, e.x, 0, e.z, 0.45, e.r * 1.8, 0, e.shieldEl);
+      puff(g, e.shieldEl, e.x, e.r, e.z, 22, 8);
+      sfx(g, "ice_hit");
+    }
+  }
+  let ls = asc.lifeSteal + (o.ls ?? 0);
+  if (o.cap) ls += capitanoLifeSteal(e.slowT > 0 || e.freezeT > 0);
+  e.hp -= d;
+  e.hitT = 0.15;
+  if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
+  if (o.freeze) {
+    if (e.kind === 2) e.slowT = Math.max(e.slowT, o.freeze);
+    else e.freezeT = Math.max(e.freezeT, o.freeze);
+  }
+  heal(g, d * ls);
+  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.c ?? 6, t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
+  if (g.nums.length > 40) g.nums.shift();
+  puff(g, o.c ?? 0, e.x, e.y + e.r, e.z, 5, 5);
+  if (e.elite === 3 && d > 0) hurt(g, Math.min(g.maxHp * 0.02, d * 0.04), false);
+  if (e.kind === 2 && e.boss >= 3 && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+    e.phase = 2;
+    e.atkCd = 0.25;
+    e.wind = 0;
+    e.speed *= 1.15;
+    const def = bossDef(e.boss);
+    g.banner = { text: `${def.name} — FASE II`, t: 3 };
+    addFx(g, FX.DOME, e.x, 0, e.z, 1, e.r * 3, 0, e.boss === 4 ? 4 : e.boss === 5 ? 3 : e.boss === 6 ? 4 : 0);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 1, e.r * 4, 0, e.boss === 5 ? 3 : e.boss === 4 || e.boss === 6 ? 4 : 0);
+    puff(g, e.boss === 5 ? 3 : e.boss === 4 || e.boss === 6 ? 4 : 0, e.x, e.r, e.z, 70, 12);
+    g.shake = 1;
+    if (e.boss === 6) {
+      e.shieldEl = 2;
+      e.maxShield = e.maxHp * 0.22;
+      e.shield = e.maxShield;
+      g.banner = { text: "ARCHON — TRUE FORM · SHIELD ABSOLUT", t: 3.5 };
+    }
+    sfx(g, "boss");
+  }
+  if (e.hp <= 0) kill(g, e);
+}
+function areaDamage(g: Game, x: number, z: number, r: number, base: number, o: HitOpt = {}) {
+  for (const e of g.enemies) {
+    if (!e.dead && d2(x, z, e.x, e.z) <= (r + e.r) * (r + e.r)) damage(g, e, base, o);
+  }
+}
+function kill(g: Game, e: Enemy) {
+  e.dead = true;
+  g.kills++;
+  sfx(g, "kill");
+  puff(g, e.kind === 0 ? 5 : e.boss >= 3 ? [0, 4, 3, 4][e.boss - 3] ?? 4 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
+  const drops = e.kind === 2 ? (e.boss >= 3 ? 10 : 6) : rnd() < 0.4 ? 1 : 0;
+  for (let i = 0; i < drops; i++) g.pickups.push({ x: e.x + (rnd() - 0.5) * e.r * 2, z: e.z + (rnd() - 0.5) * e.r * 2, t: 0 });
+  if (e.kind === 2) {
+    g.bossKills++;
+    if (e.boss >= 3) g.worldKills++;
+    g.maxHp = BASE_HP * ascension(g.bossKills).maxHpMul;
+    g.hp = g.maxHp;
+    g.banner = { text: e.boss >= 3 ? `${bossDef(e.boss).name} Dikalahkan` : `Boss Slayer Ascension ×${g.bossKills}`, t: 3.5 };
+    g.shake = 1;
+    sfx(g, "ascend");
+    addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 1, 8, 0, 1);
+    if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, [0, 4, 3, 1][e.boss - 3] ?? 1);
+    if (g.wave === FINAL_STAGE && e.boss === 6) {
+      g.phase = "victory";
+      g.banner = { text: "DUNIA SKYFROST SELAMAT", t: 99 };
+      g.tele = [];
+      g.timed = [];
+      sfx(g, "holy_boom");
+    }
+  }
+}
+function hurt(g: Game, amt: number, ground: boolean) {
+  const p = g.p;
+  if (p.iframe > 0 || g.phase !== "playing") return;
+  if (ground && p.y > 0.8) return;
+  const guard = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead) ? 1 - BOSS_BLESSING.reduction : 1;
+  g.hp -= amt * guard;
+  p.hurtT = 0.3;
+  p.iframe = 0.3;
+  g.shake = Math.max(g.shake, 0.4);
+  sfx(g, "hurt");
+  puff(g, 4, p.x, p.y + 1, p.z, 8, 5);
+  if (g.hp <= 0) {
+    g.hp = 0;
+    g.phase = "dead";
+    sfx(g, "over");
+  }
+}
+function nearest(g: Game, x: number, z: number, maxR: number): Enemy | null {
+  let best: Enemy | null = null;
+  let bd = maxR * maxR;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const d = d2(x, z, e.x, e.z);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
+}
+function aimPoint(g: Game, ahead: number) {
+  const p = g.p;
+  const t = nearest(g, p.x, p.z, 16);
+  if (t) return { x: t.x, z: t.z };
+  return { x: p.x + Math.sin(p.yaw) * ahead, z: p.z + Math.cos(p.yaw) * ahead };
+}
+function faceTarget(g: Game, range: number) {
+  const p = g.p;
+  const t = nearest(g, p.x, p.z, range);
+  if (t) p.yaw = Math.atan2(t.x - p.x, t.z - p.z);
+  return t;
+}
+/** Hit every enemy in a cone in front of the player. Returns hit count. */
+function meleeArc(g: Game, range: number, half: number, base: number, o: HitOpt) {
+  const p = g.p;
+  let n = 0;
+  for (const e of g.enemies) {
+    if (e.dead) continue;
+    const d = Math.sqrt(d2(p.x, p.z, e.x, e.z));
+    if (d > range + e.r) continue;
+    if (d > 1.2 && Math.abs(angDiff(Math.atan2(e.x - p.x, e.z - p.z), p.yaw)) > half) continue;
+    damage(g, e, base, o);
+    n++;
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------- attacks
+function doAttack(g: Game) {
+  const p = g.p;
+  const h = g.heroes[g.active];
+  if (!h) return;
+  if (p.comboT <= 0) p.atkStep = 0;
+  const s = p.atkStep;
+  const sin = () => Math.sin(p.yaw);
+  const cos = () => Math.cos(p.yaw);
+  let dur = 0.4;
+  if (g.active === 0) {
+    if (h.eT > 0) {
+      // ice lance: 4-step aerial thrust combo
+      faceTarget(g, 9);
+      const fin = s === 3;
+      const n = meleeArc(g, fin ? 7 : 6, fin ? 1.3 : 0.55, (ANA_E.lance[s] ?? 145), { slow: 3, ls: ANA_LANCE_LIFESTEAL, c: 0, ...(fin ? { freeze: 1.5 } : {}) });
+      // thrust, sweep, twirl, plunging finisher
+      if (s === 1 || s === 2) addFx(g, FX.SLASH, p.x, p.y + 1.15, p.z, 0.34, 6.6, p.yaw, 0, s === 1 ? 0 : 3);
+      else addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, fin ? 0.4 : 0.25, fin ? 7.5 : 6.5, p.yaw, 0, s);
+      if (fin) {
+        const fx = p.x + sin() * 3.6, fz = p.z + cos() * 3.6;
+        sched(g, 0.22, () => {
+          addFx(g, FX.RING, fx, 0.1, fz, 0.5, 5.5, 0, 0);
+          addFx(g, FX.SPIKES, fx, 0, fz, 1.3, 1.5, rnd() * TAU, 0);
+          puff(g, 6, fx, 0.4, fz, 26, 8);
+          g.shake = Math.max(g.shake, 0.45);
+        });
+      }
+      puff(g, 0, p.x + sin() * 4, p.y + 1.2, p.z + cos() * 4, fin ? 24 : 10, 7);
+      sfx(g, n > 0 ? "ice_hit" : "ice_shot");
+      dur = fin ? 0.66 : s === 2 ? 0.46 : 0.38;
+    } else {
+      faceTarget(g, 24);
+      const buff = h.qT > 0;
+      const shoot = (a: number) =>
+        g.proj.push({ kind: buff ? 1 : 0, x: p.x + Math.sin(a) * 0.9, y: p.y + 1.25, z: p.z + Math.cos(a) * 0.9, vx: Math.sin(a) * (buff ? 42 : 34), vz: Math.cos(a) * (buff ? 42 : 34), life: 1.1, dmg: buff ? 78 : 24, pierce: buff, r: buff ? 1.4 : 0.5, hit: [], home: null });
+      if (s === 3 && !buff) {
+        shoot(p.yaw - 0.2);
+        shoot(p.yaw);
+        shoot(p.yaw + 0.2);
+      } else shoot(p.yaw);
+      sfx(g, buff ? "ice_big" : "ice_shot");
+      dur = buff ? 0.26 : s === 3 ? 0.5 : 0.34;
+    }
+  } else if (g.active === 1) {
+    const t = faceTarget(g, RIN_E.range);
+    if (g.orbsT > 0) {
+      const length = RIN_E.range;
+      const x = p.x + sin() * length, z = p.z + cos() * length;
+      const f = addFx(g, FX.LASER, p.x + sin() * 0.7, p.y + 1.4, p.z + cos() * 0.7, 0.3, s === 3 ? 0.4 : 0.26, p.yaw, 1);
+      f.x2 = x; f.y2 = p.y + 1.4; f.z2 = z;
+      for (const e of g.enemies) {
+        const dx = e.x - p.x, dz = e.z - p.z;
+        const along = dx * sin() + dz * cos();
+        const across = Math.abs(dx * cos() - dz * sin());
+        if (along >= 0 && along <= length && across <= RIN_E.width + e.r)
+          damage(g, e, s === 3 ? RIN_E.laserFinish : RIN_E.laser, { c: 1 });
+      }
+      puff(g, 1, p.x + sin(), p.y + 1.4, p.z + cos(), 8, 3);
+      sfx(g, "holy_shot");
+      dur = s === 3 ? 0.42 : 0.3;
+    } else {
+      g.proj.push({ kind: 2, x: p.x + sin() * 0.8, y: p.y + 1.4, z: p.z + cos() * 0.8, vx: sin() * 20, vz: cos() * 20, life: 2, dmg: s === 3 ? 40 : 24, pierce: false, r: 0.6, hit: [], home: t });
+      sfx(g, "holy_shot");
+      dur = 0.4;
+    }
+  } else if (g.active === 2) {
+    faceTarget(g, 8);
+    const fly = h.eT > 0;
+    if (fly) {
+      // aerial combo: downward slash, reverse cut, cross cut, spinning plunge
+      const dmg = CAP_E.air[s] ?? 215;
+      if (s === 3) {
+        areaDamage(g, p.x, p.z, 7.5, dmg, { slow: 3, cap: true, c: 2 });
+        addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 8.5, 0, 2);
+        addFx(g, FX.DOME, p.x, 0, p.z, 0.45, 7.5, 0, 2);
+        addFx(g, FX.SLASH, p.x, 0.6, p.z, 0.4, 7.5, p.yaw, 2, 3);
+        puff(g, 2, p.x, 0.4, p.z, 36, 10);
+        g.shake = Math.max(g.shake, 0.7);
+        sfx(g, "obs_boom");
+        dur = 0.7;
+      } else {
+        meleeArc(g, s === 2 ? 7.5 : 6.5, s === 0 ? 1.0 : 1.5, dmg, { slow: 3, cap: true, c: 2 });
+        addFx(g, FX.SLASH, p.x, 0.9, p.z, 0.3, s === 2 ? 7.5 : 6.5, p.yaw, 2, s === 1 ? 1 : 0);
+        if (s === 2) addFx(g, FX.SLASH, p.x, 1.3, p.z, 0.34, 7.5, p.yaw, 6, 1);
+        puff(g, 2, p.x + sin() * 3.5, 0.9, p.z + cos() * 3.5, 12, 7);
+        g.shake = Math.max(g.shake, 0.25);
+        sfx(g, "obs_slash");
+        dur = 0.44;
+      }
+    } else {
+      const fin = s === 3;
+      meleeArc(g, fin ? 5 : 4.4, 1.3, [44, 48, 56, 96][s] ?? 44, { slow: 2.5, cap: true, c: 2 });
+      addFx(g, FX.SLASH, p.x, 1, p.z, 0.3, fin ? 5 : 4.4, p.yaw, 2, s % 2);
+      if (fin) g.shake = Math.max(g.shake, 0.3);
+      sfx(g, "obs_slash");
+      dur = fin ? 0.62 : 0.46;
+    }
+    p.x += sin() * 0.5;
+    p.z += cos() * 0.5;
+  } else {
+    // chain lightning
+    let from = { x: p.x + sin() * 0.6, y: p.y + 1.4, z: p.z + cos() * 0.6 };
+    let t = faceTarget(g, 17);
+    if (!t) bolt(g, from.x, from.y, from.z, p.x + sin() * 9, 1, p.z + cos() * 9, 3);
+    const seen: Enemy[] = [];
+    let dmg = s === 3 ? 46 : 32;
+    while (t && seen.length < 4) {
+      bolt(g, from.x, from.y, from.z, t.x, t.r, t.z, 3);
+      damage(g, t, dmg, { c: 3 });
+      seen.push(t);
+      from = { x: t.x, y: t.r, z: t.z };
+      dmg *= 0.8;
+      let next: Enemy | null = null;
+      let bd = 49;
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0 || seen.includes(e)) continue;
+        const d = d2(from.x, from.z, e.x, e.z);
+        if (d < bd) {
+          bd = d;
+          next = e;
+        }
+      }
+      t = next;
+    }
+    sfx(g, "elec_shot");
+    dur = 0.46;
+  }
+  p.atkT = p.atkDur = dur;
+  p.comboT = dur + 0.8;
+  p.atkStep = (s + 1) % 4;
+}
+
+function doSkill(g: Game) {
+  const p = g.p;
+  const h = g.heroes[g.active];
+  if (!h) return;
+  const def = HEROES[g.active];
+  if (!def) return;
+  h.eCd = def.eCd;
+  p.castT = 0.4;
+  p.atkStep = 0;
+  if (g.active === 0) {
+    h.eT = ANA_E.dur;
+    // blizzard: every enemy in the arena freezes at once (a boss is only slowed)
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      if (e.kind === 2) e.slowT = Math.max(e.slowT, ANA_E.freezeAll);
+      else e.freezeT = Math.max(e.freezeT, ANA_E.freezeAll);
+      puff(g, 0, e.x, e.r, e.z, 8, 4);
+    }
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5, 0, 0);
+    addFx(g, FX.RING, p.x, 0.1, p.z, 1, ARENA_R, 0, 6);
+    addFx(g, FX.DOME, p.x, 0, p.z, 0.8, 16, 0, 0);
+    addFx(g, FX.SIGIL, p.x, 0, p.z, ANA_E.dur, ANA_E.auraR, 0, 0, 1);
+    puff(g, 0, p.x, 1, p.z, 60, 10);
+    g.shake = Math.max(g.shake, 0.4);
+    sfx(g, "ice_e");
+    sfx(g, "ice_boom");
+  } else if (g.active === 1) {
+    g.orbsT = RIN_E.dur;
+    h.eT = RIN_E.dur;
+    g.orbTick = 0;
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 4, 0, 1);
+    addFx(g, FX.DOME, p.x, 0, p.z, 0.6, 5, 0, 1);
+    addFx(g, FX.BEAM, p.x, 0, p.z, 0.6, 1.2, 0, 1);
+    addFx(g, FX.SIGIL, p.x, 0, p.z, RIN_E.dur, 3.2, 0, 1, 3);
+    puff(g, 1, p.x, 1.2, p.z, 40, 7);
+    sfx(g, "holy_e");
+  } else if (g.active === 2) {
+    h.eT = CAP_E.dur;
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 6, 0, 2);
+    addFx(g, FX.DOME, p.x, 0, p.z, 0.5, 6, 0, 2);
+    addFx(g, FX.SIGIL, p.x, 0, p.z, CAP_E.dur, 3.6, 0, 2, 2);
+    puff(g, 2, p.x, 1, p.z, 50, 9);
+    g.shake = Math.max(g.shake, 0.4);
+    sfx(g, "obs_boom");
+  } else {
+    const c = aimPoint(g, 7);
+    g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
+    addFx(g, FX.VORTEX, c.x, 1.4, c.z, VOID_E.dur, VOID_E.r / 5.6, 0, 3);
+    addFx(g, FX.SIGIL, c.x, 0, c.z, VOID_E.dur, VOID_E.r, 0, 3);
+    addFx(g, FX.RING, c.x, 0.1, c.z, 0.6, VOID_E.r, 0, 3);
+    sfx(g, "thunder");
+  }
+}
+
+function doBurst(g: Game) {
+  const p = g.p;
+  const h = g.heroes[g.active];
+  if (!h) return;
+  const def = HEROES[g.active];
+  if (!def) return;
+  h.qCd = def.qCd;
+  p.castT = 0.6;
+  if (g.active === 0) {
+    if (h.eT > 0) {
+      const c = aimPoint(g, 8);
+      g.dark = 6.2;
+      p.castT = 0.9;
+      addFx(g, FX.SIGIL, c.x, 0, c.z, 5.6, 10.5, 0, 0);
+      addFx(g, FX.SKYHALO, c.x, 17, c.z, 4, 9, 0, 0);
+      addFx(g, FX.BEAM, c.x, 0, c.z, 1.1, 1.4, 0, 0);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, 7, 0, 6);
+      puff(g, 0, p.x, p.y + 1.4, p.z, 70, 11);
+      puff(g, 6, p.x, p.y + 2.2, p.z, 30, 6);
+      g.shake = Math.max(g.shake, 0.35);
+      sfx(g, "ice_e");
+      // 16 lances rain down in a closing spiral
+      for (let i = 0; i < 16; i++) {
+        sched(g, 0.6 + i * 0.11, () => {
+          const a = i * 2.4 + rnd() * 0.5;
+          const r = 7.5 - i * 0.36 + rnd() * 0.8;
+          const lx = c.x + Math.cos(a) * r;
+          const lz = c.z + Math.sin(a) * r;
+          addFx(g, FX.LANCE, lx, 0, lz, 1.2, 1, rnd() * TAU, 0);
+          sched(g, 0.4, () => {
+            areaDamage(g, lx, lz, 2.5, 68, { slow: 3, ls: ANA_LANCE_LIFESTEAL, c: 0 });
+            addFx(g, FX.SPIKES, lx, 0, lz, 1.5, 1, rnd() * TAU, 0);
+            addFx(g, FX.RING, lx, 0.1, lz, 0.35, 3, 0, 0);
+            puff(g, 0, lx, 0.3, lz, 14, 7);
+            g.shake = Math.max(g.shake, 0.2);
+            sfx(g, "ice_hit");
+          });
+        });
+      }
+      // the giant lance: beam, impact dome and a blooming ice lotus
+      sched(g, 2.5, () => addFx(g, FX.BEAM, c.x, 0, c.z, 1.5, 4.5, 0, 0));
+      sched(g, 2.7, () => {
+        addFx(g, FX.GLANCE, c.x, 0, c.z, 2.6, 1, 0, 0);
+        sched(g, 0.55, () => {
+          areaDamage(g, c.x, c.z, ANA_Q.radius, ANA_Q.nuke, { freeze: 3, ls: ANA_LANCE_LIFESTEAL, c: 0 });
+          addFx(g, FX.DOME, c.x, 0, c.z, 0.8, 15, 0, 0);
+          addFx(g, FX.BLOOM, c.x, 0, c.z, 3.4, 1, rnd() * TAU, 0);
+          addFx(g, FX.RING, c.x, 0.1, c.z, 0.9, 12, 0, 0);
+          addFx(g, FX.RING, c.x, 0.1, c.z, 0.6, 8, 0, 6);
+          sched(g, 0.18, () => addFx(g, FX.RING, c.x, 0.1, c.z, 1, 16, 0, 6));
+          sched(g, 0.36, () => addFx(g, FX.RING, c.x, 0.1, c.z, 1.1, 19, 0, 0));
+          puff(g, 0, c.x, 0.5, c.z, 120, 16);
+          puff(g, 6, c.x, 2.5, c.z, 70, 11);
+          g.shake = 1.2;
+          sfx(g, "ice_boom");
+          g.hailT = 6;
+          addFx(g, FX.HAIL, c.x, 0, c.z, 6, 9, 0, 5);
+        });
+      });
+    } else {
+      h.qT = 10;
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5, 0, 0);
+      puff(g, 0, p.x, 1.2, p.z, 40, 8);
+      sfx(g, "ice_e");
+    }
+  } else if (g.active === 1) {
+    g.peg = { x: p.x - Math.sin(p.yaw) * 2, y: 5, z: p.z - Math.cos(p.yaw) * 2, yaw: p.yaw, pitch: 0, t: PEGASUS.dur, ph: 0, n: 0, pt: 0.5, sx: 0, sy: 0, sz: 0, tx: 0, tz: 0 };
+    h.qT = PEGASUS.dur;
+    // it arrives in a burst of light
+    areaDamage(g, p.x, p.z, PEGASUS.entryR, PEGASUS.entry, { c: 1 });
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, PEGASUS.entryR, 0, 1);
+    addFx(g, FX.DOME, p.x, 0, p.z, 0.6, PEGASUS.entryR, 0, 1);
+    addFx(g, FX.BEAM, p.x, 0, p.z, 0.7, 2, 0, 1);
+    puff(g, 1, p.x, 3, p.z, 60, 9);
+    g.shake = Math.max(g.shake, 0.5);
+    sfx(g, "holy_q");
+  } else if (g.active === 2) {
+    const centre = aimPoint(g, 9);
+    const targets = g.enemies.filter((e) => !e.dead && e.spawnT <= 0)
+      .sort((a, b) => d2(a.x, a.z, centre.x, centre.z) - d2(b.x, b.z, centre.x, centre.z));
+    for (let i = 0; i < CAP_Q.count; i++) {
+      const target = targets[i % Math.max(1, targets.length)];
+      const spread = (i - (CAP_Q.count - 1) / 2) * 4;
+      const x = target?.x ?? centre.x + Math.sin(p.yaw + Math.PI / 2) * spread;
+      const z = target?.z ?? centre.z + Math.cos(p.yaw + Math.PI / 2) * spread;
+      sched(g, 0.1 + i * 0.24, () => {
+        addFx(g, FX.RING, x, 0.1, z, CAP_Q.fall, CAP_Q.impactR, 0, 2);
+        addFx(g, FX.MOUNTAIN, x, 0, z, CAP_Q.fall + CAP_Q.stand, CAP_Q.scale, i * 1.7, 2);
+        sched(g, CAP_Q.fall, () => {
+          areaDamage(g, x, z, CAP_Q.impactR, CAP_Q.fallDmg, { slow: 1.2, cap: true, c: 2 });
+          // The monolith remains intact and pulses with cold for three full seconds.
+          addFx(g, FX.RING, x, 0.1, z, 0.7, CAP_Q.impactR, 0, 0);
+          addFx(g, FX.DOME, x, 0, z, 0.5, CAP_Q.impactR * 0.7, 0, 2);
+          puff(g, 0, x, 0.4, z, 40, 10);
+          g.shake = Math.max(g.shake, 0.75);
+          sfx(g, "obs_boom");
+          for (let pulse = 1; pulse < CAP_Q.stand; pulse++) sched(g, pulse, () => {
+            for (const e of g.enemies) if (!e.dead && d2(x, z, e.x, e.z) <= CAP_Q.impactR ** 2) e.slowT = Math.max(e.slowT, 1.2);
+            addFx(g, FX.RING, x, 0.1, z, 0.55, CAP_Q.impactR, 0, 0);
+          });
+        });
+        sched(g, CAP_Q.fall + CAP_Q.stand, () => {
+          areaDamage(g, x, z, CAP_Q.impactR, CAP_Q.dmg, { freeze: 2.5, cap: true, c: 2 });
+          addFx(g, FX.ERUPTION, x, 0, z, 0.8, CAP_Q.impactR, i * 1.7, 2);
+          addFx(g, FX.OBSPIKES, x, 0, z, CAP_Q.spikeDur + 0.4, CAP_Q.spikeScale, i * 1.7, 2);
+          g.zones.push({ x, z, r: CAP_Q.spikeR, t: CAP_Q.spikeDur, tick: CAP_Q.spikeTick });
+          addFx(g, FX.RING, x, 0.1, z, 0.8, CAP_Q.spikeR, 0, 0);
+          addFx(g, FX.DOME, x, 0, z, 0.65, CAP_Q.impactR, 0, 2);
+          puff(g, 2, x, 2.5, z, 70, 16);
+          puff(g, 0, x, 0.5, z, 60, 12);
+          g.shake = 1.1;
+          sfx(g, "obs_boom");
+        });
+      });
+    }
+    sched(g, 0.1 + (CAP_Q.count - 1) * 0.24 + CAP_Q.fall + CAP_Q.stand + 0.2, () => {
+      areaDamage(g, centre.x, centre.z, 15, CAP_Q.quake, { slow: 4, cap: true, c: 2 });
+      addFx(g, FX.RING, centre.x, 0.1, centre.z, 0.8, 15, 0, 2);
+      g.shake = 0.9;
+      sfx(g, "ice_boom");
+    });
+  } else {
+    g.domain = { t: 6.4, n: 0, next: 0.5 };
+    addFx(g, FX.DOMAIN, 0, 0, 0, 6.6, ARENA_R, 0, 3);
+    sfx(g, "thunder");
+  }
+}
+
+// ---------------------------------------------------------------- waves
+function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
+  const a = rnd() * TAU;
+  const r = kind === 2 ? 12 : 12 + rnd() * 7;
+  const boss = kind === 2 ? bossType(g.wave) : 0;
+  const base = kind === 2 ? bossDef(boss) : ENEMY_STATS[kind]!;
+  const hp = base.hp * (kind === 2 ? waveSpec(g.wave).bossHpMul : hpMul);
+  const x = at ? at.x : Math.cos(a) * r;
+  const z = at ? at.z : Math.sin(a) * r;
+  const barrier = shieldElement(g.wave, kind, rnd());
+  const elite = kind !== 2 && g.wave >= 30 && rnd() < Math.min(0.12 + (g.wave - 30) * 0.007, 0.55) ? 1 + Math.floor(rnd() * 3) : 0;
+  const shield = kind === 2 ? (boss >= 4 ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
+  const shieldEl = kind === 2 && shield > 0 ? (boss - 4) % 3 : barrier;
+  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul, r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false });
+  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 3, 4][boss - 3] ?? 4 : 4);
+  if (kind === 2 && boss >= 3) {
+    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 3, 4][boss - 3] ?? 4);
+    g.shake = 0.7;
+  }
+}
+function spawnWave(g: Game) {
+  const w = waveSpec(g.wave);
+  for (let i = 0; i < w.slimes; i++) spawnEnemy(g, 0, w.hpMul, w.atkMul);
+  for (let i = 0; i < w.goblins; i++) spawnEnemy(g, 1, w.hpMul, w.atkMul);
+  for (let i = 0; i < w.bats; i++) spawnEnemy(g, 3, w.hpMul, w.atkMul);
+  for (let i = 0; i < w.brutes; i++) spawnEnemy(g, 4, w.hpMul, w.atkMul);
+  for (let i = 0; i < w.shamans; i++) spawnEnemy(g, 5, w.hpMul, w.atkMul);
+  if (w.boss) spawnEnemy(g, 2, w.bossHpMul, w.atkMul);
+  if (w.world) {
+    const def = bossDef(bossType(g.wave));
+    g.banner = { text: `WORLD BOSS — ${def.name}`, t: 4 };
+  }
+  sfx(g, w.boss ? "boss" : "wave");
+}
+
+/** World Bosses have separate attack families and a faster, more dangerous second phase. */
+function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
+  const p = g.p;
+  if (e.wind > 0) {
+    e.wind -= dt * sm;
+    return;
+  }
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  const reach = [5.5, 7, 9, 6][e.boss - 3] ?? 6;
+  if (d > reach) {
+    e.x += Math.sin(e.yaw) * e.speed * sm * dt;
+    e.z += Math.cos(e.yaw) * e.speed * sm * dt;
+    e.anim += dt * sm;
+  }
+  e.atkCd -= dt * sm * (e.phase === 2 ? 1.3 : 1);
+  if (e.atkCd > 0) return;
+  const pat = e.attack < 0 ? Math.floor(rnd() * 5) : (e.attack + 1) % 5;
+  e.attack = pat;
+  const colour = [0, 4, 3, 4][e.boss - 3] ?? 4;
+  const T = (shape: 0 | 1, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) =>
+    g.tele.push({ shape, x, z, yaw, r, ang, t: 0, dur, dmg: e.atk * mul, c: colour, v, elite: e.elite, owner: e.id });
+  const sy = Math.sin(e.yaw), cy = Math.cos(e.yaw);
+  let wind = 1.8;
+  if (e.boss === 3) {
+    // Gorgon: three-headed frost breath, crystal storm, then a radial glacial eruption.
+    if (pat === 0) {
+      for (let i = -1; i <= 1; i++) T(1, e.x, e.z, 14, 1.25 + Math.abs(i) * 0.16, 1.15, 0.42, 1, e.yaw + i * 0.48);
+      wind = 1.7;
+    } else if (pat === 1) {
+      for (let i = 0; i < 10; i++) {
+        const a = i * 2.4, r = i === 0 ? 0 : 2.5 + (i % 4) * 2;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.3, 0.9 + i * 0.13, 0.85, 0, 1);
+      }
+      wind = 2.4;
+    } else if (pat === 2) {
+      T(0, e.x, e.z, 8.5, 1.35, 1.35, 0, 1);
+      for (let i = 0; i < 10; i++) T(0, e.x + Math.cos(i * TAU / 10) * 13, e.z + Math.sin(i * TAU / 10) * 13, 3.8, 1.8, 1, 0, 1);
+      wind = 2.2;
+    }
+  } else if (e.boss === 4) {
+    // Colossus: mace sweep, volcanic shockwave and a trail of magma eruptions.
+    if (pat === 0) {
+      T(0, e.x, e.z, 9, 1.5, 1.5, 0, 2);
+      for (let i = 0; i < 8; i++) T(0, e.x + Math.cos(i * TAU / 8) * 13.5, e.z + Math.sin(i * TAU / 8) * 13.5, 4, 2.1, 1.05, 0, 2);
+      wind = 2.4;
+    } else if (pat === 1) {
+      T(1, e.x, e.z, 16, 1.25, 1.55, 0.8, 2);
+      T(0, e.x + sy * 10, e.z + cy * 10, 5.5, 1.55, 1.1, 0, 2);
+      wind = 1.9;
+    } else if (pat === 2) {
+      for (let i = 0; i < 7; i++) sched(g, i * 0.18, () => {
+        if (!e.dead) T(0, p.x, p.z, 4.2, 0.95, 1, 0, 2);
+      });
+      wind = 2.5;
+    }
+  } else if (e.boss === 5) {
+    // Void Dragon: crossing orbital beams, a pulling singularity and cosmic meteor rain.
+    if (pat === 0) {
+      for (let i = 0; i < 4; i++) T(1, e.x, e.z, 20, 1.2 + i * 0.14, 1.05, 0.17, 5, e.yaw + i * Math.PI / 4);
+      wind = 2.1;
+    } else if (pat === 1) {
+      const x = p.x, z = p.z;
+      T(0, x, z, 6.8, 1.8, 1.45, 0, 3);
+      for (let i = 1; i <= 5; i++) sched(g, i * 0.22, () => {
+        if (e.dead || g.phase !== "playing") return;
+        const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1;
+        p.x += dx / l * 0.55;
+        p.z += dz / l * 0.55;
+      });
+      wind = 2.3;
+    } else if (pat === 2) {
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4, r = Math.sqrt(i / 12) * 10;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.6, 0.8 + i * 0.12, 0.9, 0, 2);
+      }
+      wind = 2.6;
+    }
+  } else {
+    // Archon: crimson greatsword, sequential lightning and an apocalyptic final-phase storm.
+    if (pat === 0) {
+      T(1, e.x, e.z, 17, 1.05, 1.55, 0.62, 4);
+      for (let i = 1; i <= 4; i++) T(0, e.x + sy * i * 3.6, e.z + cy * i * 3.6, 2.7, 1.1 + i * 0.12, 0.8, 0, 4);
+      wind = 1.8;
+    } else if (pat === 1) {
+      for (let i = 0; i < (e.phase === 2 ? 12 : 8); i++) {
+        const a = i * 2.4, r = i === 0 ? 0 : 2 + (i % 4) * 2.3;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.2, 0.75 + i * 0.11, 0.9, 0, 4);
+      }
+      wind = 2.4;
+    } else if (pat === 2) {
+      T(0, e.x, e.z, e.phase === 2 ? 11 : 8, 1.4, 1.6, 0, 4);
+      const n = e.phase === 2 ? 16 : 10;
+      for (let i = 0; i < n; i++) T(0, e.x + Math.cos(i * TAU / n) * 15, e.z + Math.sin(i * TAU / n) * 15, 4, 1.55 + (i % 4) * 0.18, 1, 0, 4);
+      wind = 2.7;
+    }
+  }
+  if (pat === 3) {
+    // A marked lunge/teleport followed by a delayed strike; the destination is visible first.
+    const dest = constrainTerrain(g.wave, p.x - sy * 3, p.z - cy * 3);
+    const ox = e.x, oz = e.z;
+    if (e.boss === 4) {
+      // Basalt fault advances along two diverging fissures instead of a teleport.
+      for (let i = 1; i <= 6; i++) for (const side of [-1, 1]) {
+        T(0, ox + sy * i * 3 + cy * side * i, oz + cy * i * 3 - sy * side * i, 2.5, 0.8 + i * 0.22, 0.9, 0, 2);
+      }
+    } else {
+      for (let i = 1; i <= 5; i++) T(0, ox + (dest.x - ox) * i / 5, oz + (dest.z - oz) * i / 5, 2.4, 0.9 + i * 0.08, 0.8, 0, e.boss === 3 ? 1 : e.boss === 5 ? 3 : 4);
+      T(0, dest.x, dest.z, 5, 1.7, 1.3, 0, e.boss === 3 ? 1 : e.boss === 5 ? 3 : 4);
+      sched(g, 1.25, () => {
+        if (e.dead || g.phase !== "playing") return;
+        e.x = dest.x; e.z = dest.z;
+        addFx(g, FX.DOME, ox, 1, oz, 0.5, e.r, 0, colour);
+      });
+    }
+    wind = 2.4;
+  } else if (pat === 4) {
+    if (e.boss === 3) {
+      // Two sweeping ice walls with gaps to dash through.
+      for (let row = 0; row < 2; row++) for (let i = -3; i <= 3; i++) {
+        if (i === (row === 0 ? -1 : 1)) continue;
+        T(0, i * 5.2, p.z - 5 + row * 9, 2.3, 1.1 + row * 0.75 + Math.abs(i) * 0.08, 1, 0, 1);
+      }
+    } else if (e.boss === 4) {
+      // Three hammer impacts track snapshots of the player, not unavoidable homing hits.
+      for (let i = 0; i < 3; i++) sched(g, i * 0.7, () => {
+        if (!e.dead && g.phase === "playing") T(0, p.x, p.z, 4.5, 1.1, 1.2, 0, 2);
+      });
+    } else if (e.boss === 5) {
+      // Opposing rotating beam pairs leave generous safe sectors.
+      for (let i = 0; i < 4; i++) for (const side of [0, Math.PI]) T(1, e.x, e.z, 25, 1.1 + i * 0.5, 0.85, 0.16, 5, e.yaw + side + i * 0.5);
+    } else {
+      for (let axis = 0; axis < 4; axis++) T(1, e.x, e.z, 26, 1.6 + (axis % 2) * 0.65, 1.2, 0.19, 4, e.yaw + axis * Math.PI / 2);
+      T(0, e.x, e.z, 4, 2.6, 1.5, 0, 4);
+    }
+    wind = 3;
+  }
+  e.wind = wind;
+  e.atkCd = (e.phase === 2 ? 0.85 : 1.35) + rnd() * 1.1;
+  sfx(g, "tele");
+}
+
+/** Each boss picks one of its own three attacks; every attack is telegraphed on the floor first. */
+function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
+  if (e.boss >= 3) {
+    worldBossAI(g, e, d, dt, sm);
+    return;
+  }
+  const p = g.p;
+  if (e.wind > 0) {
+    e.wind -= dt;
+    return;
+  }
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  if (d > (e.boss === 1 ? 6.5 : 4.5)) {
+    e.x += Math.sin(e.yaw) * e.speed * sm * dt;
+    e.z += Math.cos(e.yaw) * e.speed * sm * dt;
+    e.anim += dt * sm;
+  }
+  e.atkCd -= dt * sm;
+  if (e.atkCd > 0) return;
+  const pat = Math.floor(rnd() * 3);
+  const T = (shape: 0 | 1, x: number, z: number, r: number, dur: number, mul: number, ang = 0) => g.tele.push({ shape, x, z, yaw: e.yaw, r, ang, t: 0, dur, dmg: e.atk * mul, c: e.boss === 0 ? 4 : e.boss === 1 ? 5 : 3, elite: e.elite, owner: e.id });
+  const sy = Math.sin(e.yaw);
+  const cy = Math.cos(e.yaw);
+  let wind = 1.7;
+  if (e.boss === 0) {
+    // Iblis Bara: fire breath, meteor rain, hellfire slam with a ring of eruptions
+    if (pat === 0) T(1, e.x, e.z, 13, 1.3, 1.2, 0.65);
+    else if (pat === 1) {
+      for (let i = 0; i < 6; i++) {
+        const a = rnd() * TAU;
+        const r = i === 0 ? 0 : 2.5 + rnd() * 6;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.4, 1 + i * 0.22, 0.9);
+      }
+      wind = 2.3;
+    } else {
+      T(0, e.x, e.z, 7.5, 1.3, 1.4);
+      for (let i = 0; i < 8; i++) T(0, e.x + Math.cos((i * TAU) / 8) * 11.5, e.z + Math.sin((i * TAU) / 8) * 11.5, 3.2, 2, 1);
+      wind = 2.2;
+    }
+  } else if (e.boss === 1) {
+    // Malaikat Maut: blinks behind the player for a scythe sweep, sends a line of soul bursts, calls bats
+    if (pat === 0) {
+      puff(g, 3, e.x, 2, e.z, 40, 8);
+      e.x = p.x - Math.sin(p.yaw) * 4.5;
+      e.z = p.z - Math.cos(p.yaw) * 4.5;
+      const bounded = constrainTerrain(g.wave, e.x, e.z);
+      e.x = bounded.x; e.z = bounded.z;
+      e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+      puff(g, 3, e.x, 2, e.z, 40, 8);
+      T(0, e.x, e.z, 6.5, 0.95, 1.3);
+      wind = 1.4;
+    } else if (pat === 1) {
+      for (let i = 0; i < 6; i++) T(0, e.x + sy * (3 + i * 3.2), e.z + cy * (3 + i * 3.2), 2.8, 0.8 + i * 0.16, 1);
+      wind = 1.9;
+    } else {
+      T(1, e.x, e.z, 10, 1.2, 1.1, 0.65);
+      if (g.enemies.length < 12) {
+        const w = waveSpec(g.wave);
+        for (let i = 0; i < 3; i++) spawnEnemy(g, 3, w.hpMul, w.atkMul, { x: e.x + Math.cos(i * 2.1) * 3, z: e.z + Math.sin(i * 2.1) * 3 });
+      }
+    }
+  } else {
+    // Naga Jurang: charges through the player, spits a spiral of venom, hunts the player with venom pools
+    if (pat === 0) {
+      const len = Math.min(d + 6, 22);
+      let ex = e.x + sy * len;
+      let ez = e.z + cy * len;
+      const bounded = constrainTerrain(g.wave, ex, ez);
+      ex = bounded.x; ez = bounded.z;
+      for (let i = 1; i <= 5; i++) T(0, e.x + ((ex - e.x) * i) / 5, e.z + ((ez - e.z) * i) / 5, 3.3, 1.1, 1.3);
+      sched(g, 1.1, () => {
+        if (e.dead) return;
+        puff(g, 3, e.x, 1.5, e.z, 30, 9);
+        e.x = ex;
+        e.z = ez;
+      });
+      wind = 1.6;
+    } else if (pat === 1) {
+      for (let i = 0; i < 9; i++) T(0, e.x + Math.sin(e.yaw + i * 0.8) * (3.5 + i * 1.6), e.z + Math.cos(e.yaw + i * 0.8) * (3.5 + i * 1.6), 3, 1 + i * 0.14, 1);
+      wind = 2.4;
+    } else {
+      for (let i = 0; i < 4; i++)
+        sched(g, i * 0.55, () => {
+          if (!e.dead) g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 3.6, ang: 0, t: 0, dur: 0.85, dmg: e.atk * 0.9, c: 3 });
+        });
+      wind = 2.6;
+    }
+  }
+  e.wind = wind;
+  e.atkCd = 1.4 + rnd() * 1.4;
+  sfx(g, "tele");
+}
+
+// ---------------------------------------------------------------- step
+export function step(g: Game, inp: Input, dtRaw: number) {
+  const dt = Math.min(dtRaw, 0.05);
+  const skill = inp.skill;
+  const burst = inp.burst;
+  const dash = inp.dash;
+  const sw = inp.switchTo;
+  inp.skill = inp.burst = inp.dash = false;
+  inp.switchTo = -1;
+  for (const f of g.fx) f.t += dt;
+  for (const n of g.nums) n.t += dt;
+  if (g.nums.some((n) => n.t >= DMG_NUM_LIFE)) g.nums = g.nums.filter((n) => n.t < DMG_NUM_LIFE);
+  if (g.fx.some((f) => f.t >= f.dur)) g.fx = g.fx.filter((f) => f.t < f.dur);
+  g.shake *= Math.exp(-5 * dt);
+  if (g.phase !== "playing") return;
+  g.time += dt;
+  const p = g.p;
+
+  const blessing = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead);
+  const recharge = blessing ? BOSS_BLESSING.cooldown : 1;
+  if (blessing) heal(g, g.maxHp * BOSS_BLESSING.regen * dt);
+  g.switchCd = max0(g.switchCd - dt);
+  for (const h of g.heroes) {
+    h.eCd = max0(h.eCd - dt * recharge);
+    h.qCd = max0(h.qCd - dt * recharge);
+    h.eT = max0(h.eT - dt);
+    h.qT = max0(h.qT - dt);
+  }
+  p.dashCd = max0(p.dashCd - dt);
+  p.iframe = max0(p.iframe - dt);
+  p.hurtT = max0(p.hurtT - dt);
+  p.atkT = max0(p.atkT - dt);
+  p.comboT = max0(p.comboT - dt);
+  p.castT = max0(p.castT - dt);
+  g.banner.t = max0(g.banner.t - dt);
+
+  if (sw >= 0 && sw < 4 && sw !== g.active && g.switchCd <= 0) {
+    const cur = g.heroes[g.active];
+    if (!cur) return;
+    if (g.active === 0 || g.active === 2) cur.eT = 0;
+    g.active = sw;
+    g.switchCd = SWITCH_CD;
+    p.atkStep = 0;
+    p.atkT = 0;
+    sfx(g, "switch");
+    puff(g, [0, 1, 2, 3][sw] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+  }
+  const h = g.heroes[g.active];
+  if (!h) return;
+  const flying = (g.active === 0 || g.active === 2) && h.eT > 0;
+  const flyY = flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
+  if (!g.plunge) p.y += (flyY - p.y) * (1 - Math.exp(-6 * dt));
+  if (!flying && p.y < 0.02) p.y = 0;
+  // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
+  const frost = g.active === 0 && h.eT > 0;
+  if (frost) {
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0 || d2(p.x, p.z, e.x, e.z) > (ANA_E.auraR + e.r) * (ANA_E.auraR + e.r)) continue;
+      if (e.kind === 2) e.slowT = Math.max(e.slowT, 1);
+      else e.freezeT = Math.max(e.freezeT, ANA_E.auraFreeze);
+    }
+  }
+  for (const f of g.fx) {
+    if (f.kind !== FX.SIGIL || !f.v) continue;
+    f.x = p.x;
+    f.z = p.z;
+    // v 1: Anastasya's permafrost aura; v 2: a hero's own skill circle (c is the hero), gone when they swap out
+    if (f.v === 1 ? !frost : f.v === 3 ? g.orbsT <= 0 : g.active !== f.c || h.eT <= 0) f.t = f.dur;
+  }
+
+  // movement, relative to the camera
+  let mx = inp.mx;
+  let my = inp.my;
+  const ml = Math.hypot(mx, my);
+  if (ml > 1) {
+    mx /= ml;
+    my /= ml;
+  }
+  const fX = -Math.sin(inp.camYaw);
+  const fZ = -Math.cos(inp.camYaw);
+  const wx = fX * my - fZ * mx;
+  const wz = fZ * my + fX * mx;
+  p.moving = ml > 0.1;
+  if (dash && p.dashCd <= 0) {
+    const l = Math.hypot(wx, wz);
+    p.dx = p.moving ? wx / l : Math.sin(p.yaw);
+    p.dz = p.moving ? wz / l : Math.cos(p.yaw);
+    p.yaw = Math.atan2(p.dx, p.dz);
+    p.dashT = DASH.dur;
+    p.dashCd = DASH.cd * (blessing ? BOSS_BLESSING.dash : 1);
+    p.iframe = Math.max(p.iframe, DASH.iframe);
+    p.atkT = 0;
+    puff(g, 6, p.x, p.y + 1, p.z, 14, 3);
+    sfx(g, "dash");
+  }
+  if (p.dashT > 0) {
+    p.dashT -= dt;
+    p.x += p.dx * DASH.speed * dt;
+    p.z += p.dz * DASH.speed * dt;
+  } else if (p.moving) {
+    const sp = MOVE_SPEED * (blessing ? BOSS_BLESSING.move : 1) * (p.atkT > 0 ? 0.45 : 1) * (flying ? 1.15 : 1);
+    p.x += wx * sp * dt;
+    p.z += wz * sp * dt;
+    if (p.atkT <= 0) p.yaw += angDiff(Math.atan2(wx, wz), p.yaw) * (1 - Math.exp(-14 * dt));
+  }
+  const boundedPlayer = constrainTerrain(g.wave, p.x, p.z);
+  p.x = boundedPlayer.x; p.z = boundedPlayer.z;
+
+  if (p.dashT <= 0) {
+    if (burst && h.qCd <= 0) doBurst(g);
+    else if (skill && g.active === 2 && h.eT > 0 && !g.plunge) {
+      const target = aimPoint(g, 5);
+      g.plunge = { t: CAP_E.plungeTime, x: target.x, z: target.z, height: Math.max(p.y, 2.4) };
+      h.eT = 0;
+      p.castT = CAP_E.plungeTime;
+      p.iframe = CAP_E.plungeTime + 0.3;
+      p.atkT = 0;
+      addFx(g, FX.SIGIL, target.x, 0, target.z, CAP_E.plungeTime, CAP_E.plungeR, 0, 2);
+      sfx(g, "obs_slash");
+    }
+    else if (skill && h.eCd <= 0) doSkill(g);
+    else if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g);
+  }
+
+  // Capitano E2: an aimed, invulnerable plunge, followed by one real ground impact.
+  const plunge = g.plunge;
+  if (plunge) {
+    plunge.t -= dt;
+    const progress = 1 - Math.max(0, plunge.t) / CAP_E.plungeTime;
+    p.x += (plunge.x - p.x) * (1 - Math.exp(-10 * dt));
+    p.z += (plunge.z - p.z) * (1 - Math.exp(-10 * dt));
+    p.y = plunge.height * (1 - progress * progress);
+    if (plunge.t <= 0) {
+      p.x = plunge.x; p.z = plunge.z; p.y = 0;
+      areaDamage(g, p.x, p.z, CAP_E.plungeR, CAP_E.plunge, { freeze: 2, cap: true, c: 2 });
+      for (const e of g.enemies) if (d2(p.x, p.z, e.x, e.z) < CAP_E.plungeR ** 2) e.wind = Math.max(e.wind, 1);
+      addFx(g, FX.ERUPTION, p.x, 0, p.z, 0.7, 5, p.yaw, 2);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, CAP_E.plungeR, 0, 0);
+      addFx(g, FX.OBSPIKES, p.x, 0, p.z, 1.4, 0.75, p.yaw, 2);
+      puff(g, 0, p.x, 0.4, p.z, 50, 11);
+      g.shake = 0.9;
+      sfx(g, "obs_boom");
+      g.plunge = null;
+    }
+  }
+  // Rinnedottir: healing is continuous, independent of enemies and the active hero.
+  if (g.orbsT > 0) {
+    const healDt = Math.min(dt, g.orbsT);
+    heal(g, g.maxHp * RIN_E.healPerSecond * healDt);
+    g.orbsT = max0(g.orbsT - dt);
+    g.orbTick -= dt;
+    if (g.orbTick <= 0) {
+      g.orbTick = 1;
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 3, 0, 5);
+      puff(g, 1, p.x, p.y + 1, p.z, 8, 2);
+    }
+  }
+  // Pegasus: smooth recovery -> dive / wing tempest / sun halo beams, then final nova.
+  const peg = g.peg;
+  if (peg) {
+    peg.t -= dt;
+    peg.pt -= dt;
+    if (peg.t <= 0) {
+      const centre = nearest(g, peg.x, peg.z, 60) ?? p;
+      areaDamage(g, centre.x, centre.z, PEGASUS.novaR, PEGASUS.nova, { c: 1 });
+      addFx(g, FX.BEAM, centre.x, 0, centre.z, 0.7, 3, 0, 1);
+      addFx(g, FX.DOME, centre.x, 0, centre.z, 0.7, PEGASUS.novaR, 0, 1);
+      addFx(g, FX.FEATHERS, centre.x, 2, centre.z, 0.8, 12, 0, 1);
+      addFx(g, FX.RING, centre.x, 0.1, centre.z, 0.8, PEGASUS.novaR, 0, 1);
+      puff(g, 1, centre.x, 1, centre.z, 70, 12);
+      g.shake = 0.9;
+      sfx(g, "holy_boom");
+      g.peg = null;
+    } else if (peg.ph === 0) {
+      const target = nearest(g, p.x, p.z, 60);
+      const tx = target?.x ?? p.x, tz = target?.z ?? p.z;
+      const yaw = Math.atan2(tx - peg.x, tz - peg.z);
+      const k = 1 - Math.exp(-5 * dt);
+      peg.x += (tx - Math.sin(yaw) * PEGASUS.back - peg.x) * k;
+      peg.z += (tz - Math.cos(yaw) * PEGASUS.back - peg.z) * k;
+      peg.y += (PEGASUS.high - peg.y) * k;
+      peg.yaw += angDiff(yaw, peg.yaw) * k;
+      peg.pitch += (-0.2 - peg.pitch) * k;
+      if (peg.pt <= 0) {
+        const move = peg.n++ % 3;
+        peg.tx = tx; peg.tz = tz;
+        peg.sx = peg.x; peg.sy = peg.y; peg.sz = peg.z;
+        if (move === 0) {
+          peg.ph = 1; peg.pt = PEGASUS.dive;
+          addFx(g, FX.SIGIL, tx, 0, tz, PEGASUS.dive, PEGASUS.r, 0, 1);
+          sfx(g, "wing");
+        } else if (move === 1) {
+          peg.ph = 3; peg.pt = PEGASUS.radiance;
+          sched(g, 0.35, () => {
+            areaDamage(g, tx, tz, PEGASUS.tempestR, PEGASUS.tempest, { c: 1 });
+            addFx(g, FX.FEATHERS, tx, 1, tz, 0.8, PEGASUS.tempestR, peg.yaw, 1);
+            addFx(g, FX.RING, tx, 0.1, tz, 0.6, PEGASUS.tempestR, 0, 1);
+            sfx(g, "wing");
+          });
+        } else {
+          peg.ph = 2; peg.pt = PEGASUS.radiance;
+          const list = g.enemies.filter((e) => !e.dead && e.spawnT <= 0)
+            .sort((a,b) => d2(a.x,a.z,tx,tz) - d2(b.x,b.z,tx,tz)).slice(0, PEGASUS.beams);
+          list.forEach((e,i) => {
+            const x = e.x, z = e.z;
+            sched(g, 0.25 + i * 0.09, () => {
+              addFx(g, FX.BEAM, x, 0, z, 0.45, 1.2, 0, 1);
+              areaDamage(g, x, z, PEGASUS.beamR, PEGASUS.beamDmg, { c: 1 });
+              puff(g, 1, x, 0.5, z, 18, 7);
+              sfx(g, "holy_shot");
+            });
+          });
+        }
+      }
+    } else if (peg.ph === 1) {
+      const u = Math.min(1, 1 - Math.max(0, peg.pt) / PEGASUS.dive);
+      const travel = u * u * (3 - 2 * u);
+      peg.x = peg.sx + (peg.tx - peg.sx) * travel;
+      peg.z = peg.sz + (peg.tz - peg.sz) * travel;
+      peg.y = peg.sy + (2.2 - peg.sy) * travel + Math.sin(u * Math.PI) * 0.5;
+      peg.yaw = Math.atan2(peg.tx - peg.sx, peg.tz - peg.sz);
+      // pitch eases back to a level landing instead of nose-diving into the floor.
+      peg.pitch = Math.sin(u * Math.PI) * 0.8;
+      if (peg.pt <= 0) {
+        areaDamage(g, peg.tx, peg.tz, PEGASUS.r, PEGASUS.dmg, { c: 1 });
+        addFx(g, FX.DOME, peg.tx, 0, peg.tz, 0.45, PEGASUS.r, 0, 1);
+        addFx(g, FX.RING, peg.tx, 0.1, peg.tz, 0.6, PEGASUS.r + 1, 0, 1);
+        addFx(g, FX.FEATHERS, peg.tx, 1, peg.tz, 0.6, 6, peg.yaw, 1);
+        puff(g, 1, peg.tx, 0.5, peg.tz, 40, 9);
+        g.shake = 0.55;
+        sfx(g, "holy_boom");
+        peg.ph = 0; peg.pt = PEGASUS.rise;
+      }
+    } else {
+      const k = 1 - Math.exp(-7 * dt);
+      peg.x += (peg.tx - peg.x) * k;
+      peg.z += (peg.tz - peg.z) * k;
+      peg.y += (4 - peg.y) * k;
+      peg.pitch += ((peg.ph === 2 ? -0.5 : -0.12) - peg.pitch) * k;
+      if (peg.pt <= 0) { peg.ph = 0; peg.pt = PEGASUS.rise; }
+    }
+  }
+  // Pierro vortex: pulls enemies in and siphons life for the team
+  const vx = g.vortex;
+  if (vx) {
+    vx.t -= dt;
+    vx.tick -= dt;
+    const tick = vx.tick <= 0;
+    if (tick) vx.tick = 0.5;
+    let n = 0;
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      const d = Math.sqrt(d2(vx.x, vx.z, e.x, e.z));
+      if (d > VOID_E.r) continue;
+      if (e.kind !== 2 && d > 0.6) {
+        e.x += ((vx.x - e.x) / d) * VOID_E.pull * dt;
+        e.z += ((vx.z - e.z) / d) * VOID_E.pull * dt;
+      }
+      if (tick && d < VOID_E.damageR) {
+        damage(g, e, VOID_E.dmg, { c: 3 });
+        n++;
+      }
+    }
+    if (tick && n) {
+      heal(g, g.maxHp * Math.min(0.006 * n, 0.03));
+      sfx(g, "elec_shot");
+    }
+    if (vx.t <= 0) g.vortex = null;
+  }
+  // Pierro domain: 15 strikes, then the giant pillar at the arena centre
+  const dom = g.domain;
+  if (dom) {
+    dom.t -= dt;
+    dom.next -= dt;
+    if (dom.next <= 0 && dom.n < 15) {
+      dom.next = 0.3;
+      dom.n++;
+      const alive = g.enemies.filter((e) => !e.dead && e.spawnT <= 0);
+      const t = alive[Math.floor(rnd() * alive.length)];
+      const a = rnd() * TAU;
+      const r = Math.sqrt(rnd()) * ARENA_R * 0.8;
+      const x = t ? t.x : Math.cos(a) * r;
+      const z = t ? t.z : Math.sin(a) * r;
+      addFx(g, FX.STRIKE, x, 0, z, 0.4, 1, 0, 3);
+      areaDamage(g, x, z, 3.2, 125, { c: 3 });
+      puff(g, 3, x, 0.5, z, 16, 9);
+      g.shake = Math.max(g.shake, 0.35);
+      sfx(g, "thunder");
+      if (dom.n === 15) {
+        sched(g, 0.6, () => {
+          addFx(g, FX.PILLAR, 0, 0, 0, 1.6, 4, 0, 3);
+          areaDamage(g, 0, 0, 13, 580, { c: 3 });
+          addFx(g, FX.RING, 0, 0.1, 0, 1, 15, 0, 3);
+          puff(g, 3, 0, 1, 0, 100, 16);
+          g.shake = 1;
+          sfx(g, "pillar");
+        });
+      }
+    }
+    if (dom.t <= 0) g.domain = null;
+  }
+  // Capitano's obsidian spikes: damage over time for whatever stands in them
+  for (const zn of g.zones) {
+    zn.t -= dt;
+    zn.tick -= dt;
+    if (zn.tick <= 0) {
+      zn.tick += CAP_Q.spikeTick;
+      areaDamage(g, zn.x, zn.z, zn.r, CAP_Q.spikeDmg, { slow: 1.5, cap: true, c: 2 });
+    }
+  }
+  if (g.zones.some((zn) => zn.t <= 0)) g.zones = g.zones.filter((zn) => zn.t > 0);
+  g.dark = max0(g.dark - dt);
+  if (g.hailT > 0) {
+    g.hailT -= dt;
+    heal(g, g.maxHp * 0.03 * dt);
+  }
+
+  // projectiles
+  for (const pr of g.proj) {
+    pr.life -= dt;
+    if (pr.home && !pr.home.dead) {
+      const sp = Math.hypot(pr.vx, pr.vz);
+      const want = Math.atan2(pr.home.x - pr.x, pr.home.z - pr.z);
+      const a = Math.atan2(pr.vx, pr.vz);
+      const na = a + angDiff(want, a) * (1 - Math.exp(-10 * dt));
+      pr.vx = Math.sin(na) * sp;
+      pr.vz = Math.cos(na) * sp;
+    }
+    pr.x += pr.vx * dt;
+    pr.z += pr.vz * dt;
+    pr.y += (1.1 - pr.y) * (1 - Math.exp(-3 * dt));
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0 || pr.hit.includes(e.id)) continue;
+      if (d2(pr.x, pr.z, e.x, e.z) > (pr.r + e.r) * (pr.r + e.r)) continue;
+      damage(g, e, pr.dmg, pr.kind === 2 ? { c: 1 } : { slow: 3, c: 0 });
+      if (pr.kind !== 2) sfx(g, "ice_hit");
+      if (pr.pierce) pr.hit.push(e.id);
+      else {
+        pr.life = 0;
+        break;
+      }
+    }
+    if (pr.x * pr.x + pr.z * pr.z > (ARENA_R + 8) * (ARENA_R + 8)) pr.life = 0;
+  }
+  g.proj = g.proj.filter((pr) => pr.life > 0);
+
+  // enemies
+  const es = g.enemies;
+  for (const e of es) {
+    e.hitT = max0(e.hitT - dt);
+    e.slowT = max0(e.slowT - dt);
+    if (e.spawnT > 0) {
+      e.spawnT -= dt;
+      continue;
+    }
+    if (e.freezeT > 0) {
+      e.freezeT -= dt;
+      continue;
+    }
+    const sm = e.slowT > 0 ? 0.5 : 1;
+    const dx = p.x - e.x;
+    const dz = p.z - e.z;
+    const d = Math.hypot(dx, dz);
+    if (e.kind === 2) bossAI(g, e, d, dt, sm);
+    else if (e.kind === 5) {
+      // shaman: keeps its distance and drops a curse where the player stands
+      e.yaw = Math.atan2(dx, dz);
+      e.atkCd -= dt * sm;
+      if (e.wind > 0) e.wind -= dt;
+      else if (d > 11 || d < 7) {
+        const dir = d > 11 ? 1 : -0.7;
+        e.x += (dx / (d || 1)) * e.speed * sm * dt * dir;
+        e.z += (dz / (d || 1)) * e.speed * sm * dt * dir;
+        e.anim += dt * sm;
+      }
+      if (e.atkCd <= 0 && d < 15 && g.tele.length < 10) {
+        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.6, ang: 0, t: 0, dur: 1.1, dmg: e.atk });
+        e.atkCd = 3 + rnd() * 1.5;
+        e.wind = 0.6;
+        sfx(g, "tele");
+      }
+    } else {
+      const reach = e.r + 1;
+      e.atkCd -= dt;
+      if (e.wind > 0) {
+        e.wind -= dt * sm;
+        if (e.wind <= 0) {
+          // bats fly, so they also reach heroes in the air
+          if (d < reach + 0.7) {
+            const before = g.hp;
+            hurt(g, e.atk, e.kind !== 3);
+            if (e.elite === 1 && g.hp < before) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05);
+          }
+          if (e.kind === 4) {
+            addFx(g, FX.RING, e.x + Math.sin(e.yaw) * 1.5, 0.1, e.z + Math.cos(e.yaw) * 1.5, 0.4, 3, 0, 4);
+            g.shake = Math.max(g.shake, 0.3);
+          }
+          e.atkCd = 1.2 + rnd();
+        }
+      } else {
+        e.yaw = Math.atan2(dx, dz);
+        if (d > reach) {
+          e.x += (dx / d) * e.speed * sm * dt;
+          e.z += (dz / d) * e.speed * sm * dt;
+          e.anim += dt * sm;
+        } else if (e.atkCd <= 0) e.wind = e.kind === 0 ? 0.4 : e.kind === 3 ? 0.3 : e.kind === 4 ? 0.85 : 0.55;
+      }
+      e.y = e.kind === 0 ? Math.abs(Math.sin(e.anim * 5)) * 0.45 : e.kind === 3 ? 1.2 + Math.sin(g.time * 3 + e.id) * 0.3 : 0;
+    }
+    for (const o of es) {
+      if (o === e || o.dead) continue;
+      const sx = e.x - o.x;
+      const sz = e.z - o.z;
+      const sd = Math.hypot(sx, sz);
+      const min = e.r + o.r;
+      if (sd < min && sd > 0.001 && e.kind !== 2) {
+        e.x += (sx / sd) * (min - sd) * 0.5;
+        e.z += (sz / sd) * (min - sd) * 0.5;
+      }
+    }
+    const boundedEnemy = constrainTerrain(g.wave, e.x, e.z);
+    e.x = boundedEnemy.x; e.z = boundedEnemy.z;
+  }
+  if (es.some((e) => e.dead)) g.enemies = es.filter((e) => !e.dead);
+
+  // boss telegraphs
+  for (const t of g.tele) {
+    t.t += dt;
+    if (t.t < t.dur) continue;
+    const d = Math.sqrt(d2(t.x, t.z, p.x, p.z));
+    const inside = d <= t.r && (t.shape === 0 || d < 1 || Math.abs(angDiff(Math.atan2(p.x - t.x, p.z - t.z), t.yaw)) <= t.ang);
+    if (inside) {
+      const before = g.hp;
+      hurt(g, t.dmg, false);
+      if (t.elite === 1 && g.hp < before) {
+        const owner = g.enemies.find((e) => e.id === t.owner);
+        if (owner) owner.hp = Math.min(owner.maxHp, owner.hp + owner.maxHp * 0.05);
+      }
+    }
+    const colour = t.c ?? 4;
+    addFx(g, FX.RING, t.x, 0.1, t.z, 0.5, t.r, 0, colour);
+    if (t.v === 1) {
+      addFx(g, FX.SPIKES, t.x, 0, t.z, 1.2, Math.max(0.8, t.r * 0.45), t.yaw, 0);
+      addFx(g, FX.DOME, t.x, 0, t.z, 0.55, t.r, 0, 0);
+    } else if (t.v === 2) {
+      addFx(g, FX.STRIKE, t.x, 0, t.z, 0.45, 1.2, 0, colour);
+      addFx(g, FX.ERUPTION, t.x, 0, t.z, 0.7, t.r, 0, colour);
+    } else if (t.v === 3) {
+      addFx(g, FX.VORTEX, t.x, 1.4, t.z, 1.4, t.r / 5.6, 0, 3);
+      addFx(g, FX.DOME, t.x, 0, t.z, 0.8, t.r, 0, 3);
+    } else if (t.v === 4) {
+      addFx(g, FX.STRIKE, t.x, 0, t.z, 0.5, 1.4, 0, 4);
+      addFx(g, FX.SLASH, t.x, 1, t.z, 0.5, t.r, t.yaw, 4, 3);
+    } else if (t.v === 5) {
+      addFx(g, FX.BEAM, t.x, 0, t.z, 0.65, Math.max(0.7, t.r * 0.25), t.yaw, 3);
+      addFx(g, FX.SLASH, t.x, 0.8, t.z, 0.5, t.r, t.yaw, 3, 0);
+    } else if (t.shape === 1) {
+      addFx(g, FX.SLASH, t.x, 1.2, t.z, 0.5, t.r, t.yaw, colour, 0);
+      addFx(g, FX.FEATHERS, t.x + Math.sin(t.yaw) * t.r * 0.5, 0.7, t.z + Math.cos(t.yaw) * t.r * 0.5, 0.5, t.r * 0.5, t.yaw, colour);
+    } else {
+      addFx(g, FX.ERUPTION, t.x, 0, t.z, 0.6, t.r, 0, colour);
+      addFx(g, colour === 5 ? FX.BEAM : FX.DOME, t.x, 0, t.z, 0.55, colour === 5 ? 0.8 : t.r, 0, colour);
+    }
+    puff(g, colour, t.shape === 0 ? t.x : t.x + Math.sin(t.yaw) * t.r * 0.5, 0.4, t.shape === 0 ? t.z : t.z + Math.cos(t.yaw) * t.r * 0.5, 24, 9);
+    g.shake = Math.max(g.shake, 0.6);
+    sfx(g, "boom");
+  }
+  g.tele = g.tele.filter((t) => t.t < t.dur);
+
+  // HP crystals: pulled in when close
+  for (const c of g.pickups) {
+    c.t += dt;
+    const d = Math.sqrt(d2(c.x, c.z, p.x, p.z));
+    if (d < 4.5 && d > 0.01) {
+      c.x += ((p.x - c.x) / d) * 14 * dt;
+      c.z += ((p.z - c.z) / d) * 14 * dt;
+    }
+    if (d < 0.9) {
+      c.t = 99;
+      heal(g, g.maxHp * 0.05);
+      sfx(g, "pickup");
+      puff(g, 5, p.x, p.y + 1, p.z, 8, 4);
+    }
+  }
+  g.pickups = g.pickups.filter((c) => c.t < 30);
+
+  // scheduled actions
+  if (g.timed.length) {
+    const due = g.timed.filter((t) => t.t <= g.time);
+    if (due.length) {
+      g.timed = g.timed.filter((t) => t.t > g.time);
+      for (const t of due) t.fn();
+    }
+  }
+
+  // waves
+  if (g.bossTest && g.enemies.length === 0) {
+    g.phase = "victory";
+    return;
+  }
+  if (g.waveT > 0) {
+    g.waveT -= dt;
+    if (g.waveT <= 0) spawnWave(g);
+  } else if (g.enemies.length === 0 && g.wave < FINAL_STAGE) {
+    g.wave++;
+    g.waveT = 2.5;
+    if (g.banner.t <= 0.5) g.banner = { text: isWorldBossWave(g.wave) ? `Stage ${g.wave} — WORLD BOSS` : waveSpec(g.wave).boss ? `Stage ${g.wave} — BOSS` : `Stage ${g.wave}`, t: 2.2 };
+  }
+}

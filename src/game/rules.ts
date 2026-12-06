@@ -1,0 +1,178 @@
+// Pure game rules: no React, no three.js.
+export const ARENA_R = 20;
+export const BASE_HP = 1200;
+export const SWITCH_CD = 1;
+export const MOVE_SPEED = 7.5;
+export const DASH = { speed: 27, dur: 0.22, cd: 0.9, iframe: 0.38 };
+export const ANA_LANCE_LIFESTEAL = 0.08;
+export const BOSS_EVERY = 5;
+export const WORLD_BOSS_EVERY = 25;
+export const FINAL_STAGE = 100;
+/** Battle-only blessings supplement earned ascension; campaign stats stay unchanged outside boss fights. */
+export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cooldown: 1.3, move: 1.12, dash: 0.75 };
+export const WORLD_ATTACKS = [
+  ["Napas Tiga Kepala", "Hujan Kristal", "Letusan Glasial", "Terjangan Gorgon", "Dinding Es Berantai"],
+  ["Gempa Kaldera", "Hantaman Gada", "Jejak Magma", "Retakan Basalt", "Palu Meteor"],
+  ["Sinar Orbit", "Singularitas", "Hujan Bintang Mati", "Gerbang Void", "Spiral Nebula"],
+  ["Tebasan Cataclysm", "Petir Darah", "Kiamat Gerhana", "Langkah Bayangan", "Salib Penghakiman"],
+] as const;
+/** The terrain and simulation share these footprints, so no invisible circular wall remains. */
+export function terrainHalfWidth(stage: number, z: number) {
+  if (!isWorldBossWave(stage)) return ARENA_R;
+  if (stage === 25) return 21;
+  if (stage === 50) return 22 - Math.abs(z) * 0.2;
+  if (stage === 75) return Math.abs(z) < 7 ? 21 : 12;
+  return 20;
+}
+export function constrainTerrain(stage: number, x: number, z: number) {
+  if (!isWorldBossWave(stage)) {
+    const length = Math.hypot(x, z);
+    const scale = length > ARENA_R ? ARENA_R / length : 1;
+    return { x: x * scale, z: z * scale };
+  }
+  const zz = Math.max(-21, Math.min(21, z));
+  const width = terrainHalfWidth(stage, zz);
+  return { x: Math.max(-width, Math.min(width, x)), z: zz };
+}
+/** Anastasya's E: lance flight. Freezes the whole arena on cast, then anything that comes within `auraR`. */
+export const ANA_E = { dur: 15, freezeAll: 3.5, auraR: 6, auraFreeze: 0.6, lance: [145, 160, 180, 325] };
+/** Il Capitano: aerial combo damage while flying and the aimed recast plunge. */
+export const CAP_E = { dur: 10, air: [215, 190, 240, 380], plunge: 780, plungeR: 8, plungeTime: 0.6 };
+/** Three monoliths: 180 landing damage each, then the existing 1120 shatter after three seconds. */
+export const CAP_Q = { count: 3, fall: 0.7, stand: 3, scale: 2, fallDmg: 180, dmg: 1120, impactR: 7.5, quake: 420, spikeDur: 5, spikeTick: 0.5, spikeDmg: 140, spikeR: 9.5, spikeScale: 1.9 };
+/** Pierro's E: the visible singularity, pull radius and damaging centre all use this expanded reach. */
+export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 24 };
+/** Holy covenant survives hero switching; all heroes share its healing and critical bonuses. */
+export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage: 0.60, laser: 140, laserFinish: 210, range: 26, width: 1.1 };
+export const ANA_Q = { nuke: 1450, radius: 11 };
+export const CRIT = { rate: 0.05, damage: 0.50 };
+export function criticalStats(buffed: boolean) {
+  return { rate: CRIT.rate + (buffed ? RIN_E.critRate : 0), damage: CRIT.damage + (buffed ? RIN_E.critDamage : 0) };
+}
+export function criticalHit(base: number, buffed: boolean, roll: number) {
+  const stats = criticalStats(buffed);
+  const crit = roll < stats.rate;
+  return { damage: base * (crit ? 1 + stats.damage : 1), crit };
+}
+/** Pegasus cycles between diving, a feather tempest and sun beams; expiry always triggers a nova. */
+export const PEGASUS = { dur: 14, rise: 0.8, dive: 0.75, high: 7.5, back: 5, dmg: 540, r: 5, entry: 320, entryR: 8, radiance: 1.1, beams: 6, beamDmg: 440, beamR: 2.6, tempest: 380, tempestR: 8, nova: 900, novaR: 12 };
+/** Seconds a floating damage number stays on screen. */
+export const DMG_NUM_LIFE = 0.9;
+
+export interface HeroDef {
+  name: string;
+  element: string;
+  eName: string;
+  qName: string;
+  eCd: number;
+  qCd: number;
+}
+export const HEROES: readonly HeroDef[] = [
+  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 16, qCd: 20 },
+  { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 14, qCd: 22 },
+  { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 10, qCd: 14 },
+  { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 14, qCd: 22 },
+];
+
+/** Permanent team buffs after killing `k` bosses. */
+export function ascension(k: number) {
+  return { maxHpMul: 1 + 0.25 * k, dmgMul: 1 + 0.2 * k, lifeSteal: 0.03 * k };
+}
+
+export const WORLD_BOSS_STAGES = [25, 50, 75, 100] as const;
+/** Testing starts with the same ascension as reaching this stage normally. */
+export function bossTestBuffs(stage: number) {
+  const stacks = Math.max(0, Math.floor((stage - 1) / BOSS_EVERY));
+  return { stacks, ...ascension(stacks) };
+}
+
+export function isWorldBossWave(wave: number) {
+  return wave > 0 && wave <= FINAL_STAGE && wave % WORLD_BOSS_EVERY === 0;
+}
+export function isBossWave(wave: number) {
+  return wave > 0 && wave <= FINAL_STAGE && wave % BOSS_EVERY === 0;
+}
+/** 0..2 are the rotating mini-bosses; 3..6 are the Stage 25/50/75/100 World Bosses. */
+export function bossType(wave: number) {
+  if (isWorldBossWave(wave)) return 3 + Math.floor(wave / WORLD_BOSS_EVERY) - 1;
+  return (Math.max(1, Math.floor(wave / BOSS_EVERY)) - 1) % BOSSES.length;
+}
+
+/** Enemy kinds: 0 slime, 1 goblin, 2 boss, 3 bat, 4 brute, 5 shaman. */
+export const ENEMY_STATS = [
+  { hp: 80, atk: 34, r: 0.7, speed: 3.2 },
+  { hp: 130, atk: 48, r: 0.6, speed: 4.4 },
+  { hp: 2600, atk: 150, r: 2.4, speed: 3 },
+  { hp: 55, atk: 26, r: 0.5, speed: 6.2 },
+  { hp: 420, atk: 90, r: 1.2, speed: 2.3 },
+  { hp: 100, atk: 40, r: 0.6, speed: 3 },
+] as const;
+export const BOSSES = [
+  { name: "Iblis Bara", hp: 2600, atk: 150, r: 2.4, speed: 3 },
+  { name: "Malaikat Maut", hp: 2300, atk: 165, r: 2, speed: 3.8 },
+  { name: "Naga Jurang", hp: 3000, atk: 155, r: 2.6, speed: 3.2 },
+] as const;
+export const WORLD_BOSSES = [
+  { name: "Gorgon Kristal Purba", title: "Crystalline Chimera", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
+  { name: "Colossus Obsidian", title: "Titan of the Dark Frost", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
+  { name: "Naga Void Bintang Mati", title: "Abyssal Void Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
+  { name: "Archon of Cataclysm", title: "Raja Terakhir", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
+] as const;
+export function bossDef(boss: number) {
+  return boss >= 3 ? WORLD_BOSSES[boss - 3]! : BOSSES[boss]!;
+}
+
+export function waveSpec(wave: number) {
+  const boss = isBossWave(wave);
+  const world = isWorldBossWave(wave);
+  const total = world ? 5 + Math.floor(wave / WORLD_BOSS_EVERY) : boss ? 3 + Math.floor(wave / BOSS_EVERY) : Math.min(4 + Math.floor(wave * 1.4), 20);
+  let left = total;
+  const take = (n: number) => {
+    const v = Math.max(0, Math.min(n, left));
+    left -= v;
+    return v;
+  };
+  const brutes = take(wave < 4 ? 0 : Math.min(Math.floor(wave / 4), 3));
+  const shamans = take(wave < 3 ? 0 : Math.min(Math.floor(wave / 3), 3));
+  const bats = take(wave < 2 ? 0 : Math.min(1 + Math.floor(wave / 2), 6));
+  const goblins = take(wave < 2 ? 0 : Math.floor(total * Math.min(0.2 + wave * 0.05, 0.6)));
+  return {
+    boss,
+    world,
+    slimes: left,
+    goblins,
+    bats,
+    brutes,
+    shamans,
+    hpMul: 1 + 0.2 * (wave - 1),
+    atkMul: 1 + 0.1 * (wave - 1),
+    bossHpMul: 1 + 0.07 * (wave - 1),
+  };
+}
+
+/** Stage 15+ enemies can carry Cryo/Holy/Electro barriers. Matching attacks break them fastest. */
+export function shieldElement(wave: number, kind: number, roll: number) {
+  if (kind === 2 || wave < 15) return -1;
+  const guaranteed = kind === 4 || kind === 5;
+  const chance = Math.min(0.2 + (wave - 15) * 0.008, 0.72);
+  return guaranteed || roll < chance ? Math.floor(roll * 3) % 3 : -1;
+}
+export function shieldDamage(base: number, attackElement: number, barrierElement: number) {
+  return base * (attackElement === barrierElement ? 1.75 : 0.45);
+}
+
+/** Il Capitano passive: 6% life steal, 12% against frozen or slowed enemies. */
+export function capitanoLifeSteal(chilled: boolean) {
+  return chilled ? 0.12 : 0.06;
+}
+
+export const ARENA_NAMES = ["Glacial Frozen Citadel", "Volcanic Caldera", "Abyssal Cosmic Void", "Eclipse Realm"] as const;
+export const WEATHER_NAMES = ["Siang Salju Cerah", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
+/** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
+export function worldArena(wave: number) {
+  return isWorldBossWave(wave) ? Math.floor(wave / WORLD_BOSS_EVERY) - 1 : -1;
+}
+/** Regular-stage weather index (0..4) advances after each World Boss defeat. */
+export function weatherIndex(worldKills: number) {
+  return Math.max(0, Math.min(WEATHER_NAMES.length - 1, worldKills));
+}
