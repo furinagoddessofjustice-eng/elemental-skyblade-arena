@@ -1,3 +1,4 @@
+import { getActivePlayer, loginOrRegister, logoutPlayer } from "./auth-save";
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
 import { Heart, Mountain, Snowflake, Sparkles, Sun, Sword, Wind, Zap, type LucideIcon } from "lucide-react";
 import { useHud } from "./store";
@@ -144,8 +145,94 @@ export function Hud() {
     }
   }, [s.phase]);
 
-  if (s.phase === "menu")
+    if (s.phase === "menu") {
+    const [account, setAccount] = useState<PlayerAccount | null>(() => getActivePlayer());
+    const [email, setEmail] = useState("");
+
+    const handleLogin = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!email.trim()) return;
+      const acc = loginOrRegister(email);
+      setAccount(acc);
+    };
+
+    const handleGuest = () => {
+      const acc = loginOrRegister("tamu@skyfrost.game");
+      setAccount(acc);
+    };
+
     return (
+      <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-linear-to-b from-ink/30 via-ink/60 to-ink/90 px-4 text-center text-primary-foreground">
+        <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">Skyfrost Arena</p>
+        <h1 className="font-display text-4xl font-bold tracking-wide drop-shadow-lg sm:text-5xl">Pilih Petualangan</h1>
+
+        {!account ? (
+          /* KARTU LOGIN EMAIL */
+          <div className="w-full max-w-sm rounded-2xl border border-holy/40 bg-ink/80 p-5 shadow-2xl backdrop-blur-md">
+            <p className="mb-3 text-sm font-medium text-primary-foreground/90">Masuk untuk Menyimpan Progres</p>
+            <form onSubmit={handleLogin} className="flex flex-col gap-3">
+              <input
+                type="email"
+                placeholder="nama@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-xl border border-primary-foreground/20 bg-ink/60 px-4 py-2.5 text-sm text-primary-foreground placeholder:text-primary-foreground/40 focus:border-holy focus:outline-none"
+                required
+              />
+              <Button type="submit" className="w-full rounded-xl bg-holy font-bold text-ink hover:bg-holy/90">
+                Masuk / Daftar Akun
+              </Button>
+            </form>
+            <div className="mt-3 border-t border-primary-foreground/10 pt-3">
+              <button
+                type="button"
+                onClick={handleGuest}
+                className="text-xs text-primary-foreground/60 underline hover:text-primary-foreground"
+              >
+                Main Cepat sebagai Tamu (Guest)
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* MENU PILIHAN SETELAH LOGIN */
+          <div className="flex w-full max-w-sm flex-col gap-3">
+            <div className="flex items-center justify-between rounded-xl border border-holy/30 bg-ink/70 px-4 py-2 text-xs">
+              <span className="truncate font-semibold text-holy">Akun: {account.email}</span>
+              <button
+                type="button"
+                onClick={() => { logoutPlayer(); setAccount(null); }}
+                className="ml-2 text-red-400 underline hover:text-red-300"
+              >
+                Keluar
+              </button>
+            </div>
+
+            {account.highestWave > 1 && (
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={() => begin(account.currentWave)}
+                className="w-full rounded-2xl border-2 border-holy bg-holy/95 py-6 font-display text-lg font-bold tracking-wider text-ink shadow-lg hover:scale-102 active:scale-98"
+              >
+                LANJUTKAN (STAGE {account.currentWave})
+              </Button>
+            )}
+
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => begin(1)}
+              className="w-full rounded-2xl border border-primary-foreground/30 bg-ink/70 py-5 font-display text-sm font-bold tracking-wider text-primary-foreground hover:bg-ink/90 hover:scale-102 active:scale-98"
+            >
+              GAME BARU (STAGE 1)
+            </Button>
+          </div>
+        )}
+
+        <BossTestMenu />
+      </div>
+    );
+  }
       <Overlay title="Skyfrost Arena" sub="Empat pahlawan · satu arena langit" cta="MULAI">
         <BossTestMenu />
         <div className="grid max-w-md grid-cols-2 gap-2 text-left text-sm">
