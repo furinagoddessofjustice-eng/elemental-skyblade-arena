@@ -1,21 +1,59 @@
-import { getActivePlayer, loginOrRegister, logoutPlayer, type PlayerAccount } from "./auth-save";
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
-import { Heart, Mountain, Snowflake, Sparkles, Sun, Sword, Wind, Zap, type LucideIcon } from "lucide-react";
+import {
+  Heart,
+  Mountain,
+  Snowflake,
+  Sparkles,
+  Sun,
+  Sword,
+  Wind,
+  Zap,
+  Pause,
+  Play,
+  RotateCcw,
+  Home,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react";
 import { useHud } from "./store";
 import { DASH, HEROES, SWITCH_CD, RIN_E, BOSS_BLESSING } from "./rules";
 import { held, input, joy } from "./input";
 import { initAudio } from "./audio";
-import { begin } from "./Game";
+import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
 
-const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string }[] = [
-  { icon: Snowflake, text: "text-cryo", ring: "border-cryo", bg: "bg-cryo" },
-  { icon: Sun, text: "text-holy", ring: "border-holy", bg: "bg-holy" },
-  { icon: Mountain, text: "text-obsidian", ring: "border-obsidian", bg: "bg-obsidian" },
-  { icon: Zap, text: "text-electro", ring: "border-electro", bg: "bg-electro" },
+const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: string }[] = [
+  { icon: Snowflake, text: "text-cryo", ring: "border-cryo", bg: "bg-cryo", title: "Cryo Blade" },
+  { icon: Sun, text: "text-holy", ring: "border-holy", bg: "bg-holy", title: "Holy Priestess" },
+  { icon: Mountain, text: "text-obsidian", ring: "border-obsidian", bg: "bg-obsidian", title: "Obsidian Titan" },
+  { icon: Zap, text: "text-electro", ring: "border-electro", bg: "bg-electro", title: "Electro Vanguard" },
 ];
 const JOY_R = 46;
+const RECORD_KEY = "skyfrost_offline_save_v1";
+
+interface OfflineData {
+  highestWave: number;
+  lastWave: number;
+}
+
+function getOfflineData(): OfflineData {
+  try {
+    const raw = localStorage.getItem(RECORD_KEY);
+    return raw ? JSON.parse(raw) : { highestWave: 1, lastWave: 1 };
+  } catch {
+    return { highestWave: 1, lastWave: 1 };
+  }
+}
+
+function saveOfflineWave(wave: number) {
+  try {
+    const cur = getOfflineData();
+    cur.lastWave = wave;
+    if (wave > cur.highestWave) cur.highestWave = wave;
+    localStorage.setItem(RECORD_KEY, JSON.stringify(cur));
+  } catch {}
+}
 
 function Btn({ onPress, onRelease, cd = 0, max = 1, lit = false, size, pos, ring, label, hint, children }: {
   onPress: () => void;
@@ -36,7 +74,8 @@ function Btn({ onPress, onRelease, cd = 0, max = 1, lit = false, size, pos, ring
     e.preventDefault();
   };
   return (
-    <Button variant="ghost"
+    <Button
+      variant="ghost"
       type="button"
       aria-label={label}
       onPointerDown={(e) => {
@@ -114,7 +153,8 @@ function Overlay({ title, sub, cta, children }: { title: string; sub: string; ct
       <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">{sub}</p>
       <h1 className="font-display text-4xl font-bold tracking-wide drop-shadow-lg sm:text-6xl">{title}</h1>
       {children}
-      <Button variant="ghost"
+      <Button
+        variant="ghost"
         type="button"
         onClick={begin}
         className="mt-2 rounded-full border-2 border-holy bg-holy/90 px-10 py-3 font-display text-lg font-bold tracking-widest text-ink shadow-xl transition-transform hover:scale-105 active:scale-95"
@@ -125,89 +165,95 @@ function Overlay({ title, sub, cta, children }: { title: string; sub: string; ct
   );
 }
 
-function MenuScreen() {
-  const [account, setAccount] = useState<PlayerAccount | null>(() => getActivePlayer());
-  const [email, setEmail] = useState("");
+function MainMenu() {
+  const [data] = useState<OfflineData>(() => getOfflineData());
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    const acc = loginOrRegister(email);
-    setAccount(acc);
-  };
-
-  const handleGuest = () => {
-    const acc = loginOrRegister("tamu@skyfrost.game");
-    setAccount(acc);
+  const handleStart = (wave: number) => {
+    initAudio();
+    saveOfflineWave(wave);
+    begin(wave);
   };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-linear-to-b from-ink/30 via-ink/60 to-ink/90 px-4 text-center text-primary-foreground">
-      <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">Skyfrost Arena</p>
-      <h1 className="font-display text-4xl font-bold tracking-wide drop-shadow-lg sm:text-5xl">Pilih Petualangan</h1>
-
-      {!account ? (
-        <div className="w-full max-w-sm rounded-2xl border border-holy/40 bg-ink/80 p-5 shadow-2xl backdrop-blur-md">
-          <p className="mb-3 text-sm font-medium text-primary-foreground/90">Masuk untuk Menyimpan Progres</p>
-          <form onSubmit={handleLogin} className="flex flex-col gap-3">
-            <input
-              type="email"
-              placeholder="nama@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-primary-foreground/20 bg-ink/60 px-4 py-2.5 text-sm text-primary-foreground placeholder:text-primary-foreground/40 focus:border-holy focus:outline-none"
-              required
-            />
-            <Button type="submit" className="w-full rounded-xl bg-holy font-bold text-ink hover:bg-holy/90">
-              Masuk / Daftar Akun
-            </Button>
-          </form>
-          <div className="mt-3 border-t border-primary-foreground/10 pt-3">
-            <button
-              type="button"
-              onClick={handleGuest}
-              className="text-xs text-primary-foreground/60 underline hover:text-primary-foreground"
-            >
-              Main Cepat sebagai Tamu (Guest)
-            </button>
-          </div>
+    <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-between overflow-y-auto bg-linear-to-b from-ink/40 via-ink/75 to-ink/95 px-4 py-8 text-center text-primary-foreground sm:justify-center sm:gap-6">
+      {/* Header Mewah */}
+      <div className="flex flex-col items-center gap-2 pt-2">
+        <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-[11px] font-bold tracking-[0.3em] text-holy uppercase shadow-lg backdrop-blur-md">
+          <Sparkles className="size-3.5 text-holy" />
+          <span>Game Offline · Petualangan Langit</span>
+          <Sparkles className="size-3.5 text-holy" />
         </div>
-      ) : (
-        <div className="flex w-full max-w-sm flex-col gap-3">
-          <div className="flex items-center justify-between rounded-xl border border-holy/30 bg-ink/70 px-4 py-2 text-xs">
-            <span className="truncate font-semibold text-holy">Akun: {account.email}</span>
-            <button
-              type="button"
-              onClick={() => { logoutPlayer(); setAccount(null); }}
-              className="ml-2 text-red-400 underline hover:text-red-300"
-            >
-              Keluar
-            </button>
+
+        <h1 className="font-display text-4xl font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-gradient-to-b from-primary-foreground via-holy to-amber-300 sm:text-6xl">
+          SKYFROST ARENA
+        </h1>
+        <p className="max-w-md text-xs font-medium tracking-wide text-primary-foreground/80 sm:text-sm">
+          Taklukkan World Boss di empat alam mistis dengan kekuatan empat elemen abadi.
+        </p>
+
+        {data.highestWave > 1 && (
+          <div className="mt-1 inline-flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/60 px-3 py-1 text-xs text-holy/90">
+            <Trophy className="size-3.5 text-holy" />
+            <span>Rekor Tertinggi: <strong>Stage {data.highestWave}</strong></span>
           </div>
+        )}
+      </div>
 
-          {account.highestWave > 1 && (
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={() => begin(account.currentWave)}
-              className="w-full rounded-2xl border-2 border-holy bg-holy/95 py-6 font-display text-lg font-bold tracking-wider text-ink shadow-lg hover:scale-102 active:scale-98"
-            >
-              LANJUTKAN (STAGE {account.currentWave})
-            </Button>
-          )}
-
+      {/* Tombol Mulai / Lanjutkan */}
+      <div className="my-auto flex w-full max-w-sm flex-col gap-3">
+        {data.highestWave > 1 && (
           <Button
             variant="ghost"
             type="button"
-            onClick={() => begin(1)}
-            className="w-full rounded-2xl border border-primary-foreground/30 bg-ink/70 py-5 font-display text-sm font-bold tracking-wider text-primary-foreground hover:bg-ink/90 hover:scale-102 active:scale-98"
+            onClick={() => handleStart(data.lastWave || data.highestWave)}
+            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-6 font-display text-lg font-black tracking-widest text-ink shadow-[0_0_25px_rgba(251,191,36,0.4)] transition-all hover:scale-103 active:scale-97"
           >
-            GAME BARU (STAGE 1)
+            <Play className="size-5 fill-ink text-ink transition-transform group-hover:scale-110" />
+            <span>LANJUTKAN (STAGE {data.lastWave || data.highestWave})</span>
           </Button>
-        </div>
-      )}
+        )}
 
-      <BossTestMenu />
+        <Button
+          variant="ghost"
+          type="button"
+          onClick={() => handleStart(1)}
+          className={`flex w-full items-center justify-center gap-2 rounded-2xl border py-5 font-display text-sm font-bold tracking-widest transition-all ${
+            data.highestWave > 1
+              ? "border-primary-foreground/30 bg-ink/70 text-primary-foreground hover:bg-ink/90 hover:border-primary-foreground/60"
+              : "border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-6 text-lg font-black text-ink shadow-[0_0_25px_rgba(251,191,36,0.4)] hover:scale-103 active:scale-97"
+          }`}
+        >
+          <Sparkles className="size-4" />
+          <span>{data.highestWave > 1 ? "PETUALANGAN BARU (STAGE 1)" : "MULAI PERMAINAN"}</span>
+        </Button>
+
+        <BossTestMenu />
+      </div>
+
+      {/* Kartu Pahlawan & Kontrol */}
+      <div className="flex flex-col items-center gap-3 pb-2">
+        <div className="grid w-full max-w-lg grid-cols-2 gap-2 text-left sm:grid-cols-4">
+          {HEROES.map((h, i) => {
+            const L = LOOK[i]!;
+            return (
+              <div key={h.name} className={`flex flex-col rounded-xl border ${L.ring} bg-ink/75 p-2.5 backdrop-blur-sm`}>
+                <div className="flex items-center gap-1.5">
+                  <L.icon className={`size-4 shrink-0 ${L.text}`} />
+                  <span className="truncate text-xs font-bold">{h.name}</span>
+                </div>
+                <span className={`text-[10px] font-semibold ${L.text}`}>{L.title}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="hidden text-[11px] text-primary-foreground/75 pointer-fine:block">
+          WASD gerak · Klik serang · E skill · Q burst · Spasi dash · 1–4 ganti hero · Mouse putar kamera
+        </p>
+        <p className="text-[11px] text-primary-foreground/75 pointer-fine:hidden">
+          Joystick kiri gerak · Tombol kanan serang · Sentuh layar geser kamera
+        </p>
+      </div>
     </div>
   );
 }
@@ -215,24 +261,118 @@ function MenuScreen() {
 export function Hud() {
   const s = useHud();
   const [flash, setFlash] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const lastHp = useRef(s.hp);
+
   useEffect(() => {
     if (s.hp < lastHp.current - 1) setFlash(true);
     lastHp.current = s.hp;
   }, [s.hp]);
+
   useEffect(() => {
     if (!flash) return undefined;
     const t = setTimeout(() => setFlash(false), 160);
     return () => clearTimeout(t);
   }, [flash]);
+
   useEffect(() => {
-    if (s.phase !== "playing") {
+    if (s.phase !== "playing" && !isPaused) {
       held.touch = held.mouse = false;
       document.exitPointerLock?.();
     }
-  }, [s.phase]);
+  }, [s.phase, isPaused]);
 
-  if (s.phase === "menu") return <MenuScreen />;
+  // Simpan progres wave secara otomatis ke penyimpanan offline
+  useEffect(() => {
+    if (s.phase === "playing" && s.wave > 1) {
+      saveOfflineWave(s.wave);
+    }
+  }, [s.phase, s.wave]);
+
+  const handlePause = () => {
+    initAudio();
+    held.touch = held.mouse = false;
+    document.exitPointerLock?.();
+    game.phase = "menu";
+    setIsPaused(true);
+  };
+
+  const handleResume = () => {
+    initAudio();
+    game.phase = "playing";
+    useHud.setState({ phase: "playing" });
+    setIsPaused(false);
+  };
+
+  const handleRestartWave = () => {
+    initAudio();
+    setIsPaused(false);
+    begin(game.wave);
+  };
+
+  const handleExitToMenu = () => {
+    initAudio();
+    setIsPaused(false);
+    game.phase = "menu";
+    useHud.setState({ phase: "menu" });
+  };
+
+  // Layar Menu Utama Offline
+  if (s.phase === "menu" && !isPaused) {
+    return <MainMenu />;
+  }
+
+  // Layar Pause / Jeda Permainan
+  if (isPaused) {
+    return (
+      <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-ink/85 px-4 text-center text-primary-foreground backdrop-blur-md">
+        <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-xs font-bold tracking-widest text-holy uppercase">
+          <Pause className="size-3.5 fill-holy" />
+          <span>Permainan Dijeda</span>
+        </div>
+
+        <h2 className="font-display text-4xl font-black tracking-wider text-primary-foreground sm:text-5xl">
+          PAUSE
+        </h2>
+
+        <div className="rounded-2xl border border-primary-foreground/20 bg-ink/60 px-6 py-3 text-xs text-primary-foreground/80">
+          <p>Pertarungan: <strong className="text-holy">Wave {s.wave}</strong> · Sisa Musuh: <strong>{s.left}</strong></p>
+          <p className="mt-1">Pahlawan: <strong>{HEROES[s.active]?.name}</strong> ({HEROES[s.active]?.element})</p>
+        </div>
+
+        <div className="flex w-full max-w-xs flex-col gap-3">
+          <Button
+            type="button"
+            onClick={handleResume}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-holy bg-holy py-5 font-display text-base font-bold text-ink shadow-lg hover:bg-holy/90 active:scale-95"
+          >
+            <Play className="size-4 fill-ink" />
+            <span>LANJUTKAN BERMAIN</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            type="button"
+            onClick={handleRestartWave}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-primary-foreground/30 bg-ink/60 py-5 font-display text-sm font-semibold text-primary-foreground hover:bg-ink active:scale-95"
+          >
+            <RotateCcw className="size-4" />
+            <span>ULANGI STAGE {s.wave}</span>
+          </Button>
+
+          <Button
+            variant="destructive"
+            type="button"
+            onClick={handleExitToMenu}
+            className="flex w-full items-center justify-center gap-2 rounded-xl py-5 font-display text-sm font-semibold active:scale-95"
+          >
+            <Home className="size-4" />
+            <span>KEMBALI KE MENU UTAMA</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (s.phase === "dead")
     return (
@@ -240,6 +380,7 @@ export function Hud() {
         {s.stacks > 0 && <p className="text-sm text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
       </Overlay>
     );
+
   if (s.phase === "victory")
     return (
       <Overlay title={s.bossTest ? "World Boss Ditaklukkan" : "Dunia Skyfrost Selamat"} sub={`Stage ${s.wave} Selesai · ${s.kills} musuh dikalahkan`} cta="MAIN LAGI">
@@ -260,7 +401,7 @@ export function Hud() {
     <div className="pointer-events-none absolute inset-0 text-primary-foreground">
       <div className={`absolute inset-0 bg-boss/30 transition-opacity duration-150 ${flash ? "opacity-100" : "opacity-0"}`} />
 
-      {/* status */}
+      {/* status bar */}
       <div className="absolute top-2 left-2 w-[min(64vw,340px)] rounded-xl bg-ink/45 px-2.5 py-1.5 backdrop-blur-sm">
         <div className="flex items-baseline gap-2 drop-shadow">
           <span className="font-display text-xl font-bold">Wave {s.wave}</span>
@@ -288,6 +429,19 @@ export function Hud() {
         </p>
       </div>
 
+      {/* Tombol Pause & Menu di Pojok Layar */}
+      <div className="pointer-events-auto absolute top-2 right-16 flex items-center gap-1.5">
+        <Button
+          variant="ghost"
+          type="button"
+          aria-label="Jeda Permainan"
+          onClick={handlePause}
+          className="flex size-9 items-center justify-center rounded-xl border border-primary-foreground/40 bg-ink/60 p-0 text-primary-foreground backdrop-blur-sm transition-transform active:scale-90 hover:bg-ink/80 hover:border-holy"
+        >
+          <Pause className="size-4" />
+        </Button>
+      </div>
+
       {(s.covenant > 0 || s.pegasus > 0) && (
         <div className="absolute top-[5.3rem] left-3 flex flex-col gap-1 text-[10px] font-bold sm:top-[5.6rem]">
           {s.covenant > 0 && <span className="flex items-center gap-1 text-holy drop-shadow"><Sparkles className="size-3" /> CR +{RIN_E.critRate * 100}% · CDM +{RIN_E.critDamage * 100}% · {Math.ceil(s.covenant)}s <Heart className="size-3 text-hp" /></span>}
@@ -295,7 +449,7 @@ export function Hud() {
         </div>
       )}
 
-      {/* boss */}
+      {/* boss bar */}
       {s.blessing && <div className="absolute top-[12.2rem] left-3 right-20 flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] font-bold text-holy sm:top-[5.3rem] sm:left-1/2 sm:right-auto sm:w-[420px] sm:-translate-x-1/2 sm:justify-center">
         <span>✦ DMG +{Math.round((BOSS_BLESSING.damage - 1) * 100)}%</span>
         <span>DEF +{BOSS_BLESSING.reduction * 100}%</span>
@@ -320,13 +474,14 @@ export function Hud() {
         </div>
       )}
 
-      {/* party */}
+      {/* party switcher */}
       <div className="absolute top-3 right-3 flex flex-col gap-2">
         {HEROES.map((h, i) => {
           const H = LOOK[i]!;
           const on = i === s.active;
           return (
-            <Button variant="ghost"
+            <Button
+              variant="ghost"
               key={h.name}
               type="button"
               aria-label={`Ganti ke ${h.name}`}
