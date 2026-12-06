@@ -1,4 +1,4 @@
-// Four World Bosses, articulated procedural models matching the supplied stage reference.
+// Four World Bosses: Procedural articulated models with unique identities.
 import * as THREE from "three";
 import type { Enemy } from "../engine";
 import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, sph, tor, type V3 } from "./builders";
@@ -13,7 +13,7 @@ const wind = (e: Enemy, dt: number, state: { v: number }) => {
   return state.v;
 };
 
-/** Stage 25: a three-headed glacial chimera with sharp armour, fins and crystal claws. */
+/** Stage 25: Chimera Es Glasial */
 function chimera(): BossRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -28,7 +28,6 @@ function chimera(): BossRig {
     const a = i * 2.4;
     b.aim(crystal(0.18, 0.8 + (i % 3) * 0.22, 5, 0.2), i % 2 ? ICE : PALE, [Math.cos(a) * 0.85, 1.75, Math.sin(a) * 0.85], [Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45]);
   }
-  // Interlocking shoulder armour and a serrated dorsal ridge instead of a round torso.
   for (let i = 0; i < 5; i++) {
     for (const s of [-1, 1]) b.add(gem(0.42, 0.95, 0.55), i % 2 ? ICE : DEEP, [s * .9, 1.25 + (i % 2) * .12, -.95 + i * .43], [.25, 0, s * -.6]);
     b.aim(crystal(.24, 1.1 + i % 2 * .4, 5, .24), PALE, [0, 1.8, -.9 + i * .35], [0, 1, -.4]);
@@ -86,7 +85,7 @@ function chimera(): BossRig {
   } };
 }
 
-/** Stage 50: a huge obsidian titan, magma fissures, demonic horns and a spiked mace. */
+/** Stage 50: Colossus Obsidian Lava */
 function colossus(): BossRig {
   const root = new THREE.Group();
   const ROCK = 0x28262c, ROCK2 = 0x464049, LAVA = 0xff4b16, HOT = 0xffb13b;
@@ -95,7 +94,6 @@ function colossus(): BossRig {
     .add(new THREE.IcosahedronGeometry(0.68, 1), ROCK2, [0, 1.15, 0], Z, [1.15, 0.75, 0.8])
     .add(gem(0.42, 1.1, 0.5), LAVA, [0, 2.2, 0.63], Z, 1, "glow")
     .add(gem(0.16, 0.7, 0.4), HOT, [0, 2.2, 0.72], Z, 1, "glow");
-  // Heavy overlapping basalt plates frame narrow magma fissures.
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
     b.add(gem(.46 - i * .04, .65, .65), i % 2 ? ROCK : ROCK2, [s * .4, 2.6 - i * .36, .58], [.15, 0, s * .35])
       .add(gem(.025, .38, .6), HOT, [s * .4, 2.55 - i * .36, .85], [0, 0, s * .2], 1, "glow");
@@ -111,7 +109,6 @@ function colossus(): BossRig {
     for (let i = 0; i < 4; i++) b.aim(crystal(0.16, 0.75, 5, 0.15), i === 1 ? LAVA : ROCK, [s * (0.8 + i * 0.15), 2.85, -0.15], [s * (0.3 + i * 0.25), 1, -0.2], 1, i === 1 ? "glow" : "lit");
     b.add(gem(0.06, 0.85, 0.3), LAVA, [s * 0.54, 0.62, 0.4], [0, 0, s * 0.25], 1, "glow");
   }
-  // Broad angular pectorals, interlocked waist and heavy knee shells.
   for (const side of [-1, 1]) {
     b.add(new THREE.IcosahedronGeometry(.63,1), ROCK2, [side*.43,2.42,.2], [0,0,side*.2], [1.15,.8,1])
       .add(gem(.4,.9,1.6), ROCK, [side*.5,.67,.3], [0,0,side*.12])
@@ -163,184 +160,209 @@ function colossus(): BossRig {
   } };
 }
 
-/** Stage 75: a hovering cosmic dragon with nebula wings and a black-hole crown. */
+/** Stage 75: Penguasa Kehampaan Kosmik (Humanoid Void Overlord — Bukan Capung) */
 function voidDragon(): BossRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const VOID = 0x27233c, PURPLE = 0x68598f, NEBULA = 0xb45cff, STAR = 0xe8d5ff;
+  const VOID = 0x161324, PURPLE = 0x3d2b63, NEBULA = 0xa855f7, STAR = 0xec4899, CORE = 0xf5d0fe;
+
+  // Tubuh zirah ksatria astral (torso tegap dan jubah kosmik yang menjuntai)
   const b = new PB()
-    .add(new THREE.IcosahedronGeometry(.68,1), VOID, [0,1.25,0], Z, [1,1.1,1.8])
-    .add(gem(0.25, 0.9, 0.4), NEBULA, [0, 1.25, 0.75], [PI / 2, 0, 0], 1, "glow");
-  for (let i = 0; i < 7; i++) b.aim(crystal(0.1, 0.65, 5, 0.15), i % 2 ? NEBULA : PURPLE, [0, 1.6, -0.65 + i * 0.25], [0, 1, -0.2], 1, i % 2 ? "glow" : "lit");
+    .add(gem(0.85, 1.6, 0.65), VOID, [0, 1.8, 0])
+    .add(new THREE.IcosahedronGeometry(0.55, 1), PURPLE, [0, 2.2, 0.2], Z, [1.2, 0.9, 0.8])
+    .add(gem(0.3, 0.6, 0.4), NEBULA, [0, 2.1, 0.45], Z, 1, "glow")
+    .add(sph(0.18, 8, 6), CORE, [0, 2.1, 0.52], Z, 1, "glow");
+
+  // Jubah kosmik bawah yang melayang anggun (menggantikan ekor bersegmen)
+  for (let i = 0; i < 7; i++) {
+    const a = (i - 3) * 0.35;
+    b.aim(crystal(0.18, 2.4 - Math.abs(i - 3) * 0.25, 4, 0.25), i % 2 ? VOID : PURPLE, [Math.sin(a) * 0.6, 1.2, -0.3 + Math.cos(a) * 0.4], [Math.sin(a) * 0.3, -1, -0.3]);
+    b.aim(crystal(0.04, 1.8, 4, 0.2), NEBULA, [Math.sin(a) * 0.65, 1.0, -0.3], [Math.sin(a) * 0.3, -1, -0.3], 1, "glow");
+  }
+
+  // Pelindung pundak runcing khas ksatria kosmik
   for (const s of [1, -1]) {
-    for (let i = 0; i < 3; i++) b.aim(crystal(0.07, 0.75, 4, 0.15), STAR, [s * 0.35, 0.85, 0.3 - i * 0.55], [s * 0.3, -1, 0.4], 1, "glow");
+    b.add(gem(0.45, 0.85, 0.55), PURPLE, [s * 0.85, 2.35, 0], [0, 0, s * -0.35]);
+    for (let c = 0; c < 3; c++) {
+      b.aim(crystal(0.08, 0.8 + c * 0.25, 5, 0.15), NEBULA, [s * (0.8 + c * 0.15), 2.5 + c * 0.1, -0.1], [s * 0.5, 1, -0.2], 1, "glow");
+    }
   }
   b.build(body);
+
+  // Kepala ksatria dengan helm mahkota tanduk kosmik
   const head = new THREE.Group();
-  head.position.set(0, 1.45, 1.3);
-  const hp = new PB().add(sph(0.35, 9, 7), PURPLE, Z, Z, [0.9, 0.75, 1.35])
-    .add(gem(0.22, 0.8, 0.8), VOID, [0, -0.08, 0.52], [PI / 2, 0, 0])
-    .add(box(.3, .1, .7), PURPLE, [0, -.28, .4], [.1, 0, 0]);
+  head.position.set(0, 2.85, 0.1);
+  const hp = new PB()
+    .add(gem(0.42, 0.65, 0.55), VOID, Z)
+    .add(box(0.38, 0.08, 0.12), CORE, [0, 0.05, 0.28], Z, 1, "glow"); // Visor mata kosmik tajam
   for (const s of [1, -1]) {
-    hp.add(sph(0.05, 5, 4), STAR, [s * 0.17, 0.08, 0.32], Z, 1, "glow")
-      .aim(crystal(0.1, 1.1, 5, 0.12), VOID, [s * 0.2, 0.18, -0.12], [s * 0.55, 0.8, -1])
-      .aim(crystal(0.055, 0.8, 5, 0.12), NEBULA, [s * 0.25, 0.22, -0.12], [s * 0.55, 0.8, -1], 1, "glow");
-    for (let i = 0; i < 4; i++) hp.aim(cone(.025, .16, 4), STAR, [s * .12, -.18, .35 + i * .13], [0,-1,0]);
+    // Tanduk agung melengkung ke atas
+    hp.aim(crystal(0.1, 1.4, 5, 0.15), PURPLE, [s * 0.22, 0.2, -0.05], [s * 0.45, 1.2, -0.3])
+      .aim(crystal(0.04, 1.2, 4, 0.12), NEBULA, [s * 0.25, 0.25, -0.05], [s * 0.45, 1.2, -0.3], 1, "glow");
   }
-  hp.aim(cyl(.22,.33,1.25,7), VOID, [0,-.1,-1.1], [0,.25,1])
-    .add(gem(.24,.8,1.6), PURPLE, [0,.17,.1], [0,0,0]);
   hp.build(head);
   body.add(head);
-  const wings = [1, -1].map((s) => {
-    const w = new THREE.Group();
-    w.position.set(s * 0.35, 1.45, 0.25);
-    const p = new PB();
-    const tips: V3[] = [[s*.8,.5,.1],[s*2.1,1.65,-.25],[s*3.7,2,-.9],[s*2.7,.45,-1.85],[s*1.7,-.65,-2.5]];
-    const boundary: V3[] = [Z, tips[0] ?? Z, tips[1] ?? Z, tips[2] ?? Z, [s*2.6,.65,-1.1], tips[3] ?? Z, [s*1.65,-.05,-1.55], tips[4] ?? Z, [s*.7,-.4,-1.35], [s*.25,0,-.55]];
-    p.add(sheet(boundary), PURPLE);
-    for (let panel = 1; panel < tips.length - 1; panel++) {
-      const a = tips[panel], b = tips[panel+1];
-      if (!a || !b) continue;
-      p.add(sheet([[s*.35,.025,-.2], [a[0]*.87,a[1]+.025,a[2]*.87], [b[0]*.87,b[1]+.025,b[2]*.87]]), panel%2 ? 0x423e64 : 0x817398);
-    }
-    for (const [i, tip] of tips.entries()) {
-      const len = Math.hypot(...tip);
-      p.aim(crystal(.055, len, 5, .08), VOID, Z, tip)
-        .aim(crystal(.018, len * 1.02, 4, .08), NEBULA, [0,.02,0], tip, 1, "glow");
-      p.add(gem(.09,.25,.5), STAR, [tip[0]*.7,tip[1]+.03,tip[2]*.7], [0,0,i], 1, "glow");
-    }
-    p.build(w);
-    body.add(w);
-    return { w, s };
-  });
-  const tail: THREE.Group[] = [];
-  let parent: THREE.Object3D = body;
-  for (let i = 0; i < 6; i++) {
-    const seg = new THREE.Group();
-    seg.position.set(0, i === 0 ? 1.15 : 0, i === 0 ? -1.0 : -0.48);
-    new PB().add(sph(0.3 - i * 0.035, 8, 6), i % 2 ? PURPLE : VOID, Z)
-      .aim(crystal(0.07, 0.45, 4, 0.15), NEBULA, [0, 0.2, 0], [0, 1, -0.3], 1, "glow").build(seg);
-    parent.add(seg); parent = seg; tail.push(seg);
+
+  // Lengan Kanan: Menggenggam Sabit Kosmik Raksasa (Cosmic Scythe)
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.95, 2.2, 0.1);
+  const scythe = new THREE.Group();
+  new PB()
+    .aim(cyl(0.08, 0.1, 3.4, 6), VOID, [0, 0.2, 0.6], [0.2, 1, 0.3])
+    .aim(crystal(0.2, 1.8, 4, 0.3, 0.2), NEBULA, [0.35, 1.6, 0.9], [-1, 0.4, 0], 1, "glow")
+    .add(gem(0.25, 0.5, 0.3), STAR, [0.15, 1.4, 0.8], Z, 1, "glow")
+    .build(scythe);
+  rightArm.add(scythe);
+  body.add(rightArm);
+
+  // Lengan Kiri: Mengendalikan Orb Lubang Hitam (Singularity Orb)
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.85, 2.1, 0.2);
+  const orb = new THREE.Group();
+  orb.position.set(-0.35, -0.2, 0.7);
+  orb.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshBasicMaterial({ color: 0x020106, fog: false })));
+  for (let i = 0; i < 2; i++) {
+    const ring = new THREE.Mesh(tor(0.42 + i * 0.14, 0.02, TAU, 24), new THREE.MeshBasicMaterial({ color: i === 0 ? NEBULA : STAR, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+    ring.rotation.set(PI / 2 + i * 0.5, i * 0.8, 0);
+    orb.add(ring);
   }
-  const hole = new THREE.Group();
-  hole.position.set(0, 3.2, -0.2);
-  hole.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8), new THREE.MeshBasicMaterial({ color: 0x030106, fog: false })));
-  for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(tor(0.5 + i * 0.18, 0.025, TAU, 24), new THREE.MeshBasicMaterial({ color: i === 1 ? STAR : NEBULA, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-    ring.rotation.set(PI / 2 + i * 0.4, i * 0.5, 0);
-    hole.add(ring);
+  orb.add(glowSprite(0xa855f7, 2.2, 0.4));
+  leftArm.add(orb);
+  body.add(leftArm);
+
+  // Cincin Astral di Belakang Punggung
+  const cosmicHalo = new THREE.Group();
+  cosmicHalo.position.set(0, 2.2, -0.4);
+  for (let i = 0; i < 2; i++) {
+    const ring = new THREE.Mesh(tor(1.1 + i * 0.3, 0.03, TAU, 32), new THREE.MeshBasicMaterial({ color: i === 0 ? NEBULA : STAR, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.set(0, i * 0.4, i * 0.2);
+    cosmicHalo.add(ring);
   }
-  hole.add(glowSprite(0x9c45ff, 2.5, 0.45));
-  body.add(hole);
+  body.add(cosmicHalo);
   outline(root, 900);
   const state = { v: 0 };
-  return { root, scale: 2.6, update(e, t, dt) {
+
+  return { root, scale: 2.7, update(e, t, dt) {
     const w = wind(e, dt, state);
-    body.position.y = 0.7 + Math.sin(t * 1.8) * 0.18;
-    body.rotation.x = -0.12 + w * 0.25;
-    head.rotation.set(w * 0.45, Math.sin(t) * 0.15, 0);
-    wings.forEach(({ w: wing, s }) => { wing.rotation.z = s * (0.15 + Math.sin(t * (e.phase === 2 ? 6 : 3.5)) * 0.35 + w * 0.5); wing.rotation.y = s * -0.2; });
-    tail.forEach((seg, i) => { seg.rotation.y = Math.sin(t * 2 - i * 0.5) * 0.22; seg.rotation.x = Math.cos(t * 1.5 + i) * 0.08; });
-    hole.rotation.y = t * 1.5;
-    hole.scale.setScalar(1 + Math.sin(t * 4) * 0.08 + (e.phase === 2 ? 0.35 : 0));
+    body.position.y = 0.85 + Math.sin(t * 1.8) * 0.16;
+    body.rotation.y = Math.sin(t * 0.7) * 0.12;
+    head.rotation.set(w * 0.35, Math.sin(t * 1.2) * 0.12, 0);
+    rightArm.rotation.set(-w * 1.6 + Math.sin(t * 2) * 0.15, w * 0.4, 0.2);
+    leftArm.rotation.set(Math.sin(t * 1.5) * 0.18, 0, -w * 0.5);
+    orb.rotation.y = t * 3.0;
+    cosmicHalo.rotation.z = t * 0.8;
   } };
 }
 
-/** Stage 100: a gigantic six-winged celestial with an ivory mask, radiant halos and a flowing robe. */
+/** Stage 100: Dewa Bertudung Jubah — Penguasa Takhta Surgawi (Hooded Celestial Sovereign) */
 function archon(): BossRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const IVORY = 0xf2eee2, PEARL = 0xffffff, GOLD = 0xdcbf63, LIGHT = 0xffe9a0, BLUE = 0x91cde8;
+
+  // Palet Warna: Zirah Emas Berbalut Jubah Hitam Pekat & Aksen Cahaya
+  const ROBE = 0x141318;       // Hitam pekat bayangan
+  const GOLD = 0xdfb743;       // Emas murni berwibawa
+  const BRIGHT_GOLD = 0xffe277;// Emas berkilau
+  const OBSIDIAN = 0x24222b;   // Corak zirah gelap
+
+  // Tubuh Utama: Jubah gelap agung dengan bordir emas vertikal
   const b = new PB()
-    .add(cyl(0.48, 1.05, 2.25, 12), IVORY, [0, 0.85, 0])
-    .add(gem(0.62, 1.45, 0.5), IVORY, [0, 2.05, 0])
-    .add(gem(0.27, 0.95, 0.25), LIGHT, [0, 2.05, 0.48], Z, 1, "glow")
-    .add(tor(0.58, 0.07, TAU, 32), GOLD, [0, 1.35, 0], [PI / 2, 0, 0]);
-  // Layered robe panels and golden seams make a soaring silhouette rather than armoured legs.
+    .add(cyl(0.52, 1.25, 2.5, 14), ROBE, [0, 1.0, 0])
+    .add(gem(0.68, 1.4, 0.55), GOLD, [0, 2.1, 0.05]) // Zirah dada emas
+    .add(gem(0.4, 0.95, 0.42), OBSIDIAN, [0, 2.1, 0.18]) // Corak hitam di tengah dada
+    .add(sph(0.18, 8, 6), BRIGHT_GOLD, [0, 2.15, 0.38], Z, 1, "glow"); // Inti surya bercahaya
+
+  // Seam bordir emas sakral pada keliman jubah
   for (let i = 0; i < 10; i++) {
     const a = i * TAU / 10;
-    b.aim(crystal(0.24, 1.8 + i % 2 * 0.35, 4, 0.32, 0.2), i % 2 ? IVORY : PEARL, [Math.cos(a) * 0.58, 0.15, Math.sin(a) * 0.58], [Math.cos(a) * 0.18, -1, Math.sin(a) * 0.18]);
-    b.aim(crystal(0.035, 1.5, 4, 0.2), GOLD, [Math.cos(a) * 0.73, 0.1, Math.sin(a) * 0.73], [Math.cos(a) * 0.18, -1, Math.sin(a) * 0.18], 1, "glow");
+    b.aim(crystal(0.14, 2.0 + (i % 2) * 0.35, 4, 0.2), i % 2 ? GOLD : OBSIDIAN, [Math.cos(a) * 0.65, 0.15, Math.sin(a) * 0.65], [Math.cos(a) * 0.15, -1, Math.sin(a) * 0.15]);
   }
-  for (const side of [-1, 1]) {
-    b.add(new THREE.IcosahedronGeometry(0.38, 1), GOLD, [side * 0.7, 2.25, 0])
-      .aim(cyl(0.16, 0.24, 1.25, 8), IVORY, [side * 0.78, 1.65, 0.05], [side * 0.25, -1, 0.1])
-      .add(sph(0.2, 8, 6), LIGHT, [side * 0.95, 1.02, 0.12], Z, 1, "glow");
-    for (let i = 0; i < 3; i++) b.add(tor(0.26 + i * 0.05, 0.025, TAU, 16), LIGHT, [side * 0.92, 1.08 + i * 0.12, 0.12], [PI / 2, 0, 0], 1, "glow");
+
+  // Pelindung pundak runcing emas bertingkat
+  for (const s of [-1, 1]) {
+    b.add(gem(0.55, 0.95, 0.65), GOLD, [s * 0.88, 2.45, 0], [0, 0, s * -0.4])
+      .add(gem(0.35, 0.65, 0.45), OBSIDIAN, [s * 0.95, 2.52, 0], [0, 0, s * -0.4]);
+    for (let i = 0; i < 3; i++) {
+      b.aim(crystal(0.09, 0.95 + i * 0.25, 5, 0.16), BRIGHT_GOLD, [s * (0.8 + i * 0.2), 2.65 + i * 0.12, -0.05], [s * 0.6, 1, -0.2], 1, "glow");
+    }
   }
   b.build(body);
 
+  // KEPALA BERTUDUNG (Menacing Hood): Wajah gelap dengan mata emas menyala
   const head = new THREE.Group();
-  head.position.set(0, 3.05, 0.06);
+  head.position.set(0, 3.15, 0.08);
   const hp = new PB()
-    .add(sph(0.38, 12, 9), IVORY, Z, Z, [0.82, 1.12, 0.72])
-    .add(gem(0.28, 0.72, 0.22), PEARL, [0, -0.08, 0.28])
-    .add(box(0.42, 0.045, 0.06), LIGHT, [0, 0.05, 0.36], Z, 1, "glow");
-  for (const side of [-1, 1]) {
-    hp.add(sph(0.045, 6, 5), 0xffffff, [side * 0.13, 0.06, 0.39], Z, 1, "glow")
-      .aim(crystal(0.06, 0.7, 5, 0.12), GOLD, [side * 0.24, 0.22, -0.05], [side * 0.4, 1, -0.15]);
+    .add(sph(0.48, 12, 10), ROBE, Z, Z, [0.95, 1.25, 1.15]) // Tudung kain hitam luar
+    .add(sph(0.32, 10, 8), 0x050407, [0, -0.04, 0.22])      // Kegelapan pekat rongga wajah
+    .add(gem(0.32, 0.45, 0.22), GOLD, [0, -0.28, 0.32]);    // Topeng rahang emas bawah
+
+  // Sepasang mata emas bercahaya tajam di balik tudung
+  for (const s of [-1, 1]) {
+    hp.add(sph(0.055, 6, 5), BRIGHT_GOLD, [s * 0.14, 0.04, 0.42], Z, 1, "glow");
+    hp.aim(crystal(0.04, 0.5, 4, 0.1), BRIGHT_GOLD, [s * 0.25, 0.4, 0.0], [s * 0.3, 1, -0.1], 1, "glow");
   }
-  hp.aim(crystal(0.09, 0.85, 5, 0.12), LIGHT, [0, 0.32, -0.05], [0, 1, 0], 1, "glow");
   hp.build(head);
   body.add(head);
 
-  const halo = new THREE.Group();
-  halo.position.set(0, 3.08, -0.42);
-  for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(tor(0.72 + i * 0.24, 0.035 - i * 0.006, TAU, 40), new THREE.MeshBasicMaterial({ color: i === 1 ? 0xffffff : 0xffd76a, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    ring.rotation.set(i * 0.3, i * 0.4, 0);
-    halo.add(ring);
-  }
-  halo.add(glowSprite(0xffdf78, 3.8, 0.45));
-  body.add(halo);
+  // RODA EMAS BERPUTAR DI BELAKANG (Sacred Rotating Spiked Wheel)
+  const wheel = new THREE.Group();
+  wheel.position.set(0, 2.75, -0.45);
+  // Lingkaran cincin emas bertingkat
+  const outerRing = new THREE.Mesh(tor(1.35, 0.055, TAU, 36), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95 }));
+  const innerRing = new THREE.Mesh(tor(0.85, 0.04, TAU, 28), new THREE.MeshBasicMaterial({ color: BRIGHT_GOLD, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+  wheel.add(outerRing);
+  wheel.add(innerRing);
 
-  // Three articulated pairs of wings: six unmistakable planes of feathered light.
+  // 12 Duri/Tombak Emas Sakral pada Roda
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12;
+    const spike = new THREE.Mesh(cone(0.08, 0.65, 4), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? BRIGHT_GOLD : GOLD }));
+    spike.position.set(Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0);
+    spike.rotation.z = a - PI / 2;
+    wheel.add(spike);
+  }
+  wheel.add(glowSprite(0xffd76a, 4.2, 0.45));
+  body.add(wheel);
+
+  // ENAM SAYAP MALAIKAT AGUNG (6 Seraph Wings: Corak Hitam Berujung Emas)
   const wings: { group: THREE.Group; side: number; tier: number }[] = [];
   for (const side of [-1, 1]) for (let tier = 0; tier < 3; tier++) {
     const group = new THREE.Group();
-    group.position.set(side * 0.42, 2.35 - tier * 0.42, -0.34 - tier * 0.08);
+    group.position.set(side * 0.48, 2.45 - tier * 0.48, -0.32 - tier * 0.1);
     const feathers = new PB();
     const count = 7 - tier;
     for (let i = 0; i < count; i++) {
       const u = i / Math.max(1, count - 1);
-      const length = (2.4 + tier * 0.35) * (0.72 + Math.sin(u * PI) * 0.38);
-      const dir: V3 = [side * (0.75 + u * 0.35), 0.6 - u * 1.05 - tier * 0.12, -0.2 - u * 0.28];
-      feathers.aim(crystal(0.14, length, 4, 0.24, 0.16), i % 2 ? IVORY : LIGHT, [side * u * 0.25, -u * 0.12, 0], dir, 1, i % 2 ? "lit" : "glow");
-      feathers.aim(crystal(0.035, length * 0.9, 4, 0.18), PEARL, [side * u * 0.25, 0.02 - u * 0.12, 0.02], dir, 1, "glow");
+      const length = (2.6 + tier * 0.4) * (0.75 + Math.sin(u * PI) * 0.35);
+      const dir: V3 = [side * (0.8 + u * 0.35), 0.65 - u * 1.15 - tier * 0.12, -0.15 - u * 0.25];
+      // Pangkal bulu hitam obsidian, ujung bulu emas bercahaya
+      feathers.aim(crystal(0.15, length, 4, 0.22), i % 2 ? ROBE : OBSIDIAN, [side * u * 0.25, -u * 0.12, 0], dir);
+      feathers.aim(crystal(0.05, length * 0.95, 4, 0.18), i % 2 ? GOLD : BRIGHT_GOLD, [side * u * 0.25, 0.02 - u * 0.12, 0.02], dir, 1, "glow");
     }
-    feathers.add(tor(0.28, 0.035, TAU, 18), GOLD, Z, [PI / 2, 0, 0]);
     feathers.build(group);
     body.add(group);
     wings.push({ group, side, tier });
   }
-  const mantle = new THREE.Group();
-  const mp = new PB();
-  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-    mp.add(sheet([[side * 0.35, 2.25, -0.4], [side * (1.2 + i * 0.24), 2.7 - i * 0.38, -0.85], [side * (1.05 + i * 0.2), 1.5 - i * 0.35, -1.1], [side * 0.4, 1.35, -0.55]]), i % 2 ? IVORY : BLUE);
-  }
-  mp.build(mantle);
-  body.add(mantle);
-  body.add(at(glowSprite(0xffdf78, 4.8, 0.42), 0, 2.05, 0.45));
+
+  body.add(at(glowSprite(0xffdf78, 5.0, 0.38), 0, 2.1, 0.4));
   outline(root, 900);
   const state = { v: 0 };
-  return { root, scale: 3.15, update(e, t, dt) {
+
+  return { root, scale: 3.25, update(e, t, dt) {
     const w = wind(e, dt, state);
-    mantle.visible = e.phase === 2;
-    mantle.rotation.y = Math.sin(t * 1.5) * 0.08;
-    const target = e.phase === 2 ? 1.13 : 1;
-    const scale = body.scale.x + (target - body.scale.x) * (1 - Math.exp(-4 * dt));
-    body.scale.setScalar(scale);
-    body.position.y = 0.55 + Math.sin(t * 1.7) * 0.16 + w * (e.attack === 7 ? 1.2 : 0.25);
-    head.rotation.set(-w * 0.18, Math.sin(t * 1.2) * 0.1, 0);
-    halo.rotation.z = t * 0.22;
-    halo.rotation.y = Math.sin(t * 0.7) * 0.25;
-    halo.scale.setScalar(1 + Math.sin(t * 3) * 0.04 + w * 0.22 + (e.phase === 2 ? 0.15 : 0));
+    body.position.y = 0.65 + Math.sin(t * 1.6) * 0.18 + w * 0.4;
+    head.rotation.set(-w * 0.2, Math.sin(t * 1.1) * 0.08, 0);
+
+    // Roda Emas terus berputar anggun di belakang (berputar kencang saat ancang-ancang jurus!)
+    wheel.rotation.z += (1.2 + w * 2.8) * dt;
+
+    // Animasi kepakan enam sayap malaikat
     wings.forEach(({ group, side, tier }) => {
-      const flap = Math.sin(t * (e.attack === 7 ? 5 : 2.2) + tier * 0.65);
-      group.rotation.z = side * (0.1 + tier * 0.22 + flap * 0.12 + w * 0.38);
-      group.rotation.y = side * (-0.15 + w * 0.18);
+      const flap = Math.sin(t * 2.4 + tier * 0.7);
+      group.rotation.z = side * (0.12 + tier * 0.2 + flap * 0.15 + w * 0.4);
+      group.rotation.y = side * (-0.18 + w * 0.22);
     });
   } };
 }
