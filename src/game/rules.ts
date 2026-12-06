@@ -13,8 +13,8 @@ export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cool
 export const WORLD_ATTACKS = [
   ["Napas Tri-Glasial", "Hujan Icicle", "Letusan Glasial", "Terjangan Gorgon", "Dinding Es Berantai", "Cermin Kristal", "Cincin Nol Mutlak", "NUKE: Badai Nol Absolut"],
   ["Gempa Kaldera", "Hantaman Gada", "Jejak Magma", "Retakan Basalt", "Palu Meteor", "Sungai Lava", "Rantai Erupsi", "NUKE: Hujan Meteor Kaldera"],
-  ["Sinar Orbit", "Singularitas", "Hujan Bintang Mati", "Gerbang Void", "Spiral Nebula", "Komet Pembelah", "Lensa Gravitasi", "NUKE: Singularity Collapse"],
-  ["Tebasan Fajar", "Pilar Ilahi", "Halo Penghakiman", "Langkah Seraph", "Salib Cakrawala", "Pedang Surga", "Sayap Firmament", "NUKE: Divine Judgment"],
+  ["Tebasan Event Horizon", "Hujan Komet Gelap", "Pusaran Singularitas", "Gerbang Kehampaan", "Sabit Bintang Mati", "Badai Gravitasi", "Lensa Kosmik", "NUKE: Singularity Collapse"],
+  ["Hujan Pedang Emas", "Segel Salib Kegelapan", "Roda Penghakiman Surya", "Tombak Eksekusi Fajar", "Langkah Kematian Dewa", "Pancaran Takhta Hitam", "Serbuan Sayap Seraph", "NUKE: Heavenly Ragnarok"],
 ] as const;
 /** Ultimate charge time and counterplay labels shown in the HUD. */
 export const WORLD_NUKES = [
