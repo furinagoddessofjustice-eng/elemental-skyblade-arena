@@ -982,6 +982,7 @@ function gilgamesh(): HeroView {
     },
   };
 }
+-
 export function buildHeroes(): HeroView[] {
   const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh()];
   for (const h of all) outline(h.root);
