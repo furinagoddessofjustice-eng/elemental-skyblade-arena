@@ -67,6 +67,18 @@ export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 2
 /** Holy covenant survives hero switching; all heroes share its healing and critical bonuses. */
 export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage: 0.60, laser: 140, laserFinish: 210, range: 26, width: 1.1 };
 export const ANA_Q = { nuke: 1450, radius: 11 };
+
+/** Gilgamesh: King of Heroes. Enkidu binds all mobs and bosses for 5s, Gate of Babylon summons 18 flying weapons, Enuma Elish tears the world with colossal damage. */
+export const GILGAMESH = {
+  enkiduDur: 5.0,
+  gateCount: 18,
+  gateDur: 3.5,
+  gateDmg: 110,
+  gateR: 14,
+  eaNuke: 3600,
+  eaRadius: 16,
+};
+
 export const CRIT = { rate: 0.05, damage: 0.50 };
 export function criticalStats(buffed: boolean) {
   return { rate: CRIT.rate + (buffed ? RIN_E.critRate : 0), damage: CRIT.damage + (buffed ? RIN_E.critDamage : 0) };
@@ -94,6 +106,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 14, qCd: 22 },
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 10, qCd: 14 },
   { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 14, qCd: 22 },
+  { name: "Gilgamesh", element: "Sovereign", eName: "Gate & Enkidu", qName: "Enuma Elish", eCd: 14, qCd: 24 },
 ];
 
 /** Permanent team buffs after killing `k` bosses. */
