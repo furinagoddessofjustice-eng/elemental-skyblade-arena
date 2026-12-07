@@ -29,7 +29,7 @@ const DUSK_SPEED = 3;
 /** Floating damage numbers: pooled DOM labels, coloured by the element that dealt the hit. */
 const NUM_SLOTS = 40;
 const NUM_RISE = 1.5;
-const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)"];
+const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "#fbbf24"];
 const _proj = new THREE.Vector3();
 
 import { saveProgress } from "./auth-save";
@@ -245,7 +245,7 @@ export default function GameScreen() {
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
-      else if (c >= "Digit1" && c <= "Digit4") input.switchTo = Number(c.slice(5)) - 1;
+      else if (c >= "Digit1" && c <= "Digit5") input.switchTo = Number(c.slice(5)) - 1;
       else if (c === "Enter" && game.phase !== "playing") begin();
       if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
     };
