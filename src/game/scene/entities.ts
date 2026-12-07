@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS } from "../rules";
-import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, mats, outline, shard, sph, tor, type V3 } from "./builders";
+import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { batGeo, bruteGeo, buildBosses, shamanGeo, type BossRig } from "./bosses";
 import { createUltimates } from "./ultimates";
@@ -909,7 +909,7 @@ export function createEntities() {
     for (const child of ob.children) matOf(child).opacity = (child === ob.children[0] ? 0.28 : 0.95) * (1 - k);
     halo(f.x, f.y, f.z, 2.5 * (1 - k), 1, 0.8);
   });
-  const featherGeo = crystal(0.07, 1.1, 4, 0.3, 0.35);
+  const featherGeo = sheet([[-.09,0,0],[-.12,.35,0],[0,1.1,.03],[.12,.35,0],[.09,0,0]]);
   featherGeo.rotateX(PI / 2);
   pool(FX.FEATHERS, 8, () => {
     const mesh = new THREE.InstancedMesh(featherGeo, fxMat(0xfff5cf, 1, true), 16);
@@ -919,10 +919,10 @@ export function createEntities() {
     ob.rotation.y = f.yaw;
     const mesh = ob as THREE.InstancedMesh;
     for (let i = 0; i < 16; i++) {
-      const a = i * TAU / 16, r = f.r * ease(k);
+      const a = f.v===1 ? -.14+i/15*.28 : i * TAU / 16, r = f.r * ease(k);
       o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); o.rotation.set(0, a, 0); o.scale.setScalar((1 - k) * 1.8); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
     }
-    mesh.instanceMatrix.needsUpdate = true; matOf(mesh).color.set(TINT[f.c] ?? 0xffffff); matOf(mesh).opacity = 1 - k;
+    mesh.instanceMatrix.needsUpdate = true; matOf(mesh).color.set(f.v===1?0xb68c36:TINT[f.c] ?? 0xffffff); matOf(mesh).opacity = 1 - k;
   });
   const fragmentGeo = new THREE.OctahedronGeometry(0.3);
   pool(FX.ERUPTION, 12, () => {
@@ -947,6 +947,58 @@ export function createEntities() {
     matOf(ob).opacity = 0.75 * (1 - k);
     const reach = f.r * (0.4 + 0.6 * ease(k));
     halo(f.x + Math.sin(f.yaw) * reach, f.y, f.z + Math.cos(f.yaw) * reach, (f.v === 3 ? 5 : 3) * (1 - k), 0, 0.8);
+  });
+
+  // Physical black-and-gold judgment weapons. Bounded pools; no light-column fallback.
+  const judgmentWeapon = (spear: boolean) => {
+    const pb=new PB();
+    pb.aim(crystal(spear?.17:.35,spear?2.4:3.1,6,.32,.24),0xc49a3c,[0,0,0],[0,-1,0]);
+    pb.aim(crystal(spear?.09:.23,spear?2.1:2.8,6,.32,.18),0x191820,[0,-.12,.035],[0,-1,0]);
+    pb.add(cyl(.055,.065,spear?2.8:.85,10),0xc49a3c,[0,spear?1.4:.5,0]);
+    pb.add(box(spear?.55:1.1,.1,.18),0xf0cc70,[0,.1,0]);
+    pb.add(gem(.11,.25,.6),0xc49a3c,[0,spear?2.9:1.05,0]);
+    const g=pb.build();g.traverse(child=>{if(child instanceof THREE.Mesh){child.material=m.lit;}});return g;
+  };
+  for(const [kind,spear] of [[FX.JUDGMENT_SWORD,false],[FX.JUDGMENT_SPEAR,true]] as const) {
+    pool(kind,spear?8:18,()=>judgmentWeapon(spear),(ob,f,k)=>{
+      const landing=f.v>0?f.v:.4;
+      const drop=Math.min(1,Math.max(0,(f.t-(landing-.55))/.55));
+      const linger=Math.max(0,(f.t-landing)/.6);
+      ob.position.set(f.x,3+(1-drop*drop)*22,f.z);
+      ob.rotation.set(0,f.yaw,0);ob.scale.setScalar(f.r*Math.max(0,1-linger));
+    });
+  }
+  pool(FX.EXECUTION_WHEEL,12,()=>{
+    const pb=new PB().add(tor(1,.045,TAU,40),0xc49a3c).add(tor(.78,.02,TAU,32),0xf0cc70);
+    for(let i=0;i<12;i++){const a=i*TAU/12;pb.aim(crystal(.055,.4,5,.22),0xc49a3c,[Math.sin(a),Math.cos(a),0],[Math.sin(a),Math.cos(a),0]);pb.add(gem(.07,.22,.3),0x141218,[Math.sin(a)*.88,Math.cos(a)*.88,.02],[0,0,-a]);}
+    return pb.build();
+  },(ob,f,k)=>{
+    ob.position.set(f.x,f.v===2?.5:1.8,f.z);
+    ob.rotation.set(f.v===2?PI/2:0,f.v===2?0:f.yaw,k*TAU*2);
+    ob.scale.setScalar((f.v===2?f.r:Math.min(2.5,f.r))*(1-k*.5));
+  });
+  pool(FX.JUDGMENT_CHAIN,16,()=>{
+    const pb=new PB();
+    for(const side of [-1,1])for(let i=0;i<14;i++){
+      const y=i*.3;pb.add(tor(.11,.027,TAU,10),i%3===0?0x49424a:0xc49a3c,[side*(.55+Math.sin(i*.4)*.15),y,0],[i%2?PI/2:0,0,side*.2]);
+    }
+    return pb.build();
+  },(ob,f,k)=>{
+    const grow=Math.min(1,f.t*6),fade=Math.max(0,(1-k)/.25);
+    ob.position.set(f.x,0,f.z);ob.rotation.set(0,f.yaw,0);ob.scale.set(f.r*.7,grow*Math.min(1,fade),f.r*.7);
+  });
+  pool(FX.ECLIPSE,6,()=>{
+    const group=new THREE.Group();
+    const dark=new THREE.Mesh(new THREE.RingGeometry(0,1,64),fxMat(0x131019,.85));dark.rotation.x=-PI/2;group.add(dark);
+    const edge=new THREE.Mesh(new THREE.RingGeometry(.95,1,64),fxMat(0xc49a3c,.9));edge.rotation.x=-PI/2;group.add(edge);
+    return group;
+  },(ob,f,k)=>{
+    ob.position.set(f.x,.1,f.z);ob.scale.set(f.r,1,f.r);
+    const dark=ob.children[0];if(dark instanceof THREE.Mesh){
+      // Shader disc keeps the exact hollow centre of the marked ring.
+      dark.visible=f.v===0;matOf(dark).opacity=.8*Math.min(1,(1-k)*4);
+    }
+    const edge=ob.children[1];if(edge)matOf(edge).opacity=Math.min(1,(1-k)*4);
   });
 
   // ---- boss telegraphs

@@ -1,7 +1,7 @@
 // Pooled cinematic World Boss ultimates. Only the active boss rig is visible.
 import * as THREE from "three";
 import type { Game } from "../engine";
-import { PB, crystal, glowSprite, tor } from "./builders";
+import { PB, crystal, glowSprite, tor, box, cyl, gem, mats } from "./builders";
 
 const TAU = Math.PI * 2;
 function material(color: number, opacity = 0.5, additive = true) {
@@ -79,22 +79,22 @@ export function createUltimates() {
   cosmic.add(holeGlow);
   bases[2]!.root.add(cosmic);
 
-  // Holy: six radiant pillars and concentric halos above the sanctuary.
+  // Celestial: an opaque eclipsed sun and an orbit of physical black-gold execution swords.
   const holy = new THREE.Group();
-  const holyColumn = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 5, 60, 24, 1, true), material(0xffe7a0, 0.32));
-  holyColumn.position.y = 30;
-  holy.add(holyColumn);
-  const halos = [0, 1, 2].map((i) => {
-    const ring = new THREE.Mesh(tor(4 + i * 2, 0.1, TAU, 48), material(i === 1 ? 0xffffff : 0xffd76a, 0.85));
-    ring.position.y = 10 + i * 2;
-    ring.rotation.x = Math.PI / 2;
-    holy.add(ring);
-    return ring;
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(3.1,32,20),new THREE.MeshBasicMaterial({color:0x121018,fog:false}));
+  sun.position.y=14;holy.add(sun);
+  const halos=[0,1,2].map(i=>{
+    const ring=new THREE.Mesh(tor(3.35+i*.7,.07,TAU,56),material(i===1?0xc49a3c:0xeac868,.9,false));
+    ring.position.y=14;ring.rotation.set(i*.65,0,i*.35);holy.add(ring);return ring;
   });
-  const pillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 1.1, 40, 10, 1, true), material(0xfff3c4, 0.5), 6);
-  pillars.frustumCulled = false;
-  holy.add(pillars);
-  bases[3]!.root.add(holy);
+  const swordPb=new PB().aim(crystal(.38,5,6,.25,.28),0xc49a3c,[0,0,0],[0,-1,0])
+    .aim(crystal(.22,4.6,6,.25,.22),0x17151c,[0,-.15,.07],[0,-1,0])
+    .add(box(1.2,.15,.25),0xeac868,[0,.1,0]).add(cyl(.08,.09,1.3,10),0xc49a3c,[0,.7,0])
+    .add(gem(.15,.4,.5),0x17151c,[0,1.4,0]);
+  const swordGeo=swordPb.geometry("lit");
+  const swords=swordGeo?new THREE.InstancedMesh(swordGeo,mats().lit,12):null;
+  if(swords){swords.frustumCulled=false;holy.add(swords);}
+  bases[3]?.root.add(holy);
 
   const o = new THREE.Object3D();
   function update(g: Game, time: number) {
@@ -151,18 +151,17 @@ export function createUltimates() {
       discs.forEach((ring, i) => { ring.rotation.z = time * (0.7 + i * 0.4) * (i % 2 ? -1 : 1); });
       holeGlow.scale.setScalar(12 * (0.8 + charge * 0.4));
     } else {
-      holyColumn.scale.set(0.4 + charge * 0.6, 1, 0.4 + charge * 0.6);
-      (holyColumn.material as THREE.MeshBasicMaterial).opacity = (0.12 + charge * 0.35) * fade;
-      halos.forEach((ring, i) => { ring.rotation.z = time * (0.3 + i * 0.2); ring.scale.setScalar(0.6 + charge * 0.4 + after * 0.4); });
-      for (let i = 0; i < 6; i++) {
-        const a = i * TAU / 6 + time * 0.15;
-        o.position.set(Math.cos(a) * 11, 20, Math.sin(a) * 11);
-        o.rotation.set(0, a, 0);
-        o.scale.set(0.7 + charge * 0.3, 1, 0.7 + charge * 0.3);
-        o.updateMatrix();
-        pillars.setMatrixAt(i, o.matrix);
+      sun.scale.setScalar(.55+charge*.45+after*.25);
+      halos.forEach((ring,i)=>{ring.rotation.z=time*(.3+i*.22);ring.scale.setScalar(.65+charge*.35+after*.4);});
+      if(swords) {
+        for(let i=0;i<12;i++){
+          const a=i*TAU/12+time*.12;
+          const fall=n.done?after*after:0;
+          o.position.set(Math.cos(a)*12,11+charge*6-fall*15,Math.sin(a)*12);
+          o.rotation.set(0,-a,0);o.scale.setScalar((.55+charge*.45)*fade);o.updateMatrix();swords.setMatrixAt(i,o.matrix);
+        }
+        swords.instanceMatrix.needsUpdate=true;
       }
-      pillars.instanceMatrix.needsUpdate = true;
     }
   }
   return { root, update };

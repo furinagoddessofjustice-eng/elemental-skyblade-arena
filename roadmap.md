@@ -22,3 +22,7 @@
 - [ ] Ganti arena bertema: pegunungan es organik, kawah lava aktif, pecahan kosmik, dan tahta celestial di atas awan.
 - [ ] Ubah Archon menjadi makhluk celestial raksasa bersayap enam dengan cahaya ilahi.
 - [ ] Uji aturan jurus, cek visual empat arena di desktop/mobile, dan simpan perubahan.
+
+- [ ] Revisi detail keempat World Boss tanpa mengganti nama; boss 75 tetap naga, boss 100 dewa bertudung hitam-emas.
+- [ ] Ganti jurus boss 100 dengan pedang, roda, rantai, tombak, bulu dan gerhana, bukan pilar cahaya berulang.
+- [ ] Uji pola serangan serta periksa wujud boss dan pertarungan di desktop/mobile.

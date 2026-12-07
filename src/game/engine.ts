@@ -19,6 +19,7 @@ import {
   SWITCH_CD,
   VOID_E,
   WORLD_NUKES,
+  CELESTIAL_IMPACT,
   ascension,
   bossDef,
   bossType,
@@ -55,6 +56,11 @@ export const FX = {
   LASER: 19,
   FEATHERS: 20,
   ERUPTION: 21,
+  JUDGMENT_SWORD: 22,
+  EXECUTION_WHEEL: 23,
+  JUDGMENT_CHAIN: 24,
+  ECLIPSE: 25,
+  JUDGMENT_SPEAR: 26,
 } as const;
 /** palette index: 0 ice, 1 gold, 2 obsidian, 3 violet, 4 red, 5 green, 6 white */
 export interface Fx {
@@ -889,7 +895,11 @@ function updateWorldNuke(g: Game, dt: number) {
         const a = rnd() * TAU, r = 4 + rnd() * 7;
         g.tele.push({ shape: 0, x: Math.cos(a) * r, z: Math.sin(a) * r, yaw: 0, r: 3.4, ang: 0, t: 0, dur: 0.95, dmg: e.atk, c: 3, v: 6, owner: e.id });
       } else if (n.boss === 6) {
-        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 3.5, ang: 0, t: 0, dur: 1, dmg: e.atk, c: 1, v: 4, owner: e.id });
+        // Sanctuaries stay safe during the charge, not merely on the final frame.
+        if (!n.safe.some(zone => Math.hypot(p.x-zone.x,p.z-zone.z) < zone.r+3)) {
+          g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 3, ang: 0, t: 0, dur: 1, dmg: e.atk, c: 1, v: CELESTIAL_IMPACT.sword, owner: e.id });
+          addFx(g,FX.JUDGMENT_SWORD,p.x,0,p.z,1.6,1.2,0,1,1);
+        }
       }
     }
     if (n.t >= n.dur) {
@@ -899,7 +909,10 @@ function updateWorldNuke(g: Game, dt: number) {
       const escaped = n.safe.length === 0 && distance > n.radius;
       if (!sheltered && !escaped) hurt(g, e.atk * cfg.damage, false);
       const colour = [0, 4, 3, 1][e.boss - 3] ?? 1;
-      addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
+      if(n.boss===6) {
+        addFx(g,FX.ECLIPSE,n.x,0,n.z,1.2,18,0,1);
+        for(let i=0;i<6;i++)addFx(g,FX.JUDGMENT_SWORD,Math.cos(i*TAU/6)*13,0,Math.sin(i*TAU/6)*13,1.1,2.4,i*TAU/6,1);
+      } else addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
       addFx(g, FX.RING, n.x, 0.1, n.z, 1.2, Math.min(n.radius, 22), 0, colour);
       puff(g, colour, n.x, 1, n.z, 90, 16);
       g.shake = 1;
@@ -931,9 +944,53 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.attack = pat;
   const colour = [0, 4, 3, 1][e.boss - 3] ?? 1;
   if (pat === 7) { beginWorldNuke(g, e); return; }
-  const T = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) =>
+  const T = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) => {
     g.tele.push({ shape, x, z, yaw, r, ang, t: 0, dur, dmg: e.atk * mul, c: colour, v, elite: e.elite, owner: e.id });
+    if(v===CELESTIAL_IMPACT.sword||v===CELESTIAL_IMPACT.spear)
+      addFx(g,v===CELESTIAL_IMPACT.sword?FX.JUDGMENT_SWORD:FX.JUDGMENT_SPEAR,x,0,z,dur+.6,r*.4,yaw,1,dur);
+  };
   const sy = Math.sin(e.yaw), cy = Math.cos(e.yaw);
+  // Celestial has its own physical choreography, not the shared column-of-light family.
+  if(e.boss===6) {
+    const impact=CELESTIAL_IMPACT, x=p.x, z=p.z;
+    if(pat===0) {
+      for(let i=0;i<(e.phase===2?10:7);i++) {
+        const a=i*2.4,r=i===0?0:3+(i%3)*2.8;
+        T(0,x+Math.cos(a)*r,z+Math.sin(a)*r,2.5,1.1+i*.16,.95,0,impact.sword);
+      }
+    } else if(pat===1) {
+      for(let lane=0;lane<2;lane++)for(let i=-3;i<=3;i++) {
+        if(i===(lane===0?-1:1))continue;
+        T(0,x+i*4.4,z-5+lane*10,2,1.25+lane*.8,1,0,impact.chain);
+      }
+    } else if(pat===2) {
+      // Outbound and returning wheel marks leave a safe hub and an escape gap.
+      T(2,e.x,e.z,12,1.5,1.2,.7,impact.wheel);
+      for(let i=1;i<=5;i++)T(0,e.x+sy*i*3,e.z+cy*i*3,2.5,1.1+i*.12,1,0,impact.wheel);
+      for(let i=5;i>=1;i--)T(0,e.x+sy*i*3,e.z+cy*i*3,2.5,2.5+(5-i)*.12,1,0,impact.wheel);
+    } else if(pat===3) {
+      // Three giant spears in staggered snapshots; do not track a player's escape.
+      for(let i=-1;i<=1;i++)T(0,x+cy*i*5,z-sy*i*5,3,1.4+(i+1)*.32,1.4,0,impact.spear);
+    } else if(pat===4) {
+      const oldX=e.x,oldZ=e.z,dest=constrainTerrain(g.wave,x-sy*4,z-cy*4);
+      T(0,dest.x,dest.z,4,1.25,1.2,0,impact.chain);
+      T(2,dest.x,dest.z,10,1.85,1.2,.65,impact.eclipse);
+      T(2,dest.x,dest.z,17,2.5,1.2,.8,impact.eclipse);
+      sched(g,1,()=>{if(e.dead||g.phase!=="playing")return;e.x=dest.x;e.z=dest.z;addFx(g,FX.FEATHERS,oldX,2,oldZ,.7,6,e.yaw,1);});
+    } else if(pat===5) {
+      // Alternating eclipse bands: move between the centre and outer band.
+      T(2,0,0,15,1.6,1.25,.56,impact.eclipse);
+      T(0,0,0,7,2.65,1.4,0,impact.eclipse);
+      for(let i=0;i<6;i++)T(0,Math.cos(i*TAU/6)*17,Math.sin(i*TAU/6)*17,2.6,2.1,1,0,impact.sword);
+    } else {
+      for(let i=0;i<6;i++)T(1,e.x,e.z,23,1.25+i*.22,1.05,.14,impact.feathers,e.yaw+i*TAU/6);
+      T(2,e.x,e.z,16,2.9,1.25,.82,impact.wheel);
+    }
+    e.wind=pat===2?3.8:3.3;
+    e.atkCd=(e.phase===2?.85:1.35)+rnd()*.8;
+    sfx(g,pat===2?"obs_slash":pat===6?"wing":"tele");
+    return;
+  }
   let wind = 1.8;
   if (e.boss === 3) {
     if (pat === 0) {
@@ -986,24 +1043,8 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       }
       wind = 2.6;
     }
-  } else {
-    if (pat === 0) {
-      T(1, e.x, e.z, 17, 1.05, 1.55, 0.62, 4);
-      for (let i = 1; i <= 4; i++) T(0, e.x + sy * i * 3.6, e.z + cy * i * 3.6, 2.7, 1.1 + i * 0.12, 0.8, 0, 4);
-      wind = 1.8;
-    } else if (pat === 1) {
-      for (let i = 0; i < (e.phase === 2 ? 12 : 8); i++) {
-        const a = i * 2.4, r = i === 0 ? 0 : 2 + (i % 4) * 2.3;
-        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.2, 0.75 + i * 0.11, 0.9, 0, 4);
-      }
-      wind = 2.4;
-    } else if (pat === 2) {
-      T(2, e.x, e.z, e.phase === 2 ? 15 : 12, 1.6, 1.6, 0.58, 4);
-      const n = e.phase === 2 ? 12 : 8;
-      for (let i = 0; i < n; i++) T(0, e.x + Math.cos(i * TAU / n) * 17, e.z + Math.sin(i * TAU / n) * 17, 3.5, 1.55 + (i % 4) * 0.18, 1, 0, 4);
-      wind = 2.7;
-    }
   }
+
   if (pat === 3) {
     const dest = constrainTerrain(g.wave, p.x - sy * 3, p.z - cy * 3);
     const ox = e.x, oz = e.z;
@@ -1616,7 +1657,19 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     }
     const colour = t.c ?? 4;
     addFx(g, FX.RING, t.x, 0.1, t.z, 0.5, t.r, 0, colour);
-    if (t.v === 1) {
+    if (t.v === CELESTIAL_IMPACT.sword || t.v === CELESTIAL_IMPACT.spear) {
+      // The physical blade was already spawned with the warning and lands now.
+      addFx(g,FX.ERUPTION,t.x,0,t.z,.45,t.r,t.yaw,2);
+    } else if(t.v===CELESTIAL_IMPACT.wheel) {
+      addFx(g,FX.EXECUTION_WHEEL,t.x,1.3,t.z,.85,t.r,t.yaw,1,t.shape);
+    } else if(t.v===CELESTIAL_IMPACT.chain) {
+      addFx(g,FX.JUDGMENT_CHAIN,t.x,0,t.z,1.1,t.r,t.yaw,1);
+    } else if(t.v===CELESTIAL_IMPACT.eclipse) {
+      addFx(g,FX.ECLIPSE,t.x,0,t.z,1.1,t.r,t.yaw,1,t.shape===2?t.ang:0);
+      addFx(g,FX.ERUPTION,t.x,0,t.z,.6,t.r,t.yaw,2);
+    } else if(t.v===CELESTIAL_IMPACT.feathers) {
+      addFx(g,FX.FEATHERS,t.x,1.2,t.z,.85,t.r,t.yaw,1,1);
+    } else if (t.v === 1) {
       addFx(g, FX.SPIKES, t.x, 0, t.z, 1.2, Math.max(0.8, t.r * 0.45), t.yaw, 0);
       addFx(g, FX.DOME, t.x, 0, t.z, 0.55, t.r, 0, 0);
     } else if (t.v === 2) {

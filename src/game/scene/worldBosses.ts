@@ -1,7 +1,7 @@
 // Four World Bosses: Procedural articulated models with unique identities.
 import * as THREE from "three";
 import type { Enemy } from "../engine";
-import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, sph, tor, type V3 } from "./builders";
+import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, sph, tor, tube, type V3 } from "./builders";
 import type { BossRig } from "./bosses";
 
 const PI = Math.PI;
@@ -46,6 +46,9 @@ function chimera(): BossRig {
       .add(gem(.45, .95, .9), ICE, [side * 1.04, .9, 1.05], [0, 0, side * -.25])
       .add(box(.75, .25, .95), DARK, [side * 1.02, .18, 1.1]);
     for (let i = 0; i < 3; i++) b.aim(crystal(.11,.6,5,.22), PALE, [side * 1.02 + (i-1)*.2,.15,1.4], [0,-.12,1]);
+  }
+  for (const side of [-1,1]) for(let row=0;row<3;row++) for(let i=0;i<8;i++) {
+    b.add(gem(.11,.27,.5),row%2?PALE:ICE,[side*(1.02-row*.08),.95+row*.24,-1.2+i*.3],[0,0,side*.5]);
   }
   b.build(body);
   const heads = [-0.72, 0, 0.72].map((x, i) => {
@@ -115,6 +118,10 @@ function colossus(): BossRig {
       .add(gem(.36,.5,1.8), ROCK2, [side*.55,.43,.38]);
     for (let i=0;i<3;i++) b.add(box(.035,.48,.03), LAVA, [side*(.22+i*.17),2.5-i*.07,.68], [0,0,side*.32], 1, "glow");
   }
+  for(const side of [-1,1])for(let row=0;row<5;row++){
+    b.add(gem(.33,.35,.65),row%2?ROCK:ROCK2,[side*.41,1.52+row*.28,.7],[0,0,side*.18]);
+    b.add(box(.025,.22,.02),LAVA,[side*.42,1.52+row*.28,.89],[0,0,side*.26],1,"glow");
+  }
   b.build(root);
   const head = new THREE.Group();
   head.position.set(0, 3.25, 0.15);
@@ -133,6 +140,9 @@ function colossus(): BossRig {
       .add(gem(0.5, 1.25, 0.75), ROCK2, [0, -1.5, 0.12])
       .add(gem(0.08, 1.1, 0.3), LAVA, [0, -1.35, 0.5], Z, 1, "glow")
       .add(new THREE.IcosahedronGeometry(0.45, 1), ROCK, [0, -2.05, 0.2]).build(arm);
+    const fingers=new PB();
+    for(let f=0;f<4;f++)fingers.add(gem(.1,.5,.8),ROCK2,[(f-1.5)*.18,-2.32,.35]).add(gem(.055,.22,.5),HOT,[(f-1.5)*.18,-2.19,.43]);
+    fingers.build(arm);
     root.add(arm);
     return arm;
   });
@@ -160,211 +170,179 @@ function colossus(): BossRig {
   } };
 }
 
-/** Stage 75: Penguasa Kehampaan Kosmik (Humanoid Void Overlord — Bukan Capung) */
-function voidDragon(): BossRig {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const VOID = 0x161324, PURPLE = 0x3d2b63, NEBULA = 0xa855f7, STAR = 0xec4899, CORE = 0xf5d0fe;
-
-  // Tubuh zirah ksatria astral (torso tegap dan jubah kosmik yang menjuntai)
-  const b = new PB()
-    .add(gem(0.85, 1.6, 0.65), VOID, [0, 1.8, 0])
-    .add(new THREE.IcosahedronGeometry(0.55, 1), PURPLE, [0, 2.2, 0.2], Z, [1.2, 0.9, 0.8])
-    .add(gem(0.3, 0.6, 0.4), NEBULA, [0, 2.1, 0.45], Z, 1, "glow")
-    .add(sph(0.18, 8, 6), CORE, [0, 2.1, 0.52], Z, 1, "glow");
-
-  // Jubah kosmik bawah yang melayang anggun (menggantikan ekor bersegmen)
-  for (let i = 0; i < 7; i++) {
-    const a = (i - 3) * 0.35;
-    b.aim(crystal(0.18, 2.4 - Math.abs(i - 3) * 0.25, 4, 0.25), i % 2 ? VOID : PURPLE, [Math.sin(a) * 0.6, 1.2, -0.3 + Math.cos(a) * 0.4], [Math.sin(a) * 0.3, -1, -0.3]);
-    b.aim(crystal(0.04, 1.8, 4, 0.2), NEBULA, [Math.sin(a) * 0.65, 1.0, -0.3], [Math.sin(a) * 0.3, -1, -0.3], 1, "glow");
-  }
-
-  // Pelindung pundak runcing khas ksatria kosmik
-  for (const s of [1, -1]) {
-    b.add(gem(0.45, 0.85, 0.55), PURPLE, [s * 0.85, 2.35, 0], [0, 0, s * -0.35]);
-    for (let c = 0; c < 3; c++) {
-      b.aim(crystal(0.08, 0.8 + c * 0.25, 5, 0.15), NEBULA, [s * (0.8 + c * 0.15), 2.5 + c * 0.1, -0.1], [s * 0.5, 1, -0.2], 1, "glow");
+/** Tapered, genuinely curved anatomy; one joined surface rather than loose needles. */
+function tendon(points: readonly V3[], radius: number) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, 18, radius, 7, false);
+  const positions = g.getAttribute("position");
+  // Tube rings taper continuously toward the last control point.
+  for (let ring = 0; ring <= 18; ring++) {
+    const u = ring / 18, centre = curve.getPointAt(u), taper = 1 - u * .93;
+    for (let j = 0; j <= 7; j++) {
+      const k = ring * 8 + j;
+      positions.setXYZ(k, centre.x + (positions.getX(k) - centre.x) * taper, centre.y + (positions.getY(k) - centre.y) * taper, centre.z + (positions.getZ(k) - centre.z) * taper);
     }
   }
-  b.build(body);
-
-  // Kepala ksatria dengan helm mahkota tanduk kosmik
-  const head = new THREE.Group();
-  head.position.set(0, 2.85, 0.1);
-  const hp = new PB()
-    .add(gem(0.42, 0.65, 0.55), VOID, Z)
-    .add(box(0.38, 0.08, 0.12), CORE, [0, 0.05, 0.28], Z, 1, "glow"); // Visor mata kosmik tajam
-  for (const s of [1, -1]) {
-    // Tanduk agung melengkung ke atas
-    hp.aim(crystal(0.1, 1.4, 5, 0.15), PURPLE, [s * 0.22, 0.2, -0.05], [s * 0.45, 1.2, -0.3])
-      .aim(crystal(0.04, 1.2, 4, 0.12), NEBULA, [s * 0.25, 0.25, -0.05], [s * 0.45, 1.2, -0.3], 1, "glow");
-  }
-  hp.build(head);
-  body.add(head);
-
-  // Lengan Kanan: Menggenggam Sabit Kosmik Raksasa (Cosmic Scythe)
-  const rightArm = new THREE.Group();
-  rightArm.position.set(0.95, 2.2, 0.1);
-  const scythe = new THREE.Group();
-  new PB()
-    .aim(cyl(0.08, 0.1, 3.4, 6), VOID, [0, 0.2, 0.6], [0.2, 1, 0.3])
-    .aim(crystal(0.2, 1.8, 4, 0.3, 0.2), NEBULA, [0.35, 1.6, 0.9], [-1, 0.4, 0], 1, "glow")
-    .add(gem(0.25, 0.5, 0.3), STAR, [0.15, 1.4, 0.8], Z, 1, "glow")
-    .build(scythe);
-  rightArm.add(scythe);
-  body.add(rightArm);
-
-  // Lengan Kiri: Mengendalikan Orb Lubang Hitam (Singularity Orb)
-  const leftArm = new THREE.Group();
-  leftArm.position.set(-0.85, 2.1, 0.2);
-  const orb = new THREE.Group();
-  orb.position.set(-0.35, -0.2, 0.7);
-  orb.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshBasicMaterial({ color: 0x020106, fog: false })));
-  for (let i = 0; i < 2; i++) {
-    const ring = new THREE.Mesh(tor(0.42 + i * 0.14, 0.02, TAU, 24), new THREE.MeshBasicMaterial({ color: i === 0 ? NEBULA : STAR, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
-    ring.rotation.set(PI / 2 + i * 0.5, i * 0.8, 0);
-    orb.add(ring);
-  }
-  orb.add(glowSprite(0xa855f7, 2.2, 0.4));
-  leftArm.add(orb);
-  body.add(leftArm);
-
-  // Cincin Astral di Belakang Punggung
-  const cosmicHalo = new THREE.Group();
-  cosmicHalo.position.set(0, 2.2, -0.4);
-  for (let i = 0; i < 2; i++) {
-    const ring = new THREE.Mesh(tor(1.1 + i * 0.3, 0.03, TAU, 32), new THREE.MeshBasicMaterial({ color: i === 0 ? NEBULA : STAR, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
-    ring.rotation.set(0, i * 0.4, i * 0.2);
-    cosmicHalo.add(ring);
-  }
-  body.add(cosmicHalo);
-  outline(root, 900);
-  const state = { v: 0 };
-
-  return { root, scale: 2.7, update(e, t, dt) {
-    const w = wind(e, dt, state);
-    body.position.y = 0.85 + Math.sin(t * 1.8) * 0.16;
-    body.rotation.y = Math.sin(t * 0.7) * 0.12;
-    head.rotation.set(w * 0.35, Math.sin(t * 1.2) * 0.12, 0);
-    rightArm.rotation.set(-w * 1.6 + Math.sin(t * 2) * 0.15, w * 0.4, 0.2);
-    leftArm.rotation.set(Math.sin(t * 1.5) * 0.18, 0, -w * 0.5);
-    orb.rotation.y = t * 3.0;
-    cosmicHalo.rotation.z = t * 0.8;
-  } };
+  g.computeVertexNormals(); return g;
 }
 
-/** Stage 100: Dewa Bertudung Jubah — Penguasa Takhta Surgawi (Hooded Celestial Sovereign) */
-function archon(): BossRig {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  // Palet Warna: Zirah Emas Berbalut Jubah Hitam Pekat & Aksen Cahaya
-  const ROBE = 0x141318;       // Hitam pekat bayangan
-  const GOLD = 0xdfb743;       // Emas murni berwibawa
-  const BRIGHT_GOLD = 0xffe277;// Emas berkilau
-  const OBSIDIAN = 0x24222b;   // Corak zirah gelap
-
-  // Tubuh Utama: Jubah gelap agung dengan bordir emas vertikal
+/** Stage 75: the original dragon identity — heavy reptile, four claws, two membrane wings. */
+function voidDragon(): BossRig {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const SKIN = 0x171925, SCALE = 0x41425f, EDGE = 0x767392, VOID = 0x9461d8, BONE = 0xc3b6d8;
   const b = new PB()
-    .add(cyl(0.52, 1.25, 2.5, 14), ROBE, [0, 1.0, 0])
-    .add(gem(0.68, 1.4, 0.55), GOLD, [0, 2.1, 0.05]) // Zirah dada emas
-    .add(gem(0.4, 0.95, 0.42), OBSIDIAN, [0, 2.1, 0.18]) // Corak hitam di tengah dada
-    .add(sph(0.18, 8, 6), BRIGHT_GOLD, [0, 2.15, 0.38], Z, 1, "glow"); // Inti surya bercahaya
-
-  // Seam bordir emas sakral pada keliman jubah
-  for (let i = 0; i < 10; i++) {
-    const a = i * TAU / 10;
-    b.aim(crystal(0.14, 2.0 + (i % 2) * 0.35, 4, 0.2), i % 2 ? GOLD : OBSIDIAN, [Math.cos(a) * 0.65, 0.15, Math.sin(a) * 0.65], [Math.cos(a) * 0.15, -1, Math.sin(a) * 0.15]);
-  }
-
-  // Pelindung pundak runcing emas bertingkat
-  for (const s of [-1, 1]) {
-    b.add(gem(0.55, 0.95, 0.65), GOLD, [s * 0.88, 2.45, 0], [0, 0, s * -0.4])
-      .add(gem(0.35, 0.65, 0.45), OBSIDIAN, [s * 0.95, 2.52, 0], [0, 0, s * -0.4]);
-    for (let i = 0; i < 3; i++) {
-      b.aim(crystal(0.09, 0.95 + i * 0.25, 5, 0.16), BRIGHT_GOLD, [s * (0.8 + i * 0.2), 2.65 + i * 0.12, -0.05], [s * 0.6, 1, -0.2], 1, "glow");
+    .add(sph(.85, 16, 12), SKIN, [0,1.55,-.25], Z, [1.12,1,2.05])
+    .add(sph(.65, 14, 10), SCALE, [0,1.85,.8], Z, [1.15,1.2,1])
+    .add(sph(.58, 14, 10), SKIN, [0,1.35,-1.35], Z, [1.2,1,1.3]);
+  // Overlapping ventral plates, ridged back and individually etched flank scales.
+  for(let i=0;i<9;i++) {
+    b.add(gem(.48,.54,.36), EDGE, [0,1.35,.9-i*.29], [PI/2,0,0]);
+    b.aim(crystal(.17,.65+(i%3)*.18,6,.2), SCALE, [0,2.28,-1.4+i*.29], [0,1,-.5]);
+    for(const side of [-1,1]) for(let row=0;row<3;row++) {
+      b.add(gem(.17,.36,.45), row%2 ? SCALE:EDGE, [side*(.85-row*.08),1.25+row*.33,-1.2+i*.27], [0,.3*side,side*.55]);
     }
   }
   b.build(body);
-
-  // KEPALA BERTUDUNG (Menacing Hood): Wajah gelap dengan mata emas menyala
-  const head = new THREE.Group();
-  head.position.set(0, 3.15, 0.08);
-  const hp = new PB()
-    .add(sph(0.48, 12, 10), ROBE, Z, Z, [0.95, 1.25, 1.15]) // Tudung kain hitam luar
-    .add(sph(0.32, 10, 8), 0x050407, [0, -0.04, 0.22])      // Kegelapan pekat rongga wajah
-    .add(gem(0.32, 0.45, 0.22), GOLD, [0, -0.28, 0.32]);    // Topeng rahang emas bawah
-
-  // Sepasang mata emas bercahaya tajam di balik tudung
-  for (const s of [-1, 1]) {
-    hp.add(sph(0.055, 6, 5), BRIGHT_GOLD, [s * 0.14, 0.04, 0.42], Z, 1, "glow");
-    hp.aim(crystal(0.04, 0.5, 4, 0.1), BRIGHT_GOLD, [s * 0.25, 0.4, 0.0], [s * 0.3, 1, -0.1], 1, "glow");
+  const neck=new THREE.Group(); neck.position.set(0,1.8,1.0);body.add(neck);
+  new PB().add(tendon([[0,0,0],[0,.65,.32],[0,1.15,.7],[0,1.25,1.1]],.42),SKIN)
+    .add(gem(.32,.64,.5),SCALE,[0,.65,.6],[.4,0,0]).build(neck);
+  const head=new THREE.Group();head.position.set(0,1.2,1.04);neck.add(head);
+  const hp=new PB()
+    .add(sph(.43,14,10),SKIN,[0,.1,.12],Z,[1.3,.8,1.35])
+    .add(gem(.47,.8,1.1),SCALE,[0,.28,.15],[PI/2,0,0])
+    .add(sph(.31,12,8),SKIN,[0,-.04,.62],Z,[1.25,.55,1.75])
+    .add(box(.55,.12,.78),SCALE,[0,-.13,.55],[-.12,0,0])
+    .add(gem(.16,.5,.5),EDGE,[0,.31,.68],[PI/2,0,0]);
+  for(const side of [-1,1]) {
+    hp.add(tendon([[side*.25,.27,-.14],[side*.48,.62,-.5],[side*.5,1,-.8],[side*.32,1.26,-.72]],.14),BONE)
+      .add(gem(.22,.5,.48),SCALE,[side*.32,.23,.37],[0,0,side*-.4])
+      .add(box(.15,.035,.07),VOID,[side*.31,.12,.45],[0,side*.6,side*.2],1,"glow")
+      .add(sph(.045,6,4),SKIN,[side*.19,.02,.94])
+      .aim(crystal(.13,.6,6,.24),EDGE,[side*.43,.03,-.08],[side*.6,-.25,-1]);
+    for(let i=0;i<6;i++)hp.aim(cone(.032,.16,6),BONE,[side*.22,-.19,.27+i*.12],[0,-1,.1]);
   }
   hp.build(head);
-  body.add(head);
-
-  // RODA EMAS BERPUTAR DI BELAKANG (Sacred Rotating Spiked Wheel)
-  const wheel = new THREE.Group();
-  wheel.position.set(0, 2.75, -0.45);
-  // Lingkaran cincin emas bertingkat
-  const outerRing = new THREE.Mesh(tor(1.35, 0.055, TAU, 36), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95 }));
-  const innerRing = new THREE.Mesh(tor(0.85, 0.04, TAU, 28), new THREE.MeshBasicMaterial({ color: BRIGHT_GOLD, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
-  wheel.add(outerRing);
-  wheel.add(innerRing);
-
-  // 12 Duri/Tombak Emas Sakral pada Roda
-  for (let i = 0; i < 12; i++) {
-    const a = i * TAU / 12;
-    const spike = new THREE.Mesh(cone(0.08, 0.65, 4), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? BRIGHT_GOLD : GOLD }));
-    spike.position.set(Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0);
-    spike.rotation.z = a - PI / 2;
-    wheel.add(spike);
+  const jaw=new THREE.Group();jaw.position.set(0,-.2,.15);head.add(jaw);
+  const jp=new PB().add(sph(.3,12,8),SCALE,[0,-.09,.37],Z,[1.1,.28,1.65]);
+  for(const side of [-1,1])for(let i=0;i<5;i++)jp.aim(cone(.029,.14,5),BONE,[side*.21,-.035,.12+i*.14],[0,1,0]);
+  jp.build(jaw);
+  const legs=[];
+  for(const side of [-1,1])for(const front of [true,false]){
+    const leg=new THREE.Group();leg.position.set(side*.73,1.48,front?.72:-1.23);body.add(leg);
+    const lp=new PB().add(sph(.34,12,8),SKIN,[side*.14,-.26,0],Z,[1,1.5,1])
+      .aim(cyl(.15,.23,.65,8),SCALE,[side*.22,-.72,.16],[side*-.2,-1,.25])
+      .add(sph(.22,10,7),SKIN,[side*.2,-1.02,.35],Z,[1.1,.5,1.6]);
+    for(let toe=0;toe<3;toe++)lp.add(tendon([[side*.2+(toe-1)*.15,-1.02,.38],[side*.2+(toe-1)*.18,-1.0,.65],[side*.2+(toe-1)*.18,-1.09,.87]],.065),BONE);
+    lp.add(gem(.23,.55,.5),EDGE,[side*.2,-.33,.22],[0,0,side*.2]);lp.build(leg);legs.push({leg,side,front});
   }
-  wheel.add(glowSprite(0xffd76a, 4.2, 0.45));
-  body.add(wheel);
-
-  // ENAM SAYAP MALAIKAT AGUNG (6 Seraph Wings: Corak Hitam Berujung Emas)
-  const wings: { group: THREE.Group; side: number; tier: number }[] = [];
-  for (const side of [-1, 1]) for (let tier = 0; tier < 3; tier++) {
-    const group = new THREE.Group();
-    group.position.set(side * 0.48, 2.45 - tier * 0.48, -0.32 - tier * 0.1);
-    const feathers = new PB();
-    const count = 7 - tier;
-    for (let i = 0; i < count; i++) {
-      const u = i / Math.max(1, count - 1);
-      const length = (2.6 + tier * 0.4) * (0.75 + Math.sin(u * PI) * 0.35);
-      const dir: V3 = [side * (0.8 + u * 0.35), 0.65 - u * 1.15 - tier * 0.12, -0.15 - u * 0.25];
-      // Pangkal bulu hitam obsidian, ujung bulu emas bercahaya
-      feathers.aim(crystal(0.15, length, 4, 0.22), i % 2 ? ROBE : OBSIDIAN, [side * u * 0.25, -u * 0.12, 0], dir);
-      feathers.aim(crystal(0.05, length * 0.95, 4, 0.18), i % 2 ? GOLD : BRIGHT_GOLD, [side * u * 0.25, 0.02 - u * 0.12, 0.02], dir, 1, "glow");
+  const tail=new THREE.Group();tail.position.set(0,1.3,-1.55);body.add(tail);
+  const tp=new PB().add(tendon([[0,0,0],[.1,-.1,-.7],[.45,-.25,-1.5],[1.05,-.2,-2.3],[1.35,.25,-3.1]],.4),SKIN);
+  for(let i=0;i<7;i++)tp.aim(crystal(.12-i*.012,.5,5,.22),SCALE,[i*i*.025,.16-i*.035,-i*.4],[0,1,-.6]);
+  tp.add(gem(.25,.8,.4),VOID,[1.28,.14,-2.94],[PI/2,0,-.2]);tp.build(tail);
+  const wings=[-1,1].map(side=>{
+    const wing=new THREE.Group();wing.position.set(side*.66,2,.35);body.add(wing);
+    const wp=new PB();
+    const elbow:V3=[side*1.2,.9,-.15],tip:V3=[side*3.4,1.1,-.35];
+    wp.add(tendon([[0,0,0],elbow,[side*2.4,1.4,-.2],tip],.14),SCALE);
+    const fingers:V3[]=[tip,[side*3.05,.3,-1.65],[side*2.4,-.3,-2.5],[side*1.3,-.55,-2.1]];
+    for(let i=0;i<3;i++){
+      const a=fingers[i],next=fingers[i+1];if(!a||!next)continue;
+      wp.add(sheet([[0,0,0],elbow,a,[side*(Math.abs(a[0])+Math.abs(next[0]))*.42,(a[1]+next[1])*.36,(a[2]+next[2])*.5],next,[side*.3,-.4,-1]]),i%2?0x49405f:0x342d48);
+      wp.add(tendon([elbow,[a[0]*.8,a[1]*.9,a[2]*.7],a],.065),EDGE);
+      wp.add(tendon([[side*.4,-.15,-.6],[next[0]*.7,next[1]*.8,next[2]*.7],next],.045),SCALE);
     }
-    feathers.build(group);
-    body.add(group);
-    wings.push({ group, side, tier });
+    wp.aim(cone(.11,.45,6),BONE,tip,[side,.4,-.2]);wp.build(wing);return{wing,side};
+  });
+  outline(root,1800);const state={v:0};
+  return{root,scale:2.35,update(e,t,dt){const w=wind(e,dt,state);
+    body.position.y=.18+Math.sin(t*1.3)*.07;body.rotation.x=-w*.12;
+    neck.rotation.x=-w*.28;head.rotation.y=Math.sin(t*.8)*.09;
+    jaw.rotation.x=.06+w*.42;tail.rotation.y=Math.sin(t*1.4)*.16;
+    legs.forEach(({leg,side,front})=>leg.rotation.x=Math.sin(e.anim*4+side+(front?0:PI))*.16-w*.08);
+    wings.forEach(({wing,side})=>{wing.rotation.z=side*(.04+Math.sin(t*1.2)*.09+w*.2);wing.rotation.y=side*(.08+w*.24);});
+  }};
+}
+
+/** Stage 100: faceless hooded deity, embroidered vestments and six layered angel wings. */
+function archon(): BossRig {
+  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
+  const BLACK=0x111217,CLOTH=0x29272e,GOLD=0xc49a3c,EDGE=0xf0cc70,FEATHER=0x938e86;
+  const b=new PB().add(cyl(.5,.66,1.5,16),BLACK,[0,2.75,0])
+    .add(gem(.65,1.25,.72),GOLD,[0,2.85,.21])
+    .add(gem(.46,.95,.68),BLACK,[0,2.86,.38])
+    .add(gem(.12,.37,.4),EDGE,[0,2.95,.65]);
+  // Sculpted folded robes, open front stole and repeating gold embroidered glyphs.
+  for(let i=0;i<18;i++){
+    const a=i*TAU/18, sn=Math.sin(a),cn=Math.cos(a);
+    const panel=sheet([[sn*.47,2.5,cn*.47],[Math.sin(a+.22)*.49,2.5,Math.cos(a+.22)*.49],[Math.sin(a+.22)*1.08,-.15+Math.sin(i*2)*.1,Math.cos(a+.22)*1.08],[sn*1.15,-.2+Math.sin(i*2)*.1,cn*1.15],[sn*.77,1.1,cn*.77]]);
+    b.add(panel,i%2?CLOTH:BLACK);
+    b.add(tendon([[sn*.49,2.4,cn*.49],[sn*.73,1.2,cn*.73],[sn*1.12,-.12,cn*1.12]],.017),GOLD);
   }
-
-  body.add(at(glowSprite(0xffdf78, 5.0, 0.38), 0, 2.1, 0.4));
-  outline(root, 900);
-  const state = { v: 0 };
-
-  return { root, scale: 3.25, update(e, t, dt) {
-    const w = wind(e, dt, state);
-    body.position.y = 0.65 + Math.sin(t * 1.6) * 0.18 + w * 0.4;
-    head.rotation.set(-w * 0.2, Math.sin(t * 1.1) * 0.08, 0);
-
-    // Roda Emas terus berputar anggun di belakang (berputar kencang saat ancang-ancang jurus!)
-    wheel.rotation.z += (1.2 + w * 2.8) * dt;
-
-    // Animasi kepakan enam sayap malaikat
-    wings.forEach(({ group, side, tier }) => {
-      const flap = Math.sin(t * 2.4 + tier * 0.7);
-      group.rotation.z = side * (0.12 + tier * 0.2 + flap * 0.15 + w * 0.4);
-      group.rotation.y = side * (-0.18 + w * 0.22);
-    });
-  } };
+  for(const side of [-1,1]){
+    b.add(sheet([[side*.17,2.64,.56],[side*.37,2.6,.54],[side*.56,.02,1.05],[side*.2,-.02,1.08]]),GOLD);
+    for(let i=0;i<9;i++){
+      b.add(gem(.065,.19,.25),BLACK,[side*(.27+i*.019),2.39-i*.26,.62+i*.047],[0,0,side*.4]);
+      b.add(box(.09,.018,.025),EDGE,[side*(.27+i*.019),2.3-i*.26,.63+i*.047]);
+    }
+    b.add(gem(.63,.65,.82),GOLD,[side*.77,3.15,-.02],[0,0,side*.38])
+      .add(gem(.48,.5,.9),BLACK,[side*.8,3.23,.08],[0,0,side*.38]);
+    for(let i=0;i<4;i++)b.add(tor(.19+i*.065,.014,PI,14),EDGE,[side*.78,3.19-i*.08,.34],[0,0,side*.3]);
+  }
+  b.add(tor(.58,.07,TAU,24),GOLD,[0,2.25,0],[PI/2,0,0]);b.build(body);
+  // Pointed open hood: no sphere, no round mask, no doll-like mouth.
+  const head=new THREE.Group();head.position.set(0,3.68,.04);body.add(head);
+  const hp=new PB().add(tube(.18,.48,.94,1.65,24),CLOTH,[0,.06,0])
+    .add(sheet([[-.44,-.36,.29],[-.39,.32,.22],[0,.82,-.16],[.39,.32,.22],[.44,-.36,.29],[0,-.58,.06]]),BLACK,[0,0,-.12])
+    .add(gem(.25,.68,.22),0x030407,[0,-.02,.29])
+    .add(gem(.065,.52,.22),GOLD,[0,-.11,.36]);
+  for(const side of [-1,1]){
+    hp.add(tendon([[0,.69,-.08],[side*.3,.3,.23],[side*.42,-.3,.36],[side*.28,-.58,.4]],.021),GOLD)
+      .add(box(.15,.022,.03),EDGE,[side*.14,.02,.35],[0,0,side*.22],1,"glow")
+      .aim(crystal(.1,.52,6,.25),GOLD,[side*.3,.34,-.12],[side*.3,1,-.3]);
+  }
+  hp.build(head);
+  const arms=[-1,1].map(side=>{
+    const arm=new THREE.Group();arm.position.set(side*.82,3.03,.03);body.add(arm);
+    const ap=new PB().add(cyl(.23,.4,1.2,12),CLOTH,[side*.15,-.63,.02],[0,0,side*.18])
+      .add(tor(.27,.035,TAU,18),GOLD,[side*.25,-1.1,.02],[PI/2,0,0])
+      .add(gem(.18,.5,.5),GOLD,[side*.26,-1.05,.22])
+      .add(box(.19,.28,.09),0x898578,[side*.26,-1.4,.14],[.1,0,0]);
+    for(let f=0;f<4;f++)ap.add(tendon([[side*.26+(f-1.5)*.052,-1.48,.16],[side*.26+(f-1.5)*.057,-1.7,.24],[side*.26+(f-1.5)*.05,-1.75,.35]],.027),GOLD);
+    ap.add(tendon([[side*.35,-1.4,.15],[side*.46,-1.51,.22],[side*.44,-1.65,.3]],.037),GOLD);ap.build(arm);return{arm,side};
+  });
+  const staff=new THREE.Group();staff.position.set(-.28,-1.42,.28);arms[0]?.arm.add(staff);
+  const sp=new PB().add(cyl(.035,.045,3.3,10),GOLD,[0,.4,0])
+    .add(tor(.31,.055,TAU,24),GOLD,[0,2.07,0])
+    .add(gem(.12,.52,.5),BLACK,[0,2.07,0]);
+  for(const side of [-1,1])sp.aim(crystal(.12,.55,6,.3),EDGE,[side*.22,2.18,0],[side*.5,1,0]);sp.build(staff);
+  const wheel=new THREE.Group();wheel.position.set(0,3.32,-.56);body.add(wheel);
+  const wp=new PB().add(tor(1.48,.065,TAU,64),GOLD).add(tor(1.28,.028,TAU,64),EDGE).add(tor(.86,.035,TAU,48),GOLD);
+  for(let i=0;i<16;i++){
+    const a=i*TAU/16,sn=Math.sin(a),cn=Math.cos(a);
+    wp.aim(crystal(.085,.62,6,.3),GOLD,[sn*1.42,cn*1.42,0],[sn,cn,0]);
+    wp.add(box(.028,.46,.035),GOLD,[sn*1.06,cn*1.06,0],[0,0,-a]);
+    wp.add(gem(.055,.15,.4),BLACK,[sn*1.48,cn*1.48,.06],[0,0,-a]);
+  }wp.build(wheel);
+  const wings=[];
+  for(const side of [-1,1])for(let tier=0;tier<3;tier++){
+    const wing=new THREE.Group();wing.position.set(side*.45,3.04-tier*.5,-.58-tier*.08);body.add(wing);
+    const wb=new PB();
+    for(let layer=0;layer<3;layer++)for(let i=0;i<10;i++){
+      const u=i/9,angle=.95-u*1.5-tier*.32,len=(2.2-tier*.18)*(1-layer*.26)*(1-.22*u);
+      const x=side*(.22+u*1.3),y=.35*Math.sin(u*PI)-tier*.12;
+      const feather=sheet([[-.1,0,0],[-.12,len*.4,0],[-.075,len*.8,.025],[0,len,.04],[.09,len*.7,.025],[.13,len*.35,0],[.1,0,0]]);
+      wb.aim(feather,layer===0?FEATHER:layer===1?0x48464a:GOLD,[x,y,-layer*.045],[side*Math.cos(angle),Math.sin(angle),-.12]);
+      wb.aim(crystal(.018,len*.88,4,.2,.35),layer===0?GOLD:EDGE,[x,y,.018-layer*.045],[side*Math.cos(angle),Math.sin(angle),-.12]);
+    }wb.build(wing);wings.push({wing,side,tier});
+  }
+  outline(root,2400);const state={v:0};
+  return{root,scale:2.85,update(e,t,dt){const w=wind(e,dt,state);
+    body.position.y=.55+Math.sin(t*1.1)*.08+w*.18;
+    head.rotation.set(-.14-w*.16,Math.sin(t*.65)*.06,0);
+    wheel.rotation.z+=(.35+w*1.8)*dt;
+    arms.forEach(({arm,side})=>{arm.rotation.x=-w*(e.attack===3?1.4:.65);arm.rotation.z=side*(.12+w*.2);});
+    wings.forEach(({wing,side,tier})=>{wing.rotation.z=side*(.08+Math.sin(t*1.4+tier*.7)*.045+w*.18);wing.rotation.y=side*(-.1+w*.15);});
+  }};
 }
 
 export function buildWorldBosses(): BossRig[] {

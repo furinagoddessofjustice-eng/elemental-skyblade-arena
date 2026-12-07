@@ -156,7 +156,7 @@ function Overlay({ title, sub, cta, children }: { title: string; sub: string; ct
       <Button
         variant="ghost"
         type="button"
-        onClick={begin}
+        onClick={() => begin()}
         className="mt-2 rounded-full border-2 border-holy bg-holy/90 px-10 py-3 font-display text-lg font-bold tracking-widest text-ink shadow-xl transition-transform hover:scale-105 active:scale-95"
       >
         {cta}
