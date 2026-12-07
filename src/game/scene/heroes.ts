@@ -156,7 +156,6 @@ function anastasya(): HeroView {
   const r = makeRig(1);
   const SK = 0xffe9df, HAIR = 0xd6d9ee, HAIR2 = 0xbcc0de, WH = 0xf7f9ff, BL = 0x3f63d6, LB = 0xa9d0ff, ICE = 0xcfeeff, GOLD = 0xf0d48a, GLW = 0xf4fbff;
 
-  // ---- body shared by both looks
   for (const leg of [r.legL, r.legR])
     new PB()
       .add(cyl(0.072, 0.056, 0.44, 8), WH, [0, -0.22, 0])
@@ -183,7 +182,7 @@ function anastasya(): HeroView {
     .add(tor(0.047, 0.008, TAU, 10), BL, [0, 0.5, 0], [PI / 2, 0, 0])
     .add(gem(0.018, 0.05), GOLD, [0, 0.47, 0.05], Z, 1, "glow")
     .build(r.torso);
-  // face
+
   const hd = new PB().add(sph(0.165, 14, 10), SK, Z, Z, [0.95, 1, 0.95]);
   for (const s of [-1, 1]) {
     hd.add(box(0.05, 0.062, 0.012), 0x4f7fe8, [s * 0.062, -0.012, 0.146], [0, s * 0.4, 0])
@@ -193,7 +192,6 @@ function anastasya(): HeroView {
       .add(gem(0.012, 0.07), 0x9fd0ff, [s * 0.165, -0.1, 0.0], Z, 1, "glow");
   }
   hd.add(box(0.022, 0.006, 0.01), 0xd88f95, [0, -0.086, 0.152]);
-  // hair: cap, bangs, face-framing locks, long layered back
   hd.add(sph(0.181, 14, 10), HAIR, [0, 0.022, -0.026]);
   for (let i = 0; i < 5; i++) {
     const a = (i - 2) * 0.34;
@@ -209,7 +207,6 @@ function anastasya(): HeroView {
   hd.add(gem(0.06, 0.1, 0.5), BL, [0.06, -0.2, -0.215], [0, 0, 1.2]).add(gem(0.06, 0.1, 0.5), BL, [-0.06, -0.2, -0.215], [0, 0, -1.2]).add(oct(0.025), 0x9fd0ff, [0, -0.2, -0.225], Z, 1, "glow");
   hd.build(r.head);
 
-  // ---- default look: round ice tiara, blue puff sleeves, fur shawl, white-blue dress
   const tiara = new PB().add(tor(0.15, 0.012, TAU, 20), 0x8fb4ff, [0, 0.145, -0.02], [PI / 2, 0, 0]);
   for (let i = 0; i < 11; i++) {
     const a = (i * TAU) / 11;
@@ -240,19 +237,16 @@ function anastasya(): HeroView {
   const skirtBase = sb.build(r.hips);
   baseParts.push(skirtBase);
 
-  // ---- E look: luminous layered gown with a crystal train, sheer gloves, round floating crown
   const eParts: THREE.Object3D[] = [];
   const SLIT = 0.32;
   const ge = new PB()
     .add(tube(0.118, 0.43, 1.02, 0.75, 18), WH, [0, -0.53, 0], [0, SLIT, 0])
     .add(tube(0.126, 0.56, 1.1, 0.55, 18), ICE, [0, -0.57, 0], [0, SLIT, 0], 1, "ice")
     .add(cyl(0.122, 0.13, 0.07, 10), 0xbcdcff, [0, -0.02, 0], Z, [1, 1, 0.78], "glow");
-  // mid tier of petals
   for (let i = 0; i < 9; i++) {
     const a = SLIT + 0.7 + ((TAU - 1.4) * i) / 8;
     ge.petal(crystal(0.1, 0.5 + R(i + 3) * 0.2, 4, 0.25, 0.3), 0xdcefff, [Math.sin(a) * 0.3, -0.5, Math.cos(a) * 0.3], a, 0.42, "ice");
   }
-  // hem blades growing into a long train at the back
   for (let i = 0; i < 13; i++) {
     const a = SLIT + 0.6 + ((TAU - 1.2) * i) / 12;
     const back = Math.max(0, 1 - Math.abs(a - SLIT - PI) / PI);
@@ -289,7 +283,6 @@ function anastasya(): HeroView {
         .build(arm),
     );
 
-  // crown: a horizontal ring of crystal spires floating above the head, with a tall star at the front
   const cr = new PB().add(tor(0.21, 0.014, TAU, 30), GLW, Z, [PI / 2, 0, 0], 1, "glow").add(tor(0.14, 0.008, TAU, 24), 0xbfe0ff, [0, 0.03, 0], [PI / 2, 0, 0], 1, "glow");
   const SPIRE = [0.2, 0.3, 0.46, 0.26, 0.34];
   for (let i = 0; i < 8; i++) {
@@ -315,7 +308,6 @@ function anastasya(): HeroView {
   crown.add(crownGlow);
   eParts.push(crown);
 
-  // ---- giant ice lance, held in the right hand
   const hold = grp(r.torso);
   hold.rotation.order = "YXZ";
   const lance = addLance(new PB()).build(hold);
@@ -326,7 +318,6 @@ function anastasya(): HeroView {
   eParts.push(hold);
   const cur = { x: -0.34, y: -0.06, z: 0.1, yaw: 0.3, pitch: PI / 2 + 0.28, roll: 0, grip: 0.45 };
 
-  // ---- ice bow + buff ring
   const bow = grp(r.body);
   const bp = new PB().add(tor(0.55, 0.022, 2.2, 14), 0xbfe4ff, Z, [0, 0, -1.1], 1, "glow").add(gem(0.05, 0.2), 0x6d95ff, [0.55, 0, 0], Z, 1, "glow").add(cyl(0.004, 0.004, 0.98, 3), 0xffffff, [0.25, 0, 0], Z, 1, "glow");
   for (const s of [-1, 1]) bp.aim(crystal(0.035, 0.28, 5, 0.25), GLW, [Math.cos(1.1) * 0.55, s * Math.sin(1.1) * 0.55, 0], [-0.3, s, 0], 1, "glow").aim(crystal(0.03, 0.2, 5, 0.25), ICE, [0.5, s * 0.2, 0], [1, s * 0.8, 0], 1, "glow");
@@ -359,13 +350,11 @@ function anastasya(): HeroView {
         crownGlow.scale.setScalar(1.25 * pulse);
         lanceGlow.scale.setScalar(2.4 * pulse);
 
-        // target pose of the lance grip in torso space
         let x = -0.34, y = -0.06, z = 0.1, yaw = 0.3, pitch = PI / 2 + 0.28 + Math.sin(a.t * 1.6) * 0.04, roll = 0, grip = 0.45;
         let twist = 0, lean = 0, lift = 0, two = 0, spin = false, fast = false;
         const k = a.k;
         if (k >= 0) {
           if (a.step === 0) {
-            // thrust: coil back, then stab with the whole body
             const w = sm(0, 0.18, k), e = sm(0.18, 0.38, k), f = e * (1 - sm(0.72, 1, k)), back = w * (1 - e);
             x = -0.27 + 0.15 * f;
             y = 0.26;
@@ -377,7 +366,6 @@ function anastasya(): HeroView {
             lean = 0.22 * f;
             fast = k > 0.15 && k < 0.5;
           } else if (a.step === 1) {
-            // wide sweep from her right to her left
             const e = sm(0.06, 0.55, k), rc = sm(0.78, 1, k);
             yaw = mix(-1.9 + 3.7 * e, 0.3, rc);
             pitch = PI / 2 + 0.12;
@@ -389,7 +377,6 @@ function anastasya(): HeroView {
             lean = 0.1;
             fast = k < 0.6;
           } else if (a.step === 2) {
-            // twirl: the lance spins like a wheel in front of her
             const e = ease(Math.min(k / 0.8, 1));
             x = -0.08;
             y = 0.3;
@@ -403,7 +390,6 @@ function anastasya(): HeroView {
             spin = true;
             fast = k < 0.8;
           } else {
-            // finisher: leap, raise the lance overhead and drive it into the ground
             const up = sm(0, 0.28, k), slam = sm(0.3, 0.46, k), rc = sm(0.84, 1, k);
             x = -0.2;
             y = mix(mix(0.2, 0.9, up), 0.12, slam);
@@ -480,7 +466,6 @@ function rinnedottir(): HeroView {
     .add(cyl(0.2, 0.44, 1.45, 9), HAIR, [0, -0.85, -0.2], [0.06, 0, 0], [1, 1, 0.42])
     .add(cyl(0.04, 0.02, 0.75, 5), HAIR, [0.15, -0.32, 0.08])
     .add(cyl(0.04, 0.02, 0.75, 5), HAIR, [-0.15, -0.32, 0.08])
-    // white hood and veil
     .add(sph(0.2), WH, [0, 0.035, -0.045])
     .add(cyl(0.2, 0.34, 0.95, 9), WH, [0, -0.5, -0.25], [0.08, 0, 0], [1, 1, 0.4])
     .add(tor(0.165, 0.012, PI, 10), GOLD, [0, 0.07, 0.03], [-PI / 2 + 0.2, 0, 0])
@@ -488,7 +473,6 @@ function rinnedottir(): HeroView {
   const hairTips = new PB();
   hem(hairTips, 9, 0.36, -1.5, HAIR, 0.3, 0.07, "lit", PI * 0.5, PI * 1.5, 0.3);
   hairTips.build(r.head).scale.z = 0.5;
-  // golden floral halo behind the head
   const halo = grp(r.torso, 0, 0.72, -0.34);
   const hp = new PB().add(tor(0.4, 0.02, TAU, 28), GG, Z, Z, 1, "glow").add(tor(0.2, 0.014, TAU, 16), GG, Z, Z, 1, "glow").add(gem(0.05, 0.1), 0x4a5cff, [0, 0, 0.02], Z, 1, "glow");
   for (let i = 0; i < 8; i++) {
@@ -504,7 +488,6 @@ function rinnedottir(): HeroView {
     .add(box(0.02, 0.3, 0.01), GOLD, [0, 0.15, 0.108])
     .build(r.torso);
   for (const arm of [r.armL, r.armR]) new PB().add(box(0.012, 0.34, 0.01), GG, [0, -0.36, 0.045]).add(cyl(0.06, 0.1, 0.2, 6), NV, [0, -0.15, 0]).build(arm);
-  // asymmetric skirt: white drape, navy panel, long white diamond sash, gold lattice hem
   const sk = new PB()
     .add(tube(0.125, 0.4, 1.02, 1.3), WH, [0, -0.52, 0], [0, -0.45, 0])
     .add(tube(0.132, 0.42, 1.0, 4.9), NV, [0, -0.51, 0], [0, 1.0 - PI, 0])
@@ -516,7 +499,6 @@ function rinnedottir(): HeroView {
     sk.aim(shard(0.035, 0.26), GOLD, [x, -0.98, z], [Math.sin(a) * 0.1, -1, Math.cos(a) * 0.1]).add(gem(0.045, 0.14, 0.2), GOLD, [x * 0.97, -0.86, z * 0.97], [0, a, 0]);
   }
   const skirt = sk.build(r.hips);
-  // floating holy book
   const book = grp(r.body, -0.42, 1.2, 0.4);
   new PB()
     .add(box(0.24, 0.02, 0.3), 0xfff8e0, [0.12, 0, 0], [0, 0, 0.3])
@@ -549,7 +531,6 @@ function capitano(): HeroView {
   const r = makeRig(1.2);
   const BK = 0x14151c, CH = 0x262835, CH2 = 0x343747, BLU = 0x2a3f9c, FUR = 0x5b6f8c, FUR2 = 0x2e3b52, FUR3 = 0x8da2bd, GOLD = 0xd0ab5c, SIL = 0xc6cfdd;
   baseBody(r, { skin: BK, leg: BK, boot: 0x0c0d12, arm: CH, hand: BK, torso: CH, eye: BK, w: 1.25 }, false);
-  // ---- helm: peaked officer cap, faceless pointed black mask, gold star crest, long black hair
   const hd = new PB()
     .add(sph(0.172), BK, [0, 0.01, 0])
     .add(box(0.21, 0.2, 0.07), 0x08080c, [0, -0.03, 0.135])
@@ -561,7 +542,6 @@ function capitano(): HeroView {
     .add(cyl(0.21, 0.185, 0.1, 10), CH, [0, 0.16, -0.01], [-0.12, 0, 0])
     .add(box(0.3, 0.02, 0.14), 0x0c0d12, [0, 0.075, 0.2], [0.3, 0, 0])
     .add(cyl(0.203, 0.207, 0.016, 10), GOLD, [0, 0.118, 0])
-    // four-point star crest with a tall centre spike
     .add(gem(0.045, 0.3, 0.35), GOLD, [0, 0.19, 0.2])
     .add(gem(0.04, 0.22, 0.35), GOLD, [0, 0.19, 0.2], [0, 0, PI / 2])
     .add(gem(0.022, 0.1, 0.5), 0xfff0c0, [0, 0.19, 0.215], Z, 1, "glow")
@@ -570,16 +550,14 @@ function capitano(): HeroView {
     .aim(crystal(0.026, 0.24, 4, 0.2), 0x1a1b24, [-0.07, 0.2, 0.15], [-0.55, 1, 0])
     .aim(crystal(0.03, 0.3, 4, 0.2), SIL, [0.19, 0.1, -0.02], [0.45, 0.7, -1])
     .aim(crystal(0.03, 0.3, 4, 0.2), SIL, [-0.19, 0.1, -0.02], [-0.45, 0.7, -1])
-    // chain hanging beside the mask
     .add(tor(0.06, 0.007, PI, 10), GOLD, [0.15, 0.02, 0.1], [0, PI / 2, PI])
     .add(oct(0.018), GOLD, [0.15, -0.05, 0.1])
-    // long hair down the back
     .add(cyl(0.13, 0.07, 0.5, 7), 0x0b0b10, [0, -0.2, -0.13], [0.12, 0, 0], [1, 1, 0.5])
     .add(cyl(0.075, 0.02, 0.6, 6), 0x0b0b10, [0, -0.7, -0.17], [-0.04, 0, 0], [1, 1, 0.6])
     .add(cyl(0.05, 0.015, 0.5, 5), 0x101118, [0.07, -0.5, -0.15], [0.05, 0, 0.08], [1, 1, 0.6])
     .add(cyl(0.05, 0.015, 0.5, 5), 0x101118, [-0.07, -0.5, -0.15], [0.05, 0, -0.08], [1, 1, 0.6]);
   hd.build(r.head);
-  // ---- uniform: double-breasted jacket with gold braid, belt, hanging chains, tailcoat
+
   const un = new PB()
     .add(cyl(0.07, 0.085, 0.09, 8), 0x0c0d12, [0, 0.5, 0])
     .add(box(0.014, 0.42, 0.012), GOLD, [0, 0.26, 0.137])
@@ -594,6 +572,7 @@ function capitano(): HeroView {
     un.add(sph(0.014, 5, 4), GOLD, [0.085 - i * 0.012, y, 0.125]).add(sph(0.014, 5, 4), GOLD, [-0.085 + i * 0.012, y, 0.125]);
   }
   un.build(r.torso);
+
   const tail = new PB()
     .add(tube(0.17, 0.33, 0.78, 1.5), CH, [0, -0.39, 0], Z, [1, 1, 0.8])
     .add(tube(0.165, 0.32, 0.76, 1.5), 0x10111a, [0, -0.39, 0], Z, [1, 1, 0.8])
@@ -609,7 +588,7 @@ function capitano(): HeroView {
   }
   hem(tail, 9, 0.31, -0.76, CH, 0.2, 0.08, "lit", 0.85, TAU - 0.85, 0.12);
   tail.build(r.hips);
-  // armoured gauntlets with elbow blades
+
   for (const [arm, s] of [[r.armL, 1], [r.armR, -1]] as const)
     new PB()
       .add(cyl(0.07, 0.058, 0.26, 6), BK, [0, -0.43, 0])
@@ -619,14 +598,14 @@ function capitano(): HeroView {
       .aim(crystal(0.026, 0.16, 4, 0.25), CH2, [s * 0.055, -0.48, 0], [s, 0.4, -0.3])
       .add(gem(0.03, 0.1, 0.4), GOLD, [s * 0.062, -0.14, 0], [0, PI / 2, 0])
       .build(arm);
-  // tall boots with buckles
+
   for (const leg of [r.legL, r.legR])
     new PB()
       .add(cyl(0.085, 0.075, 0.4, 6), 0x0c0d12, [0, -0.62, 0])
       .add(gem(0.03, 0.1, 0.4), GOLD, [0, -0.43, 0.08])
       .add(box(0.13, 0.025, 0.14), SIL, [0, -0.78, 0.02])
       .build(leg);
-  // ---- long coat with a thick fur collar; worn on the ground, shed while flying
+
   const coat = grp(r.torso);
   const ZS = 0.82;
   const ck = new PB()
@@ -639,14 +618,12 @@ function capitano(): HeroView {
     const a = s * 0.87;
     const top: V3 = [Math.sin(a) * 0.3, 0.4, Math.cos(a) * 0.3 * ZS];
     const dir: V3 = [Math.sin(a) * 0.19, -1, Math.cos(a) * 0.19 * ZS];
-    // silver blade trim and blue stripes along the open front edges
     ck.aim(crystal(0.045, 1.3, 4, 0.5, 0.35), SIL, top, dir);
     ck.aim(crystal(0.03, 1.15, 4, 0.5, 0.35), 0x1a1b24, [top[0] + s * 0.06, 0.36, top[2] - 0.03], dir);
     for (let i = 0; i < 3; i++) {
       const y = 0.12 - i * 0.36, rr = 0.335 + (0.4 - y) * 0.18;
       ck.add(gem(0.04, 0.15, 0.25), GOLD, [Math.sin(a + s * 0.3) * rr, y, Math.cos(a + s * 0.3) * rr * ZS], [0, a + s * 0.3, 0]);
     }
-    // white leaf brooches on the chest
     for (let i = 0; i < 3; i++) ck.aim(gem(0.022, 0.13, 0.4), 0xf2f5fb, [s * 0.21, 0.31, 0.2], [s * (i - 1) * 0.8, 1 - Math.abs(i - 1) * 0.5, 0.2]);
     for (let i = 0; i < 3; i++) {
       const b = s * (1.6 + i * 0.5), rr = 0.47;
@@ -657,7 +634,6 @@ function capitano(): HeroView {
     const a = 0.95 + (i * (TAU - 1.9)) / 12;
     ck.aim(crystal(0.085, 0.3 + (i % 2) * 0.12, 4, 0.3, 0.3), i % 3 === 1 ? BLU : i % 3 === 2 ? 0x1a1b24 : SIL, [Math.sin(a) * 0.51, -0.78, Math.cos(a) * 0.51 * ZS], [Math.sin(a) * 0.15, -1, Math.cos(a) * 0.15]);
   }
-  // fur: three shaggy rows over the shoulders, open in a V at the front
   for (let row = 0; row < 3; row++) {
     const n = 16 + row * 2;
     for (let i = 0; i < n; i++) {
@@ -669,7 +645,7 @@ function capitano(): HeroView {
     }
   }
   ck.build(coat);
-  // greatsword: steel blade, ice-crystal flower guard, crystal pommel
+
   const sword = grp(r.armR, 0, -0.6, 0);
   const sp = new PB()
     .add(box(0.2, 1.75, 0.035), 0x9aa3b2, [0, 1.1, 0])
@@ -689,12 +665,11 @@ function capitano(): HeroView {
     sp.aim(shard(0.05, l), 0xdcebff, [0, 0.2, 0], [Math.cos(a), Math.sin(a) * 0.8, 0], 1, "glow").aim(shard(0.09, l * 1.2), 0xb9d4ff, [0, 0.2, 0], [Math.cos(a), Math.sin(a) * 0.8, 0], 1, "ice");
   }
   sp.build(sword);
-  // dark obsidian aura (smooth, no spikes)
+
   const aura = grp(r.body, 0, 0.95, 0);
   new PB().add(sph(1, 14, 10), 0x0e1330, Z, Z, [0.6, 1.1, 0.6], "ice").build(aura);
   const halo = glowSprite(0x4a6cff, 3.8, 0.42);
   aura.add(halo);
-  // swirling ribbons of black ice mist
   const swirls = [0, 1, 2].map((i) => {
     const s = grp(aura, 0, -0.55 + i * 0.55, 0);
     const rr = 0.95 + (i % 2) * 0.18;
@@ -706,7 +681,6 @@ function capitano(): HeroView {
       .build(s);
     return s;
   });
-  // small obsidian fragments circling the body
   const frags = grp(aura);
   const fb = new PB();
   for (let i = 0; i < 6; i++) {
@@ -724,7 +698,6 @@ function capitano(): HeroView {
       walkPose(r, a, fly ? 0.05 : 0.6, 0.35);
       aura.visible = fly;
       if (fly !== wasFly) {
-        // the coat is thrown off on take-off and returns on landing
         wasFly = fly;
         emit(2, g.p.x, g.p.y + 1.2, g.p.z, 40, 6, 3, 0.7, 0.4);
         emit(6, g.p.x, g.p.y + 1.6, g.p.z, 16, 4, 2, 0.6, 0.25);
@@ -773,7 +746,6 @@ function capitano(): HeroView {
           r.torso.rotation.set(-0.3 + e * 0.8, 0, 0);
           r.body.position.y += Math.sin(a.k * PI) * 0.3;
         } else {
-          // spinning plunge
           r.body.rotation.y = a.k * TAU * 2;
           r.body.position.y = -Math.sin(Math.min(a.k * 1.4, 1) * PI) * 1.6;
           r.armR.rotation.set(-1.5, 0, -0.8);
@@ -796,7 +768,6 @@ function pierro(): HeroView {
     .aim(cone(0.05, 0.16, 5), HAIR, [0.08, 0.13, 0.02], [0.4, 0.6, -0.8])
     .add(cyl(0.03, 0.012, 0.3, 4), HAIR, [0.11, -0.03, 0.12], [0, 0, 0.15])
     .add(cyl(0.1, 0.06, 0.2, 6), HAIR, [0, -0.12, -0.12], Z, [1, 1, 0.5])
-    // half mask on his right side
     .add(box(0.11, 0.2, 0.03), BK, [-0.065, 0.0, 0.14], [0, -0.35, 0])
     .add(box(0.012, 0.21, 0.035), GOLD, [-0.012, 0.0, 0.158])
     .aim(shard(0.035, 0.3), BK, [-0.12, 0.08, 0.1], [-0.3, 1, -0.1])
@@ -861,6 +832,7 @@ function pierro(): HeroView {
     },
   };
 }
+
 // ================================================================ Gilgamesh (King of Heroes)
 function gilgamesh(): HeroView {
   const r = makeRig(1.15);
@@ -868,7 +840,6 @@ function gilgamesh(): HeroView {
 
   baseBody(r, { skin: SK, leg: GOLD, boot: GOLD, arm: BK, hand: GOLD, torso: GOLD, eye: RUBY, w: 1.12 });
 
-  // Kepala: Rambut pirang emas jabrik menyapu ke belakang
   new PB()
     .add(sph(0.18), GOLD, [0, 0.04, -0.02])
     .aim(cone(0.08, 0.26, 5), GOLD_BRIGHT, [0, 0.16, -0.02], [0, 0.8, -1])
@@ -881,7 +852,6 @@ function gilgamesh(): HeroView {
     .add(gem(0.025, 0.08), GOLD, [-0.12, -0.06, 0.02], [0, 0, -0.2])
     .build(r.head);
 
-  // Zirah Dada Emas dengan aksen garis biru
   new PB()
     .add(cyl(0.175, 0.18, 0.28, 8), GOLD, [0, 0.3, 0], Z, [1.05, 1, 0.78])
     .add(box(0.012, 0.32, 0.014), BLU, [0, 0.28, 0.142])
@@ -892,17 +862,15 @@ function gilgamesh(): HeroView {
     .add(gem(0.04, 0.12, 0.4), GOLD_BRIGHT, [0, 0.38, 0.14])
     .build(r.torso);
 
-  // Pelindung Bahu Bulat Emas Besar (Pauldrons)
   for (const [arm, s] of [[r.armL, 1], [r.armR, -1]] as const) {
     new PB()
       .add(sph(0.16, 8, 7), GOLD, [s * 0.04, 0.06, 0], Z, [1.2, 0.9, 1.3])
       .add(sph(0.14, 8, 6), GOLD_BRIGHT, [s * 0.05, 0.09, 0], Z, [1.1, 0.8, 1.2])
-      .add(tor(0.14, 0.018, Math.PI * 2, 10), GOLD, [s * 0.04, 0.02, 0], [Math.PI / 2, 0, 0])
+      .add(tor(0.14, 0.018, TAU, 10), GOLD, [s * 0.04, 0.02, 0], [PI / 2, 0, 0])
       .add(cyl(0.075, 0.065, 0.28, 6), GOLD, [0, -0.42, 0])
       .build(arm);
   }
 
-  // Pelindung Kaki & Sepatu Emas Runcing
   for (const leg of [r.legL, r.legR]) {
     new PB()
       .add(gem(0.06, 0.16, 0.3), GOLD, [0, -0.42, 0.09], [-0.2, 0, 0])
@@ -911,7 +879,6 @@ function gilgamesh(): HeroView {
       .build(leg);
   }
 
-  // Jubah Merah Berkibar di Pinggang
   const sash = new PB()
     .add(tube(0.18, 0.36, 0.9, 1.4), RED, [0, -0.42, 0], Z, [1, 1, 0.85])
     .add(tube(0.17, 0.34, 0.86, 1.3), 0x8a0f1c, [0, -0.42, 0], Z, [1, 1, 0.85])
@@ -923,7 +890,6 @@ function gilgamesh(): HeroView {
   }
   sash.build(r.hips);
 
-  // Riak Portal Emas Gate of Babylon di Belakang Punggung
   const gob = grp(r.torso);
   const portals = new PB();
   const portalPos: [number, number, number][] = [
@@ -933,22 +899,21 @@ function gilgamesh(): HeroView {
     [0, 1.15, -0.5],
   ];
   for (const [px, py, pz] of portalPos) {
-    portals.add(tor(0.14, 0.018, Math.PI * 2, 12), GOLD_BRIGHT, [px, py, pz], [0, 0, 0], 1, "glow")
+    portals.add(tor(0.14, 0.018, TAU, 12), GOLD_BRIGHT, [px, py, pz], [0, 0, 0], 1, "glow")
       .add(sph(0.11, 8, 6), 0xfff3a1, [px, py, pz], Z, 1, "glow")
       .aim(cone(0.025, 0.35, 4), GOLD, [px, py, pz + 0.05], [0, 0, 1]);
   }
   portals.build(gob);
 
-  // Pedang Pusaka Ea (Silinder Hitam dengan Garis Merah Menyala & Gagang Sayap Emas)
   const ea = grp(r.armR, 0, -0.58, 0.08);
   new PB()
     .add(cyl(0.025, 0.025, 0.22, 6), GOLD, [0, -0.08, 0])
-    .add(gem(0.08, 0.24, 0.4), GOLD, [0, 0.03, 0], [0, 0, Math.PI / 2])
-    .add(gem(0.05, 0.18, 0.3), BLU, [0, 0.03, 0.02], [0, 0, Math.PI / 2])
+    .add(gem(0.08, 0.24, 0.4), GOLD, [0, 0.03, 0], [0, 0, PI / 2])
+    .add(gem(0.05, 0.18, 0.3), BLU, [0, 0.03, 0.02], [0, 0, PI / 2])
     .add(cyl(0.048, 0.048, 0.72, 8), BK, [0, 0.42, 0])
-    .add(tor(0.054, 0.01, Math.PI * 2, 10), GOLD, [0, 0.18, 0], [Math.PI / 2, 0, 0])
-    .add(tor(0.054, 0.01, Math.PI * 2, 10), GOLD, [0, 0.42, 0], [Math.PI / 2, 0, 0])
-    .add(tor(0.054, 0.01, Math.PI * 2, 10), GOLD, [0, 0.66, 0], [Math.PI / 2, 0, 0])
+    .add(tor(0.054, 0.01, TAU, 10), GOLD, [0, 0.18, 0], [PI / 2, 0, 0])
+    .add(tor(0.054, 0.01, TAU, 10), GOLD, [0, 0.42, 0], [PI / 2, 0, 0])
+    .add(tor(0.054, 0.01, TAU, 10), GOLD, [0, 0.66, 0], [PI / 2, 0, 0])
     .add(cyl(0.051, 0.051, 0.2, 8), RUBY, [0, 0.28, 0], Z, 1, "glow")
     .add(cyl(0.051, 0.051, 0.2, 8), RUBY, [0, 0.54, 0], Z, 1, "glow")
     .add(cone(0.046, 0.12, 6), GOLD, [0, 0.82, 0])
@@ -969,10 +934,10 @@ function gilgamesh(): HeroView {
         r.armR.rotation.set(-2.8, 0, -0.3);
         r.armL.rotation.set(-2.4, 0, 0.4);
         r.torso.rotation.set(-0.25, 0.15, 0);
-        ea.rotation.y = a.t * 18; // Segmen silinder Ea berputar kencang
+        ea.rotation.y = a.t * 18;
         emit(1, g.p.x + Math.sin(g.p.yaw) * 0.4, g.p.y + 2.2, g.p.z + Math.cos(g.p.yaw) * 0.4, 4, 3, 0, 0.4, 0.35);
       } else if (a.k >= 0) {
-        r.armR.rotation.set(-1.6 + Math.sin(a.k * Math.PI) * 0.6, 0, -0.4);
+        r.armR.rotation.set(-1.6 + Math.sin(a.k * PI) * 0.6, 0, -0.4);
         r.armL.rotation.set(-0.3, 0, 0.3);
         emit(1, g.p.x + (Math.random() - 0.5) * 1.5, g.p.y + 1.5, g.p.z + (Math.random() - 0.5) * 1.5, 2, 2, 0, 0.3, 0.22);
       } else {
@@ -982,7 +947,7 @@ function gilgamesh(): HeroView {
     },
   };
 }
--
+
 export function buildHeroes(): HeroView[] {
   const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh()];
   for (const h of all) outline(h.root);
