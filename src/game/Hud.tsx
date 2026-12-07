@@ -14,6 +14,7 @@ import {
   Home,
   Trophy,
   Maximize,
+  Crown,
   type LucideIcon,
 } from "lucide-react";
 import { useHud } from "./store";
@@ -29,6 +30,7 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Sun, text: "text-holy", ring: "border-holy", bg: "bg-holy", title: "Holy Priestess" },
   { icon: Mountain, text: "text-obsidian", ring: "border-obsidian", bg: "bg-obsidian", title: "Obsidian Titan" },
   { icon: Zap, text: "text-electro", ring: "border-electro", bg: "bg-electro", title: "Electro Vanguard" },
+  { icon: Crown, text: "text-amber-300", ring: "border-amber-400", bg: "bg-amber-400", title: "King of Heroes" },
 ];
 const JOY_R = 46;
 const RECORD_KEY = "skyfrost_offline_save_v1";
@@ -56,7 +58,6 @@ function saveOfflineWave(wave: number) {
   } catch {}
 }
 
-// Fungsi aktivasi layar penuh & kunci orientasi landscape di HP
 export function triggerLandscapeFullscreen() {
   const elem = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void>;
@@ -72,7 +73,6 @@ export function triggerLandscapeFullscreen() {
   }
 }
 
-// Komponen notifikasi pop-up bila membuka game dengan posisi HP tegak (portrait)
 function LandscapePrompt() {
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -251,7 +251,6 @@ function MainMenu() {
 
   return (
     <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-between overflow-y-auto bg-linear-to-b from-ink/40 via-ink/75 to-ink/95 px-4 py-8 text-center text-primary-foreground sm:justify-center sm:gap-6">
-      {/* Header Mewah */}
       <div className="flex flex-col items-center gap-2 pt-2">
         <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-[11px] font-bold tracking-[0.3em] text-holy uppercase shadow-lg backdrop-blur-md">
           <Sparkles className="size-3.5 text-holy" />
@@ -263,7 +262,7 @@ function MainMenu() {
           SKYFROST ARENA
         </h1>
         <p className="max-w-md text-xs font-medium tracking-wide text-primary-foreground/80 sm:text-sm">
-          Taklukkan World Boss di empat alam mistis dengan kekuatan empat elemen abadi.
+          Taklukkan World Boss dengan kekuatan lima pahlawan abadi termasuk Sang Raja Pahlawan, Gilgamesh.
         </p>
 
         {data.highestWave > 1 && (
@@ -274,7 +273,6 @@ function MainMenu() {
         )}
       </div>
 
-      {/* Tombol Mulai / Lanjutkan */}
       <div className="my-auto flex w-full max-w-sm flex-col gap-3">
         {data.highestWave > 1 && (
           <Button
@@ -305,25 +303,24 @@ function MainMenu() {
         <BossTestMenu />
       </div>
 
-      {/* Kartu Pahlawan & Kontrol */}
       <div className="flex flex-col items-center gap-3 pb-2">
-        <div className="grid w-full max-w-lg grid-cols-2 gap-2 text-left sm:grid-cols-4">
+        <div className="grid w-full max-w-xl grid-cols-2 gap-2 text-left sm:grid-cols-5">
           {HEROES.map((h, i) => {
             const L = LOOK[i]!;
             return (
-              <div key={h.name} className={`flex flex-col rounded-xl border ${L.ring} bg-ink/75 p-2.5 backdrop-blur-sm`}>
-                <div className="flex items-center gap-1.5">
-                  <L.icon className={`size-4 shrink-0 ${L.text}`} />
+              <div key={h.name} className={`flex flex-col rounded-xl border ${L.ring} bg-ink/75 p-2 backdrop-blur-sm`}>
+                <div className="flex items-center gap-1">
+                  <L.icon className={`size-3.5 shrink-0 ${L.text}`} />
                   <span className="truncate text-xs font-bold">{h.name}</span>
                 </div>
-                <span className={`text-[10px] font-semibold ${L.text}`}>{L.title}</span>
+                <span className={`text-[9px] font-semibold ${L.text}`}>{L.title}</span>
               </div>
             );
           })}
         </div>
 
         <p className="hidden text-[11px] text-primary-foreground/75 pointer-fine:block">
-          WASD gerak · Klik serang · E skill · Q burst · Spasi dash · 1–4 ganti hero · Mouse putar kamera
+          WASD gerak · Klik serang · E skill · Q burst · Spasi dash · 1–5 ganti hero · Mouse putar kamera
         </p>
         <p className="text-[11px] text-primary-foreground/75 pointer-fine:hidden">
           Joystick kiri gerak · Tombol kanan serang · Sentuh layar geser kamera
@@ -357,7 +354,6 @@ export function Hud() {
     }
   }, [s.phase, isPaused]);
 
-  // Simpan progres wave secara otomatis ke penyimpanan offline
   useEffect(() => {
     if (s.phase === "playing" && s.wave > 1) {
       saveOfflineWave(s.wave);
@@ -392,7 +388,6 @@ export function Hud() {
     useHud.setState({ phase: "menu" });
   };
 
-  // Layar Menu Utama Offline
   if (s.phase === "menu" && !isPaused) {
     return (
       <div className="absolute inset-0">
@@ -402,7 +397,6 @@ export function Hud() {
     );
   }
 
-  // Layar Pause / Jeda Permainan
   if (isPaused) {
     return (
       <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink/85 px-4 text-center text-primary-foreground backdrop-blur-md">
@@ -482,19 +476,18 @@ export function Hud() {
       </Overlay>
     );
 
-  const hero = HEROES[s.active]!;
-  const st = s.heroes[s.active]!;
-  const L = LOOK[s.active]!;
+  const hero = HEROES[s.active] ?? HEROES[0]!;
+  const st = s.heroes[s.active] ?? s.heroes[0]!;
+  const L = LOOK[s.active] ?? LOOK[0]!;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
 
   return (
     <div className="pointer-events-none absolute inset-0 text-primary-foreground select-none">
-      {/* Deteksi Otomatis & Notifikasi Miringkan HP */}
       <LandscapePrompt />
 
       <div className={`absolute inset-0 bg-boss/30 transition-opacity duration-150 ${flash ? "opacity-100" : "opacity-0"}`} />
 
-      {/* Status Bar Pemain */}
+      {/* Status bar */}
       <div className="absolute top-2 left-2 w-[min(64vw,340px)] rounded-xl bg-ink/45 px-2.5 py-1.5 backdrop-blur-sm">
         <div className="flex items-baseline gap-2 drop-shadow">
           <span className="font-display text-xl font-bold">Wave {s.wave}</span>
@@ -522,7 +515,7 @@ export function Hud() {
         </p>
       </div>
 
-      {/* Tombol Pause di Pojok Kanan Atas */}
+      {/* Tombol Pause */}
       <div className="pointer-events-auto absolute top-2 right-16 flex items-center gap-1.5">
         <Button
           variant="ghost"
@@ -542,7 +535,7 @@ export function Hud() {
         </div>
       )}
 
-      {/* Boss Bar */}
+      {/* Boss bar */}
       {s.blessing && <div className="absolute top-[12.2rem] left-3 right-20 flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] font-bold text-holy sm:top-[5.3rem] sm:left-1/2 sm:right-auto sm:w-[420px] sm:-translate-x-1/2 sm:justify-center">
         <span>✦ DMG +{Math.round((BOSS_BLESSING.damage - 1) * 100)}%</span>
         <span>DEF +{BOSS_BLESSING.reduction * 100}%</span>
@@ -560,17 +553,16 @@ export function Hud() {
         </div>
       )}
 
-      {/* Banner Pengumuman Wave */}
       {s.banner && (
         <div key={s.banner} className="absolute inset-x-0 top-[28%] animate-in text-center duration-300 fade-in zoom-in-75">
           <span className="font-display text-3xl font-bold tracking-widest text-holy drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)] sm:text-5xl">{s.banner}</span>
         </div>
       )}
 
-      {/* Party Switcher (Ganti Pahlawan) */}
-      <div className="absolute top-3 right-3 flex flex-col gap-2">
+      {/* Party Switcher 5 Hero */}
+      <div className="absolute top-3 right-3 flex flex-col gap-1.5">
         {HEROES.map((h, i) => {
-          const H = LOOK[i]!;
+          const H = LOOK[i] ?? LOOK[0]!;
           const on = i === s.active;
           return (
             <Button
@@ -583,17 +575,17 @@ export function Hud() {
                 initAudio();
                 input.switchTo = i;
               }}
-              className={`pointer-events-auto relative flex size-12 touch-none items-center justify-center overflow-hidden rounded-xl border-2 ${H.ring} ${on ? `${H.bg} text-ink scale-110` : "bg-ink/55 text-primary-foreground"} shadow-lg backdrop-blur-sm transition-transform`}
+              className={`pointer-events-auto relative flex size-11 touch-none items-center justify-center overflow-hidden rounded-xl border-2 ${H.ring} ${on ? `${H.bg} text-ink scale-110` : "bg-ink/55 text-primary-foreground"} shadow-lg backdrop-blur-sm transition-transform`}
             >
-              <H.icon className="size-6" />
-              <span className="absolute top-0 left-1 text-[9px] font-bold">{i + 1}</span>
+              <H.icon className="size-5" />
+              <span className="absolute top-0 left-1 text-[8px] font-bold">{i + 1}</span>
               {!on && s.switchCd > 0.05 && <span className="absolute inset-0 bg-ink/60" style={{ height: `${(s.switchCd / SWITCH_CD) * 100}%` }} />}
             </Button>
           );
         })}
       </div>
 
-      {/* Kontrol Sentuh (Joystick & Tombol Serang) */}
+      {/* Kontrol */}
       <Joystick />
       <Btn label="Serang" hint="KLIK" size="size-20" pos="right-4 bottom-6" ring="border-primary-foreground/80" onPress={() => (held.touch = true)} onRelease={() => (held.touch = false)}>
         <Sword className="size-9" />
