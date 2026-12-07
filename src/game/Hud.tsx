@@ -520,3 +520,97 @@ export function Hud() {
     </div>
   );
 }
+// 1. Fungsi pemicu Layar Penuh & Kunci Landscape
+function triggerLandscapeFullscreen() {
+  const elem = document.documentElement as HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void>;
+  };
+  if (elem.requestFullscreen) {
+    elem.requestFullscreen().catch(() => {});
+  } else if (elem.webkitRequestFullscreen) {
+    elem.webkitRequestFullscreen();
+  }
+
+  // Kunci ke landscape jika didukung oleh browser/HP
+  if (window.screen?.orientation && "lock" in window.screen.orientation) {
+    (window.screen.orientation as any).lock("landscape").catch(() => {
+      // Browser seperti Safari iOS membatasi orientasi lock otomatis,
+      // orientasi fisik HP tetap akan mengatur tampilan ke landscape
+    });
+  }
+}
+
+// 2. Komponen Pengingat Putar HP (Hanya muncul jika HP dalam mode tegak/portrait)
+function LandscapePrompt() {
+  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    const checkOrientation = () => {
+      // Deteksi jika lebar layar HP kurang dari 900px dan tinggi > lebar (tegak)
+      const isMobile = window.innerWidth <= 900;
+      const isPortrait = window.innerHeight > window.innerWidth;
+      setIsPortraitMobile(isMobile && isPortrait);
+    };
+
+    checkOrientation();
+    window.addEventListener("resize", checkOrientation);
+    window.addEventListener("orientationchange", checkOrientation);
+    return () => {
+      window.removeEventListener("resize", checkOrientation);
+      window.removeEventListener("orientationchange", checkOrientation);
+    };
+  }, []);
+
+  if (!isPortraitMobile || dismissed) return null;
+
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/90 px-6 text-center text-primary-foreground backdrop-blur-md animate-in fade-in duration-200">
+      <div className="flex size-20 items-center justify-center rounded-2xl border-2 border-holy/60 bg-holy/10 shadow-[0_0_25px_rgba(255,215,0,0.25)]">
+        <RotateCcw className="size-10 text-holy animate-pulse" />
+      </div>
+      <h2 className="mt-5 font-display text-2xl font-bold tracking-wide text-holy">
+        Miringkan HP ke Landscape
+      </h2>
+      <p className="mt-2 max-w-xs text-xs text-primary-foreground/80 leading-relaxed">
+        Gunakan kedua jempol untuk mengontrol joystick dan kombo skill dengan jangkauan pandang arena 3D yang lebih luas.
+      </p>
+
+      <div className="mt-6 flex flex-col gap-3 w-full max-w-xs">
+        <Button
+          type="button"
+          onClick={() => {
+            triggerLandscapeFullscreen();
+            setDismissed(true);
+          }}
+          className="rounded-xl border border-holy bg-holy/90 py-3 font-display text-sm font-bold tracking-wider text-ink shadow-lg active:scale-95"
+        >
+          ⚡ AKTIFKAN LAYAR PENUH
+        </Button>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          className="text-xs text-primary-foreground/60 underline hover:text-primary-foreground"
+        >
+          Tetap Main Mode Tegak
+        </button>
+      </div>
+    </div>
+  );
+}
+<Button
+  variant="ghost"
+  type="button"
+  onClick={triggerLandscapeFullscreen}
+  className="w-full rounded-xl border border-primary-foreground/30 bg-ink/70 py-2.5 font-display text-xs font-bold tracking-wider text-holy"
+>
+  Layar Penuh (Landscape)
+</Button>
+  return (
+    <div className="pointer-events-none absolute inset-0 text-primary-foreground select-none">
+      {/* Pengingat Orientasi Landscape di HP */}
+      <LandscapePrompt />
+
+      {/* Kontrol HUD lainnya ... */}
+    </div>
+  );
