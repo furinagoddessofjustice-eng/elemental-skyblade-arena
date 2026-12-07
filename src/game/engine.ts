@@ -1250,7 +1250,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   p.castT = max0(p.castT - dt);
   g.banner.t = max0(g.banner.t - dt);
 
-  if (sw >= 0 && sw < 4 && sw !== g.active && g.switchCd <= 0) {
+  if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0) {
     const cur = g.heroes[g.active];
     if (!cur) return;
     if (g.active === 0 || g.active === 2) cur.eT = 0;
