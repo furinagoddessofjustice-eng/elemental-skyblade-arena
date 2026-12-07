@@ -133,17 +133,20 @@ export function addLance(lp: PB) {
   }
   return lp;
 }
+const STAR_DIRS: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 /** Six-pointed volumetric star. */
 function star(pb: PB, p: V3, up: number, side: number, color: number, w = 0.03, down = side) {
   pb.aim(crystal(w, up, 6, 0.2), color, p, [0, 1, 0], 1, "glow").aim(crystal(w, down, 6, 0.2), color, p, [0, -1, 0], 1, "glow");
-  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]] as const) pb.aim(crystal(w * 0.8, side, 6, 0.2), color, p, d, 1, "glow");
+  for (const d of STAR_DIRS) pb.aim(crystal(w * 0.8, side, 6, 0.2), color, p, d, 1, "glow");
 }
 const DOWN = new THREE.Vector3(0, -1, 0);
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 /** Point an arm (rest pose hanging down) at a torso-space target. */
 function reach(arm: THREE.Group, x: number, y: number, z: number) {
-  _v.set(x - arm.position.x, y - arm.position.y, z - arm.position.z).normalize();
+  _v.set(x - arm.position.x, y - arm.position.y, z - arm.position.z);
+  if (_v.lengthSq() < 1e-8) return;
+  _v.normalize();
   arm.quaternion.setFromUnitVectors(DOWN, _v);
 }
 const sm = (a: number, b: number, k: number) => {
@@ -332,8 +335,8 @@ function anastasya(): HeroView {
   return {
     root: r.root,
     update(g, a, emit) {
-      const h = g.heroes[0]!;
-      const fly = h.eT > 0;
+      const h = g.heroes[0];
+      const fly = (h?.eT ?? 0) > 0;
       for (const o of baseParts) o.visible = !fly;
       for (const o of eParts) o.visible = fly;
       walkPose(r, a, fly ? 0 : 0.6, fly ? 0 : 0.4);
@@ -403,7 +406,8 @@ function anastasya(): HeroView {
             fast = k > 0.28 && k < 0.6;
           }
         }
-        const s = 1 - Math.exp(-26 * a.dt);
+        const dt = Number.isFinite(a.dt) && a.dt > 0 ? a.dt : 0.016;
+        const s = 1 - Math.exp(-26 * dt);
         cur.x += (x - cur.x) * s;
         cur.y += (y - cur.y) * s;
         cur.z += (z - cur.z) * s;
@@ -435,7 +439,7 @@ function anastasya(): HeroView {
         if (Math.random() < 0.6) emit(6, p.x + (Math.random() - 0.5) * 3, p.y + 2.6 + Math.random(), p.z + (Math.random() - 0.5) * 3, 1, 0.3, -1.5, 1.6, 0.16);
         if (Math.random() < 0.3) emit(0, p.x + (Math.random() - 0.5), p.y + 0.3, p.z + (Math.random() - 0.5), 1, 0.6, 0.5, 0.9, 0.22);
       } else {
-        const buff = h.qT > 0;
+        const buff = (h?.qT ?? 0) > 0;
         ring.visible = buff;
         ring.rotation.z = a.t * 3;
         skirtBase.rotation.x = a.mv * 0.12;
@@ -511,15 +515,16 @@ function rinnedottir(): HeroView {
     root: r.root,
     update(g, a, emit) {
       walkPose(r, a, 0.55, 0.35);
-      halo.rotation.z = a.t * (g.orbsT > 0 ? 1.4 : 0.5);
-      halo.scale.setScalar(g.orbsT > 0 ? 1.2 + Math.sin(a.t * 4) * 0.04 : 1);
+      const orbs = (g.orbsT ?? 0) > 0;
+      halo.rotation.z = a.t * (orbs ? 1.4 : 0.5);
+      halo.scale.setScalar(orbs ? 1.2 + Math.sin(a.t * 4) * 0.04 : 1);
       skirt.rotation.x = a.mv * 0.14;
       book.position.y = 1.2 + Math.sin(a.t * 2.4) * 0.06;
       book.rotation.y = Math.sin(a.t) * 0.3;
       if (a.k >= 0 || a.cast > 0) {
-        r.armR.rotation.set(-1.7 + Math.sin(a.k * PI) * 0.3, 0, -0.2);
+        r.armR.rotation.set(-1.7 + Math.sin(Math.max(a.k, 0) * PI) * 0.3, 0, -0.2);
         book.position.y += 0.15;
-        if (g.orbsT > 0) { r.armL.rotation.set(-1.2, 0, 0.3); book.rotation.x = -0.35; }
+        if (orbs) { r.armL.rotation.set(-1.2, 0, 0.3); book.rotation.x = -0.35; }
       } else book.rotation.x = 0;
       if (Math.random() < 0.15) emit(1, g.p.x + (Math.random() - 0.5), g.p.y + 2 + Math.random() * 0.4, g.p.z + (Math.random() - 0.5), 1, 0.3, 0.6, 0.8, 0.14);
     },
@@ -694,7 +699,7 @@ function capitano(): HeroView {
   return {
     root: r.root,
     update(g, a, emit) {
-      const fly = (g.heroes[2]?.eT ?? 0) > 0 || g.plunge !== null;
+      const fly = (g.heroes[2]?.eT ?? 0) > 0 || !!g.plunge;
       walkPose(r, a, fly ? 0.05 : 0.6, 0.35);
       aura.visible = fly;
       if (fly !== wasFly) {
@@ -729,7 +734,7 @@ function capitano(): HeroView {
         emit(0, p.x, p.y + 1, p.z, 3, 2, 0, 0.35, 0.2);
       } else if (a.k >= 0) {
         const e = ease(Math.min(a.k / 0.55, 1));
-        const v = fly ? [0, 1, 2, 4][a.step] ?? 0 : a.step;
+        const v = fly ? ([0, 1, 2, 4][a.step] ?? 0) : a.step;
         if (v === 0) {
           r.armR.rotation.set(-2.9 + e * 3.1, 0, -0.2);
           r.torso.rotation.set(e * 0.35, 0.5 - e, 0);
@@ -885,14 +890,14 @@ function gilgamesh(): HeroView {
     .add(box(0.14, 0.45, 0.015), GOLD, [0, -0.22, 0.14])
     .add(box(0.012, 0.42, 0.02), BLU, [0, -0.22, 0.145]);
   for (let i = 0; i < 5; i++) {
-    const a = (i * 0.6) - 1.2;
+    const a = i * 0.6 - 1.2;
     sash.aim(shard(0.06, 0.8), RED, [Math.sin(a) * 0.22, -0.15, -Math.cos(a) * 0.18], [Math.sin(a) * 0.3, -1, -0.6]);
   }
   sash.build(r.hips);
 
   const gob = grp(r.torso);
   const portals = new PB();
-  const portalPos: [number, number, number][] = [
+  const portalPos: V3[] = [
     [-0.55, 0.6, -0.35], [0.55, 0.6, -0.35],
     [-0.85, 0.2, -0.4], [0.85, 0.2, -0.4],
     [-0.45, 1.0, -0.45], [0.45, 1.0, -0.45],
