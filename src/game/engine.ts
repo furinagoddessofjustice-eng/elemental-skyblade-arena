@@ -688,6 +688,42 @@ function doSkill(g: Game) {
     sfx(g, "thunder");
   }
 }
+} else if (g.active === 4) {
+  // Gilgamesh: Gate of Babylon & Enkidu Chains
+  h.eT = 3.5;
+  // 1. Enkidu: Kunci seluruh mob dan World Boss selama 5 detik penuh!
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    e.freezeT = Math.max(e.freezeT, 5.0);
+    e.slowT = Math.max(e.slowT, 5.0);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, e.r * 1.5, 0, 1);
+    puff(g, 1, e.x, e.r, e.z, 14, 5);
+  }
+  // 2. Gate of Babylon: Buka riak emas dan tembakkan 18 proyektil senjata pusaka
+  addFx(g, FX.DOME, p.x, 0, p.z, 0.8, 8, 0, 1);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, 3.5, 8, 0, 1);
+  g.shake = Math.max(g.shake, 0.5);
+  sfx(g, "holy_boom");
+  for (let i = 0; i < 18; i++) {
+    sched(g, 0.15 + i * 0.1, () => {
+      const target = nearest(g, p.x, p.z, 30);
+      const tx = target?.x ?? (p.x + Math.sin(p.yaw) * 12);
+      const tz = target?.z ?? (p.z + Math.cos(p.yaw) * 12);
+      const angle = (i * Math.PI * 2) / 18;
+      const ox = p.x + Math.sin(angle) * 2.5;
+      const oz = p.z + Math.cos(angle) * 2.5;
+      addFx(g, FX.RING, ox, 1.8, oz, 0.4, 0.8, 0, 1);
+      g.proj.push({
+        kind: 0,
+        x: ox, y: 1.8, z: oz,
+        vx: (tx - ox) * 2.5, vy: 0, vz: (tz - oz) * 2.5,
+        dmg: 110,
+        c: 4, r: 0.6,
+        life: 1.5, pierces: 2, hits: [], homing: true,
+      });
+      sfx(g, "holy_shot");
+    });
+  }
 
 function doBurst(g: Game) {
   const p = g.p;
@@ -816,6 +852,24 @@ function doBurst(g: Game) {
     sfx(g, "thunder");
   }
 }
+} else if (g.active === 4) {
+  // Gilgamesh: Enuma Elish (Pedang Pemecah Dunia Ea)
+  p.castT = 1.0;
+  g.shake = 1.8;
+  addFx(g, FX.DOME, p.x, 0, p.z, 1.4, 16, 0, 1);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 1.2, 16, 0, 1);
+  addFx(g, FX.BEAM, p.x, 0, p.z, 1.4, 3.5, 0, 1);
+  addFx(g, FX.VORTEX, p.x, 1.5, p.z, 2.0, 3.2, 0, 2);
+  puff(g, 1, p.x, 1.5, p.z, 90, 15);
+  puff(g, 2, p.x, 1.0, p.z, 60, 12);
+  sfx(g, "holy_boom");
+  sfx(g, "obs_boom");
+  sched(g, 0.4, () => {
+    areaDamage(g, p.x, p.z, 16, 3600, { c: 4 });
+    for (const e of g.enemies) {
+      if (!e.dead && e.spawnT <= 0) e.wind = Math.max(e.wind, 2.5);
+    }
+  });
 
 // ---------------------------------------------------------------- waves
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
