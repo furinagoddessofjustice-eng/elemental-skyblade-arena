@@ -861,6 +861,127 @@ function pierro(): HeroView {
     },
   };
 }
+// ================================================================ Gilgamesh (King of Heroes)
+function gilgamesh(): HeroView {
+  const r = makeRig(1.15);
+  const SK = 0xf5dfd0, GOLD = 0xf5c330, GOLD_BRIGHT = 0xffe66d, BK = 0x141828, RED = 0xb81424, RUBY = 0xdc143c, BLU = 0x1e3a8a;
+
+  baseBody(r, { skin: SK, leg: GOLD, boot: GOLD, arm: BK, hand: GOLD, torso: GOLD, eye: RUBY, w: 1.12 });
+
+  // Kepala: Rambut pirang emas jabrik menyapu ke belakang
+  new PB()
+    .add(sph(0.18), GOLD, [0, 0.04, -0.02])
+    .aim(cone(0.08, 0.26, 5), GOLD_BRIGHT, [0, 0.16, -0.02], [0, 0.8, -1])
+    .aim(cone(0.07, 0.24, 5), GOLD, [0.09, 0.15, 0.01], [0.5, 0.7, -0.8])
+    .aim(cone(0.07, 0.24, 5), GOLD, [-0.09, 0.15, 0.01], [-0.5, 0.7, -0.8])
+    .aim(shard(0.05, 0.22), GOLD_BRIGHT, [0, 0.12, 0.12], [0, 0.3, 0.5])
+    .aim(shard(0.04, 0.18), GOLD, [0.08, 0.1, 0.11], [0.3, 0.3, 0.4])
+    .aim(shard(0.04, 0.18), GOLD, [-0.08, 0.1, 0.11], [-0.3, 0.3, 0.4])
+    .add(gem(0.025, 0.08), GOLD, [0.12, -0.06, 0.02], [0, 0, 0.2])
+    .add(gem(0.025, 0.08), GOLD, [-0.12, -0.06, 0.02], [0, 0, -0.2])
+    .build(r.head);
+
+  // Zirah Dada Emas dengan aksen garis biru
+  new PB()
+    .add(cyl(0.175, 0.18, 0.28, 8), GOLD, [0, 0.3, 0], Z, [1.05, 1, 0.78])
+    .add(box(0.012, 0.32, 0.014), BLU, [0, 0.28, 0.142])
+    .add(box(0.14, 0.012, 0.014), BLU, [0, 0.36, 0.141])
+    .add(box(0.18, 0.014, 0.014), BLU, [0, 0.22, 0.138], [0, 0, 0.2])
+    .add(box(0.18, 0.014, 0.014), BLU, [0, 0.22, 0.138], [0, 0, -0.2])
+    .add(cyl(0.18, 0.19, 0.06, 8), GOLD, [0, 0.04, 0], Z, [1.08, 1, 0.8])
+    .add(gem(0.04, 0.12, 0.4), GOLD_BRIGHT, [0, 0.38, 0.14])
+    .build(r.torso);
+
+  // Pelindung Bahu Bulat Emas Besar (Pauldrons)
+  for (const [arm, s] of [[r.armL, 1], [r.armR, -1]] as const) {
+    new PB()
+      .add(sph(0.16, 8, 7), GOLD, [s * 0.04, 0.06, 0], Z, [1.2, 0.9, 1.3])
+      .add(sph(0.14, 8, 6), GOLD_BRIGHT, [s * 0.05, 0.09, 0], Z, [1.1, 0.8, 1.2])
+      .add(tor(0.14, 0.018, Math.PI * 2, 10), GOLD, [s * 0.04, 0.02, 0], [Math.PI / 2, 0, 0])
+      .add(cyl(0.075, 0.065, 0.28, 6), GOLD, [0, -0.42, 0])
+      .build(arm);
+  }
+
+  // Pelindung Kaki & Sepatu Emas Runcing
+  for (const leg of [r.legL, r.legR]) {
+    new PB()
+      .add(gem(0.06, 0.16, 0.3), GOLD, [0, -0.42, 0.09], [-0.2, 0, 0])
+      .add(cyl(0.08, 0.065, 0.38, 6), GOLD, [0, -0.65, 0])
+      .add(cone(0.07, 0.18, 5), GOLD, [0, -0.88, 0.08], [1.3, 0, 0])
+      .build(leg);
+  }
+
+  // Jubah Merah Berkibar di Pinggang
+  const sash = new PB()
+    .add(tube(0.18, 0.36, 0.9, 1.4), RED, [0, -0.42, 0], Z, [1, 1, 0.85])
+    .add(tube(0.17, 0.34, 0.86, 1.3), 0x8a0f1c, [0, -0.42, 0], Z, [1, 1, 0.85])
+    .add(box(0.14, 0.45, 0.015), GOLD, [0, -0.22, 0.14])
+    .add(box(0.012, 0.42, 0.02), BLU, [0, -0.22, 0.145]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 0.6) - 1.2;
+    sash.aim(shard(0.06, 0.8), RED, [Math.sin(a) * 0.22, -0.15, -Math.cos(a) * 0.18], [Math.sin(a) * 0.3, -1, -0.6]);
+  }
+  sash.build(r.hips);
+
+  // Riak Portal Emas Gate of Babylon di Belakang Punggung
+  const gob = grp(r.torso);
+  const portals = new PB();
+  const portalPos: [number, number, number][] = [
+    [-0.55, 0.6, -0.35], [0.55, 0.6, -0.35],
+    [-0.85, 0.2, -0.4], [0.85, 0.2, -0.4],
+    [-0.45, 1.0, -0.45], [0.45, 1.0, -0.45],
+    [0, 1.15, -0.5],
+  ];
+  for (const [px, py, pz] of portalPos) {
+    portals.add(tor(0.14, 0.018, Math.PI * 2, 12), GOLD_BRIGHT, [px, py, pz], [0, 0, 0], 1, "glow")
+      .add(sph(0.11, 8, 6), 0xfff3a1, [px, py, pz], Z, 1, "glow")
+      .aim(cone(0.025, 0.35, 4), GOLD, [px, py, pz + 0.05], [0, 0, 1]);
+  }
+  portals.build(gob);
+
+  // Pedang Pusaka Ea (Silinder Hitam dengan Garis Merah Menyala & Gagang Sayap Emas)
+  const ea = grp(r.armR, 0, -0.58, 0.08);
+  new PB()
+    .add(cyl(0.025, 0.025, 0.22, 6), GOLD, [0, -0.08, 0])
+    .add(gem(0.08, 0.24, 0.4), GOLD, [0, 0.03, 0], [0, 0, Math.PI / 2])
+    .add(gem(0.05, 0.18, 0.3), BLU, [0, 0.03, 0.02], [0, 0, Math.PI / 2])
+    .add(cyl(0.048, 0.048, 0.72, 8), BK, [0, 0.42, 0])
+    .add(tor(0.054, 0.01, Math.PI * 2, 10), GOLD, [0, 0.18, 0], [Math.PI / 2, 0, 0])
+    .add(tor(0.054, 0.01, Math.PI * 2, 10), GOLD, [0, 0.42, 0], [Math.PI / 2, 0, 0])
+    .add(tor(0.054, 0.01, Math.PI * 2, 10), GOLD, [0, 0.66, 0], [Math.PI / 2, 0, 0])
+    .add(cyl(0.051, 0.051, 0.2, 8), RUBY, [0, 0.28, 0], Z, 1, "glow")
+    .add(cyl(0.051, 0.051, 0.2, 8), RUBY, [0, 0.54, 0], Z, 1, "glow")
+    .add(cone(0.046, 0.12, 6), GOLD, [0, 0.82, 0])
+    .build(ea);
+  ea.visible = false;
+
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.6, 0.4);
+      gob.position.y = Math.sin(a.t * 2) * 0.04;
+      gob.rotation.z = Math.sin(a.t * 1.5) * 0.03;
+
+      const castingBurst = a.cast > 0 && g.active === 4;
+      ea.visible = castingBurst;
+
+      if (castingBurst) {
+        r.armR.rotation.set(-2.8, 0, -0.3);
+        r.armL.rotation.set(-2.4, 0, 0.4);
+        r.torso.rotation.set(-0.25, 0.15, 0);
+        ea.rotation.y = a.t * 18; // Segmen silinder Ea berputar kencang
+        emit(1, g.p.x + Math.sin(g.p.yaw) * 0.4, g.p.y + 2.2, g.p.z + Math.cos(g.p.yaw) * 0.4, 4, 3, 0, 0.4, 0.35);
+      } else if (a.k >= 0) {
+        r.armR.rotation.set(-1.6 + Math.sin(a.k * Math.PI) * 0.6, 0, -0.4);
+        r.armL.rotation.set(-0.3, 0, 0.3);
+        emit(1, g.p.x + (Math.random() - 0.5) * 1.5, g.p.y + 1.5, g.p.z + (Math.random() - 0.5) * 1.5, 2, 2, 0, 0.3, 0.22);
+      } else {
+        r.armR.rotation.set(-0.2, 0, -0.15);
+        r.armL.rotation.set(-0.2, 0, 0.15);
+      }
+    },
+  };
+}
 
 export function buildHeroes(): HeroView[] {
   const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh()];
