@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Home,
   Trophy,
+  Maximize,
   type LucideIcon,
 } from "lucide-react";
 import { useHud } from "./store";
@@ -53,6 +54,80 @@ function saveOfflineWave(wave: number) {
     if (wave > cur.highestWave) cur.highestWave = wave;
     localStorage.setItem(RECORD_KEY, JSON.stringify(cur));
   } catch {}
+}
+
+// Fungsi aktivasi layar penuh & kunci orientasi landscape di HP
+export function triggerLandscapeFullscreen() {
+  const elem = document.documentElement as HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void>;
+  };
+  if (elem.requestFullscreen) {
+    elem.requestFullscreen().catch(() => {});
+  } else if (elem.webkitRequestFullscreen) {
+    elem.webkitRequestFullscreen();
+  }
+
+  if (window.screen?.orientation && "lock" in window.screen.orientation) {
+    (window.screen.orientation as any).lock("landscape").catch(() => {});
+  }
+}
+
+// Komponen notifikasi pop-up bila membuka game dengan posisi HP tegak (portrait)
+function LandscapePrompt() {
+  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    const checkOrientation = () => {
+      const isMobile = window.innerWidth <= 900;
+      const isPortrait = window.innerHeight > window.innerWidth;
+      setIsPortraitMobile(isMobile && isPortrait);
+    };
+
+    checkOrientation();
+    window.addEventListener("resize", checkOrientation);
+    window.addEventListener("orientationchange", checkOrientation);
+    return () => {
+      window.removeEventListener("resize", checkOrientation);
+      window.removeEventListener("orientationchange", checkOrientation);
+    };
+  }, []);
+
+  if (!isPortraitMobile || dismissed) return null;
+
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/90 px-6 text-center text-primary-foreground backdrop-blur-md animate-in fade-in duration-200 select-none">
+      <div className="flex size-20 items-center justify-center rounded-2xl border-2 border-holy/60 bg-holy/10 shadow-[0_0_25px_rgba(255,215,0,0.25)]">
+        <RotateCcw className="size-10 text-holy animate-pulse" />
+      </div>
+      <h2 className="mt-5 font-display text-2xl font-bold tracking-wide text-holy">
+        Miringkan HP ke Landscape
+      </h2>
+      <p className="mt-2 max-w-xs text-xs text-primary-foreground/80 leading-relaxed">
+        Gunakan kedua jempol untuk mengontrol joystick dan kombo skill dengan jangkauan pandang arena 3D yang lebih luas.
+      </p>
+
+      <div className="mt-6 flex w-full max-w-xs flex-col gap-3">
+        <Button
+          type="button"
+          onClick={() => {
+            triggerLandscapeFullscreen();
+            setDismissed(true);
+          }}
+          className="rounded-xl border border-holy bg-holy/90 py-3 font-display text-sm font-bold tracking-wider text-ink shadow-lg active:scale-95"
+        >
+          ⚡ AKTIFKAN LAYAR PENUH
+        </Button>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          className="text-xs text-primary-foreground/60 underline hover:text-primary-foreground"
+        >
+          Tetap Main Mode Tegak
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function Btn({ onPress, onRelease, cd = 0, max = 1, lit = false, size, pos, ring, label, hint, children }: {
@@ -319,13 +394,18 @@ export function Hud() {
 
   // Layar Menu Utama Offline
   if (s.phase === "menu" && !isPaused) {
-    return <MainMenu />;
+    return (
+      <div className="absolute inset-0">
+        <LandscapePrompt />
+        <MainMenu />
+      </div>
+    );
   }
 
   // Layar Pause / Jeda Permainan
   if (isPaused) {
     return (
-      <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-ink/85 px-4 text-center text-primary-foreground backdrop-blur-md">
+      <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink/85 px-4 text-center text-primary-foreground backdrop-blur-md">
         <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-xs font-bold tracking-widest text-holy uppercase">
           <Pause className="size-3.5 fill-holy" />
           <span>Permainan Dijeda</span>
@@ -335,12 +415,12 @@ export function Hud() {
           PAUSE
         </h2>
 
-        <div className="rounded-2xl border border-primary-foreground/20 bg-ink/60 px-6 py-3 text-xs text-primary-foreground/80">
+        <div className="rounded-2xl border border-primary-foreground/20 bg-ink/60 px-6 py-2.5 text-xs text-primary-foreground/80">
           <p>Pertarungan: <strong className="text-holy">Wave {s.wave}</strong> · Sisa Musuh: <strong>{s.left}</strong></p>
           <p className="mt-1">Pahlawan: <strong>{HEROES[s.active]?.name}</strong> ({HEROES[s.active]?.element})</p>
         </div>
 
-        <div className="flex w-full max-w-xs flex-col gap-3">
+        <div className="flex w-full max-w-xs flex-col gap-2.5">
           <Button
             type="button"
             onClick={handleResume}
@@ -353,8 +433,18 @@ export function Hud() {
           <Button
             variant="outline"
             type="button"
+            onClick={triggerLandscapeFullscreen}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-holy/40 bg-holy/10 py-4 font-display text-xs font-bold tracking-wider text-holy hover:bg-holy/20 active:scale-95"
+          >
+            <Maximize className="size-4" />
+            <span>LAYAR PENUH (LANDSCAPE)</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            type="button"
             onClick={handleRestartWave}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-primary-foreground/30 bg-ink/60 py-5 font-display text-sm font-semibold text-primary-foreground hover:bg-ink active:scale-95"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-semibold text-primary-foreground hover:bg-ink active:scale-95"
           >
             <RotateCcw className="size-4" />
             <span>ULANGI STAGE {s.wave}</span>
@@ -364,7 +454,7 @@ export function Hud() {
             variant="destructive"
             type="button"
             onClick={handleExitToMenu}
-            className="flex w-full items-center justify-center gap-2 rounded-xl py-5 font-display text-sm font-semibold active:scale-95"
+            className="flex w-full items-center justify-center gap-2 rounded-xl py-4 font-display text-xs font-semibold active:scale-95"
           >
             <Home className="size-4" />
             <span>KEMBALI KE MENU UTAMA</span>
@@ -398,10 +488,13 @@ export function Hud() {
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
 
   return (
-    <div className="pointer-events-none absolute inset-0 text-primary-foreground">
+    <div className="pointer-events-none absolute inset-0 text-primary-foreground select-none">
+      {/* Deteksi Otomatis & Notifikasi Miringkan HP */}
+      <LandscapePrompt />
+
       <div className={`absolute inset-0 bg-boss/30 transition-opacity duration-150 ${flash ? "opacity-100" : "opacity-0"}`} />
 
-      {/* status bar */}
+      {/* Status Bar Pemain */}
       <div className="absolute top-2 left-2 w-[min(64vw,340px)] rounded-xl bg-ink/45 px-2.5 py-1.5 backdrop-blur-sm">
         <div className="flex items-baseline gap-2 drop-shadow">
           <span className="font-display text-xl font-bold">Wave {s.wave}</span>
@@ -429,7 +522,7 @@ export function Hud() {
         </p>
       </div>
 
-      {/* Tombol Pause & Menu di Pojok Layar */}
+      {/* Tombol Pause di Pojok Kanan Atas */}
       <div className="pointer-events-auto absolute top-2 right-16 flex items-center gap-1.5">
         <Button
           variant="ghost"
@@ -449,7 +542,7 @@ export function Hud() {
         </div>
       )}
 
-      {/* boss bar */}
+      {/* Boss Bar */}
       {s.blessing && <div className="absolute top-[12.2rem] left-3 right-20 flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] font-bold text-holy sm:top-[5.3rem] sm:left-1/2 sm:right-auto sm:w-[420px] sm:-translate-x-1/2 sm:justify-center">
         <span>✦ DMG +{Math.round((BOSS_BLESSING.damage - 1) * 100)}%</span>
         <span>DEF +{BOSS_BLESSING.reduction * 100}%</span>
@@ -467,14 +560,14 @@ export function Hud() {
         </div>
       )}
 
-      {/* banner */}
+      {/* Banner Pengumuman Wave */}
       {s.banner && (
         <div key={s.banner} className="absolute inset-x-0 top-[28%] animate-in text-center duration-300 fade-in zoom-in-75">
           <span className="font-display text-3xl font-bold tracking-widest text-holy drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)] sm:text-5xl">{s.banner}</span>
         </div>
       )}
 
-      {/* party switcher */}
+      {/* Party Switcher (Ganti Pahlawan) */}
       <div className="absolute top-3 right-3 flex flex-col gap-2">
         {HEROES.map((h, i) => {
           const H = LOOK[i]!;
@@ -500,7 +593,7 @@ export function Hud() {
         })}
       </div>
 
-      {/* controls */}
+      {/* Kontrol Sentuh (Joystick & Tombol Serang) */}
       <Joystick />
       <Btn label="Serang" hint="KLIK" size="size-20" pos="right-4 bottom-6" ring="border-primary-foreground/80" onPress={() => (held.touch = true)} onRelease={() => (held.touch = false)}>
         <Sword className="size-9" />
@@ -520,97 +613,3 @@ export function Hud() {
     </div>
   );
 }
-// 1. Fungsi pemicu Layar Penuh & Kunci Landscape
-function triggerLandscapeFullscreen() {
-  const elem = document.documentElement as HTMLElement & {
-    webkitRequestFullscreen?: () => Promise<void>;
-  };
-  if (elem.requestFullscreen) {
-    elem.requestFullscreen().catch(() => {});
-  } else if (elem.webkitRequestFullscreen) {
-    elem.webkitRequestFullscreen();
-  }
-
-  // Kunci ke landscape jika didukung oleh browser/HP
-  if (window.screen?.orientation && "lock" in window.screen.orientation) {
-    (window.screen.orientation as any).lock("landscape").catch(() => {
-      // Browser seperti Safari iOS membatasi orientasi lock otomatis,
-      // orientasi fisik HP tetap akan mengatur tampilan ke landscape
-    });
-  }
-}
-
-// 2. Komponen Pengingat Putar HP (Hanya muncul jika HP dalam mode tegak/portrait)
-function LandscapePrompt() {
-  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-
-  useEffect(() => {
-    const checkOrientation = () => {
-      // Deteksi jika lebar layar HP kurang dari 900px dan tinggi > lebar (tegak)
-      const isMobile = window.innerWidth <= 900;
-      const isPortrait = window.innerHeight > window.innerWidth;
-      setIsPortraitMobile(isMobile && isPortrait);
-    };
-
-    checkOrientation();
-    window.addEventListener("resize", checkOrientation);
-    window.addEventListener("orientationchange", checkOrientation);
-    return () => {
-      window.removeEventListener("resize", checkOrientation);
-      window.removeEventListener("orientationchange", checkOrientation);
-    };
-  }, []);
-
-  if (!isPortraitMobile || dismissed) return null;
-
-  return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/90 px-6 text-center text-primary-foreground backdrop-blur-md animate-in fade-in duration-200">
-      <div className="flex size-20 items-center justify-center rounded-2xl border-2 border-holy/60 bg-holy/10 shadow-[0_0_25px_rgba(255,215,0,0.25)]">
-        <RotateCcw className="size-10 text-holy animate-pulse" />
-      </div>
-      <h2 className="mt-5 font-display text-2xl font-bold tracking-wide text-holy">
-        Miringkan HP ke Landscape
-      </h2>
-      <p className="mt-2 max-w-xs text-xs text-primary-foreground/80 leading-relaxed">
-        Gunakan kedua jempol untuk mengontrol joystick dan kombo skill dengan jangkauan pandang arena 3D yang lebih luas.
-      </p>
-
-      <div className="mt-6 flex flex-col gap-3 w-full max-w-xs">
-        <Button
-          type="button"
-          onClick={() => {
-            triggerLandscapeFullscreen();
-            setDismissed(true);
-          }}
-          className="rounded-xl border border-holy bg-holy/90 py-3 font-display text-sm font-bold tracking-wider text-ink shadow-lg active:scale-95"
-        >
-          ⚡ AKTIFKAN LAYAR PENUH
-        </Button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="text-xs text-primary-foreground/60 underline hover:text-primary-foreground"
-        >
-          Tetap Main Mode Tegak
-        </button>
-      </div>
-    </div>
-  );
-}
-<Button
-  variant="ghost"
-  type="button"
-  onClick={triggerLandscapeFullscreen}
-  className="w-full rounded-xl border border-primary-foreground/30 bg-ink/70 py-2.5 font-display text-xs font-bold tracking-wider text-holy"
->
-  Layar Penuh (Landscape)
-</Button>
-  return (
-    <div className="pointer-events-none absolute inset-0 text-primary-foreground select-none">
-      {/* Pengingat Orientasi Landscape di HP */}
-      <LandscapePrompt />
-
-      {/* Kontrol HUD lainnya ... */}
-    </div>
-  );
