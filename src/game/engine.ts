@@ -914,27 +914,54 @@ function gilUpdate(g: Game, dt: number, real: number) {
   }
   g.blades=g.blades.filter(b=>b.t>=-GIL_E.stuck);
   if(g.chains){g.chains.t-=dt;if(g.chains.t<=0)g.chains=null;}
-  const ea=g.ea;
-  if(ea){
-    const p=g.p;ea.t+=real;p.iframe=Math.max(p.iframe,0.2);
-    const T1=GIL_Q.rise,T2=T1+GIL_Q.spin,T3=T2+GIL_Q.strike;
-    const rise=Math.min(1,ea.t/T1);p.y=GIL_Q.height*(rise*rise*(3-2*rise));
-    if(ea.t>T3)p.y=GIL_Q.height*Math.max(0,1-(ea.t-T3));
-    if(ea.t>=T2&&ea.t-real<T2){
-      const rupture=addFx(g,FX.RUPTURE,ea.x,0,ea.z,GIL_Q.strike+2,1,0,4);
-      rupture.x2=p.x;rupture.y2=p.y+3.8;rupture.z2=p.z;g.shake=Math.max(g.shake,0.6);
+    const ea = g.ea;
+  if (ea) {
+    const p = g.p;
+    ea.t += real;
+    p.iframe = Math.max(p.iframe, 0.2);
+    const T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin, T3 = T2 + GIL_Q.strike;
+
+    // Karakter melayang ke udara
+    const rise = Math.min(1, ea.t / T1);
+    p.y = GIL_Q.height * (rise * rise * (3 - 2 * rise));
+    if (ea.t > T3) p.y = GIL_Q.height * Math.max(0, 1 - (ea.t - T3));
+
+    // Suara petir bergemuruh berkala selama Ea berputar
+    if (ea.t > T1 && ea.t < T2 && Math.floor(ea.t / 0.16) !== Math.floor((ea.t - real) / 0.16)) {
+      sfx(g, "thunder");
     }
-    if(ea.t>=T3&&!ea.boom){
-      ea.boom=true;areaDamage(g,ea.x,ea.z,ARENA_R*2.2,GIL_Q.nuke,{c:4});
-      addFx(g,FX.CRACKS,ea.x,0,ea.z,4,1,rnd()*6,4);
-      addFx(g,FX.DOME,ea.x,0,ea.z,1.2,22,0,4);addFx(g,FX.RING,ea.x,0.1,ea.z,1,ARENA_R+4,0,4);
-      sched(g,0.2,()=>{addFx(g,FX.RING,ea.x,0.1,ea.z,1.1,ARENA_R+8,0,6);});
-      addFx(g,FX.ERUPTION,ea.x,0,ea.z,1,14,0,4);puff(g,4,ea.x,1,ea.z,160,22);puff(g,2,ea.x,3,ea.z,90,14);
-      g.shake=1.6;g.banner={text:"ENUMA ELISH",t:2};sfx(g,"ea_boom");
+
+    if (ea.t >= T2 && ea.t - real < T2) {
+      const rupture = addFx(g, FX.RUPTURE, ea.x, 0, ea.z, GIL_Q.strike + 2, 1, 0, 4);
+      rupture.x2 = p.x;
+      rupture.y2 = p.y + 3.8;
+      rupture.z2 = p.z;
+      g.shake = Math.max(g.shake, 0.6);
     }
-    if(ea.t>=T3+1){g.ea=null;p.y=0;p.castT=0;const h=g.heroes[4];if(h)h.qT=0;}
+
+    if (ea.t >= T3 && !ea.boom) {
+      ea.boom = true;
+      areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke, { c: 4 });
+      addFx(g, FX.CRACKS, ea.x, 0, ea.z, 4, 1, rnd() * 6, 4);
+      addFx(g, FX.DOME, ea.x, 0, ea.z, 1.2, 22, 0, 4);
+      addFx(g, FX.RING, ea.x, 0.1, ea.z, 1, ARENA_R + 4, 0, 4);
+      sched(g, 0.2, () => addFx(g, FX.RING, ea.x, 0.1, ea.z, 1.1, ARENA_R + 8, 0, 6));
+      addFx(g, FX.ERUPTION, ea.x, 0, ea.z, 1, 14, 0, 4);
+      puff(g, 4, ea.x, 1, ea.z, 160, 22);
+      puff(g, 2, ea.x, 3, ea.z, 90, 14);
+      g.shake = 1.6;
+      g.banner = { text: "ENUMA ELISH", t: 2 };
+      sfx(g, "ea_boom");
+    }
+
+    if (ea.t >= T3 + 1) {
+      g.ea = null;
+      p.y = 0;
+      p.castT = 0;
+      const h = g.heroes[4];
+      if (h) h.qT = 0;
+    }
   }
-}
 
 // ---------------------------------------------------------------- waves
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
