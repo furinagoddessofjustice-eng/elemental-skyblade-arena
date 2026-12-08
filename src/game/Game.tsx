@@ -29,7 +29,8 @@ const DUSK_SPEED = 3;
 /** Floating damage numbers: pooled DOM labels, coloured by the element that dealt the hit. */
 const NUM_SLOTS = 40;
 const NUM_RISE = 1.5;
-const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "var(--color-holy)"];
+// Index 4 diubah dari "var(--color-holy)" menjadi merah crimson "#ff1e1e" khusus Enuma Elish
+const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "#ff1e1e", "var(--color-holy)"];
 const _proj = new THREE.Vector3();
 
 import { saveProgress } from "./auth-save";
