@@ -73,7 +73,19 @@ export const GIL_ATK = { swords: 3, dmg: 120, interval: 0.4, speed: 34 };
 export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 150, hitR: 1.7, rMin: 18, rMax: 25, yMin: 4, yMax: 16, spacing: 3.5, speed: 48, hover: 5, stuck: 0.6 };
 export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
-export const GIL_Q = { nuke: 25000, rise: 0.5, spin: 1.3, strike: 0.6, slow: 0.5, slowScale: 0.3, height: 14 };
+export const GIL_Q = {
+  cost: 100,
+  cd: 26,
+  rise: 0.9,
+  spin: 1.1,
+  strike: 0.45,
+  nuke: 25000,
+  slow: 0.5,
+  slowScale: 0.3,
+  height: 14,
+  text: "ENUMA ELISH",
+};
+
 export function divinePunishment(base: number, marked: boolean) { return marked ? base * (1 + GIL_R.vuln) : base; }
 export function shieldActive(shield: number, bound: boolean) { return shield > 0 && !bound; }
 export function enkiduSpearPose(a: { x: number; y: number; z: number; ex: number; ez: number }) {
