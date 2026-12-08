@@ -841,28 +841,32 @@ function pierro(): HeroView {
 
 // ================================================================ Gilgamesh (King of Heroes)
 function buildEa(parent: THREE.Object3D) {
-  const ea=grp(parent,0,-0.62,0);ea.rotation.x=PI;
-  const tip=grp(ea,0,1.71,0);tip.name="ea-charge-tip";
-  new PB().add(cyl(0.035,0.035,0.3,6),0x2a1f14,[0,0.05,0])
-    .add(cyl(0.12,0.12,0.05,6),0xd9a63a,[0,0.22,0])
-    .add(gem(0.05,0.16),0xff3a2a,[0,-0.15,0],Z,1,"glow")
-    .aim(shard(0.08,0.3),0xd9a63a,[0,0.22,0],[1,0.3,0])
-    .aim(shard(0.08,0.3),0xd9a63a,[0,0.22,0],[-1,0.3,0]).build(ea);
-  const segs: THREE.Group[]=[];
-  for(let i=0;i<3;i++){
-    const sg=grp(ea,0,0.42+i*0.42,0),rr=0.13-i*0.022;
-    const pb=new PB().add(cyl(rr,rr*1.08,0.38,6),0x1d1b22)
-      .add(cyl(rr*1.14,rr*1.14,0.04,6),0xd9a63a,[0,-0.19,0])
-      .add(cyl(rr*1.1,rr*1.1,0.03,6),0xd9a63a,[0,0.19,0]);
-    for(let k=0;k<6;k++){
-      const a=k*TAU/6+PI/6;
-      pb.add(box(0.016,0.3,0.012),0xff2a1a,[Math.sin(a)*rr*0.93,0,Math.cos(a)*rr*0.93],[k%2?0.35:-0.35,a,0],1,"glow");
-    }
-    pb.build(sg);segs.push(sg);
+  const ea = grp(parent, 0, -0.62, 0);
+  ea.rotation.x = PI;
+  const tip = grp(ea, 0, 1.55, 0);
+  tip.name = "ea-charge-tip";
+  new PB()
+    .add(cyl(0.035, 0.035, 0.3, 6), 0x2a1f14, [0, 0.05, 0])
+    .add(cyl(0.12, 0.12, 0.05, 6), 0xd9a63a, [0, 0.22, 0])
+    .add(gem(0.05, 0.16), 0xff3a2a, [0, -0.15, 0], Z, 1, "glow")
+    .build(ea);
+  const segs: THREE.Group[] = [];
+  for (let i = 0; i < 3; i++) {
+    const sg = grp(ea, 0, 0.42 + i * 0.42, 0);
+    const rr = 0.13 - i * 0.022;
+    const pb = new PB()
+      .add(cyl(rr, rr * 1.08, 0.38, 6), 0x1d1b22, [0, 0, 0])
+      .add(tor(rr * 1.06, 0.015, 6, 16), 0xbb2518, [0, 0.14, 0], [PI / 2, 0, 0], 1, "glow")
+      .add(tor(rr * 1.06, 0.015, 6, 16), 0xbb2518, [0, -0.14, 0], [PI / 2, 0, 0], 1, "glow")
+      .add(box(rr * 0.5, 0.32, 0.02), 0xff3020, [0, 0, rr], Z, 1, "glow")
+      .add(box(rr * 0.5, 0.32, 0.02), 0xff3020, [0, 0, -rr], Z, 1, "glow");
+    pb.build(sg);
+    segs.push(sg);
   }
-  new PB().aim(cone(0.06,0.18,6),0xd9a63a,[0,1.62,0],[0,1,0]).build(ea);
-  const glow=glowSprite(0xff2a1a,2.2,0);glow.position.set(0,0.85,0);ea.add(glow);ea.visible=false;
-  return {ea,segs,glow};
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 1.4, 12, 1, true), fxMat(0xff2a18, 0.45, true));
+  glow.position.y = 0.85;
+  ea.add(glow);
+  return { ea, root: ea, segs, glow };
 }
 function gilgamesh(): HeroView {
   const r=makeRig(1.18);
