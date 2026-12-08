@@ -535,24 +535,155 @@ export function createEntities() {
   pool(FX.GATE,12,()=>{const g=new THREE.Group();g.add(new THREE.Mesh(portalGeo,m.glow),new THREE.Mesh(portalDisc,fxMat(0xffc94a,0.5,true)));return g;},(ob,f,k,t)=>{
     ob.position.set(f.x,f.y,f.z);ob.rotation.set(0,f.yaw,t*3);ob.scale.setScalar(f.r*Math.sin(Math.min(1,k*1.2)*PI)+0.01);halo(f.x,f.y,f.z,2.2*(1-k),1,0.6);
   });
-  pool(FX.RUPTURE,1,()=>{
-    const g=new THREE.Group();
-    const layers:[number,number,number,boolean][]=[[19,4,0x150307,false],[15,3,0xff2a14,true],[10,1.6,0xff8a5a,true]];
-    for(const [top,bot,c,add] of layers){const geo=new THREE.CylinderGeometry(top,bot,34,28,6,true);geo.translate(0,17,0);g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:swirlTex,color:c,transparent:true,opacity:add?0.75:0.55,depthWrite:false,side:THREE.DoubleSide,fog:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending})));}
-    g.add(swirl(0xff2a14,18));
-    const beam=createBolt(0xffe3bd,0.36),beamGlow=createBolt(0xff2518,1.15,true);g.add(beamGlow.mesh,beam.mesh);
-    const forks=Array.from({length:6},()=>{const arc=createBolt(0xff5235,0.12,true);g.add(arc.mesh);return arc;});
-    g.userData["release"]={beam,beamGlow,forks};return g;
-  },(ob,f,k,t)=>{
-    ob.position.set(f.x,0,f.z);const grow=Math.min(1,f.t/0.28);ob.scale.set(0.3+grow*0.7,grow,0.3+grow*0.7);
-    ob.children.forEach((c,i)=>{if(i>3)return;c.rotation.y=t*(i%2?-5:7)*(i+1)*0.4;matOf(c).opacity=(i===3?0.9:i===0?0.55:0.75)*Math.min(1,(1-k)*3);});
-    const disc=ob.children[3];if(disc)disc.position.y=0.12;
-    const release=ob.userData["release"] as {beam:ReturnType<typeof createBolt>;beamGlow:ReturnType<typeof createBolt>;forks:ReturnType<typeof createBolt>[]};
-    const width=ob.scale.x,height=Math.max(0.01,ob.scale.y),x=(f.x2-f.x)/width,y=f.y2/height,z=(f.z2-f.z)/width,flash=Math.max(0,1-f.t/0.85);
-    release.beam.set(x,y,z,0,0.4,0,1.8,0.38);release.beamGlow.set(x,y,z,0,0.4,0,2.2,1.3);matOf(release.beam.mesh).opacity=flash;matOf(release.beamGlow.mesh).opacity=flash*0.7;
-    release.forks.forEach((arc,i)=>{const a=i*TAU/6+t*0.6;arc.set(Math.cos(a)*7,20+Math.sin(t*8+i)*4,Math.sin(a)*7,Math.cos(a+0.7)*13,0.2,Math.sin(a+0.7)*13,2.8);matOf(arc.mesh).opacity=Math.min(1,(1-k)*3)*(0.55+Math.sin(t*25+i)*0.2);});
-    halo(f.x,6,f.z,26*(1-k),4,0.6);
+    // --- Retakan tanah & badai petir pasca dentuman Ea ---
+  const crackGeo = (() => {
+    const cb = new PB();
+    for (let i = 0; i < 18; i++) {
+      let a = (i * TAU) / 18 + Math.sin(i * 7.1) * 0.2, rr = 0.6;
+      while (rr < 24) {
+        const len = 1.3 + ((Math.sin(i * 31 + rr) + 1) * 0.95);
+        const w = 0.26 * (1 - rr / 28);
+        cb.add(new THREE.PlaneGeometry(w, len), 0xffffff, [Math.cos(a) * (rr + len / 2), 0, Math.sin(a) * (rr + len / 2)], [-PI / 2, 0, -a + PI / 2], 1, "glow");
+        rr += len * 0.95;
+        a += Math.sin(i * 3.3 + rr) * 0.18;
+      }
+    }
+    return cb.geometry("glow")!;
+  })();
+
+  // FX.CRACKS: Retakan magma + 12 petir merambat tanah + 8 petir ke udara
+  pool(FX.CRACKS, 1, () => {
+    const g = new THREE.Group();
+    // 1. Lapisan retakan tanah (merah crimson luar + oranye-emas inti)
+    const baseMesh = new THREE.Mesh(crackGeo, addV(0xff1f12));
+    const coreMesh = new THREE.Mesh(crackGeo, addV(0xffaa44));
+    coreMesh.scale.set(0.92, 1, 0.92);
+    coreMesh.position.y = 0.01;
+    g.add(baseMesh, coreMesh);
+
+    // 2. 12 Petir merayap di tanah menyebar ke seluruh arena (radius s.d 22m)
+    const groundArcs = Array.from({ length: 12 }, () => {
+      const glow = createBolt(0xff2a18, 0.32, true);
+      const core = createBolt(0xfff2c0, 0.09, true);
+      g.add(glow.mesh, core.mesh);
+      return { glow, core };
+    });
+
+    // 3. 8 Petir vertikal meloncat dari tanah ke udara
+    const skyArcs = Array.from({ length: 8 }, () => {
+      const arc = createBolt(0xff5533, 0.16, true);
+      g.add(arc.mesh);
+      return arc;
+    });
+
+    g.userData["cracksFx"] = { baseMesh, coreMesh, groundArcs, skyArcs };
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0.07, f.z);
+    ob.rotation.y = f.yaw;
+    const grow = Math.min(1, f.t / 0.22);
+    ob.scale.set(grow, 1, grow);
+
+    const fade = Math.max(0, 1 - k * k);
+    const fx = ob.userData["cracksFx"] as {
+      baseMesh: THREE.Mesh;
+      coreMesh: THREE.Mesh;
+      groundArcs: { glow: ReturnType<typeof createBolt>; core: ReturnType<typeof createBolt> }[];
+      skyArcs: ReturnType<typeof createBolt>[];
+    };
+
+    matOf(fx.baseMesh).opacity = fade * 0.95;
+    matOf(fx.coreMesh).opacity = fade * (0.6 + Math.sin(t * 18) * 0.25);
+
+    // Perbarui petir tanah menyebar
+    fx.groundArcs.forEach(({ glow, core }, i) => {
+      const angle = (i * TAU) / 12 + Math.sin(i * 3.7 + Math.floor(t * 14)) * 0.15;
+      const reach = (6 + (i % 3) * 7.5 + Math.sin(t * 12 + i) * 3) * grow;
+      const midR = reach * 0.52;
+      const midA = angle + Math.sin(t * 20 + i) * 0.2;
+
+      const x2 = Math.cos(angle) * reach;
+      const z2 = Math.sin(angle) * reach;
+
+      glow.set(0, 0.06, 0, x2, 0.08, z2, 1.6 * fade, 0.35);
+      core.set(0, 0.06, 0, x2, 0.08, z2, 1.2 * fade, 0.1);
+
+      matOf(glow.mesh).opacity = fade * (0.6 + Math.sin(t * 28 + i) * 0.35);
+      matOf(core.mesh).opacity = fade;
+    });
+
+    // Petir meloncat ke udara dari ujung retakan
+    fx.skyArcs.forEach((arc, i) => {
+      const angle = (i * TAU) / 8 + Math.floor(t * 10) * 0.4;
+      const r = 8 + (i % 4) * 3.5;
+      const sx = Math.cos(angle) * r, sz = Math.sin(angle) * r;
+      const h = (3 + Math.sin(t * 16 + i) * 2.5) * fade;
+      arc.set(sx, 0.1, sz, sx + Math.sin(i * 4) * 2, h, sz + Math.cos(i * 4) * 2, 1.8 * fade);
+      matOf(arc.mesh).opacity = fade * (0.5 + Math.sin(t * 32 + i) * 0.4);
+    });
+
+    halo(f.x, 0.2, f.z, 24 * fade, 1.5, 0.7);
+    if (Math.random() < 0.65) {
+      const ra = Math.random() * TAU, dist = Math.random() * 20;
+      emit(4, f.x + Math.cos(ra) * dist, 0.2 + Math.random() * 2, f.z + Math.sin(ra) * dist, 2, 4, 0, 0.35, 0.2);
+    }
   });
+
+  // FX.RUPTURE: Pusaran atmosfer sebelum ledakan + sambaran dari langit ke Ea
+  pool(FX.RUPTURE, 1, () => {
+    const g = new THREE.Group();
+    const layers: [number, number, number, boolean][] = [[19, 4, 0x150307, false], [15, 3, 0xff2a14, true], [10, 1.6, 0xff8a5a, true]];
+    for (const [top, bot, c, add] of layers) {
+      const geo = new THREE.CylinderGeometry(top, bot, 34, 28, 6, true);
+      geo.translate(0, 17, 0);
+      const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: swirlTex, color: c, transparent: true, opacity: add ? 0.75 : 0.55, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      g.add(me);
+    }
+    g.add(swirl(0xff2a14, 18));
+    const beam = createBolt(0xffe3bd, 0.36), beamGlow = createBolt(0xff2518, 1.15, true);
+    g.add(beamGlow.mesh, beam.mesh);
+    const forks = Array.from({ length: 6 }, () => {
+      const arc = createBolt(0xff5235, 0.12, true);
+      g.add(arc.mesh);
+      return arc;
+    });
+    g.userData["release"] = { beam, beamGlow, forks };
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0, f.z);
+    const grow = Math.min(1, f.t / 0.28);
+    ob.scale.set(0.3 + grow * 0.7, grow, 0.3 + grow * 0.7);
+    ob.children.forEach((c, i) => {
+      if (i > 3) return;
+      c.rotation.y = t * (i % 2 ? -5 : 7) * (i + 1) * 0.4;
+      matOf(c).opacity = (i === 3 ? 0.9 : i === 0 ? 0.55 : 0.75) * Math.min(1, (1 - k) * 3);
+    });
+    const disc = ob.children[3];
+    if (disc) disc.position.y = 0.12;
+
+    const release = ob.userData["release"] as { beam: ReturnType<typeof createBolt>; beamGlow: ReturnType<typeof createBolt>; forks: ReturnType<typeof createBolt>[] };
+    const width = ob.scale.x, height = Math.max(0.01, ob.scale.y);
+    const x = (f.x2 - f.x) / width, y = f.y2 / height, z = (f.z2 - f.z) / width;
+    const flash = Math.max(0, 1 - f.t / 0.85);
+
+    release.beam.set(x, y, z, 0, 0.4, 0, 1.8, 0.38);
+    release.beamGlow.set(x, y, z, 0, 0.4, 0, 2.2, 1.3);
+    matOf(release.beam.mesh).opacity = flash;
+    matOf(release.beamGlow.mesh).opacity = flash * 0.7;
+
+    release.forks.forEach((arc, i) => {
+      const a = (i * TAU) / 6 + t * 0.6;
+      arc.set(Math.cos(a) * 7, 20 + Math.sin(t * 8 + i) * 4, Math.sin(a) * 7, Math.cos(a + 0.7) * 13, 0.2, Math.sin(a + 0.7) * 13, 2.8);
+      matOf(arc.mesh).opacity = Math.min(1, (1 - k) * 3) * (0.55 + Math.sin(t * 25 + i) * 0.2);
+    });
+
+    halo(f.x, 6, f.z, 26 * (1 - k), 4, 0.6);
+    if (Math.random() < 0.8) {
+      const a = Math.random() * TAU, rr = Math.random() * 10;
+      emit(4, f.x + Math.cos(a) * rr, Math.random() * 14, f.z + Math.sin(a) * rr, 2, 6, 0, 0.5, 0.35);
+    }
+  });
+
     pool(FX.CRACKS, 1, () => {
     const pb = new PB();
     // 1. Kawah lubang hitam kehampaan di tengah (crater hole)
