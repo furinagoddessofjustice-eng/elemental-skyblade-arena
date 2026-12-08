@@ -943,6 +943,9 @@ function gilUpdate(g: Game, dt: number, real: number) {
       ea.boom = true;
       areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke, { c: 4 });
       addFx(g, FX.CRACKS, ea.x, 0, ea.z, 4, 1, rnd() * 6, 4);
+      // DoT listrik merah 75 DMG per 0.4 detik selama 4.5 detik
+      g.zones.push({ x: ea.x, z: ea.z, r: 15, t: 4.5, tick: 0.4, interval: 0.4, dmg: 75, c: 4 } as any);
+
       addFx(g, FX.DOME, ea.x, 0, ea.z, 1.2, 22, 0, 4);
       addFx(g, FX.RING, ea.x, 0.1, ea.z, 1, ARENA_R + 4, 0, 4);
       sched(g, 0.2, () => addFx(g, FX.RING, ea.x, 0.1, ea.z, 1.1, ARENA_R + 8, 0, 6));
