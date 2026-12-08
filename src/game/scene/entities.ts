@@ -641,23 +641,6 @@ export function createEntities() {
     }
   });
 
-    // Perbarui petir tanah menyebar
-    fx.groundArcs.forEach(({ glow, core }, i) => {
-      const angle = (i * TAU) / 12 + Math.sin(i * 3.7 + Math.floor(t * 14)) * 0.15;
-      const reach = (6 + (i % 3) * 7.5 + Math.sin(t * 12 + i) * 3) * grow;
-      const midR = reach * 0.52;
-      const midA = angle + Math.sin(t * 20 + i) * 0.2;
-
-      const x2 = Math.cos(angle) * reach;
-      const z2 = Math.sin(angle) * reach;
-
-      glow.set(0, 0.06, 0, x2, 0.08, z2, 1.6 * fade, 0.35);
-      core.set(0, 0.06, 0, x2, 0.08, z2, 1.2 * fade, 0.1);
-
-      matOf(glow.mesh).opacity = fade * (0.6 + Math.sin(t * 28 + i) * 0.35);
-      matOf(core.mesh).opacity = fade;
-    });
-
   // FX.RUPTURE: Pusaran atmosfer sebelum ledakan + sambaran dari langit ke Ea
   pool(FX.RUPTURE, 1, () => {
     const g = new THREE.Group();
@@ -710,71 +693,6 @@ export function createEntities() {
     if (Math.random() < 0.8) {
       const a = Math.random() * TAU, rr = Math.random() * 10;
       emit(4, f.x + Math.cos(a) * rr, Math.random() * 14, f.z + Math.sin(a) * rr, 2, 6, 0, 0.5, 0.35);
-    }
-  });
-
-    pool(FX.CRACKS, 1, () => {
-    const pb = new PB();
-    // 1. Kawah lubang hitam kehampaan di tengah (crater hole)
-    pb.add(cyl(3.6, 3.2, 0.08, 24), 0x0a0505, [0, 0.02, 0], Z, 1, "lit");
-    pb.add(tor(3.5, 0.22, 8, 24), 0x4a110a, [0, 0.04, 0], [PI / 2, 0, 0], 1, "lit");
-
-    // 2. 6 Cabang retakan tanah organik berliku & tersamar (jarang, tidak kaku)
-    for (let i = 0; i < 6; i++) {
-      const baseA = (i * TAU) / 6;
-      let curR = 3.6;
-      let curA = baseA;
-      for (let s = 0; s < 4; s++) {
-        const segLen = 3.5 + (s % 2) * 1.5;
-        const drift = Math.sin(i * 4 + s * 2.3) * 0.35;
-        const nextA = curA + drift;
-        const midR = curR + segLen * 0.5;
-        const midA = (curA + nextA) * 0.5;
-        // Rekahan merah menyala tersamar
-        pb.add(box(0.18 - s * 0.025, 0.04, segLen), 0xd91e18, [Math.sin(midA) * midR, 0.03, Math.cos(midA) * midR], [0, midA, 0], 1, "glow");
-        // Puing batu terangkat di samping rekahan
-        if (s > 0) {
-          const side = (s % 2 === 0 ? 1 : -1) * 0.45;
-          pb.add(shard(0.4, 0.35, 0.7), 0x1f1414, [Math.sin(midA) * midR + Math.cos(midA) * side, 0.12, Math.cos(midA) * midR - Math.sin(midA) * side], [0.3, midA, 0.4], 1, "lit");
-        }
-        curR += segLen;
-        curA = nextA;
-      }
-    }
-
-    // 3. Puing batu terangkat melingkar di bibir lubang
-    for (let r = 0; r < 8; r++) {
-      const ra = (r * TAU) / 8 + 0.2;
-      pb.add(shard(0.65, 0.5, 0.9), 0x241212, [Math.sin(ra) * 3.8, 0.18, Math.cos(ra) * 3.8], [0.4, ra, -0.3], 1, "lit");
-    }
-
-    const g = pb.build();
-    // 4. Baut petir listrik merah berderak di sekitar kawah
-    const sparks = Array.from({ length: 6 }, () => {
-      const bolt = createBolt(0xff1100, 0.06);
-      g.add(bolt.mesh);
-      return bolt;
-    });
-    g.userData["sparks"] = sparks;
-    return g;
-  }, (ob, f, k, t) => {
-    ob.position.set(f.x, 0, f.z);
-    ob.rotation.y = f.yaw;
-    const fadeIn = Math.min(1, f.t * 6);
-    const fadeOut = Math.max(0, 1 - k);
-    ob.scale.set(fadeIn, fadeIn, fadeIn);
-
-    // Animasi petir merah berderak acak di sekitar lubang kawah
-    const sparks = ob.userData["sparks"] as ReturnType<typeof createBolt>[];
-    if (sparks) {
-      sparks.forEach((sp, idx) => {
-        const sa = (idx * TAU) / sparks.length + Math.sin(t * 18 + idx) * 0.8;
-        const rad = 2.0 + Math.sin(t * 22 + idx * 3) * 2.5;
-        const ex = Math.sin(sa) * rad;
-        const ez = Math.cos(sa) * rad;
-        sp.set(ex * 0.4, 0.05, ez * 0.4, ex, 0.3 + Math.sin(t * 30 + idx) * 0.4, ez, 1.2);
-        matOf(sp.mesh).opacity = fadeOut * (Math.sin(t * 35 + idx * 7) > 0.1 ? 0.95 : 0.15);
-      });
     }
   });
 
