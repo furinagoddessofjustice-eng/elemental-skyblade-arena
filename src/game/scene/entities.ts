@@ -551,27 +551,34 @@ export function createEntities() {
     return cb.geometry("glow")!;
   })();
 
-  // FX.CRACKS: Retakan magma + 12 petir merambat tanah + 8 petir ke udara
+    // FX.CRACKS: Retakan kawah membara + 16 petir merah menyambar di tanah selama 5 detik
   pool(FX.CRACKS, 1, () => {
     const g = new THREE.Group();
-    // 1. Lapisan retakan tanah (merah crimson luar + oranye-emas inti)
-    const baseMesh = new THREE.Mesh(crackGeo, addV(0xff1f12));
-    const coreMesh = new THREE.Mesh(crackGeo, addV(0xffaa44));
+    // 1. Lapisan retakan tanah merah crimson membara + inti oranye menyala
+    const baseMesh = new THREE.Mesh(crackGeo, addV(0xff140c));
+    const coreMesh = new THREE.Mesh(crackGeo, addV(0xff9933));
     coreMesh.scale.set(0.92, 1, 0.92);
-    coreMesh.position.y = 0.01;
+    coreMesh.position.y = 0.02;
     g.add(baseMesh, coreMesh);
 
-    // 2. 12 Petir merayap di tanah menyebar ke seluruh arena (radius s.d 22m)
-    const groundArcs = Array.from({ length: 12 }, () => {
-      const glow = createBolt(0xff2a18, 0.32, true);
-      const core = createBolt(0xfff2c0, 0.09, true);
+    // 2. 16 Busur petir merah merambat di atas tanah (dijamin di atas lantai, tidak tenggelam)
+    const groundArcs = Array.from({ length: 16 }, () => {
+      const glow = createBolt(0xff150a, 0.42, true);
+      const core = createBolt(0xfff0d8, 0.11, true);
+      // Pastikan petir selalu digambar di atas lantai tanpa terpotong
+      glow.mesh.material.depthTest = false;
+      core.mesh.material.depthTest = false;
+      glow.mesh.renderOrder = 6;
+      core.mesh.renderOrder = 7;
       g.add(glow.mesh, core.mesh);
       return { glow, core };
     });
 
-    // 3. 8 Petir vertikal meloncat dari tanah ke udara
+    // 3. 8 Percikan petir meloncat ke udara dari ujung retakan
     const skyArcs = Array.from({ length: 8 }, () => {
-      const arc = createBolt(0xff5533, 0.16, true);
+      const arc = createBolt(0xff3a18, 0.22, true);
+      arc.mesh.material.depthTest = false;
+      arc.mesh.renderOrder = 7;
       g.add(arc.mesh);
       return arc;
     });
@@ -579,12 +586,13 @@ export function createEntities() {
     g.userData["cracksFx"] = { baseMesh, coreMesh, groundArcs, skyArcs };
     return g;
   }, (ob, f, k, t) => {
-    ob.position.set(f.x, 0.07, f.z);
+    ob.position.set(f.x, 0.08, f.z);
     ob.rotation.y = f.yaw;
-    const grow = Math.min(1, f.t / 0.22);
+    const grow = Math.min(1, f.t / 0.25);
     ob.scale.set(grow, 1, grow);
 
-    const fade = Math.max(0, 1 - k * k);
+    // Bertahan terang selama 3.5 detik, lalu perlahan memudar halus di detik 4 sampai 5
+    const fade = Math.max(0, 1 - Math.pow(k, 2.5));
     const fx = ob.userData["cracksFx"] as {
       baseMesh: THREE.Mesh;
       coreMesh: THREE.Mesh;
@@ -592,8 +600,46 @@ export function createEntities() {
       skyArcs: ReturnType<typeof createBolt>[];
     };
 
+    // Efek retakan tanah berdenyut membara
+    const pulse = 0.75 + Math.sin(t * 16) * 0.25;
     matOf(fx.baseMesh).opacity = fade * 0.95;
-    matOf(fx.coreMesh).opacity = fade * (0.6 + Math.sin(t * 18) * 0.25);
+    matOf(fx.coreMesh).opacity = fade * pulse;
+
+    // 16 Petir merah merambat dan menari di tanah
+    fx.groundArcs.forEach(({ glow, core }, i) => {
+      const angle = (i * TAU) / 16 + Math.sin(i * 4.3 + Math.floor(t * 15)) * 0.18;
+      const reach = (7 + (i % 4) * 5.2 + Math.sin(t * 10 + i * 2) * 2.5) * grow;
+
+      const x2 = Math.cos(angle) * reach;
+      const z2 = Math.sin(angle) * reach;
+
+      // Ketinggian y dijamin selalu di atas lantai (0.05 .. 0.18) agar tidak hilang
+      glow.set(0, 0.08, 0, x2, 0.10, z2, 1.4 * fade, 0.38);
+      core.set(0, 0.08, 0, x2, 0.10, z2, 1.0 * fade, 0.12);
+
+      // Kedip listrik menyambar-nyambar
+      const spark = Math.sin(t * 32 + i * 5) > -0.2 ? 1 : 0.25;
+      matOf(glow.mesh).opacity = fade * spark * 0.85;
+      matOf(core.mesh).opacity = fade * spark;
+    });
+
+    // Petir yang meloncat ke atas udara
+    fx.skyArcs.forEach((arc, i) => {
+      const angle = (i * TAU) / 8 + Math.floor(t * 12) * 0.5;
+      const r = 6 + (i % 4) * 4;
+      const sx = Math.cos(angle) * r, sz = Math.sin(angle) * r;
+      const h = (2.5 + Math.sin(t * 18 + i) * 2) * fade;
+      arc.set(sx, 0.1, sz, sx + Math.sin(i * 3) * 1.5, h, sz + Math.cos(i * 3) * 1.5, 1.5 * fade);
+      matOf(arc.mesh).opacity = fade * (0.6 + Math.sin(t * 26 + i) * 0.4);
+    });
+
+    // Lingkaran aura merah dan percikan bara listrik di tanah
+    halo(f.x, 0.2, f.z, 22 * fade, 1.6, 0.65);
+    if (Math.random() < 0.75) {
+      const ra = Math.random() * TAU, dist = Math.random() * 20 * grow;
+      emit(4, f.x + Math.cos(ra) * dist, 0.1 + Math.random() * 1.2, f.z + Math.sin(ra) * dist, 3, 3.5, 0, 0.4, 0.25);
+    }
+  });
 
     // Perbarui petir tanah menyebar
     fx.groundArcs.forEach(({ glow, core }, i) => {
@@ -611,23 +657,6 @@ export function createEntities() {
       matOf(glow.mesh).opacity = fade * (0.6 + Math.sin(t * 28 + i) * 0.35);
       matOf(core.mesh).opacity = fade;
     });
-
-    // Petir meloncat ke udara dari ujung retakan
-    fx.skyArcs.forEach((arc, i) => {
-      const angle = (i * TAU) / 8 + Math.floor(t * 10) * 0.4;
-      const r = 8 + (i % 4) * 3.5;
-      const sx = Math.cos(angle) * r, sz = Math.sin(angle) * r;
-      const h = (3 + Math.sin(t * 16 + i) * 2.5) * fade;
-      arc.set(sx, 0.1, sz, sx + Math.sin(i * 4) * 2, h, sz + Math.cos(i * 4) * 2, 1.8 * fade);
-      matOf(arc.mesh).opacity = fade * (0.5 + Math.sin(t * 32 + i) * 0.4);
-    });
-
-    halo(f.x, 0.2, f.z, 24 * fade, 1.5, 0.7);
-    if (Math.random() < 0.65) {
-      const ra = Math.random() * TAU, dist = Math.random() * 20;
-      emit(4, f.x + Math.cos(ra) * dist, 0.2 + Math.random() * 2, f.z + Math.sin(ra) * dist, 2, 4, 0, 0.35, 0.2);
-    }
-  });
 
   // FX.RUPTURE: Pusaran atmosfer sebelum ledakan + sambaran dari langit ke Ea
   pool(FX.RUPTURE, 1, () => {
