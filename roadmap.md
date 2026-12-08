@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Pasang kit Gilgamesh: serangan 3 pedang, 150 portal/250 senjata, Enkidu terpisah dan Enuma Elish 25.000 damage.
+- [ ] Perbaiki tempelan rusak, sambungkan tombol R/HP, model Ea dan efek bersuara; uji desktop/landscape lalu simpan.
 - [x] Target ketajaman 740p tanpa penurunan otomatis ke resolusi buram; ukur biaya render dan kurangi outline berulang.
 - [x] Perbarui siluet empat boss sesuai gambar referensi dan tambahkan pola serangan berurutan.
 - [x] Tambahkan berkat pertempuran boss: damage, pertahanan, regenerasi, dan cooldown.

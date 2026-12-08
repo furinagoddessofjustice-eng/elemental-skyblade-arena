@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, type Fx, type Game } from "../engine";
-import { CAP_Q, PEGASUS } from "../rules";
-import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
+import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
+import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { batGeo, bruteGeo, buildBosses, shamanGeo, type BossRig } from "./bosses";
 import { createUltimates } from "./ultimates";
@@ -505,6 +505,59 @@ export function createEntities() {
     me.rotation.x = -PI / 2;
     return me;
   };
+  // Gilgamesh's treasure and dome share bounded GPU instance pools.
+  const GOLD=0xffd257,PALE=0xfff4c8,DEEP=0xd99a2a;
+  const geoOf=(b:PB,kind:"lit"|"glow"="lit")=>{const geo=b.geometry(kind);if(!geo)throw new Error("Missing Gilgamesh geometry");return geo;};
+  const weaponGeos=[
+    new PB().add(box(0.2,0.04,1.5),PALE,[0,0,0.55]).aim(shard(0.2,0.35,0.3),PALE,[0,0,1.3],[0,0,1]).add(box(0.06,0.06,1.4),GOLD,[0,0,0.55]).add(box(0.55,0.08,0.08),GOLD,[0,0,-0.22]).add(cyl(0.035,0.035,0.4,5),DEEP,[0,0,-0.45],[PI/2,0,0]).add(oct(0.07),0xff4a3a,[0,0,-0.68]),
+    new PB().add(cyl(0.035,0.035,2.2,5),GOLD,Z,[PI/2,0,0]).aim(crystal(0.12,0.7,4,0.2),PALE,[0,0,1.05],[0,0,1]).add(tor(0.12,0.02,TAU,10),DEEP,[0,0,1]).aim(shard(0.12,0.3),GOLD,[0,0,1.05],[0.7,0,-1]).aim(shard(0.12,0.3),GOLD,[0,0,1.05],[-0.7,0,-1]),
+    (()=>{const b=new PB().add(cyl(0.035,0.035,0.4,5),DEEP,[0,0,-0.55],[PI/2,0,0]).add(box(0.4,0.07,0.07),GOLD,[0,0,-0.33]);for(let i=0;i<6;i++)b.add(box(0.2-i*0.015,0.035,0.3),i%2?PALE:0xffe6a0,[i*i*0.012,0,-0.15+i*0.27],[0,i*0.09,0]);return b;})(),
+    new PB().add(cyl(0.04,0.04,1.8,5),DEEP,Z,[PI/2,0,0]).add(cyl(0.38,0.38,0.05,12),PALE,[0.25,0,0.75],Z,[1,1,0.75]).add(cyl(0.38,0.38,0.05,12),PALE,[-0.25,0,0.75],Z,[1,1,0.75]).add(oct(0.1),GOLD,[0,0,0.75]).aim(cone(0.06,0.3,4),GOLD,[0,0,1],[0,0,1]),
+  ].map(b=>geoOf(b));
+  // Worst-case RNG may select the same weapon for all 250 shots.
+  const blades=weaponGeos.map(geo=>inst(geo,m.lit,GIL_E.weapons));
+  const swordGeo=weaponGeos[0];if(!swordGeo)throw new Error("Missing golden sword");
+  const goldSwords=inst(swordGeo,m.lit,24);
+  const portalGeo=geoOf(new PB().add(tor(1,0.11,TAU,28),GOLD,Z,Z,1,"glow").add(tor(0.72,0.04,TAU,24),PALE,Z,Z,1,"glow").add(tor(0.45,0.03,TAU,20),GOLD,Z,Z,1,"glow"),"glow");
+  const portalDisc=new THREE.CircleGeometry(0.95,24);
+  const portals=inst(portalGeo,m.glow,256);
+  const portalCores=inst(portalDisc,fxMat(0xffc94a,0.6,true),256);
+  const bloomSource=glowSprite(GOLD,1);
+  const portalBlooms=inst(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:bloomSource.material.map,color:GOLD,transparent:true,opacity:0.48,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false}),256);bloomSource.material.dispose();
+  const linkMat=new THREE.MeshToonMaterial({color:0xe8dcb0,gradientMap:m.grad,transparent:true,opacity:1});
+  const links=inst(new THREE.TorusGeometry(0.16,0.045,5,10),linkMat,GIL_R.chains*48);
+  const spearMat=fxMat(GOLD,1);
+  const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
+  const eaCharge=new THREE.Group();root.add(eaCharge);
+  const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaPoint=new THREE.Vector3();
+  const eaArcs=Array.from({length:6},()=>{const core=createBolt(0xffe3bd,0.065),glow=createBolt(0xff2518,0.24,true);eaCharge.add(glow.mesh,core.mesh);return {core,glow};});
+
+  pool(FX.GATE,12,()=>{const g=new THREE.Group();g.add(new THREE.Mesh(portalGeo,m.glow),new THREE.Mesh(portalDisc,fxMat(0xffc94a,0.5,true)));return g;},(ob,f,k,t)=>{
+    ob.position.set(f.x,f.y,f.z);ob.rotation.set(0,f.yaw,t*3);ob.scale.setScalar(f.r*Math.sin(Math.min(1,k*1.2)*PI)+0.01);halo(f.x,f.y,f.z,2.2*(1-k),1,0.6);
+  });
+  pool(FX.RUPTURE,1,()=>{
+    const g=new THREE.Group();
+    const layers:[number,number,number,boolean][]=[[19,4,0x150307,false],[15,3,0xff2a14,true],[10,1.6,0xff8a5a,true]];
+    for(const [top,bot,c,add] of layers){const geo=new THREE.CylinderGeometry(top,bot,34,28,6,true);geo.translate(0,17,0);g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:swirlTex,color:c,transparent:true,opacity:add?0.75:0.55,depthWrite:false,side:THREE.DoubleSide,fog:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending})));}
+    g.add(swirl(0xff2a14,18));
+    const beam=createBolt(0xffe3bd,0.36),beamGlow=createBolt(0xff2518,1.15,true);g.add(beamGlow.mesh,beam.mesh);
+    const forks=Array.from({length:6},()=>{const arc=createBolt(0xff5235,0.12,true);g.add(arc.mesh);return arc;});
+    g.userData["release"]={beam,beamGlow,forks};return g;
+  },(ob,f,k,t)=>{
+    ob.position.set(f.x,0,f.z);const grow=Math.min(1,f.t/0.28);ob.scale.set(0.3+grow*0.7,grow,0.3+grow*0.7);
+    ob.children.forEach((c,i)=>{if(i>3)return;c.rotation.y=t*(i%2?-5:7)*(i+1)*0.4;matOf(c).opacity=(i===3?0.9:i===0?0.55:0.75)*Math.min(1,(1-k)*3);});
+    const disc=ob.children[3];if(disc)disc.position.y=0.12;
+    const release=ob.userData["release"] as {beam:ReturnType<typeof createBolt>;beamGlow:ReturnType<typeof createBolt>;forks:ReturnType<typeof createBolt>[]};
+    const width=ob.scale.x,height=Math.max(0.01,ob.scale.y),x=(f.x2-f.x)/width,y=f.y2/height,z=(f.z2-f.z)/width,flash=Math.max(0,1-f.t/0.85);
+    release.beam.set(x,y,z,0,0.4,0,1.8,0.38);release.beamGlow.set(x,y,z,0,0.4,0,2.2,1.3);matOf(release.beam.mesh).opacity=flash;matOf(release.beamGlow.mesh).opacity=flash*0.7;
+    release.forks.forEach((arc,i)=>{const a=i*TAU/6+t*0.6;arc.set(Math.cos(a)*7,20+Math.sin(t*8+i)*4,Math.sin(a)*7,Math.cos(a+0.7)*13,0.2,Math.sin(a+0.7)*13,2.8);matOf(arc.mesh).opacity=Math.min(1,(1-k)*3)*(0.55+Math.sin(t*25+i)*0.2);});
+    halo(f.x,6,f.z,26*(1-k),4,0.6);
+  });
+  pool(FX.CRACKS,1,()=>{
+    const pb=new PB();for(let i=0;i<14;i++){const a=i*TAU/14;for(let j=0;j<4;j++){const rr=3+j*5,aa=a+Math.sin(j*3+i)*0.08;pb.add(box(0.12,0.035,6),0xff3920,[Math.sin(aa)*rr,0.04,Math.cos(aa)*rr],[0,aa,0],1,"glow");}}
+    return pb.build();
+  },(ob,f,k)=>{ob.position.set(f.x,0,f.z);ob.rotation.y=f.yaw;ob.scale.setScalar(Math.min(1,f.t*4)*Math.min(1,(1-k)*4));});
+
   // tapered crescent, bright on its outer edge and fading inward
   const crescentGeo = (() => {
     const N = 32, pos: number[] = [], cl: number[] = [], idx: number[] = [];
@@ -1076,6 +1129,41 @@ export function createEntities() {
     if (g.phase !== "menu") shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
     if (p.dashT > 0) emit(g.active === 2 ? 2 : g.active === 3 ? 3 : g.active === 1 ? 1 : 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
+    eaCharge.visible=!!g.ea&&g.ea.t<GIL_Q.rise+GIL_Q.spin&&g.active===4;
+    if(eaCharge.visible&&eaTip&&g.ea){
+      eaTip.updateWorldMatrix(true,false);eaTip.getWorldPosition(eaPoint);const power=Math.min(1,g.ea.t/GIL_Q.rise);
+      eaArcs.forEach(({core,glow},i)=>{const a=i*TAU/6+t*(i%2?-1.3:1.3),radius=(2.8+Math.sin(t*11+i)*0.8)*power;
+        const x=eaPoint.x+Math.cos(a)*radius,z=eaPoint.z+Math.sin(a)*radius,y=eaPoint.y+(1.2+i%3*1.3)*power;
+        core.set(eaPoint.x,eaPoint.y,eaPoint.z,x,y,z,1.1*power,0.065);glow.set(eaPoint.x,eaPoint.y,eaPoint.z,x,y,z,1.4*power,0.24);
+        matOf(core.mesh).opacity=power*(0.8+Math.sin(t*36+i)*0.2);matOf(glow.mesh).opacity=power*0.55;
+      });halo(eaPoint.x,eaPoint.y+0.5,eaPoint.z,5.5*power,4,0.65);
+    }
+    let np=0;
+    const portal=(x:number,y:number,z:number,tx:number,ty:number,tz:number,s:number)=>{
+      if(np>=256||s<=0.01)return;o.position.set(x,y,z);direction.set(tx,ty,tz);o.lookAt(direction);o.rotateZ(t*1.5+np);o.scale.setScalar(s);o.updateMatrix();
+      portals.setMatrixAt(np,o.matrix);portalBlooms.setMatrixAt(np,o.matrix);portalCores.setMatrixAt(np++,o.matrix);
+    };
+    const gate=g.gate;
+    if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
+    const nbl=[0,0,0,0];
+    for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=GIL_E.weapons)continue;
+      o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar(b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1);o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
+    }
+    blades.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
+    let nl=0,nsp=0;const chn=g.chains;
+    if(chn){const el=GIL_R.fade-chn.t,vis=Math.min(1,chn.t/(GIL_R.fade-GIL_R.bind));linkMat.opacity=spearMat.opacity=vis;
+      for(const an of chn.anchors){portal(an.x,an.y,an.z,an.ex,0,an.ez,0.75*Math.min(1,el/0.25)*vis);
+        const shoot=Math.min(1,el/0.35),end=enkiduSpearPose(an),dx=end.x-an.x,dy=end.y-an.y,dz=end.z-an.z,len=Math.hypot(dx,dy,dz)||1;
+        const spacing=Math.max(0.27,len/47),N=Math.min(48,Math.floor(len*shoot/spacing)+1);
+        for(let i=0;i<N&&nl<GIL_R.chains*48;i++){const u=Math.min(shoot,i*spacing/len),sag=Math.sin(u*PI)*0.3*(1-shoot*0.7);
+          o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(end.x,end.y,end.z);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl++,o.matrix);
+        }
+        if(nsp<GIL_R.chains){const u=Math.min(shoot,1);o.position.set(an.x+dx*u,an.y+dy*u,an.z+dz*u);direction.set(o.position.x+end.direction.x,o.position.y+end.direction.y,o.position.z+end.direction.z);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
+      }
+    }
+    links.count=nl;links.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
+    for(const im of [portals,portalCores,portalBlooms]){im.count=np;im.instanceMatrix.needsUpdate=true;}
+
     // ---- enemies
     let ns = 0, ng = 0, ni = 0, nbat = 0, nbr = 0, nsh = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
@@ -1087,7 +1175,7 @@ export function createEntities() {
       else if (e.slowT > 0) col.setRGB(0.75, 0.9, 1.25);
       else col.setRGB(1, 1, 1);
       shadow(e.x, e.z, e.r * sc);
-      if (e.shield > 0 && e.kind !== 2 && nshield < 64) {
+      if (shieldActive(e.shield, e.bindT > 0) && e.kind !== 2 && nshield < 64) {
         o.position.set(e.x, e.y + e.r * 0.8, e.z);
         o.rotation.set(0, t * 0.35, 0);
         const sr = e.r * 1.75 * (1 + Math.sin(t * 5 + e.id) * 0.035);
@@ -1096,7 +1184,7 @@ export function createEntities() {
         shieldBubbles.setMatrixAt(nshield, o.matrix);
         shieldBubbles.setColorAt(nshield++, shieldCol.set(PALETTE[e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff));
       }
-      if ((e.elite > 0 || (e.kind === 2 && e.shield > 0)) && nelite < 64) {
+      if ((e.elite > 0 || (e.kind === 2 && shieldActive(e.shield, e.bindT > 0))) && nelite < 64) {
         o.position.set(e.x, 0.09, e.z);
         o.rotation.set(0, t * (e.elite === 2 ? 2.5 : -1.2), 0);
         o.scale.setScalar(e.r * (1.65 + Math.sin(t * 6 + e.id) * 0.15));
@@ -1183,14 +1271,16 @@ export function createEntities() {
     if (goblins.instanceColor) goblins.instanceColor.needsUpdate = true;
 
     // ---- projectiles
-    let na = 0, nb = 0, no = 0;
+    let na = 0, nb = 0, no = 0, ngold = 0;
     for (const pr of g.proj) {
       o.position.set(pr.x, pr.y, pr.z);
       o.rotation.set(0, Math.atan2(pr.vx, pr.vz), pr.kind === 1 ? t * 10 : 0);
       o.scale.setScalar(1);
       if (pr.kind === 2) o.rotation.set(t * 4, t * 6, 0);
       o.updateMatrix();
-      if (pr.kind === 0 && na < 48) {
+      if (pr.kind === 3 && ngold < 24) {
+        goldSwords.setMatrixAt(ngold++, o.matrix);
+      } else if (pr.kind === 0 && na < 48) {
         arrows.setMatrixAt(na++, o.matrix);
         if (na <= 8) halo(pr.x, pr.y, pr.z, 1.3, 0, 0.55);
         if (Math.random() < 0.5) emit(0, pr.x, pr.y, pr.z, 1, 0.5, 0, 0.3, 0.18);
@@ -1217,6 +1307,7 @@ export function createEntities() {
         if (Math.random() < 0.4) emit(1, o.position.x, o.position.y, o.position.z, 1, 0.4, 0, 0.4, 0.2);
       }
     }
+    goldSwords.count=ngold;goldSwords.instanceMatrix.needsUpdate=true;
     arrows.count = na;
     bigArrows.count = nb;
     orbs.count = no;

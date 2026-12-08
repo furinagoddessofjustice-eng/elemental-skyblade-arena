@@ -29,7 +29,7 @@ const DUSK_SPEED = 3;
 /** Floating damage numbers: pooled DOM labels, coloured by the element that dealt the hit. */
 const NUM_SLOTS = 40;
 const NUM_RISE = 1.5;
-const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "#fbbf24"];
+const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "var(--color-holy)"];
 const _proj = new THREE.Vector3();
 
 import { saveProgress } from "./auth-save";
@@ -51,7 +51,7 @@ export function beginWorldBoss(stage: number) {
   if (!startWorldBossTest(game, stage)) return;
   held.mouse = held.key = held.touch = false;
   keys.clear(); joy.x = joy.y = 0;
-  Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
+  Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, skill2: false, burst: false, dash: false, switchTo: -1 });
   cam.yaw = 0; cam.pitch = 0.38; cam.zoom = 1.55;
   syncHud();
 }
@@ -69,7 +69,7 @@ function syncHud() {
     left: g.enemies.length,
     kills: g.kills,
     active: g.active,
-    heroes: g.heroes.map((h) => ({ eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
+    heroes: g.heroes.map((h) => ({ rCd: h.rCd, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     dashCd: g.p.dashCd,
     boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossDef(boss.boss).name } : null,
@@ -242,6 +242,7 @@ export default function GameScreen() {
       const c = e.code;
       keys.add(c);
       if (c === "KeyE") input.skill = true;
+      else if (c === "KeyR") input.skill2 = true;
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;

@@ -15,6 +15,7 @@ import {
   Trophy,
   Maximize,
   Crown,
+  Link,
   type LucideIcon,
 } from "lucide-react";
 import { useHud } from "./store";
@@ -30,7 +31,7 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Sun, text: "text-holy", ring: "border-holy", bg: "bg-holy", title: "Holy Priestess" },
   { icon: Mountain, text: "text-obsidian", ring: "border-obsidian", bg: "bg-obsidian", title: "Obsidian Titan" },
   { icon: Zap, text: "text-electro", ring: "border-electro", bg: "bg-electro", title: "Electro Vanguard" },
-  { icon: Crown, text: "text-amber-300", ring: "border-amber-400", bg: "bg-amber-400", title: "King of Heroes" },
+  { icon: Crown, text: "text-holy", ring: "border-holy", bg: "bg-holy", title: "King of Heroes" },
 ];
 const JOY_R = 46;
 const RECORD_KEY = "skyfrost_offline_save_v1";
@@ -596,6 +597,7 @@ export function Hud() {
       <Btn label={`Burst: ${hero.qName}`} hint="Q" size="size-16" pos="right-[5.5rem] bottom-[5.5rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
         <L.icon className={`size-8 ${L.text}`} />
       </Btn>
+      {hero.rName && <Btn label={`Skill: ${hero.rName}`} hint="R" size="size-14" pos="right-[10.25rem] bottom-[4.25rem]" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}><Link className={`size-6 ${L.text}`} /></Btn>}
       <Btn label="Dash" hint="SPASI" size="size-14" pos="right-3 bottom-[7.25rem]" ring="border-primary-foreground/60" cd={s.dashCd} max={DASH.cd} onPress={() => (input.dash = true)}>
         <Wind className="size-6" />
       </Btn>

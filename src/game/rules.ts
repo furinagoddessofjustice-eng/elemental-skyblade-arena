@@ -68,16 +68,36 @@ export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 2
 export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage: 0.60, laser: 140, laserFinish: 210, range: 26, width: 1.1 };
 export const ANA_Q = { nuke: 1450, radius: 11 };
 
-/** Gilgamesh: King of Heroes. Enkidu binds all mobs and bosses for 5s, Gate of Babylon summons 18 flying weapons, Enuma Elish tears the world with colossal damage. */
-export const GILGAMESH = {
-  enkiduDur: 5.0,
-  gateCount: 18,
-  gateDur: 3.5,
-  gateDmg: 110,
-  gateR: 14,
-  eaNuke: 3600,
-  eaRadius: 16,
-};
+/** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
+export const GIL_ATK = { swords: 3, dmg: 120, interval: 0.4, speed: 34 };
+export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 150, hitR: 1.7, rMin: 18, rMax: 25, yMin: 4, yMax: 16, spacing: 3.5, speed: 48, hover: 5, stuck: 0.6 };
+export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
+export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
+export const GIL_Q = { nuke: 25000, rise: 0.5, spin: 1.3, strike: 0.6, slow: 0.5, slowScale: 0.3, height: 14 };
+export function divinePunishment(base: number, marked: boolean) { return marked ? base * (1 + GIL_R.vuln) : base; }
+export function shieldActive(shield: number, bound: boolean) { return shield > 0 && !bound; }
+export function enkiduSpearPose(a: { x: number; y: number; z: number; ex: number; ez: number }) {
+  const dx = a.ex - a.x, dy = -0.14 - a.y, dz = a.ez - a.z;
+  const length = Math.hypot(dx, dy, dz) || 1;
+  const direction = { x: dx / length, y: dy / length, z: dz / length };
+  return { x: a.ex - direction.x * 0.96, y: -0.14 - direction.y * 0.96, z: a.ez - direction.z * 0.96, direction };
+}
+/** Spaced dome portals; deterministic fallback also supports seeded/repeating RNGs. */
+export function babylonPortals(rng: () => number = Math.random) {
+  const out: { x: number; y: number; z: number }[] = [];
+  const insert = (x: number, y: number, z: number) => {
+    if (out.length < GIL_E.portals && out.every(q => (q.x-x)**2+(q.y-y)**2+(q.z-z)**2 >= GIL_E.spacing**2 - 1e-8)) out.push({x,y,z});
+  };
+  for (let tries=0; out.length<GIL_E.portals && tries<20000; tries++) {
+    const a=rng()*Math.PI*2, r=GIL_E.rMin+rng()*(GIL_E.rMax-GIL_E.rMin), y=GIL_E.yMin+rng()*(GIL_E.yMax-GIL_E.yMin);
+    insert(Math.cos(a)*r,y,Math.sin(a)*r);
+  }
+  for (let y=GIL_E.yMin; y<=GIL_E.yMax; y+=GIL_E.spacing) for (let r=GIL_E.rMin; r<=GIL_E.rMax; r+=GIL_E.spacing) {
+    const n=Math.floor(Math.PI*2/ (2*Math.asin(GIL_E.spacing/(2*r))));
+    for(let i=0;i<n;i++) insert(Math.cos(i*Math.PI*2/n)*r,y,Math.sin(i*Math.PI*2/n)*r);
+  }
+  return out;
+}
 
 export const CRIT = { rate: 0.05, damage: 0.50 };
 export function criticalStats(buffed: boolean) {
@@ -100,13 +120,15 @@ export interface HeroDef {
   qName: string;
   eCd: number;
   qCd: number;
+  rName?: string;
+  rCd?: number;
 }
 export const HEROES: readonly HeroDef[] = [
   { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 16, qCd: 20 },
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 14, qCd: 22 },
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 10, qCd: 14 },
   { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 14, qCd: 22 },
-  { name: "Gilgamesh", element: "Sovereign", eName: "Gate & Enkidu", qName: "Enuma Elish", eCd: 14, qCd: 24 },
+  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
 ];
 
 /** Permanent team buffs after killing `k` bosses. */

@@ -44,3 +44,6 @@ use the editor.
 - Boss terrain uses the same pure footprint constraints in rules as the scene's floor shapes, preventing invisible circular boundaries.
 - All danger zones share an instanced shader with exact cone angles; never add per-warning meshes, so attack variety does not multiply draw calls.
 - Render resolution uses a 740px shortest-axis floor and adaptive supersampling above it, avoiding performance fallbacks that blur the picture.
+
+- Gilgamesh skill state (Gate, blades, Enkidu and Ea) belongs to the pure simulation; scene effects use bounded instance pools so large barrages do not allocate meshes each frame.
+- Gilgamesh has an independent secondary skill input and HUD cooldown; derive party state from HEROES so new slots cannot be silently rejected.

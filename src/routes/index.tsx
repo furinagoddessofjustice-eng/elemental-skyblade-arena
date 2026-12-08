@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import GameScreen from "../game/Game";
 
 const TITLE = "Skyfrost Arena — Hack and Slash 3D";
-const DESC = "Game arena hack-and-slash 3D bergaya anime: mainkan empat pahlawan elemen, hadapi gelombang musuh dan boss di arena langit.";
+const DESC = "Game arena hack-and-slash 3D bergaya anime: mainkan lima pahlawan termasuk Gilgamesh, hadapi gelombang musuh dan boss di arena langit.";
 
 export const Route = createFileRoute("/")({
   ssr: false,

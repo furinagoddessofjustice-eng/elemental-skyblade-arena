@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { BASE_HP } from "./rules";
+import { BASE_HP, HEROES } from "./rules";
 
 export interface Hud {
   phase: "menu" | "playing" | "dead" | "victory";
@@ -9,7 +9,7 @@ export interface Hud {
   left: number;
   kills: number;
   active: number;
-  heroes: { eCd: number; qCd: number; eT: number; qT: number }[];
+  heroes: { rCd: number; eCd: number; qCd: number; eT: number; qT: number }[];
   switchCd: number;
   dashCd: number;
   boss: { hp: number; max: number; name: string } | null;
@@ -31,7 +31,7 @@ export const useHud = create<Hud>(() => ({
   left: 0,
   kills: 0,
   active: 0,
-  heroes: [0, 1, 2, 3].map(() => ({ eCd: 0, qCd: 0, eT: 0, qT: 0 })),
+  heroes: HEROES.map(() => ({ rCd: 0, eCd: 0, qCd: 0, eT: 0, qT: 0 })),
   switchCd: 0,
   dashCd: 0,
   boss: null,
