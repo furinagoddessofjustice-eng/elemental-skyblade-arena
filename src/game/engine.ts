@@ -963,7 +963,6 @@ function gilUpdate(g: Game, dt: number, real: number) {
     }
   }
 }
-}
 
 // ---------------------------------------------------------------- waves
 
