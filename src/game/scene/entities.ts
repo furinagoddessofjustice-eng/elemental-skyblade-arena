@@ -642,37 +642,6 @@ export function createEntities() {
     }
   });
 
-      const x2 = Math.cos(angle) * reach;
-      const z2 = Math.sin(angle) * reach;
-
-      // Ketinggian y dijamin selalu di atas lantai (0.05 .. 0.18) agar tidak hilang
-      glow.set(0, 0.08, 0, x2, 0.10, z2, 1.4 * fade, 0.38);
-      core.set(0, 0.08, 0, x2, 0.10, z2, 1.0 * fade, 0.12);
-
-      // Kedip listrik menyambar-nyambar
-      const spark = Math.sin(t * 32 + i * 5) > -0.2 ? 1 : 0.25;
-      matOf(glow.mesh).opacity = fade * spark * 0.85;
-      matOf(core.mesh).opacity = fade * spark;
-    });
-
-    // Petir yang meloncat ke atas udara
-    fx.skyArcs.forEach((arc, i) => {
-      const angle = (i * TAU) / 8 + Math.floor(t * 12) * 0.5;
-      const r = 6 + (i % 4) * 4;
-      const sx = Math.cos(angle) * r, sz = Math.sin(angle) * r;
-      const h = (2.5 + Math.sin(t * 18 + i) * 2) * fade;
-      arc.set(sx, 0.1, sz, sx + Math.sin(i * 3) * 1.5, h, sz + Math.cos(i * 3) * 1.5, 1.5 * fade);
-      matOf(arc.mesh).opacity = fade * (0.6 + Math.sin(t * 26 + i) * 0.4);
-    });
-
-    // Lingkaran aura merah dan percikan bara listrik di tanah
-    halo(f.x, 0.2, f.z, 22 * fade, 1.6, 0.65);
-    if (Math.random() < 0.75) {
-      const ra = Math.random() * TAU, dist = Math.random() * 20 * grow;
-      emit(4, f.x + Math.cos(ra) * dist, 0.1 + Math.random() * 1.2, f.z + Math.sin(ra) * dist, 3, 3.5, 0, 0.4, 0.25);
-    }
-  });
-
   // FX.RUPTURE: Pusaran atmosfer sebelum ledakan + sambaran dari langit ke Ea
   pool(FX.RUPTURE, 1, () => {
     const g = new THREE.Group();
@@ -1361,13 +1330,11 @@ export function createEntities() {
           matOf(glow.mesh).opacity = 0.8;
         });
 
-        halo(eaPoint.x, eaPoint.y, eaPoint.z, 9, 4, 0.85);
+              halo(eaPoint.x, eaPoint.y, eaPoint.z, 9, 4, 0.85);
       }
     }
-
-      halo(eaPoint.x, eaPoint.y + 0.5, eaPoint.z, 4.2 * power, 4, 0.45);
-    }
     let np=0;
+
     const portal=(x:number,y:number,z:number,tx:number,ty:number,tz:number,s:number)=>{
       if(np>=256||s<=0.01)return;o.position.set(x,y,z);direction.set(tx,ty,tz);o.lookAt(direction);o.rotateZ(t*1.5+np);o.scale.setScalar(s);o.updateMatrix();
       portals.setMatrixAt(np,o.matrix);portalBlooms.setMatrixAt(np,o.matrix);portalCores.setMatrixAt(np++,o.matrix);
