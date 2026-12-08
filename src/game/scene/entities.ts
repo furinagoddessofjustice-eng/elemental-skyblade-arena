@@ -563,39 +563,36 @@ export function createEntities() {
     return cb.geometry("glow")!;
   })();
 
-    // FX.CRACKS: Retakan kawah membara + 16 petir merah menyambar di tanah selama 5 detik
+      // FX.CRACKS: Retakan pola merah + lingkaran pusat kecil + petir tipis merambat dari tengah
   pool(FX.CRACKS, 1, () => {
     const g = new THREE.Group();
-    // 1. Lapisan retakan tanah merah crimson membara + inti oranye menyala
+    // 1. Pola retakan tanah merah membara
     const baseMesh = new THREE.Mesh(crackGeo, addV(0xff140c));
-    const coreMesh = new THREE.Mesh(crackGeo, addV(0xff9933));
+    const coreMesh = new THREE.Mesh(crackGeo, addV(0xff8822));
     coreMesh.scale.set(0.92, 1, 0.92);
     coreMesh.position.y = 0.02;
     g.add(baseMesh, coreMesh);
 
-    // 2. 16 Busur petir merah merambat di atas tanah (dijamin di atas lantai, tidak tenggelam)
+    // 2. Lingkaran cincin kecil tipis di pusat retakan
+    const ringGeo = new THREE.RingGeometry(0.7, 0.86, 32);
+    const centerRing = new THREE.Mesh(ringGeo, addV(0xff2515));
+    centerRing.rotation.x = -PI / 2;
+    centerRing.position.y = 0.03;
+    g.add(centerRing);
+
+    // 3. 16 Busur petir tipis halus merambat dari pusat ke arah luar
     const groundArcs = Array.from({ length: 16 }, () => {
-      const glow = createBolt(0xff150a, 0.42, true);
-      const core = createBolt(0xfff0d8, 0.11, true);
-      // Pastikan petir selalu digambar di atas lantai tanpa terpotong
+      const glow = createBolt(0xff160b, 0.045, true);
+      const core = createBolt(0xfff2e0, 0.014, true);
       glow.mesh.material.depthTest = false;
       core.mesh.material.depthTest = false;
-      glow.mesh.renderOrder = 6;
-      core.mesh.renderOrder = 7;
+      glow.mesh.renderOrder = 8;
+      core.mesh.renderOrder = 9;
       g.add(glow.mesh, core.mesh);
       return { glow, core };
     });
 
-    // 3. 8 Percikan petir meloncat ke udara dari ujung retakan
-    const skyArcs = Array.from({ length: 8 }, () => {
-      const arc = createBolt(0xff3a18, 0.22, true);
-      arc.mesh.material.depthTest = false;
-      arc.mesh.renderOrder = 7;
-      g.add(arc.mesh);
-      return arc;
-    });
-
-    g.userData["cracksFx"] = { baseMesh, coreMesh, groundArcs, skyArcs };
+    g.userData["cracksFx"] = { baseMesh, coreMesh, centerRing, groundArcs };
     return g;
   }, (ob, f, k, t) => {
     ob.position.set(f.x, 0.08, f.z);
@@ -603,24 +600,47 @@ export function createEntities() {
     const grow = Math.min(1, f.t / 0.25);
     ob.scale.set(grow, 1, grow);
 
-    // Bertahan terang selama 3.5 detik, lalu perlahan memudar halus di detik 4 sampai 5
     const fade = Math.max(0, 1 - Math.pow(k, 2.5));
     const fx = ob.userData["cracksFx"] as {
       baseMesh: THREE.Mesh;
       coreMesh: THREE.Mesh;
+      centerRing: THREE.Mesh;
       groundArcs: { glow: ReturnType<typeof createBolt>; core: ReturnType<typeof createBolt> }[];
-      skyArcs: ReturnType<typeof createBolt>[];
     };
 
-    // Efek retakan tanah berdenyut membara
     const pulse = 0.75 + Math.sin(t * 16) * 0.25;
     matOf(fx.baseMesh).opacity = fade * 0.95;
     matOf(fx.coreMesh).opacity = fade * pulse;
+    matOf(fx.centerRing).opacity = fade * (0.8 + Math.sin(t * 22) * 0.2);
 
-    // 16 Petir merah merambat dan menari di tanah
+    // Petir tipis merambat dari lingkaran tengah keluar menyusuri pola retakan merah
     fx.groundArcs.forEach(({ glow, core }, i) => {
-      const angle = (i * TAU) / 16 + Math.sin(i * 4.3 + Math.floor(t * 15)) * 0.18;
-      const reach = (7 + (i % 4) * 5.2 + Math.sin(t * 10 + i * 2) * 2.5) * grow;
+      const progress = ((t * 2.2 + i * 0.0625) % 1);
+      const startR = 0.8 + progress * 13 * grow;
+      const segLen = (1.4 + Math.sin(t * 16 + i) * 0.6) * grow;
+      const endR = startR + segLen;
+      const angle = (i * TAU) / 16 + Math.sin(i * 3.7 + Math.floor(t * 12)) * 0.14;
+
+      const x1 = Math.cos(angle) * startR;
+      const z1 = Math.sin(angle) * startR;
+      const x2 = Math.cos(angle) * endR;
+      const z2 = Math.sin(angle) * endR;
+
+      // Petir tipis super halus (core: 0.014, glow: 0.045)
+      glow.set(x1, 0.06, z1, x2, 0.06, z2, 0.9 * fade, 0.045);
+      core.set(x1, 0.06, z1, x2, 0.06, z2, 1.0 * fade, 0.014);
+
+      const spark = Math.sin(t * 36 + i * 7) > -0.1 ? 1 : 0.2;
+      matOf(glow.mesh).opacity = fade * spark * 0.8;
+      matOf(core.mesh).opacity = fade * spark;
+    });
+
+    halo(f.x, 0.15, f.z, 16 * fade, 1.4, 0.45);
+    if (Math.random() < 0.65) {
+      const ra = Math.random() * TAU, dist = Math.random() * 14 * grow;
+      emit(4, f.x + Math.cos(ra) * dist, 0.08 + Math.random() * 0.6, f.z + Math.sin(ra) * dist, 1.8, 2.0, 0, 0.3, 0.18);
+    }
+  });
 
       const x2 = Math.cos(angle) * reach;
       const z2 = Math.sin(angle) * reach;
