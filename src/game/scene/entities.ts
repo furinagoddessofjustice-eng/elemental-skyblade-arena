@@ -530,7 +530,13 @@ export function createEntities() {
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
   const eaCharge=new THREE.Group();root.add(eaCharge);
   const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaPoint=new THREE.Vector3();
-  const eaArcs=Array.from({length:6},()=>{const core=createBolt(0xffe3bd,0.065),glow=createBolt(0xff2518,0.24,true);eaCharge.add(glow.mesh,core.mesh);return {core,glow};});
+    // Petir dibuat lebih tipis (core: 0.018, glow: 0.075) agar tampak seperti sambaran filamen listrik tajam
+  const eaArcs = Array.from({ length: 8 }, () => {
+    const core = createBolt(0xfff1e0, 0.018);
+    const glow = createBolt(0xff2211, 0.075, true);
+    eaCharge.add(glow.mesh, core.mesh);
+    return { core, glow };
+  });
 
   pool(FX.GATE,12,()=>{const g=new THREE.Group();g.add(new THREE.Mesh(portalGeo,m.glow),new THREE.Mesh(portalDisc,fxMat(0xffc94a,0.5,true)));return g;},(ob,f,k,t)=>{
     ob.position.set(f.x,f.y,f.z);ob.rotation.set(0,f.yaw,t*3);ob.scale.setScalar(f.r*Math.sin(Math.min(1,k*1.2)*PI)+0.01);halo(f.x,f.y,f.z,2.2*(1-k),1,0.6);
