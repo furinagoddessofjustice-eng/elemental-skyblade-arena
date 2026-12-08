@@ -556,8 +556,8 @@ export function createEntities() {
     pool(FX.CRACKS, 1, () => {
     const pb = new PB();
     // 1. Kawah lubang hitam kehampaan di tengah (crater hole)
-    pb.add(cyl(3.6, 3.2, 0.08, 24), 0x0a0505, [0, 0.02, 0], Z, 1, "toon");
-    pb.add(tor(3.5, 0.22, 8, 24), 0x4a110a, [0, 0.04, 0], [PI / 2, 0, 0], 1, "toon");
+    pb.add(cyl(3.6, 3.2, 0.08, 24), 0x0a0505, [0, 0.02, 0], Z, 1, "lit");
+    pb.add(tor(3.5, 0.22, 8, 24), 0x4a110a, [0, 0.04, 0], [PI / 2, 0, 0], 1, "lit");
 
     // 2. 6 Cabang retakan tanah organik berliku & tersamar (jarang, tidak kaku)
     for (let i = 0; i < 6; i++) {
@@ -575,7 +575,7 @@ export function createEntities() {
         // Puing batu terangkat di samping rekahan
         if (s > 0) {
           const side = (s % 2 === 0 ? 1 : -1) * 0.45;
-          pb.add(shard(0.4, 0.35, 0.7), 0x1f1414, [Math.sin(midA) * midR + Math.cos(midA) * side, 0.12, Math.cos(midA) * midR - Math.sin(midA) * side], [0.3, midA, 0.4], 1, "toon");
+          pb.add(shard(0.4, 0.35, 0.7), 0x1f1414, [Math.sin(midA) * midR + Math.cos(midA) * side, 0.12, Math.cos(midA) * midR - Math.sin(midA) * side], [0.3, midA, 0.4], 1, "lit");
         }
         curR += segLen;
         curA = nextA;
@@ -585,7 +585,7 @@ export function createEntities() {
     // 3. Puing batu terangkat melingkar di bibir lubang
     for (let r = 0; r < 8; r++) {
       const ra = (r * TAU) / 8 + 0.2;
-      pb.add(shard(0.65, 0.5, 0.9), 0x241212, [Math.sin(ra) * 3.8, 0.18, Math.cos(ra) * 3.8], [0.4, ra, -0.3], 1, "toon");
+      pb.add(shard(0.65, 0.5, 0.9), 0x241212, [Math.sin(ra) * 3.8, 0.18, Math.cos(ra) * 3.8], [0.4, ra, -0.3], 1, "lit");
     }
 
     const g = pb.build();
