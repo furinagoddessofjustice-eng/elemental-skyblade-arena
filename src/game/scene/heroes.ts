@@ -863,7 +863,18 @@ function buildEa(parent: THREE.Object3D) {
     pb.build(sg);
     segs.push(sg);
   }
-  const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 1.4, 12, 1, true), fxMat(0xff2a18, 0.45, true));
+  const glow = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.18, 0.14, 1.4, 12, 1, true),
+  new THREE.MeshBasicMaterial({
+    color: 0xff2a18,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  })
+);
+
   glow.position.y = 0.85;
   ea.add(glow);
   return { ea, root: ea, segs, glow };
