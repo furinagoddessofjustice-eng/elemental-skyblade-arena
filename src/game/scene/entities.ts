@@ -1279,21 +1279,72 @@ export function createEntities() {
     if (g.phase !== "menu") shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
     if (p.dashT > 0) emit(g.active === 2 ? 2 : g.active === 3 ? 3 : g.active === 1 ? 1 : 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
-    eaCharge.visible=!!g.ea&&g.ea.t<GIL_Q.rise+GIL_Q.spin&&g.active===4;
-    if(eaCharge.visible&&eaTip&&g.ea){
-      eaTip.updateWorldMatrix(true,false);eaTip.getWorldPosition(eaPoint);const power=Math.min(1,g.ea.t/GIL_Q.rise);
-            eaArcs.forEach(({ core, glow }, i) => {
-        const a = (i * TAU) / 8 + t * (i % 2 ? -1.6 : 1.6);
-        const radius = (2.2 + Math.sin(t * 14 + i) * 0.6) * power;
-        const x = eaPoint.x + Math.cos(a) * radius;
-        const z = eaPoint.z + Math.sin(a) * radius;
-        const y = eaPoint.y + (0.8 + (i % 3) * 1.1) * power;
-        // Ketebalan core 0.018 & glow 0.075 (halus & berderak tajam)
-        core.set(eaPoint.x, eaPoint.y, eaPoint.z, x, y, z, 1.1 * power, 0.018);
-        glow.set(eaPoint.x, eaPoint.y, eaPoint.z, x, y, z, 1.3 * power, 0.075);
-        matOf(core.mesh).opacity = power * (0.85 + Math.sin(t * 40 + i) * 0.15);
-        matOf(glow.mesh).opacity = power * 0.45;
-      });
+        // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
+    eaCharge.visible = !!g.ea && g.active === 4;
+    if (eaCharge.visible && eaTip && g.ea) {
+      eaTip.updateWorldMatrix(true, false);
+      eaTip.getWorldPosition(eaPoint);
+      const e = g.ea;
+      const T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin;
+
+      if (e.t < T2) {
+        // FASE 1: Ea diangkat & berputar kencang — Petir gahar, tebal, dan sangat banyak
+        const spinPower = Math.min(1, e.t / T1);
+
+        eaArcs.forEach(({ core, glow }, i) => {
+          if (i < 8) {
+            // Lapis A: 8 Petir spiral rapat membungkus putaran 3 silinder Ea secara ganas
+            const a = (i * TAU) / 8 + t * (i % 2 ? -5.5 : 5.5);
+            const r = 0.26 + Math.sin(t * 30 + i * 3) * 0.12;
+            const hOffset = ((i / 7) * 1.8 - 0.9) * spinPower;
+            const x = eaPoint.x + Math.cos(a) * r;
+            const z = eaPoint.z + Math.sin(a) * r;
+            const y = eaPoint.y + hOffset;
+
+            // Tebal & menyengat di sekitar bilah Ea
+            core.set(eaPoint.x, eaPoint.y + hOffset * 0.4, eaPoint.z, x, y, z, 1.2 * spinPower, 0.048);
+            glow.set(eaPoint.x, eaPoint.y + hOffset * 0.4, eaPoint.z, x, y, z, 1.4 * spinPower, 0.22);
+            matOf(core.mesh).opacity = spinPower * (0.85 + Math.sin(t * 40 + i) * 0.15);
+            matOf(glow.mesh).opacity = spinPower * 0.75;
+          } else {
+            // Lapis B: 10 Petir raksasa meloncat liar ke udara dan langit di sekeliling Gilgamesh
+            const a = ((i - 8) * TAU) / 10 + Math.sin(t * 18 + i) * 0.4;
+            const jumpR = (1.8 + ((i % 3) * 1.2) + Math.sin(t * 22 + i) * 0.6) * spinPower;
+            const jumpY = (1.2 + ((i % 4) * 0.9) + Math.sin(t * 28 + i * 2) * 0.5) * spinPower;
+            const x = eaPoint.x + Math.cos(a) * jumpR;
+            const z = eaPoint.z + Math.sin(a) * jumpR;
+            const y = eaPoint.y + jumpY;
+
+            core.set(eaPoint.x, eaPoint.y, eaPoint.z, x, y, z, 1.6 * spinPower, 0.055);
+            glow.set(eaPoint.x, eaPoint.y, eaPoint.z, x, y, z, 1.8 * spinPower, 0.26);
+            matOf(core.mesh).opacity = spinPower * (0.9 + Math.sin(t * 35 + i * 4) * 0.1);
+            matOf(glow.mesh).opacity = spinPower * 0.85;
+          }
+        });
+
+        // Dentum halo cahaya merah tebal di sekitar Ea saat berputar
+        halo(eaPoint.x, eaPoint.y, eaPoint.z, 7 * spinPower, 4, 0.75);
+      } else {
+        // FASE 2: Gilgamesh mengarahkan Ea menunjuk ke bawah
+        // Ke-18 petir tebal langsung menyatu menyambar lurus ke titik target tanah 
+        const strikeProg = Math.min(1, (e.t - T2) / GIL_Q.strike);
+        eaArcs.forEach(({ core, glow }, i) => {
+          const spreadA = (i * TAU) / 18 + Math.sin(t * 24 + i) * 0.25;
+          const groundSpread = (0.5 + (i % 4) * 0.8) * (1 - strikeProg * 0.6);
+          const targetX = e.x + Math.cos(spreadA) * groundSpread;
+          const targetZ = e.z + Math.sin(spreadA) * groundSpread;
+          const curY = eaPoint.y + (0 - eaPoint.y) * strikeProg;
+
+          core.set(eaPoint.x, eaPoint.y, eaPoint.z, targetX, curY, targetZ, 1.6, 0.052);
+          glow.set(eaPoint.x, eaPoint.y, eaPoint.z, targetX, curY, targetZ, 1.9, 0.25);
+          matOf(core.mesh).opacity = 0.95;
+          matOf(glow.mesh).opacity = 0.8;
+        });
+
+        halo(eaPoint.x, eaPoint.y, eaPoint.z, 9, 4, 0.85);
+      }
+    }
+
       halo(eaPoint.x, eaPoint.y + 0.5, eaPoint.z, 4.2 * power, 4, 0.45);
     }
     let np=0;
