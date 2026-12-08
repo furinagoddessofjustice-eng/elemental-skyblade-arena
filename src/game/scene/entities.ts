@@ -1276,11 +1276,19 @@ export function createEntities() {
     eaCharge.visible=!!g.ea&&g.ea.t<GIL_Q.rise+GIL_Q.spin&&g.active===4;
     if(eaCharge.visible&&eaTip&&g.ea){
       eaTip.updateWorldMatrix(true,false);eaTip.getWorldPosition(eaPoint);const power=Math.min(1,g.ea.t/GIL_Q.rise);
-      eaArcs.forEach(({core,glow},i)=>{const a=i*TAU/6+t*(i%2?-1.3:1.3),radius=(2.8+Math.sin(t*11+i)*0.8)*power;
-        const x=eaPoint.x+Math.cos(a)*radius,z=eaPoint.z+Math.sin(a)*radius,y=eaPoint.y+(1.2+i%3*1.3)*power;
-        core.set(eaPoint.x,eaPoint.y,eaPoint.z,x,y,z,1.1*power,0.065);glow.set(eaPoint.x,eaPoint.y,eaPoint.z,x,y,z,1.4*power,0.24);
-        matOf(core.mesh).opacity=power*(0.8+Math.sin(t*36+i)*0.2);matOf(glow.mesh).opacity=power*0.55;
-      });halo(eaPoint.x,eaPoint.y+0.5,eaPoint.z,5.5*power,4,0.65);
+            eaArcs.forEach(({ core, glow }, i) => {
+        const a = (i * TAU) / 8 + t * (i % 2 ? -1.6 : 1.6);
+        const radius = (2.2 + Math.sin(t * 14 + i) * 0.6) * power;
+        const x = eaPoint.x + Math.cos(a) * radius;
+        const z = eaPoint.z + Math.sin(a) * radius;
+        const y = eaPoint.y + (0.8 + (i % 3) * 1.1) * power;
+        // Ketebalan core 0.018 & glow 0.075 (halus & berderak tajam)
+        core.set(eaPoint.x, eaPoint.y, eaPoint.z, x, y, z, 1.1 * power, 0.018);
+        glow.set(eaPoint.x, eaPoint.y, eaPoint.z, x, y, z, 1.3 * power, 0.075);
+        matOf(core.mesh).opacity = power * (0.85 + Math.sin(t * 40 + i) * 0.15);
+        matOf(glow.mesh).opacity = power * 0.45;
+      });
+      halo(eaPoint.x, eaPoint.y + 0.5, eaPoint.z, 4.2 * power, 4, 0.45);
     }
     let np=0;
     const portal=(x:number,y:number,z:number,tx:number,ty:number,tz:number,s:number)=>{
