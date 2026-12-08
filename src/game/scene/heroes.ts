@@ -844,63 +844,53 @@ function pierro(): HeroView {
 function buildEa(parent: THREE.Object3D) {
   const ea = grp(parent, 0, -0.62, 0);
   ea.rotation.x = PI;
-  const tip = grp(ea, 0, 1.62, 0);
+  // Titik ujung runcing untuk anchor tembakan petir
+  const tip = grp(ea, 0, 1.82, 0);
   tip.name = "ea-charge-tip";
 
   const GOLD = 0xe0ad36, GOLD_DARK = 0xb3821e, BLU = 0x1b2878, BK = 0x0c0d12, RED_GLOW = 0xff1e12;
 
-  // 1. Pommel Bawah & Gagang Berulir (Sesuai referensi render1.jpg)
+  // 1. Pommel Bawah Bersirip Kapak & Gagang Emas Berulir
   const hilt = new PB()
-    // Sirip kapak emas pipih di ujung paling bawah
-    .aim(shard(0.12, 0.22, 0.018), GOLD, [0, -0.32, 0], [0, -1, 0])
-    // Knob bola & kerah aksen biru
-    .add(sph(0.045, 8, 6), GOLD, [0, -0.21, 0])
-    .add(tor(0.048, 0.012, TAU, 12), BLU, [0, -0.21, 0], [PI / 2, 0, 0])
-    // Batang gagang silinder emas berulir
-    .add(cyl(0.026, 0.03, 0.34, 8), GOLD, [0, -0.04, 0])
+    .aim(shard(0.12, 0.24, 0.018), GOLD, [0, -0.34, 0], [0, -1, 0])
+    .add(sph(0.045, 8, 6), GOLD, [0, -0.22, 0])
+    .add(tor(0.048, 0.012, TAU, 12), BLU, [0, -0.22, 0], [PI / 2, 0, 0])
+    .add(cyl(0.026, 0.03, 0.36, 8), GOLD, [0, -0.04, 0])
     .add(tor(0.034, 0.008, TAU, 10), GOLD_DARK, [0, -0.12, 0], [PI / 2, 0, 0])
     .add(tor(0.034, 0.008, TAU, 10), GOLD_DARK, [0, 0.04, 0], [PI / 2, 0, 0]);
 
-  // 2. Guard Emas Bersayap (Winged Flanges) dengan Aksen Sayap Biru Safir
+  // 2. Guard Emas Bersayap 3 Lapis dengan Ukiran Sayap Biru Safir
   for (let f = 0; f < 3; f++) {
     const a = (f * TAU) / 3;
     const ca = Math.cos(a), sa = Math.sin(a);
-    // Sirip emas melengkung ke atas
-    hilt.aim(shard(0.16, 0.42, 0.04), GOLD, [ca * 0.08, 0.18, sa * 0.08], [ca * 0.7, 1, sa * 0.7]);
-    hilt.aim(cone(0.05, 0.22, 4), GOLD_DARK, [ca * 0.12, 0.24, sa * 0.12], [ca * 0.6, 1, sa * 0.6]);
-    // Ukiran biru safir di permukaan sayap emas
-    hilt.aim(shard(0.07, 0.26, 0.02), BLU, [ca * 0.09, 0.22, sa * 0.09], [ca * 0.72, 1, sa * 0.72], 1, "lit");
+    hilt.aim(shard(0.16, 0.44, 0.04), GOLD, [ca * 0.08, 0.18, sa * 0.08], [ca * 0.7, 1, sa * 0.7]);
+    hilt.aim(cone(0.05, 0.24, 4), GOLD_DARK, [ca * 0.12, 0.24, sa * 0.12], [ca * 0.6, 1, sa * 0.6]);
+    hilt.aim(shard(0.07, 0.28, 0.02), BLU, [ca * 0.09, 0.22, sa * 0.09], [ca * 0.72, 1, sa * 0.72], 1, "lit");
   }
-  // Cincin emas pengunci pangkal bilah
   hilt.add(tor(0.13, 0.022, TAU, 16), GOLD, [0, 0.24, 0], [PI / 2, 0, 0]);
   hilt.build(ea);
 
-  // 3. Tiga Segmen Silinder Hitam Berputar dengan Garis Geometris Merah
+  // 3. Tiga Segmen Silinder Hitam dengan Pola Cuneiform Merah Menyala
   const segs: THREE.Group[] = [];
   for (let i = 0; i < 3; i++) {
     const sg = grp(ea, 0, 0.44 + i * 0.38, 0);
     const rr = 0.118;
     const segH = 0.34;
     const pb = new PB()
-      // Tubuh drum silinder hitam pekat
       .add(cyl(rr, rr, segH, 16), BK, [0, 0, 0])
-      // Cincin glif merah membara di atas & bawah silinder
       .add(tor(rr * 1.02, 0.012, TAU, 20), RED_GLOW, [0, segH * 0.38, 0], [PI / 2, 0, 0], 1, "glow")
       .add(tor(rr * 1.02, 0.012, TAU, 20), RED_GLOW, [0, -segH * 0.38, 0], [PI / 2, 0, 0], 1, "glow");
 
-    // Pola ukiran cuneiform merah melingkar di badan silinder (4 sisi berselang-seling)
     for (let c = 0; c < 4; c++) {
       const ang = (c * TAU) / 4 + (i * 0.4);
       const cx = Math.cos(ang) * rr * 0.98;
       const cz = Math.sin(ang) * rr * 0.98;
-      // Garis vertikal & cabang siku cuneiform
       pb.add(box(0.018, segH * 0.62, 0.015), RED_GLOW, [cx, 0, cz], [0, ang, 0], 1, "glow");
       if (c % 2 === 0) {
         pb.add(box(0.045, 0.016, 0.015), RED_GLOW, [cx, 0.06, cz], [0, ang, 0], 1, "glow");
       }
     }
 
-    // Cincin emas pemisah antar segmen
     if (i < 2) {
       pb.add(tor(rr * 1.04, 0.014, TAU, 16), GOLD, [0, segH * 0.5 + 0.02, 0], [PI / 2, 0, 0]);
     }
@@ -908,17 +898,24 @@ function buildEa(parent: THREE.Object3D) {
     segs.push(sg);
   }
 
-  // 4. Mahkota Penutup Emas di Ujung Tip
-  new PB()
-    .add(cyl(0.115, 0.08, 0.12, 12), GOLD, [0, 1.54, 0])
-    .add(cone(0.08, 0.14, 6), GOLD_DARK, [0, 1.63, 0])
-    .add(gem(0.035, 0.08), RED_GLOW, [0, 1.62, 0], Z, 1, "glow")
-    .build(ea);
+  // 4. Mahkota Penutup Emas Runcing di Pucuk Ea (Needle Crown Finial)
+  const tipGeo = new PB()
+    .add(cyl(0.118, 0.095, 0.08, 16), GOLD, [0, 1.54, 0])
+    .add(tor(0.10, 0.012, TAU, 16), GOLD_DARK, [0, 1.54, 0], [PI / 2, 0, 0])
+    .add(cyl(0.09, 0.05, 0.14, 8), GOLD, [0, 1.63, 0])
+    .add(cone(0.05, 0.22, 6), GOLD, [0, 1.77, 0])
+    .add(crystal(0.022, 0.16, 4, 0.06), RED_GLOW, [0, 1.82, 0], Z, 1, "glow");
 
-  // 5. Efek Aura Merah Halus & Samar (Bukan paralon/pipa kaku!)
-  // Menggunakan glow sprite lembut berdenyut dengan opacity sangat tipis (0.14)
-  const glow = glowSprite(0xff2211, 2.2, 0.14);
-  glow.position.y = 0.95;
+  // 4 bilah taring emas runcing yang menangkup moncong
+  for (let c = 0; c < 4; c++) {
+    const a = (c * TAU) / 4;
+    tipGeo.aim(shard(0.035, 0.22, 0.015), GOLD_DARK, [Math.cos(a) * 0.075, 1.62, Math.sin(a) * 0.075], [Math.cos(a) * 0.2, 1, Math.sin(a) * 0.2]);
+  }
+  tipGeo.build(ea);
+
+  // 5. Efek Aura Merah Halus & Samar
+  const glow = glowSprite(0xff2211, 2.0, 0.12);
+  glow.position.y = 1.0;
   ea.add(glow);
 
   return { ea, root: ea, segs, glow };
