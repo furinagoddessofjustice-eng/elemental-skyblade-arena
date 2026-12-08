@@ -954,7 +954,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       sfx(g, "ea_boom");
     }
 
-    if (ea.t >= T3 + 1) {
+        if (ea.t >= T3 + 1) {
       g.ea = null;
       p.y = 0;
       p.castT = 0;
@@ -962,6 +962,11 @@ function gilUpdate(g: Game, dt: number, real: number) {
       if (h) h.qT = 0;
     }
   }
+}
+}
+
+// ---------------------------------------------------------------- waves
+
 
 // ---------------------------------------------------------------- waves
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
