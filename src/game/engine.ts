@@ -262,14 +262,10 @@ export interface Game {
   enemies: Enemy[];
   proj: Proj[];
   fx: Fx[];
-  tele: Tele[];
-    zones: { x: number; z: number; r: number; t: number; tick: number; interval?: number; dmg?: number; c?: number; source?: number }[];
-  nums: DmgNum[];
-  nextId: number;
+    tele: Tele[];
+  pickups: { x: number; z: number; t: number }[];
   arthurBuffT?: number;
   arthurSpeedT?: number;
-}
-
   timed: { t: number; fn: () => void }[];
   sfx: string[];
   puffs: Puff[];
@@ -1676,11 +1672,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   p.comboT = max0(p.comboT - dt);
   p.castT = max0(p.castT - dt);
   g.banner.t = max0(g.banner.t - dt);
-  if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
+    if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
   if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
-
-  if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea) {
-
 
   if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea) {
     const cur = g.heroes[g.active];
