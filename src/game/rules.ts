@@ -83,7 +83,7 @@ export const ANA_Q = { nuke: 1450, radius: 11 };
 
 /** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
 export const GIL_ATK = { swords: 3, dmg: 120, interval: 0.4, speed: 34 };
-export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 150, hitR: 1.7, rMin: 18, rMax: 25, yMin: 4, yMax: 16, spacing: 3.5, speed: 48, hover: 5, stuck: 0.6 };
+export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 250, hitR: 1.7, rMin: 18, rMax: 25, yMin: 4, yMax: 16, spacing: 3.5, speed: 48, hover: 5, stuck: 0.6 };
 export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
 export const GIL_Q = {
@@ -123,6 +123,11 @@ export function babylonPortals(rng: () => number = Math.random) {
   }
   return out;
 }
+/** Arthur Pendragon (Prototype) - Wind */
+export const ARTHUR_ATK = { dmg1: 140, dmg2: 160, dmg3: 190, dmg4: 280, interval: 0.32, speed: 42 };
+export const ARTHUR_E = { cd: 5, dur: 1.2, r: 8.5, dmg: 750, speedBuff: 0.4, buffDur: 6 };
+export const ARTHUR_R = { cd: 5, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5 };
+export const ARTHUR_Q = { cd: 12, nuke: 25000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8 };
 
 export const CRIT = { rate: 0.05, damage: 0.50 };
 export function criticalStats(buffed: boolean) {
@@ -154,6 +159,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 10, qCd: 14 },
   { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 14, qCd: 22 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
+  { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 8 },
 ];
 
 /** Permanent team buffs after killing `k` bosses. */
