@@ -263,7 +263,13 @@ export interface Game {
   proj: Proj[];
   fx: Fx[];
   tele: Tele[];
-  pickups: { x: number; z: number; t: number }[];
+    zones: { x: number; z: number; r: number; t: number; tick: number; interval?: number; dmg?: number; c?: number; source?: number }[];
+  nums: DmgNum[];
+  nextId: number;
+  arthurBuffT?: number;
+  arthurSpeedT?: number;
+}
+
   timed: { t: number; fn: () => void }[];
   sfx: string[];
   puffs: Puff[];
@@ -296,8 +302,10 @@ export function createGame(): Game {
     bossTest: false,
     time: 0,
     p: { x: 0, z: 0, y: 0, yaw: 0, moving: false, dashT: 0, dashCd: 0, dx: 0, dz: 1, iframe: 0, atkT: 0, atkDur: 0.4, atkStep: 0, comboT: 0, hurtT: 0, castT: 0 },
-    hp: BASE_HP,
+        hp: BASE_HP,
     maxHp: BASE_HP,
+    arthurBuffT: 0,
+    arthurSpeedT: 0,
     bossKills: 0,
     worldKills: 0,
     kills: 0,
