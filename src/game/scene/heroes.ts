@@ -1118,35 +1118,52 @@ function buildExcaliburProto(parent: THREE.Object3D) {
 
 function arthur(): HeroView {
   const r = makeRig(1.08);
-  const HAIR = 0xf4d35e, HAIR_SHADOW = 0xdfb83b, SKIN = 0xffe2cf, EYE = 0x2f7fe8, EYE_DARK = 0x173f8f;
+  const HAIR = 0xf6d462, HAIR_SHADOW = 0xd9ae3a, SKIN = 0xffe2cf, EYE = 0x2a74e0, EYE_LIGHT = 0x6fb6ff, EYE_DARK = 0x12306f, LASH = 0x4a3418;
   const SIL = 0xf0f3f8, SIL_DARK = 0xcad0dc, BLU = 0x172b68, BLU_BRIGHT = 0x2249a8;
   const LEATHER = 0x5e3722, BUCKLE = 0xd8dde8, GOLD = 0xf5c842;
 
-  // Kepala & Rambut Pirang Anime Bertekstur
+  // Kepala & Rambut (mengikuti artwork: rambut pirang pendek acak, poni jatuh, ahoge, mata besar gaya anime)
   const h = new PB()
-    .add(sph(0.18, 12, 10), SKIN, [0, 0.05, 0])
-    // Mata Biru (putih, iris biru, pupil gelap, kilau)
-    .add(box(0.05, 0.05, 0.012), 0xffffff, [-0.058, 0.05, 0.172], [0, -0.32, 0])
-    .add(box(0.05, 0.05, 0.012), 0xffffff, [0.058, 0.05, 0.172], [0, 0.32, 0])
-    .add(box(0.036, 0.048, 0.014), EYE, [-0.06, 0.048, 0.176], [0, -0.32, 0])
-    .add(box(0.036, 0.048, 0.014), EYE, [0.06, 0.048, 0.176], [0, 0.32, 0])
-    .add(box(0.02, 0.026, 0.016), EYE_DARK, [-0.06, 0.054, 0.178], [0, -0.32, 0])
-    .add(box(0.02, 0.026, 0.016), EYE_DARK, [0.06, 0.054, 0.178], [0, 0.32, 0])
-    .add(box(0.01, 0.01, 0.018), 0xffffff, [-0.052, 0.062, 0.18], [0, -0.32, 0])
-    .add(box(0.01, 0.01, 0.018), 0xffffff, [0.068, 0.062, 0.18], [0, 0.32, 0])
-    // Alis tipis pirang
-    .add(box(0.05, 0.01, 0.012), HAIR_SHADOW, [-0.06, 0.088, 0.172], [0, -0.32, 0.1])
-    .add(box(0.05, 0.01, 0.012), HAIR_SHADOW, [0.06, 0.088, 0.172], [0, 0.32, -0.1])
-    // Rambut Pirang (digeser ke atas-belakang supaya wajah & mata terlihat)
-    .add(sph(0.2, 12, 8), HAIR, [0, 0.12, -0.05], Z, [1.05, 1, 1.05]);
-
-  // Poni depan berlayer
-  for (let i = 0; i < 7; i++) {
-    const a = -0.55 + i * 0.18;
-    h.aim(shard(0.06, 0.11, 0.025), i % 2 === 0 ? HAIR : HAIR_SHADOW, [Math.sin(a) * 0.16, 0.22, 0.13], [Math.sin(a) * 0.6, -1, 0.45]);
+    .add(sph(0.17, 14, 12), SKIN, [0, 0.04, 0], Z, [1, 1.06, 0.98])
+    // Dagu sedikit runcing
+    .add(sph(0.09, 10, 8), SKIN, [0, -0.06, 0.07], Z, [1, 0.8, 0.9])
+    // Telinga
+    .add(sph(0.03, 6, 5), SKIN, [0.168, 0.02, 0], Z, [0.5, 1, 0.8])
+    .add(sph(0.03, 6, 5), SKIN, [-0.168, 0.02, 0], Z, [0.5, 1, 0.8])
+    // Mulut kecil
+    .add(box(0.028, 0.006, 0.008), 0xc98274, [0, -0.075, 0.158]);
+  for (const s of [1, -1]) {
+    const ry = s * 0.36, x = s * 0.06;
+    h.add(box(0.056, 0.05, 0.01), 0xffffff, [x, 0.022, 0.158], [0, ry, 0]) // putih mata
+      .add(box(0.04, 0.054, 0.012), EYE, [x - s * 0.002, 0.02, 0.162], [0, ry, 0]) // iris biru
+      .add(box(0.03, 0.022, 0.013), EYE_LIGHT, [x - s * 0.002, 0.005, 0.163], [0, ry, 0]) // gradasi bawah iris
+      .add(box(0.018, 0.026, 0.014), EYE_DARK, [x - s * 0.002, 0.026, 0.164], [0, ry, 0]) // pupil
+      .add(box(0.011, 0.011, 0.015), 0xffffff, [x + s * 0.008, 0.036, 0.166], [0, ry, 0]) // kilau
+      .add(box(0.064, 0.011, 0.012), LASH, [x, 0.05, 0.161], [0, ry, -s * 0.12]) // garis bulu mata atas
+      .add(box(0.046, 0.009, 0.01), HAIR_SHADOW, [x, 0.085, 0.158], [0, ry, -s * 0.08]); // alis
   }
-  // Ahoge (jambul khas Arthur)
-  h.aim(shard(0.035, 0.18, 0.015), HAIR, [0, 0.26, 0.05], [0.2, 1, 0.4]);
+  // Rambut: tempurung atas (tidak menutupi mata) + rambut belakang
+  h.add(sph(0.19, 14, 10), HAIR, [0, 0.135, -0.035], Z, [1.04, 0.92, 1.05])
+    .add(sph(0.175, 12, 10), HAIR_SHADOW, [0, 0.03, -0.065], Z, [1.04, 1.08, 0.95]);
+  // Poni depan: helai tebal jatuh ke dahi, berhenti di atas mata
+  const bangs: [number, number, number][] = [[-0.13, 0.13, 0.15], [-0.085, 0.15, 0.16], [-0.04, 0.14, 0.17], [0.0, 0.16, 0.18], [0.045, 0.14, 0.17], [0.09, 0.15, 0.16], [0.13, 0.13, 0.15]];
+  bangs.forEach(([x, len, w], i) => {
+    h.aim(shard(0.045, len, 0.45), i % 2 ? HAIR_SHADOW : HAIR, [x, 0.215, 0.1], [x * 1.6 + (i === 3 ? 0.15 : 0), -1, 0.55]);
+  });
+  // Helai samping dekat telinga
+  for (const s of [1, -1]) {
+    h.aim(shard(0.04, 0.15, 0.5), HAIR, [s * 0.16, 0.13, 0.05], [s * 0.08, -1, 0.1]);
+    h.aim(shard(0.035, 0.13, 0.5), HAIR_SHADOW, [s * 0.15, 0.1, -0.06], [s * 0.12, -1, -0.15]);
+  }
+  // Helai runcing acak di atas & belakang
+  for (let i = 0; i < 9; i++) {
+    const ang = PI * 0.35 + (i / 8) * PI * 1.3;
+    const dx = Math.sin(ang), dz = Math.cos(ang);
+    h.aim(shard(0.06, 0.1 + R(i + 40) * 0.04, 0.5), i % 2 ? HAIR : HAIR_SHADOW, [dx * 0.13, 0.2 - (i % 3) * 0.06, dz * 0.13 - 0.05], [dx * 0.8, -1.1 + (i % 3) * 0.15, dz * 0.8 - 0.3]);
+  }
+  // Ahoge (jambul khas Arthur) melengkung ke depan
+  h.aim(shard(0.026, 0.12, 0.5), HAIR, [0.0, 0.28, 0.0], [0.15, 1, 0.25])
+    .aim(shard(0.02, 0.1, 0.5), HAIR, [0.018, 0.385, 0.03], [0.2, 0.2, 1]);
   h.build(r.head);
 
   // Torso: White-Silver Knight Cuirass + Aksen Lengkung Biru + Sabuk Kulit Bergesper
@@ -1201,6 +1218,8 @@ function arthur(): HeroView {
   // Kaki: Greaves Putih-Perak + Sepatu Besi (Sabatons)
   for (const leg of [r.legL, r.legR]) {
     new PB()
+      .add(cyl(0.075, 0.07, 0.48, 8), 0x242834, [0, -0.22, 0]) // paha (supaya kaki menyambung ke pinggul)
+      .add(sph(0.07, 8, 6), SIL_DARK, [0, -0.44, 0.02])
       .add(cyl(0.08, 0.065, 0.42, 8), SIL, [0, -0.64, 0])
       .add(box(0.012, 0.38, 0.01), BLU, [0, -0.64, 0.08])
       .aim(shard(0.06, 0.16), SIL, [0, -0.42, 0.07], [0, 0.4, 1])
@@ -1238,8 +1257,11 @@ function arthur(): HeroView {
 
   return {
     root: r.root,
-        update(g, a, emit) {
-      walkPose(r, a, 0.7, 0.45);
+    update(g, a, emit) {
+      walkPose(r, a, 0.6, 0.5);
+      // Reset posisi badan tiap frame (sebelumnya menumpuk -> Arthur melayang/hilang saat Seal & tusukan)
+      r.body.position.x = 0;
+      r.body.position.z = 0;
 
       const unsealed = (g.arthurBuffT ?? 0) > 0;
       // Saat rapal mantera ulti, segel pedang dibuka: wujud tersegel bergetar & membesar, lalu berganti wujud terbuka
@@ -1290,15 +1312,22 @@ function arthur(): HeroView {
         grip(-0.95 - 0.65 * ext, 0.36);
         sword.root.rotation.set(PI, 0, 0);
         r.torso.rotation.set(0.12 + 0.25 * ext, 0.55 * (1 - ext), 0);
-        r.body.position.z += 0.14 * ext;
+        r.body.position.z = 0.14 * ext;
         r.legL.rotation.x = -0.8 * ext;
         r.legR.rotation.x = 0.6 * ext;
         r.body.position.y -= 0.07 * ext;
       };
 
-      // Pose dasar: pedang dipegang dua tangan di depan dada (kuda-kuda ksatria)
-      grip(-0.8 + Math.sin(a.walk) * a.mv * 0.08);
-      sword.root.rotation.set(PI / 2 - 0.55, 0, 0);
+      // Pose dasar (jalan/diam) seperti hero lain: pedang di tangan kanan, ujung condong ke depan-bawah
+      // seperti artwork; tangan kiri berayun natural mengikuti langkah.
+      const sw = Math.sin(a.walk) * a.mv;
+      const idle = 1 - a.mv;
+      const br = Math.sin(a.t * 1.8) * idle;
+      r.armR.rotation.set(-0.3 + sw * 0.22 + br * 0.02, 0, -0.16);
+      r.armL.rotation.set(0.05 - sw * 0.6 + br * 0.03, 0, 0.14 + br * 0.03);
+      sword.root.rotation.set(PI / 2 + 0.42, 0, 0.1);
+      r.torso.rotation.set(0.04 + a.mv * 0.08, -sw * 0.12, 0);
+      r.head.rotation.set(0, sw * 0.08, 0);
       sword.holyGlow.scale.setScalar(2.8);
 
       const h = g.heroes[5];
