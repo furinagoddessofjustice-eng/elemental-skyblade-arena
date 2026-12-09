@@ -1676,6 +1676,11 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   p.comboT = max0(p.comboT - dt);
   p.castT = max0(p.castT - dt);
   g.banner.t = max0(g.banner.t - dt);
+  if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
+  if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
+
+  if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea) {
+
 
   if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea) {
     const cur = g.heroes[g.active];
@@ -1740,8 +1745,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     p.dashT -= dt;
     p.x += p.dx * DASH.speed * dt;
     p.z += p.dz * DASH.speed * dt;
-  } else if (p.moving && !g.ea) {
-    const sp = MOVE_SPEED * (blessing ? BOSS_BLESSING.move : 1) * (p.atkT > 0 ? 0.45 : 1) * (flying ? 1.15 : 1);
+    } else if (p.moving && !g.ea) {
+    const sp = MOVE_SPEED * (blessing ? BOSS_BLESSING.move : 1) * (p.atkT > 0 ? 0.45 : 1) * (flying ? 1.15 : 1) * ((g.arthurSpeedT ?? 0) > 0 ? (1 + ARTHUR_E.speedBuff) : 1);
     p.x += wx * sp * dt;
     p.z += wz * sp * dt;
     if (p.atkT <= 0) p.yaw += angDiff(Math.atan2(wx, wz), p.yaw) * (1 - Math.exp(-14 * dt));
@@ -1749,8 +1754,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const boundedPlayer = constrainTerrain(g.wave, p.x, p.z);
   p.x = boundedPlayer.x; p.z = boundedPlayer.z;
 
-  if (p.dashT <= 0 && !g.ea) {
+    if (p.dashT <= 0 && !g.ea) {
     if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
+    else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && h.qCd <= 0) doBurst(g);
     else if (skill && g.active === 2 && h.eT > 0 && !g.plunge) {
       const target = aimPoint(g, 5);
