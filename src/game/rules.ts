@@ -180,19 +180,19 @@ export function bossType(wave: number) {
   return (Math.max(1, Math.floor(wave / BOSS_EVERY)) - 1) % BOSSES.length;
 }
 
-/** Enemy kinds: 0 slime, 1 goblin, 2 boss, 3 bat, 4 brute, 5 shaman. */
+/** Enemy kinds: 0 slime, 1 goblin, 2 boss, 3 bat, 4 brute, 5 shaman. Rebalanced for solid hack-and-slash combat. */
 export const ENEMY_STATS = [
-  { hp: 80, atk: 34, r: 0.7, speed: 3.2 },
-  { hp: 130, atk: 48, r: 0.6, speed: 4.4 },
-  { hp: 2600, atk: 150, r: 2.4, speed: 3 },
-  { hp: 55, atk: 26, r: 0.5, speed: 6.2 },
-  { hp: 420, atk: 90, r: 1.2, speed: 2.3 },
-  { hp: 100, atk: 40, r: 0.6, speed: 3 },
+  { hp: 220, atk: 45, r: 0.7, speed: 3.2 },
+  { hp: 340, atk: 62, r: 0.6, speed: 4.4 },
+  { hp: 4800, atk: 180, r: 2.4, speed: 3 },
+  { hp: 160, atk: 38, r: 0.5, speed: 6.2 },
+  { hp: 1150, atk: 120, r: 1.2, speed: 2.3 },
+  { hp: 280, atk: 55, r: 0.6, speed: 3 },
 ] as const;
 export const BOSSES = [
-  { name: "Iblis Bara", hp: 2600, atk: 150, r: 2.4, speed: 3 },
-  { name: "Malaikat Maut", hp: 2300, atk: 165, r: 2, speed: 3.8 },
-  { name: "Naga Jurang", hp: 3000, atk: 155, r: 2.6, speed: 3.2 },
+  { name: "Iblis Bara", hp: 4800, atk: 180, r: 2.4, speed: 3 },
+  { name: "Malaikat Maut", hp: 4200, atk: 210, r: 2, speed: 3.8 },
+  { name: "Naga Jurang", hp: 5600, atk: 195, r: 2.6, speed: 3.2 },
 ] as const;
 export const WORLD_BOSSES = [
   { name: "Gorgon Kristal Purba", title: "Crystalline Chimera", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
@@ -218,6 +218,7 @@ export function waveSpec(wave: number) {
   const shamans = take(wave < 3 ? 0 : Math.min(Math.floor(wave / 3), 3));
   const bats = take(wave < 2 ? 0 : Math.min(1 + Math.floor(wave / 2), 6));
   const goblins = take(wave < 2 ? 0 : Math.floor(total * Math.min(0.2 + wave * 0.05, 0.6)));
+  const zoneBonus = 1 + 0.35 * mobZone(wave);
   return {
     boss,
     world,
@@ -226,8 +227,8 @@ export function waveSpec(wave: number) {
     bats,
     brutes,
     shamans,
-    hpMul: 1 + 0.2 * (wave - 1),
-    atkMul: 1 + 0.1 * (wave - 1),
+    hpMul: (1 + 0.22 * (wave - 1)) * zoneBonus,
+    atkMul: (1 + 0.11 * (wave - 1)) * (1 + 0.2 * mobZone(wave)),
     bossHpMul: (1 + 0.07 * (wave - 1)) * (world ? COMBAT.worldHp : COMBAT.bossHp),
   };
 }
