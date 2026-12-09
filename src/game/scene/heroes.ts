@@ -1135,7 +1135,7 @@ function arthur(): HeroView {
   for (let i = 0; i < 5; i++) {
     const a = -0.3 + i * 0.15;
     capeMesh.aim(crystal(0.12, 0.85, 4, 0.4, 0.08), BLU, [Math.sin(a) * 0.14, -0.05, -0.02], [Math.sin(a) * 0.4, -1, -0.3]);
-    capeMesh.aim(box(0.014, 0.85, 0.01), GOLD, [Math.sin(a) * 0.14, -0.45, -0.04]);
+        capeMesh.add(box(0.014, 0.85, 0.01), GOLD, [Math.sin(a) * 0.14, -0.45, -0.04]);
   }
   capeMesh.build(cape);
 
@@ -1150,7 +1150,7 @@ function arthur(): HeroView {
   for (let i = 0; i < 7; i++) {
     const a = -0.65 + i * 1.3 / 6;
     sk.aim(crystal(0.10, 0.76, 4, 0.5, 0.12), BLU, [Math.sin(a) * 0.16, -0.08, -0.12 - Math.cos(a) * 0.04], [Math.sin(a) * 0.35, -1, -0.3]);
-    sk.aim(box(0.016, 0.72, 0.01), SIL, [Math.sin(a) * 0.16, -0.42, -0.12 - Math.cos(a) * 0.04]);
+        sk.add(box(0.016, 0.72, 0.01), SIL, [Math.sin(a) * 0.16, -0.42, -0.12 - Math.cos(a) * 0.04]);
   }
   sk.build(r.hips);
 
