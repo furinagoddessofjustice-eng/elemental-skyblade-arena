@@ -1121,6 +1121,8 @@ function arthurSkill(g: Game) {
   p.castT = ARTHUR_E.dur; // tidak bisa serangan biasa selama E
   p.atkT = 0;
 
+  // Setelah Excalibur semua efek & damage jadi EMAS (1), sebelumnya hijau angin (5)
+  const elem = (g.arthurBuffT ?? 0) > 0 ? 1 : 5;
   // Invisible Air: maju & menebas 3x (kiri, kanan, lalu tebasan dari atas)
   const HITS = [
     { at: 0.08, mul: 0.35, side: 1 },
@@ -1142,17 +1144,17 @@ function arthurSkill(g: Game) {
       }
       sched(g, 0.1, () => {
         const fin = hit.side === 0;
-        meleeArc(g, fin ? 5.5 : 4.8, fin ? 0.7 : 1.15, ARTHUR_E.dmg * hit.mul, { c: 5 });
+        meleeArc(g, fin ? 5.5 : 4.8, fin ? 0.7 : 1.15, ARTHUR_E.dmg * hit.mul, { c: elem });
         const sx = p.x + Math.sin(p.yaw) * 1.6, sz = p.z + Math.cos(p.yaw) * 1.6;
         if (fin) {
-          addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, 0.35, 6.5, p.yaw, 5, 2);
-          addFx(g, FX.RING, sx, 0.1, sz, 0.5, 4.5, 0, 5);
-          puff(g, 5, sx, 1.0, sz, 30, 8);
+          addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, 0.35, 6.5, p.yaw, elem, 2);
+          addFx(g, FX.RING, sx, 0.1, sz, 0.5, 4.5, 0, elem);
+          puff(g, elem, sx, 1.0, sz, 30, 8);
           g.shake = Math.max(g.shake, 0.4);
           sfx(g, "break");
         } else {
-          addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.3, 5.5, p.yaw + hit.side * 0.35, 5, i % 2);
-          puff(g, 5, sx, 1.1, sz, 14, 5);
+          addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.3, 5.5, p.yaw + hit.side * 0.35, elem, i % 2);
+          puff(g, elem, sx, 1.1, sz, 14, 5);
           g.shake = Math.max(g.shake, 0.18);
           sfx(g, "obs_slash");
         }
@@ -1168,6 +1170,7 @@ function arthurSeal(g: Game) {
   // 3x dash beruntun ("sing sing sing"), cooldown penuh baru jalan setelah dash ke-3
   const n = (g.arthurSealN ?? 0) + 1;
   const last = n >= 3;
+  const gold = last || (g.arthurBuffT ?? 0) > 0; // emas di dash ke-3 atau setelah Excalibur
   g.arthurSealN = last ? 0 : n;
   g.arthurSealT = last ? 0 : 3;
   h.rCd = last ? (HEROES[5]?.rCd ?? 8) : 0.3;
@@ -1183,7 +1186,7 @@ function arthurSeal(g: Game) {
   const startX = p.x, startZ = p.z;
   const dest = constrainTerrain(g.wave, startX + sin * len, startZ + cos * len);
 
-  addFx(g, FX.THRUST, startX, 1.1, startZ, 0.3, len, p.yaw, last ? 1 : 5);
+  addFx(g, FX.THRUST, startX, 1.1, startZ, 0.3, len, p.yaw, gold ? 1 : 5);
   sfx(g, "obs_slash");
 
   const hit = new Set<number>();
@@ -1193,7 +1196,7 @@ function arthurSeal(g: Game) {
       const k = i / STEPS;
       const pos = constrainTerrain(g.wave, startX + (dest.x - startX) * k, startZ + (dest.z - startZ) * k);
       p.x = pos.x; p.z = pos.z;
-      puff(g, last ? 1 : 5, p.x, 1.0, p.z, 4, 3);
+      puff(g, gold ? 1 : 5, p.x, 1.0, p.z, 4, 3);
       // tebas semua musuh yang dilewati jalur dash
       for (const e of g.enemies) {
         if (e.dead || e.spawnT > 0 || hit.has(e.id)) continue;
@@ -1201,15 +1204,15 @@ function arthurSeal(g: Game) {
         hit.add(e.id);
         e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
         if (e.shield > 0) e.shield = Math.max(0, e.shield * 0.5);
-        damage(g, e, ARTHUR_R.dmg * (last ? 1.6 : 1), { c: last ? 1 : 5 });
-        addFx(g, FX.SLASH, e.x, e.r + 0.6, e.z, 0.25, 3.5, p.yaw + Math.PI * 0.5, last ? 1 : 5);
-        puff(g, 5, e.x, e.r, e.z, 12, 6);
+        damage(g, e, ARTHUR_R.dmg * (last ? 1.6 : 1), { c: gold ? 1 : 5 });
+        addFx(g, FX.SLASH, e.x, e.r + 0.6, e.z, 0.25, 3.5, p.yaw + Math.PI * 0.5, gold ? 1 : 5);
+        puff(g, gold ? 1 : 5, e.x, e.r, e.z, 12, 6);
       }
     });
   }
 
   sched(g, STEPS * 0.03, () => {
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.45, last ? 6 : 3.5, 0, last ? 1 : 5);
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.45, last ? 6 : 3.5, 0, gold ? 1 : 5);
     if (last) {
       addFx(g, FX.SIGIL, p.x, 0, p.z, 1.0, 4.5, 0, 1);
       puff(g, 1, p.x, 1.2, p.z, 35, 8);
