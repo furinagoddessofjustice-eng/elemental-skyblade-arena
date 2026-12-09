@@ -144,32 +144,53 @@ function createBolt(color: number, width: number, add = false) {
   };
 }
 
-// ---------------------------------------------------------------- static models
+ // ---------------------------------------------------------------- static models
 function slimeGeo() {
-  return new PB()
+  // Slime kristal bersudut tajam dengan inti permata menyala dan duri punggung
+  const pb = new PB()
     .add(sph(0.72, 12, 9), 0xffffff, [0, 0.52, 0], Z, [1, 0.78, 1])
-    .add(sph(0.1, 6, 5), 0x16202c, [0.24, 0.62, 0.6])
-    .add(sph(0.1, 6, 5), 0x16202c, [-0.24, 0.62, 0.6])
-    .add(sph(0.16, 6, 5), 0xffffff, [0.2, 0.92, 0.2], Z, [1, 0.5, 1])
-    .geometry("lit")!;
+    .add(crystal(0.24, 0.85, 6, 0.3, 0.1), 0xffffff, [0, 0.52, 0], Z, 1, "glow")
+    .add(gem(0.18, 0.45, 0.5), 0xffffff, [0, 0.56, 0.08], [0.3, 0, 0], 1, "glow")
+    .add(sph(0.09, 6, 5), 0x111622, [0.24, 0.62, 0.6])
+    .add(sph(0.09, 6, 5), 0x111622, [-0.24, 0.62, 0.6])
+    .add(sph(0.04, 4, 3), 0xffffff, [0.26, 0.65, 0.66])
+    .add(sph(0.04, 4, 3), 0xffffff, [-0.22, 0.65, 0.66]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * TAU) / 5;
+    pb.aim(crystal(0.08, 0.38, 4, 0.2), 0xffffff, [Math.cos(a) * 0.48, 0.5 + Math.sin(i * 1.5) * 0.1, Math.sin(a) * 0.48], [Math.cos(a), 0.6, Math.sin(a)]);
+  }
+  return pb.geometry("lit")!;
 }
+
 function goblinGeo() {
-  const SK = 0x7fb05c, TU = 0x6d4a35, WD = 0x4c3626;
-  return new PB()
-    .add(box(0.5, 0.55, 0.34), TU, [0, 0.72, 0])
+  // Goblin / Stalker berzirah pelat dengan helm bertanduk runcing dan tombak bergerigi
+  const SK = 0x7fb05c, TU = 0x3d2b22, AR = 0x1e2430, BN = 0xded3b8, WD = 0x4c3626;
+  const pb = new PB()
+    // Tubuh berzirah dada & sabuk pelat
+    .add(box(0.52, 0.56, 0.36), TU, [0, 0.72, 0])
+    .add(box(0.56, 0.22, 0.4), AR, [0, 0.82, 0])
+    .add(tor(0.28, 0.04, TAU, 10), 0xd89c38, [0, 0.58, 0], [PI / 2, 0, 0])
+    // Kepala & helm
     .add(sph(0.3, 8, 7), SK, [0, 1.22, 0.03])
-    .aim(cone(0.08, 0.34, 4), SK, [0.26, 1.24, 0], [1, 0.3, -0.2])
-    .aim(cone(0.08, 0.34, 4), SK, [-0.26, 1.24, 0], [-1, 0.3, -0.2])
-    .add(box(0.08, 0.05, 0.02), 0xffd23a, [0.11, 1.26, 0.3])
-    .add(box(0.08, 0.05, 0.02), 0xffd23a, [-0.11, 1.26, 0.3])
-    .add(cone(0.2, 0.3, 5), 0x8a2f2f, [0, 1.58, 0])
-    .add(cyl(0.08, 0.07, 0.46, 5), SK, [0.14, 0.23, 0])
-    .add(cyl(0.08, 0.07, 0.46, 5), SK, [-0.14, 0.23, 0])
-    .add(cyl(0.07, 0.06, 0.5, 5), SK, [0.32, 0.72, 0.08], [-0.5, 0, 0.2])
-    .add(cyl(0.07, 0.06, 0.5, 5), SK, [-0.32, 0.85, 0.2], [-1.3, 0, -0.2])
-    .add(cyl(0.11, 0.05, 0.9, 6), WD, [-0.36, 1.25, 0.48], [0.5, 0, 0])
-    .aim(cone(0.04, 0.14, 4), 0xd8d8d8, [-0.36, 1.5, 0.62], [0, 0.3, 1])
-    .geometry("lit")!;
+    .add(box(0.36, 0.16, 0.32), AR, [0, 1.35, 0.02])
+    .aim(cone(0.07, 0.36, 4), BN, [0.22, 1.38, 0], [0.8, 0.6, -0.2])
+    .aim(cone(0.07, 0.36, 4), BN, [-0.22, 1.38, 0], [-0.8, 0.6, -0.2])
+    // Telinga runcing & mata menyala
+    .aim(cone(0.06, 0.3, 4), SK, [0.26, 1.2, -0.06], [1, 0.2, -0.3])
+    .aim(cone(0.06, 0.3, 4), SK, [-0.26, 1.2, -0.06], [-1, 0.2, -0.3])
+    .add(box(0.08, 0.04, 0.03), 0xff4020, [0.11, 1.24, 0.3])
+    .add(box(0.08, 0.04, 0.03), 0xff4020, [-0.11, 1.24, 0.3])
+    // Kaki & tangan pelindung
+    .add(cyl(0.09, 0.07, 0.48, 5), AR, [0.15, 0.24, 0])
+    .add(cyl(0.09, 0.07, 0.48, 5), AR, [-0.15, 0.24, 0])
+    .add(cyl(0.07, 0.06, 0.5, 5), SK, [0.32, 0.74, 0.08], [-0.4, 0, 0.2])
+    .add(cyl(0.07, 0.06, 0.5, 5), SK, [-0.32, 0.86, 0.2], [-1.2, 0, -0.2])
+    // Tombak tempur bergerigi dengan mata pedang ganda
+    .add(cyl(0.035, 0.035, 1.6, 5), WD, [-0.36, 1.15, 0.35], [0.4, 0, 0])
+    .aim(crystal(0.09, 0.45, 4, 0.25, 0.08), 0xe0e6ed, [-0.36, 1.75, 0.6], [0, 0.4, 1])
+    .aim(shard(0.06, 0.22), 0xc2cbd6, [-0.36, 1.5, 0.5], [0.3, 0.2, 0.8])
+    .aim(shard(0.06, 0.22), 0xc2cbd6, [-0.36, 1.5, 0.5], [-0.3, 0.2, 0.8]);
+  return pb.geometry("lit")!;
 }
 function buildPegasus() {
   const root = new THREE.Group();
