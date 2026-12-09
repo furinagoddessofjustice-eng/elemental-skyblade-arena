@@ -1366,28 +1366,58 @@ function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.atkCd -= dt * sm;
   if (e.atkCd > 0) return;
   const pat = Math.floor(rnd() * 3);
-  const T = (shape: 0 | 1, x: number, z: number, r: number, dur: number, mul: number, ang = 0) => g.tele.push({ shape, x, z, yaw: e.yaw, r, ang, t: 0, dur, dmg: e.atk * mul, c: e.boss === 0 ? 4 : e.boss === 1 ? 5 : 3, elite: e.elite, owner: e.id });
+  const zone = e.zone;
+  const teleCol = [0, 4, 3, 1][zone] ?? (e.boss === 0 ? 4 : e.boss === 1 ? 5 : 3);
+  const T = (shape: 0 | 1, x: number, z: number, r: number, dur: number, mul: number, ang = 0) =>
+    g.tele.push({ shape, x, z, yaw: e.yaw, r, ang, t: 0, dur, dmg: e.atk * mul, c: teleCol, elite: e.elite, owner: e.id });
   const sy = Math.sin(e.yaw);
   const cy = Math.cos(e.yaw);
   let wind = 1.7;
-  if (e.boss === 0) {
-    // Iblis Bara: fire breath, meteor rain, hellfire slam with a ring of eruptions
-    if (pat === 0) T(1, e.x, e.z, 13, 1.3, 1.2, 0.65);
-    else if (pat === 1) {
+
+  // BIOMA 0 (Stages 1-25): Frost Drake Guardian & Yeti Berserker
+  if (zone === 0) {
+    if (pat === 0) {
+      // Hembusan Napas Es Tri-Glasial
+      T(1, e.x, e.z, 14, 1.25, 1.2, 0.65);
+      wind = 1.6;
+    } else if (pat === 1) {
+      // Hujan Icicle telegraf
       for (let i = 0; i < 6; i++) {
-        const a = rnd() * TAU;
-        const r = i === 0 ? 0 : 2.5 + rnd() * 6;
-        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.4, 1 + i * 0.22, 0.9);
+        const a = rnd() * TAU, r = i === 0 ? 0 : 2.5 + rnd() * 6;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.2, 0.95 + i * 0.2, 0.95);
+      }
+      wind = 2.2;
+    } else {
+      // Gempa Longsoran Salju (Yeti Berserker slam)
+      T(0, e.x, e.z, 8, 1.2, 1.35);
+      for (let i = 0; i < 6; i++) T(0, e.x + Math.cos((i * TAU) / 6) * 11, e.z + Math.sin((i * TAU) / 6) * 11, 3.2, 1.8, 1);
+      wind = 2.1;
+    }
+  }
+  // BIOMA 1 (Stages 26-50): Magma Wyrm & Obsidian Juggernaut
+  else if (zone === 1) {
+    if (pat === 0) {
+      // Nafas Magma Melepuh
+      T(1, e.x, e.z, 13, 1.2, 1.25, 0.7);
+      wind = 1.6;
+    } else if (pat === 1) {
+      // Hujan Meteor Kawah Lahar
+      for (let i = 0; i < 7; i++) {
+        const a = rnd() * TAU, r = i === 0 ? 0 : 3 + rnd() * 6;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.5, 0.9 + i * 0.22, 1.1);
       }
       wind = 2.3;
     } else {
-      T(0, e.x, e.z, 7.5, 1.3, 1.4);
-      for (let i = 0; i < 8; i++) T(0, e.x + Math.cos((i * TAU) / 8) * 11.5, e.z + Math.sin((i * TAU) / 8) * 11.5, 3.2, 2, 1);
+      // Palu Gempa Basalt Obsidian
+      T(0, e.x, e.z, 8.5, 1.25, 1.45);
+      for (let i = 0; i < 8; i++) T(0, e.x + Math.cos((i * TAU) / 8) * 12, e.z + Math.sin((i * TAU) / 8) * 12, 3.4, 2, 1);
       wind = 2.2;
     }
-  } else if (e.boss === 1) {
-    // Malaikat Maut: blinks behind the player for a scythe sweep, sends a line of soul bursts, calls bats
+  }
+  // BIOMA 2 (Stages 51-75): Void Infiltrator & Abyssal Herald
+  else if (zone === 2) {
     if (pat === 0) {
+      // Phase-Blink tebas cakar kehampaan
       puff(g, 3, e.x, 2, e.z, 40, 8);
       e.x = p.x - Math.sin(p.yaw) * 4.5;
       e.z = p.z - Math.cos(p.yaw) * 4.5;
@@ -1395,45 +1425,43 @@ function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       e.x = bounded.x; e.z = bounded.z;
       e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
       puff(g, 3, e.x, 2, e.z, 40, 8);
-      T(0, e.x, e.z, 6.5, 0.95, 1.3);
+      T(0, e.x, e.z, 7, 0.9, 1.35);
       wind = 1.4;
     } else if (pat === 1) {
-      for (let i = 0; i < 6; i++) T(0, e.x + sy * (3 + i * 3.2), e.z + cy * (3 + i * 3.2), 2.8, 0.8 + i * 0.16, 1);
+      // Garis Bintang Mati (Singularity Burst)
+      for (let i = 0; i < 6; i++) T(0, e.x + sy * (3 + i * 3.2), e.z + cy * (3 + i * 3.2), 3, 0.8 + i * 0.16, 1.1);
       wind = 1.9;
     } else {
-      T(1, e.x, e.z, 10, 1.2, 1.1, 0.65);
-      if (g.enemies.length < 12) {
-        const w = waveSpec(g.wave);
-        for (let i = 0; i < 3; i++) spawnEnemy(g, 3, w.hpMul, w.atkMul, { x: e.x + Math.cos(i * 2.1) * 3, z: e.z + Math.sin(i * 2.1) * 3 });
-      }
-    }
-  } else {
-    // Naga Jurang: charges through the player, spits a spiral of venom, hunts the player with venom pools
-    if (pat === 0) {
-      const len = Math.min(d + 6, 22);
-      let ex = e.x + sy * len;
-      let ez = e.z + cy * len;
-      const bounded = constrainTerrain(g.wave, ex, ez);
-      ex = bounded.x; ez = bounded.z;
-      for (let i = 1; i <= 5; i++) T(0, e.x + ((ex - e.x) * i) / 5, e.z + ((ez - e.z) * i) / 5, 3.3, 1.1, 1.3);
-      sched(g, 1.1, () => {
-        if (e.dead) return;
-        puff(g, 3, e.x, 1.5, e.z, 30, 9);
-        e.x = ex;
-        e.z = ez;
-      });
-      wind = 1.6;
-    } else if (pat === 1) {
-      for (let i = 0; i < 9; i++) T(0, e.x + Math.sin(e.yaw + i * 0.8) * (3.5 + i * 1.6), e.z + Math.cos(e.yaw + i * 0.8) * (3.5 + i * 1.6), 3, 1 + i * 0.14, 1);
-      wind = 2.4;
-    } else {
-      for (let i = 0; i < 4; i++)
-        sched(g, i * 0.55, () => {
-          if (!e.dead) g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 3.6, ang: 0, t: 0, dur: 0.85, dmg: e.atk * 0.9, c: 3 });
+      // Teror Kehampaan / Pusaran Gravitasi
+      for (let i = 0; i < 4; i++) {
+        sched(g, i * 0.5, () => {
+          if (!e.dead) g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 3.8, ang: 0, t: 0, dur: 0.85, dmg: e.atk * 0.95, c: 3 });
         });
-      wind = 2.6;
+      }
+      wind = 2.5;
     }
   }
+  // BIOMA 3 (Stages 76-100): Divine Paladin & Solar Cherub
+  else {
+    if (pat === 0) {
+      // Tebasan Pedang Fajar (Cone cahaya suci)
+      T(1, e.x, e.z, 15, 1.15, 1.3, 0.6);
+      wind = 1.5;
+    } else if (pat === 1) {
+      // Hujan Tombak Penghakiman dari langit
+      for (let i = 0; i < 6; i++) {
+        const a = (i * TAU) / 6, r = 4.5;
+        T(0, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 3.2, 0.85 + i * 0.18, 1.2);
+      }
+      wind = 2.0;
+    } else {
+      // Sanctuary Hukuman Ilahi
+      T(0, p.x, p.z, 5.5, 1.1, 1.4);
+      T(0, e.x, e.z, 8, 1.6, 1.2);
+      wind = 2.2;
+    }
+  }
+
   e.wind = wind;
   e.atkCd = 1.4 + rnd() * 1.4;
   sfx(g, "tele");
