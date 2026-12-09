@@ -1858,12 +1858,12 @@ export function step(g: Game, inp: Input, dtRaw: number) {
         addFx(g,FX.RING,e.x,.1,e.z,.8,3,0,3);
       }
     }
-    const dx = p.x - e.x;
+        const dx = p.x - e.x;
     const dz = p.z - e.z;
     const d = Math.hypot(dx, dz);
     if (e.kind === 2) bossAI(g, e, d, dt, sm);
     else if (e.kind === 5 || (e.zone === 3 && e.kind !== 0 && e.kind !== 4)) {
-      // shaman: keeps its distance and drops a curse where the player stands
+      // Shaman / Acolyte: Menjaga jarak dan memanggil sihir bioma di posisi pemain
       e.yaw = Math.atan2(dx, dz);
       e.atkCd -= dt * sm;
       if (e.wind > 0) e.wind -= dt;
@@ -1873,37 +1873,71 @@ export function step(g: Game, inp: Input, dtRaw: number) {
         e.z += (dz / (d || 1)) * e.speed * sm * dt * dir;
         e.anim += dt * sm;
       }
-      if (e.atkCd <= 0 && d < 15 && g.tele.length < 10) {
-        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.6, ang: 0, t: 0, dur: 1.1, dmg: e.atk, c: ZONE_COLORS[e.zone] ?? 4, v: e.zone === 3 ? CELESTIAL_IMPACT.spear : 0, owner: e.id });
-        e.atkCd = 3 + rnd() * 1.5;
+      if (e.atkCd <= 0 && d < 16 && g.tele.length < 12) {
+        const v = e.zone === 3 ? CELESTIAL_IMPACT.spear : 0;
+        const rad = e.zone === 1 ? 3.4 : e.zone === 2 ? 3.0 : 2.6;
+        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: rad, ang: 0, t: 0, dur: 1.05, dmg: e.atk * 1.1, c: ZONE_COLORS[e.zone] ?? 4, v, owner: e.id });
+        e.atkCd = 2.8 + rnd() * 1.2;
         e.wind = 0.6;
         sfx(g, "tele");
       }
     } else {
       const reach = e.r + 1;
       e.atkCd -= dt;
+      e.yaw = Math.atan2(dx, dz);
+
+      // Skill Khusus per Jenis Mob & Zona saat cooldown selesai:
+      // Kind 1: Goblin / Stalker Phase-Dash di Zona Void (Teleportasi ke belakangmu)
+      if (e.kind === 1 && e.zone === 2 && e.atkCd <= 0 && d > 4 && d < 12 && rnd() < 0.45) {
+        puff(g, 3, e.x, 1, e.z, 20, 6);
+        e.x = p.x - Math.sin(p.yaw) * 2.2;
+        e.z = p.z - Math.cos(p.yaw) * 2.2;
+        const bounded = constrainTerrain(g.wave, e.x, e.z);
+        e.x = bounded.x; e.z = bounded.z;
+        e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+        puff(g, 3, e.x, 1, e.z, 20, 6);
+        e.wind = 0.35;
+        e.atkCd = 3.5;
+        sfx(g, "tele");
+      }
+
+      // Kind 4: Brute / Yeti / Golem Ground Slam Telegraf (Gempa Hantaman)
+      if (e.kind === 4 && e.atkCd <= 0 && d < 6.5 && g.tele.length < 12) {
+        g.tele.push({ shape: 0, x: e.x + Math.sin(e.yaw) * 1.8, z: e.z + Math.cos(e.yaw) * 1.8, yaw: e.yaw, r: 4.2, ang: 0, t: 0, dur: 0.9, dmg: e.atk * 1.4, c: ZONE_COLORS[e.zone] ?? 4, elite: e.elite, owner: e.id });
+        e.wind = 0.85;
+        e.atkCd = 3.2 + rnd();
+        sfx(g, "tele");
+      }
+
+      // Kind 0: Slime Leap Telegraf (Lompatan Menimpa)
+      if (e.kind === 0 && e.atkCd <= 0 && d < 5.5 && rnd() < 0.35 && g.tele.length < 12) {
+        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.8, ang: 0, t: 0, dur: 0.85, dmg: e.atk * 0.9, c: ZONE_COLORS[e.zone] ?? 0, owner: e.id });
+        e.wind = 0.5;
+        e.atkCd = 3.0 + rnd();
+      }
+
       if (e.wind > 0) {
         e.wind -= dt * sm;
         if (e.wind <= 0) {
-          // bats fly, so they also reach heroes in the air
-          if (d < reach + 0.7) {
+          if (d < reach + 0.8) {
             const before = g.hp;
             hurt(g, e.atk, e.kind !== 3);
             if (e.elite === 1 && g.hp < before) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05);
           }
           if (e.kind === 4) {
-            addFx(g, FX.RING, e.x + Math.sin(e.yaw) * 1.5, 0.1, e.z + Math.cos(e.yaw) * 1.5, 0.4, 3, 0, 4);
-            g.shake = Math.max(g.shake, 0.3);
+            addFx(g, FX.RING, e.x + Math.sin(e.yaw) * 1.5, 0.1, e.z + Math.cos(e.yaw) * 1.5, 0.4, 3.5, 0, ZONE_COLORS[e.zone] ?? 4);
+            g.shake = Math.max(g.shake, 0.35);
           }
           e.atkCd = 1.2 + rnd();
         }
       } else {
-        e.yaw = Math.atan2(dx, dz);
         if (d > reach) {
           e.x += (dx / d) * e.speed * sm * dt;
           e.z += (dz / d) * e.speed * sm * dt;
           e.anim += dt * sm;
-        } else if (e.atkCd <= 0) e.wind = e.kind === 0 ? 0.4 : e.kind === 3 ? 0.3 : e.kind === 4 ? 0.85 : 0.55;
+        } else if (e.atkCd <= 0) {
+          e.wind = e.kind === 0 ? 0.4 : e.kind === 3 ? 0.3 : e.kind === 4 ? 0.85 : 0.5;
+        }
       }
       e.y = e.kind === 0 ? Math.abs(Math.sin(e.anim * 5)) * 0.45 : e.kind === 3 ? 1.2 + Math.sin(g.time * 3 + e.id) * 0.3 : 0;
     }
