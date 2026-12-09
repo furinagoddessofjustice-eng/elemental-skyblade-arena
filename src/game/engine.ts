@@ -266,6 +266,9 @@ export interface Game {
   pickups: { x: number; z: number; t: number }[];
   arthurBuffT?: number;
   arthurSpeedT?: number;
+  arthurSealN?: number;
+  arthurSealT?: number;
+  arthurLock?: number;
   timed: { t: number; fn: () => void }[];
   sfx: string[];
   puffs: Puff[];
@@ -587,6 +590,20 @@ function aimPoint(g: Game, ahead: number) {
 function faceTarget(g: Game, range: number) {
   const p = g.p;
   const t = nearest(g, p.x, p.z, range);
+  if (t) p.yaw = Math.atan2(t.x - p.x, t.z - p.z);
+  return t;
+}
+/** Kunci musuh: BOSS diprioritaskan (jangkauan lebih jauh), kalau tidak ada pilih musuh terdekat. */
+function lockTarget(g: Game, range: number): Enemy | null {
+  const p = g.p;
+  let boss: Enemy | null = null;
+  let bd = (range * 1.6) ** 2;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0 || e.kind !== 2) continue;
+    const d = d2(p.x, p.z, e.x, e.z);
+    if (d < bd) { bd = d; boss = e; }
+  }
+  const t = boss ?? nearest(g, p.x, p.z, range);
   if (t) p.yaw = Math.atan2(t.x - p.x, t.z - p.z);
   return t;
 }
@@ -1067,9 +1084,9 @@ function gilUpdate(g: Game, dt: number, real: number) {
 function arthurAttack(g: Game) {
   const p = g.p;
   const s = p.atkStep;
+  lockTarget(g, 10);
   const sin = Math.sin(p.yaw);
   const cos = Math.cos(p.yaw);
-  faceTarget(g, 10);
   const dmgs = [ARTHUR_ATK.dmg1, ARTHUR_ATK.dmg2, ARTHUR_ATK.dmg3, ARTHUR_ATK.dmg4];
   const dmg = dmgs[s] ?? 140;
   const fin = s === 3;
@@ -1101,80 +1118,108 @@ function arthurSkill(g: Game) {
   if (!h) return;
   h.eT = ARTHUR_E.dur;
   g.arthurSpeedT = ARTHUR_E.buffDur;
+  p.castT = ARTHUR_E.dur; // tidak bisa serangan biasa selama E
+  p.atkT = 0;
 
-  // Invisible Air: Tempest Gale (Murni Badai Topan Angin Hijau, TANPA Lubang Hitam)
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
-    const dist = Math.hypot(e.x - p.x, e.z - p.z);
-    if (dist <= ARTHUR_E.r) {
-      if (e.kind !== 2) {
-        const dx = p.x - e.x, dz = p.z - e.z;
-        const len = Math.hypot(dx, dz) || 1;
-        const pull = Math.min(dist * 0.55, 3.5);
-        const pos = constrainTerrain(g.wave, e.x + (dx / len) * pull, e.z + (dz / len) * pull);
-        e.x = pos.x; e.z = pos.z;
-      }
-      damage(g, e, ARTHUR_E.dmg, { c: 5 });
-    }
-  }
-
-  // Visual Badai Topan Angin Hijau Menyilang
-  addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, ARTHUR_E.r, 0, 5);
-  addFx(g, FX.SIGIL, p.x, 0.05, p.z, ARTHUR_E.buffDur, 4.0, 0, 5, 2);
-  addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.35, 7.5, p.yaw + Math.PI * 0.5, 5, 1);
-  addFx(g, FX.SLASH, p.x, p.y + 1.2, p.z, 0.35, 7.5, p.yaw - Math.PI * 0.5, 5, 1);
-  puff(g, 5, p.x, 1.2, p.z, 55, 10);
-  g.shake = Math.max(g.shake, 0.4);
+  // Invisible Air: maju & menebas 3x (kiri, kanan, lalu tebasan dari atas)
+  const HITS = [
+    { at: 0.08, mul: 0.35, side: 1 },
+    { at: 0.46, mul: 0.35, side: -1 },
+    { at: 0.84, mul: 0.7, side: 0 },
+  ];
   sfx(g, "holy_e");
+  HITS.forEach((hit, i) => {
+    sched(g, hit.at, () => {
+      if (g.active !== 5) return;
+      lockTarget(g, 10);
+      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+      // langkah maju yang halus (bukan teleport)
+      for (let k = 1; k <= 4; k++) {
+        sched(g, k * 0.025, () => {
+          const pos = constrainTerrain(g.wave, p.x + sin * 0.32, p.z + cos * 0.32);
+          p.x = pos.x; p.z = pos.z;
+        });
+      }
+      sched(g, 0.1, () => {
+        const fin = hit.side === 0;
+        meleeArc(g, fin ? 5.5 : 4.8, fin ? 0.7 : 1.15, ARTHUR_E.dmg * hit.mul, { c: 5 });
+        const sx = p.x + Math.sin(p.yaw) * 1.6, sz = p.z + Math.cos(p.yaw) * 1.6;
+        if (fin) {
+          addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, 0.35, 6.5, p.yaw, 5, 2);
+          addFx(g, FX.RING, sx, 0.1, sz, 0.5, 4.5, 0, 5);
+          puff(g, 5, sx, 1.0, sz, 30, 8);
+          g.shake = Math.max(g.shake, 0.4);
+          sfx(g, "break");
+        } else {
+          addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.3, 5.5, p.yaw + hit.side * 0.35, 5, i % 2);
+          puff(g, 5, sx, 1.1, sz, 14, 5);
+          g.shake = Math.max(g.shake, 0.18);
+          sfx(g, "obs_slash");
+        }
+      });
+    });
+  });
 }
 
 function arthurSeal(g: Game) {
   const p = g.p;
   const h = g.heroes[5];
   if (!h) return;
-  h.rCd = HEROES[5]?.rCd ?? 8;
-  p.castT = 0.35;
-  p.iframe = Math.max(p.iframe, 0.5);
+  // 3x dash beruntun ("sing sing sing"), cooldown penuh baru jalan setelah dash ke-3
+  const n = (g.arthurSealN ?? 0) + 1;
+  const last = n >= 3;
+  g.arthurSealN = last ? 0 : n;
+  g.arthurSealT = last ? 0 : 3;
+  h.rCd = last ? (HEROES[5]?.rCd ?? 8) : 0.3;
+  p.castT = 0.25;
+  p.atkT = 0;
+  p.iframe = Math.max(p.iframe, 0.4);
 
-  faceTarget(g, 16);
+  const t = lockTarget(g, 18);
   const sin = Math.sin(p.yaw);
   const cos = Math.cos(p.yaw);
-
-  const dest = constrainTerrain(g.wave, p.x + sin * ARTHUR_R.dashLen, p.z + cos * ARTHUR_R.dashLen);
+  // tembus 2.5 m melewati target, jadi dash berikutnya balik menebas lagi
+  const len = t ? Math.min(Math.hypot(t.x - p.x, t.z - p.z) + 2.5, 12) : 8;
   const startX = p.x, startZ = p.z;
+  const dest = constrainTerrain(g.wave, startX + sin * len, startZ + cos * len);
 
-  addFx(g, FX.THRUST, startX, 1.1, startZ, 0.35, ARTHUR_R.dashLen, p.yaw, 5);
+  addFx(g, FX.THRUST, startX, 1.1, startZ, 0.3, len, p.yaw, last ? 1 : 5);
   sfx(g, "obs_slash");
 
-  // Dash mulus 0.24 detik (bukan teleport)
-  const STEPS = 8;
+  const hit = new Set<number>();
+  const STEPS = 6;
   for (let i = 1; i <= STEPS; i++) {
     sched(g, i * 0.03, () => {
-      const t = i / STEPS;
-      const pos = constrainTerrain(g.wave, startX + (dest.x - startX) * t, startZ + (dest.z - startZ) * t);
+      const k = i / STEPS;
+      const pos = constrainTerrain(g.wave, startX + (dest.x - startX) * k, startZ + (dest.z - startZ) * k);
       p.x = pos.x; p.z = pos.z;
-      puff(g, 5, p.x, 1.0, p.z, 4, 3);
+      puff(g, last ? 1 : 5, p.x, 1.0, p.z, 4, 3);
+      // tebas semua musuh yang dilewati jalur dash
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0 || hit.has(e.id)) continue;
+        if (d2(e.x, e.z, p.x, p.z) > (2.2 + e.r) ** 2) continue;
+        hit.add(e.id);
+        e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
+        if (e.shield > 0) e.shield = Math.max(0, e.shield * 0.5);
+        damage(g, e, ARTHUR_R.dmg * (last ? 1.6 : 1), { c: last ? 1 : 5 });
+        addFx(g, FX.SLASH, e.x, e.r + 0.6, e.z, 0.25, 3.5, p.yaw + Math.PI * 0.5, last ? 1 : 5);
+        puff(g, 5, e.x, e.r, e.z, 12, 6);
+      }
     });
   }
 
-  // Damage & efek saat dash selesai
   sched(g, STEPS * 0.03, () => {
-    for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0) continue;
-      if (d2(e.x, e.z, p.x, p.z) < (ARTHUR_R.dashLen + 3) ** 2) {
-        e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
-        if (e.shield > 0) e.shield = Math.max(0, e.shield * 0.5);
-        damage(g, e, ARTHUR_R.dmg, { c: 5 });
-        puff(g, 5, e.x, e.r, e.z, 12, 6);
-      }
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.45, last ? 6 : 3.5, 0, last ? 1 : 5);
+    if (last) {
+      addFx(g, FX.SIGIL, p.x, 0, p.z, 1.0, 4.5, 0, 1);
+      puff(g, 1, p.x, 1.2, p.z, 35, 8);
+      g.shake = Math.max(g.shake, 0.5);
+      sfx(g, "break");
+    } else {
+      g.shake = Math.max(g.shake, 0.2);
     }
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5.5, 0, 1);
-    addFx(g, FX.SIGIL, p.x, 0, p.z, 1.2, 4.5, 0, 1);
-    puff(g, 1, p.x, 1.2, p.z, 35, 8);
-    g.shake = Math.max(g.shake, 0.5);
-    sfx(g, "break");
   });
-  g.banner = { text: "SEAL THIRTEEN", t: 1.4 };
+  if (n === 1) g.banner = { text: "SEAL THIRTEEN", t: 1.2 };
 }
 
 function arthurBurst(g: Game) {
@@ -1182,13 +1227,14 @@ function arthurBurst(g: Game) {
   const h = g.heroes[5];
   if (!h) return;
   h.qCd = HEROES[5]?.qCd ?? 12;
-  h.qT = 2.4;
-  p.castT = 1.2;
-  p.iframe = Math.max(p.iframe, 2.0);
+  h.qT = 2.4;           // selama qT > 0 Arthur DIAM di tempat (lihat arthurLocked)
+  p.castT = 2.4;
+  p.atkT = 0;
+  p.iframe = Math.max(p.iframe, 2.4);
 
-  faceTarget(g, 26);
-  const sin = Math.sin(p.yaw);
-  const cos = Math.cos(p.yaw);
+  // Kunci target, prioritas BOSS
+  const t0 = lockTarget(g, ARTHUR_Q.range);
+  g.arthurLock = t0 ? t0.id : -1;
 
   // TAHAP 1: Rapal mantera, cuma lingkaran segel emas, TANPA ledakan
   g.banner = { text: "Thirteen fangs unsealed... Release: EXCALIBUR!", t: 2.2 };
@@ -1196,28 +1242,46 @@ function arthurBurst(g: Game) {
   puff(g, 1, p.x, 1.4, p.z, 14, 2);
   sfx(g, "holy_q");
 
-  // TAHAP 2: Tebasan, gelombang cahaya emas meluncur ke depan
+  // TAHAP 2: Tebasan, diarahkan ulang ke target yang dikunci tepat saat menebas
   sched(g, 1.1, () => {
+    const locked = g.enemies.find((e) => e.id === g.arthurLock && !e.dead);
+    const tgt = locked ?? lockTarget(g, ARTHUR_Q.range);
+    if (tgt) p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
+    const sin = Math.sin(p.yaw);
+    const cos = Math.cos(p.yaw);
+    const reach = tgt ? Math.min(Math.hypot(tgt.x - p.x, tgt.z - p.z), ARTHUR_Q.range) : 14;
+
     p.atkStep = 3;
     g.arthurBuffT = ARTHUR_Q.buffDur;
 
     addFx(g, FX.SLASH, p.x, p.y + 1.3, p.z, 0.5, 10.0, p.yaw, 1);
-    addFx(g, FX.THRUST, p.x, 1.2, p.z, 0.4, 14, p.yaw, 1, 3);
+    addFx(g, FX.THRUST, p.x, 1.2, p.z, 0.45, reach + 3, p.yaw, 1, 3);
     sfx(g, "holy_shot");
 
-    // TAHAP 3: SATU ledakan cahaya emas di titik tebasan
-    sched(g, 0.25, () => {
-      const hitX = p.x + sin * 14;
-      const hitZ = p.z + cos * 14;
+    // gelombang cahaya menyapu garis lurus ke arah target
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      const dx = e.x - p.x, dz = e.z - p.z;
+      const along = dx * sin + dz * cos;
+      const side = Math.abs(dx * cos - dz * sin);
+      if (along < 0 || along > reach + 3 || side > ARTHUR_Q.width * 0.5 + e.r) continue;
+      damage(g, e, ARTHUR_Q.nuke * 0.2, { c: 1 });
+    }
 
-      addFx(g, FX.BEAM, hitX, 0, hitZ, 1.2, 5.0, 0, 1);    // pilar EMAS (bukan ungu)
-      addFx(g, FX.RING, hitX, 0.1, hitZ, 1.0, 16.0, 0, 1);
-      addFx(g, FX.DOME, hitX, 0, hitZ, 1.0, 14.0, 0, 1);
+    // TAHAP 3: SATU ledakan cahaya emas tepat di posisi target
+    sched(g, 0.25, () => {
+      const still = tgt && !tgt.dead ? tgt : null;
+      const hitX = still ? still.x : p.x + sin * reach;
+      const hitZ = still ? still.z : p.z + cos * reach;
+
+      addFx(g, FX.BEAM, hitX, 0, hitZ, 1.2, 5.0, 0, 1);
+      addFx(g, FX.RING, hitX, 0.1, hitZ, 1.0, 12.0, 0, 1);
+      addFx(g, FX.DOME, hitX, 0, hitZ, 1.0, 10.0, 0, 1);
       puff(g, 1, hitX, 2.2, hitZ, 110, 16);
       g.shake = Math.max(g.shake, 1.8);
       sfx(g, "holy_boom");
 
-      areaDamage(g, hitX, hitZ, 14, ARTHUR_Q.nuke, { c: 1 });
+      areaDamage(g, hitX, hitZ, 10, ARTHUR_Q.nuke, { c: 1 });
     });
   });
 }
@@ -1696,8 +1760,19 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   g.banner.t = max0(g.banner.t - dt);
     if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
   if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
+  // Seal Thirteen: jendela 3 detik untuk dash ke-2 & ke-3, lewat itu cooldown jalan
+  if (g.arthurSealT) {
+    g.arthurSealT = max0(g.arthurSealT - dt);
+    if (g.arthurSealT <= 0 && g.arthurSealN) {
+      g.arthurSealN = 0;
+      const ah = g.heroes[5];
+      if (ah) ah.rCd = Math.max(ah.rCd, (HEROES[5]?.rCd ?? 8) - 3);
+    }
+  }
+  // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
+  const arthurLocked = g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0;
 
-  if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea) {
+  if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea && !arthurLocked) {
     const cur = g.heroes[g.active];
     if (!cur) return;
     if (g.active === 0 || g.active === 2) cur.eT = 0;
@@ -1743,8 +1818,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const fZ = -Math.cos(inp.camYaw);
   const wx = fX * my - fZ * mx;
   const wz = fZ * my + fX * mx;
-  p.moving = ml > 0.1;
-  if (dash && p.dashCd <= 0 && !g.ea) {
+  p.moving = ml > 0.1 && !arthurLocked;
+  const arthurE = g.active === 5 && h.eT > 0;
+  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked) {
     const l = Math.hypot(wx, wz);
     p.dx = p.moving ? wx / l : Math.sin(p.yaw);
     p.dz = p.moving ? wz / l : Math.cos(p.yaw);
@@ -1761,15 +1837,15 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     p.x += p.dx * DASH.speed * dt;
     p.z += p.dz * DASH.speed * dt;
     } else if (p.moving && !g.ea) {
-    const sp = MOVE_SPEED * (blessing ? BOSS_BLESSING.move : 1) * (p.atkT > 0 ? 0.45 : 1) * (flying ? 1.15 : 1) * ((g.arthurSpeedT ?? 0) > 0 ? (1 + ARTHUR_E.speedBuff) : 1);
+    const sp = MOVE_SPEED * (blessing ? BOSS_BLESSING.move : 1) * (p.atkT > 0 ? 0.45 : 1) * (arthurE ? 0.3 : 1) * (flying ? 1.15 : 1) * ((g.arthurSpeedT ?? 0) > 0 ? (1 + ARTHUR_E.speedBuff) : 1);
     p.x += wx * sp * dt;
     p.z += wz * sp * dt;
-    if (p.atkT <= 0) p.yaw += angDiff(Math.atan2(wx, wz), p.yaw) * (1 - Math.exp(-14 * dt));
+    if (p.atkT <= 0 && !arthurE) p.yaw += angDiff(Math.atan2(wx, wz), p.yaw) * (1 - Math.exp(-14 * dt));
   }
   const boundedPlayer = constrainTerrain(g.wave, p.x, p.z);
   p.x = boundedPlayer.x; p.z = boundedPlayer.z;
 
-    if (p.dashT <= 0 && !g.ea) {
+    if (p.dashT <= 0 && !g.ea && !arthurLocked) {
     if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && h.qCd <= 0) doBurst(g);
