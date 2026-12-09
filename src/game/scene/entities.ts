@@ -1464,8 +1464,10 @@ export function createEntities() {
     links.count=nl;links.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
     for(const im of [portals,portalCores,portalBlooms]){im.count=np;im.instanceMatrix.needsUpdate=true;}
 
-    // ---- enemies
-    let ns = 0, ng = 0, ni = 0, nbat = 0, nbr = 0, nsh = 0, nshield = 0, nelite = 0;
+        // ---- enemies
+    const ns = [0, 0, 0, 0];
+    const ng = [0, 0, 0, 0];
+    let ni = 0, nbat = 0, nbr = 0, nsh = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
     for (const e of g.enemies) {
       const sc = e.spawnT > 0 ? Math.max(.1, 1 - e.spawnT / (e.phase === 2 ? 1.2 : .7)) : 1;
@@ -1476,9 +1478,6 @@ export function createEntities() {
       else col.setRGB(1, 1, 1);
       if (e.kind !== 2 && !hit && e.freezeT <= 0) col.multiply(tint.set([0xb8e7ff,0xff8248,0xa895dd,0xf1d586][e.zone] ?? 0xffffff));
       if(e.auraT>0 && e.kind!==2)halo(e.x,e.y+e.r*2,e.z,1.1,[0,1,2,3,1][e.aura]??0,.35);
-      if(e.zone===0 && e.kind!==2 && !hit && ni<48){
-        o.position.set(e.x,e.y+.05,e.z);o.rotation.set(0,e.id*1.7,0);o.scale.setScalar(e.r*.7);o.updateMatrix();iceBlocks.setMatrixAt(ni++,o.matrix);
-      }
       shadow(e.x, e.z, e.r * sc);
       if (shieldActive(e.shield, e.bindT > 0) && e.kind !== 2 && nshield < 64) {
         o.position.set(e.x, e.y + e.r * 0.8, e.z);
@@ -1516,15 +1515,16 @@ export function createEntities() {
         iceBlocks.setMatrixAt(ni++, o.matrix);
       }
       o.position.set(e.x, e.y, e.z);
+      const z = Math.max(0, Math.min(3, e.zone));
       if (e.kind === 0) {
-        if (ns >= 40) continue;
+        if (ns[z] >= 40) continue;
         const sq = 1 + Math.sin(e.anim * 10) * 0.12 + (e.wind > 0 ? 0.3 : 0);
         o.rotation.set(0, e.yaw, 0);
         o.scale.set(sc * (2 - sq) * (hit ? 1.15 : 1), sc * sq, sc * (2 - sq));
         o.updateMatrix();
-        slimes.setMatrixAt(ns, o.matrix);
+        slimes[z].setMatrixAt(ns[z], o.matrix);
         if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : 0xffffff));
-        slimes.setColorAt(ns++, col);
+        slimes[z].setColorAt(ns[z]++, col);
       } else if (e.kind === 3) {
         if (nbat >= 24) continue;
         const flap = e.freezeT > 0 ? 0 : Math.sin(t * 20 + e.id);
@@ -1548,12 +1548,12 @@ export function createEntities() {
         shamans.setMatrixAt(nsh, o.matrix);
         shamans.setColorAt(nsh++, col);
       } else {
-        if (ng >= 40) continue;
+        if (ng[z] >= 40) continue;
         o.rotation.set(e.wind > 0 ? 0.5 : Math.sin(e.anim * 9) * 0.08, e.yaw, Math.sin(e.anim * 9) * 0.1);
         o.scale.setScalar(sc * (hit ? 1.12 : 1));
         o.updateMatrix();
-        goblins.setMatrixAt(ng, o.matrix);
-        goblins.setColorAt(ng++, col);
+        goblins[z].setMatrixAt(ng[z], o.matrix);
+        goblins[z].setColorAt(ng[z]++, col);
       }
     }
     for (const b of bosses) if (b !== bossSeen) b.root.visible = false;
@@ -1567,13 +1567,15 @@ export function createEntities() {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
-    slimes.count = ns;
-    goblins.count = ng;
+    for (let i = 0; i < 4; i++) {
+      slimes[i].count = ns[i];
+      goblins[i].count = ng[i];
+      slimes[i].instanceMatrix.needsUpdate = goblins[i].instanceMatrix.needsUpdate = true;
+      if (slimes[i].instanceColor) slimes[i].instanceColor.needsUpdate = true;
+      if (goblins[i].instanceColor) goblins[i].instanceColor.needsUpdate = true;
+    }
     iceBlocks.count = ni;
     iceBlocks.instanceMatrix.needsUpdate = true;
-    slimes.instanceMatrix.needsUpdate = goblins.instanceMatrix.needsUpdate = true;
-    if (slimes.instanceColor) slimes.instanceColor.needsUpdate = true;
-    if (goblins.instanceColor) goblins.instanceColor.needsUpdate = true;
 
     // ---- projectiles
     let na = 0, nb = 0, no = 0, ngold = 0;
