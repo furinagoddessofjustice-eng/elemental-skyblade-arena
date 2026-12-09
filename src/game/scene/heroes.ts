@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ARTHUR_E, GIL_Q } from "../rules";
 import type { Game } from "../engine";
-import { PB, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
+import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -84,6 +84,16 @@ function baseBody(r: Rig, c: Look, face = true) {
   if (face)
     h.add(box(0.036, 0.05, 0.012), c.eye, [0.06, 0, 0.15]).add(box(0.036, 0.05, 0.012), c.eye, [-0.06, 0, 0.15]);
   h.build(r.head);
+}
+/** Build face details (eyes, brows, mouth) without the ink outline so the face stays clean. */
+let faceMat: THREE.Material | null = null;
+function buildFace(pb: PB, parent: THREE.Object3D) {
+  const grp = pb.build(parent);
+  faceMat ??= mats().lit.clone();
+  grp.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.material === mats().lit) m.material = faceMat!;
+  });
 }
 /** Ring of crystal blades hanging from a hem. */
 function hem(pb: PB, n: number, r: number, y: number, color: number, len: number, w: number, kind: Kind, a0 = 0, a1 = TAU, tilt = 0.2) {
@@ -925,49 +935,115 @@ function gilgamesh(): HeroView {
   const r=makeRig(1.18);
   const G=0xe8b844,G2=0xc99428,GL=0xffe9a0,NV=0x1a1f3d,LINE=0x22306e,SK=0xf4dcc4;
   const HAIR=0xf6d354,HAIR_SH=0xd49b22,HAIR_HI=0xffea85,RED=0xa8141c,RED2=0x7a0d14,SIL=0xd9d4c0;
-  baseBody(r,{skin:SK,leg:G,boot:G2,arm:NV,hand:G,torso:G,eye:0xd8141a,w:1.2});
-  const hd=new PB().add(sph(0.162),HAIR,[0,0.045,-0.04],Z,[0.98,1,0.95]).add(box(0.12,0.012,0.01),0x9a6a20,[0,0.05,0.158]);
-  hd.aim(shard(0.045,0.17),HAIR,[-0.04,0.12,0.14],[-0.15,-0.85,0.45])
-    .aim(shard(0.04,0.15),HAIR_HI,[0.03,0.12,0.145],[0.12,-0.8,0.5])
-    .aim(shard(0.032,0.13),HAIR,[0.08,0.11,0.135],[0.35,-0.75,0.45])
-    .aim(shard(0.032,0.13),HAIR,[-0.09,0.11,0.13],[-0.35,-0.75,0.4]);
-  for(const [y,z,h,dy,dz,col,w] of [[0.18,0.07,0.28,0.95,-0.28,HAIR_HI,0.052],[0.19,0.01,0.32,0.92,-0.38,HAIR,0.056],[0.18,-0.05,0.30,0.88,-0.48,HAIR_HI,0.054],[0.15,-0.11,0.25,0.78,-0.62,HAIR_SH,0.048]] as const)
-    hd.aim(cone(w,h,4),col,[0,y,z],[0,dy,dz]);
+  const EYE_R=0xc8141c,EYE_D=0x4a0508,LASH=0x3a2410,LIP=0xc98274;
+  // ---------- Kepala: wajah tajam, mata merah sipit, senyum sinis, anting emas ----------
+  const hd=new PB()
+    .add(sph(0.152,14,12),SK,[0,0.03,0],Z,[0.95,1.1,0.97])
+;
+  const fc=new PB();
   for(const s of [1,-1]){
-    hd.aim(shard(0.035,0.18),HAIR_SH,[s*0.15,0.05,0.07],[s*0.15,-0.9,0.25])
-      .aim(shard(0.028,0.14),HAIR,[s*0.16,0.03,0.03],[s*0.2,-0.85,0.1]);
-    for(const [x,y,z,h,dx,dy,dz,col] of [[0.07,0.18,0.04,0.27,0.45,0.9,-0.32,HAIR],[0.09,0.17,-0.02,0.28,0.55,0.85,-0.4,HAIR_HI],[0.08,0.14,-0.08,0.24,0.5,0.75,-0.55,HAIR_SH],[0.14,0.13,0.01,0.22,0.75,0.75,-0.35,HAIR],[0.13,0.10,-0.06,0.19,0.7,0.65,-0.5,HAIR_SH]] as const)
-      hd.aim(cone(0.044,h,4),col,[s*x,y,z],[s*dx,dy,dz]);
-    hd.add(sph(0.022,5,4),SK,[s*0.165,-0.01,0]).add(cyl(0.006,0.006,0.05,4),G,[s*0.17,-0.06,0]).add(oct(0.02),GL,[s*0.17,-0.1,0],Z,1,"glow");
+    const ry=s*0.38,x=s*0.056;
+    fc.add(box(0.05,0.026,0.01),0xffffff,[x,0.02,0.146],[0,ry,-s*0.12])
+      .add(box(0.03,0.03,0.012),EYE_R,[x-s*0.004,0.019,0.15],[0,ry,0])
+      .add(box(0.014,0.022,0.013),EYE_D,[x-s*0.004,0.021,0.151],[0,ry,0])
+      .add(box(0.008,0.008,0.014),0xffffff,[x+s*0.004,0.028,0.153],[0,ry,0])
+      // bulu mata atas tebal, ujung luar naik -> tatapan tajam
+      .add(box(0.062,0.012,0.012),LASH,[x+s*0.003,0.037,0.15],[0,ry,-s*0.2])
+      // alis menukik ke tengah (ekspresi angkuh)
+      .add(box(0.055,0.011,0.01),0xb9862a,[x,0.075,0.146],[0,ry,s*0.32]);
+    hd // telinga + anting emas kotak
+      .add(sph(0.026,6,5),SK,[s*0.148,0.01,0],Z,[0.5,1,0.8])
+      .add(cyl(0.005,0.005,0.03,4),G,[s*0.155,-0.025,0.005])
+      .add(box(0.03,0.04,0.03),G,[s*0.155,-0.06,0.005])
+      .add(box(0.032,0.008,0.032),G2,[s*0.155,-0.045,0.005]);
   }
-  for(let i=0;i<4;i++){const a=-0.6+i*1.2/3;hd.aim(cone(0.038,0.16,4),HAIR_SH,[Math.sin(a)*0.08,0.04,-0.13],[Math.sin(a)*0.3,-0.2,-0.95]);}
+  // senyum sinis miring
+  fc.add(box(0.03,0.006,0.008),LIP,[-0.004,-0.075,0.148],[0,0,0.15])
+    .add(box(0.012,0.005,0.008),LIP,[0.016,-0.071,0.146],[0,0.3,0.5]);
+  // Rambut disisir ke atas-belakang: tempurung + duri-duri tegak
+  hd.add(sph(0.165,14,10),HAIR,[0,0.1,-0.04],Z,[1,0.85,1.05])
+    .add(sph(0.15,12,8),HAIR_SH,[0,0.03,-0.07],Z,[1.02,1,0.9]);
+  const spikes:[number,number,number,number,number,number,number,number][]=[
+    // x, y, z, len, dx, dy, dz, warna(0 terang 1 normal 2 gelap) -- disisir ke atas lalu condong ke belakang
+    [0,0.2,0.08,0.2,0,1,-0.25,0],[0.06,0.19,0.07,0.18,0.35,1,-0.3,1],[-0.06,0.19,0.07,0.18,-0.35,1,-0.3,1],
+    [0.02,0.22,0.0,0.24,0.1,0.9,-0.6,0],[-0.03,0.22,-0.01,0.23,-0.15,0.9,-0.6,1],
+    [0.08,0.19,-0.04,0.2,0.5,0.75,-0.7,2],[-0.08,0.19,-0.04,0.2,-0.5,0.75,-0.7,1],
+    [0,0.19,-0.1,0.2,0,0.6,-1,2],[0.1,0.14,0.0,0.15,0.9,0.5,-0.4,1],[-0.1,0.14,0.0,0.15,-0.9,0.5,-0.4,2]];
+  for(const [x,y,z,len,dx,dy,dz,c] of spikes)hd.aim(cone(0.045,len,4),c===0?HAIR_HI:c===1?HAIR:HAIR_SH,[x,y,z],[dx,dy,dz]);
+  // dua helai tipis jatuh ke dahi
+  hd.aim(shard(0.018,0.1,0.5),HAIR,[0.03,0.17,0.12],[0.15,-1,0.5]).aim(shard(0.015,0.08,0.5),HAIR_HI,[-0.025,0.17,0.12],[-0.2,-1,0.5]);
   hd.build(r.head);
-  const ch=new PB().add(cyl(0.16,0.13,0.4,8),G,[0,0.27,0.005],Z,[1.08,1,0.82])
-    .add(box(0.3,0.012,0.012),LINE,[0,0.36,0.128],[0,0,0.12])
-    .add(box(0.3,0.012,0.012),LINE,[0,0.36,0.128],[0,0,-0.12])
-    .add(box(0.012,0.36,0.012),LINE,[0,0.24,0.13])
-    .add(tor(0.09,0.008,PI,10),LINE,[0,0.27,0.124],[0,0,PI])
-    .add(cyl(0.165,0.17,0.06,8),G2,[0,0.06,0],Z,[1,1,0.8]).add(gem(0.04,0.12),RED,[0,0.06,0.14]);
-  for(const [x,y,rz] of [[0.05,0.4,0.5],[-0.05,0.4,-0.5],[0.07,0.3,-0.3],[-0.07,0.3,0.3],[0,0.18,0],[0.04,0.14,0.8],[-0.04,0.14,-0.8]] as const)
-    ch.add(box(0.012,0.06,0.006),0xff2a1a,[x,y,0.137],[0,0,rz],1,"glow");
-  for(const s of [1,-1])ch.add(sph(0.14,10,8),G,[s*0.25,0.45,0],Z,[1.15,0.8,1.1])
-    .add(tor(0.13,0.014,PI,12),G2,[s*0.27,0.38,0],[PI/2,0,s>0?0:PI],[1.2,1,1])
-    .aim(shard(0.08,0.2),G,[s*0.36,0.42,-0.04],[s,-0.3,-0.4]);
-  ch.add(box(.29,.34,.065),G,[0,.26,-.14])
-    .add(box(.22,.025,.012),GL,[0,.38,-.18])
-    .add(box(.015,.28,.012),G2,[0,.25,-.18]);
+  buildFace(fc,r.head);
+
+  // ---------- Badan: zirah emas dengan pola garis navy memancar ----------
+  const ch=new PB().add(cyl(0.165,0.13,0.42,8),G,[0,0.27,0.005],Z,[1.1,1,0.82])
+    .add(cyl(0.07,0.075,0.1,8),NV,[0,0.5,0])                      // kerah dalaman navy
+    .add(cyl(0.165,0.17,0.06,8),G2,[0,0.06,0],Z,[1,1,0.8]);
+  // pola "bintang" di dada: titik tengah + garis memancar + garis vertikal dari leher
+  ch.add(sph(0.022,8,6),LINE,[0,0.33,0.138],Z,[1,1,0.4]).add(box(0.012,0.13,0.01),LINE,[0,0.44,0.13]);
+  for(const ang of [-2.6,-1.9,-1.2,1.2,1.9,2.6,PI]){
+    const L=ang===PI?0.18:0.13;
+    ch.add(box(0.011,L,0.01),LINE,[Math.sin(ang)*L*0.5,0.33-Math.cos(ang)*L*0.5,0.135-Math.abs(Math.sin(ang))*0.02],[0,0,-ang]);
+  }
+  ch.add(tor(0.11,0.008,PI*0.8,12),LINE,[0,0.33,0.12],[0,0,PI+PI*0.1]);
+  // Pauldron besar berlapis 3
+  for(const s of [1,-1]){
+    for(let i=0;i<3;i++){
+      ch.add(sph(0.15-i*0.005,10,8),i===1?G2:G,[s*(0.27+i*0.025),0.47-i*0.07,0],[0,0,-s*(0.25+i*0.2)],[1.15,0.42,1.15]);
+    }
+    ch.add(sph(0.025,6,5),LINE,[s*0.33,0.47,0.11],Z,[1.2,0.6,0.5]);
+  }
+  ch.add(box(.29,.34,.065),G,[0,.26,-.14]).add(box(.22,.025,.012),GL,[0,.38,-.18]).add(box(.015,.28,.012),G2,[0,.25,-.18]);
   for(const side of [-1,1]) ch.add(box(.018,.24,.012),LINE,[side*.07,.25,-.18],[0,0,side*.2]);
+  // tali hitam dari bahu kanan menyilang ke pinggang
+  ch.add(box(0.014,0.42,0.01),0x1a1410,[-0.02,0.22,0.142],[0,0,-0.35]);
   ch.build(r.torso);
-  const sk=new PB().add(tube(0.17,0.25,0.36,1.1),G,[0,-0.17,0],Z,[1,1,0.8])
-    .add(box(0.12,0.5,0.02),G2,[0,-0.3,0.17]).add(box(0.01,0.44,0.024),LINE,[0,-0.3,0.17]);
-  for(let i=0;i<3;i++)sk.add(gem(0.012,0.03),0x1a2050,[0,-0.2-i*0.12,0.183]);
-  for(let i=0;i<8;i++){const a=-0.65+i*1.3/7;sk.aim(crystal(0.09,0.72+R(i)*0.15,4,0.5,0.12),i%2?RED:RED2,[Math.sin(a)*0.17,-0.08,-0.14-Math.cos(a)*0.05],[Math.sin(a)*0.35,-1,-0.4]);}
-  for(const s of [1,-1])sk.aim(crystal(0.12,0.85,4,0.5,0.15),RED,[s*0.2,-0.05,0.04],[s*0.45,-1,0.05]);
+
+  // ---------- Pinggul: tasset emas bergigi navy, tali & liontin, kain merah ----------
+  const sk=new PB().add(tube(0.17,0.22,0.3,1.1),NV,[0,-0.15,0],Z,[1,1,0.8])
+    .add(box(0.3,0.06,0.2),G2,[0,-0.01,0.01])
+    .add(box(0.12,0.62,0.022),G,[0,-0.32,0.17])                       // panel tengah panjang
+    .add(box(0.008,0.4,0.024),LINE,[0.02,-0.3,0.172],[0,0,0.05])        // aksara gelap
+    .add(box(0.012,0.5,0.01),0x1a1410,[0.04,-0.3,0.185],[0,0,0.04])    // tali menjuntai
+    .aim(cone(0.012,0.07,6),G2,[0.055,-0.56,0.186],[0.05,-1,0]);       // liontin runcing
+  for(let i=0;i<3;i++)sk.add(sph(0.01,6,4),G2,[-0.04+i*0.04,-0.06,0.183]);
+  for(const s of [1,-1]){
+    sk.add(box(0.15,0.3,0.02),G,[s*0.15,-0.22,0.12],[0,s*0.45,0]);
+    for(let i=0;i<3;i++){
+      const x=s*(0.1+i*0.045),z=0.155-i*0.02;
+      sk.aim(cone(0.022,0.08,3),LINE,[x,-0.37,z],[0,1,0]);              // gigi segitiga navy
+    }
+  }
+  // Kain merah panjang di belakang & samping, mengembang
+  for(let i=0;i<9;i++){const a=-0.85+i*1.7/8;sk.aim(crystal(0.1,0.82+R(i)*0.12,4,0.5,0.12),i%2?RED:RED2,[Math.sin(a)*0.19,-0.06,-0.1-Math.cos(a)*0.06],[Math.sin(a)*0.55,-1,-0.35]);}
+  for(const s of [1,-1])sk.aim(crystal(0.13,0.86,4,0.5,0.15),RED,[s*0.21,-0.05,0.03],[s*0.6,-1,0.05]);
   sk.add(tor(0.05,0.016,TAU,10),G,[0,-0.06,-0.19]).add(gem(0.03,0.08),G,[0,-0.13,-0.2]).build(r.hips);
-  for(const leg of [r.legL,r.legR])new PB().add(cyl(0.085,0.07,0.42,7),G,[0,-0.64,0])
-    .add(box(0.012,0.36,0.01),LINE,[0,-0.64,0.085]).aim(shard(0.07,0.18),G,[0,-0.4,0.07],[0,0.5,1])
-    .add(box(0.12,0.06,0.24),G2,[0,-0.88,0.05]).aim(cone(0.05,0.14,4),G,[0,-0.88,0.18],[0,0,1]).build(leg);
-  for(const arm of [r.armL,r.armR])new PB().add(tube(0.09,0.08,0.3,1.1),G,[0,-0.18,0]).build(arm);
+
+  // ---------- Kaki: paha navy berpelat emas, lutut runcing, greave bergaris, sabaton berduri ----------
+  for(const leg of [r.legL,r.legR])new PB()
+    .add(cyl(0.08,0.072,0.46,8),NV,[0,-0.22,0])
+    .add(box(0.12,0.3,0.06),G,[0,-0.22,0.05])
+    .add(box(0.11,0.012,0.01),LINE,[0,-0.2,0.082],[0,0,0.5])
+    .add(sph(0.08,8,6),G,[0,-0.45,0.04],Z,[1,1.1,1])
+    .aim(shard(0.07,0.16),G2,[0,-0.42,0.08],[0,0.6,1])
+    .add(cyl(0.085,0.07,0.42,8),G,[0,-0.66,0])
+    .add(box(0.15,0.016,0.01),LINE,[0,-0.6,0.075],[0,0,0.5])
+    .add(box(0.15,0.016,0.01),LINE,[0,-0.7,0.072],[0,0,0.5])
+    .add(box(0.12,0.07,0.24),G2,[0,-0.88,0.05])
+    .aim(cone(0.05,0.15,4),G,[0,-0.88,0.19],[0,0,1])
+    .aim(cone(0.035,0.12,4),G,[0,-0.84,-0.04],[0,0.6,-1])
+    .aim(cone(0.03,0.1,4),G2,[0,-0.82,0.08],[0,1,0.4])
+    .build(leg);
+
+  // ---------- Lengan: lengan atas navy, siku & gauntlet emas bergaris ----------
+  for(const arm of [r.armL,r.armR])new PB()
+    .add(cyl(0.06,0.055,0.3,8),NV,[0,-0.15,0])
+    .add(sph(0.065,8,6),G,[0,-0.3,0])
+    .add(cyl(0.07,0.06,0.26,8),G,[0,-0.44,0])
+    .add(tor(0.068,0.008,TAU,10),LINE,[0,-0.38,0],[PI/2,0,0])
+    .add(tor(0.064,0.008,TAU,10),LINE,[0,-0.5,0],[PI/2,0,0])
+    .add(box(0.08,0.09,0.08),G2,[0,-0.6,0])
+    .build(arm);
   const chn=new PB();for(let i=0;i<14;i++){const t=i/13,th=t*TAU*2.8,rad=0.098+Math.sin(t*PI)*0.015;chn.add(tor(0.016,0.005,TAU,8),i%2?SIL:G,[Math.cos(th)*rad,-0.06-t*0.28,Math.sin(th)*rad],[0.3,th,0.4]);}chn.build(r.armL);
   const vim=grp(r.root),vb=new PB();for(let i=0;i<3;i++)vb.add(tor(0.4+i*0.22,0.012,TAU,32),i===1?GL:G,Z,[PI/2,0,0],1,"glow");vb.build(vim);
   const vglow=glowSprite(0xffd866,2.4,0.35);vglow.position.y=0.05;vim.add(vglow);
@@ -1125,16 +1201,14 @@ function arthur(): HeroView {
   // Kepala & Rambut (mengikuti artwork: rambut pirang pendek acak, poni jatuh, ahoge, mata besar gaya anime)
   const h = new PB()
     .add(sph(0.17, 14, 12), SKIN, [0, 0.04, 0], Z, [1, 1.06, 0.98])
-    // Dagu sedikit runcing
-    .add(sph(0.09, 10, 8), SKIN, [0, -0.06, 0.07], Z, [1, 0.8, 0.9])
     // Telinga
     .add(sph(0.03, 6, 5), SKIN, [0.168, 0.02, 0], Z, [0.5, 1, 0.8])
     .add(sph(0.03, 6, 5), SKIN, [-0.168, 0.02, 0], Z, [0.5, 1, 0.8])
-    // Mulut kecil
-    .add(box(0.028, 0.006, 0.008), 0xc98274, [0, -0.075, 0.158]);
+    ;
+  const fc = new PB().add(box(0.028, 0.006, 0.008), 0xc98274, [0, -0.075, 0.158]); // mulut kecil
   for (const s of [1, -1]) {
     const ry = s * 0.36, x = s * 0.06;
-    h.add(box(0.056, 0.05, 0.01), 0xffffff, [x, 0.022, 0.158], [0, ry, 0]) // putih mata
+    fc.add(box(0.056, 0.05, 0.01), 0xffffff, [x, 0.022, 0.158], [0, ry, 0]) // putih mata
       .add(box(0.04, 0.054, 0.012), EYE, [x - s * 0.002, 0.02, 0.162], [0, ry, 0]) // iris biru
       .add(box(0.03, 0.022, 0.013), EYE_LIGHT, [x - s * 0.002, 0.005, 0.163], [0, ry, 0]) // gradasi bawah iris
       .add(box(0.018, 0.026, 0.014), EYE_DARK, [x - s * 0.002, 0.026, 0.164], [0, ry, 0]) // pupil
@@ -1165,6 +1239,7 @@ function arthur(): HeroView {
   h.aim(shard(0.026, 0.12, 0.5), HAIR, [0.0, 0.28, 0.0], [0.15, 1, 0.25])
     .aim(shard(0.02, 0.1, 0.5), HAIR, [0.018, 0.385, 0.03], [0.2, 0.2, 1]);
   h.build(r.head);
+  buildFace(fc, r.head);
 
   // Torso: White-Silver Knight Cuirass + Aksen Lengkung Biru + Sabuk Kulit Bergesper
   const ch = new PB()
