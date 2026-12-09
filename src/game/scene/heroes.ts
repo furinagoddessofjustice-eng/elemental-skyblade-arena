@@ -995,8 +995,269 @@ function gilgamesh(): HeroView {
   }};
 }
 
+// ================================================================ Arthur Pendragon (Prototype) - Wind / Holy Knight
+
+function buildExcaliburProto(parent: THREE.Object3D) {
+  const root = grp(parent, 0, -0.5, 0);
+  root.name = "excalibur-root";
+
+  const GOLD = 0xf5c842, GOLD_BRIGHT = 0xffe57f, BLU = 0x1b357e, BLU_LINE = 0x274eb0, PURPLE = 0x3e1d62, SIL = 0xedf1f7, GREEN_WIND = 0x38d976;
+
+  // 1. Pommel: Roda Cincin Emas Bundar + Gem Safir di Tengah
+  const hilt = new PB()
+    .add(tor(0.052, 0.014, TAU, 16), GOLD, [0, -0.36, 0])
+    .add(cyl(0.038, 0.038, 0.018, 14), GOLD_BRIGHT, [0, -0.36, 0])
+    .add(sph(0.016, 8, 8), BLU, [0, -0.36, 0.01])
+    .add(sph(0.016, 8, 8), BLU, [0, -0.36, -0.01])
+    // Gagang Ungu Berulir Tali Cincin Emas
+    .add(cyl(0.024, 0.026, 0.34, 10), PURPLE, [0, -0.18, 0])
+    .add(tor(0.03, 0.007, TAU, 10), GOLD, [0, -0.28, 0], [PI / 2, 0, 0])
+    .add(tor(0.03, 0.007, TAU, 10), GOLD, [0, -0.18, 0], [PI / 2, 0, 0])
+    .add(tor(0.03, 0.007, TAU, 10), GOLD, [0, -0.08, 0], [PI / 2, 0, 0])
+    // Crossguard: Bar Emas Lebar dengan Ornamen Tengah Salib Cincin & Filigree Sayap Safir
+    .add(box(0.38, 0.045, 0.042), GOLD, [0, 0.02, 0])
+    .add(box(0.34, 0.015, 0.046), BLU_LINE, [0, 0.02, 0])
+    .add(tor(0.062, 0.012, TAU, 16), GOLD_BRIGHT, [0, 0.02, 0])
+    .add(cyl(0.042, 0.042, 0.046, 12), BLU, [0, 0.02, 0])
+    .add(box(0.012, 0.07, 0.048), GOLD_BRIGHT, [0, 0.02, 0])
+    .add(box(0.07, 0.012, 0.048), GOLD_BRIGHT, [0, 0.02, 0]);
+
+  // Dua sayap pelindung safir & emas yang menukik ke bawah bilah
+  for (const s of [1, -1]) {
+    hilt.aim(shard(0.07, 0.22, 0.02), GOLD, [s * 0.08, 0.08, 0], [s * 0.4, 1, 0]);
+    hilt.aim(shard(0.045, 0.18, 0.018), BLU, [s * 0.07, 0.08, 0.01], [s * 0.42, 1, 0]);
+  }
+  hilt.build(root);
+
+  // 2. Wujud Tersegel (Stage 2) - Selubung Perak-Putih dengan Pola Rantai Wajik (Lozenge) Emas & Garis Safir
+  const sealed = grp(root);
+  sealed.name = "excalibur-sealed";
+  const scabbard = new PB()
+    .add(box(0.12, 1.25, 0.034), SIL, [0, 0.64, 0])
+    // Garis Safir Tepi Kiri & Kanan
+    .add(box(0.012, 1.25, 0.038), BLU, [-0.055, 0.64, 0])
+    .add(box(0.012, 1.25, 0.038), BLU, [0.055, 0.64, 0])
+    // Ujung Chiseled Pelindung Selubung
+    .aim(shard(0.06, 0.18, 0.03), GOLD, [0, 1.34, 0], [0, 1, 0]);
+
+  // Rantai Pola Berlian Wajik Emas di sepanjang punggung selubung sesuai gambar Stage 2
+  for (let i = 0; i < 9; i++) {
+    const y = 0.16 + i * 0.12;
+    scabbard.add(box(0.035, 0.035, 0.04), i % 2 === 0 ? GOLD : GOLD_BRIGHT, [0, y, 0], [0, 0, PI / 4]);
+  }
+  scabbard.build(sealed);
+
+  // Kabut Angin Invisible Air yang membungkus pedang
+  const windAura = glowSprite(GREEN_WIND, 1.6, 0.22);
+  windAura.position.set(0, 0.65, 0);
+  sealed.add(windAura);
+
+  // 3. Wujud Terbuka (Stage 3) - Bilah Emas Murni Bersinar Penuh (Excalibur Proto Unsealed)
+  const unsealed = grp(root);
+  unsealed.name = "excalibur-unsealed";
+  unsealed.visible = false;
+
+  const blade = new PB()
+    // Bilah Utama Emas Murni Berkilau
+    .add(box(0.11, 1.28, 0.026), GOLD_BRIGHT, [0, 0.66, 0])
+    // Inti Cahaya Putih-Ungu di Alur Tengah (Fuller)
+    .add(box(0.022, 1.24, 0.032), 0xffffff, [0, 0.65, 0])
+    .add(box(0.045, 1.20, 0.030), 0xb580ff, [0, 0.65, 0])
+    // Tepian Bilah Emas Tajam
+    .aim(shard(0.058, 0.22, 0.026), GOLD_BRIGHT, [0, 1.38, 0], [0, 1, 0]);
+
+  // Cincin Segel Round Table Emas Mini yang melayang di sekitar bilah
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6;
+    blade.add(tor(0.028, 0.005, TAU, 8), GOLD, [Math.cos(a) * 0.09, 0.35 + i * 0.16, Math.sin(a) * 0.09], [PI / 2, 0, a]);
+  }
+  blade.build(unsealed);
+
+  // Aura Cahaya Suci Emas Supernova
+  const holyGlow = glowSprite(0xffe042, 2.8, 0.55);
+  holyGlow.position.set(0, 0.72, 0);
+  unsealed.add(holyGlow);
+
+  return { root, sealed, unsealed, windAura, holyGlow };
+}
+
+function arthur(): HeroView {
+  const r = makeRig(1.08);
+  const HAIR = 0xf4d35e, HAIR_SHADOW = 0xdfb83b, SKIN = 0xffe2cf, EYE = 0x10b981;
+  const SIL = 0xf0f3f8, SIL_DARK = 0xcad0dc, BLU = 0x172b68, BLU_BRIGHT = 0x2249a8;
+  const LEATHER = 0x5e3722, BUCKLE = 0xd8dde8, GOLD = 0xf5c842;
+
+  // Kepala & Rambut Pirang Anime Bertekstur
+  const h = new PB()
+    .add(sph(0.18, 12, 10), SKIN, [0, 0.05, 0])
+    // Mata Hijau Zamrud
+    .add(box(0.03, 0.035, 0.015), EYE, [-0.055, 0.07, 0.165])
+    .add(box(0.03, 0.035, 0.015), EYE, [0.055, 0.07, 0.165])
+    // Rambut Pirang
+    .add(sph(0.20, 12, 8), HAIR, [0, 0.09, -0.02], Z, [1.05, 1, 1.05]);
+
+  // Poni depan berlayer
+  for (let i = 0; i < 7; i++) {
+    const a = -0.55 + i * 0.18;
+    h.aim(shard(0.065, 0.16, 0.025), i % 2 === 0 ? HAIR : HAIR_SHADOW, [Math.sin(a) * 0.15, 0.16, 0.14], [Math.sin(a) * 0.6, -1, 0.5]);
+  }
+  // Ahoge (jambul khas Arthur)
+  h.aim(shard(0.035, 0.18, 0.015), HAIR, [0, 0.26, 0.05], [0.2, 1, 0.4]);
+  h.build(r.head);
+
+  // Torso: White-Silver Knight Cuirass + Aksen Lengkung Biru + Sabuk Kulit Bergesper
+  const ch = new PB()
+    .add(cyl(0.18, 0.16, 0.38, 8), SIL, [0, 0.28, 0], Z, [1.1, 1, 0.9])
+    .add(box(0.22, 0.28, 0.08), SIL, [0, 0.28, 0.12])
+    // Emblem Garis Lengkung Biru Royal di Dada
+    .add(tor(0.09, 0.012, PI, 12), BLU_BRIGHT, [0, 0.34, 0.162], [PI / 2, 0, PI])
+    .add(box(0.02, 0.10, 0.012), BLU_BRIGHT, [0, 0.28, 0.162])
+    // Tali Sabuk Kulit Cokelat Melintang di Dada & Gesper Perak
+    .add(box(0.24, 0.025, 0.012), LEATHER, [0, 0.22, 0.163], [0, 0, 0.15])
+    .add(box(0.24, 0.025, 0.012), LEATHER, [0, 0.18, 0.163], [0, 0, -0.15])
+    .add(box(0.04, 0.04, 0.014), BUCKLE, [0, 0.20, 0.168]);
+
+  // Bahu Pauldrons Putih-Perak dengan Trim Biru
+  for (const s of [1, -1]) {
+    ch.add(sph(0.12, 8, 6), SIL, [s * 0.24, 0.42, 0], Z, [1.1, 0.9, 1.1])
+      .add(tor(0.11, 0.014, PI, 10), BLU, [s * 0.24, 0.38, 0], [PI / 2, 0, s > 0 ? 0 : PI]);
+  }
+
+  // Kerah Jubah Biru Bertepi Emas (Stage 3 Cape Collar)
+  ch.add(tor(0.15, 0.02, PI, 14), BLU, [0, 0.46, -0.04], [PI / 2 + 0.3, 0, PI])
+    .add(tor(0.16, 0.01, PI, 14), GOLD, [0, 0.46, -0.04], [PI / 2 + 0.3, 0, PI]);
+
+  ch.build(r.torso);
+
+  // Mantel Jubah Belakang (Capelet Biru Tua)
+  const cape = grp(r.torso, 0, 0.44, -0.12);
+  const capeMesh = new PB();
+  for (let i = 0; i < 5; i++) {
+    const a = -0.3 + i * 0.15;
+    capeMesh.aim(crystal(0.12, 0.85, 4, 0.4, 0.08), BLU, [Math.sin(a) * 0.14, -0.05, -0.02], [Math.sin(a) * 0.4, -1, -0.3]);
+    capeMesh.aim(box(0.014, 0.85, 0.01), GOLD, [Math.sin(a) * 0.14, -0.45, -0.04]);
+  }
+  capeMesh.build(cape);
+
+  // Pinggul & Rok Perang (Faulds / Tassets 4 Lapis + Surcoat Biru Berbelah Depan)
+  const sk = new PB()
+    .add(tube(0.16, 0.23, 0.32, 1.2), SIL, [0, -0.15, 0], Z, [1, 1, 0.85])
+    .add(box(0.08, 0.42, 0.02), SIL_DARK, [0, -0.25, 0.15])
+    .add(box(0.24, 0.04, 0.03), LEATHER, [0, -0.04, 0.12])
+    .add(box(0.05, 0.05, 0.04), BUCKLE, [0, -0.04, 0.14]);
+
+  // Jubah Biru Panjang (Knight Surcoat) dengan List Putih Bersih di Bagian Bawah
+  for (let i = 0; i < 7; i++) {
+    const a = -0.65 + i * 1.3 / 6;
+    sk.aim(crystal(0.10, 0.76, 4, 0.5, 0.12), BLU, [Math.sin(a) * 0.16, -0.08, -0.12 - Math.cos(a) * 0.04], [Math.sin(a) * 0.35, -1, -0.3]);
+    sk.aim(box(0.016, 0.72, 0.01), SIL, [Math.sin(a) * 0.16, -0.42, -0.12 - Math.cos(a) * 0.04]);
+  }
+  sk.build(r.hips);
+
+  // Kaki: Greaves Putih-Perak + Sepatu Besi (Sabatons)
+  for (const leg of [r.legL, r.legR]) {
+    new PB()
+      .add(cyl(0.08, 0.065, 0.42, 8), SIL, [0, -0.64, 0])
+      .add(box(0.012, 0.38, 0.01), BLU, [0, -0.64, 0.08])
+      .aim(shard(0.06, 0.16), SIL, [0, -0.42, 0.07], [0, 0.4, 1])
+      .add(box(0.11, 0.06, 0.22), SIL_DARK, [0, -0.88, 0.04])
+      .aim(cone(0.045, 0.12, 4), SIL, [0, -0.88, 0.15], [0, 0, 1])
+      .build(leg);
+  }
+
+  // Tangan: Lengan Baju Zirah Biru-Hitam + Cincin Bulu Putih di Pergelangan
+  for (const arm of [r.armL, r.armR]) {
+    new PB()
+      .add(tube(0.085, 0.075, 0.28, 1.1), 0x242834, [0, -0.16, 0])
+      .add(box(0.07, 0.20, 0.06), SIL, [0, -0.24, 0.01])
+      .add(tor(0.05, 0.018, TAU, 12), 0xffffff, [0, -0.28, 0], [PI / 2, 0, 0])
+      .build(arm);
+  }
+
+  // Senjata: Excalibur Proto Dinamis (Bisa Tersegel / Terbuka)
+  const sword = buildExcaliburProto(r.armR);
+
+  // Aura Angin Pasif
+  const passiveAura = glowSprite(0x38d976, 1.4, 0.2);
+  passiveAura.position.set(0, 0.3, 0);
+  r.torso.add(passiveAura);
+
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.4, 0.35);
+
+      const unsealed = (g.arthurBuffT ?? 0) > 0;
+      sword.sealed.visible = !unsealed;
+      sword.unsealed.visible = unsealed;
+
+      // Aura pasif berdenyut
+      passiveAura.material.opacity = unsealed ? 0.35 : 0.15 + Math.sin(a.t * 3) * 0.05;
+      passiveAura.scale.setScalar(unsealed ? 1.8 : 1.2);
+
+      // Cape mengayun dinamis
+      cape.rotation.x = 0.15 + Math.sin(a.t * 2.5) * 0.08 + (a.mv > 0.1 ? 0.35 : 0);
+
+      const h = g.heroes[5];
+      const isBurstChanting = h && h.qT > 1.2;
+      const isBurstSlash = h && h.qT <= 1.2 && h.qT > 0.5;
+
+      if (isBurstChanting) {
+        // Pose Rapalan Mantera: Mengangkat Excalibur dengan Dua Tangan
+        r.armR.rotation.set(-2.4, 0, -0.25);
+        r.armL.rotation.set(-2.3, 0, 0.28);
+        r.head.rotation.x = -0.32;
+        r.torso.rotation.x = -0.1;
+        sword.holyGlow.scale.setScalar(2.5 + Math.sin(a.t * 20) * 0.5);
+      } else if (isBurstSlash) {
+        // Pose Tebasan Kolosal
+        r.armR.rotation.set(0.45, 0, -0.15);
+        r.armL.rotation.set(0.40, 0, 0.15);
+        r.head.rotation.x = 0.25;
+        r.torso.rotation.x = 0.35;
+      } else if (h && h.eT > 0) {
+        // Pose Putaran Tornado E Skill
+        r.armR.rotation.set(-1.2, a.t * 20, 0);
+        r.armL.rotation.set(-1.2, a.t * 20 + PI, 0);
+        r.body.rotation.y = a.t * 18;
+      } else if (a.k >= 0 || a.cast > 0) {
+        // Pose Serangan Basic Attack
+        const s = a.step % 4;
+        if (s === 0) {
+          r.armR.rotation.set(-1.3, 0, -0.4);
+          r.armL.rotation.set(-0.3, 0, 0.4);
+        } else if (s === 1) {
+          r.armR.rotation.set(-0.2, 0.8, -0.8);
+          r.armL.rotation.set(-0.4, 0, 0.3);
+        } else if (s === 2) {
+          r.armR.rotation.set(-1.9, 0, 0.1);
+          r.armL.rotation.set(-1.8, 0, 0.3);
+        } else {
+          r.armR.rotation.set(-0.8, 0, -0.1);
+          r.armL.rotation.set(-0.7, 0, 0.2);
+        }
+      }
+
+      // Emisi partikel suci / angin halus
+      if (Math.random() < 0.25) {
+        emit(
+          unsealed ? 1 : 5,
+          g.p.x + (Math.random() - 0.5) * 1.0,
+          g.p.y + 0.2 + Math.random() * 1.2,
+          g.p.z + (Math.random() - 0.5) * 1.0,
+          1,
+          0.4,
+          0,
+          0.4,
+          0.12
+        );
+      }
+    },
+  };
+}
+
 export function buildHeroes(): HeroView[] {
-  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh()];
+  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur()];
   for (const h of all) outline(h.root);
   return all;
 }
