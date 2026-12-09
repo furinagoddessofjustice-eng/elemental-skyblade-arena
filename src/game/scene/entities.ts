@@ -513,8 +513,9 @@ export function createEntities() {
     root.add(im);
     return im;
   };
-  const slimes = inst(slimeGeo(), m.lit, 40);
-  const goblins = inst(goblinGeo(), m.lit, 40);
+    // Inisialisasi InstancedMesh terpisah untuk 4 zona (0=Es, 1=Magma, 2=Void, 3=Surgawi)
+  const slimes = [inst(slimeGeo(0), m.lit, 40), inst(slimeGeo(1), m.lit, 40), inst(slimeGeo(2), m.lit, 40), inst(slimeGeo(3), m.lit, 40)];
+  const goblins = [inst(goblinGeo(0), m.lit, 40), inst(goblinGeo(1), m.lit, 40), inst(goblinGeo(2), m.lit, 40), inst(goblinGeo(3), m.lit, 40)];
   const bats = inst(batGeo(), m.lit, 24);
   const brutes = inst(bruteGeo(), m.lit, 12);
   const shamans = inst(shamanGeo(), m.lit, 12);
