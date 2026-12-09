@@ -1142,28 +1142,39 @@ function arthurSeal(g: Game) {
 
   const dest = constrainTerrain(g.wave, p.x + sin * ARTHUR_R.dashLen, p.z + cos * ARTHUR_R.dashLen);
   const startX = p.x, startZ = p.z;
-  p.x = dest.x; p.z = dest.z;
 
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
-    const distToDash = d2(e.x, e.z, p.x, p.z);
-    if (distToDash < (ARTHUR_R.dashLen + 3) ** 2) {
-      e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
-      if (e.shield > 0) {
-        e.shield = Math.max(0, e.shield * 0.5);
-      }
-      damage(g, e, ARTHUR_R.dmg, { c: 5 });
-      puff(g, 5, e.x, e.r, e.z, 12, 6);
-    }
+  addFx(g, FX.THRUST, startX, 1.1, startZ, 0.35, ARTHUR_R.dashLen, p.yaw, 5);
+  sfx(g, "obs_slash");
+
+  // Dash mulus 0.24 detik (bukan teleport)
+  const STEPS = 8;
+  for (let i = 1; i <= STEPS; i++) {
+    sched(g, i * 0.03, () => {
+      const t = i / STEPS;
+      const pos = constrainTerrain(g.wave, startX + (dest.x - startX) * t, startZ + (dest.z - startZ) * t);
+      p.x = pos.x; p.z = pos.z;
+      puff(g, 5, p.x, 1.0, p.z, 4, 3);
+    });
   }
 
-  addFx(g, FX.BEAM, startX, 0.5, startZ, 0.4, 2.5, p.yaw, 5);
-  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5.5, 0, 1);
-  addFx(g, FX.SIGIL, p.x, 0, p.z, 1.2, 4.5, 0, 1);
-  puff(g, 1, p.x, 1.2, p.z, 35, 8);
-  g.shake = Math.max(g.shake, 0.5);
+  // Damage & efek saat dash selesai
+  sched(g, STEPS * 0.03, () => {
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      if (d2(e.x, e.z, p.x, p.z) < (ARTHUR_R.dashLen + 3) ** 2) {
+        e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
+        if (e.shield > 0) e.shield = Math.max(0, e.shield * 0.5);
+        damage(g, e, ARTHUR_R.dmg, { c: 5 });
+        puff(g, 5, e.x, e.r, e.z, 12, 6);
+      }
+    }
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5.5, 0, 1);
+    addFx(g, FX.SIGIL, p.x, 0, p.z, 1.2, 4.5, 0, 1);
+    puff(g, 1, p.x, 1.2, p.z, 35, 8);
+    g.shake = Math.max(g.shake, 0.5);
+    sfx(g, "break");
+  });
   g.banner = { text: "SEAL THIRTEEN", t: 1.4 };
-  sfx(g, "break");
 }
 
 function arthurBurst(g: Game) {
@@ -1179,43 +1190,38 @@ function arthurBurst(g: Game) {
   const sin = Math.sin(p.yaw);
   const cos = Math.cos(p.yaw);
 
-  // TAHAP 1: Rapalan Mantera Segel Tiga Belas Round Table
+  // TAHAP 1: Rapal mantera, cuma lingkaran segel emas, TANPA ledakan
   g.banner = { text: "Thirteen fangs unsealed... Release: EXCALIBUR!", t: 2.2 };
-  addFx(g, FX.SIGIL, p.x, 0.05, p.z, 2.4, 6.0, 0, 1);
-  addFx(g, FX.RING, p.x, 0.1, p.z, 1.2, 7.5, 0, 1);
-  puff(g, 1, p.x, 1.4, p.z, 40, 7);
+  addFx(g, FX.SIGIL, p.x, 0.05, p.z, 1.3, 5.0, 0, 1, 1);
+  puff(g, 1, p.x, 1.4, p.z, 14, 2);
   sfx(g, "holy_q");
 
-  // TAHAP 2: Ayunan Pedang & Tebasan Gelombang Cahaya Emas Meluncur
+  // TAHAP 2: Tebasan, gelombang cahaya emas meluncur ke depan
   sched(g, 1.1, () => {
     p.atkStep = 3;
-    p.atkT = 0.45;
-    g.arthurBuffT = ARTHUR_Q.buffDur; // Buka segel pedang -> wujud Excalibur Emas & tebasan jadi emas
+    g.arthurBuffT = ARTHUR_Q.buffDur;
 
-    // Tebasan vertikal raksasa
     addFx(g, FX.SLASH, p.x, p.y + 1.3, p.z, 0.5, 10.0, p.yaw, 1);
-    addFx(g, FX.BEAM, p.x, 0.5, p.z, 0.6, ARTHUR_Q.width, p.yaw, 1);
+    addFx(g, FX.THRUST, p.x, 1.2, p.z, 0.4, 14, p.yaw, 1, 3);
     sfx(g, "holy_shot");
 
-    // TAHAP 3: Gelombang Menerjang Target & Memicu LEDAKAN RAKSASA EMAS
+    // TAHAP 3: SATU ledakan cahaya emas di titik tebasan
     sched(g, 0.25, () => {
       const hitX = p.x + sin * 14;
       const hitZ = p.z + cos * 14;
 
-      // Ledakan Raksasa Emas Kolosal
-      addFx(g, FX.PILLAR, hitX, 0, hitZ, 1.8, 5.5, 0, 1);  // Pilar cahaya emas kolosal
-      addFx(g, FX.RING, hitX, 0.1, hitZ, 1.3, 16.0, 0, 1);   // Gelombang kejut cincin emas raksasa
-      addFx(g, FX.DOME, hitX, 0, hitZ, 1.1, 14.0, 0, 1);   // Kubah energi suci emas
-      addFx(g, FX.SIGIL, hitX, 0.05, hitZ, 2.5, 12.0, 0, 1); // Retakan segel tanah emas
-      puff(g, 1, hitX, 2.2, hitZ, 110, 16);                 // Percikan 110 partikel emas
+      addFx(g, FX.BEAM, hitX, 0, hitZ, 1.2, 5.0, 0, 1);    // pilar EMAS (bukan ungu)
+      addFx(g, FX.RING, hitX, 0.1, hitZ, 1.0, 16.0, 0, 1);
+      addFx(g, FX.DOME, hitX, 0, hitZ, 1.0, 14.0, 0, 1);
+      puff(g, 1, hitX, 2.2, hitZ, 110, 16);
       g.shake = Math.max(g.shake, 1.8);
       sfx(g, "holy_boom");
 
-      // Damage Nuke Kolosal 18.000
       areaDamage(g, hitX, hitZ, 14, ARTHUR_Q.nuke, { c: 1 });
     });
   });
 }
+
 
 // ---------------------------------------------------------------- waves
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
