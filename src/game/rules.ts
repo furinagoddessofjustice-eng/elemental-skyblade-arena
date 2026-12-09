@@ -207,22 +207,21 @@ export function bossDef(boss: number) {
 export function waveSpec(wave: number) {
   const boss = isBossWave(wave);
   const world = isWorldBossWave(wave);
-  const total = world ? 5 + Math.floor(wave / WORLD_BOSS_EVERY) : boss ? 3 + Math.floor(wave / BOSS_EVERY) : Math.min(4 + Math.floor(wave * 1.4), 20);
-  let left = total;
-  const take = (n: number) => {
-    const v = Math.max(0, Math.min(n, left));
-    left -= v;
-    return v;
-  };
-  const brutes = take(wave < 4 ? 0 : Math.min(Math.floor(wave / 4), 3));
-  const shamans = take(wave < 3 ? 0 : Math.min(Math.floor(wave / 3), 3));
-  const bats = take(wave < 2 ? 0 : Math.min(1 + Math.floor(wave / 2), 6));
-  const goblins = take(wave < 2 ? 0 : Math.floor(total * Math.min(0.2 + wave * 0.05, 0.6)));
+  const total = world ? 10 : boss ? 8 : Math.min(6 + Math.floor(wave * 1.2), 22);
   const zoneBonus = 1 + 0.35 * mobZone(wave);
+
+  // Pastikan Slime & Kroco zona selalu dijamin muncul dalam jumlah seimbang di setiap stage
+  const brutes = wave < 4 ? 0 : Math.min(1 + Math.floor(wave / 8), 3);
+  const shamans = wave < 3 ? 0 : Math.min(1 + Math.floor(wave / 10), 2);
+  const bats = wave < 2 ? 0 : Math.min(1 + Math.floor(wave / 6), 4);
+  const remaining = Math.max(4, total - brutes - shamans - bats);
+  const slimes = Math.max(2, Math.floor(remaining * 0.5));
+  const goblins = Math.max(2, remaining - slimes);
+
   return {
     boss,
     world,
-    slimes: left,
+    slimes,
     goblins,
     bats,
     brutes,
