@@ -997,84 +997,119 @@ function gilgamesh(): HeroView {
 
 // ================================================================ Arthur Pendragon (Prototype) - Wind / Holy Knight
 
+/** Pelat tipis dari kontur 2D (x,y), tebal `d`, berpusat di z=0. `holes` = lubang di dalam kontur. */
+function slab(pts: [number, number][], d: number, holes: [number, number][][] = []) {
+  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+  g.translate(0, 0, -d / 2);
+  return g;
+}
+
+/** Excalibur Proto sesuai referensi: wujud tersegel (pola wajik emas + salib) & wujud terbuka (bilah emas berbelah, alur ungu). */
 function buildExcaliburProto(parent: THREE.Object3D) {
   const root = grp(parent, 0, -0.6, 0);
   root.name = "excalibur-root";
+  // Geser supaya tangan menggenggam tengah grip (bukan di crossguard)
+  const base = grp(root, 0, 0.17, 0);
 
-  const GOLD = 0xf5c842, GOLD_BRIGHT = 0xffe57f, BLU = 0x1b357e, BLU_LINE = 0x274eb0, PURPLE = 0x3e1d62, SIL = 0xedf1f7, GREEN_WIND = 0x38d976;
+  const GOLD = 0xd9b45a, GOLD_BRIGHT = 0xf3d98a, GOLD_DARK = 0x9c7a35, PURPLE = 0x3d2a6b, PURPLE_LIGHT = 0x6a55a8;
+  const STEEL = 0xd7dbe3, STEEL_DARK = 0x9aa1ae, RUNE = 0x4a3a22, GREEN_WIND = 0x38d976;
 
-  // 1. Pommel: Roda Cincin Emas Bundar + Gem Safir di Tengah
+  // ---------- Gagang (sama untuk dua wujud) ----------
   const hilt = new PB()
-    .add(tor(0.052, 0.014, TAU, 16), GOLD, [0, -0.36, 0])
-    .add(cyl(0.038, 0.038, 0.018, 14), GOLD_BRIGHT, [0, -0.36, 0])
-    .add(sph(0.016, 8, 8), BLU, [0, -0.36, 0.01])
-    .add(sph(0.016, 8, 8), BLU, [0, -0.36, -0.01])
-    // Gagang Ungu Berulir Tali Cincin Emas
-    .add(cyl(0.024, 0.026, 0.34, 10), PURPLE, [0, -0.18, 0])
-    .add(tor(0.03, 0.007, TAU, 10), GOLD, [0, -0.28, 0], [PI / 2, 0, 0])
-    .add(tor(0.03, 0.007, TAU, 10), GOLD, [0, -0.18, 0], [PI / 2, 0, 0])
-    .add(tor(0.03, 0.007, TAU, 10), GOLD, [0, -0.08, 0], [PI / 2, 0, 0])
-    // Crossguard: Bar Emas Lebar dengan Ornamen Tengah Salib Cincin & Filigree Sayap Safir
-    .add(box(0.38, 0.045, 0.042), GOLD, [0, 0.02, 0])
-    .add(box(0.34, 0.015, 0.046), BLU_LINE, [0, 0.02, 0])
-    .add(tor(0.062, 0.012, TAU, 16), GOLD_BRIGHT, [0, 0.02, 0])
-    .add(cyl(0.042, 0.042, 0.046, 12), BLU, [0, 0.02, 0])
-    .add(box(0.012, 0.07, 0.048), GOLD_BRIGHT, [0, 0.02, 0])
-    .add(box(0.07, 0.012, 0.048), GOLD_BRIGHT, [0, 0.02, 0]);
+    // Pommel bulat seperti koin emas dengan cekungan gelap
+    .add(cyl(0.05, 0.05, 0.03, 18), GOLD, [0, -0.4, 0], [PI / 2, 0, 0])
+    .add(cyl(0.032, 0.032, 0.034, 16), GOLD_DARK, [0, -0.4, 0], [PI / 2, 0, 0])
+    .add(sph(0.016, 8, 6), GOLD_BRIGHT, [0, -0.4, 0.016])
+    .add(cyl(0.018, 0.024, 0.05, 10), GOLD, [0, -0.35, 0])
+    // Grip ungu ramping dengan cincin emas
+    .add(cyl(0.022, 0.026, 0.28, 10), PURPLE, [0, -0.18, 0])
+    .add(tor(0.025, 0.006, TAU, 10), GOLD, [0, -0.29, 0], [PI / 2, 0, 0])
+    .add(tor(0.027, 0.006, TAU, 10), GOLD, [0, -0.2, 0], [PI / 2, 0, 0])
+    .add(cyl(0.028, 0.034, 0.05, 10), GOLD, [0, -0.02, 0]);
 
-  // Dua sayap pelindung safir & emas yang menukik ke bawah bilah
-  for (const s of [1, -1]) {
-    hilt.aim(shard(0.07, 0.22, 0.02), GOLD, [s * 0.08, 0.08, 0], [s * 0.4, 1, 0]);
-    hilt.aim(shard(0.045, 0.18, 0.018), BLU, [s * 0.07, 0.08, 0.01], [s * 0.42, 1, 0]);
+  // Crossguard melengkung (busur) emas dengan pita rune
+  const R = 0.62, ARC = 0.62, rot: V3 = [0, 0, PI / 2 - ARC / 2], cy = 0.05 - R;
+  hilt
+    .add(tor(R, 0.03, ARC, 18), GOLD, [0, cy, 0], rot, [1, 1, 0.9])
+    .add(tor(R - 0.015, 0.018, ARC * 0.96, 18), RUNE, [0, cy, 0.018], [0, 0, PI / 2 - ARC * 0.48])
+    .add(tor(R - 0.015, 0.018, ARC * 0.96, 18), RUNE, [0, cy, -0.018], [0, 0, PI / 2 - ARC * 0.48]);
+  for (let i = 0; i < 12; i++) {
+    if (i === 5 || i === 6) continue;
+    const t = PI / 2 - ARC * 0.44 + (ARC * 0.88 * i) / 11;
+    const x = Math.cos(t) * (R - 0.015), y = cy + Math.sin(t) * (R - 0.015);
+    hilt.add(box(0.008, 0.02, 0.05), GOLD_BRIGHT, [x, y, 0], [0, 0, t - PI / 2]);
   }
-  hilt.build(root);
+  // Blok tengah crossguard
+  hilt.add(box(0.07, 0.07, 0.05), GOLD, [0, 0.04, 0]).add(box(0.05, 0.05, 0.056), GOLD_DARK, [0, 0.04, 0]);
+  hilt.build(base);
 
-  // 2. Wujud Tersegel (Stage 2) - Selubung Perak-Putih dengan Pola Rantai Wajik (Lozenge) Emas & Garis Safir
-  const sealed = grp(root);
+  // ---------- WUJUD TERSEGEL (kiri pada referensi) ----------
+  const sealed = grp(base);
   sealed.name = "excalibur-sealed";
-  const scabbard = new PB()
-    .add(box(0.12, 1.25, 0.034), SIL, [0, 0.64, 0])
-    // Garis Safir Tepi Kiri & Kanan
-    .add(box(0.012, 1.25, 0.038), BLU, [-0.055, 0.64, 0])
-    .add(box(0.012, 1.25, 0.038), BLU, [0.055, 0.64, 0])
-    // Ujung Chiseled Pelindung Selubung
-    .aim(shard(0.06, 0.18, 0.03), GOLD, [0, 1.34, 0], [0, 1, 0]);
-
-  // Rantai Pola Berlian Wajik Emas di sepanjang punggung selubung sesuai gambar Stage 2
-  for (let i = 0; i < 9; i++) {
-    const y = 0.16 + i * 0.12;
-    scabbard.add(box(0.035, 0.035, 0.04), i % 2 === 0 ? GOLD : GOLD_BRIGHT, [0, y, 0], [0, 0, PI / 4]);
+  const L = 1.32, W = 0.12;
+  const sb = new PB()
+    // Bilah baja lebar meruncing
+    .add(slab([[-W, 0.02], [W, 0.02], [W * 0.95, 0.35], [W * 0.8, L * 0.8], [0, L + 0.04], [-W * 0.8, L * 0.8], [-W * 0.95, 0.35]], 0.026), STEEL)
+    // Garis tepi gelap
+    .add(slab([[-W - 0.004, 0.02], [-W + 0.01, 0.02], [-W * 0.82 + 0.01, L * 0.8], [-0.004, L + 0.04], [-W * 0.82, L * 0.8], [-W * 0.97 - 0.004, 0.35]], 0.03), STEEL_DARK)
+    .add(slab([[W - 0.01, 0.02], [W + 0.004, 0.02], [W * 0.97 + 0.004, 0.35], [W * 0.82, L * 0.8], [0.004, L + 0.04], [W * 0.82 - 0.01, L * 0.8]], 0.03), STEEL_DARK);
+  // Bahu emas berundak di pangkal bilah
+  for (const s of [1, -1]) {
+    sb.add(slab([[0, 0.03], [s * 0.13, 0.03], [s * 0.11, 0.08], [s * 0.05, 0.16], [0, 0.16]], 0.034), GOLD);
+    sb.add(box(0.03, 0.05, 0.036), GOLD_DARK, [s * 0.075, 0.1, 0], [0, 0, s * 0.5]);
   }
-  scabbard.build(sealed);
+  // Salib Celtic emas dengan cincin & inti ungu
+  sb.add(box(0.034, 0.24, 0.036), GOLD, [0, 0.17, 0])
+    .add(box(0.15, 0.034, 0.036), GOLD, [0, 0.17, 0])
+    .add(tor(0.05, 0.011, TAU, 18), GOLD_BRIGHT, [0, 0.17, 0])
+    .add(cyl(0.04, 0.04, 0.034, 14), PURPLE, [0, 0.17, 0], [PI / 2, 0, 0])
+    .add(box(0.022, 0.07, 0.04), GOLD_BRIGHT, [0, 0.17, 0])
+    .add(box(0.07, 0.022, 0.04), GOLD_BRIGHT, [0, 0.17, 0]);
+  // Rangkaian wajik emas besar di tengah bilah (pola rantai seperti referensi)
+  sb.add(slab([[-0.05, 0.3], [0.05, 0.3], [0.035, 1.12], [0, 1.2], [-0.035, 1.12]], 0.029), STEEL_DARK);
+  for (let i = 0; i < 9; i++) {
+    const y = 0.35 + i * 0.1;
+    const k = 1 - i * 0.045;
+    sb.add(box(0.08 * k, 0.08 * k, 0.034), i % 2 ? GOLD : GOLD_BRIGHT, [0, y, 0], [0, 0, PI / 4]);
+  }
+  // Ukiran simpul (knotwork) di bawah salib
+  for (const s2 of [1, -1]) sb.add(box(0.012, 0.09, 0.032), GOLD_DARK, [s2 * 0.035, 0.29, 0], [0, 0, s2 * 0.35]);
+  sb.build(sealed);
 
-  // Kabut Angin Invisible Air yang membungkus pedang
-  const windAura = glowSprite(GREEN_WIND, 1.6, 0.22);
+  // Kabut angin Invisible Air
+  const windAura = glowSprite(GREEN_WIND, 1.6, 0.18);
   windAura.position.set(0, 0.65, 0);
   sealed.add(windAura);
 
-  // 3. Wujud Terbuka (Stage 3) - Bilah Emas Murni Bersinar Penuh (Excalibur Proto Unsealed)
-  const unsealed = grp(root);
+  // ---------- WUJUD TERBUKA (kanan pada referensi) ----------
+  const unsealed = grp(base);
   unsealed.name = "excalibur-unsealed";
   unsealed.visible = false;
-
-  const blade = new PB()
-    // Bilah Utama Emas Murni Berkilau
-    .add(box(0.11, 1.28, 0.026), GOLD_BRIGHT, [0, 0.66, 0])
-    // Inti Cahaya Putih-Ungu di Alur Tengah (Fuller)
-    .add(box(0.022, 1.24, 0.032), 0xffffff, [0, 0.65, 0])
-    .add(box(0.045, 1.20, 0.030), 0xb580ff, [0, 0.65, 0])
-    // Tepian Bilah Emas Tajam
-    .aim(shard(0.058, 0.22, 0.026), GOLD_BRIGHT, [0, 1.38, 0], [0, 1, 0]);
-
-  // Cincin Segel Round Table Emas Mini yang melayang di sekitar bilah
-  for (let i = 0; i < 6; i++) {
-    const a = (i * TAU) / 6;
-    blade.add(tor(0.028, 0.005, TAU, 8), GOLD, [Math.cos(a) * 0.09, 0.35 + i * 0.16, Math.sin(a) * 0.09], [PI / 2, 0, a]);
+  const UW = 0.1, UL = 1.4;
+  const ub = new PB()
+    // Bilah emas dengan belahan V di pangkal (lubang)
+    .add(slab(
+      [[-UW - 0.02, 0.02], [UW + 0.02, 0.02], [UW, 0.3], [UW * 0.85, UL * 0.82], [0, UL + 0.03], [-UW * 0.85, UL * 0.82], [-UW, 0.3]],
+      0.024,
+      [[[-0.035, 0.03], [0.035, 0.03], [0.004, 0.46], [-0.004, 0.46]]],
+    ), GOLD_BRIGHT)
+    // Alur ungu di tengah, dari ujung belahan sampai dekat ujung
+    .add(slab([[-0.022, 0.44], [0.022, 0.44], [0.016, UL * 0.86], [0, UL * 0.93], [-0.016, UL * 0.86]], 0.03), PURPLE)
+    .add(slab([[-0.006, 0.47], [0.006, 0.47], [0.003, UL * 0.88], [-0.003, UL * 0.88]], 0.034), PURPLE_LIGHT)
+    // Sisi dalam belahan ungu gelap & garis perak di tepi
+    .add(slab([[-0.05, 0.03], [-0.035, 0.03], [-0.004, 0.46], [-0.012, 0.46]], 0.03), PURPLE)
+    .add(slab([[0.035, 0.03], [0.05, 0.03], [0.012, 0.46], [0.004, 0.46]], 0.03), PURPLE)
+    .add(slab([[-UW - 0.024, 0.02], [-UW - 0.012, 0.02], [-UW * 0.86 - 0.008, UL * 0.82], [0, UL + 0.04], [-UW * 0.86, UL * 0.82], [-UW - 0.002, 0.3]], 0.028), GOLD)
+    .add(slab([[UW + 0.012, 0.02], [UW + 0.024, 0.02], [UW + 0.002, 0.3], [UW * 0.86, UL * 0.82], [0, UL + 0.04], [UW * 0.86 + 0.008, UL * 0.82]], 0.028), GOLD);
+  // Rune gelap dekat ujung bilah
+  for (let i = 0; i < 7; i++) {
+    ub.add(box(0.012, 0.022, 0.036), RUNE, [(i % 2 ? 0.012 : -0.012), UL * 0.9 - 0.02 - i * 0.03, 0], [0, 0, i % 3 ? 0.4 : -0.4]);
   }
-  blade.build(unsealed);
+  ub.build(unsealed);
 
-  // Aura Cahaya Suci Emas Supernova
-  const holyGlow = glowSprite(0xffe042, 2.8, 0.55);
+  const holyGlow = glowSprite(0xffe042, 2.8, 0.45);
   holyGlow.position.set(0, 0.72, 0);
   unsealed.add(holyGlow);
 
@@ -1083,23 +1118,32 @@ function buildExcaliburProto(parent: THREE.Object3D) {
 
 function arthur(): HeroView {
   const r = makeRig(1.08);
-  const HAIR = 0xf4d35e, HAIR_SHADOW = 0xdfb83b, SKIN = 0xffe2cf, EYE = 0x10b981;
+  const HAIR = 0xf4d35e, HAIR_SHADOW = 0xdfb83b, SKIN = 0xffe2cf, EYE = 0x2f7fe8, EYE_DARK = 0x173f8f;
   const SIL = 0xf0f3f8, SIL_DARK = 0xcad0dc, BLU = 0x172b68, BLU_BRIGHT = 0x2249a8;
   const LEATHER = 0x5e3722, BUCKLE = 0xd8dde8, GOLD = 0xf5c842;
 
   // Kepala & Rambut Pirang Anime Bertekstur
   const h = new PB()
     .add(sph(0.18, 12, 10), SKIN, [0, 0.05, 0])
-    // Mata Hijau Zamrud
-    .add(box(0.03, 0.035, 0.015), EYE, [-0.055, 0.07, 0.165])
-    .add(box(0.03, 0.035, 0.015), EYE, [0.055, 0.07, 0.165])
-    // Rambut Pirang
-    .add(sph(0.20, 12, 8), HAIR, [0, 0.09, -0.02], Z, [1.05, 1, 1.05]);
+    // Mata Biru (putih, iris biru, pupil gelap, kilau)
+    .add(box(0.05, 0.05, 0.012), 0xffffff, [-0.058, 0.05, 0.172], [0, -0.32, 0])
+    .add(box(0.05, 0.05, 0.012), 0xffffff, [0.058, 0.05, 0.172], [0, 0.32, 0])
+    .add(box(0.036, 0.048, 0.014), EYE, [-0.06, 0.048, 0.176], [0, -0.32, 0])
+    .add(box(0.036, 0.048, 0.014), EYE, [0.06, 0.048, 0.176], [0, 0.32, 0])
+    .add(box(0.02, 0.026, 0.016), EYE_DARK, [-0.06, 0.054, 0.178], [0, -0.32, 0])
+    .add(box(0.02, 0.026, 0.016), EYE_DARK, [0.06, 0.054, 0.178], [0, 0.32, 0])
+    .add(box(0.01, 0.01, 0.018), 0xffffff, [-0.052, 0.062, 0.18], [0, -0.32, 0])
+    .add(box(0.01, 0.01, 0.018), 0xffffff, [0.068, 0.062, 0.18], [0, 0.32, 0])
+    // Alis tipis pirang
+    .add(box(0.05, 0.01, 0.012), HAIR_SHADOW, [-0.06, 0.088, 0.172], [0, -0.32, 0.1])
+    .add(box(0.05, 0.01, 0.012), HAIR_SHADOW, [0.06, 0.088, 0.172], [0, 0.32, -0.1])
+    // Rambut Pirang (digeser ke atas-belakang supaya wajah & mata terlihat)
+    .add(sph(0.2, 12, 8), HAIR, [0, 0.12, -0.05], Z, [1.05, 1, 1.05]);
 
   // Poni depan berlayer
   for (let i = 0; i < 7; i++) {
     const a = -0.55 + i * 0.18;
-    h.aim(shard(0.065, 0.16, 0.025), i % 2 === 0 ? HAIR : HAIR_SHADOW, [Math.sin(a) * 0.15, 0.16, 0.14], [Math.sin(a) * 0.6, -1, 0.5]);
+    h.aim(shard(0.06, 0.11, 0.025), i % 2 === 0 ? HAIR : HAIR_SHADOW, [Math.sin(a) * 0.16, 0.22, 0.13], [Math.sin(a) * 0.6, -1, 0.45]);
   }
   // Ahoge (jambul khas Arthur)
   h.aim(shard(0.035, 0.18, 0.015), HAIR, [0, 0.26, 0.05], [0.2, 1, 0.4]);
@@ -1198,8 +1242,29 @@ function arthur(): HeroView {
       walkPose(r, a, 0.7, 0.45);
 
       const unsealed = (g.arthurBuffT ?? 0) > 0;
-      sword.sealed.visible = !unsealed;
-      sword.unsealed.visible = unsealed;
+      // Saat rapal mantera ulti, segel pedang dibuka: wujud tersegel bergetar & membesar, lalu berganti wujud terbuka
+      const qNow = g.heroes[5]?.qT ?? 0;
+      const chant = qNow > 1.3 ? Math.min((2.4 - qNow) / 1.1, 1) : -1;
+      const opened = unsealed || (qNow > 0 && (chant < 0 || chant >= 0.45));
+      sword.sealed.visible = !opened;
+      sword.unsealed.visible = opened;
+      if (!opened && chant >= 0) {
+        const k = chant / 0.45;
+        sword.sealed.scale.set(1 + k * 0.25, 1 + k * 0.05, 1 + k * 0.25);
+        sword.sealed.position.x = Math.sin(a.t * 60) * 0.012 * k;
+        sword.windAura.scale.setScalar(1.6 + k * 2.5);
+      } else {
+        sword.sealed.scale.setScalar(1);
+        sword.sealed.position.x = 0;
+        sword.windAura.scale.setScalar(1.6);
+      }
+      sword.unsealed.scale.setScalar(chant >= 0.45 ? 0.85 + 0.15 * ease(Math.min((chant - 0.45) / 0.25, 1)) : 1);
+      if (chant >= 0.45 && chant < 0.6) {
+        // ledakan kecil serpihan segel emas saat terbuka
+        const w = new THREE.Vector3();
+        sword.root.getWorldPosition(w);
+        emit(1, w.x, w.y + 0.4, w.z, 6, 3, 0.5, 0.5, 0.12);
+      }
 
       passiveAura.visible = !unsealed;
       passiveAura.material.opacity = 0.15 + Math.sin(a.t * 3) * 0.05;
@@ -1217,6 +1282,18 @@ function arthur(): HeroView {
         (leadLeft ? r.legL : r.legR).rotation.x = -0.75 * l;
         (leadLeft ? r.legR : r.legL).rotation.x = 0.55 * l;
         r.body.position.y -= 0.06 * l;
+      };
+
+      // Pose tusukan dua tangan: k 0 = pedang ditarik ke pinggang, 1 = tusukan penuh ke depan
+      const thrust = (k: number) => {
+        const ext = ease(Math.max(0, Math.min(k, 1)));
+        grip(-0.95 - 0.65 * ext, 0.36);
+        sword.root.rotation.set(PI, 0, 0);
+        r.torso.rotation.set(0.12 + 0.25 * ext, 0.55 * (1 - ext), 0);
+        r.body.position.z += 0.14 * ext;
+        r.legL.rotation.x = -0.8 * ext;
+        r.legR.rotation.x = 0.6 * ext;
+        r.body.position.y -= 0.07 * ext;
       };
 
       // Pose dasar: pedang dipegang dua tangan di depan dada (kuda-kuda ksatria)
@@ -1283,17 +1360,13 @@ function arthur(): HeroView {
           sword.root.rotation.set(PI / 2 + 0.15, 0, 1.25);
           r.torso.rotation.set(0.1, 1.0 - e * 2.0, 0);
         } else {
-          grip(-2.9 + e * 3.0, 0.26);
-          r.torso.rotation.set(-0.3 + e * 0.8, 0, 0);
-          sword.root.rotation.set(PI, 0, 0);
+          // Combo ke-4 (Strike Air): pose MENUSUK, tarik lalu tusuk lurus ke depan
+          thrust(Math.min(a.k / 0.35, 1));
         }
       } else if (a.cast > 0) {
-        // Seal Thirteen: menerjang, pedang dua tangan ditodongkan ke depan
-        grip(-1.45, 0.32);
-        sword.root.rotation.set(PI / 2 + 0.1, 0, 0);
-        r.torso.rotation.x = 0.4;
-        r.legL.rotation.x = -0.7;
-        r.legR.rotation.x = 0.6;
+        // Seal Thirteen: menerjang dengan pose MENUSUK
+        thrust(1);
+        r.torso.rotation.x += 0.1;
       }
 
       // Setelah Excalibur: aura emas tipis + percikan emas (seperti Gilgamesh)
