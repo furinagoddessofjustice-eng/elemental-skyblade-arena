@@ -29,8 +29,8 @@ const DUSK_SPEED = 3;
 /** Floating damage numbers: pooled DOM labels, coloured by the element that dealt the hit. */
 const NUM_SLOTS = 40;
 const NUM_RISE = 1.5;
-// Index 4 diubah dari "var(--color-holy)" menjadi merah crimson "#ff1e1e" khusus Enuma Elish
-const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "#ff1e1e", "var(--color-holy)"];
+// Index 4 diubah dari "var(--color-holy)" menjadi merah crimson "var(--color-rupture)" khusus Enuma Elish
+const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "var(--color-rupture)", "var(--color-holy)"];
 const _proj = new THREE.Vector3();
 
 import { saveProgress } from "./auth-save";
@@ -73,7 +73,7 @@ function syncHud() {
     heroes: g.heroes.map((h) => ({ rCd: h.rCd, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     dashCd: g.p.dashCd,
-    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossDef(boss.boss).name } : null,
+    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossDef(boss.boss).name, lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
     stacks: g.bossKills,
     banner: g.banner.t > 0 ? g.banner.text : "",
     covenant: g.orbsT,
@@ -81,6 +81,7 @@ function syncHud() {
     plunge: g.plunge !== null,
     envLabel,
     bossTest: g.bossTest,
+    reactions: g.reactions.map(r=>({...r})),
     blessing: !!boss,
     bossAttack: boss && boss.boss >= 3 && boss.wind > 0 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : "",
   });

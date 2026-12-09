@@ -29,7 +29,7 @@ describe("world boss practice", () => {
     e.spawnT = 0; e.hp = e.maxHp = 100000; e.freezeT = 99;
     const input = idle(); input.burst = true;
     for (let i = 0; i < 90; i++) step(g, input, 1 / 60);
-    expect(CAP_Q.fallDmg).toBe(180); expect(100000 - e.hp).toBeCloseTo(729);
+    expect(CAP_Q.fallDmg).toBe(180); expect(100000 - e.hp).toBeCloseTo(3645);
     expect(g.zones).toHaveLength(0); expect(CAP_Q.dmg).toBe(1120);
   });
 });

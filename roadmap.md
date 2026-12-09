@@ -28,3 +28,9 @@
 - [ ] Revisi detail keempat World Boss tanpa mengganti nama; boss 75 tetap naga, boss 100 dewa bertudung hitam-emas.
 - [ ] Ganti jurus boss 100 dengan pedang, roda, rantai, tombak, bulu dan gerhana, bukan pilar cahaya berulang.
 - [ ] Uji pola serangan serta periksa wujud boss dan pertarungan di desktop/mobile.
+
+## Revisi terpadu hari ini
+- [ ] Reaksi elemen, buff empat hero dan DoT merah yang terpisah dari Capitano.
+- [ ] World Boss lebih tebal, dua nyawa, stagger dan transformasi bertema.
+- [ ] Variasi monster tiap zona, arena organik serta feedback hantaman.
+- [ ] Zirah punggung emas, rapikan HUD dan verifikasi pertarungan desktop/HP.

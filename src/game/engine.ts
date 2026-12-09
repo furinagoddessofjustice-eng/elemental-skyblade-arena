@@ -1,5 +1,6 @@
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
 import {
+  COMBAT, HERO_DAMAGE, elementalReaction, mobZone, ZONE_COLORS,
   GIL_ATK, GIL_E, GIL_R, GIL_Q, babylonPortals, divinePunishment, shieldActive,
   ANA_E,
   ANA_Q,
@@ -91,7 +92,19 @@ export interface Enemy {
   shieldEl: number;
   /** 0 normal, 1 vampiric, 2 swift, 3 thorns */
   elite: number;
-  /** World Bosses enter their second phase below half HP. */
+  lives: number;
+  maxLives: number;
+  stagger: number;
+  maxStagger: number;
+  staggerT: number;
+  staggerRecovery: number;
+  aura: number;
+  auraT: number;
+  reactionCd: number;
+  shredT: number;
+  zone: number;
+  tacticT: number;
+  /** World Bosses enter their second life after resurrection. */
   phase: number;
   attack: number;
   x: number;
@@ -115,6 +128,7 @@ export interface Enemy {
   dead: boolean;
 }
 export interface Proj {
+  source?: number;
   kind: 0 | 1 | 2 | 3; // golden sword, arrow, giant arrow, holy orb
   x: number;
   y: number;
@@ -224,6 +238,9 @@ export interface Gate { t: number; fired: number; acc: number; portals: {x:numbe
 export interface Chains { x: number; z: number; t: number; anchors: {x:number;y:number;z:number;ex:number;ez:number}[]; }
 export interface Ea { t: number; x: number; z: number; boom: boolean; }
 export interface Game {
+  hitstop: number;
+  impactCd: number;
+  reactions: { text: string; c: number; t: number }[];
   gate: Gate | null;
   blades: Blade[];
   chains: Chains | null;
@@ -265,13 +282,14 @@ export interface Game {
   dark: number;
   peg: Peg | null;
   /** ground hazards that keep damaging enemies inside them (Capitano's obsidian spikes) */
-  zones: { x: number; z: number; r: number; t: number; tick: number }[];
+  zones: { x: number; z: number; r: number; t: number; tick: number; interval?: number; dmg?: number; c?: number; source?: number }[];
   nums: DmgNum[];
   nextId: number;
 }
 
 export function createGame(): Game {
   return {
+    hitstop: 0, impactCd: 0, reactions: [],
     gate: null, blades: [], chains: null, ea: null, slowmo: 0,
     phase: "menu",
     bossTest: false,
@@ -368,18 +386,54 @@ function heal(g: Game, amt: number) {
 }
 
 interface HitOpt {
+  source?: number;
+  reaction?: boolean;
   slow?: number;
   freeze?: number;
   ls?: number;
   cap?: boolean;
   c?: number;
 }
-function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
+export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (e.dead || e.spawnT > 0) return;
   const asc = ascension(g.bossKills);
   const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead) ? BOSS_BLESSING.damage : 1;
-  const hit = criticalHit(base * asc.dmgMul * battleMul * (0.9 + rnd() * 0.2), g.orbsT > 0, rnd());
-  let d = divinePunishment(hit.damage, e.vulnT > 0);
+  const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
+  const element = source;
+  const reaction = o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
+  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * (0.9 + rnd() * 0.2), g.orbsT > 0, rnd());
+  if (reaction) {
+    e.reactionCd = COMBAT.reactionCd;
+    e.aura = -1; e.auraT = 0;
+    const label = reaction === "superconduct" ? "SUPERCONDUCT" : reaction === "shatter" ? "DIVINE SHATTER" : "SOVEREIGN RESONANCE";
+    g.reactions.push({ text: label, c: element, t: 1.5 });
+    if (g.reactions.length > 3) g.reactions.shift();
+    if (reaction === "superconduct") {
+      for (const other of g.enemies) if (!other.dead && d2(e.x,e.z,other.x,other.z) <= 36) {
+        other.shredT = COMBAT.shredDur;
+        if (other !== e) damage(g, other, base * 0.35, { c: 3, source, reaction: false });
+      }
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, 6, 0, 0);
+      bolt(g, e.x, 0.4, e.z, e.x + 3, 0.4, e.z + 3, 3);
+    } else if (reaction === "shatter") {
+      hit.damage *= COMBAT.shatter; hit.crit = true;
+      e.shield = 0;
+      if (e.kind !== 2) {
+        const dx = e.x-g.p.x, dz = e.z-g.p.z, len = Math.hypot(dx,dz)||1;
+        const pos=constrainTerrain(g.wave,e.x+dx/len*3,e.z+dz/len*3);e.x=pos.x;e.z=pos.z;
+      }
+      addFx(g, FX.ERUPTION, e.x, 0, e.z, 0.6, 4, 0, 2);
+      puff(g,1,e.x,1,e.z,18,6);
+    } else {
+      hit.damage *= COMBAT.resonance;
+      if(e.shredT>0)e.shredT=Math.min(COMBAT.shredDur+COMBAT.extend,e.shredT+COMBAT.extend);
+      if(e.vulnT>0)e.vulnT=Math.min(GIL_R.bind+COMBAT.extend,e.vulnT+COMBAT.extend);
+      if(e.slowT>0)e.slowT=Math.min(10,e.slowT+COMBAT.extend);
+      addFx(g,FX.GATE,e.x,e.r+1,e.z,.6,1,0,1);
+    }
+    sfx(g, "reaction");
+  } else if (o.reaction !== false && e.reactionCd <= 0) { e.aura=element; e.auraT=COMBAT.aura; }
+  let d = divinePunishment(hit.damage, e.vulnT > 0) * (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) * (e.staggerT > 0 ? 1.25 : 1);
   let shown = d;
   if (shieldActive(e.shield, e.bindT > 0)) {
     const before = e.shield;
@@ -397,6 +451,16 @@ function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   let ls = asc.lifeSteal + (o.ls ?? 0);
   if (o.cap) ls += capitanoLifeSteal(e.slowT > 0 || e.freezeT > 0);
   e.hp -= d;
+  if (d > 0 && e.kind === 2 && e.staggerT <= 0 && e.staggerRecovery <= 0) {
+    e.stagger = Math.max(0, e.stagger - d * (base >= 400 ? 1.5 : 0.65));
+    if (e.stagger <= 0 && e.hp > 0) {
+      e.staggerT = COMBAT.staggerDur; e.wind = 0;
+      g.tele = g.tele.filter(t => t.owner !== e.id);
+      if (g.bossNuke?.boss === e.boss) g.bossNuke = null;
+      g.banner = { text: "STAGGER BREAK", t: 1.2 }; sfx(g,"break");
+    }
+  }
+  if (d > 0 && base >= 400 && hit.crit && g.impactCd <= 0) { g.hitstop=COMBAT.hitstop;g.impactCd=.4;sfx(g,"impact"); }
   e.hitT = 0.15;
   if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
   if (o.freeze) {
@@ -408,9 +472,13 @@ function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (g.nums.length > 40) g.nums.shift();
   puff(g, o.c ?? 0, e.x, e.y + e.r, e.z, 5, 5);
   if (e.elite === 3 && d > 0) hurt(g, Math.min(g.maxHp * 0.02, d * 0.04), false);
-  if (e.kind === 2 && e.boss >= 3 && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
-    e.phase = 2;
-    e.atkCd = 0.25;
+  if (e.kind === 2 && e.boss >= 3 && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
+    e.lives = 1; e.hp = e.maxHp;
+    e.phase = 2; e.spawnT = 1.2;
+    e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
+    g.tele = g.tele.filter(t => t.owner !== e.id);
+    if(g.bossNuke?.boss===e.boss)g.bossNuke=null;
+    e.atkCd = 1.5;
     e.wind = 0;
     e.speed *= 1.15;
     const def = bossDef(e.boss);
@@ -439,7 +507,10 @@ function kill(g: Game, e: Enemy) {
   if (g.bossNuke?.boss === e.boss) g.bossNuke = null;
   g.kills++;
   sfx(g, "kill");
-  puff(g, e.kind === 0 ? 5 : e.boss >= 3 ? [0, 4, 3, 1][e.boss - 3] ?? 1 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
+  puff(g, e.kind !== 2 ? ZONE_COLORS[e.zone] ?? 0 : e.boss >= 3 ? [0, 4, 3, 1][e.boss - 3] ?? 1 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
+  if (e.kind !== 2 && e.zone === 1) {
+    g.tele.push({ shape:0,x:e.x,z:e.z,yaw:0,r:3.5,ang:0,t:0,dur:1,dmg:e.atk*.8,c:4,v:2 });
+  }
   const drops = e.kind === 2 ? (e.boss >= 3 ? 10 : 6) : rnd() < 0.4 ? 1 : 0;
   for (let i = 0; i < drops; i++) g.pickups.push({ x: e.x + (rnd() - 0.5) * e.r * 2, z: e.z + (rnd() - 0.5) * e.r * 2, t: 0 });
   if (e.kind === 2) {
@@ -855,7 +926,7 @@ function gilVolley(g: Game) {
     const tx=target&&!target.dead?target.x:p.x+sx*14, tz=target&&!target.dead?target.z:p.z+cx*14;
     const l=Math.hypot(tx-x,tz-z)||1;
     addFx(g,FX.GATE,x,y,z,0.5,0.55,Math.atan2(tx-x,tz-z),1);
-    g.proj.push({kind:3,x,y,z,vx:(tx-x)/l*GIL_ATK.speed,vz:(tz-z)/l*GIL_ATK.speed,life:1.1,dmg:GIL_ATK.dmg,pierce:false,r:0.55,hit:[],home:target&&!target.dead?target:null});
+    g.proj.push({kind:3,source:4,x,y,z,vx:(tx-x)/l*GIL_ATK.speed,vz:(tz-z)/l*GIL_ATK.speed,life:1.1,dmg:GIL_ATK.dmg,pierce:false,r:0.55,hit:[],home:target&&!target.dead?target:null});
     sfx(g,"gil_shot");
   });
 }
@@ -876,7 +947,7 @@ function gilChains(g: Game) {
   for(const e of g.enemies){
     if(e.dead||e.spawnT>0||(e!==f.e&&d2(f.x,f.z,e.x,e.z)>(GIL_R.r+e.r)**2))continue;
     e.bindT=e.vulnT=GIL_R.bind; e.wind=0; bound.add(e.id);
-    damage(g,e,GIL_R.dmgMin+rnd()*(GIL_R.dmgMax-GIL_R.dmgMin),{c:1});
+    damage(g,e,GIL_R.dmgMin+rnd()*(GIL_R.dmgMax-GIL_R.dmgMin),{c:1,source:4});
   }
   // Interrupt pending attacks, not just the boss's walking animation.
   g.tele=g.tele.filter(t=>t.owner===undefined||!bound.has(t.owner));
@@ -909,7 +980,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
   for(const b of g.blades){
     if(b.t>0){
       const travel=Math.min(dt,b.t); b.x+=b.vx*travel;b.y+=b.vy*travel;b.z+=b.vz*travel;b.t-=dt;
-      if(b.t<=0){b.y=0;areaDamage(g,b.x,b.z,GIL_E.hitR,GIL_E.dmg,{c:1});puff(g,1,b.x,0.3,b.z,7,6);g.shake=Math.max(g.shake,0.12);sfx(g,"gil_hit");}
+      if(b.t<=0){b.y=0;areaDamage(g,b.x,b.z,GIL_E.hitR,GIL_E.dmg,{c:1,source:4});puff(g,1,b.x,0.3,b.z,7,6);g.shake=Math.max(g.shake,0.12);sfx(g,"gil_hit");}
     }else b.t-=dt;
   }
   g.blades=g.blades.filter(b=>b.t>=-GIL_E.stuck);
@@ -941,10 +1012,10 @@ function gilUpdate(g: Game, dt: number, real: number) {
 
     if (ea.t >= T3 && !ea.boom) {
       ea.boom = true;
-      areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke, { c: 4 });
+      areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke, { c: 4, source: 4 });
       addFx(g, FX.CRACKS, ea.x, 0, ea.z, 4, 1, rnd() * 6, 4);
       // DoT listrik merah 75 DMG per 0.4 detik selama 4.5 detik
-      g.zones.push({ x: ea.x, z: ea.z, r: 15, t: 4.5, tick: 0.4, interval: 0.4, dmg: 75, c: 4 } as any);
+      g.zones.push({ x: ea.x, z: ea.z, r: 15, t: 4.5, tick: 0.4, interval: 0.4, dmg: 75, c: 4, source: 4 });
 
       addFx(g, FX.DOME, ea.x, 0, ea.z, 1.2, 22, 0, 4);
       addFx(g, FX.RING, ea.x, 0.1, ea.z, 1, ARENA_R + 4, 0, 4);
@@ -975,7 +1046,8 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const a = rnd() * TAU;
   const r = kind === 2 ? 12 : 12 + rnd() * 7;
   const boss = kind === 2 ? bossType(g.wave) : 0;
-  const base = kind === 2 ? bossDef(boss) : ENEMY_STATS[kind]!;
+  const base = kind === 2 ? bossDef(boss) : ENEMY_STATS[kind];
+  if (!base) return;
   const hp = base.hp * (kind === 2 ? waveSpec(g.wave).bossHpMul : hpMul);
   const x = at ? at.x : Math.cos(a) * r;
   const z = at ? at.z : Math.sin(a) * r;
@@ -983,7 +1055,7 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const elite = kind !== 2 && g.wave >= 30 && rnd() < Math.min(0.12 + (g.wave - 30) * 0.007, 0.55) ? 1 + Math.floor(rnd() * 3) : 0;
   const shield = kind === 2 ? (boss >= 4 ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
   const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 ? 4 : boss === 5 ? 2 : 1) : barrier;
-  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul, r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false });
+  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, lives: kind === 2 && boss >= 3 ? 2 : 1, maxLives: kind === 2 && boss >= 3 ? 2 : 1, stagger: hp * .12, maxStagger: hp * .12, staggerT: 0, staggerRecovery: 0, aura: -1, auraT: 0, reactionCd: 0, shredT: 0, zone: mobZone(g.wave), tacticT: 3 + rnd() * 3, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul, r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false });
   addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 3, 1][boss - 3] ?? 1 : 4);
   if (kind === 2 && boss >= 3) {
     addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 3, 1][boss - 3] ?? 1);
@@ -1370,6 +1442,8 @@ function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
 // ---------------------------------------------------------------- step
 export function step(g: Game, inp: Input, dtRaw: number) {
   const real = Math.min(dtRaw, 0.05);
+  g.impactCd = max0(g.impactCd - real);
+  if (g.phase === "playing" && g.hitstop > 0) { g.hitstop = max0(g.hitstop - real); return; }
   const dt = real * (g.phase === "playing" && g.slowmo > 0 ? GIL_Q.slowScale : 1);
   const skill = inp.skill;
   const burst = inp.burst;
@@ -1387,6 +1461,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   if (g.phase !== "playing") return;
   g.slowmo = max0(g.slowmo - real);
   g.time += dt;
+  for (const reaction of g.reactions) reaction.t -= dt;
+  g.reactions = g.reactions.filter(r => r.t > 0);
   const p = g.p;
 
   const blessing = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead);
@@ -1681,9 +1757,10 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   for (const zn of g.zones) {
     zn.t -= dt;
     zn.tick -= dt;
-    if (zn.tick <= 0) {
-      zn.tick += CAP_Q.spikeTick;
-      areaDamage(g, zn.x, zn.z, zn.r, CAP_Q.spikeDmg, { slow: 1.5, cap: true, c: 2 });
+    if (zn.tick <= 0 && zn.t > 0) {
+      zn.tick += zn.interval ?? CAP_Q.spikeTick;
+      const sovereign = zn.source === 4;
+      areaDamage(g, zn.x, zn.z, zn.r, zn.dmg ?? CAP_Q.spikeDmg, { c: zn.c ?? 2, source: zn.source ?? 2, ...(sovereign ? {} : { slow: 1.5, cap: true }) });
     }
   }
   if (g.zones.some((zn) => zn.t <= 0)) g.zones = g.zones.filter((zn) => zn.t > 0);
@@ -1710,7 +1787,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || pr.hit.includes(e.id)) continue;
       if (d2(pr.x, pr.z, e.x, e.z) > (pr.r + e.r) * (pr.r + e.r)) continue;
-      damage(g, e, pr.dmg, pr.kind === 3 || pr.kind === 2 ? { c: 1 } : { slow: 3, c: 0 });
+      damage(g, e, pr.dmg, pr.kind === 3 || pr.kind === 2 ? { c: 1, source: pr.source ?? 1 } : { slow: 3, c: 0 });
       if (pr.kind === 3) sfx(g, "gil_hit");
       else if (pr.kind !== 2) sfx(g, "ice_hit");
       if (pr.pierce) pr.hit.push(e.id);
@@ -1726,6 +1803,10 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   // enemies
   const es = g.enemies;
   for (const e of es) {
+    if (e.dead) continue;
+    e.auraT=max0(e.auraT-dt);e.reactionCd=max0(e.reactionCd-dt);e.shredT=max0(e.shredT-dt);
+    e.staggerRecovery=max0(e.staggerRecovery-dt);
+    if(e.staggerT>0){e.staggerT=max0(e.staggerT-dt);if(e.staggerT===0){e.stagger=e.maxStagger;e.staggerRecovery=COMBAT.staggerRecovery;}continue;}
     e.vulnT = max0(e.vulnT - dt);
     e.hitT = max0(e.hitT - dt);
     if (e.bindT > 0) { e.bindT = max0(e.bindT - dt); continue; }
@@ -1738,12 +1819,22 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       e.freezeT -= dt;
       continue;
     }
-    const sm = e.slowT > 0 ? 0.5 : 1;
+    const sm = (e.slowT > 0 ? 0.5 : 1) * (e.kind !== 2 && e.zone === 0 ? .8 : e.kind !== 2 && e.zone === 1 ? 1.25 : 1);
+    if (e.kind !== 2 && e.zone === 2) {
+      e.tacticT -= dt;
+      if (e.tacticT <= 0) {
+        e.tacticT = 6;
+        const target=constrainTerrain(g.wave,p.x-Math.sin(p.yaw)*4,p.z-Math.cos(p.yaw)*4);
+        addFx(g,FX.VORTEX,e.x,1,e.z,.5,.4,0,3);
+        e.x=target.x;e.z=target.z;e.wind=.8;
+        addFx(g,FX.RING,e.x,.1,e.z,.8,3,0,3);
+      }
+    }
     const dx = p.x - e.x;
     const dz = p.z - e.z;
     const d = Math.hypot(dx, dz);
     if (e.kind === 2) bossAI(g, e, d, dt, sm);
-    else if (e.kind === 5) {
+    else if (e.kind === 5 || (e.zone === 3 && e.kind !== 0 && e.kind !== 4)) {
       // shaman: keeps its distance and drops a curse where the player stands
       e.yaw = Math.atan2(dx, dz);
       e.atkCd -= dt * sm;
@@ -1755,7 +1846,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
         e.anim += dt * sm;
       }
       if (e.atkCd <= 0 && d < 15 && g.tele.length < 10) {
-        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.6, ang: 0, t: 0, dur: 1.1, dmg: e.atk });
+        g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.6, ang: 0, t: 0, dur: 1.1, dmg: e.atk, c: ZONE_COLORS[e.zone] ?? 4, v: e.zone === 3 ? CELESTIAL_IMPACT.spear : 0, owner: e.id });
         e.atkCd = 3 + rnd() * 1.5;
         e.wind = 0.6;
         sfx(g, "tele");

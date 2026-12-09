@@ -925,7 +925,7 @@ function gilgamesh(): HeroView {
   const r=makeRig(1.18);
   const G=0xe8b844,G2=0xc99428,GL=0xffe9a0,NV=0x1a1f3d,LINE=0x22306e,SK=0xf4dcc4;
   const HAIR=0xf6d354,HAIR_SH=0xd49b22,HAIR_HI=0xffea85,RED=0xa8141c,RED2=0x7a0d14,SIL=0xd9d4c0;
-  baseBody(r,{skin:SK,leg:G,boot:G2,arm:NV,hand:G,torso:NV,eye:0xd8141a,w:1.2});
+  baseBody(r,{skin:SK,leg:G,boot:G2,arm:NV,hand:G,torso:G,eye:0xd8141a,w:1.2});
   const hd=new PB().add(sph(0.162),HAIR,[0,0.045,-0.04],Z,[0.98,1,0.95]).add(box(0.12,0.012,0.01),0x9a6a20,[0,0.05,0.158]);
   hd.aim(shard(0.045,0.17),HAIR,[-0.04,0.12,0.14],[-0.15,-0.85,0.45])
     .aim(shard(0.04,0.15),HAIR_HI,[0.03,0.12,0.145],[0.12,-0.8,0.5])
@@ -953,6 +953,10 @@ function gilgamesh(): HeroView {
   for(const s of [1,-1])ch.add(sph(0.14,10,8),G,[s*0.25,0.45,0],Z,[1.15,0.8,1.1])
     .add(tor(0.13,0.014,PI,12),G2,[s*0.27,0.38,0],[PI/2,0,s>0?0:PI],[1.2,1,1])
     .aim(shard(0.08,0.2),G,[s*0.36,0.42,-0.04],[s,-0.3,-0.4]);
+  ch.add(box(.29,.34,.065),G,[0,.26,-.14])
+    .add(box(.22,.025,.012),GL,[0,.38,-.18])
+    .add(box(.015,.28,.012),G2,[0,.25,-.18]);
+  for(const side of [-1,1]) ch.add(box(.018,.24,.012),LINE,[side*.07,.25,-.18],[0,0,side*.2]);
   ch.build(r.torso);
   const sk=new PB().add(tube(0.17,0.25,0.36,1.1),G,[0,-0.17,0],Z,[1,1,0.8])
     .add(box(0.12,0.5,0.02),G2,[0,-0.3,0.17]).add(box(0.01,0.44,0.024),LINE,[0,-0.3,0.17]);

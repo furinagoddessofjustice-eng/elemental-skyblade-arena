@@ -47,3 +47,6 @@ use the editor.
 
 - Gilgamesh skill state (Gate, blades, Enkidu and Ea) belongs to the pure simulation; scene effects use bounded instance pools so large barrages do not allocate meshes each frame.
 - Gilgamesh has an independent secondary skill input and HUD cooldown; derive party state from HEROES so new slots cannot be silently rejected.
+
+- Damage attribution uses an explicit source hero for shared-color attacks and ground zones; color alone cannot distinguish sovereign weapons from holy skills.
+- Reactions, resurrection and stagger are pure simulation state with rule tests; the scene interpolates transformations and the HUD reads bounded snapshots.

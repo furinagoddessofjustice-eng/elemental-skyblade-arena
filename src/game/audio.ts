@@ -56,8 +56,11 @@ function noise(dur: number, vol: number, type: BiquadFilterType, freq: number, t
 }
 
 const SOUNDS: Record<string, () => void> = {
+  impact: () => { tone(62,.18,"sine",.3,26);noise(.08,.14,"lowpass",1200,160); },
+  break: () => { noise(.45,.24,"bandpass",1800,280,2);tone(90,.5,"triangle",.2,32); },
+  reaction: () => { tone(1047,.18,"triangle",.1,523);noise(.16,.09,"highpass",2800,800); },
   gil_shot: () => { tone(1800, 0.12, "triangle", 0.06, 700); noise(0.12, 0.08, "highpass", 3000, 6000, 1); },
-  gil_hit: () => tone(1250, 0.18, "square", 0.04, 900),
+  gil_hit: () => {tone(1250,.18,"triangle",.06,900);tone(2500,.08,"sine",.035,1700);noise(.05,.07,"bandpass",4200,1600,2);},
   gil_gate: () => [523, 784, 1047, 1568].forEach((f,i) => tone(f,0.9,"sine",0.1,f*1.01,i*0.07)),
   chain: () => { for(let i=0;i<8;i++) tone(1400+Math.random()*900,0.08,"square",0.04,1000,i*0.05); noise(0.5,0.12,"bandpass",2500,900,3); },
   ea_spin: () => { tone(220,2.2,"sawtooth",0.08,1800); tone(330,2.2,"square",0.04,2600,0.1); noise(2.2,0.1,"bandpass",800,6000,6); },

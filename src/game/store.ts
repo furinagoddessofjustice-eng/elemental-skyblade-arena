@@ -12,7 +12,7 @@ export interface Hud {
   heroes: { rCd: number; eCd: number; qCd: number; eT: number; qT: number }[];
   switchCd: number;
   dashCd: number;
-  boss: { hp: number; max: number; name: string } | null;
+  boss: { hp: number; max: number; name: string; lives: number; maxLives: number; stagger: number; maxStagger: number; staggerT: number } | null;
   stacks: number;
   banner: string;
   covenant: number;
@@ -22,6 +22,7 @@ export interface Hud {
   bossTest: boolean;
   blessing: boolean;
   bossAttack: string;
+  reactions: {text: string; c: number; t: number}[];
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
@@ -44,4 +45,5 @@ export const useHud = create<Hud>(() => ({
   bossTest: false,
   blessing: false,
   bossAttack: "",
+  reactions: [],
 }));

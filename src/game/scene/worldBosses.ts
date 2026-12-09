@@ -80,6 +80,8 @@ function chimera(): BossRig {
   return { root, scale: 2.65, update(e, t, dt) {
     const w = wind(e, dt, state);
     body.position.y = Math.sin(t * 1.8) * 0.08;
+    body.scale.setScalar(e.phase === 2 ? 1.12 : 1);
+    body.rotation.z = e.staggerT > 0 ? .18 : 0;
     body.rotation.x = -w * (e.attack === 3 ? .32 : .18);
     heads.forEach((h, i) => {
       h.rotation.set(w * 0.4 + Math.sin(t * 2 + i) * 0.05, (i - 1) * 0.18 + Math.sin(t * 1.3 + i) * 0.15, (i - 1) * -0.08);
@@ -162,7 +164,8 @@ function colossus(): BossRig {
   const state = { v: 0 };
   return { root, scale: 2.55, update(e, t, dt) {
     const w = wind(e, dt, state);
-    root.position.y = Math.abs(Math.sin(t * 1.4)) * 0.06;
+    root.position.y = e.staggerT > 0 ? -.5 : Math.abs(Math.sin(t * 1.4)) * 0.06;
+    head.scale.setScalar(e.phase === 2 ? 1.15 : 1);
     head.rotation.set(-w * 0.25, Math.sin(t * 0.8) * 0.12, 0);
     const right = arms[0], left = arms[1];
     if (right) right.rotation.x = -w * 1.8 + Math.sin(t * 1.5) * 0.08;
@@ -226,7 +229,7 @@ function voidDragon(): BossRig {
   const jp=new PB().add(sph(.3,12,8),SCALE,[0,-.09,.37],Z,[1.1,.28,1.65]);
   for(const side of [-1,1])for(let i=0;i<5;i++)jp.aim(cone(.029,.14,5),BONE,[side*.21,-.035,.12+i*.14],[0,1,0]);
   jp.build(jaw);
-  const legs=[];
+  const legs: {leg: THREE.Group; side: number; front: boolean}[]=[];
   for(const side of [-1,1])for(const front of [true,false]){
     const leg=new THREE.Group();leg.position.set(side*.73,1.48,front?.72:-1.23);body.add(leg);
     const lp=new PB().add(sph(.34,12,8),SKIN,[side*.14,-.26,0],Z,[1,1.5,1])
@@ -255,11 +258,11 @@ function voidDragon(): BossRig {
   });
   outline(root,1800);const state={v:0};
   return{root,scale:2.35,update(e,t,dt){const w=wind(e,dt,state);
-    body.position.y=.18+Math.sin(t*1.3)*.07;body.rotation.x=-w*.12;
+    body.position.y=(e.staggerT>0?-.1:e.phase===2?.9:.18)+Math.sin(t*1.3)*.07;body.rotation.x=e.staggerT>0?.22:-w*.12;
     neck.rotation.x=-w*.28;head.rotation.y=Math.sin(t*.8)*.09;
     jaw.rotation.x=.06+w*.42;tail.rotation.y=Math.sin(t*1.4)*.16;
     legs.forEach(({leg,side,front})=>leg.rotation.x=Math.sin(e.anim*4+side+(front?0:PI))*.16-w*.08);
-    wings.forEach(({wing,side})=>{wing.rotation.z=side*(.04+Math.sin(t*1.2)*.09+w*.2);wing.rotation.y=side*(.08+w*.24);});
+    wings.forEach(({wing,side})=>{wing.rotation.z=side*((e.phase===2?-.24:.04)+Math.sin(t*(e.phase===2?2.4:1.2))*.09+w*.2);wing.rotation.y=side*(.08+w*.24);});
   }};
 }
 
@@ -323,7 +326,7 @@ function archon(): BossRig {
     wp.add(box(.028,.46,.035),GOLD,[sn*1.06,cn*1.06,0],[0,0,-a]);
     wp.add(gem(.055,.15,.4),BLACK,[sn*1.48,cn*1.48,.06],[0,0,-a]);
   }wp.build(wheel);
-  const wings=[];
+  const wings: {wing: THREE.Group; side: number; tier: number}[]=[];
   for(const side of [-1,1])for(let tier=0;tier<3;tier++){
     const wing=new THREE.Group();wing.position.set(side*.45,3.04-tier*.5,-.58-tier*.08);body.add(wing);
     const wb=new PB();
@@ -337,11 +340,11 @@ function archon(): BossRig {
   }
   outline(root,2400);const state={v:0};
   return{root,scale:2.85,update(e,t,dt){const w=wind(e,dt,state);
-    body.position.y=.55+Math.sin(t*1.1)*.08+w*.18;
+    body.position.y=(e.staggerT>0?0:.55)+Math.sin(t*1.1)*.08+w*.18;
     head.rotation.set(-.14-w*.16,Math.sin(t*.65)*.06,0);
-    wheel.rotation.z+=(.35+w*1.8)*dt;
+    wheel.rotation.z+=((e.phase===2?1.7:.35)+w*1.8)*dt;
     arms.forEach(({arm,side})=>{arm.rotation.x=-w*(e.attack===3?1.4:.65);arm.rotation.z=side*(.12+w*.2);});
-    wings.forEach(({wing,side,tier})=>{wing.rotation.z=side*(.08+Math.sin(t*1.4+tier*.7)*.045+w*.18);wing.rotation.y=side*(-.1+w*.15);});
+    wings.forEach(({wing,side,tier})=>{wing.rotation.z=side*((e.phase===2?-.28:.08)+Math.sin(t*1.4+tier*.7)*.045+w*.18);wing.rotation.y=side*(-.1+w*.15);});
   }};
 }
 

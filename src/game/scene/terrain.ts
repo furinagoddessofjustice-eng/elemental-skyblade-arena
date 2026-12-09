@@ -76,7 +76,6 @@ function surfaceTexture(theme: (typeof THEMES)[number], index: number) {
 }
 
 function outlinePoints(index: number): V3[] {
-  if (index === 1) return [[-17.8, 0, -21], [17.8, 0, -21], [22, 0, 0], [17.8, 0, 21], [-17.8, 0, 21], [-22, 0, 0]];
   const stage = [25, 50, 75, 100][index] ?? 25;
   return Array.from({ length: 64 }, (_, i) => {
     const a = i * Math.PI * 2 / 64;
@@ -118,12 +117,14 @@ export function createBossTerrain() {
         }
       }
     } else if (index === 1) {
-      for (const side of [-1, 1]) {
-        pb.add(box(13, 0.12, 62), theme.light, [side * 29, -1.7, 0], [0, 0, 0], 1, "glow");
-        for (let i = 0; i < 9; i++) {
-          const z = -20 + i * 5;
-          pb.add(cyl(0.8, 1.5, 2.5 + i % 4, 6), theme.rock, [side * (22 - Math.abs(z) * 0.2 + 1.2), -0.5, z], [0.1, i * 0.5, 0.1]);
-        }
+      // Molten annulus follows the playable caldera without rectangular lava strips.
+      const outer = new THREE.Shape(Array.from({length:64},(_,i)=>{const a=i*Math.PI*2/64,r=organicArenaRadius(50,a)+7;return new THREE.Vector2(Math.cos(a)*r,-Math.sin(a)*r);}));
+      outer.holes.push(new THREE.Path(points.map(p=>new THREE.Vector2(p[0],-p[2]))));
+      const lava = new THREE.Mesh(new THREE.ShapeGeometry(outer),new THREE.MeshBasicMaterial({color:theme.light}));
+      lava.rotation.x=-Math.PI/2;lava.position.y=-1.7;root.add(lava);
+      for(let i=0;i<30;i++){
+        const a=i*Math.PI*2/30,r=organicArenaRadius(50,a)+1.5;
+        pb.add(cyl(.8,1.5,2.5+i%4,6),theme.rock,[Math.cos(a)*r,-.5,Math.sin(a)*r],[.1,i*.5,.1]);
       }
       // A truncated volcano with incandescent lava pouring from its crater.
       pb.add(cyl(4.5, 10, 13, 9), theme.rock, [0, 3.8, -37]);

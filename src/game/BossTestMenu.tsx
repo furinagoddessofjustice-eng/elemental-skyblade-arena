@@ -10,7 +10,7 @@ export function BossTestMenu({ compact = false }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
-      <Button variant="ghost" aria-label="Tes World Boss" title="Tes World Boss" className={compact ? "pointer-events-auto absolute top-[6.5rem] left-3 size-9 border border-holy/50 bg-ink/80 text-holy" : "gap-2 border border-holy/60 bg-ink/80 text-holy"}>
+      <Button variant="ghost" aria-label="Tes World Boss" title="Tes World Boss" className={compact ? "pointer-events-auto combat-practice absolute left-3 size-9 border border-holy/50 bg-ink/80 text-holy" : "gap-2 border border-holy/60 bg-ink/80 text-holy"}>
         <Swords className="size-4" />{!compact && "TES WORLD BOSS"}
       </Button>
     </DialogTrigger>

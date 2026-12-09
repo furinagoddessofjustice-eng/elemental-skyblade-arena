@@ -59,7 +59,7 @@ describe("requested combat upgrades", () => {
     step(g, input, 1 / 60);
     expect(g.fx.some((f) => f.kind === FX.LASER)).toBe(true);
     expect(g.proj).toHaveLength(0);
-    g.enemies.forEach((e, i) => expect((before[i] ?? e.hp) - e.hp).toBeCloseTo(140));
+    g.enemies.forEach((e, i) => expect((before[i] ?? e.hp) - e.hp).toBeCloseTo(840));
   });
   it("critical damage numbers preserve their holy element", () => {
     const { g, input } = arena(1);
@@ -128,7 +128,7 @@ describe("requested combat upgrades", () => {
     run(g, input, 0.5);
     input.burst = true;
     let nuke = false;
-    run(g, input, 4, () => { nuke ||= g.nums.some((n) => n.c === 0 && n.v === 1450); });
+    run(g, input, 4, () => { nuke ||= g.nums.some((n) => n.c === 0 && n.v === 11600); });
     expect(ANA_Q.nuke).toBe(1450);
     expect(nuke).toBe(true);
   });
@@ -140,7 +140,7 @@ describe("requested combat upgrades", () => {
     let nova = false;
     run(g, input, 14.3, () => {
       if (g.peg) phases.add(g.peg.ph);
-      nova ||= g.nums.some((n) => n.c === 1 && n.v === 900);
+      nova ||= g.nums.some((n) => n.c === 1 && n.v === 5400);
     });
     expect(PEGASUS.dur).toBe(14);
     expect([...phases].sort()).toEqual([0, 1, 2, 3]);

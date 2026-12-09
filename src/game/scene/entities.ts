@@ -1364,12 +1364,17 @@ export function createEntities() {
     let ns = 0, ng = 0, ni = 0, nbat = 0, nbr = 0, nsh = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
     for (const e of g.enemies) {
-      const sc = e.spawnT > 0 ? 1 - e.spawnT / 0.7 : 1;
+      const sc = e.spawnT > 0 ? Math.max(.1, 1 - e.spawnT / (e.phase === 2 ? 1.2 : .7)) : 1;
       const hit = e.hitT > 0;
       if (e.freezeT > 0) col.setRGB(0.65, 0.95, 1.5);
       else if (hit) col.setRGB(2, 2, 2);
       else if (e.slowT > 0) col.setRGB(0.75, 0.9, 1.25);
       else col.setRGB(1, 1, 1);
+      if (e.kind !== 2 && !hit && e.freezeT <= 0) col.multiply(tint.set([0xb8e7ff,0xff8248,0xa895dd,0xf1d586][e.zone] ?? 0xffffff));
+      if(e.auraT>0 && e.kind!==2)halo(e.x,e.y+e.r*2,e.z,1.1,[0,1,2,3,1][e.aura]??0,.35);
+      if(e.zone===0 && e.kind!==2 && !hit && ni<48){
+        o.position.set(e.x,e.y+.05,e.z);o.rotation.set(0,e.id*1.7,0);o.scale.setScalar(e.r*.7);o.updateMatrix();iceBlocks.setMatrixAt(ni++,o.matrix);
+      }
       shadow(e.x, e.z, e.r * sc);
       if (shieldActive(e.shield, e.bindT > 0) && e.kind !== 2 && nshield < 64) {
         o.position.set(e.x, e.y + e.r * 0.8, e.z);
@@ -1414,7 +1419,7 @@ export function createEntities() {
         o.scale.set(sc * (2 - sq) * (hit ? 1.15 : 1), sc * sq, sc * (2 - sq));
         o.updateMatrix();
         slimes.setMatrixAt(ns, o.matrix);
-        if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : e.id % 3 === 0 ? 0x66c8ff : 0x7fe06a));
+        if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : 0xffffff));
         slimes.setColorAt(ns++, col);
       } else if (e.kind === 3) {
         if (nbat >= 24) continue;

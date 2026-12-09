@@ -85,7 +85,8 @@ describe("boss battle upgrades", () => {
   });
   it("matches organic ice/cosmic/celestial floors and clips the basalt banks", () => {
     expect(constrainTerrain(25,30,0).x).toBeCloseTo(organicArenaRadius(25,0));
-    expect(constrainTerrain(50,30,21)).toEqual({x:17.8,z:21});
+    const caldera = constrainTerrain(50,30,21);
+    expect(Math.hypot(caldera.x,caldera.z)).toBeCloseTo(organicArenaRadius(50,Math.atan2(21,30)));
     expect(constrainTerrain(75,30,0).x).toBeCloseTo(organicArenaRadius(75,0));
     expect(constrainTerrain(100,30,0)).toEqual({x:20,z:0});
     expect(constrainTerrain(100,0,30)).toEqual({x:0,z:22});

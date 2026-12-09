@@ -529,9 +529,10 @@ export function Hud() {
       </Overlay>
     );
 
-  const hero = HEROES[s.active] ?? HEROES[0]!;
-  const st = s.heroes[s.active] ?? s.heroes[0]!;
-  const L = LOOK[s.active] ?? LOOK[0]!;
+  const hero = HEROES[s.active] ?? HEROES[0];
+  const st = s.heroes[s.active] ?? s.heroes[0];
+  const L = LOOK[s.active] ?? LOOK[0];
+  if (!hero || !st || !L) return null;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
 
   return (
@@ -545,7 +546,7 @@ export function Hud() {
       />
 
       {/* Kartu Status Pemain & Buff Rapi (Kiri Atas) */}
-      <div className="absolute top-2 left-2 w-[min(64vw,320px)] rounded-2xl border border-primary-foreground/20 bg-ink/65 p-2.5 backdrop-blur-md shadow-lg">
+      <div className="absolute top-2 left-2 combat-status rounded-2xl border border-primary-foreground/20 bg-ink/65 p-2.5 backdrop-blur-md shadow-lg">
         <div className="flex items-baseline justify-between">
           <span className="font-display text-lg font-black tracking-wider drop-shadow">
             Wave {s.wave}
@@ -613,9 +614,10 @@ export function Hud() {
       </div>
 
       {/* Party Switcher 5 Hero (Berjejer Horizontal di Kanan Atas Samping Pause, TIDAK TABRAKAN DENGAN SKILL) */}
-      <div className="pointer-events-auto absolute top-2 right-13 z-10 flex flex-row items-center gap-1.5">
+      <div className="pointer-events-auto combat-party absolute right-13 z-10 flex flex-row items-center gap-1.5">
         {HEROES.map((h, i) => {
-          const H = LOOK[i] ?? LOOK[0]!;
+          const H = LOOK[i] ?? LOOK[0];
+          if (!H) return null;
           const on = i === s.active;
           return (
             <Button
@@ -649,23 +651,17 @@ export function Hud() {
         })}
       </div>
 
-      {/* Blessing Boss */}
-      {s.blessing && (
-        <div className="absolute top-[8.5rem] left-3 right-3 flex flex-wrap justify-center gap-x-2 gap-y-0.5 text-[9px] font-bold text-holy sm:top-14">
-          <span>✦ DMG +{Math.round((BOSS_BLESSING.damage - 1) * 100)}%</span>
-          <span>DEF +{BOSS_BLESSING.reduction * 100}%</span>
-          <span>HP +{(BOSS_BLESSING.regen * 100).toFixed(1)}%/s</span>
-          <span>CD +{Math.round((BOSS_BLESSING.cooldown - 1) * 100)}%</span>
-        </div>
-      )}
+      {s.reactions.length > 0 && <div className="absolute inset-x-0 top-[42%] flex flex-col items-center gap-1">
+        {s.reactions.map((r,i)=><span key={`${r.text}-${i}`} className="text-xs font-bold text-holy drop-shadow">{r.text}</span>)}
+      </div>}
 
       <BossTestMenu compact />
 
       {/* Boss Health Bar */}
       {s.boss && (
-        <div className="absolute top-16 left-1/2 w-[min(90vw,440px)] -translate-x-1/2">
+        <div className="combat-boss absolute left-1/2 -translate-x-1/2">
           <p className="text-center font-display text-xs font-bold tracking-wider text-primary-foreground drop-shadow">
-            {s.boss.name.toUpperCase()}
+            {s.boss.name.toUpperCase()} · {s.boss.lives}/{s.boss.maxLives} NYAWA
           </p>
           <div className="mt-1 h-2.5 overflow-hidden rounded-full border border-primary-foreground/50 bg-ink/70">
             <div
@@ -673,6 +669,10 @@ export function Hud() {
               style={{ width: `${Math.max(0, (s.boss.hp / s.boss.max) * 100)}%` }}
             />
           </div>
+          <div role="progressbar" aria-label="Ketahanan boss" aria-valuenow={Math.round(s.boss.stagger/s.boss.maxStagger*100)} aria-valuemin={0} aria-valuemax={100} className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/80">
+            <div className={`h-full ${s.boss.staggerT>0 ? "bg-holy" : "bg-primary-foreground"}`} style={{width:`${s.boss.staggerT>0 ? s.boss.staggerT/4.5*100 : s.boss.stagger/s.boss.maxStagger*100}%`}} />
+          </div>
+          {s.boss.staggerT>0 && <p className="text-center text-[10px] font-bold text-holy">BREAK · {s.boss.staggerT.toFixed(1)}s</p>}
           {s.bossAttack && (
             <p className="mt-0.5 text-center text-[10px] font-bold text-amber-300 drop-shadow">
               {s.bossAttack}

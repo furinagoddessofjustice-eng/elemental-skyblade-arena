@@ -35,6 +35,7 @@
   --color-obsidian: oklch(0.68 0.13 272);
   --color-electro: oklch(0.72 0.19 305);
   --color-hp: oklch(0.78 0.2 148);
+  --color-rupture: oklch(0.65 0.25 25);
   --color-boss: oklch(0.66 0.23 25);
   --color-ink: oklch(0.2 0.04 265);
   --font-display: "Cinzel", ui-serif, Georgia, serif;
@@ -178,4 +179,16 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+}
+
+/* Combat rails leave the centre open, including short landscape phones. */
+.combat-status { width: min(48vw, 240px); }
+.combat-party { top: 8rem; }
+.combat-boss { top: 11.5rem; width: min(86vw, 400px); }
+.combat-practice { top: 8rem; }
+@media (orientation: landscape) {
+  .combat-status { width: min(27vw, 240px); }
+  .combat-party { top: .5rem; }
+  .combat-boss { top: 3.5rem; width: min(32vw, 400px); }
+  .combat-practice { top: 8rem; }
 }

@@ -1,5 +1,17 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
+/** Damage budgets preserve each hero's attack cadence and support identity. */
+export const HERO_DAMAGE = [8, 6, 5, 12, 1] as const;
+export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
+export function elementalReaction(aura: number, incoming: number) {
+  if (aura < 0 || aura === incoming) return null;
+  if (aura === 4 || incoming === 4) return "resonance" as const;
+  if ((aura === 0 && incoming === 3) || (aura === 3 && incoming === 0)) return "superconduct" as const;
+  if ((aura === 1 && incoming === 2) || (aura === 2 && incoming === 1)) return "shatter" as const;
+  return null;
+}
+export function mobZone(stage: number) { return Math.max(0, Math.min(3, Math.floor((stage - 1) / 25))); }
+export const ZONE_COLORS = [0, 4, 3, 1] as const;
 export const BASE_HP = 1200;
 export const SWITCH_CD = 1;
 export const MOVE_SPEED = 7.5;
@@ -28,6 +40,7 @@ export const WORLD_NUKES = [
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 export function organicArenaRadius(stage: number, angle: number) {
   if (stage === 25) return 18.8 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1;
+  if (stage === 50) return 20 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8;
   if (stage === 75) return 17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9;
   if (stage === 100) {
     const c = Math.cos(angle), s = Math.sin(angle);
@@ -41,7 +54,7 @@ export function terrainHalfWidth(stage: number, z: number) {
   return ARENA_R;
 }
 export function constrainTerrain(stage: number, x: number, z: number) {
-  if (stage === 25 || stage === 75 || stage === 100) {
+  if (stage === 25 || stage === 50 || stage === 75 || stage === 100) {
     const length = Math.hypot(x, z);
     const limit = organicArenaRadius(stage, Math.atan2(z, x));
     const scale = length > limit ? limit / length : 1;
@@ -188,7 +201,7 @@ export const WORLD_BOSSES = [
   { name: "Celestial Sovereign", title: "Penjaga Tahta Fajar", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
 ] as const;
 export function bossDef(boss: number) {
-  return boss >= 3 ? WORLD_BOSSES[boss - 3]! : BOSSES[boss]!;
+  return (boss >= 3 ? WORLD_BOSSES[boss - 3] : BOSSES[boss]) ?? BOSSES[0];
 }
 
 export function waveSpec(wave: number) {
@@ -215,7 +228,7 @@ export function waveSpec(wave: number) {
     shamans,
     hpMul: 1 + 0.2 * (wave - 1),
     atkMul: 1 + 0.1 * (wave - 1),
-    bossHpMul: 1 + 0.07 * (wave - 1),
+    bossHpMul: (1 + 0.07 * (wave - 1)) * (world ? COMBAT.worldHp : COMBAT.bossHp),
   };
 }
 
