@@ -30,7 +30,14 @@ const DUSK_SPEED = 3;
 const NUM_SLOTS = 40;
 const NUM_RISE = 1.5;
 // Index 4 diubah dari "var(--color-holy)" menjadi merah crimson "var(--color-rupture)" khusus Enuma Elish
-const NUM_COLORS = ["var(--color-cryo)", "var(--color-holy)", "var(--color-obsidian)", "var(--color-electro)", "var(--color-rupture)", "var(--color-holy)"];
+const NUM_COLORS = [
+  "var(--color-cryo)",
+  "var(--color-holy)",
+  "var(--color-obsidian)",
+  "var(--color-electro)",
+  "var(--color-rupture)",
+  "var(--color-wind)"
+];
 const _proj = new THREE.Vector3();
 
 import { saveProgress } from "./auth-save";
