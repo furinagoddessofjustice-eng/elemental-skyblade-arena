@@ -2,6 +2,7 @@
 import {
   COMBAT, HERO_DAMAGE, elementalReaction, mobZone, ZONE_COLORS,
   GIL_ATK, GIL_E, GIL_R, GIL_Q, babylonPortals, divinePunishment, shieldActive,
+  ARTHUR_ATK, ARTHUR_E, ARTHUR_R, ARTHUR_Q,
   ANA_E,
   ANA_Q,
   RIN_E,
