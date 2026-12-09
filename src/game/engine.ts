@@ -420,7 +420,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
   const element = source;
   const reaction = o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
-  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * (0.9 + rnd() * 0.2), g.orbsT > 0, rnd());
+    const arthurMul = (g.arthurBuffT ?? 0) > 0 ? (1 + ARTHUR_Q.dmgBuff) : 1;
+  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * arthurMul * (0.9 + rnd() * 0.2), g.orbsT > 0, rnd());
   if (reaction) {
     e.reactionCd = COMBAT.reactionCd;
     e.aura = -1; e.auraT = 0;
@@ -711,7 +712,11 @@ function doAttack(g: Game) {
   } else if (g.active === 4) {
     gilVolley(g);
     dur = GIL_ATK.interval;
+  } else if (g.active === 5) {
+    arthurAttack(g);
+    dur = (s === 3) ? 0.42 : 0.28;
   } else {
+
     // chain lightning
     let from = { x: p.x + sin() * 0.6, y: p.y + 1.4, z: p.z + cos() * 0.6 };
     let t = faceTarget(g, 17);
@@ -788,11 +793,13 @@ function doSkill(g: Game) {
     puff(g, 2, p.x, 1, p.z, 50, 9);
     g.shake = Math.max(g.shake, 0.4);
     sfx(g, "obs_boom");
-  } else if (g.active === 4) {
+    } else if (g.active === 4) {
     h.eT = GIL_E.dur;
     const f = gilFocus(g);
     g.gate = { t: GIL_E.dur, fired: 0, acc: 0, portals: babylonPortals(rnd), fx: f.x, fz: f.z };
     sfx(g, "gil_gate");
+  } else if (g.active === 5) {
+    arthurSkill(g);
   } else {
     const c = aimPoint(g, 7);
     g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
@@ -923,12 +930,14 @@ function doBurst(g: Game) {
       g.shake = 0.9;
       sfx(g, "ice_boom");
     });
-  } else if (g.active === 4) {
+    } else if (g.active === 4) {
     h.qT = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + 1;
     p.castT = h.qT;
     g.ea = { t: 0, x: p.x, z: p.z, boom: false };
     g.slowmo = GIL_Q.slow;
     sfx(g, "ea_spin");
+  } else if (g.active === 5) {
+    arthurBurst(g);
   } else {
     g.domain = { t: 6.4, n: 0, next: 0.5 };
     addFx(g, FX.DOMAIN, 0, 0, 0, 6.6, ARENA_R, 0, 3);
@@ -1058,7 +1067,143 @@ function gilUpdate(g: Game, dt: number, real: number) {
 }
 
 // ---------------------------------------------------------------- waves
+// ---------------------------------------------------------------- Arthur Pendragon
+function arthurAttack(g: Game) {
+  const p = g.p;
+  const s = p.atkStep;
+  const sin = Math.sin(p.yaw);
+  const cos = Math.cos(p.yaw);
+  faceTarget(g, 10);
+  const dmgs = [ARTHUR_ATK.dmg1, ARTHUR_ATK.dmg2, ARTHUR_ATK.dmg3, ARTHUR_ATK.dmg4];
+  const dmg = dmgs[s] ?? 140;
+  const fin = s === 3;
 
+  if (!fin) {
+    meleeArc(g, 6.2, 0.9, dmg, { c: 5 });
+    addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.28, 5.8, p.yaw + (s === 1 ? -0.3 : 0.3), 5, s % 2);
+    puff(g, 5, p.x + sin * 2.5, p.y + 1.1, p.z + cos * 2.5, 10, 5);
+    sfx(g, "obs_slash");
+  } else {
+    // Strike Air Finisher
+    const blastX = p.x + sin * 6, blastZ = p.z + cos * 6;
+    areaDamage(g, blastX, blastZ, 4.5, dmg, { c: 5 });
+    addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.4, 11, p.yaw, 5, 2);
+    addFx(g, FX.RING, blastX, 0.1, blastZ, 0.5, 4.5, 0, 5);
+    puff(g, 5, blastX, 1.2, blastZ, 25, 8);
+    g.shake = Math.max(g.shake, 0.35);
+    sfx(g, "holy_shot");
+  }
+  p.x += sin * 0.4;
+  p.z += cos * 0.4;
+}
+
+function arthurSkill(g: Game) {
+  const p = g.p;
+  const h = g.heroes[5];
+  if (!h) return;
+  h.eT = ARTHUR_E.dur;
+  g.arthurSpeedT = ARTHUR_E.buffDur;
+
+  // Invisible Air: Tempest Gale Vacuum
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const dist = Math.hypot(e.x - p.x, e.z - p.z);
+    if (dist <= ARTHUR_E.r) {
+      if (e.kind !== 2) {
+        const dx = p.x - e.x, dz = p.z - e.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const pull = Math.min(dist * 0.55, 3.5);
+        const pos = constrainTerrain(g.wave, e.x + (dx / len) * pull, e.z + (dz / len) * pull);
+        e.x = pos.x; e.z = pos.z;
+      }
+      damage(g, e, ARTHUR_E.dmg, { c: 5 });
+    }
+  }
+  addFx(g, FX.VORTEX, p.x, 1.2, p.z, ARTHUR_E.dur, ARTHUR_E.r / 5.2, 0, 5);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, ARTHUR_E.r, 0, 5);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, ARTHUR_E.buffDur, 3.2, 0, 5, 2);
+  puff(g, 5, p.x, 1.2, p.z, 45, 9);
+  g.shake = Math.max(g.shake, 0.4);
+  sfx(g, "holy_e");
+}
+
+function arthurSeal(g: Game) {
+  const p = g.p;
+  const h = g.heroes[5];
+  if (!h) return;
+  h.rCd = HEROES[5]?.rCd ?? 8;
+  p.castT = 0.35;
+  p.iframe = Math.max(p.iframe, 0.5);
+
+  faceTarget(g, 16);
+  const sin = Math.sin(p.yaw);
+  const cos = Math.cos(p.yaw);
+
+  const dest = constrainTerrain(g.wave, p.x + sin * ARTHUR_R.dashLen, p.z + cos * ARTHUR_R.dashLen);
+  const startX = p.x, startZ = p.z;
+  p.x = dest.x; p.z = dest.z;
+
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const distToDash = d2(e.x, e.z, p.x, p.z);
+    if (distToDash < (ARTHUR_R.dashLen + 3) ** 2) {
+      e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
+      if (e.shield > 0) {
+        e.shield = Math.max(0, e.shield * 0.5);
+      }
+      damage(g, e, ARTHUR_R.dmg, { c: 5 });
+      puff(g, 5, e.x, e.r, e.z, 12, 6);
+    }
+  }
+
+  addFx(g, FX.BEAM, startX, 0.5, startZ, 0.4, 2.5, p.yaw, 5);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5.5, 0, 1);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, 1.2, 4.5, 0, 1);
+  puff(g, 1, p.x, 1.2, p.z, 35, 8);
+  g.shake = Math.max(g.shake, 0.5);
+  g.banner = { text: "SEAL THIRTEEN", t: 1.4 };
+  sfx(g, "break");
+}
+
+function arthurBurst(g: Game) {
+  const p = g.p;
+  const h = g.heroes[5];
+  if (!h) return;
+  h.qCd = HEROES[5]?.qCd ?? 12;
+  h.qT = 1.4;
+  p.castT = 1.0;
+  p.iframe = Math.max(p.iframe, 1.2);
+
+  faceTarget(g, 24);
+  const sin = Math.sin(p.yaw);
+  const cos = Math.cos(p.yaw);
+
+  g.arthurBuffT = ARTHUR_Q.buffDur;
+
+  const beamX = p.x + sin * (ARTHUR_Q.range * 0.45);
+  const beamZ = p.z + cos * (ARTHUR_Q.range * 0.45);
+
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const dx = e.x - p.x, dz = e.z - p.z;
+    const fwd = dx * sin + dz * cos;
+    const side = Math.abs(-dx * cos + dz * sin);
+    if (fwd >= -2 && fwd <= ARTHUR_Q.range && side <= ARTHUR_Q.width * 0.6) {
+      damage(g, e, ARTHUR_Q.nuke, { c: 5 });
+      puff(g, 1, e.x, e.r, e.z, 20, 8);
+    }
+  }
+
+  addFx(g, FX.BEAM, p.x, 0.2, p.z, 1.3, ARTHUR_Q.width, p.yaw, 1);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 12, 0, 1);
+  addFx(g, FX.DOME, p.x, 0, p.z, 0.7, 8, 0, 5);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, 2.5, 8, 0, 1);
+  puff(g, 1, p.x, 1.5, p.z, 80, 14);
+  puff(g, 5, beamX, 1.0, beamZ, 60, 10);
+  g.shake = 1.5;
+  g.banner = { text: "EXCALIBUR PROTO", t: 2.2 };
+  sfx(g, "holy_boom");
+}
 
 // ---------------------------------------------------------------- waves
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
