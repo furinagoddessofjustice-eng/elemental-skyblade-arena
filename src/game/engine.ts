@@ -348,7 +348,17 @@ export function startWorldBossTest(g: Game, stage: number) {
   g.maxHp = g.hp = BASE_HP * buffs.maxHpMul;
   g.p.z = 9;
   g.p.yaw = Math.PI;
+
+  // 1. Spawn World Boss di depan
   spawnEnemy(g, 2, waveSpec(stage).bossHpMul, waveSpec(stage).atkMul, { x: 0, z: -6 });
+
+  // 2. Spawn Kroco & Slime sesuai zona agar langsung bisa dilihat dan dites
+  const w = waveSpec(stage);
+  for (let i = 0; i < 3; i++) spawnEnemy(g, 0, w.hpMul * 0.65, w.atkMul * 0.75); // Slime zona
+  for (let i = 0; i < 3; i++) spawnEnemy(g, 1, w.hpMul * 0.65, w.atkMul * 0.75); // Minion/Goblin zona
+  spawnEnemy(g, 4, w.hpMul * 0.65, w.atkMul * 0.75); // Brute
+  spawnEnemy(g, 5, w.hpMul * 0.65, w.atkMul * 0.75); // Shaman
+
   g.banner = { text: `Stage ${stage} — TES WORLD BOSS`, t: 2.5 };
   return true;
 }
