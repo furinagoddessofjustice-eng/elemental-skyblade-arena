@@ -255,7 +255,7 @@ export default function GameScreen() {
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
-      else if (c >= "Digit1" && c <= "Digit5") input.switchTo = Number(c.slice(5)) - 1;
+            else if (c >= "Digit1" && c <= "Digit6") input.switchTo = Number(c.slice(5)) - 1;
       else if (c === "Enter" && game.phase !== "playing") begin();
       if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
     };
