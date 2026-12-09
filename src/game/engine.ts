@@ -1073,21 +1073,23 @@ function arthurAttack(g: Game) {
   const dmgs = [ARTHUR_ATK.dmg1, ARTHUR_ATK.dmg2, ARTHUR_ATK.dmg3, ARTHUR_ATK.dmg4];
   const dmg = dmgs[s] ?? 140;
   const fin = s === 3;
+  const unsealed = (g.arthurBuffT ?? 0) > 0;
+  const elem = unsealed ? 1 : 5; // 1 = Holy Gold saat segel dibuka, 5 = Emerald Wind saat tersegel
 
   if (!fin) {
-    meleeArc(g, 6.2, 0.9, dmg, { c: 5 });
-    addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.28, 5.8, p.yaw + (s === 1 ? -0.3 : 0.3), 5, s % 2);
-    puff(g, 5, p.x + sin * 2.5, p.y + 1.1, p.z + cos * 2.5, 10, 5);
-    sfx(g, "obs_slash");
+    meleeArc(g, 6.2, 0.9, dmg * (unsealed ? 1.45 : 1), { c: elem });
+    addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.28, 5.8, p.yaw + (s === 1 ? -0.3 : 0.3), elem, s % 2);
+    puff(g, elem, p.x + sin * 2.5, p.y + 1.1, p.z + cos * 2.5, 12, 6);
+    sfx(g, unsealed ? "holy_shot" : "obs_slash");
   } else {
     // Strike Air Finisher
     const blastX = p.x + sin * 6, blastZ = p.z + cos * 6;
-    areaDamage(g, blastX, blastZ, 4.5, dmg, { c: 5 });
-    addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.4, 11, p.yaw, 5, 2);
-    addFx(g, FX.RING, blastX, 0.1, blastZ, 0.5, 4.5, 0, 5);
-    puff(g, 5, blastX, 1.2, blastZ, 25, 8);
-    g.shake = Math.max(g.shake, 0.35);
-    sfx(g, "holy_shot");
+    areaDamage(g, blastX, blastZ, 4.8, dmg * (unsealed ? 1.45 : 1), { c: elem });
+    addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.4, 11, p.yaw, elem, 2);
+    addFx(g, FX.RING, blastX, 0.1, blastZ, 0.5, 5.0, 0, elem);
+    puff(g, elem, blastX, 1.2, blastZ, 30, 9);
+    g.shake = Math.max(g.shake, 0.4);
+    sfx(g, unsealed ? "holy_boom" : "holy_shot");
   }
   p.x += sin * 0.4;
   p.z += cos * 0.4;
@@ -1100,7 +1102,7 @@ function arthurSkill(g: Game) {
   h.eT = ARTHUR_E.dur;
   g.arthurSpeedT = ARTHUR_E.buffDur;
 
-  // Invisible Air: Tempest Gale Vacuum
+  // Invisible Air: Tempest Gale (Murni Badai Topan Angin Hijau, TANPA Lubang Hitam)
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0) continue;
     const dist = Math.hypot(e.x - p.x, e.z - p.z);
@@ -1115,10 +1117,13 @@ function arthurSkill(g: Game) {
       damage(g, e, ARTHUR_E.dmg, { c: 5 });
     }
   }
-  addFx(g, FX.VORTEX, p.x, 1.2, p.z, ARTHUR_E.dur, ARTHUR_E.r / 5.2, 0, 5);
-  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, ARTHUR_E.r, 0, 5);
-  addFx(g, FX.SIGIL, p.x, 0, p.z, ARTHUR_E.buffDur, 3.2, 0, 5, 2);
-  puff(g, 5, p.x, 1.2, p.z, 45, 9);
+
+  // Visual Badai Topan Angin Hijau Menyilang
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, ARTHUR_E.r, 0, 5);
+  addFx(g, FX.SIGIL, p.x, 0.05, p.z, ARTHUR_E.buffDur, 4.0, 0, 5, 2);
+  addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.35, 7.5, p.yaw + Math.PI * 0.5, 5, 1);
+  addFx(g, FX.SLASH, p.x, p.y + 1.2, p.z, 0.35, 7.5, p.yaw - Math.PI * 0.5, 5, 1);
+  puff(g, 5, p.x, 1.2, p.z, 55, 10);
   g.shake = Math.max(g.shake, 0.4);
   sfx(g, "holy_e");
 }
@@ -1166,39 +1171,50 @@ function arthurBurst(g: Game) {
   const h = g.heroes[5];
   if (!h) return;
   h.qCd = HEROES[5]?.qCd ?? 12;
-  h.qT = 1.4;
-  p.castT = 1.0;
-  p.iframe = Math.max(p.iframe, 1.2);
+  h.qT = 2.4;
+  p.castT = 1.2;
+  p.iframe = Math.max(p.iframe, 2.0);
 
-  faceTarget(g, 24);
+  faceTarget(g, 26);
   const sin = Math.sin(p.yaw);
   const cos = Math.cos(p.yaw);
 
-  g.arthurBuffT = ARTHUR_Q.buffDur;
+  // TAHAP 1: Rapalan Mantera Segel Tiga Belas Round Table
+  g.banner = { text: "Thirteen fangs unsealed... Release: EXCALIBUR!", t: 2.2 };
+  addFx(g, FX.SIGIL, p.x, 0.05, p.z, 2.4, 6.0, 0, 1);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 1.2, 7.5, 0, 1);
+  puff(g, 1, p.x, 1.4, p.z, 40, 7);
+  sfx(g, "holy_q");
 
-  const beamX = p.x + sin * (ARTHUR_Q.range * 0.45);
-  const beamZ = p.z + cos * (ARTHUR_Q.range * 0.45);
+  // TAHAP 2: Ayunan Pedang & Tebasan Gelombang Cahaya Emas Meluncur
+  sched(g, 1.1, () => {
+    p.atkStep = 3;
+    p.atkT = 0.45;
+    g.arthurBuffT = ARTHUR_Q.buffDur; // Buka segel pedang -> wujud Excalibur Emas & tebasan jadi emas
 
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
-    const dx = e.x - p.x, dz = e.z - p.z;
-    const fwd = dx * sin + dz * cos;
-    const side = Math.abs(-dx * cos + dz * sin);
-    if (fwd >= -2 && fwd <= ARTHUR_Q.range && side <= ARTHUR_Q.width * 0.6) {
-      damage(g, e, ARTHUR_Q.nuke, { c: 5 });
-      puff(g, 1, e.x, e.r, e.z, 20, 8);
-    }
-  }
+    // Tebasan vertikal raksasa
+    addFx(g, FX.SLASH, p.x, p.y + 1.3, p.z, 0.5, 10.0, p.yaw, 1);
+    addFx(g, FX.BEAM, p.x, 0.5, p.z, 0.6, ARTHUR_Q.width, p.yaw, 1);
+    sfx(g, "holy_shot");
 
-  addFx(g, FX.BEAM, p.x, 0.2, p.z, 1.3, ARTHUR_Q.width, p.yaw, 1);
-  addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 12, 0, 1);
-  addFx(g, FX.DOME, p.x, 0, p.z, 0.7, 8, 0, 5);
-  addFx(g, FX.SIGIL, p.x, 0, p.z, 2.5, 8, 0, 1);
-  puff(g, 1, p.x, 1.5, p.z, 80, 14);
-  puff(g, 5, beamX, 1.0, beamZ, 60, 10);
-  g.shake = 1.5;
-  g.banner = { text: "EXCALIBUR PROTO", t: 2.2 };
-  sfx(g, "holy_boom");
+    // TAHAP 3: Gelombang Menerjang Target & Memicu LEDAKAN RAKSASA EMAS
+    sched(g, 0.25, () => {
+      const hitX = p.x + sin * 14;
+      const hitZ = p.z + cos * 14;
+
+      // Ledakan Raksasa Emas Kolosal
+      addFx(g, FX.PILLAR, hitX, 0, hitZ, 1.8, 5.5, 0, 1);  // Pilar cahaya emas kolosal
+      addFx(g, FX.RING, hitX, 0.1, hitZ, 1.3, 16.0, 0, 1);   // Gelombang kejut cincin emas raksasa
+      addFx(g, FX.DOME, hitX, 0, hitZ, 1.1, 14.0, 0, 1);   // Kubah energi suci emas
+      addFx(g, FX.SIGIL, hitX, 0.05, hitZ, 2.5, 12.0, 0, 1); // Retakan segel tanah emas
+      puff(g, 1, hitX, 2.2, hitZ, 110, 16);                 // Percikan 110 partikel emas
+      g.shake = Math.max(g.shake, 1.8);
+      sfx(g, "holy_boom");
+
+      // Damage Nuke Kolosal 18.000
+      areaDamage(g, hitX, hitZ, 14, ARTHUR_Q.nuke, { c: 1 });
+    });
+  });
 }
 
 // ---------------------------------------------------------------- waves
