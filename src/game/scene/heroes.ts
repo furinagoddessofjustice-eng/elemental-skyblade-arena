@@ -1184,6 +1184,14 @@ function arthur(): HeroView {
   passiveAura.position.set(0, 0.3, 0);
   r.torso.add(passiveAura);
 
+  // Aura emas tipis setelah Excalibur (gaya Gilgamesh)
+  const goldAura = glowSprite(0xffd866, 1.6, 0.25);
+  goldAura.position.set(0, 0.35, 0);
+  r.torso.add(goldAura);
+  const goldVeil = new THREE.Mesh(sph(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffcf55, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  goldVeil.scale.set(0.8, 1.35, 0.6);
+  r.torso.add(goldVeil);
+
   return {
     root: r.root,
         update(g, a, emit) {
@@ -1193,14 +1201,27 @@ function arthur(): HeroView {
       sword.sealed.visible = !unsealed;
       sword.unsealed.visible = unsealed;
 
-      passiveAura.material.opacity = unsealed ? 0.35 : 0.15 + Math.sin(a.t * 3) * 0.05;
-      passiveAura.scale.setScalar(unsealed ? 1.8 : 1.2);
+      passiveAura.visible = !unsealed;
+      passiveAura.material.opacity = 0.15 + Math.sin(a.t * 3) * 0.05;
+      passiveAura.scale.setScalar(1.2);
 
       cape.rotation.x = 0.15 + Math.sin(a.t * 2.5) * 0.08 + (a.mv > 0.1 ? 0.35 : 0);
 
-      // Pose dasar: pegang pedang ke depan, ikut berayun saat jalan
-      r.armR.rotation.set(-0.35 + Math.sin(a.walk) * a.mv * 0.2, 0, -0.15);
-      sword.root.rotation.set(PI / 2 - 0.4, 0, 0);
+      // Pegangan DUA TANGAN: kedua lengan menyatu ke tengah di gagang pedang
+      const grip = (x: number, z = 0.34) => {
+        r.armR.rotation.set(x, 0, z);
+        r.armL.rotation.set(x, 0, -z);
+      };
+      const lunge = (k: number, leadLeft: boolean) => {
+        const l = Math.sin(Math.min(Math.max(k, 0), 1) * PI);
+        (leadLeft ? r.legL : r.legR).rotation.x = -0.75 * l;
+        (leadLeft ? r.legR : r.legL).rotation.x = 0.55 * l;
+        r.body.position.y -= 0.06 * l;
+      };
+
+      // Pose dasar: pedang dipegang dua tangan di depan dada (kuda-kuda ksatria)
+      grip(-0.8 + Math.sin(a.walk) * a.mv * 0.08);
+      sword.root.rotation.set(PI / 2 - 0.55, 0, 0);
       sword.holyGlow.scale.setScalar(2.8);
 
       const h = g.heroes[5];
@@ -1208,72 +1229,87 @@ function arthur(): HeroView {
       const eT = h?.eT ?? 0;
 
       if (q > 1.3) {
-        // ULTI 1: rapal mantera, angkat Excalibur dua tangan
+        // ULTI 1: rapal mantera, Excalibur diangkat ke langit dua tangan
         const u = ease(Math.min((2.4 - q) / 0.35, 1));
-        r.armR.rotation.set(-2.9 * u, 0, -0.2 * u);
-        r.armL.rotation.set(-2.8 * u, 0, 0.25 * u);
-        sword.root.rotation.set(PI, 0, 0);
+        grip(-0.8 - 2.1 * u, 0.34 - 0.1 * u);
+        sword.root.rotation.set(PI / 2 - 0.55 + (PI / 2 + 0.55) * u, 0, 0);
         r.head.rotation.x = -0.3 * u;
         r.torso.rotation.x = -0.12 * u;
+        r.legL.rotation.x = -0.25 * u;
+        r.legR.rotation.x = 0.2 * u;
         sword.holyGlow.scale.setScalar(2.5 + u * 1.5 + Math.sin(a.t * 20) * 0.4);
       } else if (q > 0.5) {
-        // ULTI 2: tebasan vertikal dari atas ke bawah
+        // ULTI 2: tebasan vertikal dari atas ke bawah, kaki melangkah
         const e = ease(Math.min((1.3 - q) / 0.2, 1));
-        r.armR.rotation.set(-2.9 + e * 3.2, 0, -0.15);
-        r.armL.rotation.set(-2.8 + e * 3.1, 0, 0.15);
+        grip(-2.9 + e * 2.9, 0.24 + e * 0.1);
         sword.root.rotation.set(PI, 0, 0);
         r.torso.rotation.x = -0.12 + e * 0.5;
         r.head.rotation.x = e * 0.2;
+        r.legL.rotation.x = -0.7 * e;
+        r.legR.rotation.x = 0.5 * e;
+        r.body.position.y -= 0.08 * e;
       } else if (eT > 0) {
-        // Skill E: satu tebasan horizontal lebar, tanpa muter-muter
+        // Skill E: maju 3 langkah sambil menebas kiri -> kanan -> dari atas
         const u = 1 - eT / ARTHUR_E.dur;
-        const e = ease(Math.min(Math.max((u - 0.1) / 0.3, 0), 1));
-        r.armR.rotation.set(-1.45, 0, -0.1);
-        r.armL.rotation.set(-0.6, 0, 0.4);
-        sword.root.rotation.set(PI / 2 + 0.2, 0, 1.2);
-        r.torso.rotation.set(0.1, 1.3 - e * 2.6, 0);
+        const i = Math.min(2, Math.floor(u * 3));
+        const k = u * 3 - i;
+        const e = ease(Math.min(Math.max((k - 0.05) / 0.4, 0), 1));
+        lunge(k, i !== 1);
+        if (i < 2) {
+          const dir = i === 0 ? 1 : -1;
+          grip(-1.35, 0.3);
+          sword.root.rotation.set(PI / 2 + 0.15, 0, dir * 1.25);
+          r.torso.rotation.set(0.12, dir * (1.1 - e * 2.2), 0);
+          r.head.rotation.y = -r.torso.rotation.y * 0.6;
+        } else {
+          grip(-2.9 + e * 2.9, 0.28);
+          sword.root.rotation.set(PI, 0, 0);
+          r.torso.rotation.set(-0.2 + e * 0.6, 0, 0);
+        }
       } else if (a.k >= 0) {
-        // Serangan biasa 4 combo, diayun mulus
+        // Serangan biasa 4 combo, dua tangan + langkah kaki
         const e = ease(Math.min(a.k / 0.55, 1));
         const s = a.step % 4;
+        lunge(a.k, s % 2 === 0);
         if (s === 0) {
-          r.armR.rotation.set(-2.9 + e * 3.1, 0, -0.2);
+          grip(-2.6 + e * 2.6);
           r.torso.rotation.set(e * 0.35, 0.5 - e, 0);
         } else if (s === 1) {
-          r.armR.rotation.set(0.3 - e * 2.9, 0, -0.5);
-          r.torso.rotation.set(0.1, -0.6 + e * 1.2, 0);
+          grip(-1.3, 0.3);
+          sword.root.rotation.set(PI / 2 + 0.15, 0, -1.25);
+          r.torso.rotation.set(0.1, -1.0 + e * 2.0, 0);
         } else if (s === 2) {
-          r.armR.rotation.set(-1.45, 0, -0.1);
-          r.torso.rotation.set(0.1, 1.3 - e * 2.6, 0);
-          sword.root.rotation.set(PI / 2 + 0.2, 0, 1.2);
+          grip(-1.3, 0.3);
+          sword.root.rotation.set(PI / 2 + 0.15, 0, 1.25);
+          r.torso.rotation.set(0.1, 1.0 - e * 2.0, 0);
         } else {
-          r.armR.rotation.set(-3.1 + e * 3.4, 0, 0);
-          r.armL.rotation.set(-3.0 + e * 3.2, 0, 0.3);
+          grip(-2.9 + e * 3.0, 0.26);
           r.torso.rotation.set(-0.3 + e * 0.8, 0, 0);
           sword.root.rotation.set(PI, 0, 0);
         }
       } else if (a.cast > 0) {
-        // Seal Thirteen: pose menerjang ke depan
-        r.armR.rotation.set(-1.5, 0, -0.1);
-        r.armL.rotation.set(0.4, 0, 0.3);
-        sword.root.rotation.set(PI, 0, 0);
-        r.torso.rotation.x = 0.35;
-        r.legL.rotation.x = -0.6;
-        r.legR.rotation.x = 0.5;
+        // Seal Thirteen: menerjang, pedang dua tangan ditodongkan ke depan
+        grip(-1.45, 0.32);
+        sword.root.rotation.set(PI / 2 + 0.1, 0, 0);
+        r.torso.rotation.x = 0.4;
+        r.legL.rotation.x = -0.7;
+        r.legR.rotation.x = 0.6;
       }
 
-      if (Math.random() < 0.25) {
-        emit(
-          unsealed ? 1 : 5,
-          g.p.x + (Math.random() - 0.5) * 1.0,
-          g.p.y + 0.2 + Math.random() * 1.2,
-          g.p.z + (Math.random() - 0.5) * 1.0,
-          1, 0.4, 0, 0.4, 0.12
-        );
+      // Setelah Excalibur: aura emas tipis + percikan emas (seperti Gilgamesh)
+      goldAura.visible = goldVeil.visible = unsealed;
+      if (unsealed) {
+        goldAura.material.opacity = 0.22 + Math.sin(a.t * 3.5) * 0.06;
+        goldVeil.material.opacity = 0.045 + Math.sin(a.t * 2.5) * 0.015;
+        if (Math.random() < 0.35) emit(1, g.p.x + (Math.random() - 0.5) * 1.2, g.p.y + 0.1, g.p.z + (Math.random() - 0.5) * 1.2, 1, 0.5, -0.4, 0.8, 0.14);
+        if (Math.random() < 0.12) emit(1, g.p.x + (Math.random() - 0.5) * 0.8, g.p.y + 0.6 + Math.random() * 1.2, g.p.z + (Math.random() - 0.5) * 0.8, 2, 1.6, 1.5, 0.35, 0.08);
+      } else if (Math.random() < 0.2) {
+        emit(5, g.p.x + (Math.random() - 0.5) * 1.0, g.p.y + 0.2 + Math.random() * 1.2, g.p.z + (Math.random() - 0.5) * 1.0, 1, 0.4, 0, 0.4, 0.12);
       }
     },
   };
 }
+
 
 export function buildHeroes(): HeroView[] {
   const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur()];
