@@ -38,6 +38,7 @@
   --color-rupture: oklch(0.65 0.25 25);
   --color-boss: oklch(0.66 0.23 25);
   --color-ink: oklch(0.2 0.04 265);
+  --color-wind: oklch(0.78 0.22 152);
   --font-display: "Cinzel", ui-serif, Georgia, serif;
 }
 
