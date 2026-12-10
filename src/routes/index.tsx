@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import GameScreen from "../game/Game";
 
-const TITLE = "Skyfrost Arena — Hack and Slash 3D";
-const DESC = "Game arena hack-and-slash 3D bergaya anime: mainkan lima pahlawan termasuk Gilgamesh, hadapi gelombang musuh dan boss di arena langit.";
+const TITLE = "Tales of Babylonia — Hack and Slash 3D";
+const DESC = "Game arena hack-and-slash 3D bergaya anime: bentuk party 3 pahlawan termasuk Gilgamesh, hadapi gelombang musuh dan boss di arena langit.";
 
 export const Route = createFileRoute("/")({
   ssr: false,
