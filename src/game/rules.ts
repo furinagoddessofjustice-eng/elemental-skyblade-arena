@@ -34,7 +34,7 @@ export const WORLD_ATTACKS = [
   ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Erupsi", "", "", "NUKE: Hujan Meteor Kaldera"],
   ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Singularity Collapse"],
   ["Hujan Pedang Emas", "Tombak Takhta", "Roda Eksekusi", "Gerhana Mahkota Hitam", "Badai Bulu Seraph & Salib Cahaya", "", "", "NUKE: Heavenly Ragnarok"],
-  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Gate of Babylon: Tembok Harta", "Merodach: Pedang Purba", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Tebasan Tekanan Angin", "Ea: Badai Petir Purba"],
+  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Pedang Purba", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Tebasan Tekanan Angin", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -50,6 +50,13 @@ export const KING = {
   enuma: { charge: 5.2, safeR: 4.4, dmg: 0.92, exhaust: 5.5, defDown: 0.5, rise: 15, flatDmg: 9999, hold: 0.7, descend: 0.6 },
   /** Tembok Harta: dinding portal di belakang Gilgamesh, menyapu jalur lurus ke arah pemain (Fate/Zero vs Berserker). */
   wall: { cols: 12, rows: 4, dur: 3.4, rate: 0.02, speed: 80, spread: 32, rowGap: 1.6, rowH: 3.2, aimed: 0.55, dmg: 0.08 },
+  /** Rantai Enkidu: Perburuan — rantai melesat dari banyak portal di segala sisi dan MENGEJAR pemain ±3 detik.
+   *  Bila tertangkap: dijerat brutal lalu Tembok Harta (Gate of Babylon) mengepung & menembak SERENTAK. */
+  hunt: { warn: 0.7, chase: 3.2, chains: 9, spawnR: 15, speed: 11.5, accel: 1.6, turn: 2.4, catchR: 1.1, bind: 2.6,
+    wallDelay: 0.55, wallR: 7.5, wallSpeed: 44, volleyGap: 0.38, dmg: 0.5 },
+  /** Enuma Elish: Pemisah Langit & Bumi (Fate/Zero vs Iskandar) — Ea mengisi kekuatan lalu tebasan merah raksasa
+   *  menyapu arena ±270°, membelah tanah. Dash menembus sapuan (iframe) atau berlindung di bawah kaki Gilgamesh. */
+  sunder: { hover: 8, charge: 1.7, sweep: 2.8, arc: 4.7, w: 1.6, inner: 3.2, len: 44, dmg: 0.38, trail: 0.05 },
   /** Merodach: pedang purba raksasa jatuh dari portal raksasa di atas pemain. */
   merodach: { track: 1.5, lock: 0.55, r: 4.2, dmg: 0.32, height: 26, speed: 60, shards: 18 },
   /** Vimana (Fase 2): Gilgamesh duduk di singgasana kapal emas raksasa, terbang mengelilingi arena sepanjang Fase 2.
@@ -61,7 +68,7 @@ export const KING = {
     seatY: 2.25, seatZ: -5.2,
     /** Jelajah megah: kapal melayang tinggi di tepi arena menghadap pemain, bergeser pelan ke kiri-kanan
      *  (cruiseR = jarak dari pusat, sway = lebar ayunan dalam radian, swaySpeed = kecepatan ayunan). */
-    cruiseR: 19, sway: 0.75, swaySpeed: 0.16 },
+    cruiseR: 23, sway: 0.75, swaySpeed: 0.16 },
   /** Vimana: Gate of Babylon Raksasa (Fate/Zero) — portal raksasa di sekitar kapal menembakkan senjata proyektil raksasa. */
   ship: { warn: 1.1, dur: 3.8, portals: 8, every: 0.22, speed: 62, dmg: 0.13, r: 2.3, big: 2.4, size: 1.9, small: 0.08, smallDmg: 0.06, smallSpeed: 74 },
   /** Vimana: Salvo Sayap Harta — portal berjajar di kedua sisi kapal, menyapu arena kiri→kanan. */
@@ -75,7 +82,7 @@ export const KING = {
   /** Ig-Alima (Gilgamesh Caster, FGO): barisan pedang raksasa menghujam berurutan dari Gilgamesh ke pemain. */
   igalima: { count: 9, step: 3.2, delay: 0.14, warn: 0.9, r: 2.4, dmg: 0.2, speed: 58 },
   /** Fase 2: portal pengintai di langit yang sesekali menembak pemain (King of Heroes serius). */
-  sniper: { portals: 14, every: 0.85, dmg: 0.05, speed: 76 },
+  sniper: { portals: 8, every: 1.9, dmg: 0.05, speed: 76 },
   /** Akurasi: bidikan memprediksi gerak pemain & senjata yang melintas dekat pemain ikut mengenai. */
   aim: { lead: 0.85, bodyR: 0.95, bodyH: 2.4 },
   text: {
@@ -87,6 +94,10 @@ export const KING = {
     phase3: "GILGAMESH TURUN DARI VIMANA — EA DIHUNUS! BERSIAP ENUMA ELISH!",
     ship: "GATE OF BABYLON RAKSASA — SENJATA RAKSASA DARI VIMANA, TERUS BERGERAK!",
     wall: "TEMBOK HARTA — BERGERAK KE SAMPING, HINDARI JALUR!",
+    hunt: "RANTAI ENKIDU MENGEJAR — TERUS BERLARI & DASH MENGHINDAR!",
+    huntBound: "TERJERAT ENKIDU — TEMBOK HARTA MENGEPUNG!",
+    huntDodge: "RANTAI ENKIDU DIHINDARI!",
+    sunder: "ENUMA ELISH: PEMISAH LANGIT & BUMI — DASH MENEMBUS SAPUAN!",
     merodach: "MERODACH — LARI DARI LINGKARAN EMAS!",
     vimana: "VIMANA — MENJAUH DARI JALUR TERBANG!",
     prison: "PENJARA BABYLON — KUBAH HARTA! KELUAR LEWAT CELAH CAHAYA!",
@@ -123,8 +134,8 @@ export function organicArenaRadius(stage: number, angle: number) {
     const c = Math.cos(angle), s = Math.sin(angle);
     return k / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
   }
-  // Lantai 101: Throne of Babylon, lingkaran marmer obsidian bulat sempurna
-  if (stage === SECRET_STAGE) return k * 20;
+  // Lantai 101: Alun-alun Uruk, lingkaran bata batu kapur bulat sempurna (lebih luas)
+  if (stage === SECRET_STAGE) return k * 25;
   return ARENA_R;
 }
 /** The basalt caldera keeps its hexagonal banks; the other World Boss floors are organic. */
@@ -241,6 +252,15 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 8 },
 ];
 
+/** Party: hanya 3 hero dibawa ke dalam satu permainan agar ringan & mudah dikendalikan. */
+export const PARTY_SIZE = 3;
+/** Rapikan daftar party: indeks valid, tanpa duplikat, tanpa hero terkunci, maks 3, minimal 1 (isi otomatis). */
+export function normalizeParty(list: readonly number[], locked: readonly boolean[] = []) {
+  const out: number[] = [];
+  for (const i of list) if (Number.isInteger(i) && i >= 0 && i < HEROES.length && !locked[i] && !out.includes(i) && out.length < PARTY_SIZE) out.push(i);
+  for (let i = 0; out.length === 0 && i < HEROES.length; i++) if (!locked[i]) out.push(i);
+  return out;
+}
 /** Permanent team buffs after killing `k` bosses. */
 export function ascension(k: number) {
   return { maxHpMul: 1 + 0.25 * k, dmgMul: 1 + 0.2 * k, lifeSteal: 0.03 * k };
@@ -369,7 +389,7 @@ export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
 }
-export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan", "Throne of Babylon · Malam Uruk"] as const;
+export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan", "Uruk · Senja Babylonia"] as const;
 export const WEATHER_NAMES = ["Siang Salju Cerah", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {
