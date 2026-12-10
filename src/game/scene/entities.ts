@@ -1468,7 +1468,8 @@ export function createEntities() {
         // ---- enemies
     const ns = [0, 0, 0, 0];
     const ng = [0, 0, 0, 0];
-    let ni = 0, nbat = 0, nbr = 0, nsh = 0, nshield = 0, nelite = 0;
+const nbat = [0, 0, 0, 0], nbr = [0, 0, 0, 0], nsh = [0, 0, 0, 0];
+let ni = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
     for (const e of g.enemies) {
       const sc = e.spawnT > 0 ? Math.max(.1, 1 - e.spawnT / (e.phase === 2 ? 1.2 : .7)) : 1;
