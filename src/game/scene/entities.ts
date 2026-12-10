@@ -1526,28 +1526,28 @@ export function createEntities() {
         slimes[z]!.setMatrixAt(ns[z], o.matrix);
         if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : 0xffffff));
         slimes[z]!.setColorAt(ns[z]!++, col);
-      } else if (e.kind === 3) {
-        if (nbat >= 24) continue;
+            } else if (e.kind === 3) {
+        if ((nbat[z] ?? 0) >= 24) continue;
         const flap = e.freezeT > 0 ? 0 : Math.sin(t * 20 + e.id);
         o.rotation.set(0.2, e.yaw, flap * 0.3);
         o.scale.set(sc * (0.85 + 0.2 * Math.abs(flap)) * (hit ? 1.15 : 1), sc, sc);
         o.updateMatrix();
-        bats.setMatrixAt(nbat, o.matrix);
-        bats.setColorAt(nbat++, col);
+        bats[z]!.setMatrixAt(nbat[z]!, o.matrix);
+        bats[z]!.setColorAt(nbat[z]!++, col);
       } else if (e.kind === 4) {
-        if (nbr >= 12) continue;
+        if ((nbr[z] ?? 0) >= 16) continue;
         o.rotation.set(e.wind > 0 ? -0.35 : Math.sin(e.anim * 6) * 0.06, e.yaw, Math.sin(e.anim * 6) * 0.08);
         o.scale.setScalar(sc * (hit ? 1.06 : 1));
         o.updateMatrix();
-        brutes.setMatrixAt(nbr, o.matrix);
-        brutes.setColorAt(nbr++, col);
+        brutes[z]!.setMatrixAt(nbr[z]!, o.matrix);
+        brutes[z]!.setColorAt(nbr[z]!++, col);
       } else if (e.kind === 5) {
-        if (nsh >= 12) continue;
+        if ((nsh[z] ?? 0) >= 16) continue;
         o.rotation.set(e.wind > 0 ? -0.3 : 0, e.yaw, Math.sin(e.anim * 8) * 0.06);
         o.scale.setScalar(sc * (hit ? 1.12 : 1));
         o.updateMatrix();
-        shamans.setMatrixAt(nsh, o.matrix);
-        shamans.setColorAt(nsh++, col);
+        shamans[z]!.setMatrixAt(nsh[z]!, o.matrix);
+        shamans[z]!.setColorAt(nsh[z]!++, col);
       } else {
         if ((ng[z] ?? 0) >= 40) continue;
         o.rotation.set(e.wind > 0 ? 0.5 : Math.sin(e.anim * 9) * 0.08, e.yaw, Math.sin(e.anim * 9) * 0.1);
@@ -1563,18 +1563,21 @@ export function createEntities() {
     shieldBubbles.instanceMatrix.needsUpdate = eliteRings.instanceMatrix.needsUpdate = true;
     if (shieldBubbles.instanceColor) shieldBubbles.instanceColor.needsUpdate = true;
     if (eliteRings.instanceColor) eliteRings.instanceColor.needsUpdate = true;
-    for (const [im, n] of [[bats, nbat], [brutes, nbr], [shamans, nsh]] as const) {
-      im.count = n;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    }
     for (let i = 0; i < 4; i++) {
-      slimes[i]!.count = ns[i];
-      goblins[i]!.count = ng[i];
+      bats[i]!.count = nbat[i] ?? 0;
+      brutes[i]!.count = nbr[i] ?? 0;
+      shamans[i]!.count = nsh[i] ?? 0;
+      slimes[i]!.count = ns[i] ?? 0;
+      goblins[i]!.count = ng[i] ?? 0;
+      bats[i]!.instanceMatrix.needsUpdate = brutes[i]!.instanceMatrix.needsUpdate = shamans[i]!.instanceMatrix.needsUpdate = true;
       slimes[i]!.instanceMatrix.needsUpdate = goblins[i]!.instanceMatrix.needsUpdate = true;
+      if (bats[i]!.instanceColor) bats[i]!.instanceColor.needsUpdate = true;
+      if (brutes[i]!.instanceColor) brutes[i]!.instanceColor.needsUpdate = true;
+      if (shamans[i]!.instanceColor) shamans[i]!.instanceColor.needsUpdate = true;
       if (slimes[i]!.instanceColor) slimes[i]!.instanceColor.needsUpdate = true;
       if (goblins[i]!.instanceColor) goblins[i]!.instanceColor.needsUpdate = true;
     }
+
     iceBlocks.count = ni;
     iceBlocks.instanceMatrix.needsUpdate = true;
 
