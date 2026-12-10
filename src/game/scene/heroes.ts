@@ -28,7 +28,7 @@ export interface HeroView {
   root: THREE.Group;
   update(g: Game, a: Anim, emit: Emit): void;
 }
-interface Rig {
+export interface Rig {
   root: THREE.Group;
   body: THREE.Group;
   hips: THREE.Group;
@@ -931,7 +931,7 @@ function buildEa(parent: THREE.Object3D) {
   return { ea, root: ea, segs, glow };
 }
 
-function gilgamesh(): HeroView {
+export function gilgamesh(): HeroView & { rig: Rig } {
   const r=makeRig(1.18);
   const G=0xe8b844,G2=0xc99428,GL=0xffe9a0,NV=0x1a1f3d,LINE=0x22306e,SK=0xf4dcc4;
   const HAIR=0xf6d354,HAIR_SH=0xd49b22,HAIR_HI=0xffea85,RED=0xa8141c,RED2=0x7a0d14,SIL=0xd9d4c0;
@@ -1051,7 +1051,7 @@ function gilgamesh(): HeroView {
   const gateAura=glowSprite(0xffc740,3.8,0.3);gateAura.position.set(0,0.1,0);r.torso.add(gateAura);
   const gateVeil=new THREE.Mesh(sph(1,16,12),new THREE.MeshBasicMaterial({color:0xffcf55,transparent:true,opacity:0.055,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));gateVeil.scale.set(0.85,1.4,0.65);r.torso.add(gateVeil);
   const {ea,segs,glow}=buildEa(r.armR);
-  return {root:r.root,update(g,a,emit){
+  return {root:r.root,rig:r,update(g,a,emit){
     const inAir=!!g.gate||!!g.ea||g.p.y>1.8;walkPose(r,a,inAir?0.08:0.4,inAir?0.04:0.35);
     vim.rotation.y=a.t*0.6;vim.scale.setScalar(1+Math.sin(a.t*3)*0.04);
     aura.material.opacity=g.gate||g.ea?0.35:0.2+Math.sin(a.t*3.5)*0.06;
