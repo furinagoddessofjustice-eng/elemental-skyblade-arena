@@ -119,6 +119,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
+  const rideCine = useRef(0);
   const cineLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -216,7 +217,34 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       );
       c.lookAt(cineLook);
     }
-    const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0));
+    // 4c. Gilgamesh Fase 2 (Vimana tinggi di langit) & skill Ea Fase 3: kamera mundur dan naik sedikit, pandangan
+    // diangkat ke arah Gilgamesh agar terlihat megah — arah kamera tetap dikendalikan pemain.
+    const kg = game.king;
+    const kingNow = kg && !ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
+    const wantRide = kingNow && kg ? (kg.riding && kg.vimana ? 1 : kg.sk && kg.sk.kind >= 10 ? 0.7 : 0) : 0;
+    rideCine.current += (wantRide - rideCine.current) * (1 - Math.exp(-2.2 * dt));
+    if (rideCine.current > 0.002 && cine.current < 0.5) {
+      const r0 = rideCine.current, w = r0 * r0 * (3 - 2 * r0) * (1 - cine.current * 2);
+      const far = dist * (1 + 0.5 * w), pitch = cam.pitch - 0.12 * w, cpp = Math.cos(pitch);
+      const sh2 = game.shake * 0.35;
+      c.position.set(
+        tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh2,
+        Math.max(tgt.current.y + Math.sin(pitch) * far + 1.5 * w + (Math.random() - 0.5) * sh2, 0.4),
+        tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh2,
+      );
+      // Saat naik Vimana: arahkan pandangan ke kapal (posisi dunia Vimana); saat skill Ea: ke dada Gilgamesh
+      const vm = kg && kg.riding ? kg.vimana : null;
+      const gx = vm ? vm.x : kingNow && kingAnchor.ok ? kingAnchor.chest.x : tgt.current.x;
+      const gy = vm ? vm.y : kingNow && kingAnchor.ok ? kingAnchor.chest.y : tgt.current.y;
+      const gz = vm ? vm.z : kingNow && kingAnchor.ok ? kingAnchor.chest.z : tgt.current.z;
+      cineLook.set(
+        tgt.current.x + (gx - tgt.current.x) * 0.22 * w,
+        tgt.current.y + (gy - tgt.current.y) * 0.7 * w,
+        tgt.current.z + (gz - tgt.current.z) * 0.22 * w,
+      );
+      c.lookAt(cineLook);
+    }
+    const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8;
     if (Math.abs(c.fov - wantFov) > 0.01) { c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); }
 
     // 5. scene
@@ -226,7 +254,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
     world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0);
     ents.update(game, dt, t, pxScale);
-    kingFx.update(game, t);
+    kingFx.update(game, t, c);
     bossFx.update(game, t);
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
