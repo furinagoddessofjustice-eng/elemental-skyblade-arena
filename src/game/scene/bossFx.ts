@@ -1,0 +1,262 @@
+// Visual skill boss biasa & World Boss: bongkah es, meteor, semburan napas, tangan tengkorak, arwah,
+// sabit roh, pusaran salju, duri kristal/tanduk dan sinar. Semua memakai pool terbatas (tanpa alokasi per frame).
+import * as THREE from "three";
+import { BFX, type BFx, type Game } from "../engine";
+import { PB, box, crystal, cyl, mats } from "./builders";
+
+const PI = Math.PI;
+const TAU = PI * 2;
+const COL = [0x9fe6ff, 0xffd866, 0x6b7cc0, 0xb46cff, 0xff6a2a, 0x7dffa0, 0xffffff];
+const HOT = [0xffffff, 0xfff4c8, 0xc8d4ff, 0xf0d8ff, 0xffe08a, 0xd8ffe0, 0xffffff];
+const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return s - Math.floor(s); };
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+function add(opacity = 1) {
+  return new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+}
+
+export function createBossFx() {
+  const root = new THREE.Group();
+  root.name = "boss-fx";
+  const o = new THREE.Object3D();
+  const col = new THREE.Color();
+  const v = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const pools: THREE.InstancedMesh[] = [];
+  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.frustumCulled = false; m.count = 0;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.setColorAt(0, col.set(0xffffff));
+    root.add(m); pools.push(m);
+    return m;
+  };
+  const toon = () => new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: mats().grad });
+  const put = (m: THREE.InstancedMesh, c: number | THREE.Color, k = 1) => {
+    o.updateMatrix();
+    const i = m.count++;
+    m.setMatrixAt(i, o.matrix);
+    if (typeof c === "number") col.set(c); else col.copy(c);
+    if (k !== 1) col.multiplyScalar(k);
+    m.setColorAt(i, col);
+  };
+
+  // ---------- Bongkah es / batu lempar
+  const boulder = inst(new THREE.IcosahedronGeometry(1, 0), toon(), 24);
+  const boulderGlow = inst(new THREE.IcosahedronGeometry(1.25, 1), add(0.5), 24);
+  // ---------- Meteor & tombak es
+  const rock = inst(new THREE.DodecahedronGeometry(1, 0), toon(), 48);
+  const icicle = inst(crystal(0.55, 3.2, 6, 0.3).translate(0, -1.6, 0), toon(), 48);
+  const core = inst(new THREE.IcosahedronGeometry(1, 1), add(0.9), 48);
+  const trail = inst(new THREE.ConeGeometry(0.85, 1, 10, 1, true).rotateX(PI).translate(0, -0.5, 0), add(0.55), 48);
+  // ---------- Semburan napas
+  const FLAME_N = 34;
+  const flame = inst(new THREE.IcosahedronGeometry(1, 0), add(0.55), 16 * FLAME_N);
+  // ---------- Tangan tengkorak
+  const handPB = new PB().add(box(0.75, 0.55, 0.28), 0xe6dccb, [0, 0.3, 0]).add(cyl(0.16, 0.22, 1.6, 6), 0xd8ccb8, [0, -0.5, 0]);
+  for (let f = 0; f < 4; f++) {
+    const x = (f - 1.5) * 0.18;
+    handPB.add(cyl(0.05, 0.065, 0.55, 5), 0xf1e8d8, [x, 0.82, 0.04], [0.25, 0, 0])
+      .add(cyl(0.04, 0.05, 0.45, 5), 0xf1e8d8, [x, 1.25, 0.2], [0.75, 0, 0])
+      .add(crystal(0.05, 0.3, 4, 0.2), 0x2a1830, [x, 1.4, 0.38], [1.4, 0, 0]);
+  }
+  handPB.add(cyl(0.055, 0.07, 0.5, 5), 0xf1e8d8, [0.45, 0.45, 0.1], [0.3, 0, -0.9]).add(crystal(0.05, 0.28, 4, 0.2), 0x2a1830, [0.66, 0.68, 0.22], [0.8, 0, -0.6]);
+  const hand = inst(handPB.geometry("lit")!, toon(), 32);
+  const handDisc = inst(new THREE.RingGeometry(0.2, 1, 28).rotateX(-PI / 2), add(0.7), 32);
+  // ---------- Arwah (wisp)
+  const wispHead = inst(new THREE.IcosahedronGeometry(0.55, 1), add(0.95), 48);
+  const wispTail = inst(new THREE.ConeGeometry(0.5, 3.2, 8, 1, true).rotateX(-PI / 2).translate(0, 0, -1.6), add(0.45), 48);
+  const wispEye = inst(new THREE.SphereGeometry(0.1, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 96);
+  // ---------- Sabit roh (non-instanced: blade + jejak busur)
+  const crescent = new THREE.Shape();
+  crescent.moveTo(0, 0);
+  crescent.quadraticCurveTo(1.6, 0.9, 3.2, 0.1);
+  crescent.quadraticCurveTo(1.7, 0.45, 0.15, -0.35);
+  crescent.lineTo(0, 0);
+  const bladeGeo = new THREE.ShapeGeometry(crescent, 10);
+  const scythes = Array.from({ length: 6 }, () => {
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(bladeGeo, add(0.95));
+    const bladeDark = new THREE.Mesh(bladeGeo, new THREE.MeshBasicMaterial({ color: 0x14081c, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+    bladeDark.scale.set(0.82, 0.55, 1); bladeDark.position.set(0.25, 0.06, 0.01);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), add(0.8));
+    const arc = new THREE.Mesh(new THREE.RingGeometry(0.15, 1, 48, 1, 0, 1.9).rotateX(-PI / 2), add(0.5));
+    g.add(blade, bladeDark, shaft, arc);
+    g.visible = false; root.add(g);
+    return { g, blade, bladeDark, shaft, arc };
+  });
+  // ---------- Pusaran salju / singularitas
+  const FLAKES = 54;
+  const flake = inst(new THREE.OctahedronGeometry(0.16), add(0.9), 12 * FLAKES);
+  const columns = Array.from({ length: 12 }, () => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.55, 1, 28, 1, true), add(0.18));
+    m.visible = false; root.add(m); return m;
+  });
+  // ---------- Duri kristal / tanduk tulang
+  const spikePB = new PB().add(crystal(0.42, 2.6, 6, 0.22), 0xffffff).add(crystal(0.26, 1.6, 5, 0.25), 0xe0e0e0, [0.38, 0, 0.1], [0, 0, -0.45])
+    .add(crystal(0.24, 1.4, 5, 0.25), 0xe0e0e0, [-0.32, 0, -0.12], [0.2, 0, 0.5]).add(crystal(0.2, 1.1, 5, 0.25), 0xd0d0d0, [0.05, 0, 0.36], [-0.5, 0, 0]);
+  const spike = inst(spikePB.geometry("lit")!, toon(), 240);
+  const spikeGlow = inst(new THREE.RingGeometry(0.3, 1, 20).rotateX(-PI / 2), add(0.6), 240);
+  // ---------- Sinar tanah
+  const rayFloor = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0.85), 40);
+  const rayWall = inst(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(PI / 2).translate(0, 0, 0.5), add(0.5), 80);
+
+  const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
+
+  return {
+    root,
+    update(g: Game, time: number) {
+      for (const m of pools) m.count = 0;
+      for (const s of scythes) s.g.visible = false;
+      for (const c of columns) c.visible = false;
+      let nSc = 0, nCol = 0;
+      for (let bi = 0; bi < g.bfx.length; bi++) {
+        const b = g.bfx[bi]!;
+        const c = COL[b.c] ?? 0xffffff, hot = HOT[b.c] ?? 0xffffff;
+        const seed = bi * 7.13 + b.x * 0.37 + b.z * 0.51;
+        if (b.k === BFX.BOULDER) {
+          if (boulder.count >= 24) continue;
+          const u = flash(b);
+          o.position.set(b.x + (b.x2 - b.x) * u, b.y + (0.8 - b.y) * u + Math.sin(u * PI) * b.y2, b.z + (b.z2 - b.z) * u);
+          o.rotation.set(time * 6 + seed, time * 4, seed);
+          o.scale.setScalar(b.r * (b.c === 0 ? 1 : 0.9));
+          put(boulder, b.c === 0 ? 0xcfefff : 0x3a2c2a);
+          o.scale.setScalar(b.r * 1.05);
+          put(boulderGlow, c, 0.6);
+        } else if (b.k === BFX.METEOR) {
+          if (b.t < b.d || core.count >= 48) continue;
+          const u = flash(b);
+          v.set(b.x2 - b.x, -b.y, b.z2 - b.z).normalize();
+          o.position.set(b.x + (b.x2 - b.x) * u, b.y * (1 - u) + 0.3, b.z + (b.z2 - b.z) * u);
+          o.quaternion.setFromUnitVectors(UP, v);
+          o.scale.setScalar(b.r);
+          if (b.c === 0) put(icicle, 0xd8f6ff);
+          else { o.rotation.set(time * 3 + seed, time * 2, 0); put(rock, b.c === 3 ? 0x2a1840 : 0x3a1a10); }
+          o.scale.setScalar(b.r * (b.c === 0 ? 0.7 : 1.25));
+          put(core, b.c === 0 ? c : hot, 0.9);
+          o.quaternion.setFromUnitVectors(UP, v);
+          o.scale.set(b.r * 1.1, 7 + b.r * 3, b.r * 1.1);
+          put(trail, c, 0.85);
+          o.quaternion.identity();
+        } else if (b.k === BFX.FLAME) {
+          if (b.t < b.d) continue;
+          const u = flash(b), fade = Math.min(1, (b.t - b.d) * 6) * Math.min(1, (1 - u) * 4);
+          const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), px = cy, pz = -sy;
+          for (let i = 0; i < FLAME_N; i++) {
+            if (flame.count >= 16 * FLAME_N) break;
+            const h = hash(i + seed), f = (time * 1.9 + i / FLAME_N + h * 0.3) % 1;
+            const dist = f * b.r, side = (hash(i * 3.1 + seed) - 0.5) * 2 * (0.3 + f * 0.35) * dist * 0.75;
+            const yy = b.y + (1.1 - b.y) * Math.min(1, f * 1.4) + Math.sin(time * 9 + i) * 0.25 * f;
+            o.position.set(b.x + sy * dist + px * side, yy, b.z + cy * dist + pz * side);
+            o.rotation.set(time * 4 + i, i, time * 3);
+            o.scale.setScalar((0.35 + f * 1.7) * (b.c === 0 ? 0.85 : 1));
+            col.set(f < 0.25 ? hot : c);
+            put(flame, col, fade * (1 - f * 0.55));
+          }
+        } else if (b.k === BFX.HAND) {
+          if (hand.count >= 32) continue;
+          const hit = b.dur - 0.75, rise = clamp01((b.t - (hit - 0.32)) / 0.3), sink = clamp01((b.t - hit - 0.35) / 0.4);
+          const y = -3.2 * b.r * (1 - rise) - 3.2 * b.r * sink;
+          o.position.set(b.x, 0.06, b.z); o.rotation.set(0, 0, 0);
+          o.scale.setScalar(b.r * (0.4 + Math.min(1, b.t / Math.max(0.2, hit)) * 0.9));
+          put(handDisc, c, b.t < hit ? 0.5 + Math.sin(time * 18) * 0.25 : (1 - sink));
+          if (rise > 0 && sink < 1) {
+            const grab = clamp01((b.t - hit) / 0.25);
+            o.position.set(b.x, y, b.z);
+            o.rotation.set(-0.15 + grab * 0.55, b.yaw, Math.sin(time * 7 + seed) * 0.08);
+            o.scale.setScalar(b.r * 1.3);
+            put(hand, 0xffffff);
+          }
+        } else if (b.k === BFX.WISP) {
+          if (wispHead.count >= 48) continue;
+          const pre = b.t < b.d, u = pre ? 0 : flash(b);
+          const len = Math.hypot(b.x2 - b.x, b.z2 - b.z) || 1, dx = (b.x2 - b.x) / len, dz = (b.z2 - b.z) / len;
+          const wob = Math.sin(u * 9 + seed) * 0.6 * u;
+          o.position.set(b.x + (b.x2 - b.x) * u + dz * wob, b.y + Math.sin(time * 6 + seed) * 0.2 + (pre ? 0.4 * Math.min(1, b.t * 2) : 0), b.z + (b.z2 - b.z) * u - dx * wob);
+          o.rotation.set(0, Math.atan2(dx, dz), 0);
+          const sc = pre ? 0.6 + Math.min(1, b.t) * 0.5 : 1.2 * (1 - u * 0.4);
+          o.scale.setScalar(sc);
+          put(wispHead, c, 1 - u * 0.6);
+          if (!pre) { o.scale.set(sc, sc, sc * (0.6 + Math.min(1, (b.t - b.d) * 4))); put(wispTail, c, 0.8 * (1 - u)); }
+          const base = tmp.copy(o.position);
+          for (const s of [-1, 1]) {
+            o.position.set(base.x + dz * 0.2 * s * sc + dx * 0.45 * sc, base.y + 0.08, base.z - dx * 0.2 * s * sc + dz * 0.45 * sc);
+            o.scale.setScalar(sc);
+            put(wispEye, 0x0a1430);
+          }
+        } else if (b.k === BFX.SCYTHE) {
+          if (b.t < b.d - 0.25 || nSc >= scythes.length) continue;
+          const s = scythes[nSc++]!;
+          const u = clamp01((b.t - b.d) / Math.max(0.1, b.dur - b.d)), ease = 1 - (1 - u) * (1 - u);
+          const ang = b.yaw - PI / 2 + ease * TAU * 1.05;
+          s.g.visible = true;
+          s.g.position.set(b.x, b.y, b.z);
+          s.g.rotation.set(0, ang, 0);
+          const R = b.r;
+          s.blade.position.set(0, 0, 0); s.blade.rotation.set(-PI / 2, 0, 0);
+          s.blade.scale.set(R / 3.2, R / 3.2 * 0.9, 1);
+          s.bladeDark.position.set(R * 0.08, 0.01, 0); s.bladeDark.rotation.set(-PI / 2, 0, 0); s.bladeDark.scale.set(R / 3.2 * 0.82, R / 3.2 * 0.5, 1);
+          s.shaft.visible = false;
+          (s.blade.material as THREE.MeshBasicMaterial).color.set(c);
+          const a = b.t < b.d ? clamp01((b.t - b.d + 0.25) * 4) : 1 - Math.max(0, u - 0.75) * 4;
+          (s.blade.material as THREE.MeshBasicMaterial).opacity = 0.95 * a;
+          (s.bladeDark.material as THREE.MeshBasicMaterial).opacity = 0.8 * a;
+          s.arc.scale.setScalar(R);
+          s.arc.rotation.set(0, -0.15, 0);
+          s.arc.position.y = -b.y + 0.12;
+          (s.arc.material as THREE.MeshBasicMaterial).color.set(c);
+          (s.arc.material as THREE.MeshBasicMaterial).opacity = b.t < b.d ? 0 : 0.55 * a;
+        } else if (b.k === BFX.BLIZZARD) {
+          const u = b.t / b.dur, fade = Math.min(1, b.t * 4) * Math.min(1, (1 - u) * 4);
+          const inward = b.c === 3;
+          for (let i = 0; i < FLAKES; i++) {
+            if (flake.count >= 12 * FLAKES) break;
+            const h = hash(i + seed), h2 = hash(i * 1.7 + seed);
+            const ph = (time * (inward ? 0.9 : 0.55) + h) % 1;
+            const rad = b.r * (inward ? 1 - ph : 0.25 + h2 * 0.8);
+            const a = time * (inward ? 5 : 3.2) * (1 + h * 0.5) + i * 2.399;
+            o.position.set(b.x + Math.cos(a) * rad, inward ? 0.4 + h2 * 3 * (1 - ph) : ph * 6, b.z + Math.sin(a) * rad);
+            o.rotation.set(a, time * 3 + i, 0);
+            o.scale.setScalar(inward ? 1.4 : 1 + h * 1.4);
+            put(flake, i % 3 === 0 ? 0xffffff : c, fade);
+          }
+          if (nCol < columns.length) {
+            const m = columns[nCol++]!;
+            m.visible = true;
+            m.position.set(b.x, 3, b.z);
+            m.scale.set(b.r * (inward ? 1 - u * 0.5 : 0.9), 6, b.r * (inward ? 1 - u * 0.5 : 0.9));
+            m.rotation.y = time * 2;
+            const mm = m.material as THREE.MeshBasicMaterial;
+            mm.color.set(c); mm.opacity = 0.2 * fade;
+          }
+        } else if (b.k === BFX.SPIKE) {
+          if (b.t < b.d - 0.6 || spike.count >= 240) continue;
+          o.position.set(b.x, 0.07, b.z); o.rotation.set(0, 0, 0);
+          if (b.t < b.d) { o.scale.setScalar(b.r * 0.9 * clamp01((b.t - b.d + 0.6) / 0.6)); put(spikeGlow, b.c === 3 ? 0x8a3cff : COL[b.c] ?? 0xffffff, 0.8); continue; }
+          const k = b.t - b.d, up = Math.min(1, k / 0.12), sink = clamp01((b.t - (b.dur - 0.3)) / 0.3);
+          const over = up < 1 ? up : 1 + Math.sin(Math.min(1, (k - 0.12) / 0.2) * PI) * 0.12;
+          o.position.set(b.x, -2.4 * b.r * (1 - up) - 2.6 * b.r * sink, b.z);
+          o.rotation.set(Math.cos(b.yaw) * 0.22, b.yaw + seed, -Math.sin(b.yaw) * 0.22);
+          o.scale.set(b.r * 0.9, b.r * over, b.r * 0.9);
+          put(spike, b.c === 0 ? 0xbfeeff : b.c === 3 ? 0xe2d6c4 : 0xffffff);
+          o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * 1.3);
+          put(spikeGlow, c, 0.6 * (1 - sink));
+        } else if (b.k === BFX.RAY) {
+          if (b.t < b.d || rayFloor.count >= 40) continue;
+          const u = flash(b), k = (1 - u) * Math.min(1, (b.t - b.d) * 10);
+          o.position.set(b.x, 0.14, b.z); o.rotation.set(0, b.yaw, 0);
+          o.scale.set(1.6 + (1 - u) * 1.2, 1, b.r);
+          put(rayFloor, c, k);
+          o.position.set(b.x, 0.05, b.z);
+          o.scale.set(1, 4.5 * k + 0.5, b.r);
+          put(rayWall, hot, k * 0.8);
+        }
+      }
+      for (const m of pools) {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    },
+  };
+}
