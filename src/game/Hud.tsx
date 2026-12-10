@@ -16,10 +16,13 @@ import {
   Maximize,
   Crown,
   Link,
+  Plus,
+  X,
+  Users,
   type LucideIcon,
 } from "lucide-react";
-import { useHud } from "./store";
-import { DASH, HEROES, SWITCH_CD, RIN_E, BOSS_BLESSING, KING, KING_HERO } from "./rules";
+import { saveParty, useHud } from "./store";
+import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE } from "./rules";
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
@@ -206,20 +209,27 @@ function Btn({
   );
 }
 
+/** Joystick mengambang: sentuh di mana saja pada area kiri bawah, pangkal joystick muncul di titik sentuh. */
 function Joystick() {
+  const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
   const id = useRef(-1);
+  const origin = useRef({ x: 0, y: 0 });
+  const place = (x: number, y: number, active: boolean) => {
+    const el = base.current;
+    if (!el) return;
+    if (active) { el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.bottom = "auto"; el.style.opacity = "1"; el.style.transform = "translate(-50%, -50%)"; }
+    else { el.style.left = ""; el.style.top = ""; el.style.bottom = ""; el.style.opacity = ""; el.style.transform = ""; }
+  };
   const set = (e: RPE<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
+    let dx = e.clientX - origin.current.x;
+    let dy = e.clientY - origin.current.y;
     const l = Math.hypot(dx, dy);
-    if (l > JOY_R) {
-      dx *= JOY_R / l;
-      dy *= JOY_R / l;
-    }
-    joy.x = dx / JOY_R;
-    joy.y = -dy / JOY_R;
+    if (l > JOY_R) { dx *= JOY_R / l; dy *= JOY_R / l; }
+    // zona mati kecil agar karakter tidak bergeser tanpa sengaja
+    const dead = l < 6 ? 0 : 1;
+    joy.x = (dx / JOY_R) * dead;
+    joy.y = (-dy / JOY_R) * dead;
     if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`;
   };
   const end = (e: RPE<HTMLDivElement>) => {
@@ -227,16 +237,21 @@ function Joystick() {
     id.current = -1;
     joy.x = joy.y = 0;
     if (knob.current) knob.current.style.transform = "";
+    place(0, 0, false);
   };
   return (
     <div
-      aria-label="Joystick gerak"
-      className="pointer-events-auto absolute bottom-6 left-4 flex size-36 touch-none items-center justify-center rounded-full border-2 border-primary-foreground/40 bg-ink/30 backdrop-blur-sm pointer-fine:hidden"
+      aria-label="Area joystick gerak"
+      className="combat-joy pointer-events-auto absolute h-[52%] w-[42%] touch-none pointer-fine:hidden"
       onPointerDown={(e) => {
+        if (id.current !== -1) return;
         e.stopPropagation();
         initAudio();
         id.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
+        const r = e.currentTarget.getBoundingClientRect();
+        origin.current = { x: e.clientX, y: e.clientY };
+        place(e.clientX - r.left, e.clientY - r.top, true);
         set(e);
       }}
       onPointerMove={(e) => {
@@ -246,9 +261,14 @@ function Joystick() {
       onPointerCancel={end}
     >
       <div
-        ref={knob}
-        className="size-14 rounded-full border-2 border-primary-foreground/80 bg-primary-foreground/45 shadow-lg"
-      />
+        ref={base}
+        className="pointer-events-none absolute bottom-7 left-7 flex size-32 items-center justify-center rounded-full border-2 border-primary-foreground/35 bg-ink/25 opacity-60 backdrop-blur-[2px]"
+      >
+        <div
+          ref={knob}
+          className="size-13 rounded-full border-2 border-primary-foreground/80 bg-primary-foreground/40 shadow-lg"
+        />
+      </div>
     </div>
   );
 }
@@ -281,6 +301,88 @@ function Overlay({
   );
 }
 
+/** Lobby: pilih maks 3 hero untuk party + daftar hero untuk dimasukkan / dikeluarkan. */
+function PartyPicker() {
+  const party = useHud((st) => st.party);
+  const kingOpen = isKingUnlocked();
+  const isLocked = (i: number) => i === KING_HERO && !kingOpen;
+  const members = party.filter((i) => !isLocked(i));
+  const commit = (next: number[]) => { saveParty(next); useHud.setState({ party: next }); };
+  const kick = (i: number) => commit(members.filter((m) => m !== i));
+  const join = (i: number) => {
+    if (isLocked(i) || members.includes(i)) return;
+    // party penuh: hero terakhir digantikan agar tetap 3
+    commit(members.length >= PARTY_SIZE ? [...members.slice(0, PARTY_SIZE - 1), i] : [...members, i]);
+  };
+  return (
+    <div className="w-full rounded-2xl border border-holy/30 bg-ink/70 p-3 text-left shadow-xl backdrop-blur-md">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="flex items-center gap-1.5 font-display text-xs font-black tracking-[0.2em] text-holy">
+          <Users className="size-3.5" /> PARTY ({members.length}/{PARTY_SIZE})
+        </span>
+        <span className="text-[10px] text-primary-foreground/60">Ketuk hero untuk masuk / keluar</span>
+      </div>
+      {/* 3 slot party */}
+      <div className="grid grid-cols-3 gap-2">
+        {Array.from({ length: PARTY_SIZE }, (_, slot) => {
+          const i = members[slot];
+          const h = i !== undefined ? HEROES[i] : undefined;
+          const L = i !== undefined ? LOOK[i] : undefined;
+          if (!h || !L || i === undefined) {
+            return (
+              <div key={slot} className="flex h-16 flex-col items-center justify-center rounded-xl border border-dashed border-primary-foreground/30 bg-ink/40 text-primary-foreground/50">
+                <Plus className="size-4" />
+                <span className="text-[9px] font-bold">SLOT {slot + 1}</span>
+              </div>
+            );
+          }
+          return (
+            <button
+              key={slot}
+              type="button"
+              onClick={() => kick(i)}
+              aria-label={`Keluarkan ${h.name} dari party`}
+              className={`relative flex h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 ${L.ring} bg-ink/80 px-1 transition-transform active:scale-95`}
+            >
+              <span className="absolute top-1 left-1.5 text-[9px] font-black text-primary-foreground/70">{slot + 1}</span>
+              <X className="absolute top-1 right-1 size-3 text-primary-foreground/60" />
+              <L.icon className={`size-5 ${L.text}`} />
+              <span className="w-full truncate text-center text-[10px] font-bold">{h.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      {/* daftar hero */}
+      <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+        {HEROES.map((h, i) => {
+          const L = LOOK[i];
+          if (!L) return null;
+          const locked = isLocked(i), inParty = members.includes(i);
+          return (
+            <button
+              key={h.name}
+              type="button"
+              disabled={locked}
+              onClick={() => (inParty ? kick(i) : join(i))}
+              aria-pressed={inParty}
+              aria-label={locked ? "Hero terkunci" : inParty ? `Keluarkan ${h.name}` : `Masukkan ${h.name}`}
+              className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-1 py-1 transition-all active:scale-95 ${
+                inParty ? `${L.ring} bg-primary-foreground/10` : "border-primary-foreground/15 bg-ink/50"
+              } ${locked ? "opacity-50" : ""}`}
+            >
+              {locked ? <Lock className="size-3.5 text-holy" /> : <L.icon className={`size-3.5 ${L.text}`} />}
+              <span className="w-full truncate text-center text-[9px] font-bold">{locked ? "???" : h.name}</span>
+              <span className={`text-[8px] font-bold ${inParty ? "text-holy" : "text-primary-foreground/50"}`}>
+                {locked ? "Lantai 101" : inParty ? "DI PARTY" : "MASUK"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function MainMenu() {
   const [data] = useState<OfflineData>(() => getOfflineData());
 
@@ -291,87 +393,64 @@ function MainMenu() {
   };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-between overflow-y-auto bg-linear-to-b from-ink/40 via-ink/75 to-ink/95 px-4 py-8 text-center text-primary-foreground sm:justify-center sm:gap-6">
-      <div className="flex flex-col items-center gap-2 pt-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-[11px] font-bold tracking-[0.3em] text-holy uppercase shadow-lg backdrop-blur-md">
-          <Sparkles className="size-3.5 text-holy" />
-          <span>Game Offline · Petualangan Langit</span>
-          <Sparkles className="size-3.5 text-holy" />
-        </div>
-
-        <h1 className="font-display text-4xl font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-gradient-to-b from-primary-foreground via-holy to-amber-300 sm:text-6xl">
-          SKYFROST ARENA
-        </h1>
-        <p className="max-w-md text-xs font-medium tracking-wide text-primary-foreground/80 sm:text-sm">
-          Taklukkan World Boss dengan kekuatan lima pahlawan abadi termasuk Sang Raja Pahlawan, Gilgamesh.
-        </p>
-
-        {data.highestWave > 1 && (
-          <div className="mt-1 inline-flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/60 px-3 py-1 text-xs text-holy/90">
-            <Trophy className="size-3.5 text-holy" />
-            <span>
-              Rekor Tertinggi: <strong>Stage {data.highestWave}</strong>
-            </span>
+    <div className="pointer-events-auto absolute inset-0 overflow-y-auto overscroll-contain bg-linear-to-b from-ink/40 via-ink/75 to-ink/95 text-center text-primary-foreground">
+      <div className="menu-shell mx-auto flex w-full max-w-4xl flex-col items-center justify-center gap-4 px-4 py-5">
+        <div className="flex w-full flex-col items-center gap-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-3 py-0.5 text-[10px] font-bold tracking-[0.3em] text-holy uppercase shadow-lg backdrop-blur-md">
+            <Sparkles className="size-3 text-holy" />
+            <span>Petualangan Langit Uruk</span>
+            <Sparkles className="size-3 text-holy" />
           </div>
-        )}
-      </div>
-
-      <div className="my-auto flex w-full max-w-sm flex-col gap-3">
-        {data.highestWave > 1 && (
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => handleStart(data.lastWave || data.highestWave)}
-            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-6 font-display text-lg font-black tracking-widest text-ink shadow-[0_0_25px_rgba(251,191,36,0.4)] transition-all hover:scale-103 active:scale-97"
-          >
-            <Play className="size-5 fill-ink text-ink transition-transform group-hover:scale-110" />
-            <span>LANJUTKAN (STAGE {data.lastWave || data.highestWave})</span>
-          </Button>
-        )}
-
-        <Button
-          variant="ghost"
-          type="button"
-          onClick={() => handleStart(1)}
-          className={`flex w-full items-center justify-center gap-2 rounded-2xl border py-5 font-display text-sm font-bold tracking-widest transition-all ${
-            data.highestWave > 1
-              ? "border-primary-foreground/30 bg-ink/70 text-primary-foreground hover:bg-ink/90 hover:border-primary-foreground/60"
-              : "border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-6 text-lg font-black text-ink shadow-[0_0_25px_rgba(251,191,36,0.4)] hover:scale-103 active:scale-97"
-          }`}
-        >
-          <Sparkles className="size-4" />
-          <span>{data.highestWave > 1 ? "PETUALANGAN BARU (STAGE 1)" : "MULAI PERMAINAN"}</span>
-        </Button>
-
-        <BossTestMenu />
-      </div>
-
-      <div className="flex flex-col items-center gap-3 pb-2">
-        <div className="grid w-full max-w-xl grid-cols-2 gap-2 text-left sm:grid-cols-5">
-          {HEROES.map((h, i) => {
-            const L = LOOK[i]!;
-            const lockedHero = i === KING_HERO && !isKingUnlocked();
-            return (
-              <div
-                key={h.name}
-                className={`flex flex-col rounded-xl border ${L.ring} bg-ink/75 p-2 backdrop-blur-sm ${lockedHero ? "opacity-60" : ""}`}
+          <h1 className="menu-title font-display text-4xl font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-gradient-to-b from-primary-foreground via-holy to-amber-300 sm:text-6xl">
+            TALES OF BABYLONIA
+          </h1>
+          <p className="max-w-md text-[11px] font-medium tracking-wide text-primary-foreground/80 sm:text-xs">
+            Bentuk party 3 pahlawan dan taklukkan World Boss hingga Sang Raja Pahlawan, Gilgamesh.
+          </p>
+          {data.highestWave > 1 && (
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/60 px-3 py-1 text-[11px] text-holy/90">
+              <Trophy className="size-3.5 text-holy" />
+              <span>Rekor Tertinggi: <strong>Stage {data.highestWave}</strong></span>
+            </div>
+          )}
+          <div className="flex w-full max-w-sm flex-col gap-2">
+            {data.highestWave > 1 && (
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={() => handleStart(data.lastWave || data.highestWave)}
+                className="group flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-5 font-display text-base font-black tracking-widest text-ink shadow-[0_0_20px_rgba(251,191,36,0.35)] transition-all hover:scale-103 active:scale-97"
               >
-                <div className="flex items-center gap-1">
-                  {lockedHero ? <Lock className="size-3.5 shrink-0 text-holy" /> : <L.icon className={`size-3.5 shrink-0 ${L.text}`} />}
-                  <span className="truncate text-xs font-bold">{lockedHero ? "???" : h.name}</span>
-                </div>
-                <span className={`text-[9px] font-semibold ${L.text}`}>{lockedHero ? "Taklukkan Lantai 101" : L.title}</span>
-              </div>
-            );
-          })}
+                <Play className="size-5 fill-ink text-ink" />
+                <span>LANJUTKAN (STAGE {data.lastWave || data.highestWave})</span>
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => handleStart(1)}
+              className={`flex w-full items-center justify-center gap-2 rounded-2xl border font-display font-bold tracking-widest transition-all ${
+                data.highestWave > 1
+                  ? "border-primary-foreground/30 bg-ink/70 py-4 text-xs text-primary-foreground hover:border-primary-foreground/60 hover:bg-ink/90"
+                  : "border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-5 text-base font-black text-ink shadow-[0_0_20px_rgba(251,191,36,0.35)] hover:scale-103 active:scale-97"
+              }`}
+            >
+              <Sparkles className="size-4" />
+              <span>{data.highestWave > 1 ? "PETUALANGAN BARU (STAGE 1)" : "MULAI PERMAINAN"}</span>
+            </Button>
+            <div className="flex justify-center"><BossTestMenu /></div>
+          </div>
         </div>
 
-        <p className="hidden text-[11px] text-primary-foreground/75 pointer-fine:block">
-          WASD gerak · Klik serang · E skill · Q burst · Spasi dash · 1–5 ganti hero · Mouse putar kamera
-        </p>
-        <p className="text-[11px] text-primary-foreground/75 pointer-fine:hidden">
-          Joystick kiri gerak · Tombol kanan serang · Sentuh layar geser kamera
-        </p>
+        <div className="flex w-full max-w-xl flex-col items-center gap-2">
+          <PartyPicker />
+          <p className="hidden text-[10px] text-primary-foreground/70 pointer-fine:block">
+            WASD gerak · Klik serang · E skill · R rantai · Q burst · Spasi dash · 1–3 ganti hero party · Mouse putar kamera
+          </p>
+          <p className="text-[10px] text-primary-foreground/70 pointer-fine:hidden">
+            Sentuh kiri bawah = joystick · Tombol kanan = serang & skill · Geser layar = kamera
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -381,6 +460,7 @@ export function Hud() {
   const s = useHud();
   const [flash, setFlash] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [showBuffs, setShowBuffs] = useState(false);
   const lastHp = useRef(s.hp);
 
   useEffect(() => {
@@ -519,7 +599,7 @@ export function Hud() {
   if (s.phase === "victory")
     return (
       <Overlay
-        title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Skyfrost Selamat"}
+        title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat"}
         sub={`Stage ${s.wave} Selesai · ${s.kills} musuh dikalahkan`}
         cta="MAIN LAGI"
       >
@@ -540,90 +620,64 @@ export function Hud() {
   const L = LOOK[s.active] ?? LOOK[0];
   if (!hero || !st || !L) return null;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
+  const party = s.party.length ? s.party : [s.active];
+  const hasBuff = s.stacks > 0 || s.covenant > 0 || s.pegasus > 0;
+  const bossFrac = s.boss ? Math.max(0, Math.min(1, s.boss.hp / s.boss.max)) : 0;
 
   return (
     <div className="pointer-events-none absolute inset-0 text-primary-foreground select-none">
       <LandscapePrompt />
 
-      <div
-        className={`absolute inset-0 bg-boss/30 transition-opacity duration-150 ${
-          flash ? "opacity-100" : "opacity-0"
-        }`}
-      />
+      <div className={`absolute inset-0 bg-boss/25 transition-opacity duration-150 ${flash ? "opacity-100" : "opacity-0"}`} />
 
-      {/* Kartu Status Pemain & Buff Rapi (Kiri Atas) */}
-      <div className="absolute top-2 left-2 combat-status rounded-2xl border border-primary-foreground/20 bg-ink/65 p-2.5 backdrop-blur-md shadow-lg">
-        <div className="flex items-baseline justify-between">
-          <span className="font-display text-lg font-black tracking-wider drop-shadow">
-            Wave {s.wave}
-          </span>
-          <span className="text-[10px] text-primary-foreground/80">
-            {s.left} musuh · {s.kills} kill
-          </span>
+      {/* Kiri atas: info stage ringkas + tombol buff (detail disembunyikan) */}
+      <div className="combat-top pointer-events-auto absolute z-20 flex items-center gap-1.5">
+        <div className="rounded-xl border border-primary-foreground/15 bg-ink/55 px-2 py-1 backdrop-blur-sm">
+          <span className="font-display text-xs font-black tracking-wider">STAGE {s.wave}</span>
+          <span className="ml-1.5 text-[9px] text-primary-foreground/65">{s.left} musuh</span>
         </div>
-        {s.envLabel && (
-          <p className="truncate text-[10px] font-medium text-primary-foreground/70">{s.envLabel}</p>
-        )}
-        <div className="mt-1 flex items-center gap-2">
-          <Heart className="size-3.5 shrink-0 fill-hp text-hp" />
-          <div className="relative h-3 min-w-0 flex-1 overflow-hidden rounded-full border border-primary-foreground/40 bg-ink/80">
-            <div
-              className="h-full rounded-full bg-hp transition-[width] duration-150"
-              style={{ width: `${hpFrac * 100}%` }}
-            />
-            <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold text-primary-foreground drop-shadow">
-              {Math.ceil(s.hp)} / {Math.round(s.maxHp)}
-            </span>
-          </div>
-        </div>
-        <div className="mt-1 flex items-center justify-between text-xs font-bold drop-shadow">
-          <span className="flex items-center gap-1.5">
-            <L.icon className={`size-3.5 ${L.text}`} />
-            <span>{hero.name}</span>
-            <span className={L.text}>({hero.element})</span>
-          </span>
-          {s.stacks > 0 && (
-            <span className="flex items-center gap-0.5 rounded-full bg-holy px-1.5 text-[9px] text-ink font-bold">
-              <Sparkles className="size-2.5" />×{s.stacks}
-            </span>
-          )}
-        </div>
-
-        {/* Buff Terpadu (Covenant / Pegasus) - Rapi di Bawah Bar HP */}
-        {(s.covenant > 0 || s.pegasus > 0) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-primary-foreground/15 pt-1 text-[9px] font-bold">
-            {s.covenant > 0 && (
-              <span className="flex items-center gap-1 text-holy drop-shadow">
-                <Sparkles className="size-2.5 text-amber-300" /> CR +{RIN_E.critRate * 100}% · CDM +{RIN_E.critDamage * 100}% · {Math.ceil(s.covenant)}s
-              </span>
-            )}
-            {s.pegasus > 0 && (
-              <span className="flex items-center gap-1 text-holy drop-shadow">
-                <Sun className="size-2.5 text-amber-300" /> Pegasus · {Math.ceil(s.pegasus)}s
-              </span>
-            )}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowBuffs((v) => !v)}
+          aria-label="Lihat buff aktif"
+          aria-expanded={showBuffs}
+          className={`relative flex size-8 items-center justify-center rounded-xl border bg-ink/55 backdrop-blur-sm transition-transform active:scale-90 ${showBuffs ? "border-holy text-holy" : "border-primary-foreground/25 text-primary-foreground"}`}
+        >
+          <Sparkles className="size-4" />
+          {hasBuff && <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-holy" />}
+        </button>
       </div>
+      {showBuffs && (
+        <div className="combat-practice pointer-events-auto absolute z-30 mt-8 w-56 rounded-xl border border-holy/30 bg-ink/85 p-2.5 text-left text-[10px] shadow-xl backdrop-blur-md">
+          <p className="mb-1 font-display text-[10px] font-black tracking-[0.2em] text-holy">BUFF AKTIF</p>
+          {s.envLabel && <p className="truncate text-primary-foreground/70">{s.envLabel}</p>}
+          <p className="text-primary-foreground/70">{s.kills} musuh dikalahkan</p>
+          {s.stacks > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sparkles className="size-3" /> Boss Slayer Ascension ×{s.stacks}</p>}
+          {s.covenant > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sparkles className="size-3 text-amber-300" /> CR +{RIN_E.critRate * 100}% · CDM +{RIN_E.critDamage * 100}% · {Math.ceil(s.covenant)}s</p>}
+          {s.pegasus > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sun className="size-3 text-amber-300" /> Pegasus · {Math.ceil(s.pegasus)}s</p>}
+          {!hasBuff && <p className="mt-1 text-primary-foreground/50">Belum ada buff aktif.</p>}
+        </div>
+      )}
 
-      {/* Tombol Pause (Kanan Atas Pojok) */}
-      <div className="pointer-events-auto absolute top-2 right-2 z-20 flex items-center">
+      {/* Kanan atas: pause */}
+      <div className="pointer-events-auto absolute z-20 flex items-center" style={{ top: "max(.5rem, env(safe-area-inset-top))", right: "max(.5rem, env(safe-area-inset-right))" }}>
         <Button
           variant="ghost"
           type="button"
           aria-label="Jeda Permainan"
           onClick={handlePause}
-          className="flex size-9 items-center justify-center rounded-xl border border-primary-foreground/40 bg-ink/65 p-0 text-primary-foreground backdrop-blur-sm transition-transform active:scale-90 hover:bg-ink hover:border-holy shadow-md"
+          className="flex size-9 items-center justify-center rounded-xl border border-primary-foreground/30 bg-ink/55 p-0 text-primary-foreground shadow-md backdrop-blur-sm transition-transform hover:border-holy hover:bg-ink active:scale-90"
         >
           <Pause className="size-4" />
         </Button>
       </div>
 
-      {/* Party Switcher 5 Hero (Berjejer Horizontal di Kanan Atas Samping Pause, TIDAK TABRAKAN DENGAN SKILL) */}
-      <div className="pointer-events-auto combat-party absolute right-13 z-10 flex flex-row items-center gap-1.5">
-        {HEROES.map((h, i) => {
+      {/* Party 3 hero (samping tombol pause) */}
+      <div className="combat-party pointer-events-auto absolute z-10 flex flex-row items-center gap-1.5">
+        {party.map((i, slot) => {
+          const h = HEROES[i];
           const H = LOOK[i] ?? LOOK[0];
-          if (!H) return null;
+          if (!h || !H) return null;
           const on = i === s.active;
           const lockedHero = !!s.locked[i];
           return (
@@ -631,7 +685,7 @@ export function Hud() {
               variant="ghost"
               key={h.name}
               disabled={lockedHero}
-              title={lockedHero ? "Terkunci — taklukkan Lantai 101" : h.name}
+              title={h.name}
               type="button"
               aria-label={`Ganti ke ${h.name}`}
               onPointerDown={(e) => {
@@ -639,181 +693,136 @@ export function Hud() {
                 initAudio();
                 input.switchTo = i;
               }}
-              className={`relative flex size-9.5 touch-none items-center justify-center overflow-hidden rounded-xl border-2 ${
-                H.ring
-              } ${
-                on
-                  ? `${H.bg} text-ink scale-105 shadow-[0_0_12px_rgba(255,255,255,0.4)]`
-                  : "bg-ink/65 text-primary-foreground"
+              className={`relative flex size-10 touch-none items-center justify-center overflow-hidden rounded-xl border-2 p-0 ${H.ring} ${
+                on ? `${H.bg} scale-105 text-ink shadow-[0_0_12px_rgba(255,255,255,0.35)]` : "bg-ink/55 text-primary-foreground"
               } shadow-md backdrop-blur-sm transition-transform active:scale-90`}
             >
-              {lockedHero ? <Lock className="size-4 opacity-70" /> : <H.icon className="size-4" />}
-              <span className="absolute top-0.5 left-1 text-[7px] font-black">{i + 1}</span>
+              {lockedHero ? <Lock className="size-4 opacity-70" /> : <H.icon className="size-4.5" />}
+              <span className="absolute top-0.5 left-1 text-[8px] font-black">{slot + 1}</span>
               {!on && s.switchCd > 0.05 && (
-                <span
-                  className="absolute inset-0 bg-ink/70"
-                  style={{ height: `${(s.switchCd / SWITCH_CD) * 100}%` }}
-                />
+                <span className="absolute inset-x-0 bottom-0 bg-ink/70" style={{ height: `${(s.switchCd / SWITCH_CD) * 100}%` }} />
               )}
             </Button>
           );
         })}
       </div>
 
-      {s.reactions.length > 0 && <div className="absolute inset-x-0 top-[42%] flex flex-col items-center gap-1">
-        {s.reactions.map((r,i)=><span key={`${r.text}-${i}`} className="text-xs font-bold text-holy drop-shadow">{r.text}</span>)}
-      </div>}
+      {s.reactions.length > 0 && (
+        <div className="absolute inset-x-0 top-[36%] flex flex-col items-center gap-0.5">
+          {s.reactions.map((r, i) => <span key={`${r.text}-${i}`} className="text-[11px] font-bold text-holy drop-shadow">{r.text}</span>)}
+        </div>
+      )}
 
       <BossTestMenu compact />
 
-      {/* Boss Health Bar */}
+      {/* Bar Boss: ringkas di atas tengah, peringatan satu baris kecil (tidak menutupi layar) */}
       {s.boss && (
-        <div className="combat-boss absolute left-1/2 -translate-x-1/2">
-          <p className="text-center font-display text-xs font-bold tracking-wider text-primary-foreground drop-shadow">
-            {s.boss.name.toUpperCase()} · {s.boss.lives}/{s.boss.maxLives} NYAWA
-          </p>
-          {s.boss.maxLives > 2 && (
-            <div className="mt-1 flex justify-center gap-1" aria-label={`Bar nyawa ${s.boss.lives} dari ${s.boss.maxLives}`}>
-              {Array.from({ length: s.boss.maxLives }, (_, i) => (
-                <span key={i} className={`h-1.5 w-8 rounded-full border border-holy/70 ${i < (s.boss?.lives ?? 0) ? "bg-holy" : "bg-ink/70"}`} />
-              ))}
-            </div>
-          )}
-          <div className="mt-1 h-2.5 overflow-hidden rounded-full border border-primary-foreground/50 bg-ink/70">
-            <div
-              className="h-full bg-boss transition-[width] duration-150"
-              style={{ width: `${Math.max(0, (s.boss.hp / s.boss.max) * 100)}%` }}
-            />
+        <div className="combat-boss absolute left-1/2 z-10 -translate-x-1/2">
+          <div className="flex items-end justify-between gap-2 px-0.5">
+            <p className="truncate font-display text-[11px] font-black tracking-[0.18em] text-primary-foreground drop-shadow">
+              {s.boss.name.toUpperCase()}
+            </p>
+            {s.boss.maxLives > 1 && (
+              <div className="flex shrink-0 gap-0.5" aria-label={`Nyawa ${s.boss.lives} dari ${s.boss.maxLives}`}>
+                {Array.from({ length: s.boss.maxLives }, (_, i) => (
+                  <span key={i} className={`size-2 rotate-45 border border-holy/80 ${i < (s.boss?.lives ?? 0) ? "bg-holy" : "bg-ink/70"}`} />
+                ))}
+              </div>
+            )}
           </div>
-          <div role="progressbar" aria-label="Ketahanan boss" aria-valuenow={Math.round(s.boss.stagger/s.boss.maxStagger*100)} aria-valuemin={0} aria-valuemax={100} className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/80">
-            <div className={`h-full ${s.boss.staggerT>0 ? "bg-holy" : "bg-primary-foreground"}`} style={{width:`${s.boss.staggerT>0 ? s.boss.staggerT/4.5*100 : s.boss.stagger/s.boss.maxStagger*100}%`}} />
+          <div className="relative mt-0.5 h-3 overflow-hidden rounded-sm border border-holy/50 bg-ink/75 shadow-[0_0_10px_rgba(0,0,0,0.5)]">
+            <div className="h-full bg-gradient-to-r from-red-700 via-boss to-orange-400 transition-[width] duration-150" style={{ width: `${bossFrac * 100}%` }} />
+            <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold text-primary-foreground/90 drop-shadow">{Math.round(bossFrac * 100)}%</span>
           </div>
-          {s.boss.staggerT>0 && <p className="text-center text-[10px] font-bold text-holy">BREAK · {s.boss.staggerT.toFixed(1)}s</p>}
-          {s.bossWarn ? (
-            <p key={s.bossWarn} className="mt-1 rounded-md border border-holy/60 bg-ink/80 px-2 py-1 text-center text-[11px] font-black tracking-wide text-holy drop-shadow animate-pulse">
-              {s.bossWarn}
+          <div role="progressbar" aria-label="Ketahanan boss" aria-valuenow={Math.round((s.boss.stagger / s.boss.maxStagger) * 100)} aria-valuemin={0} aria-valuemax={100} className="mt-0.5 h-1 overflow-hidden rounded-full bg-ink/70">
+            <div className={`h-full ${s.boss.staggerT > 0 ? "bg-holy" : "bg-primary-foreground/80"}`} style={{ width: `${s.boss.staggerT > 0 ? (s.boss.staggerT / 4.5) * 100 : (s.boss.stagger / s.boss.maxStagger) * 100}%` }} />
+          </div>
+          {s.boss.staggerT > 0 ? (
+            <p className="mt-0.5 text-center text-[9px] font-bold text-holy">BREAK · {s.boss.staggerT.toFixed(1)}s</p>
+          ) : s.bossWarn ? (
+            <p key={s.bossWarn} className="mx-auto mt-1 w-fit max-w-full truncate rounded-md border border-holy/40 bg-ink/70 px-2 py-0.5 text-center text-[9px] font-black tracking-wide text-holy">
+              ⚠ {s.bossWarn}
             </p>
           ) : s.bossAttack ? (
-            <p className="mt-0.5 text-center text-[10px] font-bold text-amber-300 drop-shadow">
-              {s.bossAttack}
-            </p>
+            <p className="mt-0.5 truncate text-center text-[9px] font-bold text-amber-300 drop-shadow">{s.bossAttack}</p>
           ) : null}
         </div>
       )}
 
-      {/* Dialog Gilgamesh saat break fase */}
+      {/* Dialog Gilgamesh saat break fase (lebih kecil) */}
       {s.bossLine && (
-        <div
-          key={s.bossLine.sub}
-          className="pointer-events-none absolute inset-x-0 bottom-[24%] flex justify-center px-4 animate-in duration-300 fade-in slide-in-from-bottom-4"
-        >
-          <div className="relative w-full max-w-lg rounded-xl border-2 border-holy/80 bg-ink/85 px-4 pt-5 pb-3 shadow-[0_0_30px_rgba(255,60,40,0.45)] backdrop-blur-sm">
-            <span className="absolute -top-3 left-4 rounded-md border border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.3em] text-ink">
-              GILGAMESH
-            </span>
-            <p className="text-center font-display text-3xl font-black tracking-widest text-red-500 drop-shadow-[0_2px_10px_rgba(255,0,0,0.7)] sm:text-5xl">
-              {s.bossLine.text}
-            </p>
-            <p className="mt-1 text-center text-xs font-bold italic text-holy sm:text-sm">“{s.bossLine.sub}”</p>
+        <div key={s.bossLine.sub} className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center px-4 animate-in duration-300 fade-in slide-in-from-top-2">
+          <div className="relative max-w-sm rounded-xl border border-holy/70 bg-ink/75 px-4 pt-4 pb-2 shadow-[0_0_20px_rgba(255,60,40,0.35)] backdrop-blur-sm">
+            <span className="absolute -top-2.5 left-3 rounded-md border border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 px-2 py-0.5 font-display text-[9px] font-black tracking-[0.3em] text-ink">GILGAMESH</span>
+            <p className="text-center font-display text-xl font-black tracking-widest text-red-500 drop-shadow-[0_2px_8px_rgba(255,0,0,0.6)] sm:text-2xl">{s.bossLine.text}</p>
+            <p className="mt-0.5 text-center text-[10px] font-bold italic text-holy sm:text-xs">“{s.bossLine.sub}”</p>
           </div>
         </div>
       )}
 
-      {/* Banner Pengumuman */}
+      {/* Banner pengumuman (kecil, tidak menutupi arena) */}
       {s.banner && (
-        <div
-          key={s.banner}
-          className="absolute inset-x-0 top-[28%] animate-in text-center duration-300 fade-in zoom-in-75"
-        >
-          <span className="font-display text-3xl font-black tracking-widest text-holy drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] sm:text-5xl">
+        <div key={s.banner} className="absolute inset-x-0 top-[24%] flex animate-in justify-center px-4 text-center duration-300 fade-in zoom-in-90">
+          <span className="max-w-[80vw] rounded-lg bg-ink/45 px-3 py-1 font-display text-sm font-black tracking-widest text-holy drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] sm:text-xl">
             {s.banner}
           </span>
         </div>
       )}
 
-      {/* Kontrol Sentuh */}
+      {/* HP karakter: hanya di bawah, ringkas */}
+      <div className="combat-hp absolute left-1/2 z-10 -translate-x-1/2">
+        <div className="mb-0.5 flex items-center justify-between px-0.5 text-[10px] font-bold drop-shadow">
+          <span className="flex min-w-0 items-center gap-1">
+            <L.icon className={`size-3 shrink-0 ${L.text}`} />
+            <span className="truncate">{hero.name}</span>
+          </span>
+          <span className="tabular-nums text-primary-foreground/85">{Math.ceil(s.hp)} / {Math.round(s.maxHp)}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Heart className="size-3 shrink-0 fill-hp text-hp" />
+          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full border border-primary-foreground/30 bg-ink/70">
+            <div className={`h-full rounded-full transition-[width] duration-150 ${hpFrac < 0.3 ? "bg-red-500" : "bg-hp"}`} style={{ width: `${hpFrac * 100}%` }} />
+          </div>
+        </div>
+      </div>
+
+      {/* Kontrol sentuh */}
       <Joystick />
 
-      {/* Tombol Serang Utama */}
-      <Btn
-        label="Serang"
-        hint="KLIK"
-        size="size-20"
-        pos="right-4 bottom-5"
-        ring="border-primary-foreground/80"
-        onPress={() => (held.touch = true)}
-        onRelease={() => (held.touch = false)}
-      >
-        <Sword className="size-9" />
-      </Btn>
-
-      {/* Tombol Skill E */}
-      <Btn
-        label={s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : `Skill: ${hero.eName}`}
-        hint="E"
-        size="size-13"
-        pos="right-[6.5rem] bottom-4"
-        ring={L.ring}
-        cd={s.active === 2 && st.eT > 0 ? 0 : st.eCd}
-        max={hero.eCd}
-        lit={st.eT > 0}
-        onPress={() => (input.skill = true)}
-      >
-        {s.active === 2 && st.eT > 0 ? (
-          <Sword className={`size-5 rotate-180 ${L.text}`} />
-        ) : (
-          <span className={`font-display text-lg font-black ${L.text}`}>E</span>
-        )}
-      </Btn>
-
-      {/* Tombol Burst Q */}
-      <Btn
-        label={`Burst: ${hero.qName}`}
-        hint="Q"
-        size="size-15"
-        pos="right-[5.5rem] bottom-[5.25rem]"
-        ring={L.ring}
-        cd={st.qCd}
-        max={hero.qCd}
-        lit={st.qT > 0}
-        onPress={() => (input.burst = true)}
-      >
-        <L.icon className={`size-7 ${L.text}`} />
-      </Btn>
-
-      {/* Tombol Skill R (Gilgamesh Chains of Enkidu) */}
-      {hero.rName && (
-        <Btn
-          label={`Skill: ${hero.rName}`}
-          hint="R"
-          size="size-13"
-          pos="right-[10rem] bottom-[3.5rem]"
-          ring={L.ring}
-          cd={st.rCd}
-          max={hero.rCd ?? 7}
-          onPress={() => (input.skill2 = true)}
-        >
-          <Link className={`size-5 ${L.text}`} />
+      <div className="combat-pad pointer-events-none absolute size-0">
+        {/* Serang utama */}
+        <Btn label="Serang" hint="KLIK" size="size-20" pos="right-5 bottom-5" ring="border-primary-foreground/80" onPress={() => (held.touch = true)} onRelease={() => (held.touch = false)}>
+          <Sword className="size-9" />
         </Btn>
-      )}
-
-      {/* Tombol Dash */}
-      <Btn
-        label="Dash"
-        hint="SPASI"
-        size="size-13"
-        pos="right-3 bottom-[7rem]"
-        ring="border-primary-foreground/60"
-        cd={s.dashCd}
-        max={DASH.cd}
-        onPress={() => (input.dash = true)}
-      >
-        <Wind className="size-5" />
-      </Btn>
-
-      <p className="absolute right-[10.5rem] bottom-1.5 hidden text-[10px] text-primary-foreground/75 drop-shadow sm:block">
-        {hero.eName} · {hero.qName}
-      </p>
+        {/* Skill E */}
+        <Btn
+          label={s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : `Skill: ${hero.eName}`}
+          hint="E"
+          size="size-14"
+          pos="right-[7.4rem] bottom-3"
+          ring={L.ring}
+          cd={s.active === 2 && st.eT > 0 ? 0 : st.eCd}
+          max={hero.eCd}
+          lit={st.eT > 0}
+          onPress={() => (input.skill = true)}
+        >
+          {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
+        </Btn>
+        {/* Burst Q */}
+        <Btn label={`Burst: ${hero.qName}`} hint="Q" size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+          <L.icon className={`size-7 ${L.text}`} />
+        </Btn>
+        {/* Skill R (Rantai Enkidu) */}
+        {hero.rName && (
+          <Btn label={`Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+            <Link className={`size-5 ${L.text}`} />
+          </Btn>
+        )}
+        {/* Dash */}
+        <Btn label="Dash" hint="SPASI" size="size-14" pos="right-4 bottom-[7.4rem]" ring="border-primary-foreground/60" cd={s.dashCd} max={DASH.cd} onPress={() => (input.dash = true)}>
+          <Wind className="size-6" />
+        </Btn>
+      </div>
     </div>
   );
 }
