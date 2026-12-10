@@ -1,13 +1,23 @@
-// Four playable terrain footprints. All decorative pieces are merged by material.
+// Four playable organic terrain footprints matching organicArenaRadius.
 import * as THREE from "three";
-import { PB, box, crystal, cyl, type V3 } from "./builders";
+import { organicArenaRadius } from "../rules";
+import { PB, box, crystal, cyl, tor, type V3 } from "./builders";
+
+const PI = Math.PI;
+const TAU = PI * 2;
 
 const THEMES = [
-  { base: "#47798d", tile: "#8ebdcb", grout: "#325c72", rock: 0x35596c, trim: 0xb6e7ef, light: 0x68d8f4 },
-  { base: "#302f36", tile: "#49444a", grout: "#e05726", rock: 0x373039, trim: 0x665b63, light: 0xf47b36 },
-  { base: "#323043", tile: "#59536d", grout: "#9684c0", rock: 0x38354e, trim: 0x88849f, light: 0xb9a1ed },
-  { base: "#40343c", tile: "#70616a", grout: "#3c2633", rock: 0x43343d, trim: 0x9f858a, light: 0xe57079 },
+  // Stage 25: Glacial Citadel (es kristal biru gelap & pilar kristal fajar)
+  { base: "#1e3344", tile: "#3b627a", grout: "#172836", rock: 0x1f3647, trim: 0x8fdcf0, light: 0x5cd0f0 },
+  // Stage 50: Volcanic Caldera (obsidian hitam arang, retakan lava membara)
+  { base: "#1a1415", tile: "#2b1f21", grout: "#ff4d1c", rock: 0x1f1718, trim: 0x583e3c, light: 0xff6622 },
+  // Stage 75: Cosmic Void (abyss ungu pekat, rune galaksi kosmik)
+  { base: "#161124", tile: "#2a203f", grout: "#9d68fc", rock: 0x1d1630, trim: 0x765ba8, light: 0xb582ff },
+  // Stage 100: Divine Golden Sanctum (marmer hitam-emas elegan, hangat, tidak menyilaukan)
+  { base: "#181512", tile: "#2c251d", grout: "#dfb242", rock: 0x221c15, trim: 0xf5ca58, light: 0xffd768 },
 ];
+
+const STAGES = [25, 50, 75, 100] as const;
 
 function tiles(theme: (typeof THEMES)[number], index: number) {
   const canvas = document.createElement("canvas");
@@ -16,13 +26,15 @@ function tiles(theme: (typeof THEMES)[number], index: number) {
   if (!ctx) throw new Error("Canvas 2D unavailable");
   ctx.fillStyle = theme.base;
   ctx.fillRect(0, 0, 512, 512);
-  for (let y = 0; y < 16; y++) {
-    for (let x = 0; x < 16; x++) {
+  const rows = 16;
+  const size = 512 / rows;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < rows; x++) {
       ctx.fillStyle = (x + y) % 3 === 0 ? theme.base : theme.tile;
-      ctx.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+      ctx.fillRect(x * size + 1.5, y * size + 1.5, size - 3, size - 3);
       ctx.strokeStyle = theme.grout;
-      ctx.lineWidth = index === 1 ? 2 : 1;
-      ctx.strokeRect(x * 32 + 1, y * 32 + 1, 30, 30);
+      ctx.lineWidth = index === 1 || index === 3 ? 2 : 1.5;
+      ctx.strokeRect(x * size + 1.5, y * size + 1.5, size - 3, size - 3);
     }
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -35,49 +47,83 @@ export function createBossTerrain() {
     const root = new THREE.Group();
     root.name = `boss-terrain-${index}`;
     root.visible = false;
-    const points: V3[] = index === 1
-      ? [[-17.8,0,-21],[17.8,0,-21],[22,0,0],[17.8,0,21],[-17.8,0,21],[-22,0,0]]
-      : index === 2
-        ? [[-12,0,-21],[12,0,-21],[12,0,-7],[21,0,-7],[21,0,7],[12,0,7],[12,0,21],[-12,0,21],[-12,0,7],[-21,0,7],[-21,0,-7],[-12,0,-7]]
-        : [[index === 0 ? -21 : -20,0,-21],[index === 0 ? 21 : 20,0,-21],[index === 0 ? 21 : 20,0,21],[index === 0 ? -21 : -20,0,21]];
+    const stage = STAGES[index]!;
+
+    // Bentuk melengkung organik 35% lebih luas, mengikuti formula organicArenaRadius
+    const numPoints = 64;
+    const points: V3[] = [];
+    for (let i = 0; i < numPoints; i++) {
+      const angle = (i / numPoints) * TAU;
+      const r = organicArenaRadius(stage, angle);
+      points.push([Math.cos(angle) * r, 0, Math.sin(angle) * r]);
+    }
+
     const shape = new THREE.Shape(points.map((p) => new THREE.Vector2(p[0], -p[2])));
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1.6, bevelEnabled: false, steps: 1 });
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 2.2, bevelEnabled: false, steps: 1 });
     const uv = geometry.getAttribute("uv");
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + 22) / 44, (uv.getY(i) + 22) / 44);
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (uv.getX(i) + 32) / 64, (uv.getY(i) + 32) / 64);
+    }
+
     const floor = new THREE.Mesh(geometry, new THREE.MeshToonMaterial({ map: tiles(theme, index) }));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -1.6;
+    floor.position.y = -2.2;
     root.add(floor);
 
     const pb = new PB();
-    for (let side = -1; side <= 1; side += 2) {
-      pb.add(box(index === 2 ? 23 : 42, 0.16, 0.38), theme.trim, [0, 0.08, side * 20.7]);
-      if (index !== 2) pb.add(box(0.38, 0.16, 40), theme.trim, [side * (index === 0 ? 20.7 : index === 1 ? 17.4 : 19.7), 0.08, 0]);
-      for (let i = 0; i < 7; i++) {
-        const z = -18 + i * 6;
-        const width = index === 2 ? 12 : index === 1 ? 22 - Math.abs(z) * 0.2 : index === 0 ? 21 : 20;
-        pb.add(box(2, 1.4, 3), theme.rock, [side * (width + 1), -1, z], [0, side * 0.07, 0]);
-        if (index === 0) pb.aim(crystal(0.7, 3 + (i % 3), 5, 0.22), theme.trim, [side * (width + 2), -0.4, z], [side * 0.25, 1, 0.1]);
-        else if (index === 1) pb.add(cyl(0.8, 1.2, 3 + (i % 2), 6), theme.rock, [side * (width + 2), 0.1, z]);
-        else pb.add(box(1.5, 2 + (i % 3), 1.5), theme.rock, [side * (width + 2), 0.3, z], [0.1, side * 0.2, 0.1]);
+
+    if (index === 0) {
+      // Stage 25: Kristal glasial dan taring es purba di sekeliling pinggiran
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * TAU;
+        const r = organicArenaRadius(stage, a) + 0.6;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pb.add(box(2.2, 1.4, 2.8), theme.rock, [x, -0.6, z], [0, a, 0]);
+        pb.aim(crystal(0.65, 3.2 + (i % 4) * 0.8, 5, 0.22), theme.trim, [x * 1.04, -0.2, z * 1.04], [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4], 1, "ice");
       }
-    }
-    if (index === 0 || index === 3) {
-      for (let i = 0; i < 5; i++) pb.add(box(16, 0.3 + i * 0.22, 2), theme.trim, [0, -0.2 - i * 0.11, -22 - i * 2]);
-      for (const side of [-1, 1]) {
-        pb.add(box(3, 10, 3), theme.rock, [side * 9, 4, -29]);
-        pb.add(box(0.2, 8, 0.2), theme.light, [side * 9, 4, -27.4], [0, 0, 0], 1, "glow");
-      }
-      pb.add(box(21, 2.2, 3.4), theme.trim, [0, 9, -29]);
     } else if (index === 1) {
-      for (const side of [-1, 1]) pb.add(box(12, 0.08, 60), theme.light, [side * 29, -1.8, 0], [0, 0, 0], 1, "glow");
-      for (let i = 0; i < 9; i++) pb.add(cyl(2, 3, 7 + (i % 4), 6), theme.rock, [(i - 4) * 7, -1, -32], [0, i * 0.7, 0]);
-    } else {
-      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
-        pb.add(box(5, 0.9, 4), theme.rock, [side * (17 + i * 5), -2 - i * 0.7, -14 + (i % 2) * 28], [0.15, i * 0.3, 0.2]);
+      // Stage 50: Batu basalt hitam terbelah dan pilar bara api menyala
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * TAU;
+        const r = organicArenaRadius(stage, a) + 0.8;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pb.add(cyl(1.2, 1.8, 3.5 + (i % 3), 6), theme.rock, [x, 0.2, z], [0, a, 0]);
+        if (i % 2 === 0) {
+          pb.add(box(0.6, 0.1, 3.5), theme.light, [x * 0.95, 0.05, z * 0.95], [0, a + PI / 2, 0], 1, "glow");
+        }
       }
-      for (const side of [-1, 1]) pb.add(box(0.12, 0.05, 42), theme.light, [side * 10, 0.03, 0], [0, 0, 0], 1, "glow");
+    } else if (index === 2) {
+      // Stage 75: Monolit kubus melayang dan retakan gravitasi kosmik
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * TAU;
+        const r = organicArenaRadius(stage, a) + 1.2;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pb.add(box(2.6, 2.5 + (i % 3) * 1.2, 2.2), theme.rock, [x, 0.4, z], [0.1, a, 0.15]);
+        pb.add(tor(1.0, 0.06, TAU, 12), theme.light, [x, 2.2, z], [PI / 2, 0, a], 1, "glow");
+      }
+    } else {
+      // Stage 100: 8 Pilar marmer agung, lingkaran cincin emas sakral, tidak menyilaukan
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        const r = organicArenaRadius(stage, a) - 0.8;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        // Pilar marmer silinder berundak
+        pb.add(cyl(0.8, 1.1, 10, 8), theme.rock, [x, 4.6, z]);
+        pb.add(box(2.2, 0.6, 2.2), theme.trim, [x, 0.3, z]);
+        pb.add(box(2.0, 0.6, 2.0), theme.trim, [x, 9.6, z]);
+        // Cincin emas bercahaya lembut di puncak pilar
+        pb.add(tor(1.2, 0.09, TAU, 16), theme.trim, [x, 10.4, z], [PI / 2, 0, 0]);
+        pb.aim(crystal(0.35, 1.3, 4, 0.2), theme.light, [x, 10.5, z], [0, 1, 0], 1, "glow");
+      }
+      // Pagar berukir emas melingkar di sekeliling pinggiran
+      for (let i = 0; i < 32; i++) {
+        const a = (i / 32) * TAU;
+        const r = organicArenaRadius(stage, a);
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pb.add(box(1.8, 0.35, 0.45), theme.trim, [x, 0.15, z], [0, a + PI / 2, 0]);
+      }
     }
+
     pb.build(root);
     return root;
   });
