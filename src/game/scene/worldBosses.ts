@@ -496,6 +496,9 @@ function kingOfHeroes(): BossRig {
         const T1 = GIL_Q.rise, ch = Math.min(1, k.enuma.t / KING.enuma.charge);
         fake.ea = { t: k.enuma.t >= KING.enuma.charge ? T2 + 0.05 : ch < 0.12 ? (ch / 0.12) * T1 * 0.999 : T1 + (T2 - T1) * 0.98 * ((ch - 0.12) / 0.88) };
       }
+      // Ea belum full power: laser = Ea diarahkan lurus ke depan; badai petir = Ea diangkat ke langit & berputar
+      else if (k?.sk && k.sk.kind === 10) fake.ea = { t: GIL_Q.rise * 0.95 };
+      else if (k?.sk && k.sk.kind === 11) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       else if (k?.phase3 && !(k.exhaust > 0)) fake.ea = { t: T2 + 0.3 };
       else fake.ea = null;
       view.root.position.y = e.y;
