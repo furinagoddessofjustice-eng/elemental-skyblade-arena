@@ -10,7 +10,7 @@ import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { Hud } from "./Hud";
-import { ARENA_NAMES, bossDef, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS } from "./rules";
+import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS } from "./rules";
 
 export const game = createGame();
 let diagnostics: ReturnType<typeof createFrameProbe> | null = null;
@@ -80,7 +80,7 @@ function syncHud() {
     heroes: g.heroes.map((h) => ({ rCd: h.rCd, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     dashCd: g.p.dashCd,
-    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossDef(boss.boss).name, lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
+    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
     stacks: g.bossKills,
     banner: g.banner.t > 0 ? g.banner.text : "",
     covenant: g.orbsT,

@@ -84,12 +84,13 @@ describe("boss battle upgrades", () => {
     step(g,idle(),.02);expect(g.hp).toBeLessThan(hp);
   });
   it("matches organic ice/cosmic/celestial floors and clips the basalt banks", () => {
-    expect(constrainTerrain(25,30,0).x).toBeCloseTo(organicArenaRadius(25,0));
-    const caldera = constrainTerrain(50,30,21);
-    expect(Math.hypot(caldera.x,caldera.z)).toBeCloseTo(organicArenaRadius(50,Math.atan2(21,30)));
-    expect(constrainTerrain(75,30,0).x).toBeCloseTo(organicArenaRadius(75,0));
-    expect(constrainTerrain(100,30,0)).toEqual({x:20,z:0});
-    expect(constrainTerrain(100,0,30)).toEqual({x:0,z:22});
+    expect(constrainTerrain(25,40,0).x).toBeCloseTo(organicArenaRadius(25,0));
+    const caldera = constrainTerrain(50,40,28);
+    expect(Math.hypot(caldera.x,caldera.z)).toBeCloseTo(organicArenaRadius(50,Math.atan2(28,40)));
+    expect(constrainTerrain(75,40,0).x).toBeCloseTo(organicArenaRadius(75,0));
+    expect(constrainTerrain(100,40,0).x).toBeCloseTo(organicArenaRadius(100,0));
+    expect(constrainTerrain(100,0,40).z).toBeCloseTo(organicArenaRadius(100,Math.PI/2));
+    expect(organicArenaRadius(100,0)).toBeCloseTo(27);
     expect(Math.hypot(...Object.values(constrainTerrain(1,20,20)))).toBeCloseTo(20);
   });
 });

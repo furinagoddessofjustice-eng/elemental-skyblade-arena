@@ -2088,7 +2088,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
         break;
       }
     }
-    if (pr.x * pr.x + pr.z * pr.z > (ARENA_R + 8) * (ARENA_R + 8)) pr.life = 0;
+    if (pr.x * pr.x + pr.z * pr.z > (ARENA_R + 16) * (ARENA_R + 16)) pr.life = 0;
   }
   g.proj = g.proj.filter((pr) => pr.life > 0);
 

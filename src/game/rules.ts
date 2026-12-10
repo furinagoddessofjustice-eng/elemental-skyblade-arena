@@ -38,13 +38,16 @@ export const WORLD_NUKES = [
   { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "Masuk ke sanctuary cahaya!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
+/** World Boss floors are this much wider than the regular arena; floor and collision share it. */
+export const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
-  if (stage === 25) return 18.8 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1;
-  if (stage === 50) return 20 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8;
-  if (stage === 75) return 17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9;
+  const k = WORLD_ARENA_SCALE;
+  if (stage === 25) return k * (18.8 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1);
+  if (stage === 50) return k * (20 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
+  if (stage === 75) return k * (17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9);
   if (stage === 100) {
     const c = Math.cos(angle), s = Math.sin(angle);
-    return 1 / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
+    return k / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
   }
   return ARENA_R;
 }
@@ -216,12 +219,19 @@ export function waveSpec(wave: number) {
   const total = world ? 10 : boss ? 8 : Math.min(6 + Math.floor(wave * 1.2), 22);
   const zoneBonus = 1 + 0.35 * mobZone(wave);
 
-  // Pastikan Slime & Kroco zona selalu dijamin muncul dalam jumlah seimbang di setiap stage
-  const brutes = wave < 4 ? 0 : Math.min(1 + Math.floor(wave / 8), 3);
-  const shamans = wave < 3 ? 0 : Math.min(1 + Math.floor(wave / 10), 2);
-  const bats = wave < 2 ? 0 : Math.min(1 + Math.floor(wave / 6), 4);
+  // Each regular wave rotates a squad pattern so consecutive waves never feel identical.
+  const pattern = boss ? 0 : wave % 4;
+  const W = [
+    { s: 0.35, g: 0.35, b: 1, br: 1, sh: 1 },   // mixed host
+    { s: 0.7, g: 0.2, b: 1.5, br: 0.5, sh: 0.5 }, // swarm: slimes and flyers
+    { s: 0.2, g: 0.6, b: 0.5, br: 1.5, sh: 0.5 }, // warband: melee and heavies
+    { s: 0.25, g: 0.3, b: 1, br: 0.5, sh: 2 },    // ambush: ranged casters
+  ][pattern]!;
+  const brutes = wave < 4 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 8), 3) * W.br);
+  const shamans = wave < 3 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 10), 2) * W.sh);
+  const bats = wave < 2 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 6), 4) * W.b);
   const remaining = Math.max(4, total - brutes - shamans - bats);
-  const slimes = Math.max(2, Math.floor(remaining * 0.5));
+  const slimes = Math.max(2, Math.round(remaining * W.s / (W.s + W.g)));
   const goblins = Math.max(2, remaining - slimes);
 
   return {
@@ -254,6 +264,18 @@ export function capitanoLifeSteal(chilled: boolean) {
   return chilled ? 0.12 : 0.06;
 }
 
+/** Regular mini-boss look and name evolve per zone; two guardians alternate inside each zone. */
+export const ZONE_BOSS_NAMES = [
+  ["Frost Drake Guardian", "Yeti Berserker"],
+  ["Magma Wyrm", "Obsidian Juggernaut"],
+  ["Void Infiltrator", "Abyssal Herald"],
+  ["Divine Paladin", "Solar Cherub"],
+] as const;
+export function miniBossVariant(wave: number) { return (Math.max(1, Math.floor(wave / BOSS_EVERY)) - 1) % 2; }
+export function bossName(wave: number, boss: number) {
+  if (boss >= 3) return bossDef(boss).name;
+  return ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
+}
 export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan"] as const;
 export const WEATHER_NAMES = ["Siang Salju Cerah", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
