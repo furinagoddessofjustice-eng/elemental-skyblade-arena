@@ -32,27 +32,29 @@ describe("boss battle upgrades", () => {
     expect(hero.eCd).toBeCloseTo(9.885);
     expect(g.hp).toBeCloseTo(1000+g.maxHp*.012*.05);
   });
-  it.each([25,50,75,100])("cycles seven patterns and a cinematic nuke at stage %i", (stage) => {
+  it.each([25,50,75,100])("uses 2 skills in phase 1 and 3 other skills plus a cinematic nuke in phase 2 at stage %i", (stage) => {
     vi.spyOn(Math,"random").mockReturnValue(.1);
     const g=createGame();startWorldBossTest(g,stage);
     const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
     boss.spawnT=0;
-    const patterns=[];
-    for(let i=0;i<8;i++) {
-      boss.wind=0;boss.atkCd=0;g.bossNuke=null;
+    const run = (n:number) => { const out:number[]=[]; for(let i=0;i<n;i++) {
+      boss.wind=0;boss.atkCd=0;boss.mv=null;g.bossNuke=null;g.bfx=[];
       g.tele=[];g.timed=[];
       step(g,idle(),.02);
-      patterns.push(boss.attack);
-      expect(g.tele.length+g.timed.length+(g.bossNuke ? 1 : 0)).toBeGreaterThan(0);
-    }
-    expect(patterns).toEqual([0,1,2,3,4,5,6,7]);
+      out.push(boss.attack);
+      expect(g.tele.length+g.timed.length+g.bfx.length+(g.bossNuke ? 1 : 0)).toBeGreaterThan(0);
+    } return out; };
+    const p1=run(4);
+    expect(new Set(p1)).toEqual(new Set([0,1]));
+    boss.phase=2;boss.attack=7;
+    expect(run(4)).toEqual([2,3,4,7]);
     expect(WORLD_ATTACKS[(stage/25)-1]).toHaveLength(8);
   });
   it.each([25,50,75,100])("stage %i nuke preserves its safe counterplay and damages an exposed hero", (stage) => {
     const prepare = () => {
       const g=createGame();startWorldBossTest(g,stage);
       const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
-      boss.spawnT=0;boss.attack=6;boss.wind=0;boss.atkCd=0;
+      boss.spawnT=0;boss.phase=2;boss.attack=4;boss.wind=0;boss.atkCd=0;
       step(g,idle(),.02);
       const nuke=g.bossNuke;if(!nuke) throw new Error("Missing nuke");
       nuke.t=nuke.dur-.02;nuke.tick=99;
