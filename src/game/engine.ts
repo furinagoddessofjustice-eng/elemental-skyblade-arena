@@ -244,13 +244,17 @@ export interface Chains { x: number; z: number; t: number; anchors: {x:number;y:
 export interface Ea { t: number; x: number; z: number; boom: boolean; }
 /** Secret Final Boss Gilgamesh: portal GOB, senjata yang ditembakkan, jerat Enkidu dan Enuma Elish. */
 export interface KingPortal { x: number; y: number; z: number; ax: number; ay: number; az: number; open: number; }
-export interface KingBlade { x: number; y: number; z: number; vx: number; vy: number; vz: number; tx: number; tz: number; t: number; life: number; stuck: number; focus: boolean; v: number; }
+export interface KingBlade { x: number; y: number; z: number; vx: number; vy: number; vz: number; tx: number; tz: number; t: number; life: number; stuck: number; focus: boolean; v: number;
+  /** Opsional (skill tambahan): damage % Max HP, radius ledakan, dan skala visual senjata. */
+  dmg?: number | undefined; r?: number | undefined; big?: number | undefined; }
+/** State skill tambahan Gilgamesh (Tembok Harta, Merodach, Vimana, Penjara Babylon, Ig-Alima). */
+export interface KingSkill { kind: number; t: number; x: number; z: number; dx: number; dz: number; gap: number; i: number; done: boolean; sx: number; sz: number; }
 export interface King {
   portals: KingPortal[];
   /** 1 = portal terbuka, 0 = menutup */
   open: number;
-  /** 0 diam, 1 hujan Gate of Babylon, 2 rentetan terpusat (setelah Enkidu) */
-  mode: 0 | 1 | 2;
+  /** 0 diam, 1 hujan Gate of Babylon, 2 rentetan terpusat (setelah Enkidu), 3+ skill tambahan (lihat KingSkill.kind) */
+  mode: number;
   t: number;
   dur: number;
   acc: number;
@@ -267,6 +271,13 @@ export interface King {
   warn: string;
   warnT: number;
   cycle: number;
+  /** Skill tambahan yang sedang berjalan. */
+  sk?: KingSkill | null;
+  /** Portal pengintai fase 2 (tidak ikut ditutup saat pola berganti). */
+  sky?: KingPortal[];
+  sniperT?: number;
+  /** Kapal Vimana (untuk render). */
+  vimana?: { x: number; y: number; z: number; yaw: number; on: number } | null;
 }
 export interface Game {
   hitstop: number;
@@ -1377,7 +1388,7 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
     const e = g.enemies[g.enemies.length - 1]!;
     e.spawnT = 2.6;
     e.yaw = 0;
-    g.king = { portals: [], open: 0, mode: 0, t: 0, dur: 0, acc: 0, fired: 0, fx: 0, fz: 0, focusShare: 0, blades: [], enkidu: null, enuma: null, rift: 0, exhaust: 0, phase2: false, warn: "", warnT: 0, cycle: 0 };
+    g.king = { portals: [], open: 0, mode: 0, t: 0, dur: 0, acc: 0, fired: 0, fx: 0, fz: 0, focusShare: 0, blades: [], enkidu: null, enuma: null, rift: 0, exhaust: 0, phase2: false, warn: "", warnT: 0, cycle: 0, sk: null, sky: [], sniperT: 0, vimana: null };
     sfx(g, "gil_gate");
   }
 }
@@ -1678,7 +1689,8 @@ function kingHurt(g: Game, frac: number) {
 function kingCancel(g: Game) {
   const k = g.king;
   if (!k) return;
-  k.mode = 0; k.open = 0; k.enkidu = null; k.enuma = null; k.focusShare = 0;
+  k.mode = 0; k.open = 0; k.enkidu = null; k.enuma = null; k.focusShare = 0; k.sk = null;
+  if (k.vimana) k.vimana.on = 0;
 }
 /** Portal emas melingkar di udara; `cx,cz` pusat lingkaran. */
 function kingPortals(k: King, n: number, cx: number, cz: number, rMin: number, rMax: number, yMin: number, yMax: number) {
@@ -1692,15 +1704,247 @@ function kingPortals(k: King, n: number, cx: number, cz: number, rMin: number, r
   }
   k.open = 1;
 }
-function kingFire(k: King, pt: KingPortal, tx: number, tz: number, focus: boolean) {
+function kingFire(k: King, pt: { x: number; y: number; z: number }, tx: number, tz: number, focus: boolean, o: { speed?: number; dmg?: number; r?: number; big?: number; v?: number } = {}) {
   const dx = tx - pt.x, dy = -pt.y, dz = tz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
-  const sp = KING.gate.speed;
-  k.blades.push({ x: pt.x, y: pt.y, z: pt.z, vx: dx / l * sp, vy: dy / l * sp, vz: dz / l * sp, tx, tz, t: 0, life: l / sp, stuck: 0, focus, v: Math.floor(rnd() * 3) });
-  if (k.blades.length > 320) k.blades.shift();
+  const sp = o.speed ?? KING.gate.speed;
+  k.blades.push({ x: pt.x, y: pt.y, z: pt.z, vx: dx / l * sp, vy: dy / l * sp, vz: dz / l * sp, tx, tz, t: 0, life: l / sp, stuck: 0, focus, v: o.v ?? Math.floor(rnd() * 4), dmg: o.dmg, r: o.r, big: o.big });
+  if (k.blades.length > KING_MAX_BLADES) k.blades.shift();
+}
+const KING_MAX_BLADES = 600;
+/** Arahkan portal ke titik target. */
+function kingAim(pt: KingPortal, tx: number, ty: number, tz: number) {
+  const dx = tx - pt.x, dy = ty - pt.y, dz = tz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
+  pt.ax = dx / l; pt.ay = dy / l; pt.az = dz / l;
+}
+function kingSkill(k: King, kind: number, x: number, z: number): KingSkill {
+  k.sk = { kind, t: 0, x, z, dx: 0, dz: 0, gap: 0, i: 0, done: false, sx: 0, sz: 0 };
+  k.mode = kind; k.t = 0; k.acc = 0; k.fired = 0;
+  return k.sk;
+}
+/** Tembok Harta: dinding portal berlapis di belakang Gilgamesh, menghadap pemain. */
+function kingWall(g: Game, e: Enemy, k: King) {
+  const c = KING.wall, p = g.p;
+  const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l;
+  const sk = kingSkill(k, 3, e.x, e.z); sk.dx = fx; sk.dz = fz;
+  k.portals = [];
+  for (let r = 0; r < c.rows; r++) for (let i = 0; i < c.cols; i++) {
+    const u = (i / (c.cols - 1) - 0.5) * c.spread + (r % 2 ? 0.7 : 0);
+    const x = e.x - fx * (3 + r * 0.8) - fz * u, z = e.z - fz * (3 + r * 0.8) + fx * u, y = 2.2 + r * 2.4 + Math.abs(u) * 0.12;
+    const pt: KingPortal = { x, y, z, ax: fx, ay: 0, az: fz, open: 0 };
+    k.portals.push(pt);
+  }
+  k.open = 1;
+  kingWarn(k, KING.text.wall, 1.4);
+  e.wind = c.dur + 0.9;
+  sfx(g, "king_portal");
+}
+/** Merodach: portal raksasa melacak pemain, mengunci, lalu pedang purba raksasa jatuh. */
+function kingMerodach(g: Game, e: Enemy, k: King) {
+  const p = g.p;
+  kingSkill(k, 4, p.x, p.z);
+  kingWarn(k, KING.text.merodach, KING.merodach.track + KING.merodach.lock);
+  e.wind = KING.merodach.track + KING.merodach.lock + 1.2;
+  sfx(g, "king_portal");
+}
+/** Vimana: terbang lurus melintasi posisi pemain sambil membom karpet senjata. */
+function kingVimana(g: Game, e: Enemy, k: King) {
+  const c = KING.vimana, p = g.p;
+  const a = Math.atan2(p.z - e.z, p.x - e.x) + (rnd() - 0.5) * 0.6;
+  const fx = Math.cos(a), fz = Math.sin(a);
+  const sk = kingSkill(k, 5, p.x - fx * c.len / 2, p.z - fz * c.len / 2);
+  sk.dx = fx; sk.dz = fz; sk.sx = e.x; sk.sz = e.z;
+  k.vimana = { x: e.x, y: e.y, z: e.z, yaw: Math.atan2(fx, fz), on: 0 };
+  k.portals = [];
+  kingWarn(k, KING.text.vimana, c.warn + 0.6);
+  e.wind = c.warn + c.fly + 1;
+  sfx(g, "king_portal");
+  sfx(g, "ea_spin");
+}
+/** Penjara Babylon: cincin portal rendah mengelilingi pemain, celah keluar ditandai. */
+function kingPrison(g: Game, e: Enemy, k: King) {
+  const c = KING.prison, p = g.p;
+  const sk = kingSkill(k, 6, p.x, p.z);
+  sk.gap = rnd() * TAU;
+  k.portals = [];
+  for (let i = 0; i < c.portals; i++) {
+    const a = sk.gap + ((i + c.gap / 2 + 0.5) / (c.portals + c.gap)) * TAU;
+    const x = p.x + Math.cos(a) * c.r, z = p.z + Math.sin(a) * c.r, y = 1.6 + (i % 3) * 1.5;
+    const pt: KingPortal = { x, y, z, ax: 0, ay: 0, az: 0, open: 0 };
+    kingAim(pt, p.x, 0.6, p.z);
+    k.portals.push(pt);
+  }
+  k.open = 1;
+  kingWarn(k, KING.text.prison, c.warn + 0.6);
+  e.wind = c.warn + c.dur + 0.8;
+  sfx(g, "king_portal");
+  sfx(g, "chain");
+}
+/** Ig-Alima: barisan pedang raksasa dari Gilgamesh menembus posisi pemain. */
+function kingIgAlima(g: Game, e: Enemy, k: King) {
+  const c = KING.igalima, p = g.p;
+  const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1;
+  const sk = kingSkill(k, 7, e.x, e.z); sk.dx = dx / l; sk.dz = dz / l;
+  k.portals = [];
+  for (let i = 0; i < c.count; i++) {
+    const x = e.x + sk.dx * (2.5 + i * c.step), z = e.z + sk.dz * (2.5 + i * c.step);
+    k.portals.push({ x, y: 15, z, ax: 0, ay: -1, az: 0, open: 0 });
+  }
+  k.open = 1;
+  kingWarn(k, KING.text.igalima, c.warn + 0.6);
+  e.wind = c.warn + c.count * c.delay + 1.2;
+  sfx(g, "king_portal");
+}
+/** Satu ledakan senjata besar: damage area pemain + efek. */
+function kingBigImpact(g: Game, x: number, z: number, r: number, frac: number, ring: number) {
+  const p = g.p;
+  if (d2(p.x, p.z, x, z) <= r * r) hurt(g, g.maxHp * frac, false);
+  addFx(g, FX.RING, x, 0.1, z, 0.7, r * ring, 0, 1);
+  addFx(g, FX.CRACKS, x, 0, z, 2.2, r * 0.35, rnd() * 6, 1);
+  puff(g, 1, x, 0.5, z, 26, 10);
+  g.shake = Math.max(g.shake, 0.75);
+  sfx(g, "gil_hit");
+}
+/** Jalankan skill tambahan per frame. */
+function updateKingSkill(g: Game, e: Enemy, k: King, dt: number) {
+  const sk = k.sk;
+  if (!sk) return;
+  const p = g.p;
+  sk.t += dt;
+  if (sk.kind === 3) {
+    // Tembok Harta: sapuan bergelombang kiri→kanan→kiri, tiap portal menembak lurus ke depan
+    const c = KING.wall;
+    if (sk.t > 0.7 && sk.t < 0.7 + c.dur) {
+      k.acc += dt;
+      while (k.acc >= c.rate) {
+        k.acc -= c.rate;
+        const ph = ((sk.t - 0.7) / c.dur) * 3;
+        const sweep = Math.abs(((ph % 2) + 2) % 2 - 1); // 0..1..0
+        const col = Math.min(c.cols - 1, Math.max(0, Math.round(sweep * (c.cols - 1) + (rnd() - 0.5) * 3)));
+        const row = Math.floor(rnd() * c.rows);
+        const pt = k.portals[row * c.cols + col];
+        if (!pt) continue;
+        const along = 6 + rnd() * 26;
+        const tx = pt.x + sk.dx * along, tz = pt.z + sk.dz * along;
+        kingFire(k, pt, tx, tz, false, { speed: c.speed, dmg: c.dmg });
+        kingAim(pt, tx, 0, tz);
+      }
+      if (rnd() < dt * 4) sfx(g, "gil_shot");
+    }
+    if (sk.t > 0.7 + c.dur + 0.4) { k.open = 0; k.mode = 0; k.sk = null; }
+  } else if (sk.kind === 4) {
+    // Merodach
+    const c = KING.merodach;
+    if (sk.t < c.track) { const f = 1 - Math.exp(-5 * dt); sk.x += (p.x - sk.x) * f; sk.z += (p.z - sk.z) * f; }
+    k.portals = [{ x: sk.x, y: c.height, z: sk.z, ax: 0, ay: -1, az: 0, open: Math.min(1, sk.t / 0.5) * 4.5 }];
+    k.open = 1;
+    if (!sk.done && sk.t >= c.track + c.lock) {
+      sk.done = true;
+      kingFire(k, { x: sk.x, y: c.height, z: sk.z }, sk.x, sk.z, false, { speed: c.speed, dmg: c.dmg, r: c.r, big: 6, v: 0 });
+      sfx(g, "gil_shot"); sfx(g, "king_laser");
+    }
+    if (sk.done && sk.t >= c.track + c.lock + c.height / c.speed + 0.05 && sk.i === 0) {
+      sk.i = 1;
+      // Gelombang kejut: pecahan senjata menyebar keluar
+      for (let i = 0; i < c.shards; i++) {
+        const a = (i / c.shards) * TAU, r = c.r + 2 + rnd() * 5;
+        kingFire(k, { x: sk.x, y: 9, z: sk.z }, sk.x + Math.cos(a) * r, sk.z + Math.sin(a) * r, false, { speed: 50, dmg: 0.05 });
+      }
+      addFx(g, FX.DOME, sk.x, 0, sk.z, 1, c.r * 1.6, 0, 1);
+      addFx(g, FX.ERUPTION, sk.x, 0, sk.z, 1, c.r * 2, 0, 1);
+      g.shake = 1;
+      sfx(g, "ea_boom");
+    }
+    if (sk.t >= c.track + c.lock + 1.4) { k.open = 0; k.mode = 0; k.sk = null; }
+  } else if (sk.kind === 5) {
+    // Vimana
+    const c = KING.vimana, v = k.vimana;
+    if (v) {
+      if (sk.t < c.warn) {
+        // naik ke kapal dan bergerak ke titik awal
+        const u = sk.t / c.warn, s3 = u * u * (3 - 2 * u);
+        v.on = Math.min(1, u * 2);
+        v.x = sk.sx + (sk.x - sk.sx) * s3; v.z = sk.sz + (sk.z - sk.sz) * s3; v.y = 2 + (c.height - 2) * s3;
+      } else if (sk.t < c.warn + c.fly) {
+        const u = (sk.t - c.warn) / c.fly;
+        v.x = sk.x + sk.dx * c.len * u; v.z = sk.z + sk.dz * c.len * u; v.y = c.height + Math.sin(u * Math.PI) * 1.2;
+        k.acc += dt;
+        while (k.acc >= c.rate) {
+          k.acc -= c.rate;
+          const side = (rnd() - 0.5) * 2 * c.strip, ahead = 2 + rnd() * 6;
+          const tx = v.x + sk.dx * ahead - sk.dz * side, tz = v.z + sk.dz * ahead + sk.dx * side;
+          kingFire(k, { x: v.x - sk.dz * side * 0.4, y: v.y - 0.6, z: v.z + sk.dx * side * 0.4 }, tx, tz, false, { speed: c.speed, dmg: c.dmg });
+        }
+        if (rnd() < dt * 5) sfx(g, "gil_shot");
+      } else {
+        v.on = Math.max(0, v.on - dt * 2);
+        v.y += (KING.hover - v.y) * (1 - Math.exp(-3 * dt));
+      }
+      e.x = v.x; e.z = v.z; e.y = v.y + 0.9; e.yaw = v.yaw;
+      if (sk.t >= c.warn + c.fly + 0.8) { k.mode = 0; k.sk = null; v.on = 0; }
+    }
+  } else if (sk.kind === 6) {
+    // Penjara Babylon: tiap portal menembak di sepanjang garis ke pusat
+    const c = KING.prison;
+    if (sk.t > c.warn && sk.t < c.warn + c.dur) {
+      k.acc += dt;
+      while (k.acc >= c.rate) {
+        k.acc -= c.rate;
+        const pt = k.portals[Math.floor(rnd() * k.portals.length)];
+        if (!pt) break;
+        const f = 0.25 + rnd() * 0.85;
+        const tx = pt.x + (sk.x - pt.x) * f + (rnd() - 0.5), tz = pt.z + (sk.z - pt.z) * f + (rnd() - 0.5);
+        kingFire(k, pt, tx, tz, false, { speed: c.speed, dmg: c.dmg });
+      }
+      if (rnd() < dt * 4) sfx(g, "gil_shot");
+    }
+    if (sk.t >= c.warn + c.dur + 0.3) { k.open = 0; k.mode = 0; k.sk = null; }
+  } else if (sk.kind === 7) {
+    // Ig-Alima: pedang raksasa jatuh berurutan
+    const c = KING.igalima;
+    const want = sk.t < c.warn ? 0 : Math.min(c.count, Math.floor((sk.t - c.warn) / c.delay) + 1);
+    while (sk.i < want) {
+      const pt = k.portals[sk.i]!;
+      kingFire(k, pt, pt.x, pt.z, false, { speed: c.speed, dmg: c.dmg, r: c.r, big: 3.4, v: sk.i % 2 ? 1 : 0 });
+      sk.i++;
+      sfx(g, "gil_shot");
+    }
+    if (sk.t >= c.warn + c.count * c.delay + 0.8) { k.open = 0; k.mode = 0; k.sk = null; }
+  }
+}
+/** Fase 2: portal pengintai di langit, menembak pemain secara berkala. */
+function updateKingSniper(g: Game, e: Enemy, k: King, dt: number) {
+  const sky = k.sky ?? (k.sky = []);
+  const c = KING.sniper, p = g.p;
+  const active = k.phase2 && k.exhaust <= 0 && !k.enuma;
+  if (active && sky.length === 0) {
+    for (let i = 0; i < c.portals; i++) {
+      const a = (i / c.portals) * TAU, r = 20 + rnd() * 6;
+      sky.push({ x: Math.cos(a) * r, y: 10 + rnd() * 6, z: Math.sin(a) * r, ax: 0, ay: -1, az: 0, open: 0 });
+    }
+  }
+  for (const pt of sky) { pt.open += ((active ? 0.8 : 0) - pt.open) * (1 - Math.exp(-3 * dt)); kingAim(pt, p.x, 0, p.z); }
+  if (!active) { if (sky.length && sky.every((pt) => pt.open < 0.02)) k.sky = []; return; }
+  k.sniperT = (k.sniperT ?? 0) - dt;
+  if (k.sniperT <= 0 && sky.length) {
+    k.sniperT = c.every * (0.7 + rnd() * 0.6);
+    const pt = sky[Math.floor(rnd() * sky.length)]!;
+    // Bidik sedikit di depan arah gerak pemain
+    kingFire(k, pt, p.x + (rnd() - 0.5) * 1.5, p.z + (rnd() - 0.5) * 1.5, false, { speed: c.speed, dmg: c.dmg });
+    sfx(g, "gil_shot");
+  }
 }
 function kingGate(g: Game, e: Enemy, k: King) {
   const c = KING.gate;
-  kingPortals(k, c.portals + Math.floor(rnd() * 3), 0, 0, 9, 22, 8, 12.5);
+  kingPortals(k, c.portals + Math.floor(rnd() * 8), 0, 0, 9, 24, 6, 15);
+  // Lapisan kedua: lengkungan portal di belakang Gilgamesh (seperti hero yang bisa dimainkan)
+  const back = Math.atan2(e.z - g.p.z, e.x - g.p.x);
+  for (let i = 0; i < 26; i++) {
+    const a = back + (i / 25 - 0.5) * 2.4, r = 3.5 + (i % 2) * 1.2;
+    const x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, y = 2 + (i % 4) * 1.6 + Math.abs(i / 25 - 0.5) * 3;
+    const pt: KingPortal = { x, y, z, ax: 0, ay: 0, az: 0, open: 0 };
+    kingAim(pt, g.p.x, 0, g.p.z);
+    k.portals.push(pt);
+  }
   k.mode = 1; k.t = 0; k.dur = c.dur; k.acc = 0;
   e.wind = c.dur + 0.6;
   sfx(g, "king_portal");
@@ -1729,9 +1973,10 @@ function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   if (!k) return;
   const p = g.p;
   if (k.exhaust > 0) { e.y += (0 - e.y) * (1 - Math.exp(-6 * dt)); e.wind = 0; return; }
-  const busy = k.mode !== 0 || !!k.enkidu || !!k.enuma;
-  const hover = k.enuma ? 2.6 : busy ? KING.hover : 0.5;
-  e.y += (hover - e.y) * (1 - Math.exp(-3 * dt));
+  const busy = k.mode !== 0 || !!k.enkidu || !!k.enuma || !!k.sk;
+  if (k.sk?.kind === 5) { if (e.wind > 0) e.wind = max0(e.wind - dt * sm); return; } // Vimana mengendalikan posisi
+  const hover = k.enuma ? KING.enuma.rise : busy ? KING.hover : 0.5;
+  e.y += (hover - e.y) * (1 - Math.exp(-(k.enuma ? 1.6 : 3) * dt));
   if (k.enuma) return;
   e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
   if (!busy) {
@@ -1745,12 +1990,18 @@ function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   if (e.wind > 0) e.wind = max0(e.wind - dt * sm);
   e.atkCd -= dt * sm * (k.phase2 ? 1.25 : 1);
   if (e.atkCd > 0 || busy) return;
-  const seq = k.phase2 ? [0, 1, 7] : [0, 1];
+  // Indeks pola = indeks nama di WORLD_ATTACKS[4]
+  const seq = k.phase2 ? [0, 4, 1, 7, 6, 2, 5, 3, 7] : [0, 1, 3, 2, 5, 6];
   const pat = seq[k.cycle % seq.length] ?? 0;
   k.cycle++;
   e.attack = pat;
   if (pat === 0) kingGate(g, e, k);
   else if (pat === 1) kingEnkidu(g, e, k);
+  else if (pat === 2) kingWall(g, e, k);
+  else if (pat === 3) kingMerodach(g, e, k);
+  else if (pat === 4) kingVimana(g, e, k);
+  else if (pat === 5) kingPrison(g, e, k);
+  else if (pat === 6) kingIgAlima(g, e, k);
   else kingEnuma(g, e, k);
   e.atkCd = (k.phase2 ? 1.2 : 1.8) + rnd() * 0.8;
 }
@@ -1766,6 +2017,7 @@ function updateKing(g: Game, dt: number) {
   if (!k.phase2 && frac < 0.5) {
     k.phase2 = true; e.phase = 2; e.speed *= 1.12;
     kingWarn(k, KING.text.phase2, 3);
+    sched(g, 3.2, () => { if (g.king === k && k.warnT <= 0) kingWarn(k, KING.text.sniper, 2.4); });
     addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 7, 0, 4);
     addFx(g, FX.RING, e.x, 0.1, e.z, 1.2, 12, 0, 4);
     puff(g, 4, e.x, 2, e.z, 60, 12);
@@ -1785,6 +2037,8 @@ function updateKing(g: Game, dt: number) {
     }
   }
   if (k.open === 0 && k.portals.length && k.portals.every((pt) => pt.open < 0.02)) k.portals = [];
+  updateKingSkill(g, e, k, dt);
+  updateKingSniper(g, e, k, dt);
 
   // Pola 1: hujan Gate of Babylon acak ke seluruh arena
   if (k.mode === 1) {
@@ -1861,8 +2115,11 @@ function updateKing(g: Game, dt: number) {
     landed++;
     if (b.focus) {
       if (k.focusShare > 0) kingHurt(g, k.focusShare);
-    } else if (d2(p.x, p.z, b.tx, b.tz) <= hitR2) {
-      hurt(g, g.maxHp * KING.gate.dmg, false);
+    } else if ((b.big ?? 1) > 2) {
+      b.stuck = 1.4;
+      kingBigImpact(g, b.tx, b.tz, b.r ?? KING.gate.hitR, b.dmg ?? KING.gate.dmg, b.big! > 4 ? 2.4 : 1.6);
+    } else if (d2(p.x, p.z, b.tx, b.tz) <= (b.r ? b.r * b.r : hitR2)) {
+      hurt(g, g.maxHp * (b.dmg ?? KING.gate.dmg), false);
     }
   }
   if (landed > 0) {
