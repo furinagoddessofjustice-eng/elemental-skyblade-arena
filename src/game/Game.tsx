@@ -114,6 +114,9 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const ents = useMemo(createEntities, []);
   const kingFx = useMemo(createKingFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
+  /** 0..1 bobot kamera sinematik Enuma Elish boss. */
+  const cine = useRef(0);
+  const cineLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
   const dark = useRef(0);
@@ -183,6 +186,34 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       tgt.current.z + Math.cos(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
     );
     c.lookAt(tgt.current);
+    // 4b. Sinematik Enuma Elish (boss Gilgamesh): kamera mundur ke sudut rendah di belakang pemain,
+    // menengadah ke Gilgamesh dan pusaran Ea, berputar perlahan, FOV melebar; guncangan saat ledakan.
+    const ken = game.king?.enuma;
+    const kingE = ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
+    cine.current += ((ken && kingE ? 1 : 0) - cine.current) * (1 - Math.exp(-(ken ? 2.2 : 3.5) * dt));
+    if (cine.current > 0.002 && kingE) {
+      const ch = ken ? Math.min(1, ken.t / KING.enuma.charge) : 1;
+      const bx = kingE.x, bz = kingE.z;
+      const ax = p.x - bx, az = p.z - bz, al = Math.hypot(ax, az) || 1;
+      const orbit = (ken?.t ?? 0) * 0.12;
+      const ox = ax / al, oz = az / al;
+      const rx = ox * Math.cos(orbit) - oz * Math.sin(orbit), rz = ox * Math.sin(orbit) + oz * Math.cos(orbit);
+      const back = 13 + ch * 7;
+      const cx = p.x + rx * back, cz = p.z + rz * back, cy = 2.2 + ch * 1.5;
+      const lx = (p.x + bx) / 2, lz = (p.z + bz) / 2, ly = kingE.y + 3 + ch * 4;
+      const w = cine.current * cine.current * (3 - 2 * cine.current);
+      const boom = ken && ken.t >= KING.enuma.charge ? 1 - Math.min(1, (ken.t - KING.enuma.charge) / 0.9) : 0;
+      const jit = (game.shake * 0.5 + boom * 0.8);
+      c.position.set(
+        c.position.x + (cx - c.position.x) * w + (Math.random() - 0.5) * jit * w,
+        c.position.y + (cy - c.position.y) * w + (Math.random() - 0.5) * jit * w,
+        c.position.z + (cz - c.position.z) * w + (Math.random() - 0.5) * jit * w,
+      );
+      cineLook.set(tgt.current.x + (lx - tgt.current.x) * w, tgt.current.y + (ly - tgt.current.y) * w, tgt.current.z + (lz - tgt.current.z) * w);
+      c.lookAt(cineLook);
+    }
+    const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0));
+    if (Math.abs(c.fov - wantFov) > 0.01) { c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); }
 
     // 5. scene
     const pxScale = (st.size.height * gl.getPixelRatio()) / (2 * Math.tan((c.fov * Math.PI) / 360));
