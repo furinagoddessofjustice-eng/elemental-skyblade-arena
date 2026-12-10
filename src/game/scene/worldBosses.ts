@@ -385,11 +385,29 @@ function kingOfHeroes(): BossRig {
       view.root.position.y = e.y;
       view.update(fake as unknown as Game, anim, () => {});
       if (k && k.exhaust > 0) {
-        // Exhausted: berlutut terengah-engah
-        r.body.position.y = -0.28 + Math.sin(t * 5) * 0.015;
-        r.torso.rotation.x = 0.55; r.head.rotation.x = 0.45;
-        r.legL.rotation.x = -1.35; r.legR.rotation.x = 0.25;
-        r.armL.rotation.set(0.35, 0, 0.35); r.armR.rotation.set(-0.5, 0, -0.2);
+        // Exhausted: berdiri tegak dengan dua kaki menapak (kuda-kuda lebar), membungkuk terengah-engah,
+        // tangan kanan bertumpu ke depan seolah menancapkan Ea, tangan kiri di pinggang. Tidak ada kaki yang terangkat.
+        const breath = Math.sin(t * 5);
+        r.body.position.y = -0.03 + breath * 0.012;
+        r.body.rotation.set(0, 0, 0);
+        r.legL.rotation.set(0.06, 0, 0.13); r.legR.rotation.set(-0.06, 0, -0.13);
+        r.torso.rotation.set(0.32 + breath * 0.025, 0.12, 0);
+        r.head.rotation.set(0.22 - breath * 0.04, -0.1, 0);
+        r.armR.rotation.set(-0.7, 0, -0.12);
+        r.armL.rotation.set(0.15, 0, 0.75);
+      } else if (k?.sk?.kind === 5 && (k.vimana?.on ?? 0) > 0.2) {
+        // Di atas Vimana: berdiri angkuh dengan tangan bersedekap
+        r.body.position.y = 0; r.body.rotation.set(0, 0, 0);
+        r.legL.rotation.set(0, 0, 0.06); r.legR.rotation.set(0, 0, -0.06);
+        r.torso.rotation.set(-0.05, 0, 0);
+        r.head.rotation.set(-0.12, 0, 0);
+        r.armL.rotation.set(-1.25, 0, -0.85); r.armR.rotation.set(-1.15, 0, 0.85);
+      } else if (k && k.mode >= 3 && k.mode <= 7) {
+        // Skill tambahan: satu tangan terangkat memerintah harta Babylon, tangan lain di pinggang
+        r.legL.rotation.set(0, 0, 0.08); r.legR.rotation.set(0, 0, -0.08);
+        r.armR.rotation.set(-PI * 0.78, 0, -0.35);
+        r.armL.rotation.set(0.15, 0, 0.7);
+        r.head.rotation.set(-0.18, 0, 0);
       }
       if (e.spawnT > 0) { r.armL.rotation.set(0.1, 0, 0.5); r.armR.rotation.set(0.1, 0, -0.5); r.head.rotation.x = -0.2; }
     },
