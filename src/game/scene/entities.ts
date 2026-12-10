@@ -5,7 +5,8 @@ import { FX, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
-import { batGeo, bruteGeo, buildBosses, shamanGeo, type BossRig } from "./bosses";
+import { buildBosses, type BossRig } from "./bosses";
+import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
 import { createUltimates } from "./ultimates";
 
 const PI = Math.PI;
