@@ -45,9 +45,6 @@ export function flyerGeo(zone: number) {
   return pb.geometry("lit")!;
 }
 
-/** Glow pieces of flyers merge into their own instanced mesh. */
-export function flyerGlow(zone: number) { return glowOnly(flyerGeoPB(zone)); }
-
 /** Heavies: furred yeti, fire bull, void serpent, paladin cavalry. Body faces +Z, ground at y=0. */
 export function heavyGeo(zone: number) {
   const pb = new PB();
@@ -146,5 +143,3 @@ export function casterGeo(zone: number) {
   return pb.geometry("lit")!;
 }
 
-function flyerGeoPB(_z: number) { return new PB(); }
-function glowOnly(_pb: PB) { return null; }

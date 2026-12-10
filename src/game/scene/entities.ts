@@ -1517,14 +1517,14 @@ export function createEntities() {
       o.position.set(e.x, e.y, e.z);
       const z = Math.max(0, Math.min(3, e.zone));
       if (e.kind === 0) {
-        if (ns[z] >= 40) continue;
+        if ((ns[z] ?? 0) >= 40) continue;
         const sq = 1 + Math.sin(e.anim * 10) * 0.12 + (e.wind > 0 ? 0.3 : 0);
         o.rotation.set(0, e.yaw, 0);
         o.scale.set(sc * (2 - sq) * (hit ? 1.15 : 1), sc * sq, sc * (2 - sq));
         o.updateMatrix();
-        slimes[z].setMatrixAt(ns[z], o.matrix);
+        slimes[z]!.setMatrixAt(ns[z], o.matrix);
         if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : 0xffffff));
-        slimes[z].setColorAt(ns[z]++, col);
+        slimes[z]!.setColorAt(ns[z]!++, col);
       } else if (e.kind === 3) {
         if (nbat >= 24) continue;
         const flap = e.freezeT > 0 ? 0 : Math.sin(t * 20 + e.id);
@@ -1548,12 +1548,12 @@ export function createEntities() {
         shamans.setMatrixAt(nsh, o.matrix);
         shamans.setColorAt(nsh++, col);
       } else {
-        if (ng[z] >= 40) continue;
+        if ((ng[z] ?? 0) >= 40) continue;
         o.rotation.set(e.wind > 0 ? 0.5 : Math.sin(e.anim * 9) * 0.08, e.yaw, Math.sin(e.anim * 9) * 0.1);
         o.scale.setScalar(sc * (hit ? 1.12 : 1));
         o.updateMatrix();
-        goblins[z].setMatrixAt(ng[z], o.matrix);
-        goblins[z].setColorAt(ng[z]++, col);
+        goblins[z]!.setMatrixAt(ng[z], o.matrix);
+        goblins[z]!.setColorAt(ng[z]!++, col);
       }
     }
     for (const b of bosses) if (b !== bossSeen) b.root.visible = false;
@@ -1568,11 +1568,11 @@ export function createEntities() {
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
     for (let i = 0; i < 4; i++) {
-      slimes[i].count = ns[i];
-      goblins[i].count = ng[i];
-      slimes[i].instanceMatrix.needsUpdate = goblins[i].instanceMatrix.needsUpdate = true;
-      if (slimes[i].instanceColor) slimes[i].instanceColor.needsUpdate = true;
-      if (goblins[i].instanceColor) goblins[i].instanceColor.needsUpdate = true;
+      slimes[i]!.count = ns[i];
+      goblins[i]!.count = ng[i];
+      slimes[i]!.instanceMatrix.needsUpdate = goblins[i]!.instanceMatrix.needsUpdate = true;
+      if (slimes[i]!.instanceColor) slimes[i]!.instanceColor.needsUpdate = true;
+      if (goblins[i]!.instanceColor) goblins[i]!.instanceColor.needsUpdate = true;
     }
     iceBlocks.count = ni;
     iceBlocks.instanceMatrix.needsUpdate = true;
