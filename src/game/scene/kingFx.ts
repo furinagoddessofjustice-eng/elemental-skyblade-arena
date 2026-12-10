@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { Game } from "../engine";
 import { KING } from "../rules";
-import { PB, box, cone, cyl, glowSprite, mats, sph, tor } from "./builders";
+import { PB, box, cone, crystal, cyl, glowSprite, mats, oct, shard, tor } from "./builders";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -38,29 +38,29 @@ export function createKingFx() {
   const col = new THREE.Color();
   const sigil = sigilTexture();
 
-  // ---------- portal Gate of Babylon ----------
-  const portalRing = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.07, 5, 28), add(0xffd25a, 0.95), MAX_PORTALS);
-  const portalDisc = new THREE.InstancedMesh(new THREE.CircleGeometry(0.98, 28), new THREE.MeshBasicMaterial({ map: sigil, color: 0xffc23a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), MAX_PORTALS);
-  const portalCore = new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 20), add(0xfff1b8, 0.55), MAX_PORTALS);
-  for (const m of [portalRing, portalDisc, portalCore]) { m.frustumCulled = false; m.count = 0; root.add(m); }
+  // ---------- Gate of Babylon: geometri sama persis dengan skill Gilgamesh yang bisa dimainkan ----------
+  const GOLD = 0xffd257, PALE = 0xfff4c8, DEEP = 0xd99a2a;
+  const Z0: [number, number, number] = [0, 0, 0];
+  const geoOf = (b: PB, kind: "lit" | "glow" = "lit") => { const geo = b.geometry(kind); if (!geo) throw new Error("Missing Gilgamesh geometry"); return geo; };
+  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; root.add(m); return m; };
+  const portalGeo = geoOf(new PB().add(tor(1, 0.11, TAU, 28), GOLD, Z0, Z0, 1, "glow").add(tor(0.72, 0.04, TAU, 24), PALE, Z0, Z0, 1, "glow").add(tor(0.45, 0.03, TAU, 20), GOLD, Z0, Z0, 1, "glow"), "glow");
+  const portalRing = inst(portalGeo, mats().glow, MAX_PORTALS);
+  const portalDisc = inst(new THREE.CircleGeometry(0.95, 24), add(0xffc94a, 0.6), MAX_PORTALS);
+  const bloomSrc = glowSprite(GOLD, 1);
+  const portalCore = inst(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: bloomSrc.material.map, color: GOLD, transparent: true, opacity: 0.48, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), MAX_PORTALS);
+  bloomSrc.material.dispose();
 
-  // ---------- senjata emas (pedang, tombak, kapak) ----------
-  const sw = new PB()
-    .add(box(0.16, 1.5, 0.05), 0xffffff, [0, 0.95, 0])
-    .add(cone(0.11, 0.35, 4), 0xffffff, [0, 1.87, 0], [0, PI / 4, 0])
-    .add(box(0.55, 0.09, 0.12), 0xffd25a, [0, 0.18, 0])
-    .add(cyl(0.04, 0.04, 0.32, 6), 0x8a5a1a, [0, -0.02, 0])
-    .add(sph(0.06, 6, 5), 0xffd25a, [0, -0.2, 0])
-    .geometry("lit")!;
-  sw.rotateX(PI / 2); // ujung menghadap +Z
-  const blades = new THREE.InstancedMesh(sw, mats().lit, MAX_BLADES);
-  blades.frustumCulled = false; blades.count = 0;
-  const trail = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.09, 1, 5).rotateX(PI / 2), add(0xffd25a, 0.55), MAX_BLADES);
-  trail.frustumCulled = false; trail.count = 0;
-  // penanda jatuhnya senjata di lantai
-  const mark = new THREE.InstancedMesh(new THREE.RingGeometry(0.75, 1, 20).rotateX(-PI / 2), add(0xffb43a, 0.7), MAX_BLADES);
-  mark.frustumCulled = false; mark.count = 0;
-  root.add(blades, trail, mark);
+  // ---------- harta senjata GOB: pedang, tombak, pedang bergelombang, kapak (sama dengan in-game) ----------
+  const weaponGeos = [
+    new PB().add(box(0.2, 0.04, 1.5), PALE, [0, 0, 0.55]).aim(shard(0.2, 0.35, 0.3), PALE, [0, 0, 1.3], [0, 0, 1]).add(box(0.06, 0.06, 1.4), GOLD, [0, 0, 0.55]).add(box(0.55, 0.08, 0.08), GOLD, [0, 0, -0.22]).add(cyl(0.035, 0.035, 0.4, 5), DEEP, [0, 0, -0.45], [PI / 2, 0, 0]).add(oct(0.07), 0xff4a3a, [0, 0, -0.68]),
+    new PB().add(cyl(0.035, 0.035, 2.2, 5), GOLD, Z0, [PI / 2, 0, 0]).aim(crystal(0.12, 0.7, 4, 0.2), PALE, [0, 0, 1.05], [0, 0, 1]).add(tor(0.12, 0.02, TAU, 10), DEEP, [0, 0, 1]).aim(shard(0.12, 0.3), GOLD, [0, 0, 1.05], [0.7, 0, -1]).aim(shard(0.12, 0.3), GOLD, [0, 0, 1.05], [-0.7, 0, -1]),
+    (() => { const b = new PB().add(cyl(0.035, 0.035, 0.4, 5), DEEP, [0, 0, -0.55], [PI / 2, 0, 0]).add(box(0.4, 0.07, 0.07), GOLD, [0, 0, -0.33]); for (let i = 0; i < 6; i++) b.add(box(0.2 - i * 0.015, 0.035, 0.3), i % 2 ? PALE : 0xffe6a0, [i * i * 0.012, 0, -0.15 + i * 0.27], [0, i * 0.09, 0]); return b; })(),
+    new PB().add(cyl(0.04, 0.04, 1.8, 5), DEEP, Z0, [PI / 2, 0, 0]).add(cyl(0.38, 0.38, 0.05, 12), PALE, [0.25, 0, 0.75], Z0, [1, 1, 0.75]).add(cyl(0.38, 0.38, 0.05, 12), PALE, [-0.25, 0, 0.75], Z0, [1, 1, 0.75]).add(oct(0.1), GOLD, [0, 0, 0.75]).aim(cone(0.06, 0.3, 4), GOLD, [0, 0, 1], [0, 0, 1]),
+  ].map((b) => geoOf(b));
+  const blades = weaponGeos.map((geo) => inst(geo, mats().lit, MAX_BLADES));
+  // jejak cahaya tipis & penanda lantai
+  const trail = inst(new THREE.CylinderGeometry(0.02, 0.07, 1, 5).rotateX(PI / 2), add(0xffd25a, 0.45), MAX_BLADES);
+  const mark = inst(new THREE.RingGeometry(0.75, 1, 20).rotateX(-PI / 2), add(0xffb43a, 0.6), MAX_BLADES);
 
   // ---------- Jerat Enkidu ----------
   const enk = new THREE.Group(); root.add(enk);
@@ -69,10 +69,12 @@ export function createKingFx() {
   const enkRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64).rotateX(-PI / 2), add(0xfff0a0, 0.95));
   enkCircle.position.y = 0.06; enkFill.position.y = 0.07; enkRing.position.y = 0.08;
   enk.add(enkCircle, enkFill, enkRing);
-  const LINKS = 16, CHAINS = 8;
-  const links = new THREE.InstancedMesh(new THREE.TorusGeometry(0.14, 0.035, 5, 10), new THREE.MeshToonMaterial({ color: 0xe9c25a, emissive: 0x6b4a10, gradientMap: mats().grad }), LINKS * CHAINS);
-  links.frustumCulled = false; links.count = 0;
-  root.add(links);
+  // Rantai Enkidu: mata rantai, kepala tombak & portal jangkar sama dengan Ultimate Gilgamesh in-game
+  const LINKS = 48, CHAINS = 6;
+  const linkMat = new THREE.MeshToonMaterial({ color: 0xe8dcb0, gradientMap: mats().grad, transparent: true, opacity: 1 });
+  const links = inst(new THREE.TorusGeometry(0.16, 0.045, 5, 10), linkMat, LINKS * CHAINS);
+  const spearMat = add(GOLD, 1); spearMat.blending = THREE.NormalBlending;
+  const spears = inst(geoOf(new PB().aim(crystal(0.16, 0.8, 4, 0.2), 0xffffff, Z0, [0, 0, 1], 1, "glow").aim(shard(0.12, 0.3), 0xffffff, [0, 0, 0.1], [0.8, 0, -1], 1, "glow").aim(shard(0.12, 0.3), 0xffffff, [0, 0, 0.1], [-0.8, 0, -1], 1, "glow"), "glow"), spearMat, CHAINS);
 
   // ---------- Enuma Elish: zona suci & pusaran Ea ----------
   const safe = new THREE.Group(); root.add(safe);
@@ -99,68 +101,50 @@ export function createKingFx() {
     if (!k) return;
     const boss = g.enemies.find((e) => e.kind === 2 && e.boss === 7 && !e.dead);
 
-    // portal
+    // portal (gaya in-game: tiga cincin emas + inti + pendar)
     let n = 0;
-    for (const p of k.portals) {
-      if (n >= MAX_PORTALS || p.open < 0.02) continue;
-      v.set(p.ax, p.ay, p.az).normalize();
-      q.setFromUnitVectors(Zf, v);
-      o.position.set(p.x, p.y, p.z);
-      o.quaternion.copy(q);
-      o.scale.setScalar(1.25 * p.open);
+    const portal = (x: number, y: number, z: number, ax: number, ay: number, az: number, sc: number) => {
+      if (n >= MAX_PORTALS || sc <= 0.01) return;
+      o.position.set(x, y, z);
+      v.set(x + ax, y + ay, z + az);
+      o.lookAt(v);
+      o.rotateZ(t * 1.5 + n);
+      o.scale.setScalar(sc);
       o.updateMatrix();
-      portalRing.setMatrixAt(n, o.matrix);
-      o.rotateZ(t * 2 + n);
-      o.updateMatrix();
-      portalDisc.setMatrixAt(n, o.matrix);
-      o.scale.setScalar(1.25 * p.open * (0.85 + Math.sin(t * 9 + n) * 0.12));
-      o.updateMatrix();
-      portalCore.setMatrixAt(n, o.matrix);
+      portalRing.setMatrixAt(n, o.matrix); portalDisc.setMatrixAt(n, o.matrix); portalCore.setMatrixAt(n, o.matrix);
       n++;
-    }
-    for (const m of [portalRing, portalDisc, portalCore]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+    };
+    k.portals.forEach((p, i) => portal(p.x, p.y, p.z, p.ax, p.ay, p.az, 1.2 * p.open * (1 + Math.sin(t * 6 + i) * 0.05)));
 
-    // senjata, jejak cahaya & penanda lantai
-    let nb = 0, nm = 0;
+    // senjata
+    const nbl = [0, 0, 0, 0];
+    let nt = 0, nm = 0;
     for (const b of k.blades) {
-      if (nb >= MAX_BLADES) break;
-      if (b.stuck > 0) {
-        v.set(b.vx, b.vy, b.vz).normalize();
-        o.position.set(b.x - v.x * 0.6, b.y + 0.9 * Math.min(1, -v.y), b.z - v.z * 0.6);
-      } else {
-        v.set(b.vx, b.vy, b.vz).normalize();
-        o.position.set(b.x, b.y, b.z);
-      }
-      o.quaternion.setFromUnitVectors(Zf, v);
-      o.scale.setScalar(b.stuck > 0 ? Math.min(1, b.stuck / 0.25) * 1.4 : 1.4);
+      const im = blades[b.v % 4]!, c = nbl[b.v % 4]!;
+      if (c >= MAX_BLADES) continue;
+      const stuck = b.stuck > 0;
+      o.position.set(b.x, b.y + (stuck ? 0.6 : 0), b.z);
+      v.set(o.position.x + b.vx, o.position.y + b.vy, o.position.z + b.vz);
+      o.lookAt(v);
+      o.scale.setScalar(stuck ? Math.max(0.01, Math.min(1, b.stuck / 0.25)) * 1.25 : 1.25);
       o.updateMatrix();
-      blades.setMatrixAt(nb, o.matrix);
-      blades.setColorAt(nb, col.set(b.v === 0 ? 0xffe08a : b.v === 1 ? 0xf2f2ff : 0xffb84a));
-      if (b.stuck <= 0) {
-        o.position.set(b.x - v.x * 1.4, b.y - v.y * 1.4, b.z - v.z * 1.4);
-        o.scale.set(1, 1, 3);
-        o.updateMatrix();
-        trail.setMatrixAt(nb, o.matrix);
-        if (nm < MAX_BLADES) {
-          const k2 = Math.min(1, b.t / b.life);
-          o.position.set(b.tx, 0.05, b.tz);
-          o.quaternion.identity();
-          o.scale.setScalar((b.focus ? 0.7 : KING.gate.hitR) * (0.4 + k2 * 0.6));
-          o.updateMatrix();
-          mark.setMatrixAt(nm++, o.matrix);
-        }
-      } else {
-        o.scale.setScalar(0); o.updateMatrix(); trail.setMatrixAt(nb, o.matrix);
+      im.setMatrixAt(c, o.matrix);
+      nbl[b.v % 4] = c + 1;
+      if (!stuck) {
+        o.translateZ(-1.6); o.scale.set(1, 1, 3); o.updateMatrix(); trail.setMatrixAt(nt++, o.matrix);
+        const k2 = Math.min(1, b.t / b.life);
+        o.position.set(b.tx, 0.05, b.tz); o.rotation.set(0, 0, 0);
+        o.scale.setScalar((b.focus ? 0.7 : KING.gate.hitR) * (0.4 + k2 * 0.6));
+        o.updateMatrix(); mark.setMatrixAt(nm++, o.matrix);
       }
-      nb++;
     }
-    blades.count = trail.count = nb; mark.count = nm;
-    blades.instanceMatrix.needsUpdate = trail.instanceMatrix.needsUpdate = mark.instanceMatrix.needsUpdate = true;
-    if (blades.instanceColor) blades.instanceColor.needsUpdate = true;
+    blades.forEach((im, i) => { im.count = nbl[i]!; im.instanceMatrix.needsUpdate = true; });
+    trail.count = nt; mark.count = nm;
+    trail.instanceMatrix.needsUpdate = mark.instanceMatrix.needsUpdate = true;
 
     // Enkidu
     const en = k.enkidu;
-    enk.visible = !!en && (!en.resolved || en.bind > 0);
+    enk.visible = !!en && !en.resolved;
     let nl = 0;
     if (en) {
       const r = KING.enkidu.r;
@@ -171,24 +155,34 @@ export function createKingFx() {
       enkFill.scale.setScalar(en.resolved ? 1 : warnK);
       (enkRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 18) * 0.35;
       if (en.bind > 0) {
-        const px = g.p.x, py = g.p.y + 1, pz = g.p.z;
-        const tight = Math.min(1, (KING.enkidu.bind - en.bind) / 0.25);
+        // portal jangkar muncul di udara, rantai melesat dengan kepala tombak lalu mengikat
+        const el = KING.enkidu.bind - en.bind;
+        const shoot = Math.min(1, el / 0.35);
+        const vis = Math.min(1, en.bind / 0.3);
+        linkMat.opacity = spearMat.opacity = vis;
+        const ex = g.p.x, ey = g.p.y + 1, ez = g.p.z;
         for (let c = 0; c < CHAINS; c++) {
-          const a = (c / CHAINS) * TAU + 0.3;
-          const ax = px + Math.cos(a) * 4.2, ay = c % 2 ? 3.2 : 0.1, az = pz + Math.sin(a) * 4.2;
-          for (let i = 0; i < LINKS; i++) {
-            const s = (i / LINKS) * tight;
-            o.position.set(ax + (px - ax) * s, ay + (py - ay) * s + Math.sin(s * PI) * 0.3, az + (pz - az) * s);
-            v.set(px - ax, py - ay, pz - az).normalize();
-            o.quaternion.setFromUnitVectors(Zf, v);
-            o.rotateZ(i % 2 ? PI / 2 : 0);
-            o.scale.setScalar(1);
-            o.updateMatrix();
+          const a = (c / CHAINS) * TAU + 0.4;
+          const ax = ex + Math.cos(a) * 5, ay = 2.4 + (c % 3) * 0.9, az = ez + Math.sin(a) * 5;
+          portal(ax, ay, az, ex - ax, 0, ez - az, 0.75 * Math.min(1, el / 0.25) * vis);
+          const dx = ex - ax, dy = ey - ay, dz = ez - az, len = Math.hypot(dx, dy, dz) || 1;
+          const spacing = Math.max(0.27, len / 47), N = Math.min(LINKS, Math.floor((len * shoot) / spacing) + 1);
+          for (let i = 0; i < N && nl < LINKS * CHAINS; i++) {
+            const u = Math.min(shoot, (i * spacing) / len), sag = Math.sin(u * PI) * 0.3 * (1 - shoot * 0.7);
+            o.position.set(ax + dx * u, ay + dy * u - sag, az + dz * u);
+            v.set(ex, ey, ez); o.lookAt(v); o.rotateY(PI / 2); o.rotateX(i % 2 ? PI / 2 : 0);
+            o.scale.setScalar(1); o.updateMatrix();
             links.setMatrixAt(nl++, o.matrix);
           }
+          o.position.set(ax + dx * shoot, ay + dy * shoot, az + dz * shoot);
+          v.set(o.position.x + dx, o.position.y + dy, o.position.z + dz); o.lookAt(v);
+          o.scale.setScalar(1.2); o.updateMatrix();
+          spears.setMatrixAt(c, o.matrix);
         }
       }
     }
+    spears.count = en && en.bind > 0 ? CHAINS : 0; spears.instanceMatrix.needsUpdate = true;
+    for (const m of [portalRing, portalDisc, portalCore]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
     links.count = nl; links.instanceMatrix.needsUpdate = true;
 
     // Enuma Elish
