@@ -17,6 +17,10 @@ import {
   DASH,
   ENEMY_STATS,
   FINAL_STAGE,
+  SECRET_STAGE,
+  KING,
+  KING_BOSS,
+  KING_HERO,
   HEROES,
   MOVE_SPEED,
   SWITCH_CD,
@@ -238,6 +242,32 @@ export interface Blade { x: number; y: number; z: number; vx: number; vy: number
 export interface Gate { t: number; fired: number; acc: number; portals: {x:number;y:number;z:number}[]; fx: number; fz: number; }
 export interface Chains { x: number; z: number; t: number; anchors: {x:number;y:number;z:number;ex:number;ez:number}[]; }
 export interface Ea { t: number; x: number; z: number; boom: boolean; }
+/** Secret Final Boss Gilgamesh: portal GOB, senjata yang ditembakkan, jerat Enkidu dan Enuma Elish. */
+export interface KingPortal { x: number; y: number; z: number; ax: number; ay: number; az: number; open: number; }
+export interface KingBlade { x: number; y: number; z: number; vx: number; vy: number; vz: number; tx: number; tz: number; t: number; life: number; stuck: number; focus: boolean; v: number; }
+export interface King {
+  portals: KingPortal[];
+  /** 1 = portal terbuka, 0 = menutup */
+  open: number;
+  /** 0 diam, 1 hujan Gate of Babylon, 2 rentetan terpusat (setelah Enkidu) */
+  mode: 0 | 1 | 2;
+  t: number;
+  dur: number;
+  acc: number;
+  fired: number;
+  fx: number;
+  fz: number;
+  focusShare: number;
+  blades: KingBlade[];
+  enkidu: { x: number; z: number; t: number; caught: boolean; resolved: boolean; bind: number } | null;
+  enuma: { t: number; x: number; z: number; sx: number; sz: number; done: boolean } | null;
+  rift: number;
+  exhaust: number;
+  phase2: boolean;
+  warn: string;
+  warnT: number;
+  cycle: number;
+}
 export interface Game {
   hitstop: number;
   impactCd: number;
@@ -246,6 +276,11 @@ export interface Game {
   blades: Blade[];
   chains: Chains | null;
   ea: Ea | null;
+  king: King | null;
+  /** Hero yang belum terbuka (Gilgamesh terkunci sampai Lantai 101 dimenangkan). */
+  heroLocked: boolean[];
+  /** Diisi indeks hero saat terbuka di run ini; layar menyimpannya permanen. */
+  unlockHero: number;
   slowmo: number;
   phase: "menu" | "playing" | "dead" | "victory";
   bossTest: boolean;
@@ -296,7 +331,7 @@ export interface Game {
 export function createGame(): Game {
   return {
     hitstop: 0, impactCd: 0, reactions: [],
-    gate: null, blades: [], chains: null, ea: null, slowmo: 0,
+    gate: null, blades: [], chains: null, ea: null, king: null, heroLocked: HEROES.map(() => false), unlockHero: -1, slowmo: 0,
     phase: "menu",
     bossTest: false,
     time: 0,
@@ -359,6 +394,10 @@ export function startWorldBossTest(g: Game, stage: number) {
 
   // 1. Spawn World Boss di depan
   spawnEnemy(g, 2, waveSpec(stage).bossHpMul, waveSpec(stage).atkMul, { x: 0, z: -6 });
+  if (stage === SECRET_STAGE) {
+    g.banner = { text: "LANTAI 101 — TRIAL OF HUMANITY", t: 3 };
+    return true;
+  }
 
   // 2. Spawn Kroco & Slime sesuai zona agar langsung bisa dilihat dan dites
   const w = waveSpec(stage);
@@ -452,7 +491,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     }
     sfx(g, "reaction");
   } else if (o.reaction !== false && e.reactionCd <= 0) { e.aura=element; e.auraT=COMBAT.aura; }
-  let d = divinePunishment(hit.damage, e.vulnT > 0) * (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) * (e.staggerT > 0 ? 1.25 : 1);
+  const kingDefDown = e.boss === KING_BOSS && (g.king?.exhaust ?? 0) > 0 ? 1 / (1 - KING.enuma.defDown) : 1;
+  let d = divinePunishment(hit.damage, e.vulnT > 0) * (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) * (e.staggerT > 0 ? 1.25 : 1) * kingDefDown;
   let shown = d;
   if (shieldActive(e.shield, e.bindT > 0)) {
     const before = e.shield;
@@ -470,7 +510,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   let ls = asc.lifeSteal + (o.ls ?? 0);
   if (o.cap) ls += capitanoLifeSteal(e.slowT > 0 || e.freezeT > 0);
   e.hp -= d;
-  if (d > 0 && e.kind === 2 && e.staggerT <= 0 && e.staggerRecovery <= 0) {
+  if (d > 0 && e.kind === 2 && e.staggerT <= 0 && e.staggerRecovery <= 0 && !(e.boss === KING_BOSS && (g.king?.enuma || (g.king?.exhaust ?? 0) > 0))) {
     e.stagger = Math.max(0, e.stagger - d * (base >= 400 ? 1.5 : 0.65));
     if (e.stagger <= 0 && e.hp > 0) {
       e.staggerT = COMBAT.staggerDur; e.wind = 0;
@@ -491,7 +531,20 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (g.nums.length > 40) g.nums.shift();
   puff(g, o.c ?? 0, e.x, e.y + e.r, e.z, 5, 5);
   if (e.elite === 3 && d > 0) hurt(g, Math.min(g.maxHp * 0.02, d * 0.04), false);
-  if (e.kind === 2 && e.boss >= 3 && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
+  if (e.kind === 2 && e.boss === KING_BOSS && e.hp <= 0 && e.lives > 1) {
+    // Gilgamesh punya 3 bar nyawa: tiap bar habis, bar berikutnya terisi penuh
+    e.lives--; e.hp = e.maxHp;
+    e.spawnT = 1; e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
+    e.atkCd = 1.6; e.wind = 0;
+    kingCancel(g);
+    g.banner = { text: `GILGAMESH — BAR NYAWA ${KING.lives - e.lives + 1}/${KING.lives}`, t: 2.4 };
+    addFx(g, FX.DOME, e.x, 0, e.z, 1, 6, 0, 1);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 1, 9, 0, 1);
+    puff(g, 1, e.x, 2, e.z, 70, 12);
+    g.shake = 1;
+    sfx(g, "boss");
+  }
+  if (e.kind === 2 && e.boss >= 3 && e.boss !== KING_BOSS && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
     e.lives = 1; e.hp = e.maxHp;
     e.phase = 2; e.spawnT = 1.2;
     e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
@@ -542,11 +595,20 @@ function kill(g: Game, e: Enemy) {
     sfx(g, "ascend");
     addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 1, 8, 0, 1);
     if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, [0, 4, 3, 1][e.boss - 3] ?? 1);
-    if (g.wave === FINAL_STAGE && e.boss === 6) {
+    if (g.wave === FINAL_STAGE && e.boss === 6 && !g.bossTest) {
+      // Bukan akhir: gerbang emas menuju Lantai 101 terbuka
+      g.banner = { text: "GERBANG EMAS TERBUKA… LANTAI 101", t: 4 };
+      g.tele = [];
+      sfx(g, "gil_gate");
+    }
+    if (e.boss === KING_BOSS) {
       g.phase = "victory";
-      g.banner = { text: "DUNIA SKYFROST SELAMAT", t: 99 };
+      g.banner = { text: KING.text.win, t: 99 };
       g.tele = [];
       g.timed = [];
+      g.king = null;
+      g.heroLocked[KING_HERO] = false;
+      g.unlockHero = KING_HERO;
       sfx(g, "holy_boom");
     }
   }
@@ -1298,17 +1360,25 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const base = kind === 2 ? bossDef(boss) : ENEMY_STATS[kind];
   if (!base) return;
   const hp = base.hp * (kind === 2 ? waveSpec(g.wave).bossHpMul : hpMul);
-  const x = at ? at.x : Math.cos(a) * r;
-  const z = at ? at.z : Math.sin(a) * r;
+  const king = kind === 2 && boss === KING_BOSS;
+  const x = king ? 0 : at ? at.x : Math.cos(a) * r;
+  const z = king ? -22 : at ? at.z : Math.sin(a) * r;
   const barrier = shieldElement(g.wave, kind, rnd());
   const elite = kind !== 2 && g.wave >= 30 && rnd() < Math.min(0.12 + (g.wave - 30) * 0.007, 0.55) ? 1 + Math.floor(rnd() * 3) : 0;
-  const shield = kind === 2 ? (boss >= 4 ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
+  const shield = kind === 2 ? (boss >= 4 && !king ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
   const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 ? 4 : boss === 5 ? 2 : 1) : barrier;
-  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, lives: kind === 2 && boss >= 3 ? 2 : 1, maxLives: kind === 2 && boss >= 3 ? 2 : 1, stagger: hp * .12, maxStagger: hp * .12, staggerT: 0, staggerRecovery: 0, aura: -1, auraT: 0, reactionCd: 0, shredT: 0, zone: mobZone(g.wave), tacticT: 3 + rnd() * 3, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul, r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false });
+  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, lives: king ? KING.lives : kind === 2 && boss >= 3 ? 2 : 1, maxLives: king ? KING.lives : kind === 2 && boss >= 3 ? 2 : 1, stagger: hp * .12, maxStagger: hp * .12, staggerT: 0, staggerRecovery: 0, aura: -1, auraT: 0, reactionCd: 0, shredT: 0, zone: mobZone(g.wave), tacticT: 3 + rnd() * 3, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul, r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false });
   addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 3, 1][boss - 3] ?? 1 : 4);
   if (kind === 2 && boss >= 3) {
     addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 3, 1][boss - 3] ?? 1);
     g.shake = 0.7;
+  }
+  if (king) {
+    const e = g.enemies[g.enemies.length - 1]!;
+    e.spawnT = 2.6;
+    e.yaw = 0;
+    g.king = { portals: [], open: 0, mode: 0, t: 0, dur: 0, acc: 0, fired: 0, fx: 0, fz: 0, focusShare: 0, blades: [], enkidu: null, enuma: null, rift: 0, exhaust: 0, phase2: false, warn: "", warnT: 0, cycle: 0 };
+    sfx(g, "gil_gate");
   }
 }
 function spawnWave(g: Game) {
@@ -1321,7 +1391,7 @@ function spawnWave(g: Game) {
   if (w.boss) spawnEnemy(g, 2, w.bossHpMul, w.atkMul);
   if (w.world) {
     const def = bossDef(bossType(g.wave));
-    g.banner = { text: `WORLD BOSS — ${def.name}`, t: 4 };
+    g.banner = { text: g.wave === SECRET_STAGE ? "LANTAI 101 — TRIAL OF HUMANITY" : `WORLD BOSS — ${def.name}`, t: 4 };
   }
   sfx(g, w.boss ? "boss" : "wave");
 }
@@ -1595,8 +1665,245 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   sfx(g, "tele");
 }
 
+// ---------------------------------------------------------------- Secret Final Boss: Gilgamesh (Lantai 101)
+function kingWarn(k: King, text: string, t: number) { k.warn = text; k.warnT = t; }
+/** Damage berbasis % Max HP yang tidak bisa dihindari iframe (jerat Enkidu & Enuma Elish). */
+function kingHurt(g: Game, frac: number) {
+  if (g.phase !== "playing" || frac <= 0) return;
+  g.hp -= g.maxHp * frac;
+  g.p.hurtT = 0.25;
+  g.shake = Math.max(g.shake, 0.5);
+  if (g.hp <= 0) { g.hp = 0; g.phase = "dead"; sfx(g, "over"); }
+}
+function kingCancel(g: Game) {
+  const k = g.king;
+  if (!k) return;
+  k.mode = 0; k.open = 0; k.enkidu = null; k.enuma = null; k.focusShare = 0;
+}
+/** Portal emas melingkar di udara; `cx,cz` pusat lingkaran. */
+function kingPortals(k: King, n: number, cx: number, cz: number, rMin: number, rMax: number, yMin: number, yMax: number) {
+  k.portals = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + rnd() * 0.25;
+    const r = rMin + rnd() * (rMax - rMin);
+    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, y = yMin + rnd() * (yMax - yMin);
+    const dx = cx - x, dz = cz - z, l = Math.hypot(dx, dz, y) || 1;
+    k.portals.push({ x, y, z, ax: dx / l, ay: -y / l, az: dz / l, open: 0 });
+  }
+  k.open = 1;
+}
+function kingFire(k: King, pt: KingPortal, tx: number, tz: number, focus: boolean) {
+  const dx = tx - pt.x, dy = -pt.y, dz = tz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
+  const sp = KING.gate.speed;
+  k.blades.push({ x: pt.x, y: pt.y, z: pt.z, vx: dx / l * sp, vy: dy / l * sp, vz: dz / l * sp, tx, tz, t: 0, life: l / sp, stuck: 0, focus, v: Math.floor(rnd() * 3) });
+  if (k.blades.length > 320) k.blades.shift();
+}
+function kingGate(g: Game, e: Enemy, k: King) {
+  const c = KING.gate;
+  kingPortals(k, c.portals + Math.floor(rnd() * 3), 0, 0, 9, 22, 8, 12.5);
+  k.mode = 1; k.t = 0; k.dur = c.dur; k.acc = 0;
+  e.wind = c.dur + 0.6;
+  sfx(g, "king_portal");
+}
+function kingEnkidu(g: Game, e: Enemy, k: King) {
+  const p = g.p, c = KING.enkidu;
+  k.enkidu = { x: p.x, z: p.z, t: 0, caught: false, resolved: false, bind: 0 };
+  kingPortals(k, c.portals, 0, 0, 12, 24, 4, 11);
+  k.mode = 0;
+  kingWarn(k, KING.text.enkidu, c.warn);
+  e.wind = c.warn + c.bind + 0.6;
+  sfx(g, "chain");
+}
+function kingEnuma(g: Game, e: Enemy, k: King) {
+  const a = rnd() * TAU, r = 8 + rnd() * 7;
+  k.enuma = { t: 0, x: e.x, z: e.z, sx: Math.cos(a) * r, sz: Math.sin(a) * r, done: false };
+  k.mode = 0; k.open = 0;
+  kingWarn(k, KING.text.enuma, KING.enuma.charge);
+  e.wind = KING.enuma.charge + 0.6;
+  sfx(g, "ea_spin");
+  sfx(g, "king_laser");
+}
+/** AI Gilgamesh: melayang angkuh, menjaga jarak dan bergantian GOB → Enkidu (→ Enuma Elish di fase 2). */
+function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
+  const k = g.king;
+  if (!k) return;
+  const p = g.p;
+  if (k.exhaust > 0) { e.y += (0 - e.y) * (1 - Math.exp(-6 * dt)); e.wind = 0; return; }
+  const busy = k.mode !== 0 || !!k.enkidu || !!k.enuma;
+  const hover = k.enuma ? 2.6 : busy ? KING.hover : 0.5;
+  e.y += (hover - e.y) * (1 - Math.exp(-3 * dt));
+  if (k.enuma) return;
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  if (!busy) {
+    const dir = d > 13 ? 1 : d < 7.5 ? -0.6 : 0;
+    if (dir !== 0) {
+      e.x += Math.sin(e.yaw) * e.speed * sm * dt * dir;
+      e.z += Math.cos(e.yaw) * e.speed * sm * dt * dir;
+      e.anim += dt * sm;
+    }
+  }
+  if (e.wind > 0) e.wind = max0(e.wind - dt * sm);
+  e.atkCd -= dt * sm * (k.phase2 ? 1.25 : 1);
+  if (e.atkCd > 0 || busy) return;
+  const seq = k.phase2 ? [0, 1, 7] : [0, 1];
+  const pat = seq[k.cycle % seq.length] ?? 0;
+  k.cycle++;
+  e.attack = pat;
+  if (pat === 0) kingGate(g, e, k);
+  else if (pat === 1) kingEnkidu(g, e, k);
+  else kingEnuma(g, e, k);
+  e.atkCd = (k.phase2 ? 1.2 : 1.8) + rnd() * 0.8;
+}
+function updateKing(g: Game, dt: number) {
+  const k = g.king;
+  if (!k) return;
+  const e = g.enemies.find((en) => en.kind === 2 && en.boss === KING_BOSS && !en.dead);
+  if (!e) return;
+  const p = g.p;
+  k.warnT = max0(k.warnT - dt);
+  // Fase 2: total HP (3 bar) di bawah 50%
+  const frac = ((e.lives - 1) * e.maxHp + Math.max(0, e.hp)) / (e.maxLives * e.maxHp);
+  if (!k.phase2 && frac < 0.5) {
+    k.phase2 = true; e.phase = 2; e.speed *= 1.12;
+    kingWarn(k, KING.text.phase2, 3);
+    addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 7, 0, 4);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 1.2, 12, 0, 4);
+    puff(g, 4, e.x, 2, e.z, 60, 12);
+    g.shake = 0.9;
+    sfx(g, "ea_spin");
+  }
+  k.rift += ((k.phase2 ? 1 : 0) - k.rift) * (1 - Math.exp(-1.1 * dt));
+  if (k.exhaust > 0) k.exhaust = max0(k.exhaust - dt);
+
+  // Portal membuka/menutup; saat rentetan terpusat semuanya memutar mengunci target
+  const aimK = 1 - Math.exp(-8 * dt);
+  for (const pt of k.portals) {
+    pt.open += (k.open - pt.open) * (1 - Math.exp(-6 * dt));
+    if (k.mode === 2) {
+      const dx = k.fx - pt.x, dy = -pt.y, dz = k.fz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
+      pt.ax += (dx / l - pt.ax) * aimK; pt.ay += (dy / l - pt.ay) * aimK; pt.az += (dz / l - pt.az) * aimK;
+    }
+  }
+  if (k.open === 0 && k.portals.length && k.portals.every((pt) => pt.open < 0.02)) k.portals = [];
+
+  // Pola 1: hujan Gate of Babylon acak ke seluruh arena
+  if (k.mode === 1) {
+    k.t += dt;
+    if (k.t > 0.6 && k.t < k.dur && k.portals.length) {
+      k.acc += dt;
+      const c = KING.gate;
+      while (k.acc >= c.rate) {
+        k.acc -= c.rate;
+        const pt = k.portals[Math.floor(rnd() * k.portals.length)]!;
+        let tx: number, tz: number;
+        if (rnd() < c.nearPlayer) { const a = rnd() * TAU, r = rnd() * 2.5; tx = p.x + Math.cos(a) * r; tz = p.z + Math.sin(a) * r; }
+        else { const a = rnd() * TAU, r = Math.sqrt(rnd()) * 26; tx = Math.cos(a) * r; tz = Math.sin(a) * r; }
+        kingFire(k, pt, tx, tz, false);
+        pt.ax = (tx - pt.x); pt.ay = -pt.y; pt.az = (tz - pt.z);
+        const l = Math.hypot(pt.ax, pt.ay, pt.az) || 1; pt.ax /= l; pt.ay /= l; pt.az /= l;
+      }
+      if (rnd() < dt * 3) sfx(g, "gil_shot");
+    }
+    if (k.t >= k.dur + 0.4) { k.mode = 0; k.open = 0; }
+  }
+
+  // Pola 2: lingkaran peringatan → rantai Enkidu → semua portal mengunci & menembak terpusat
+  const en = k.enkidu;
+  if (en) {
+    en.t += dt;
+    const c = KING.enkidu;
+    if (!en.resolved && en.t >= c.warn) {
+      en.resolved = true;
+      const inside = Math.hypot(p.x - en.x, p.z - en.z) <= c.r && p.dashT <= 0;
+      en.caught = inside;
+      if (inside) {
+        en.bind = c.bind;
+        en.x = p.x; en.z = p.z;
+        kingWarn(k, KING.text.bound, c.bind);
+        sfx(g, "king_chain");
+        g.shake = Math.max(g.shake, 0.6);
+      } else {
+        g.banner = { text: "JERAT ENKIDU DIHINDARI!", t: 1.2 };
+        k.warnT = 0;
+        sfx(g, "chain");
+      }
+      k.mode = 2; k.t = 0; k.fired = 0; k.fx = en.x; k.fz = en.z;
+      k.focusShare = inside ? c.total / c.volley : 0;
+      sfx(g, "king_portal");
+    }
+    if (en.bind > 0) {
+      en.bind = max0(en.bind - dt);
+      p.x = en.x; p.z = en.z; p.dashT = 0;
+    }
+    if (en.resolved && en.bind <= 0 && en.t > c.warn + 0.4 && k.mode !== 2) k.enkidu = null;
+  }
+  if (k.mode === 2) {
+    k.t += dt;
+    const c = KING.enkidu, win = 1.6;
+    const want = Math.min(c.volley, Math.floor(c.volley * Math.max(0, (k.t - 0.25) / win)));
+    while (k.fired < want && k.portals.length) {
+      const pt = k.portals[k.fired % k.portals.length]!;
+      kingFire(k, pt, k.fx + (rnd() - 0.5) * 0.6, k.fz + (rnd() - 0.5) * 0.6, true);
+      k.fired++;
+    }
+    if (k.t > win + 1.1) { k.mode = 0; k.open = 0; k.focusShare = 0; if (k.enkidu && k.enkidu.bind <= 0) k.enkidu = null; }
+  }
+
+  // Senjata terbang → menancap
+  const hitR2 = KING.gate.hitR * KING.gate.hitR;
+  let landed = 0;
+  for (const b of k.blades) {
+    if (b.stuck > 0) { b.stuck -= dt; continue; }
+    b.t += dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    if (b.t < b.life) continue;
+    b.x = b.tx; b.z = b.tz; b.y = 0.15; b.stuck = 0.7;
+    landed++;
+    if (b.focus) {
+      if (k.focusShare > 0) kingHurt(g, k.focusShare);
+    } else if (d2(p.x, p.z, b.tx, b.tz) <= hitR2) {
+      hurt(g, g.maxHp * KING.gate.dmg, false);
+    }
+  }
+  if (landed > 0) {
+    if (rnd() < 0.35) sfx(g, "gil_hit");
+    if (rnd() < 0.25) { const b = k.blades[k.blades.length - 1]; if (b) puff(g, 1, b.tx, 0.3, b.tz, 4, 4); }
+  }
+  if (k.blades.some((b) => b.stuck < 0)) k.blades = k.blades.filter((b) => b.stuck >= 0);
+
+  // Pola 3 (fase 2): Enuma Elish — hanya zona suci yang aman (cek X,Z saja, juga saat terbang)
+  const n = k.enuma;
+  if (n) {
+    n.t += dt;
+    e.x = n.x; e.z = n.z;
+    if (!n.done && n.t >= KING.enuma.charge) {
+      n.done = true;
+      const safe = Math.hypot(p.x - n.sx, p.z - n.sz) <= KING.enuma.safeR;
+      if (!safe) kingHurt(g, KING.enuma.dmg);
+      addFx(g, FX.DOME, 0, 0, 0, 1.3, 30, 0, 4);
+      addFx(g, FX.RING, 0, 0.1, 0, 1.4, 30, 0, 4);
+      addFx(g, FX.RUPTURE, n.x, 0, n.z, 1.2, 10, e.yaw, 4);
+      addFx(g, FX.DOME, n.sx, 0, n.sz, 1.2, KING.enuma.safeR, 0, 1);
+      puff(g, 4, n.x, 2, n.z, 120, 18);
+      g.shake = 1.3;
+      g.banner = { text: safe ? "ZONA SUCI MELINDUNGIMU!" : "ENUMA ELISH MENGHANTAM!", t: 1.6 };
+      sfx(g, "ea_boom");
+      sfx(g, "king_laser");
+      k.exhaust = KING.enuma.exhaust;
+      kingWarn(k, KING.text.exhaust, KING.enuma.exhaust);
+      e.wind = 0;
+      e.atkCd = KING.enuma.exhaust + 0.8;
+    }
+    if (n.t >= KING.enuma.charge + 0.9) k.enuma = null;
+  }
+}
+
 /** Each boss picks one of its own three attacks; every attack is telegraphed on the floor first. */
 function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
+  if (e.boss === KING_BOSS) {
+    kingAI(g, e, d, dt, sm);
+    return;
+  }
   if (e.boss >= 3) {
     worldBossAI(g, e, d, dt, sm);
     return;
@@ -1775,7 +2082,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
   const arthurLocked = g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0;
 
-  if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea && !arthurLocked) {
+  if (sw >= 0 && g.heroLocked[sw]) {
+    g.banner = { text: "GILGAMESH TERKUNCI — TAKLUKKAN LANTAI 101", t: 1.6 };
+  } else if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea && !arthurLocked) {
     const cur = g.heroes[g.active];
     if (!cur) return;
     if (g.active === 0 || g.active === 2) cur.eT = 0;
@@ -1821,9 +2130,10 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const fZ = -Math.cos(inp.camYaw);
   const wx = fX * my - fZ * mx;
   const wz = fZ * my + fX * mx;
-  p.moving = ml > 0.1 && !arthurLocked;
+  const bound = (g.king?.enkidu?.bind ?? 0) > 0;
+  p.moving = ml > 0.1 && !arthurLocked && !bound;
   const arthurE = g.active === 5 && h.eT > 0;
-  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked) {
+  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked && !bound) {
     const l = Math.hypot(wx, wz);
     p.dx = p.moving ? wx / l : Math.sin(p.yaw);
     p.dz = p.moving ? wz / l : Math.cos(p.yaw);
@@ -2222,6 +2532,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   if (es.some((e) => e.dead)) g.enemies = es.filter((e) => !e.dead);
 
   updateWorldNuke(g, dt);
+  updateKing(g, dt);
 
   // boss telegraphs
   for (const t of g.tele) {
@@ -2318,9 +2629,10 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   if (g.waveT > 0) {
     g.waveT -= dt;
     if (g.waveT <= 0) spawnWave(g);
-  } else if (g.enemies.length === 0 && g.wave < FINAL_STAGE) {
+  } else if (g.enemies.length === 0 && g.wave < SECRET_STAGE) {
     g.wave++;
-    g.waveT = 2.5;
-    if (g.banner.t <= 0.5) g.banner = { text: isWorldBossWave(g.wave) ? `Stage ${g.wave} — WORLD BOSS` : waveSpec(g.wave).boss ? `Stage ${g.wave} — BOSS` : `Stage ${g.wave}`, t: 2.2 };
+    g.waveT = g.wave === SECRET_STAGE ? 4 : 2.5;
+    if (g.wave === SECRET_STAGE) g.banner = { text: "LANTAI 101 — TRIAL OF HUMANITY", t: 3.5 };
+    else if (g.banner.t <= 0.5) g.banner = { text: isWorldBossWave(g.wave) ? `Stage ${g.wave} — WORLD BOSS` : waveSpec(g.wave).boss ? `Stage ${g.wave} — BOSS` : `Stage ${g.wave}`, t: 2.2 };
   }
 }
