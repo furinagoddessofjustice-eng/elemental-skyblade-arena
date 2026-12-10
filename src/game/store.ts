@@ -1,5 +1,22 @@
 import { create } from "zustand";
-import { BASE_HP, HEROES } from "./rules";
+import { BASE_HP, HEROES, PARTY_SIZE } from "./rules";
+
+/** Party tersimpan di perangkat (maks 3 hero). */
+export const PARTY_KEY = "tales_of_babylonia_party_v1";
+export function loadParty(): number[] {
+  try {
+    if (typeof window === "undefined") return [0, 1, 2];
+    const raw = JSON.parse(localStorage.getItem(PARTY_KEY) ?? "null");
+    if (Array.isArray(raw)) {
+      const list = raw.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < HEROES.length);
+      return [...new Set(list)].slice(0, PARTY_SIZE);
+    }
+  } catch { /* abaikan */ }
+  return [0, 1, 2];
+}
+export function saveParty(list: number[]) {
+  try { localStorage.setItem(PARTY_KEY, JSON.stringify(list.slice(0, PARTY_SIZE))); } catch { /* abaikan */ }
+}
 
 export interface Hud {
   phase: "menu" | "playing" | "dead" | "victory";
@@ -28,6 +45,8 @@ export interface Hud {
   bossLine: { text: string; sub: string } | null;
   /** Hero yang masih terkunci. */
   locked: boolean[];
+  /** Party aktif: maks 3 indeks HEROES, dipilih di lobby. */
+  party: number[];
   kingWin: boolean;
   reactions: {text: string; c: number; t: number}[];
 }
@@ -55,6 +74,7 @@ export const useHud = create<Hud>(() => ({
   bossWarn: "",
   bossLine: null,
   locked: HEROES.map(() => false),
+  party: loadParty(),
   kingWin: false,
   reactions: [],
 }));
