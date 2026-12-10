@@ -22,6 +22,11 @@ export interface Hud {
   bossTest: boolean;
   blessing: boolean;
   bossAttack: string;
+  /** Peringatan pola boss di bawah bar HP (satu baris, tidak bertumpuk). */
+  bossWarn: string;
+  /** Hero yang masih terkunci. */
+  locked: boolean[];
+  kingWin: boolean;
   reactions: {text: string; c: number; t: number}[];
 }
 export const useHud = create<Hud>(() => ({
@@ -45,5 +50,8 @@ export const useHud = create<Hud>(() => ({
   bossTest: false,
   blessing: false,
   bossAttack: "",
+  bossWarn: "",
+  locked: HEROES.map(() => false),
+  kingWin: false,
   reactions: [],
 }));
