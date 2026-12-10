@@ -60,8 +60,8 @@ const ARENAS: readonly Theme[] = [
   { skyBot: 0x3d1c73, skyMid: 0x170b38, skyTop: 0x04020d, cloud: 0x34195e, sun: 0xc278ff, fog: 0x1b0d38, hemiSky: 0xa96eff, hemiGnd: 0x1a0d30, hemiInt: 1.15, dlCol: 0xc99eff, dlInt: 1.55, floor: 0x4a3b6e, stone: 0x1a132e, ruin: 0x3a2961, rune1: 0xa348ff, rune2: 0xf0d6ff, cry: 0xb86eff, cryEm: 0x571d9e, mote1: 0xb866ff, mote2: 0xf2dbff, fall: 0.2, stars: 1, eclipse: 0, voidHole: 1, grass: false },
   // Stage 100: Divine Dawn (marmer emas, lautan awan dan berkas cahaya surgawi)
   { skyBot: 0xffe7ad, skyMid: 0x89c9ef, skyTop: 0x3968b5, cloud: 0xfff7df, sun: 0xfff3b0, fog: 0xc9e2ef, hemiSky: 0xfff2cf, hemiGnd: 0x8294b5, hemiInt: 1.65, dlCol: 0xffe8a3, dlInt: 2.35, floor: 0xfff7e0, stone: 0xc4c2b8, ruin: 0xe5d9b7, rune1: 0xffcf55, rune2: 0xffffff, cry: 0xffe8a3, cryEm: 0x9a7426, mote1: 0xffe599, mote2: 0xffffff, fall: 0.35, stars: 0.08, eclipse: 0, voidHole: 0, grass: false },
-  // Lantai 101: Malam Uruk (langit biru pekat berbintang, bulan sabit emas, aurora emas tipis; ambient gelap)
-  { skyBot: 0x1c2a5c, skyMid: 0x0b1436, skyTop: 0x02040e, cloud: 0x1a2350, sun: 0xffd47a, fog: 0x0a1028, hemiSky: 0x5d6fb0, hemiGnd: 0x1a1422, hemiInt: 0.7, dlCol: 0xb9c6ff, dlInt: 0.85, floor: 0x8a8aa0, stone: 0x2a2433, ruin: 0x3a3244, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xffc94a, mote2: 0xfff1c4, fall: 0.18, stars: 1, eclipse: 0, voidHole: 0, grass: false },
+  // Lantai 101: Senja Uruk (langit jingga-ungu lembut, bulan sabit emas, cahaya hangat yang nyaman di mata)
+  { skyBot: 0xf0a868, skyMid: 0x7d6290, skyTop: 0x22295a, cloud: 0xe8b08a, sun: 0xffc878, fog: 0x8c7078, hemiSky: 0xffe0b8, hemiGnd: 0x6a4c36, hemiInt: 1.3, dlCol: 0xffd8a4, dlInt: 1.65, floor: 0xd8c09a, stone: 0x9c7a55, ruin: 0xb08c62, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xffd77a, mote2: 0xfff1c4, fall: 0.12, stars: 0.35, eclipse: 0, voidHole: 0, grass: false },
 ];
 
 function floorTexture() {
@@ -202,11 +202,11 @@ export function createWorld() {
         }
         // Fase 2 Gilgamesh: langit memerah dengan retakan dimensi (Rift)
         if(uRift > .01){
-          col = mix(col, col*vec3(1.5,.35,.3) + vec3(.22,.0,.02), uRift*.85);
+          col = mix(col, col*vec3(1.35,.5,.42) + vec3(.14,.0,.02), uRift*.55);
           float cr = abs(fbm(d.xz*4.5/(abs(h)+.35) + vec2(3.1,1.7)) - .5);
           float crack = (1.-smoothstep(.0,.018,cr)) * smoothstep(.12,.4,h);
-          col += vec3(1.,.18,.08) * crack * uRift * 1.6;
-          col += vec3(1.,.9,.6) * (1.-smoothstep(.0,.006,cr)) * smoothstep(.12,.4,h) * uRift * .8;
+          col += vec3(1.,.25,.12) * crack * uRift * .85;
+          col += vec3(1.,.9,.6) * (1.-smoothstep(.0,.006,cr)) * smoothstep(.12,.4,h) * uRift * .4;
         }
         vec2 uv = d.xz / (abs(h) + .22) * 1.3 + vec2(uTime*.012, 0.);
         float n = fbm(uv);
