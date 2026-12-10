@@ -114,6 +114,74 @@ export function createKingFx() {
   const STREAKS = 36;
   const streaks = inst(new THREE.CylinderGeometry(0.05, 0.25, 1, 4).rotateX(PI / 2), add(0xff4a22, 0.75), STREAKS);
 
+  // ---------- Enuma Elish: badai langit (awan gelap, petir megah, aura merah-hitam) ----------
+  const storm = new THREE.Group(); root.add(storm);
+  const glowSrc = glowSprite(0xffffff, 1);
+  const glowMap = glowSrc.material.map; glowSrc.material.dispose();
+  const CLOUDS = 34;
+  const cloudMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x12030a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const cloudRed = new THREE.SpriteMaterial({ map: glowMap, color: 0xff1a10, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const clouds: { s: THREE.Sprite; a: number; r: number; h: number; z: number }[] = [];
+  for (let i = 0; i < CLOUDS; i++) {
+    const red = i % 4 === 0;
+    const sp = new THREE.Sprite(red ? cloudRed : cloudMat);
+    const a = (i / CLOUDS) * TAU * 3.1, r = 3 + ((i * 37) % 31), z = red ? 9 + (i % 3) * 3 : 16 + ((i * 13) % 12);
+    sp.scale.setScalar(z);
+    storm.add(sp);
+    clouds.push({ s: sp, a, r, h: 5.5 + ((i * 7) % 5) * 0.8, z });
+  }
+  // aura merah-hitam membungkus Gilgamesh
+  const darkAura = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x0a0003, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  const redAura = glowSprite(0xff1408, 10, 0);
+  const redAura2 = glowSprite(0x9a0010, 18, 0);
+  const auraRings = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 1.1, 0.07, 6, 48), add(i === 1 ? 0x1a0005 : 0xff2a14, 0)); if (i === 1) (m.material as THREE.MeshBasicMaterial).blending = THREE.NormalBlending; storm.add(m); return m; });
+  storm.add(darkAura, redAura, redAura2);
+  // petir: tiap baut = rantai segmen zig-zag (InstancedMesh, satu draw call)
+  const BOLTS = 26, SEG = 8;
+  const boltCore = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), add(0xfff0f0, 0), BOLTS * SEG);
+  const boltGlow = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), add(0xff2414, 0), BOLTS * SEG);
+  const boltPts = new Float32Array(BOLTS * (SEG + 1) * 3);
+  const boltW = new Float32Array(BOLTS);
+  let boltT = 0, boltN = 0;
+  const skyFlash = glowSprite(0xff5a4a, 80, 0); storm.add(skyFlash);
+  /** Bangun ulang petir: dari awan ke Gilgamesh, antar awan, lingkar aura, dan ke tanah saat dentuman. */
+  function rebuildBolts(cx: number, cy: number, cz: number, ch: number, strike: boolean) {
+    boltN = 0;
+    const want = Math.min(BOLTS, Math.round(6 + ch * 14 + (strike ? 6 : 0)));
+    for (let b = 0; b < want; b++) {
+      let ax: number, ay: number, az: number, bx: number, by: number, bz: number;
+      const kind = strike && b < 8 ? 3 : b % 3;
+      const a1 = Math.random() * TAU, a2 = a1 + (Math.random() - 0.5) * 2.4;
+      if (kind === 0) { // awan → Gilgamesh
+        const r = 8 + Math.random() * 20;
+        ax = cx + Math.cos(a1) * r; ay = cy + 6 + Math.random() * 4; az = cz + Math.sin(a1) * r;
+        bx = cx + (Math.random() - 0.5) * 1.2; by = cy + (Math.random() - 0.3) * 1.5; bz = cz + (Math.random() - 0.5) * 1.2;
+      } else if (kind === 1) { // menyambar antar awan
+        const r1 = 6 + Math.random() * 26, r2 = 6 + Math.random() * 26;
+        ax = cx + Math.cos(a1) * r1; ay = cy + 5 + Math.random() * 4; az = cz + Math.sin(a1) * r1;
+        bx = cx + Math.cos(a2) * r2; by = cy + 5 + Math.random() * 4; bz = cz + Math.sin(a2) * r2;
+      } else if (kind === 2) { // busur di sekitar tubuh
+        const r = 1.6 + Math.random() * 2.2;
+        ax = cx + Math.cos(a1) * r; ay = cy + (Math.random() - 0.5) * 3.5; az = cz + Math.sin(a1) * r;
+        bx = cx + Math.cos(a1 + 1.2 + Math.random()) * r; by = cy + (Math.random() - 0.5) * 3.5; bz = cz + Math.sin(a1 + 1.2 + Math.random()) * r;
+      } else { // dentuman: langit → tanah
+        const r = Math.random() * 30;
+        ax = cx + Math.cos(a1) * r * 0.6; ay = cy + 8; az = cz + Math.sin(a1) * r * 0.6;
+        bx = cx + Math.cos(a1) * r; by = 0; bz = cz + Math.sin(a1) * r;
+      }
+      const len = Math.hypot(bx - ax, by - ay, bz - az), jag = Math.min(3.2, len * 0.14);
+      for (let i = 0; i <= SEG; i++) {
+        const u = i / SEG, j = i === 0 || i === SEG ? 0 : jag;
+        const o3 = (b * (SEG + 1) + i) * 3;
+        boltPts[o3] = ax + (bx - ax) * u + (Math.random() - 0.5) * j;
+        boltPts[o3 + 1] = ay + (by - ay) * u + (Math.random() - 0.5) * j;
+        boltPts[o3 + 2] = az + (bz - az) * u + (Math.random() - 0.5) * j;
+      }
+      boltW[b] = kind === 3 ? 0.32 : kind === 2 ? 0.1 : 0.2;
+      boltN++;
+    }
+  }
+
   // ---------- Merodach: penanda lingkaran emas ----------
   const merMark = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: sigil, color: 0xffc23a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   const merFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), add(0xff8a1a, 0.3));
@@ -244,22 +312,7 @@ export function createKingFx() {
       }
     }
     spears.count = en && en.bind > 0 ? CHAINS : 0; spears.instanceMatrix.needsUpdate = true;
-    // Mahkota portal Enuma Elish: 3 cincin portal emas-merah terbuka di belakang & di atas Gilgamesh
-    if (k.enuma && boss) {
-      const ch = Math.min(1, k.enuma.t / (KING.enuma.charge * 0.6));
-      const back = Math.atan2(boss.x - g.p.x, boss.z - g.p.z);
-      for (let ring = 0; ring < 3; ring++) {
-        const cnt = 12 + ring * 6, rad = 4 + ring * 2.6;
-        for (let i = 0; i < cnt; i++) {
-          const a = (i / cnt) * TAU + t * (ring % 2 ? -0.4 : 0.3);
-          const lx = Math.cos(a) * rad, ly = Math.sin(a) * rad;
-          const x = boss.x + Math.sin(back) * (1.5 + ring) + Math.cos(back) * lx;
-          const z = boss.z + Math.cos(back) * (1.5 + ring) - Math.sin(back) * lx;
-          const y = boss.y + 2.4 + ly;
-          portal(x, Math.max(0.8, y), z, -Math.sin(back), 0, -Math.cos(back), 0.8 * Math.min(1, Math.max(0, ch * 3 - ring)));
-        }
-      }
-    }
+    // (Mahkota portal di belakang Gilgamesh saat Enuma Elish dihapus: langit badai & petir menggantikannya)
     for (const m of [portalRing, portalDisc, portalCore]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
     links.count = nl; links.instanceMatrix.needsUpdate = true;
 
@@ -267,7 +320,7 @@ export function createKingFx() {
     const ea = k.enuma;
     safe.visible = !!ea;
     danger.visible = dangerFill.visible = !!ea && !ea.done;
-    vortex.visible = !!ea || (k.phase2 && !!boss && k.exhaust <= 0);
+    vortex.visible = (!!ea && ea.done) || (!ea && k.phase2 && !!boss && k.exhaust <= 0);
     if (ea) {
       const sr = KING.enuma.safeR;
       safe.position.set(ea.sx, 0, ea.sz);
@@ -278,55 +331,92 @@ export function createKingFx() {
       danger.scale.setScalar(27.5);
       dangerFill.scale.setScalar(27.5);
       (dangerFill.material as THREE.MeshBasicMaterial).opacity = 0.06 + ch * 0.16 + Math.sin(t * 10) * 0.03;
+      // Tebasan Ea: pusaran merah dari pedang menghantam tanah (hanya setelah dihunuskan)
+      const by = boss ? boss.y : KING.enuma.rise;
       vortex.position.set(ea.x, 0, ea.z);
-      vortex.scale.set(0.5 + ch * 2.1, 0.6 + ch * 1.6, 0.5 + ch * 2.1);
+      vortex.scale.set(2.6 + ch, Math.max(0.6, by / 26), 2.6 + ch);
     } else if (boss) {
       vortex.position.set(boss.x, 0, boss.z);
       vortex.scale.set(0.12, 0.12, 0.12);
     }
     vParts.forEach((m, i) => { m.rotation.y = t * (i % 2 ? -6 : 8); });
 
-    // ---- Sinematik Enuma Elish ----
+    // ---- Sinematik Enuma Elish: terbang sangat tinggi, langit badai, petir & aura merah-hitam, lalu Ea dihunuskan ----
     const nn = k.enuma;
-    eaCine.visible = floorSigil.visible = pillar.visible = pillarCore.visible = streaks.visible = !!nn && !!boss;
-    shock.visible = shock2.visible = flash.visible = !!nn && nn.t >= KING.enuma.charge;
+    eaCine.visible = false; // tidak ada apa pun di belakang Gilgamesh
+    floorSigil.visible = !!nn && !!boss;
+    streaks.visible = storm.visible = !!nn && !!boss;
+    const struck = !!nn && nn.t >= KING.enuma.charge;
+    pillar.visible = pillarCore.visible = shock.visible = shock2.visible = flash.visible = struck;
     if (nn && boss) {
       const ch = Math.min(1, nn.t / KING.enuma.charge);
-      const back = Math.atan2(boss.x - g.p.x, boss.z - g.p.z);
-      eaCine.position.set(boss.x + Math.sin(back) * 2, boss.y + 2.4, boss.z + Math.cos(back) * 2);
-      eaCine.rotation.set(0, back, 0);
-      halos.forEach((h, i) => {
-        h.position.z = i * 0.6;
-        h.rotation.z = t * (i % 2 ? -1.2 : 0.8) * (1 + ch);
-        h.scale.setScalar((5 + i * 3.8) * (0.3 + ch * 0.9));
-        haloMats[i]!.opacity = Math.min(0.85, ch * 1.4) * (0.75 + Math.sin(t * 9 + i) * 0.25);
+      const cx = boss.x, cz = boss.z, cy = boss.y + 2.4;
+      const u = struck ? Math.min(1, (nn.t - KING.enuma.charge) / 0.9) : 0;
+      // awan badai berputar di atas
+      storm.position.set(0, 0, 0);
+      cloudMat.opacity = Math.min(0.85, ch * 1.3);
+      cloudRed.opacity = (0.18 + ch * 0.4) * (0.6 + Math.random() * 0.4) + (struck ? (1 - u) * 0.5 : 0);
+      clouds.forEach((c, i) => {
+        const a = c.a + t * (0.12 + (i % 3) * 0.05);
+        c.s.position.set(cx + Math.cos(a) * c.r * (0.5 + ch * 0.6), cy + c.h, cz + Math.sin(a) * c.r * (0.5 + ch * 0.6));
+        c.s.scale.setScalar(c.z * (0.5 + ch * 0.7));
       });
-      floorSigil.position.set(nn.x, 0.11, nn.z); floorSigil.rotation.y = t * 1.6;
-      floorSigil.scale.setScalar(4 + ch * 16);
-      (floorSigil.material as THREE.MeshBasicMaterial).opacity = 0.35 + ch * 0.5;
-      const pk = Math.max(0, (ch - 0.25) / 0.75);
-      pillar.position.set(nn.x, 80, nn.z); pillarCore.position.set(nn.x, 80, nn.z);
-      pillar.scale.set(1 + pk * 3.5, 1, 1 + pk * 3.5); pillar.rotation.y = t * 4;
-      pillarMat.opacity = pk * (0.35 + Math.sin(t * 22) * 0.08);
-      (pillarCore.material as THREE.MeshBasicMaterial).opacity = pk * 0.6;
-      // garis badai berputar
+      // aura merah-hitam
+      darkAura.position.set(cx, cy, cz); darkAura.scale.set(1.6 + ch * 1.2, 2.4 + ch * 1.4, 1.6 + ch * 1.2);
+      (darkAura.material as THREE.MeshBasicMaterial).opacity = Math.min(0.5, ch * 0.7) * (struck ? 1 - u : 1);
+      redAura.position.set(cx, cy, cz); redAura.material.opacity = Math.min(0.9, ch * 1.2) * (0.75 + Math.sin(t * 17) * 0.25);
+      redAura.scale.setScalar(8 + ch * 6 + Math.sin(t * 9) * 0.6);
+      redAura2.position.set(cx, cy, cz); redAura2.material.opacity = ch * 0.45; redAura2.scale.setScalar(16 + ch * 10);
+      auraRings.forEach((m, i) => {
+        m.position.set(cx, cy - 0.6 + i * 0.6, cz);
+        m.rotation.set(PI / 2 + Math.sin(t * 1.3 + i) * 0.35, t * (i % 2 ? -2.5 : 3), Math.cos(t * 1.1 + i) * 0.3);
+        m.scale.setScalar(0.6 + ch * 0.6);
+        (m.material as THREE.MeshBasicMaterial).opacity = Math.min(i === 1 ? 0.7 : 0.85, ch * 1.4);
+      });
+      // garis badai merah berputar membungkus Gilgamesh di udara
       for (let i = 0; i < STREAKS; i++) {
-        const a = (i / STREAKS) * TAU + t * (3 + ch * 6), rr = 3 + (i % 6) * 1.6 * (0.5 + ch), yy = 1 + ((i * 7) % 13) * (0.6 + ch);
-        o.position.set(nn.x + Math.cos(a) * rr, yy, nn.z + Math.sin(a) * rr);
-        v.set(nn.x + Math.cos(a + 0.5) * rr, yy + 0.4, nn.z + Math.sin(a + 0.5) * rr); o.lookAt(v);
-        o.scale.set(1, 1, 2 + ch * 4); o.updateMatrix(); streaks.setMatrixAt(i, o.matrix);
+        const a = (i / STREAKS) * TAU + t * (3 + ch * 6), rr = 2 + (i % 6) * 0.7 * (0.5 + ch), yy = cy - 2.5 + ((i * 7) % 13) * 0.42;
+        o.position.set(cx + Math.cos(a) * rr, yy, cz + Math.sin(a) * rr);
+        v.set(cx + Math.cos(a + 0.5) * rr, yy + 0.4, cz + Math.sin(a + 0.5) * rr); o.lookAt(v);
+        o.scale.set(1, 1, 1.5 + ch * 3); o.updateMatrix(); streaks.setMatrixAt(i, o.matrix);
       }
       streaks.count = STREAKS; streaks.instanceMatrix.needsUpdate = true;
-      if (nn.t >= KING.enuma.charge) {
-        const u = Math.min(1, (nn.t - KING.enuma.charge) / 0.9);
+      // petir
+      boltT -= 1 / 60;
+      if (boltT <= 0) { rebuildBolts(cx, cy, cz, ch, struck && u < 0.6); boltT = 0.05 + Math.random() * 0.06; }
+      let nb = 0;
+      const flick = 0.55 + Math.random() * 0.45;
+      for (let b = 0; b < boltN; b++) for (let i = 0; i < SEG; i++) {
+        const o3 = (b * (SEG + 1) + i) * 3;
+        o.position.set(boltPts[o3]!, boltPts[o3 + 1]!, boltPts[o3 + 2]!);
+        v.set(boltPts[o3 + 3]!, boltPts[o3 + 4]!, boltPts[o3 + 5]!);
+        const len = o.position.distanceTo(v);
+        o.lookAt(v);
+        o.scale.set(boltW[b]!, boltW[b]!, len); o.updateMatrix(); boltCore.setMatrixAt(nb, o.matrix);
+        o.scale.set(boltW[b]! * 4, boltW[b]! * 4, len); o.updateMatrix(); boltGlow.setMatrixAt(nb, o.matrix);
+        nb++;
+      }
+      boltCore.count = boltGlow.count = nb;
+      boltCore.instanceMatrix.needsUpdate = boltGlow.instanceMatrix.needsUpdate = true;
+      (boltCore.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.4 + ch) * flick;
+      (boltGlow.material as THREE.MeshBasicMaterial).opacity = Math.min(0.55, 0.15 + ch * 0.45) * flick;
+      skyFlash.position.set(cx, cy + 8, cz);
+      skyFlash.material.opacity = Math.random() < 0.08 + ch * 0.12 ? 0.25 + ch * 0.25 : skyFlash.material.opacity * 0.8;
+      floorSigil.position.set(nn.x, 0.11, nn.z); floorSigil.rotation.y = t * 1.6;
+      floorSigil.scale.setScalar(4 + ch * 16);
+      (floorSigil.material as THREE.MeshBasicMaterial).opacity = 0.2 + ch * 0.45;
+      if (struck) {
+        // Ea dihunuskan: pilar merah dari ujung Ea menghantam tanah + gelombang kejut
+        pillar.position.set(nn.x, cy / 2, nn.z); pillarCore.position.set(nn.x, cy / 2, nn.z);
+        pillar.scale.set(4 + u * 9, cy / 160, 4 + u * 9); pillarCore.scale.set(3 + u * 4, cy / 160, 3 + u * 4); pillar.rotation.y = t * 4;
+        pillarMat.opacity = (1 - u) * 0.9; (pillarCore.material as THREE.MeshBasicMaterial).opacity = (1 - u) * 0.8;
         shock.position.set(nn.x, 2.5, nn.z); shock.scale.set(2 + u * 38, 1 + u * 2, 2 + u * 38);
         shockMat.opacity = (1 - u) * 0.7;
         shock2.position.set(nn.x, 0.15, nn.z); shock2.scale.setScalar(2 + u * 45);
         shock2Mat.opacity = (1 - u) * 0.9;
         flash.position.set(nn.x, 6, nn.z); flash.material.opacity = (1 - u) * (1 - u) * 0.9;
-        pillarMat.opacity = (1 - u) * 0.9; pillar.scale.set(6 + u * 10, 1, 6 + u * 10);
       }
-    } else streaks.count = 0;
+    } else { streaks.count = 0; boltCore.count = boltGlow.count = 0; }
 
     // ---- Merodach ----
     const sk = k.sk;
