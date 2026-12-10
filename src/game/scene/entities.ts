@@ -517,9 +517,9 @@ export function createEntities() {
     // Inisialisasi InstancedMesh terpisah untuk 4 zona (0=Es, 1=Magma, 2=Void, 3=Surgawi)
   const slimes = [inst(slimeGeo(0), m.lit, 40), inst(slimeGeo(1), m.lit, 40), inst(slimeGeo(2), m.lit, 40), inst(slimeGeo(3), m.lit, 40)];
   const goblins = [inst(goblinGeo(0), m.lit, 40), inst(goblinGeo(1), m.lit, 40), inst(goblinGeo(2), m.lit, 40), inst(goblinGeo(3), m.lit, 40)];
-  const bats = inst(batGeo(), m.lit, 24);
-  const brutes = inst(bruteGeo(), m.lit, 12);
-  const shamans = inst(shamanGeo(), m.lit, 12);
+    const bats = [inst(flyerGeo(0), m.lit, 24), inst(flyerGeo(1), m.lit, 24), inst(flyerGeo(2), m.lit, 24), inst(flyerGeo(3), m.lit, 24)];
+  const brutes = [inst(heavyGeo(0), m.lit, 16), inst(heavyGeo(1), m.lit, 16), inst(heavyGeo(2), m.lit, 16), inst(heavyGeo(3), m.lit, 16)];
+  const shamans = [inst(casterGeo(0), m.lit, 16), inst(casterGeo(1), m.lit, 16), inst(casterGeo(2), m.lit, 16), inst(casterGeo(3), m.lit, 16)];
   const arrows = inst(new PB().aim(cyl(0.02, 0.02, 1.1, 4), 0xe8f6ff, [0, 0, -0.3], [0, 0, 1], 1, "glow").aim(shard(0.09, 0.5, 0.5), 0xffffff, [0, 0, 0.2], [0, 0, 1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, 0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, -0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0.6, 0, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [-0.6, 0, -1], 1, "glow").geometry("glow")!, m.glow, 48);
   const bigGeo = new PB().aim(cone(0.42, 2.6, 6), 0xf2faff, [0, 0, 0.6], [0, 0, 1], 1, "glow").aim(cyl(0.05, 0.05, 2, 5), 0xcfeeff, [0, 0, -1.4], [0, 0, 1], 1, "glow").add(tor(0.75, 0.04, TAU, 20), 0xbfe6ff, [0, 0, -0.6], Z, 1, "glow").add(tor(0.5, 0.03, TAU, 16), 0xffffff, [0, 0, -1.3], Z, 1, "glow");
   for (let i = 0; i < 4; i++) bigGeo.aim(shard(0.12, 0.8), 0x9fd4ff, [0, 0, -2.2], [Math.cos(i * PI / 2) * 0.7, Math.sin(i * PI / 2) * 0.7, -1], 1, "glow");
