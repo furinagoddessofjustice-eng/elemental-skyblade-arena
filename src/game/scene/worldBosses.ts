@@ -461,19 +461,24 @@ function archon(): BossRig {
 let kingGame: Game | null = null;
 /** Layar memberi akses state game agar pose boss mengikuti GOB / Enkidu / Enuma Elish. */
 export function setKingGame(g: Game) { kingGame = g; }
+/** Posisi dunia bagian tubuh Gilgamesh (diisi tiap frame oleh rig) agar efek Enuma Elish & kamera tepat di model. */
+export const kingAnchor = { ok: false, tip: new THREE.Vector3(), feet: new THREE.Vector3(), chest: new THREE.Vector3() };
 function kingOfHeroes(): BossRig {
   const root = new THREE.Group();
   const view = gilgamesh();
   root.add(view.root);
   outline(view.root);
   const r = view.rig;
+  const eaTip = view.root.getObjectByName("ea-charge-tip") ?? null;
+  // Pijakan portal emas bawaan model hero (grup kedua di root, setelah body)
+  const platform = view.root.children.find((c, i) => i > 0 && c !== r.body) ?? null;
   const anim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0 };
   const fake = { gate: null as object | null, ea: null as { t: number } | null, p: { x: 0, y: 0, z: 0 } };
   let lx = 0, lz = 0;
   const T2 = GIL_Q.rise + GIL_Q.spin;
   return {
     root,
-    scale: 1.45,
+    scale: KING.modelScale,
     update(e, t, dt) {
       const k = kingGame?.king ?? null;
       const moved = Math.hypot(e.x - lx, e.z - lz);
@@ -484,12 +489,19 @@ function kingOfHeroes(): BossRig {
       anim.t = t; anim.dt = dt;
       fake.p.x = e.x; fake.p.z = e.z; fake.p.y = e.y;
       const casting = !!k && (k.mode !== 0 || (!!k.enkidu && !k.enkidu.resolved));
-      fake.gate = casting && !k?.enuma ? {} : null;
-      if (k?.enuma) fake.ea = { t: Math.min(T2 + 0.05, (k.enuma.t / KING.enuma.charge) * T2) };
-      else if (k?.phase2 && !(k.exhaust > 0)) fake.ea = { t: T2 + 0.3 };
+      const seated = !!k && !!k.vimana && (k.riding || k.sk?.kind === 5) && k.vimana.on > 0.2;
+      fake.gate = casting && !k?.enuma && !seated ? {} : null;
+      if (k?.enuma) {
+        // Enuma Elish: Ea diangkat tinggi ke langit selama charge, lalu diayunkan saat dilepaskan
+        const T1 = GIL_Q.rise, ch = Math.min(1, k.enuma.t / KING.enuma.charge);
+        fake.ea = { t: k.enuma.t >= KING.enuma.charge ? T2 + 0.05 : ch < 0.12 ? (ch / 0.12) * T1 * 0.999 : T1 + (T2 - T1) * 0.98 * ((ch - 0.12) / 0.88) };
+      }
+      else if (k?.phase3 && !(k.exhaust > 0)) fake.ea = { t: T2 + 0.3 };
       else fake.ea = null;
       view.root.position.y = e.y;
       view.update(fake as unknown as Game, anim, () => {});
+      // Pijakan portal emas: tampil saat terbang biasa; disembunyikan saat duduk di Vimana & saat charge Enuma Elish (diganti pusaran galaksi)
+      if (platform) platform.visible = !seated && !(k?.enuma && k.enuma.t < KING.enuma.charge + 0.9);
       if (k && k.exhaust > 0) {
         // Exhausted: berdiri tegak dengan dua kaki menapak (kuda-kuda lebar), membungkuk terengah-engah,
         // tangan kanan bertumpu ke depan seolah menancapkan Ea, tangan kiri di pinggang. Tidak ada kaki yang terangkat.
@@ -501,13 +513,18 @@ function kingOfHeroes(): BossRig {
         r.head.rotation.set(0.22 - breath * 0.04, -0.1, 0);
         r.armR.rotation.set(-0.7, 0, -0.12);
         r.armL.rotation.set(0.15, 0, 0.75);
-      } else if (k?.sk?.kind === 5 && (k.vimana?.on ?? 0) > 0.2) {
-        // Di atas Vimana: berdiri angkuh dengan tangan bersedekap
-        r.body.position.y = 0; r.body.rotation.set(0, 0, 0);
-        r.legL.rotation.set(0, 0, 0.06); r.legR.rotation.set(0, 0, -0.06);
-        r.torso.rotation.set(-0.05, 0, 0);
-        r.head.rotation.set(-0.12, 0, 0);
-        r.armL.rotation.set(-1.25, 0, -0.85); r.armR.rotation.set(-1.15, 0, 0.85);
+      } else if (seated && k?.vimana) {
+        // Duduk angkuh di singgasana Vimana: kaki bersilang, bersandar, satu tangan memerintah harta Babylon saat menyerang
+        const s = root.scale.x || 1;
+        view.root.position.y = (k.vimana.y + KING.vimana.seatY * KING.vimana.size) / s;
+        r.body.position.y = -0.92 * 1.18 + 0.02;
+        r.body.rotation.set(0, 0, 0);
+        r.legL.rotation.set(-1.5, 0.2, 0.28); r.legR.rotation.set(-1.22, -0.05, -0.1);
+        r.torso.rotation.set(-0.14, 0, 0);
+        r.head.rotation.set(-0.1, Math.sin(t * 0.7) * 0.06, 0);
+        r.armL.rotation.set(-0.45, 0, 0.32);
+        if (k.mode !== 0 || k.sk) r.armR.rotation.set(-PI * 0.72, 0, -0.42);
+        else r.armR.rotation.set(-0.45, 0, -0.32);
       } else if (k && k.mode >= 3 && k.mode <= 7) {
         // Skill tambahan: satu tangan terangkat memerintah harta Babylon, tangan lain di pinggang
         r.legL.rotation.set(0, 0, 0.08); r.legR.rotation.set(0, 0, -0.08);
@@ -515,7 +532,13 @@ function kingOfHeroes(): BossRig {
         r.armL.rotation.set(0.15, 0, 0.7);
         r.head.rotation.set(-0.18, 0, 0);
       }
-      if (e.spawnT > 0) { r.armL.rotation.set(0.1, 0, 0.5); r.armR.rotation.set(0.1, 0, -0.5); r.head.rotation.x = -0.2; }
+      if (e.spawnT > 0 && !seated) { r.armL.rotation.set(0.1, 0, 0.5); r.armR.rotation.set(0.1, 0, -0.5); r.head.rotation.x = -0.2; }
+      // Simpan posisi dunia: ujung Ea, kaki & dada (efek & kamera membaca nilai ini)
+      root.updateWorldMatrix(true, true);
+      view.root.getWorldPosition(kingAnchor.feet);
+      r.torso.getWorldPosition(kingAnchor.chest);
+      if (eaTip) eaTip.getWorldPosition(kingAnchor.tip); else kingAnchor.tip.copy(kingAnchor.chest).setY(kingAnchor.chest.y + 2);
+      kingAnchor.ok = true;
     },
   };
 }
