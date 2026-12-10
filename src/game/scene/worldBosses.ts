@@ -1,4 +1,4 @@
-// Four World Bosses: Procedural articulated models with unique identities and dynamic locomotion.
+// Five World Bosses: Procedural articulated models with unique identities and dynamic locomotion.
 import * as THREE from "three";
 import type { Enemy } from "../engine";
 import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, sph, tor, tube, type V3 } from "./builders";
@@ -516,6 +516,80 @@ function archon(): BossRig {
   };
 }
 
+function gilgameshBoss(): BossRig {
+  const root = new THREE.Group();
+  root.name = "world-boss-gilgamesh";
+  const GOLD = 0xe8b844, GOLD_HI = 0xffe9a0, NV = 0x1a1f3d, RED = 0xa8141c, RED_EM = 0xff2233;
+
+  const body = new THREE.Group();
+  root.add(body);
+
+  const wb = new PB();
+  // Badan zirah emas megah sang Raja Pahlawan
+  wb.add(box(0.9, 1.2, 0.6), GOLD, [0, 1.2, 0]); // Zirah dada
+  wb.add(box(0.75, 0.85, 0.52), NV, [0, 1.2, 0.02]); // Lapisan dalam navy
+  wb.add(box(0.65, 0.7, 0.65), 0xf4dcc4, [0, 2.1, 0]); // Wajah
+  wb.add(cone(0.45, 0.7, 6), 0xf6d354, [0, 2.7, -0.05], [-0.2, 0, 0]); // Rambut emas jabrik
+  // Pauldron bahu emas besar
+  wb.add(box(0.55, 0.35, 0.65), GOLD, [-0.68, 1.6, 0], [0, 0, 0.25]);
+  wb.add(box(0.55, 0.35, 0.65), GOLD, [0.68, 1.6, 0], [0, 0, -0.25]);
+  // Jubah merah berombak
+  wb.add(box(1.2, 2.2, 0.15), RED, [0, 0.5, -0.38], [0.15, 0, 0]);
+  wb.build(body);
+
+  // 6 Portal Riak Emas Gate of Babylon Melayang di Belakang
+  const portals: THREE.Group[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU;
+    const px = Math.cos(a) * 2.2, py = 1.4 + Math.sin(a) * 1.5;
+    const pGroup = new THREE.Group();
+    pGroup.position.set(px, py, -1.2);
+    const pbG = new PB();
+    pbG.add(tor(0.55, 0.06, TAU, 16), GOLD_HI, [0, 0, 0]);
+    pbG.add(cyl(0.08, 0.08, 1.4, 6), GOLD, [0, 0, 0.4], [PI / 2, 0, 0]); // Ujung senjata mencuat
+    pbG.build(pGroup);
+    body.add(pGroup);
+    portals.push(pGroup);
+  }
+
+  // Pedang Pemisah Dunia Ea di Tangan Kanan
+  const ea = new THREE.Group();
+  ea.position.set(0.65, 1.0, 0.5);
+  const pbEa = new PB();
+  pbEa.add(cyl(0.22, 0.22, 2.4, 8), 0x111115, [0, 0.8, 0]); // Bilah silinder Ea
+  pbEa.add(tor(0.26, 0.05, TAU, 12), RED_EM, [0, 0.4, 0], [PI / 2, 0, 0], 1, "glow");
+  pbEa.add(tor(0.26, 0.05, TAU, 12), RED_EM, [0, 0.9, 0], [PI / 2, 0, 0], 1, "glow");
+  pbEa.add(tor(0.26, 0.05, TAU, 12), RED_EM, [0, 1.4, 0], [PI / 2, 0, 0], 1, "glow");
+  pbEa.add(box(0.7, 0.15, 0.2), GOLD, [0, -0.2, 0]); // Gagang emas
+  pbEa.build(ea);
+  body.add(ea);
+
+  outline(root, 2400);
+
+  return {
+    root,
+    scale: 2.6,
+    update(e, t, dt) {
+      // Melayang angkuh di udara
+      body.position.y = (e.staggerT > 0 ? 0 : 0.8) + Math.sin(t * 1.5) * 0.14;
+      body.rotation.y = Math.sin(t * 0.8) * 0.06;
+
+      // Putaran portal Gate of Babylon
+      portals.forEach((p, idx) => {
+        p.rotation.z += (1.2 + idx * 0.2) * dt;
+      });
+
+      // Putaran bilah silinder Ea (semakin kencang saat nuke)
+      ea.rotation.y += (e.phase === 2 ? 6.5 : 1.8) * dt;
+      if (e.attack === 7) {
+        ea.position.y = 1.6 + Math.sin(t * 8) * 0.1;
+      } else {
+        ea.position.y = 1.0;
+      }
+    },
+  };
+}
+
 export function buildWorldBosses(): BossRig[] {
-  return [chimera(), colossus(), voidDragon(), archon()];
+  return [chimera(), colossus(), voidDragon(), archon(), gilgameshBoss()];
 }
