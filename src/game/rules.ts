@@ -39,24 +39,28 @@ export const WORLD_ATTACKS = [
 export const KING = {
   title: "GILGAMESH – KING OF HEROES",
   lives: 3,
-  hover: 1.6,
-  gate: { portals: 64, dur: 4.6, rate: 0.022, speed: 72, hitR: 1.5, dmg: 0.07, nearPlayer: 0.35 },
+  hover: 4.6,
+  /** Ketinggian melayang saat tidak sedang menyerang (sebelumnya 0.5). */
+  idleHover: 3.4,
+  gate: { portals: 64, dur: 4.6, rate: 0.022, speed: 72, hitR: 1.5, dmg: 0.07, nearPlayer: 0.6 },
   enkidu: { warn: 1.2, r: 2.6, bind: 2.2, portals: 56, volley: 110, total: 0.6 },
-  enuma: { charge: 4.6, safeR: 4.4, dmg: 0.92, exhaust: 4.5, defDown: 0.5, rise: 6.5 },
+  enuma: { charge: 5.2, safeR: 4.4, dmg: 0.92, exhaust: 5.5, defDown: 0.5, rise: 24, flatDmg: 9999, hold: 0.7, descend: 0.6 },
   /** Tembok Harta: dinding portal di belakang Gilgamesh, menyapu jalur lurus ke arah pemain (Fate/Zero vs Berserker). */
-  wall: { cols: 16, rows: 5, dur: 3.4, rate: 0.016, speed: 80, spread: 22, dmg: 0.08 },
+  wall: { cols: 12, rows: 4, dur: 3.4, rate: 0.02, speed: 80, spread: 32, rowGap: 1.6, rowH: 3.2, aimed: 0.55, dmg: 0.08 },
   /** Merodach: pedang purba raksasa jatuh dari portal raksasa di atas pemain. */
   merodach: { track: 1.5, lock: 0.55, r: 4.2, dmg: 0.32, height: 26, speed: 60, shards: 18 },
   /** Vimana: Gilgamesh menaiki kapal emas, terbang melintasi arena sambil menjatuhkan senjata. */
   vimana: { warn: 1.0, fly: 2.6, height: 7.5, len: 52, strip: 4.5, rate: 0.02, speed: 70, dmg: 0.08 },
   /** Penjara Babylon: cincin portal mengurung pemain dengan satu celah keluar. */
-  prison: { portals: 30, r: 11.5, gap: 3, warn: 1.1, dur: 2.4, rate: 0.014, speed: 64, dmg: 0.08 },
+  prison: { portals: 30, r: 11.5, gap: 3, warn: 1.3, dur: 2.8, rate: 0.006, speed: 64, dmg: 0.08, rings: 7, aimed: 0.5 },
   /** Ig-Alima (Gilgamesh Caster, FGO): barisan pedang raksasa menghujam berurutan dari Gilgamesh ke pemain. */
   igalima: { count: 9, step: 3.2, delay: 0.14, warn: 0.9, r: 2.4, dmg: 0.2, speed: 58 },
   /** Fase 2: portal pengintai di langit yang sesekali menembak pemain (King of Heroes serius). */
   sniper: { portals: 14, every: 0.85, dmg: 0.05, speed: 76 },
+  /** Akurasi: bidikan memprediksi gerak pemain & senjata yang melintas dekat pemain ikut mengenai. */
+  aim: { lead: 0.85, bodyR: 0.95, bodyH: 2.4 },
   text: {
-    enuma: "ENUMA ELISH: BERLINDUNG KE ZONA SUCI!",
+    enuma: "ENUMA ELISH: LARI KE ZONA SUCI — DI LUAR ZONA = MATI!",
     enkidu: "JERAT ENKIDU — DASH KELUAR DARI LINGKARAN!",
     bound: "TERJERAT! QUICK-SWAP KE HEALER / SHIELDER!",
     exhaust: "GILGAMESH KELELAHAN — DEF −50%! SERANG DENGAN BURST!",
@@ -64,7 +68,7 @@ export const KING = {
     wall: "TEMBOK HARTA — BERGERAK KE SAMPING, HINDARI JALUR!",
     merodach: "MERODACH — LARI DARI LINGKARAN EMAS!",
     vimana: "VIMANA — MENJAUH DARI JALUR TERBANG!",
-    prison: "PENJARA BABYLON — KELUAR LEWAT CELAH CAHAYA!",
+    prison: "PENJARA BABYLON — KUBAH HARTA! KELUAR LEWAT CELAH CAHAYA!",
     igalima: "IG-ALIMA — MENGHINDAR DARI GARIS PEDANG!",
     sniper: "GATE OF BABYLON TERBUKA PENUH — JANGAN BERHENTI BERGERAK!",
     win: "Manusia yang layak... Kekuatanku kini menjadi milikmu!",
