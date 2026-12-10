@@ -19,7 +19,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useHud } from "./store";
-import { DASH, HEROES, SWITCH_CD, RIN_E, BOSS_BLESSING } from "./rules";
+import { DASH, HEROES, SWITCH_CD, RIN_E, BOSS_BLESSING, KING, KING_HERO } from "./rules";
+import { isKingUnlocked } from "./auth-save";
+import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
 import { initAudio } from "./audio";
 import { begin, game } from "./Game";
@@ -348,16 +350,17 @@ function MainMenu() {
         <div className="grid w-full max-w-xl grid-cols-2 gap-2 text-left sm:grid-cols-5">
           {HEROES.map((h, i) => {
             const L = LOOK[i]!;
+            const lockedHero = i === KING_HERO && !isKingUnlocked();
             return (
               <div
                 key={h.name}
-                className={`flex flex-col rounded-xl border ${L.ring} bg-ink/75 p-2 backdrop-blur-sm`}
+                className={`flex flex-col rounded-xl border ${L.ring} bg-ink/75 p-2 backdrop-blur-sm ${lockedHero ? "opacity-60" : ""}`}
               >
                 <div className="flex items-center gap-1">
-                  <L.icon className={`size-3.5 shrink-0 ${L.text}`} />
-                  <span className="truncate text-xs font-bold">{h.name}</span>
+                  {lockedHero ? <Lock className="size-3.5 shrink-0 text-holy" /> : <L.icon className={`size-3.5 shrink-0 ${L.text}`} />}
+                  <span className="truncate text-xs font-bold">{lockedHero ? "???" : h.name}</span>
                 </div>
-                <span className={`text-[9px] font-semibold ${L.text}`}>{L.title}</span>
+                <span className={`text-[9px] font-semibold ${L.text}`}>{lockedHero ? "Taklukkan Lantai 101" : L.title}</span>
               </div>
             );
           })}
@@ -516,13 +519,15 @@ export function Hud() {
   if (s.phase === "victory")
     return (
       <Overlay
-        title={s.bossTest ? "World Boss Ditaklukkan" : "Dunia Skyfrost Selamat"}
+        title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Skyfrost Selamat"}
         sub={`Stage ${s.wave} Selesai · ${s.kills} musuh dikalahkan`}
         cta="MAIN LAGI"
       >
         <BossTestMenu />
         <p className="max-w-sm text-sm text-primary-foreground/90">
-          {s.bossTest
+          {s.kingWin
+            ? <><span className="block font-display text-base italic text-holy">“{KING.text.win}”</span><span className="mt-2 block">Gilgamesh (Sovereign) kini terbuka permanen di tim-mu.</span></>
+            : s.bossTest
             ? "Latihan selesai"
             : "Keempat World Boss telah ditaklukkan dan cahaya fajar kembali menyinari arena langit."}
         </p>
@@ -620,10 +625,13 @@ export function Hud() {
           const H = LOOK[i] ?? LOOK[0];
           if (!H) return null;
           const on = i === s.active;
+          const lockedHero = !!s.locked[i];
           return (
             <Button
               variant="ghost"
               key={h.name}
+              disabled={lockedHero}
+              title={lockedHero ? "Terkunci — taklukkan Lantai 101" : h.name}
               type="button"
               aria-label={`Ganti ke ${h.name}`}
               onPointerDown={(e) => {
@@ -639,7 +647,7 @@ export function Hud() {
                   : "bg-ink/65 text-primary-foreground"
               } shadow-md backdrop-blur-sm transition-transform active:scale-90`}
             >
-              <H.icon className="size-4" />
+              {lockedHero ? <Lock className="size-4 opacity-70" /> : <H.icon className="size-4" />}
               <span className="absolute top-0.5 left-1 text-[7px] font-black">{i + 1}</span>
               {!on && s.switchCd > 0.05 && (
                 <span
@@ -664,6 +672,13 @@ export function Hud() {
           <p className="text-center font-display text-xs font-bold tracking-wider text-primary-foreground drop-shadow">
             {s.boss.name.toUpperCase()} · {s.boss.lives}/{s.boss.maxLives} NYAWA
           </p>
+          {s.boss.maxLives > 2 && (
+            <div className="mt-1 flex justify-center gap-1" aria-label={`Bar nyawa ${s.boss.lives} dari ${s.boss.maxLives}`}>
+              {Array.from({ length: s.boss.maxLives }, (_, i) => (
+                <span key={i} className={`h-1.5 w-8 rounded-full border border-holy/70 ${i < (s.boss?.lives ?? 0) ? "bg-holy" : "bg-ink/70"}`} />
+              ))}
+            </div>
+          )}
           <div className="mt-1 h-2.5 overflow-hidden rounded-full border border-primary-foreground/50 bg-ink/70">
             <div
               className="h-full bg-boss transition-[width] duration-150"
@@ -674,11 +689,15 @@ export function Hud() {
             <div className={`h-full ${s.boss.staggerT>0 ? "bg-holy" : "bg-primary-foreground"}`} style={{width:`${s.boss.staggerT>0 ? s.boss.staggerT/4.5*100 : s.boss.stagger/s.boss.maxStagger*100}%`}} />
           </div>
           {s.boss.staggerT>0 && <p className="text-center text-[10px] font-bold text-holy">BREAK · {s.boss.staggerT.toFixed(1)}s</p>}
-          {s.bossAttack && (
+          {s.bossWarn ? (
+            <p key={s.bossWarn} className="mt-1 rounded-md border border-holy/60 bg-ink/80 px-2 py-1 text-center text-[11px] font-black tracking-wide text-holy drop-shadow animate-pulse">
+              {s.bossWarn}
+            </p>
+          ) : s.bossAttack ? (
             <p className="mt-0.5 text-center text-[10px] font-bold text-amber-300 drop-shadow">
               {s.bossAttack}
             </p>
-          )}
+          ) : null}
         </div>
       )}
 
