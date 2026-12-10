@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { createGame, startGame, step, type Input } from "../game/engine";
+import { MINI_BOSSES, miniBossIndex } from "../game/rules";
+
+const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
+
+describe("boss biasa per zona", () => {
+  it("maps two bosses per zone", () => {
+    const names = [5, 10, 30, 35, 55, 60, 80, 85].map((w) => MINI_BOSSES[miniBossIndex(w)]?.name);
+    expect(names).toEqual(["Yeti Raksasa", "Hantu Salju", "Iblis Bara", "Banteng Raksasa", "Malaikat Maut", "Wendigo", "Kesatria Surgawi", "Kesatria Berkuda"]);
+    for (const b of MINI_BOSSES) expect(b.skills).toHaveLength(2);
+  });
+  it.each([5, 10, 30, 35, 55, 60, 80, 85])("stage %i boss uses both skills and can hurt the hero", (stage) => {
+    const g = createGame(); startGame(g);
+    g.wave = stage; g.waveT = 0.01; g.enemies = [];
+    step(g, idle(), 0.02);
+    const boss = g.enemies.find((e) => e.kind === 2);
+    if (!boss) throw new Error("Missing boss");
+    expect(boss.mini).toBe(miniBossIndex(stage));
+    g.enemies = [boss];
+    g.hp = g.maxHp = 1e9;
+    const seen = new Set<number>();
+    let hurt = false;
+    for (let i = 0; i < 1500; i++) {
+      boss.hp = boss.maxHp;
+      const before = g.hp;
+      g.p.iframe = 0;
+      step(g, idle(), 1 / 60);
+      if (g.hp < before - 1) hurt = true;
+      if (boss.attack >= 0) seen.add(boss.attack);
+      expect(Number.isFinite(boss.x) && Number.isFinite(boss.z) && Number.isFinite(boss.y)).toBe(true);
+    }
+    expect([...seen].sort()).toEqual([0, 1]);
+    expect(hurt).toBe(true);
+  });
+});
