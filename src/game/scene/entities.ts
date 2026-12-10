@@ -540,7 +540,7 @@ export function createEntities() {
   const shieldCol = new THREE.Color();
 
   const bosses = buildBosses();
-  for (const b of bosses) {
+  for (const b of new Set(bosses)) {
     b.root.visible = false;
     root.add(b.root);
   }
@@ -1499,7 +1499,7 @@ let ni = 0, nshield = 0, nelite = 0;
         eliteRings.setColorAt(nelite++, shieldCol.set(e.kind === 2 ? PALETTE[e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff : [0xffffff, 0xff5a4a, 0xffd866, 0xb46cff][e.elite] ?? 0xffffff));
       }
       if (e.kind === 2) {
-        const rig = bosses[e.boss] ?? bosses[0]!;
+        const rig = (e.boss < 3 && e.mini !== undefined ? bosses[8 + e.mini] : bosses[e.boss]) ?? bosses[0]!;
         bossSeen = rig;
         rig.root.visible = true;
         rig.root.position.x = e.x;
