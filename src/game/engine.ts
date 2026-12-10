@@ -245,6 +245,8 @@ export interface Ea { t: number; x: number; z: number; boom: boolean; }
 /** Secret Final Boss Gilgamesh: portal GOB, senjata yang ditembakkan, jerat Enkidu dan Enuma Elish. */
 export interface KingPortal { x: number; y: number; z: number; ax: number; ay: number; az: number; open: number; }
 export interface KingBlade { x: number; y: number; z: number; vx: number; vy: number; vz: number; tx: number; tz: number; t: number; life: number; stuck: number; focus: boolean; v: number;
+  /** Sudah mengenai pemain saat melintas (supaya tidak kena dua kali). */
+  hit?: boolean;
   /** Opsional (skill tambahan): damage % Max HP, radius ledakan, dan skala visual senjata. */
   dmg?: number | undefined; r?: number | undefined; big?: number | undefined; }
 /** State skill tambahan Gilgamesh (Tembok Harta, Merodach, Vimana, Penjara Babylon, Ig-Alima). */
@@ -276,6 +278,8 @@ export interface King {
   /** Portal pengintai fase 2 (tidak ikut ditutup saat pola berganti). */
   sky?: KingPortal[];
   sniperT?: number;
+  /** Kecepatan pemain (dihaluskan) untuk bidikan prediktif. */
+  pv?: { x: number; z: number; vx: number; vz: number };
   /** Kapal Vimana (untuk render). */
   vimana?: { x: number; y: number; z: number; yaw: number; on: number } | null;
 }
@@ -1716,6 +1720,20 @@ function kingAim(pt: KingPortal, tx: number, ty: number, tz: number) {
   const dx = tx - pt.x, dy = ty - pt.y, dz = tz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
   pt.ax = dx / l; pt.ay = dy / l; pt.az = dz / l;
 }
+/** Titik bidik prediktif: posisi pemain saat senjata dari `pt` diperkirakan tiba. */
+function kingLead(g: Game, k: King, pt: { x: number; y: number; z: number }, speed: number, jitter = 0): [number, number] {
+  const p = g.p, v = k.pv, L = KING.aim.lead;
+  let tx = p.x, tz = p.z;
+  if (v) for (let i = 0; i < 2; i++) {
+    const tt = Math.hypot(tx - pt.x, pt.y, tz - pt.z) / speed;
+    let ox = v.vx * tt * L, oz = v.vz * tt * L;
+    const ol = Math.hypot(ox, oz);
+    if (ol > 7) { ox *= 7 / ol; oz *= 7 / ol; }
+    tx = p.x + ox; tz = p.z + oz;
+  }
+  if (jitter > 0) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * jitter; tx += Math.cos(a) * r; tz += Math.sin(a) * r; }
+  return [tx, tz];
+}
 function kingSkill(k: King, kind: number, x: number, z: number): KingSkill {
   k.sk = { kind, t: 0, x, z, dx: 0, dz: 0, gap: 0, i: 0, done: false, sx: 0, sz: 0 };
   k.mode = kind; k.t = 0; k.acc = 0; k.fired = 0;
@@ -1728,8 +1746,8 @@ function kingWall(g: Game, e: Enemy, k: King) {
   const sk = kingSkill(k, 3, e.x, e.z); sk.dx = fx; sk.dz = fz;
   k.portals = [];
   for (let r = 0; r < c.rows; r++) for (let i = 0; i < c.cols; i++) {
-    const u = (i / (c.cols - 1) - 0.5) * c.spread + (r % 2 ? 0.7 : 0);
-    const x = e.x - fx * (3 + r * 0.8) - fz * u, z = e.z - fz * (3 + r * 0.8) + fx * u, y = 2.2 + r * 2.4 + Math.abs(u) * 0.12;
+    const u = (i / (c.cols - 1) - 0.5) * c.spread + (r % 2 ? c.spread / (c.cols - 1) / 2 : 0);
+    const x = e.x - fx * (3 + r * c.rowGap) - fz * u, z = e.z - fz * (3 + r * c.rowGap) + fx * u, y = e.y + 0.6 + r * c.rowH + Math.abs(u) * 0.1;
     const pt: KingPortal = { x, y, z, ax: fx, ay: 0, az: fz, open: 0 };
     k.portals.push(pt);
   }
@@ -1766,13 +1784,22 @@ function kingPrison(g: Game, e: Enemy, k: King) {
   const sk = kingSkill(k, 6, p.x, p.z);
   sk.gap = rnd() * TAU;
   k.portals = [];
-  for (let i = 0; i < c.portals; i++) {
-    const a = sk.gap + ((i + c.gap / 2 + 0.5) / (c.portals + c.gap)) * TAU;
-    const x = p.x + Math.cos(a) * c.r, z = p.z + Math.sin(a) * c.r, y = 1.6 + (i % 3) * 1.5;
-    const pt: KingPortal = { x, y, z, ax: 0, ay: 0, az: 0, open: 0 };
-    kingAim(pt, p.x, 0.6, p.z);
-    k.portals.push(pt);
+  // Kubah portal: cincin-cincin bertingkat dari tanah sampai puncak menutupi pemain (celah keluar hanya di cincin terbawah)
+  const gapW = (c.gap / (c.portals + c.gap)) * TAU;
+  for (let ring = 0; ring < c.rings; ring++) {
+    const el = (ring / c.rings) * (Math.PI / 2) * 0.96 + 0.08;
+    const rr = Math.cos(el) * c.r, y = 1.2 + Math.sin(el) * c.r * 0.95;
+    const cnt = Math.max(6, Math.round(c.portals * 1.15 * Math.cos(el)));
+    for (let i = 0; i < cnt; i++) {
+      const a = sk.gap + ((i + (ring % 2) * 0.5) / cnt) * TAU;
+      const da = Math.abs(((a - sk.gap + Math.PI) % TAU + TAU) % TAU - Math.PI);
+      if (ring < 2 && da < gapW / 2 + (ring ? 0.1 : 0)) continue;
+      const pt: KingPortal = { x: p.x + Math.cos(a) * rr, y, z: p.z + Math.sin(a) * rr, ax: 0, ay: 0, az: 0, open: 0 };
+      kingAim(pt, p.x, 0.6, p.z);
+      k.portals.push(pt);
+    }
   }
+  k.portals.push({ x: p.x, y: 1.2 + c.r * 0.97, z: p.z, ax: 0, ay: -1, az: 0, open: 0 });
   k.open = 1;
   kingWarn(k, KING.text.prison, c.warn + 0.6);
   e.wind = c.warn + c.dur + 0.8;
@@ -1823,8 +1850,9 @@ function updateKingSkill(g: Game, e: Enemy, k: King, dt: number) {
         const row = Math.floor(rnd() * c.rows);
         const pt = k.portals[row * c.cols + col];
         if (!pt) continue;
-        const along = 6 + rnd() * 26;
-        const tx = pt.x + sk.dx * along, tz = pt.z + sk.dz * along;
+        let tx: number, tz: number;
+        if (rnd() < c.aimed) [tx, tz] = kingLead(g, k, pt, c.speed, 1.2);
+        else { const along = 6 + rnd() * 26; tx = pt.x + sk.dx * along; tz = pt.z + sk.dz * along; }
         kingFire(k, pt, tx, tz, false, { speed: c.speed, dmg: c.dmg });
         kingAim(pt, tx, 0, tz);
       }
@@ -1871,8 +1899,10 @@ function updateKingSkill(g: Game, e: Enemy, k: King, dt: number) {
         while (k.acc >= c.rate) {
           k.acc -= c.rate;
           const side = (rnd() - 0.5) * 2 * c.strip, ahead = 2 + rnd() * 6;
-          const tx = v.x + sk.dx * ahead - sk.dz * side, tz = v.z + sk.dz * ahead + sk.dx * side;
-          kingFire(k, { x: v.x - sk.dz * side * 0.4, y: v.y - 0.6, z: v.z + sk.dx * side * 0.4 }, tx, tz, false, { speed: c.speed, dmg: c.dmg });
+          const from = { x: v.x - sk.dz * side * 0.4, y: v.y - 0.6, z: v.z + sk.dx * side * 0.4 };
+          let tx = v.x + sk.dx * ahead - sk.dz * side, tz = v.z + sk.dz * ahead + sk.dx * side;
+          if (rnd() < 0.3 && d2(p.x, p.z, v.x, v.z) < 18 * 18) [tx, tz] = kingLead(g, k, from, c.speed, 1);
+          kingFire(k, from, tx, tz, false, { speed: c.speed, dmg: c.dmg });
         }
         if (rnd() < dt * 5) sfx(g, "gil_shot");
       } else {
@@ -1891,9 +1921,11 @@ function updateKingSkill(g: Game, e: Enemy, k: King, dt: number) {
         k.acc -= c.rate;
         const pt = k.portals[Math.floor(rnd() * k.portals.length)];
         if (!pt) break;
-        const f = 0.25 + rnd() * 0.85;
-        const tx = pt.x + (sk.x - pt.x) * f + (rnd() - 0.5), tz = pt.z + (sk.z - pt.z) * f + (rnd() - 0.5);
+        let tx: number, tz: number;
+        if (rnd() < c.aimed) [tx, tz] = kingLead(g, k, pt, c.speed, 1);
+        else { const a = rnd() * TAU, r = Math.sqrt(rnd()) * c.r * 0.92; tx = sk.x + Math.cos(a) * r; tz = sk.z + Math.sin(a) * r; }
         kingFire(k, pt, tx, tz, false, { speed: c.speed, dmg: c.dmg });
+        kingAim(pt, tx, 0, tz);
       }
       if (rnd() < dt * 4) sfx(g, "gil_shot");
     }
@@ -1929,7 +1961,8 @@ function updateKingSniper(g: Game, e: Enemy, k: King, dt: number) {
     k.sniperT = c.every * (0.7 + rnd() * 0.6);
     const pt = sky[Math.floor(rnd() * sky.length)]!;
     // Bidik sedikit di depan arah gerak pemain
-    kingFire(k, pt, p.x + (rnd() - 0.5) * 1.5, p.z + (rnd() - 0.5) * 1.5, false, { speed: c.speed, dmg: c.dmg });
+    const [tx, tz] = kingLead(g, k, pt, c.speed, 0.5);
+    kingFire(k, pt, tx, tz, false, { speed: c.speed, dmg: c.dmg });
     sfx(g, "gil_shot");
   }
 }
@@ -1940,7 +1973,7 @@ function kingGate(g: Game, e: Enemy, k: King) {
   const back = Math.atan2(e.z - g.p.z, e.x - g.p.x);
   for (let i = 0; i < 26; i++) {
     const a = back + (i / 25 - 0.5) * 2.4, r = 3.5 + (i % 2) * 1.2;
-    const x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, y = 2 + (i % 4) * 1.6 + Math.abs(i / 25 - 0.5) * 3;
+    const x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, y = Math.max(2, e.y - 0.4) + (i % 4) * 1.6 + Math.abs(i / 25 - 0.5) * 3;
     const pt: KingPortal = { x, y, z, ax: 0, ay: 0, az: 0, open: 0 };
     kingAim(pt, g.p.x, 0, g.p.z);
     k.portals.push(pt);
@@ -1972,11 +2005,16 @@ function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const k = g.king;
   if (!k) return;
   const p = g.p;
-  if (k.exhaust > 0) { e.y += (0 - e.y) * (1 - Math.exp(-6 * dt)); e.wind = 0; return; }
+  if (k.exhaust > 0) {
+    // Setelah Enuma Elish: diam sejenak di langit lalu turun perlahan-lahan (tidak langsung jatuh)
+    const held = k.enuma && k.enuma.t < KING.enuma.charge + KING.enuma.hold;
+    if (!held) e.y = Math.max(0, e.y - dt * Math.max(0.9, e.y * KING.enuma.descend));
+    e.wind = 0; return;
+  }
   const busy = k.mode !== 0 || !!k.enkidu || !!k.enuma || !!k.sk;
   if (k.sk?.kind === 5) { if (e.wind > 0) e.wind = max0(e.wind - dt * sm); return; } // Vimana mengendalikan posisi
-  const hover = k.enuma ? KING.enuma.rise : busy ? KING.hover : 0.5;
-  e.y += (hover - e.y) * (1 - Math.exp(-(k.enuma ? 1.6 : 3) * dt));
+  const hover = k.enuma ? KING.enuma.rise : busy ? KING.hover : KING.idleHover;
+  e.y += (hover - e.y) * (1 - Math.exp(-(k.enuma ? 1.1 : 3) * dt));
   if (k.enuma) return;
   e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
   if (!busy) {
@@ -2011,6 +2049,13 @@ function updateKing(g: Game, dt: number) {
   const e = g.enemies.find((en) => en.kind === 2 && en.boss === KING_BOSS && !en.dead);
   if (!e) return;
   const p = g.p;
+  if (!k.pv) k.pv = { x: p.x, z: p.z, vx: 0, vz: 0 };
+  else if (dt > 0) {
+    const sm = 1 - Math.exp(-10 * dt);
+    k.pv.vx += ((p.x - k.pv.x) / dt - k.pv.vx) * sm; k.pv.vz += ((p.z - k.pv.z) / dt - k.pv.vz) * sm;
+    if (Math.hypot(p.x - k.pv.x, p.z - k.pv.z) > 6) { k.pv.vx = 0; k.pv.vz = 0; }
+    k.pv.x = p.x; k.pv.z = p.z;
+  }
   k.warnT = max0(k.warnT - dt);
   // Fase 2: total HP (3 bar) di bawah 50%
   const frac = ((e.lives - 1) * e.maxHp + Math.max(0, e.hp)) / (e.maxLives * e.maxHp);
@@ -2050,7 +2095,7 @@ function updateKing(g: Game, dt: number) {
         k.acc -= c.rate;
         const pt = k.portals[Math.floor(rnd() * k.portals.length)]!;
         let tx: number, tz: number;
-        if (rnd() < c.nearPlayer) { const a = rnd() * TAU, r = rnd() * 2.5; tx = p.x + Math.cos(a) * r; tz = p.z + Math.sin(a) * r; }
+        if (rnd() < c.nearPlayer) [tx, tz] = kingLead(g, k, pt, c.speed, 1.4);
         else { const a = rnd() * TAU, r = Math.sqrt(rnd()) * 26; tx = Math.cos(a) * r; tz = Math.sin(a) * r; }
         kingFire(k, pt, tx, tz, false);
         pt.ax = (tx - pt.x); pt.ay = -pt.y; pt.az = (tz - pt.z);
@@ -2110,6 +2155,12 @@ function updateKing(g: Game, dt: number) {
     if (b.stuck > 0) { b.stuck -= dt; continue; }
     b.t += dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    // Senjata yang melintas menembus tubuh pemain langsung mengenai (lebih akurat, tidak hanya di titik jatuh)
+    if (!b.hit && !b.focus && (b.big ?? 1) <= 2 && b.y < p.y + KING.aim.bodyH && b.y > p.y - 0.3 && p.iframe <= 0
+      && d2(p.x, p.z, b.x, b.z) <= KING.aim.bodyR * KING.aim.bodyR) {
+      b.hit = true;
+      hurt(g, g.maxHp * (b.dmg ?? KING.gate.dmg), false);
+    }
     if (b.t < b.life) continue;
     b.x = b.tx; b.z = b.tz; b.y = 0.15; b.stuck = 0.7;
     landed++;
@@ -2118,7 +2169,7 @@ function updateKing(g: Game, dt: number) {
     } else if ((b.big ?? 1) > 2) {
       b.stuck = 1.4;
       kingBigImpact(g, b.tx, b.tz, b.r ?? KING.gate.hitR, b.dmg ?? KING.gate.dmg, b.big! > 4 ? 2.4 : 1.6);
-    } else if (d2(p.x, p.z, b.tx, b.tz) <= (b.r ? b.r * b.r : hitR2)) {
+    } else if (!b.hit && d2(p.x, p.z, b.tx, b.tz) <= (b.r ? b.r * b.r : hitR2)) {
       hurt(g, g.maxHp * (b.dmg ?? KING.gate.dmg), false);
     }
   }
@@ -2136,14 +2187,19 @@ function updateKing(g: Game, dt: number) {
     if (!n.done && n.t >= KING.enuma.charge) {
       n.done = true;
       const safe = Math.hypot(p.x - n.sx, p.z - n.sz) <= KING.enuma.safeR;
-      if (!safe) kingHurt(g, KING.enuma.dmg);
+      if (!safe && g.phase === "playing") {
+        // Nuke: 9999 damage langsung ke pemain di luar zona suci (praktis mati seketika, tembus iframe/dash)
+        g.hp = Math.max(0, g.hp - KING.enuma.flatDmg);
+        p.hurtT = 0.4;
+        if (g.hp <= 0) { g.hp = 0; g.phase = "dead"; sfx(g, "over"); }
+      }
       addFx(g, FX.DOME, 0, 0, 0, 1.3, 30, 0, 4);
       addFx(g, FX.RING, 0, 0.1, 0, 1.4, 30, 0, 4);
       addFx(g, FX.RUPTURE, n.x, 0, n.z, 1.2, 10, e.yaw, 4);
       addFx(g, FX.DOME, n.sx, 0, n.sz, 1.2, KING.enuma.safeR, 0, 1);
       puff(g, 4, n.x, 2, n.z, 120, 18);
       g.shake = 1.3;
-      g.banner = { text: safe ? "ZONA SUCI MELINDUNGIMU!" : "ENUMA ELISH MENGHANTAM!", t: 1.6 };
+      g.banner = { text: safe ? "ZONA SUCI MELINDUNGIMU!" : `ENUMA ELISH — ${KING.enuma.flatDmg} DMG!`, t: 1.6 };
       sfx(g, "ea_boom");
       sfx(g, "king_laser");
       k.exhaust = KING.enuma.exhaust;
