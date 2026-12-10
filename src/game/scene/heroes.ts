@@ -918,6 +918,10 @@ function buildEa(parent: THREE.Object3D) {
   const glow = glowSprite(0xff2211, 1.3, 0.12);
   glow.position.y = (BLADE0 + BLADE1) / 2;
   ea.add(glow);
+  // aura emas lembut di sekeliling Ea (senada dengan aura harta Gate of Babylon)
+  const goldAura = glowSprite(0xffd257, 1.9, 0.26);
+  goldAura.position.y = (BLADE0 + BLADE1) / 2;
+  ea.add(goldAura);
 
   return { ea, root: ea, segs, glow };
 }
