@@ -499,6 +499,8 @@ function kingOfHeroes(): BossRig {
       // Ea belum full power: laser = Ea diarahkan lurus ke depan; badai petir = Ea diangkat ke langit & berputar
       else if (k?.sk && k.sk.kind === 10) fake.ea = { t: GIL_Q.rise * 0.95 };
       else if (k?.sk && k.sk.kind === 11) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
+      // Enuma Elish: Pemisah Langit & Bumi — Ea diangkat & berputar saat mengisi, lalu diarahkan menyapu arena
+      else if (k?.sk && k.sk.kind === 12) fake.ea = { t: k.sk.t < KING.sunder.charge ? GIL_Q.rise + GIL_Q.spin * 0.5 : GIL_Q.rise * 0.95 };
       else if (k?.phase3 && !(k.exhaust > 0)) fake.ea = { t: T2 + 0.3 };
       else fake.ea = null;
       view.root.position.y = e.y;
@@ -517,12 +519,13 @@ function kingOfHeroes(): BossRig {
         r.armR.rotation.set(-0.7, 0, -0.12);
         r.armL.rotation.set(0.15, 0, 0.75);
       } else if (seated && k?.vimana) {
-        // Duduk angkuh di singgasana Vimana: kaki bersilang, bersandar, satu tangan memerintah harta Babylon saat menyerang
+        // Duduk angkuh di singgasana Vimana: duduk tegak bersandar, satu tangan memerintah harta Babylon saat menyerang
         const s = root.scale.x || 1;
         view.root.position.y = (k.vimana.y + KING.vimana.seatY * KING.vimana.size) / s;
         r.body.position.y = -0.92 * 1.18 + 0.02;
         r.body.rotation.set(0, 0, 0);
-        r.legL.rotation.set(-1.5, 0.2, 0.28); r.legR.rotation.set(-1.22, -0.05, -0.1);
+        // Kedua kaki sejajar & sama tinggi (tidak ada satu kaki yang terangkat), sedikit terbuka
+        r.legL.rotation.set(-1.36, 0, 0.09); r.legR.rotation.set(-1.36, 0, -0.09);
         r.torso.rotation.set(-0.14, 0, 0);
         r.head.rotation.set(-0.1, Math.sin(t * 0.7) * 0.06, 0);
         r.armL.rotation.set(-0.45, 0, 0.32);
