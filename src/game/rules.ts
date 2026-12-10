@@ -1,18 +1,8 @@
-// Pure game rules: no React, no three.js.
-export const ARENA_R = 20;
-/** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [8, 6, 5, 12, 1] as const;
-export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
-export function elementalReaction(aura: number, incoming: number) {
-  if (aura < 0 || aura === incoming) return null;
-  if (aura === 4 || incoming === 4) return "resonance" as const;
-  if ((aura === 0 && incoming === 3) || (aura === 3 && incoming === 0)) return "superconduct" as const;
-  if ((aura === 1 && incoming === 2) || (aura === 2 && incoming === 1)) return "shatter" as const;
-  return null;
-}
-export function mobZone(stage: number) { return Math.max(0, Math.min(3, Math.floor((stage - 1) / 25))); }
-export const ZONE_COLORS = [0, 4, 3, 1] as const;
-export const BASE_HP = 1200;
+// Game constants and pure rules (no three.js / React dependencies).
+
+export const BASE_HP = 1000;
+export const ARENA_R = 18;
+export const SPAWN_R = 17;
 export const SWITCH_CD = 1;
 export const MOVE_SPEED = 7.5;
 export const DASH = { speed: 27, dur: 0.22, cd: 0.9, iframe: 0.38 };
@@ -20,24 +10,23 @@ export const ANA_LANCE_LIFESTEAL = 0.08;
 export const BOSS_EVERY = 5;
 export const WORLD_BOSS_EVERY = 25;
 export const FINAL_STAGE = 100;
+export const SECRET_STAGE = 101;
 /** Battle-only blessings supplement earned ascension; campaign stats stay unchanged outside boss fights. */
 export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cooldown: 1.3, move: 1.12, dash: 0.75 };
 export const WORLD_ATTACKS = [
   ["Napas Tri-Glasial", "Hujan Icicle", "Letusan Glasial", "Terjangan Gorgon", "Dinding Es Berantai", "Cermin Kristal", "Cincin Nol Mutlak", "NUKE: Badai Nol Absolut"],
-  ["Gempa Kaldera", "Hantaman Gada", "Jejak Magma", "Retakan Basalt", "Palu Meteor", "Sungai Lava", "Rantai Erupsi", "NUKE: Hujan Meteor Kaldera"],
-  ["Tebasan Event Horizon", "Hujan Komet Gelap", "Pusaran Singularitas", "Gerbang Kehampaan", "Sabit Bintang Mati", "Badai Gravitasi", "Lensa Kosmik", "NUKE: Singularity Collapse"],
-  ["Hujan Pedang Emas", "Rantai Penghakiman", "Roda Eksekusi", "Tombak Takhta", "Langkah Dewa & Gempa", "Gerhana Mahkota Hitam", "Badai Bulu Seraph", "NUKE: Heavenly Ragnarok"],
+  ["Hujan Meteor Kawah", "Semburan Magma", "Palu Basalt Gempa", "Lidah Api Lahar", "Kawah Meletus", "Badai Abu Vulkanik", "Cincin Magma Neraka", "NUKE: Letusan Kaldera Murni"],
+  ["Blink Cakar Void", "Garis Bintang Mati", "Pusaran Gravitasi", "Rift Dimensi Ungu", "Supernova Runtuh", "Rantai Singularitas", "Hujan Asteroid Hampa", "NUKE: Kolaps Lubang Hitam"],
+  ["Pedang Penghakiman Emas", "Rantai Takhta Suci", "Roda Eksekusi", "Hujan Tombak Ilahi", "Langkah Dewa Gempa", "Gerhana Mahkota Hitam", "Badai Bulu Seraph", "NUKE: Heavenly Ragnarok"],
+  ["Gate of Babylon: Volley", "Gate of Babylon: Barrage", "Jerat Rantai Enkidu", "Golden Astra Spear", "Babylonian Vault", "Hujan Pedang Raja", "Guncangan Sovereign", "NUKE: Enuma Elish"],
 ] as const;
-/** Solid weapon/vestment impact families, distinct from the legacy light pillar. */
-export const CELESTIAL_IMPACT = { sword: 7, wheel: 8, chain: 9, eclipse: 10, feathers: 11, spear: 12 } as const;
-/** Ultimate charge time and counterplay labels shown in the HUD. */
 export const WORLD_NUKES = [
-  { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "Berlindung di dalam lingkaran kristal!" },
-  { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "Keluar dari kawah dan hindari meteor!" },
-  { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "Lawan gravitasi — jauhi lubang hitam!" },
+  { dur: 4.5, radius: 28, safeR: 4.5, damage: 2, hint: "Lari ke zona aman di tengah lingkaran!" },
+  { dur: 4.2, radius: 29, safeR: 4.0, damage: 3, hint: "Berlindung ke batu obsidian aman!" },
+  { dur: 4.8, radius: 31, safeR: 4.4, damage: 3.5, hint: "Masuki mata badai singularitas!" },
   { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "Masuk ke sanctuary cahaya!" },
+  { dur: 4.5, radius: 32, safeR: 4.6, damage: 5.5, hint: "ENUMA ELISH: BERLINDUNG KE ZONA SUCI!" },
 ] as const;
-/** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
 export const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
@@ -46,18 +35,15 @@ export function organicArenaRadius(stage: number, angle: number) {
   if (stage === 50) return k * (20 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
   if (stage === 75) return k * (17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9);
   if (stage === 100) {
-    const c = Math.cos(angle), s = Math.sin(angle);
-    return k / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
+    const rBase = 20;
+    const ellipse = Math.sqrt(Math.cos(angle) ** 2 + (Math.sin(angle) / 1.1) ** 2);
+    return k * (rBase / ellipse);
   }
-  return ARENA_R;
-}
-/** The basalt caldera keeps its hexagonal banks; the other World Boss floors are organic. */
-export function terrainHalfWidth(stage: number, z: number) {
-  if (stage === 50) return 22 - Math.abs(z) * 0.2;
+  if (stage === 101) return k * (21.5 + Math.sin(angle * 8) * 0.4); // Arena luas megah melingkar Uruk
   return ARENA_R;
 }
 export function constrainTerrain(stage: number, x: number, z: number) {
-  if (stage === 25 || stage === 50 || stage === 75 || stage === 100) {
+  if (stage === 25 || stage === 50 || stage === 75 || stage === 100 || stage === 101) {
     const length = Math.hypot(x, z);
     const limit = organicArenaRadius(stage, Math.atan2(z, x));
     const scale = length > limit ? limit / length : 1;
@@ -65,30 +51,32 @@ export function constrainTerrain(stage: number, x: number, z: number) {
   }
   if (!isWorldBossWave(stage)) {
     const length = Math.hypot(x, z);
-    const scale = length > ARENA_R ? ARENA_R / length : 1;
+    const limit = ARENA_R;
+    const scale = length > limit ? limit / length : 1;
     return { x: x * scale, z: z * scale };
   }
-  const zz = Math.max(-21, Math.min(21, z));
-  const width = terrainHalfWidth(stage, zz);
-  return { x: Math.max(-width, Math.min(width, x)), z: zz };
+  return { x, z };
 }
-/** Anastasya's E: lance flight. Freezes the whole arena on cast, then anything that comes within `auraR`. */
-export const ANA_E = { dur: 15, freezeAll: 3.5, auraR: 6, auraFreeze: 0.6, lance: [145, 160, 180, 325] };
-/** Il Capitano: aerial combo damage while flying and the aimed recast plunge. */
-export const CAP_E = { dur: 10, air: [215, 190, 240, 380], plunge: 780, plungeR: 8, plungeTime: 0.6 };
-/** Three monoliths: 180 landing damage each, then the existing 1120 shatter after three seconds. */
-export const CAP_Q = { count: 3, fall: 0.7, stand: 3, scale: 2, fallDmg: 180, dmg: 1120, impactR: 7.5, quake: 420, spikeDur: 5, spikeTick: 0.5, spikeDmg: 140, spikeR: 9.5, spikeScale: 1.9 };
-/** Pierro's E: the visible singularity, pull radius and damaging centre all use this expanded reach. */
-export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 24 };
-/** Holy covenant survives hero switching; all heroes share its healing and critical bonuses. */
-export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage: 0.60, laser: 140, laserFinish: 210, range: 26, width: 1.1 };
-export const ANA_Q = { nuke: 1450, radius: 11 };
 
-/** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
-export const GIL_ATK = { swords: 3, dmg: 120, interval: 0.4, speed: 34 };
-export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 250, hitR: 1.7, rMin: 18, rMax: 25, yMin: 4, yMax: 16, spacing: 3.5, speed: 48, hover: 5, stuck: 0.6 };
-export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
-export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
+export const DMG_NUM_LIFE = 0.85;
+
+export const GIL_ATK = { volleyCd: 1.1, spread: 0.16, speed: 28, count: 3 };
+export const GIL_E_CD = 8;
+export const GIL_E = {
+  portals: 150,
+  weapons: 250,
+  dur: 6,
+  rate: 0.04,
+  dmg: 180,
+  speed: 32,
+};
+export const GIL_R = {
+  chains: 10,
+  speed: 26,
+  bind: 5,
+  dmg: 650,
+  vuln: 0.25,
+};
 export const GIL_Q = {
   cost: 100,
   cd: 26,
@@ -96,59 +84,50 @@ export const GIL_Q = {
   spin: 1.1,
   strike: 0.45,
   nuke: 25000,
+  radius: 12,
+  height: 14,
   slow: 0.5,
   slowScale: 0.3,
-  height: 14,
   text: "ENUMA ELISH",
 };
 
-export function divinePunishment(base: number, marked: boolean) { return marked ? base * (1 + GIL_R.vuln) : base; }
-export function shieldActive(shield: number, bound: boolean) { return shield > 0 && !bound; }
-export function enkiduSpearPose(a: { x: number; y: number; z: number; ex: number; ez: number }) {
-  const dx = a.ex - a.x, dy = -0.14 - a.y, dz = a.ez - a.z;
-  const length = Math.hypot(dx, dy, dz) || 1;
-  const direction = { x: dx / length, y: dy / length, z: dz / length };
-  return { x: a.ex - direction.x * 0.96, y: -0.14 - direction.y * 0.96, z: a.ez - direction.z * 0.96, direction };
-}
-/** Spaced dome portals; deterministic fallback also supports seeded/repeating RNGs. */
-export function babylonPortals(rng: () => number = Math.random) {
-  const out: { x: number; y: number; z: number }[] = [];
-  const insert = (x: number, y: number, z: number) => {
-    if (out.length < GIL_E.portals && out.every(q => (q.x-x)**2+(q.y-y)**2+(q.z-z)**2 >= GIL_E.spacing**2 - 1e-8)) out.push({x,y,z});
-  };
-  for (let tries=0; out.length<GIL_E.portals && tries<20000; tries++) {
-    const a=rng()*Math.PI*2, r=GIL_E.rMin+rng()*(GIL_E.rMax-GIL_E.rMin), y=GIL_E.yMin+rng()*(GIL_E.yMax-GIL_E.yMin);
-    insert(Math.cos(a)*r,y,Math.sin(a)*r);
-  }
-  for (let y=GIL_E.yMin; y<=GIL_E.yMax; y+=GIL_E.spacing) for (let r=GIL_E.rMin; r<=GIL_E.rMax; r+=GIL_E.spacing) {
-    const n=Math.floor(Math.PI*2/ (2*Math.asin(GIL_E.spacing/(2*r))));
-    for(let i=0;i<n;i++) insert(Math.cos(i*Math.PI*2/n)*r,y,Math.sin(i*Math.PI*2/n)*r);
-  }
-  return out;
-}
-/** Arthur Pendragon (Prototype) - Wind */
-export const ARTHUR_ATK = { dmg1: 140, dmg2: 160, dmg3: 190, dmg4: 280, interval: 0.32, speed: 42 };
-export const ARTHUR_E = { cd: 5, dur: 1.2, r: 8.5, dmg: 750, speedBuff: 0.4, buffDur: 6 };
-export const ARTHUR_R = { cd: 5, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5 };
-export const ARTHUR_Q = { cd: 12, nuke: 25000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8 };
+export const COMBAT = {
+  aura: 5,
+  reactionCd: 1,
+  shred: 0.4,
+  shredDur: 8,
+  shatter: 2.5,
+  resonance: 1.2,
+  extend: 2,
+  staggerDur: 4.5,
+  staggerRecovery: 6,
+  hitstop: 0.04,
+  worldHp: 3.5,
+  bossHp: 1.8,
+} as const;
 
-export const CRIT = { rate: 0.05, damage: 0.50 };
-export function criticalStats(buffed: boolean) {
-  return { rate: CRIT.rate + (buffed ? RIN_E.critRate : 0), damage: CRIT.damage + (buffed ? RIN_E.critDamage : 0) };
+export function mobZone(wave: number): number {
+  if (wave <= 25) return 0;
+  if (wave <= 50) return 1;
+  if (wave <= 75) return 2;
+  return 3;
 }
-export function criticalHit(base: number, buffed: boolean, roll: number) {
-  const stats = criticalStats(buffed);
-  const crit = roll < stats.rate;
-  return { damage: base * (crit ? 1 + stats.damage : 1), crit };
+export const ZONE_COLORS = [0, 4, 3, 1] as const;
+
+export type ReactionKind = "superconduct" | "shatter" | "resonance" | "melt" | "vulnerable";
+export function elementalReaction(aura: number, trigger: number): ReactionKind | null {
+  if (aura < 0 || trigger < 0 || aura === trigger) return null;
+  if ((aura === 0 && trigger === 3) || (aura === 3 && trigger === 0)) return "superconduct";
+  if ((aura === 0 && trigger === 2) || (aura === 2 && trigger === 0)) return "shatter";
+  if (trigger === 4) return "resonance";
+  return null;
 }
-/** Pegasus cycles between diving, a feather tempest and sun beams; expiry always triggers a nova. */
-export const PEGASUS = { dur: 14, rise: 0.8, dive: 0.75, high: 7.5, back: 5, dmg: 540, r: 5, entry: 320, entryR: 8, radiance: 1.1, beams: 6, beamDmg: 440, beamR: 2.6, tempest: 380, tempestR: 8, nova: 900, novaR: 12 };
-/** Seconds a floating damage number stays on screen. */
-export const DMG_NUM_LIFE = 0.9;
+
+export const HERO_DAMAGE: readonly number[] = [8, 6, 5, 12, 1, 9];
 
 export interface HeroDef {
   name: string;
-  element: string;
+  element: "Cryo" | "Holy" | "Obsidian" | "Electro" | "Sovereign" | "Wind";
   eName: string;
   qName: string;
   eCd: number;
@@ -156,6 +135,7 @@ export interface HeroDef {
   rName?: string;
   rCd?: number;
 }
+
 export const HEROES: readonly HeroDef[] = [
   { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 16, qCd: 20 },
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 14, qCd: 22 },
@@ -165,31 +145,28 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 8 },
 ];
 
-/** Permanent team buffs after killing `k` bosses. */
 export function ascension(k: number) {
   return { maxHpMul: 1 + 0.25 * k, dmgMul: 1 + 0.2 * k, lifeSteal: 0.03 * k };
 }
 
-export const WORLD_BOSS_STAGES = [25, 50, 75, 100] as const;
-/** Testing starts with the same ascension as reaching this stage normally. */
+export const WORLD_BOSS_STAGES = [25, 50, 75, 100, 101] as const;
 export function bossTestBuffs(stage: number) {
   const stacks = Math.max(0, Math.floor((stage - 1) / BOSS_EVERY));
   return { stacks, ...ascension(stacks) };
 }
 
 export function isWorldBossWave(wave: number) {
-  return wave > 0 && wave <= FINAL_STAGE && wave % WORLD_BOSS_EVERY === 0;
+  return (wave > 0 && wave <= FINAL_STAGE && wave % WORLD_BOSS_EVERY === 0) || wave === SECRET_STAGE;
 }
 export function isBossWave(wave: number) {
-  return wave > 0 && wave <= FINAL_STAGE && wave % BOSS_EVERY === 0;
+  return (wave > 0 && wave <= FINAL_STAGE && wave % BOSS_EVERY === 0) || wave === SECRET_STAGE;
 }
-/** 0..2 are the rotating mini-bosses; 3..6 are the Stage 25/50/75/100 World Bosses. */
 export function bossType(wave: number) {
+  if (wave === SECRET_STAGE) return 7; // Gilgamesh Secret Boss
   if (isWorldBossWave(wave)) return 3 + Math.floor(wave / WORLD_BOSS_EVERY) - 1;
   return (Math.max(1, Math.floor(wave / BOSS_EVERY)) - 1) % BOSSES.length;
 }
 
-/** Enemy kinds: 0 slime, 1 goblin, 2 boss, 3 bat, 4 brute, 5 shaman. Rebalanced for solid hack-and-slash combat. */
 export const ENEMY_STATS = [
   { hp: 220, atk: 45, r: 0.7, speed: 3.2 },
   { hp: 340, atk: 62, r: 0.6, speed: 4.4 },
@@ -208,6 +185,7 @@ export const WORLD_BOSSES = [
   { name: "Colossus Obsidian", title: "Titan of the Dark Frost", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
   { name: "Naga Void Bintang Mati", title: "Abyssal Void Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
   { name: "Celestial Sovereign", title: "Penjaga Tahta Fajar", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
+  { name: "Gilgamesh", title: "King of Heroes", hp: 65000, atk: 450, r: 3.2, speed: 3.5 },
 ] as const;
 export function bossDef(boss: number) {
   return (boss >= 3 ? WORLD_BOSSES[boss - 3] : BOSSES[boss]) ?? BOSSES[0];
@@ -216,16 +194,31 @@ export function bossDef(boss: number) {
 export function waveSpec(wave: number) {
   const boss = isBossWave(wave);
   const world = isWorldBossWave(wave);
-  const total = world ? 10 : boss ? 8 : Math.min(6 + Math.floor(wave * 1.2), 22);
   const zoneBonus = 1 + 0.35 * mobZone(wave);
 
-  // Each regular wave rotates a squad pattern so consecutive waves never feel identical.
-  const pattern = boss ? 0 : wave % 4;
+  // Jika wave adalah Boss atau World Boss, hanya Boss yang bertarung tanpa kerumunan mob biasa
+  if (boss || world) {
+    return {
+      boss,
+      world,
+      slimes: 0,
+      goblins: 0,
+      bats: 0,
+      brutes: 0,
+      shamans: 0,
+      hpMul: (1 + 0.22 * (wave - 1)) * zoneBonus,
+      atkMul: (1 + 0.11 * (wave - 1)) * (1 + 0.2 * mobZone(wave)),
+      bossHpMul: (1 + 0.07 * (wave - 1)) * (world ? COMBAT.worldHp : COMBAT.bossHp),
+    };
+  }
+
+  const total = Math.min(6 + Math.floor(wave * 1.2), 22);
+  const pattern = wave % 4;
   const W = [
-    { s: 0.35, g: 0.35, b: 1, br: 1, sh: 1 },   // mixed host
-    { s: 0.7, g: 0.2, b: 1.5, br: 0.5, sh: 0.5 }, // swarm: slimes and flyers
-    { s: 0.2, g: 0.6, b: 0.5, br: 1.5, sh: 0.5 }, // warband: melee and heavies
-    { s: 0.25, g: 0.3, b: 1, br: 0.5, sh: 2 },    // ambush: ranged casters
+    { s: 0.35, g: 0.35, b: 1, br: 1, sh: 1 },
+    { s: 0.7, g: 0.2, b: 1.5, br: 0.5, sh: 0.5 },
+    { s: 0.2, g: 0.6, b: 0.5, br: 1.5, sh: 0.5 },
+    { s: 0.25, g: 0.3, b: 1, br: 0.5, sh: 2 },
   ][pattern]!;
   const brutes = wave < 4 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 8), 3) * W.br);
   const shamans = wave < 3 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 10), 2) * W.sh);
@@ -244,11 +237,10 @@ export function waveSpec(wave: number) {
     shamans,
     hpMul: (1 + 0.22 * (wave - 1)) * zoneBonus,
     atkMul: (1 + 0.11 * (wave - 1)) * (1 + 0.2 * mobZone(wave)),
-    bossHpMul: (1 + 0.07 * (wave - 1)) * (world ? COMBAT.worldHp : COMBAT.bossHp),
+    bossHpMul: (1 + 0.07 * (wave - 1)) * COMBAT.bossHp,
   };
 }
 
-/** Stage 15+ enemies can carry Cryo/Holy/Electro barriers. Matching attacks break them fastest. */
 export function shieldElement(wave: number, kind: number, roll: number) {
   if (kind === 2 || wave < 15) return -1;
   const guaranteed = kind === 4 || kind === 5;
@@ -259,12 +251,10 @@ export function shieldDamage(base: number, attackElement: number, barrierElement
   return base * (attackElement === barrierElement ? 1.75 : 0.45);
 }
 
-/** Il Capitano passive: 6% life steal, 12% against frozen or slowed enemies. */
 export function capitanoLifeSteal(chilled: boolean) {
   return chilled ? 0.12 : 0.06;
 }
 
-/** Regular mini-boss look and name evolve per zone; two guardians alternate inside each zone. */
 export const ZONE_BOSS_NAMES = [
   ["Frost Drake Guardian", "Yeti Berserker"],
   ["Magma Wyrm", "Obsidian Juggernaut"],
@@ -276,13 +266,27 @@ export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
 }
-export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan"] as const;
-export const WEATHER_NAMES = ["Siang Salju Cerah", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
-/** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
+
+export const ARENA_NAMES = [
+  "Pegunungan Glasial",
+  "Kawah Gunung Berapi",
+  "Rift Galaksi Bintang Mati",
+  "Tahta Surgawi di Atas Awan",
+  "Gerbang Takhta Kuno Uruk",
+] as const;
+export const WEATHER_NAMES = [
+  "Siang Salju Cerah",
+  "Senja Keemasan",
+  "Malam Aurora",
+  "Badai Kelam",
+  "Fajar Ilahi",
+  "Malam Bintang Uruk",
+] as const;
+
 export function worldArena(wave: number) {
+  if (wave === SECRET_STAGE) return 4;
   return isWorldBossWave(wave) ? Math.floor(wave / WORLD_BOSS_EVERY) - 1 : -1;
 }
-/** Regular-stage weather index (0..4) advances after each World Boss defeat. */
 export function weatherIndex(worldKills: number) {
   return Math.max(0, Math.min(WEATHER_NAMES.length - 1, worldKills));
 }
