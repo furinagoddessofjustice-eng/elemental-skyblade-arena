@@ -10,8 +10,9 @@ import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { Hud } from "./Hud";
-import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, KING, KING_BOSS, KING_HERO } from "./rules";
+import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO } from "./rules";
 import { createKingFx } from "./scene/kingFx";
+import { createBossFx } from "./scene/bossFx";
 import { setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -98,7 +99,7 @@ function syncHud() {
     bossTest: g.bossTest,
     reactions: g.reactions.map(r=>({...r})),
     blessing: !!boss,
-    bossAttack: boss && boss.boss >= 3 && boss.wind > 0 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : "",
+    bossAttack: boss && boss.wind > 0 && boss.attack >= 0 ? (boss.boss >= 3 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : boss.mini !== undefined ? MINI_BOSSES[boss.mini]?.skills[boss.attack] ?? "" : "") : "",
     bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
     locked: [...g.heroLocked],
     kingWin: g.unlockHero === KING_HERO,
@@ -113,6 +114,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const world = useMemo(createWorld, []);
   const ents = useMemo(createEntities, []);
   const kingFx = useMemo(createKingFx, []);
+  const bossFx = useMemo(createBossFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -186,31 +188,23 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       tgt.current.z + Math.cos(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
     );
     c.lookAt(tgt.current);
-    // 4b. Sinematik Enuma Elish (boss Gilgamesh): kamera mundur ke sudut rendah di belakang pemain,
-    // menengadah ke Gilgamesh dan pusaran Ea, berputar perlahan, FOV melebar; guncangan saat ledakan.
+    // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
+    // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera hanya mundur, naik dan FOV melebar
+    // supaya zona aman di lantai dan Gilgamesh di langit sama-sama lebih mudah terlihat.
     const ken = game.king?.enuma;
     const kingE = ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
     cine.current += ((ken && kingE ? 1 : 0) - cine.current) * (1 - Math.exp(-(ken ? 2.2 : 3.5) * dt));
-    if (cine.current > 0.002 && kingE) {
-      const ch = ken ? Math.min(1, ken.t / KING.enuma.charge) : 1;
-      const bx = kingE.x, bz = kingE.z;
-      const ax = p.x - bx, az = p.z - bz, al = Math.hypot(ax, az) || 1;
-      const orbit = (ken?.t ?? 0) * 0.12;
-      const ox = ax / al, oz = az / al;
-      const rx = ox * Math.cos(orbit) - oz * Math.sin(orbit), rz = ox * Math.sin(orbit) + oz * Math.cos(orbit);
-      // Gilgamesh terbang sangat tinggi: kamera mundur jauh & menengadah agar pemain (bawah) dan Gilgamesh + badai (atas) sama-sama terlihat
-      const back = 16 + ch * 12;
-      const cx = p.x + rx * back, cz = p.z + rz * back, cy = 2.4 + ch * 1.2;
-      const lx = p.x + (bx - p.x) * 0.6, lz = p.z + (bz - p.z) * 0.6, ly = 1 + (kingE.y + 2.4) * 0.5;
+    if (cine.current > 0.002) {
       const w = cine.current * cine.current * (3 - 2 * cine.current);
       const boom = ken && ken.t >= KING.enuma.charge ? 1 - Math.min(1, (ken.t - KING.enuma.charge) / 0.9) : 0;
-      const jit = (game.shake * 0.5 + boom * 0.8);
+      const far = dist * (1 + 0.55 * w), pitch = cam.pitch + 0.18 * w, cpp = Math.cos(pitch);
+      const jit = (game.shake * 0.5 + boom * 0.8) * w;
       c.position.set(
-        c.position.x + (cx - c.position.x) * w + (Math.random() - 0.5) * jit * w,
-        c.position.y + (cy - c.position.y) * w + (Math.random() - 0.5) * jit * w,
-        c.position.z + (cz - c.position.z) * w + (Math.random() - 0.5) * jit * w,
+        tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * jit,
+        Math.max(tgt.current.y + Math.sin(pitch) * far + (Math.random() - 0.5) * jit, 0.4),
+        tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * jit,
       );
-      cineLook.set(tgt.current.x + (lx - tgt.current.x) * w, tgt.current.y + (ly - tgt.current.y) * w, tgt.current.z + (lz - tgt.current.z) * w);
+      cineLook.set(tgt.current.x, tgt.current.y + 1.5 * w, tgt.current.z);
       c.lookAt(cineLook);
     }
     const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0));
@@ -224,6 +218,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0);
     ents.update(game, dt, t, pxScale);
     kingFx.update(game, t);
+    bossFx.update(game, t);
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -270,6 +265,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={world.root} />
       <primitive object={ents.root} />
       <primitive object={kingFx.root} />
+      <primitive object={bossFx.root} />
     </>
   );
 }
