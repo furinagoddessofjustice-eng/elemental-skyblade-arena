@@ -4,6 +4,7 @@ import { ARENA_R } from "../rules";
 import { mats } from "./builders";
 import { createSanctums } from "./sanctum";
 import { createBossTerrain } from "./terrain";
+import { createUruk } from "./uruk";
 
 const FLOOR_R = ARENA_R + 1.6;
 const NOISE = `
@@ -59,6 +60,8 @@ const ARENAS: readonly Theme[] = [
   { skyBot: 0x3d1c73, skyMid: 0x170b38, skyTop: 0x04020d, cloud: 0x34195e, sun: 0xc278ff, fog: 0x1b0d38, hemiSky: 0xa96eff, hemiGnd: 0x1a0d30, hemiInt: 1.15, dlCol: 0xc99eff, dlInt: 1.55, floor: 0x4a3b6e, stone: 0x1a132e, ruin: 0x3a2961, rune1: 0xa348ff, rune2: 0xf0d6ff, cry: 0xb86eff, cryEm: 0x571d9e, mote1: 0xb866ff, mote2: 0xf2dbff, fall: 0.2, stars: 1, eclipse: 0, voidHole: 1, grass: false },
   // Stage 100: Divine Dawn (marmer emas, lautan awan dan berkas cahaya surgawi)
   { skyBot: 0xffe7ad, skyMid: 0x89c9ef, skyTop: 0x3968b5, cloud: 0xfff7df, sun: 0xfff3b0, fog: 0xc9e2ef, hemiSky: 0xfff2cf, hemiGnd: 0x8294b5, hemiInt: 1.65, dlCol: 0xffe8a3, dlInt: 2.35, floor: 0xfff7e0, stone: 0xc4c2b8, ruin: 0xe5d9b7, rune1: 0xffcf55, rune2: 0xffffff, cry: 0xffe8a3, cryEm: 0x9a7426, mote1: 0xffe599, mote2: 0xffffff, fall: 0.35, stars: 0.08, eclipse: 0, voidHole: 0, grass: false },
+  // Lantai 101: Malam Uruk (langit biru pekat berbintang, bulan sabit emas, aurora emas tipis; ambient gelap)
+  { skyBot: 0x1c2a5c, skyMid: 0x0b1436, skyTop: 0x02040e, cloud: 0x1a2350, sun: 0xffd47a, fog: 0x0a1028, hemiSky: 0x5d6fb0, hemiGnd: 0x1a1422, hemiInt: 0.7, dlCol: 0xb9c6ff, dlInt: 0.85, floor: 0x8a8aa0, stone: 0x2a2433, ruin: 0x3a3244, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xffc94a, mote2: 0xfff1c4, fall: 0.18, stars: 1, eclipse: 0, voidHole: 0, grass: false },
 ];
 
 function floorTexture() {
@@ -103,10 +106,13 @@ function floorTexture() {
 
 export function createWorld() {
   const root = new THREE.Group();
-  const sanctums = createSanctums();
-  const terrains = createBossTerrain();
+  const sanctums: THREE.Object3D[] = createSanctums();
+  const uruk = createUruk();
+  const terrains = [...createBossTerrain(), uruk.terrain];
   root.add(...terrains);
   root.add(...sanctums);
+  sanctums.push(uruk.city);
+  root.add(uruk.city);
   const m = mats();
   const time = { value: 0 };
   const dark = { value: 0 };
@@ -121,6 +127,8 @@ export function createWorld() {
   const uEclipse = { value: 0 };
   const uVoidHole = { value: 0 };
   const uArena = { value: -1 };
+  const uUruk = { value: 0 };
+  const uRift = { value: 0 };
   const uRune1 = { value: new THREE.Color(WEATHERS[0]!.rune1) };
   const uRune2 = { value: new THREE.Color(WEATHERS[0]!.rune2) };
   const uMote1 = { value: new THREE.Color(WEATHERS[0]!.mote1) };
@@ -136,12 +144,12 @@ export function createWorld() {
       fog: false,
       uniforms: {
         uTime: time, uSun: { value: sun }, uDark: dark, uFlash: flash,
-        uSkyBot, uSkyMid, uSkyTop, uCloudCol, uSunCol, uStars, uEclipse, uVoidHole, uArena,
+        uSkyBot, uSkyMid, uSkyTop, uCloudCol, uSunCol, uStars, uEclipse, uVoidHole, uArena, uUruk, uRift,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
       fragmentShader: `varying vec3 vDir; uniform float uTime; uniform vec3 uSun; uniform float uDark; uniform float uFlash;
       uniform vec3 uSkyBot; uniform vec3 uSkyMid; uniform vec3 uSkyTop; uniform vec3 uCloudCol; uniform vec3 uSunCol;
-      uniform float uStars; uniform float uEclipse; uniform float uVoidHole; uniform float uArena; ${NOISE}
+      uniform float uStars; uniform float uEclipse; uniform float uVoidHole; uniform float uArena; uniform float uUruk; uniform float uRift; ${NOISE}
       void main(){
         vec3 d = normalize(vDir); float h = d.y;
         vec3 col = mix(uSkyBot, uSkyMid, smoothstep(-.02,.24,h));
@@ -149,7 +157,7 @@ export function createWorld() {
         col = mix(col, mix(uSkyBot, uSkyMid, .5), smoothstep(0.,-.35,h));
         float s = dot(d, uSun);
         // Normal sun, Blood-Ring Eclipse (Stage 100), or Cosmic Black Hole (Stage 75)
-        float normalSun = max(0., 1. - uEclipse - uVoidHole);
+        float normalSun = max(0., 1. - uEclipse - uVoidHole - uUruk);
         col += uSunCol * pow(max(s,0.), 20.) * .4 * normalSun;
         col = mix(col, uSunCol, smoothstep(.9965,.9972,s) * normalSun);
         if(uEclipse > .01){
@@ -176,16 +184,38 @@ export function createWorld() {
           float neb = fbm(vec2(d.x*2.6 + uTime*.02, d.z*2.6 - uTime*.015)) * smoothstep(.02,.35,h);
           col += mix(vec3(.25,.75,.85), vec3(.62,.24,.95), uVoidHole) * smoothstep(.42,.78,neb) * .48 * uStars;
           vec2 sg = floor(d.xz / (abs(h)+.2) * 68.);
-          col += vec3(.92,.95,1.) * step(.989, hash(sg)) * smoothstep(.03,.25,h) * (.55+.45*sin(uTime*3.+hash(sg+1.)*40.)) * uStars;
+          col += vec3(.92,.95,1.) * step(.989 - uUruk*.006, hash(sg)) * smoothstep(.03,.25,h) * (.55+.45*sin(uTime*3.+hash(sg+1.)*40.)) * uStars;
+        }
+        // Lantai 101: bulan sabit emas besar bercahaya redup + aurora emas tipis di cakrawala
+        if(uUruk > .01){
+          vec3 shDir = normalize(uSun + vec3(-.045,.03,.02));
+          float disc = smoothstep(.9952,.9958,s);
+          float bite = smoothstep(.9952,.9958,dot(d,shDir));
+          float crescent = disc * (1. - bite);
+          col += vec3(1.,.8,.42) * pow(max(s,0.), 90.) * .45 * uUruk;
+          col = mix(col, vec3(1.,.86,.5), crescent * uUruk);
+          float az = atan(d.z,d.x);
+          float au = fbm(vec2(az*4. + uTime*.04, h*7. - uTime*.03));
+          float band = smoothstep(.015,.08,h) * (1.-smoothstep(.16,.34,h));
+          col += vec3(1.,.74,.28) * smoothstep(.48,.78,au) * band * .32 * uUruk;
+          col += vec3(.9,.65,.3) * (1.-smoothstep(0.,.06,abs(h))) * .08 * uUruk;
+        }
+        // Fase 2 Gilgamesh: langit memerah dengan retakan dimensi (Rift)
+        if(uRift > .01){
+          col = mix(col, col*vec3(1.5,.35,.3) + vec3(.22,.0,.02), uRift*.85);
+          float cr = abs(fbm(d.xz*4.5/(abs(h)+.35) + vec2(3.1,1.7)) - .5);
+          float crack = (1.-smoothstep(.0,.018,cr)) * smoothstep(.12,.4,h);
+          col += vec3(1.,.18,.08) * crack * uRift * 1.6;
+          col += vec3(1.,.9,.6) * (1.-smoothstep(.0,.006,cr)) * smoothstep(.12,.4,h) * uRift * .8;
         }
         vec2 uv = d.xz / (abs(h) + .22) * 1.3 + vec2(uTime*.012, 0.);
         float n = fbm(uv);
         float fade = smoothstep(.0,.16,h) * (1.-smoothstep(.6,.95,h));
         float c1 = smoothstep(.52,.54,n), c2 = smoothstep(.62,.64,n);
-        col = mix(col, mix(uSkyMid, uCloudCol, .65), c1*fade*(1.-uVoidHole*.65));
-        col = mix(col, uCloudCol, c2*fade*(1.-uVoidHole*.7));
+        col = mix(col, mix(uSkyMid, uCloudCol, .65), c1*fade*(1.-uVoidHole*.65)*(1.-uUruk*.85));
+        col = mix(col, uCloudCol, c2*fade*(1.-uVoidHole*.7)*(1.-uUruk*.9));
         // Broad god rays sweep through the heavenly cloud layer on Stage 100.
-        if(uArena > 2.5){
+        if(uArena > 2.5 && uArena < 3.5){
           float a = atan(d.z,d.x);
           float rays = pow(.5+.5*sin(a*18. + sin(h*9.) + uTime*.06), 10.);
           float vertical = smoothstep(-.05,.22,h) * (1.-smoothstep(.72,.98,h));
@@ -443,7 +473,7 @@ export function createWorld() {
     root,
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0) {
       time.value = t;
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
@@ -452,6 +482,9 @@ export function createWorld() {
       clouds.visible = arenaIdx < 0 || arenaIdx === 3;
       isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0;
       dark.value = dk;
+      uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
+      uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
+      if (arenaIdx === 4) uruk.update(t, uRift.value);
       const th = arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
