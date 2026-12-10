@@ -34,7 +34,7 @@ export const WORLD_ATTACKS = [
   ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Erupsi", "", "", "NUKE: Hujan Meteor Kaldera"],
   ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Singularity Collapse"],
   ["Hujan Pedang Emas", "Tombak Takhta", "Roda Eksekusi", "Gerhana Mahkota Hitam", "Badai Bulu Seraph & Salib Cahaya", "", "", "NUKE: Heavenly Ragnarok"],
-  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Gate of Babylon: Tembok Harta", "Merodach: Pedang Purba", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa"],
+  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Gate of Babylon: Tembok Harta", "Merodach: Pedang Purba", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Tebasan Tekanan Angin", "Ea: Badai Petir Purba"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -54,15 +54,22 @@ export const KING = {
   merodach: { track: 1.5, lock: 0.55, r: 4.2, dmg: 0.32, height: 26, speed: 60, shards: 18 },
   /** Vimana (Fase 2): Gilgamesh duduk di singgasana kapal emas raksasa, terbang mengelilingi arena sepanjang Fase 2.
    *  Serbuan Langit = kapal melintas lurus di atas pemain sambil membom karpet senjata. */
-  vimana: { warn: 1.0, fly: 2.6, height: 10, len: 52, strip: 4.5, rate: 0.02, speed: 70, dmg: 0.08,
+  vimana: { warn: 1.0, fly: 2.6, height: 17, raidH: 12, len: 52, strip: 4.5, rate: 0.02, speed: 70, dmg: 0.08,
     /** Ukuran kapal (1 = panjang ±24 unit, bentang sayap ±32 unit). */
     size: 0.85,
     /** Posisi dudukan singgasana di koordinat lokal kapal (sebelum dikali size). */
     seatY: 2.25, seatZ: -5.2,
-    /** Jelajah: radius orbit & kecepatan sudut (rad/detik). */
-    cruiseR: 15, cruiseSpeed: 0.2 },
+    /** Jelajah megah: kapal melayang tinggi di tepi arena menghadap pemain, bergeser pelan ke kiri-kanan
+     *  (cruiseR = jarak dari pusat, sway = lebar ayunan dalam radian, swaySpeed = kecepatan ayunan). */
+    cruiseR: 19, sway: 0.75, swaySpeed: 0.16 },
   /** Vimana: Gate of Babylon Raksasa (Fate/Zero) — portal raksasa di sekitar kapal menembakkan senjata proyektil raksasa. */
-  ship: { warn: 1.1, dur: 3.8, portals: 10, every: 0.2, speed: 60, dmg: 0.14, r: 2.6, big: 3.4, size: 3.2, small: 0.05, smallDmg: 0.07, smallSpeed: 74 },
+  ship: { warn: 1.1, dur: 3.8, portals: 8, every: 0.22, speed: 62, dmg: 0.13, r: 2.3, big: 2.4, size: 1.9, small: 0.08, smallDmg: 0.06, smallSpeed: 74 },
+  /** Vimana: Salvo Sayap Harta — portal berjajar di kedua sisi kapal, menyapu arena kiri→kanan. */
+  broadside: { warn: 0.9, dur: 3.0, portals: 6, rate: 0.045, speed: 72, dmg: 0.07, spread: 15, size: 1.25 },
+  /** Ea (Fase 3, belum full power): tebasan tekanan angin — laser merah beruntun dari ujung Ea. */
+  eaLaser: { hover: 6.2, beams: 7, first: 0.8, gap: 0.5, warn: 0.42, w: 1.25, dmg: 0.11, over: 7, len: 0.32 },
+  /** Ea (Fase 3, belum full power): badai petir purba — aura listrik merah + sambaran petir bergelombang. */
+  eaStorm: { hover: 6.2, waves: 3, per: 6, first: 0.9, gap: 1.05, warn: 0.85, r: 2.6, dmg: 0.12, spread: 22, auraR: 5.2, auraDmg: 0.04, auraTick: 0.5 },
   /** Penjara Babylon: cincin portal mengurung pemain dengan satu celah keluar. */
   prison: { portals: 30, r: 11.5, gap: 3, warn: 1.3, dur: 2.8, rate: 0.006, speed: 64, dmg: 0.08, rings: 7, aimed: 0.5 },
   /** Ig-Alima (Gilgamesh Caster, FGO): barisan pedang raksasa menghujam berurutan dari Gilgamesh ke pemain. */
@@ -85,6 +92,9 @@ export const KING = {
     prison: "PENJARA BABYLON — KUBAH HARTA! KELUAR LEWAT CELAH CAHAYA!",
     igalima: "IG-ALIMA — MENGHINDAR DARI GARIS PEDANG!",
     sniper: "GATE OF BABYLON TERBUKA PENUH — JANGAN BERHENTI BERGERAK!",
+    broadside: "SALVO SAYAP HARTA — SAPUAN DARI SISI VIMANA, LARI KE ARAH BERLAWANAN!",
+    eaLaser: "EA: TEBASAN TEKANAN ANGIN — HINDARI GARIS MERAH!",
+    eaStorm: "EA: BADAI PETIR PURBA — MENJAUH DARI GILGAMESH & LINGKARAN PETIR!",
     win: "Manusia yang layak... Kekuatanku kini menjadi milikmu!",
     /** Dialog saat bar nyawa pecah (break fase). */
     zasshu: "ZASSHU!!!",
