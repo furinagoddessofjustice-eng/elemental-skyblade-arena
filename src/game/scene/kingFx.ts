@@ -76,6 +76,28 @@ function wingTexture() {
   return t;
 }
 
+/** Retakan lantai merah menyala (Fase 3: arena terbelah oleh kekuatan Ea). */
+function crackTexture() {
+  const S = 1024, c = S / 2;
+  const cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d")!;
+  x.strokeStyle = "#fff"; x.lineCap = "round"; x.lineJoin = "round";
+  const crack = (a: number, r0: number, r1: number, w: number, depth: number) => {
+    let r = r0, th = a; x.lineWidth = w; x.beginPath(); x.moveTo(c + Math.cos(th) * r, c + Math.sin(th) * r);
+    while (r < r1) {
+      r += 14 + Math.random() * 26; th += (Math.random() - 0.5) * 0.22;
+      x.lineTo(c + Math.cos(th) * r, c + Math.sin(th) * r);
+      if (depth > 0 && Math.random() < 0.12) { x.stroke(); crack(th + (Math.random() - 0.5) * 0.9, r, Math.min(r1, r + 60 + Math.random() * 120), w * 0.55, depth - 1); x.lineWidth = w; x.beginPath(); x.moveTo(c + Math.cos(th) * r, c + Math.sin(th) * r); }
+    }
+    x.stroke();
+  };
+  for (let i = 0; i < 14; i++) crack((i / 14) * TAU + Math.random() * 0.3, 30 + Math.random() * 60, c - 6, 5 + Math.random() * 3, 2);
+  // cincin retak terputus-putus
+  for (const rr of [170, 300, 430]) { x.lineWidth = 3; for (let i = 0; i < 18; i++) { if (Math.random() < 0.35) continue; const a0 = (i / 18) * TAU; x.beginPath(); x.arc(c, c, rr + (Math.random() - 0.5) * 10, a0, a0 + TAU / 18 * (0.5 + Math.random() * 0.45)); x.stroke(); } }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function createKingFx() {
   const root = new THREE.Group();
   root.name = "king-fx";
@@ -103,8 +125,33 @@ export function createKingFx() {
     new PB().add(cyl(0.035, 0.035, 2.2, 5), GOLD, Z0, [PI / 2, 0, 0]).aim(crystal(0.12, 0.7, 4, 0.2), PALE, [0, 0, 1.05], [0, 0, 1]).add(tor(0.12, 0.02, TAU, 10), DEEP, [0, 0, 1]).aim(shard(0.12, 0.3), GOLD, [0, 0, 1.05], [0.7, 0, -1]).aim(shard(0.12, 0.3), GOLD, [0, 0, 1.05], [-0.7, 0, -1]),
     (() => { const b = new PB().add(cyl(0.035, 0.035, 0.4, 5), DEEP, [0, 0, -0.55], [PI / 2, 0, 0]).add(box(0.4, 0.07, 0.07), GOLD, [0, 0, -0.33]); for (let i = 0; i < 6; i++) b.add(box(0.2 - i * 0.015, 0.035, 0.3), i % 2 ? PALE : 0xffe6a0, [i * i * 0.012, 0, -0.15 + i * 0.27], [0, i * 0.09, 0]); return b; })(),
     new PB().add(cyl(0.04, 0.04, 1.8, 5), DEEP, Z0, [PI / 2, 0, 0]).add(cyl(0.38, 0.38, 0.05, 12), PALE, [0.25, 0, 0.75], Z0, [1, 1, 0.75]).add(cyl(0.38, 0.38, 0.05, 12), PALE, [-0.25, 0, 0.75], Z0, [1, 1, 0.75]).add(oct(0.1), GOLD, [0, 0, 0.75]).aim(cone(0.06, 0.3, 4), GOLD, [0, 0, 1], [0, 0, 1]),
+    // ---- Harta Vimana (v 4-9): pedang panjang + lima macam tombak, beraura keemasan (tanpa kapak) ----
+    // 4: pedang panjang bermata lurus
+    new PB().add(box(0.24, 0.05, 2.6), PALE, [0, 0, 1.0]).aim(shard(0.24, 0.5, 0.22), PALE, [0, 0, 2.3], [0, 0, 1]).add(box(0.05, 0.07, 2.4), GOLD, [0, 0, 0.95])
+      .add(box(0.85, 0.1, 0.12), GOLD, [0, 0, -0.3]).aim(cone(0.07, 0.28, 4), GOLD, [0.47, 0, -0.22], [1, 0, 0.7]).aim(cone(0.07, 0.28, 4), GOLD, [-0.47, 0, -0.22], [-1, 0, 0.7])
+      .add(cyl(0.045, 0.045, 0.55, 6), DEEP, [0, 0, -0.62], [PI / 2, 0, 0]).add(oct(0.1), 0xff4a3a, [0, 0, -0.95]).add(oct(0.07), 0xff4a3a, [0, 0, -0.3]),
+    // 5: tombak daun (leaf spear)
+    new PB().add(cyl(0.04, 0.045, 2.9, 6), GOLD, [0, 0, -0.25], [PI / 2, 0, 0]).aim(crystal(0.17, 1.0, 4, 0.32, 0.35), PALE, [0, 0, 1.15], [0, 0, 1])
+      .add(tor(0.075, 0.028, TAU, 10), DEEP, [0, 0, 1.12]).add(tor(0.06, 0.022, TAU, 10), DEEP, [0, 0, 0.9]).aim(cone(0.06, 0.25, 4), DEEP, [0, 0, -1.75], [0, 0, -1]),
+    // 6: tombak bersayap (winged spear)
+    new PB().add(cyl(0.04, 0.04, 2.9, 6), DEEP, [0, 0, -0.25], [PI / 2, 0, 0]).aim(crystal(0.13, 0.85, 4, 0.2), PALE, [0, 0, 1.25], [0, 0, 1])
+      .aim(shard(0.13, 0.5, 0.3), GOLD, [0.05, 0, 1.2], [1, 0, -0.55]).aim(shard(0.13, 0.5, 0.3), GOLD, [-0.05, 0, 1.2], [-1, 0, -0.55]).add(oct(0.09), 0xff4a3a, [0, 0, 1.15]).add(tor(0.07, 0.025, TAU, 10), GOLD, [0, 0, 1.0]),
+    // 7: tombak mata lebar segitiga dengan rumbai merah
+    new PB().add(cyl(0.045, 0.045, 2.8, 6), GOLD, [0, 0, -0.3], [PI / 2, 0, 0]).aim(shard(0.34, 1.15, 0.16), PALE, [0, 0, 1.1], [0, 0, 1])
+      .aim(cone(0.05, 0.3, 4), GOLD, [0.22, 0, 1.12], [0.6, 0, -1]).aim(cone(0.05, 0.3, 4), GOLD, [-0.22, 0, 1.12], [-0.6, 0, -1]).add(sph(0.11, 6, 5), 0xd0201c, [0, -0.12, 0.98], Z0, [1, 1.6, 1]).add(box(0.12, 0.12, 0.14), DEEP, [0, 0, 1.05]),
+    // 8: tombak spiral (mata bor berulir merah-emas)
+    new PB().add(cyl(0.04, 0.045, 2.6, 6), DEEP, [0, 0, -0.4], [PI / 2, 0, 0]).aim(cone(0.16, 1.4, 6), 0xff6a3a, [0, 0, 1.6], [0, 0, 1])
+      .add(tor(0.14, 0.03, TAU, 12), GOLD, [0, 0, 1.05], [0, 0.35, 0]).add(tor(0.11, 0.028, TAU, 12), GOLD, [0, 0, 1.4], [0, -0.35, 0]).add(tor(0.075, 0.024, TAU, 12), GOLD, [0, 0, 1.75], [0, 0.35, 0]).add(tor(0.05, 0.02, TAU, 10), GOLD, [0, 0, 2.0]),
+    // 9: tombak bermata ganda (dua ujung)
+    new PB().add(cyl(0.04, 0.04, 2.6, 6), GOLD, Z0, [PI / 2, 0, 0]).aim(crystal(0.15, 0.85, 4, 0.25), PALE, [0, 0, 1.25], [0, 0, 1]).aim(crystal(0.12, 0.6, 4, 0.25), PALE, [0, 0, -1.25], [0, 0, -1])
+      .add(tor(0.07, 0.025, TAU, 10), DEEP, [0, 0, 1.2]).add(tor(0.07, 0.025, TAU, 10), DEEP, [0, 0, -1.2]).add(oct(0.1), 0xff4a3a, [0, 0, 0]).add(box(0.08, 0.08, 0.5), DEEP, [0, 0, 0]),
   ].map((b) => geoOf(b));
   const blades = weaponGeos.map((geo) => inst(geo, mats().lit, MAX_BLADES));
+  // aura keemasan membungkus senjata harta Vimana
+  const weaponAuraMat = add(0xffcf4a, 0.42);
+  const weaponAura = weaponGeos.slice(4).map((geo) => inst(geo, weaponAuraMat, MAX_BLADES));
+  const weaponHalo = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowSprite(GOLD, 1).material.map, color: 0xffd060, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), MAX_BLADES);
+  const NV = weaponGeos.length;
   // jejak cahaya tipis & penanda lantai
   const trail = inst(new THREE.CylinderGeometry(0.02, 0.07, 1, 5).rotateX(PI / 2), add(0xffd25a, 0.45), MAX_BLADES);
   const mark = inst(new THREE.RingGeometry(0.75, 1, 20).rotateX(-PI / 2), add(0xffb43a, 0.6), MAX_BLADES);
@@ -348,7 +395,71 @@ export function createKingFx() {
   const vimGold = glowSprite(GOLD, 16, 0.25); vimGold.position.set(0, 0.5, -1); vim.add(vimGold);
   const vimUnder = glowSprite(0xffd060, 10, 0.35); vimUnder.position.set(0, -1.2, 1); vim.add(vimUnder);
 
-  function update(g: Game, t: number) {
+  // ---------- Fase 3: Ea belum full power — tebasan tekanan angin (laser) & badai petir purba ----------
+  const MAX_BEAMS = 12;
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).rotateX(PI / 2).translate(0, 0, 0.5);
+  const beamOuter = inst(beamGeo, add(0xff2a14, 0.5), MAX_BEAMS);
+  const beamMid = inst(beamGeo, add(0xff7a4a, 0.45), MAX_BEAMS);
+  const beamCore = inst(beamGeo, add(0xfff2e6, 0.95), MAX_BEAMS);
+  const beamRing = inst(new THREE.TorusGeometry(1, 0.07, 6, 28), add(0xff5a2a, 0.75), MAX_BEAMS * 4);
+  const beamLine = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xff2a10, 0.42), MAX_BEAMS);
+  const beamEdge = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xffd0a0, 0.8), MAX_BEAMS * 2);
+  const tipGlow = glowSprite(0xff3a1a, 4, 0); root.add(tipGlow);
+  const tipGlow2 = glowSprite(0xffe0c0, 1.6, 0); root.add(tipGlow2);
+  const MAX_STRIKES = 24;
+  const strikeRing = inst(new THREE.RingGeometry(0.9, 1, 40).rotateX(-PI / 2), add(0xff3a1a, 0.9), MAX_STRIKES);
+  const strikeFill = inst(new THREE.CircleGeometry(1, 32).rotateX(-PI / 2), add(0xff2010, 0.28), MAX_STRIKES);
+  const strikeGlow = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowMap, color: 0xff5a3a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), MAX_STRIKES);
+  const stormRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 96).rotateX(-PI / 2), add(0xff2a14, 0)); stormRing.position.y = 0.1; root.add(stormRing);
+  const stormFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), add(0xff1a0a, 0)); stormFill.position.y = 0.06; root.add(stormFill);
+  const stormAura = glowSprite(0xff1a10, 9, 0); root.add(stormAura);
+  // busur listrik generik (instanced, dibangun ulang tiap frame agar berkedip)
+  const ARCS = 80, ASEG = 7;
+  const arcGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
+  const arcCore = inst(arcGeo, add(0xfff0f0, 0.95), ARCS * ASEG);
+  const arcGlow = inst(arcGeo, add(0xff2414, 0.45), ARCS * ASEG);
+  let na = 0;
+  const arc = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, jag?: number) => {
+    if (na + ASEG > ARCS * ASEG) return;
+    const len = Math.hypot(bx - ax, by - ay, bz - az), j = jag ?? Math.min(2.5, len * 0.15);
+    let px = ax, py = ay, pz = az;
+    for (let i = 1; i <= ASEG; i++) {
+      const u = i / ASEG, jj = i === ASEG ? 0 : j;
+      const qx = ax + (bx - ax) * u + (Math.random() - 0.5) * jj, qy = ay + (by - ay) * u + (Math.random() - 0.5) * jj, qz = az + (bz - az) * u + (Math.random() - 0.5) * jj;
+      o.position.set(px, py, pz); v.set(qx, qy, qz);
+      const L = o.position.distanceTo(v); o.lookAt(v);
+      o.scale.set(w, w, L); o.updateMatrix(); arcCore.setMatrixAt(na, o.matrix);
+      o.scale.set(w * 3, w * 3, L); o.updateMatrix(); arcGlow.setMatrixAt(na, o.matrix);
+      na++; px = qx; py = qy; pz = qz;
+    }
+  };
+
+  // ---------- Arena berubah per fase ----------
+  // Fase 2: lingkaran harta emas raksasa di lantai + serbuk emas melayang naik (langit Babylon)
+  // Fase 3: lantai retak merah menyala, puing batu melayang mengitari arena, bara merah & petir di cakrawala
+  const AR = 27.5;
+  const p2Mat = new THREE.MeshBasicMaterial({ map: sigil, color: 0xffc23a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const p2Floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-PI / 2), p2Mat); p2Floor.position.y = 0.03; p2Floor.scale.setScalar(AR); root.add(p2Floor);
+  const p2Ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128).rotateX(-PI / 2), add(0xffe08a, 0)); p2Ring.position.y = 0.04; p2Ring.scale.setScalar(AR); root.add(p2Ring);
+  const p3Mat = new THREE.MeshBasicMaterial({ map: crackTexture(), color: 0xff3418, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const p3Floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-PI / 2), p3Mat); p3Floor.position.y = 0.035; p3Floor.scale.setScalar(AR); root.add(p3Floor);
+  const MOTES = 280;
+  const motePos = new Float32Array(MOTES * 3);
+  const moteData = Array.from({ length: MOTES }, () => ({ a: Math.random() * TAU, r: 4 + Math.sqrt(Math.random()) * 34, y: Math.random() * 26, s: 0.8 + Math.random() * 2.2 }));
+  const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+  const moteMat = new THREE.PointsMaterial({ map: glowMap, color: 0xffd060, size: 0.75, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const motes = new THREE.Points(moteGeo, moteMat); motes.frustumCulled = false; root.add(motes);
+  const ROCKS = 36;
+  const rockMat = new THREE.MeshToonMaterial({ color: 0x2c1a1c, gradientMap: mats().grad, transparent: true, opacity: 1 });
+  const rocks = inst(new THREE.DodecahedronGeometry(1, 0), rockMat, ROCKS);
+  const rockGlow = inst(new THREE.DodecahedronGeometry(1, 0), add(0xff2a10, 0.08), ROCKS);
+  const rockData = Array.from({ length: ROCKS }, (_, i) => ({ a: (i / ROCKS) * TAU + Math.random() * 0.2, r: 58 + Math.random() * 22, y: 8 + Math.random() * 22, s: 1 + Math.random() * 2.6, sp: 0.04 + Math.random() * 0.08, rx: Math.random() * 6, ry: Math.random() * 6 }));
+  const horizon: { x: number; z: number; t: number }[] = [];
+  let hzT = 0, p2w = 0, p3w = 0, lastT = -1;
+
+  const IDQ = new THREE.Quaternion();
+  function update(g: Game, t: number, cam?: THREE.Camera) {
+    const camQ = cam ? cam.quaternion : IDQ;
     const k = g.king;
     root.visible = !!k;
     if (!k) return;
@@ -371,10 +482,11 @@ export function createKingFx() {
     (k.sky ?? []).forEach((p, i) => portal(p.x, p.y, p.z, p.ax, p.ay, p.az, 1.1 * p.open * (1 + Math.sin(t * 5 + i) * 0.06)));
 
     // senjata
-    const nbl = [0, 0, 0, 0];
-    let nt = 0, nm = 0;
+    const nbl = new Array<number>(NV).fill(0), nau = new Array<number>(NV - 4).fill(0);
+    let nt = 0, nm = 0, nh = 0;
     for (const b of k.blades) {
-      const im = blades[b.v % 4]!, c = nbl[b.v % 4]!;
+      const vi = b.v >= 0 && b.v < NV ? b.v : b.v % 4;
+      const im = blades[vi]!, c = nbl[vi]!;
       if (c >= MAX_BLADES) continue;
       const stuck = b.stuck > 0;
       o.position.set(b.x, b.y + (stuck ? 0.6 : 0), b.z);
@@ -384,7 +496,18 @@ export function createKingFx() {
       o.scale.setScalar(stuck ? Math.max(0.01, Math.min(1, b.stuck / 0.25)) * bs : bs);
       o.updateMatrix();
       im.setMatrixAt(c, o.matrix);
-      nbl[b.v % 4] = c + 1;
+      nbl[vi] = c + 1;
+      if (vi >= 4) {
+        // aura emas: cangkang bercahaya + pendar di tengah senjata
+        const ai = vi - 4, ac = nau[ai]!;
+        o.scale.set(o.scale.x * 1.35, o.scale.y * 1.35, o.scale.z * 1.08); o.updateMatrix();
+        weaponAura[ai]!.setMatrixAt(ac, o.matrix); nau[ai] = ac + 1;
+        if (nh < MAX_BLADES) {
+          const hs = (stuck ? Math.max(0, Math.min(1, b.stuck / 0.25)) : 1) * 2.2 * (b.big ?? 1);
+          o.quaternion.copy(camQ); o.scale.set(hs, hs, hs); o.updateMatrix();
+          weaponHalo.setMatrixAt(nh++, o.matrix);
+        }
+      }
       if (!stuck) {
         o.translateZ(-1.6 * (b.big ?? 1)); o.scale.set(b.big ?? 1, b.big ?? 1, 3 * (b.big ?? 1)); o.updateMatrix(); trail.setMatrixAt(nt++, o.matrix);
         const k2 = Math.min(1, b.t / b.life);
@@ -394,6 +517,9 @@ export function createKingFx() {
       }
     }
     blades.forEach((im, i) => { im.count = nbl[i]!; im.instanceMatrix.needsUpdate = true; });
+    weaponAura.forEach((im, i) => { im.count = nau[i]!; im.instanceMatrix.needsUpdate = true; });
+    weaponHalo.count = nh; weaponHalo.instanceMatrix.needsUpdate = true;
+    weaponAuraMat.opacity = 0.32 + Math.sin(t * 9) * 0.1;
     trail.count = nt; mark.count = nm;
     trail.instanceMatrix.needsUpdate = mark.instanceMatrix.needsUpdate = true;
 
@@ -614,6 +740,135 @@ export function createKingFx() {
         ob.material.opacity = (0.45 + Math.sin(t * 4 + i) * 0.15) * on;
       });
     }
+
+    // ================= Fase 3: Ea belum full power + arena per fase =================
+    const fdt = lastT < 0 ? 1 / 60 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
+    na = 0;
+    const eTx = anc ? anc.tip.x : chX, eTy = anc ? anc.tip.y : chY + 2, eTz = anc ? anc.tip.z : chZ;
+    const esk = k.sk && k.sk.kind >= 10 && boss ? k.sk : null;
+    // --- laser tekanan angin ---
+    const LC = KING.eaLaser;
+    let nbm = 0, nbr = 0, nbl2 = 0, nbe = 0;
+    for (const bm of k.beams ?? []) {
+      if (nbm >= MAX_BEAMS) break;
+      const dx = bm.tx - bm.x0, dz = bm.tz - bm.z0, L2 = Math.hypot(dx, dz) || 1, yaw = Math.atan2(dx, dz);
+      if (!bm.fired) {
+        const u = Math.min(1, bm.t / LC.warn);
+        o.position.set(bm.x0, 0.07, bm.z0); o.rotation.set(0, yaw, 0);
+        o.scale.set(LC.w * 2 * (0.3 + 0.7 * u), 1, L2); o.updateMatrix(); beamLine.setMatrixAt(nbl2++, o.matrix);
+        for (const sd of [1, -1]) {
+          o.position.set(bm.x0 + Math.cos(yaw) * LC.w * sd, 0.08, bm.z0 - Math.sin(yaw) * LC.w * sd); o.rotation.set(0, yaw, 0);
+          o.scale.set(0.12, 1, L2); o.updateMatrix(); beamEdge.setMatrixAt(nbe++, o.matrix);
+        }
+        // percikan dari ujung Ea ke arah garis
+        if (Math.random() < 0.5) arc(eTx, eTy, eTz, eTx + dx / L2 * 3 + (Math.random() - 0.5) * 2, eTy - 1 + Math.random() * 2, eTz + dz / L2 * 3 + (Math.random() - 0.5) * 2, 0.05);
+      } else {
+        const u = Math.min(1, (bm.t - LC.warn) / LC.len), fade = 1 - u;
+        o.position.set(eTx, eTy, eTz); v.set(bm.tx, 0, bm.tz);
+        const L = o.position.distanceTo(v); o.lookAt(v);
+        const wv = LC.w * (0.55 + 0.45 * fade) * (1 + Math.sin(t * 60) * 0.06);
+        o.scale.set(wv * 1.1, wv * 1.1, L); o.updateMatrix(); beamOuter.setMatrixAt(nbm, o.matrix);
+        o.scale.set(wv * 0.6, wv * 0.6, L); o.updateMatrix(); beamMid.setMatrixAt(nbm, o.matrix);
+        o.scale.set(wv * 0.22 * fade + 0.02, wv * 0.22 * fade + 0.02, L); o.updateMatrix(); beamCore.setMatrixAt(nbm, o.matrix);
+        nbm++;
+        // cincin tekanan angin berputar menjalar sepanjang laser
+        for (let r = 0; r < 4 && nbr < MAX_BEAMS * 4; r++) {
+          const f = (t * 2.4 + r / 4) % 1;
+          o.position.set(eTx + (bm.tx - eTx) * f, eTy * (1 - f), eTz + (bm.tz - eTz) * f); o.lookAt(v);
+          o.rotateZ(t * 8 + r);
+          const rs = wv * (1.2 + f * 1.4) * fade + 0.01; o.scale.set(rs, rs, rs); o.updateMatrix(); beamRing.setMatrixAt(nbr++, o.matrix);
+        }
+        if (fade > 0.4) for (let i = 0; i < 2; i++) { const f = Math.random(); arc(eTx + (bm.tx - eTx) * f, eTy * (1 - f), eTz + (bm.tz - eTz) * f, eTx + (bm.tx - eTx) * f + (Math.random() - 0.5) * 5, eTy * (1 - f) + (Math.random() - 0.5) * 4, eTz + (bm.tz - eTz) * f + (Math.random() - 0.5) * 5, 0.06); }
+      }
+    }
+    beamOuter.count = beamMid.count = beamCore.count = nbm; beamRing.count = nbr; beamLine.count = nbl2; beamEdge.count = nbe;
+    for (const m of [beamOuter, beamMid, beamCore, beamRing, beamLine, beamEdge]) m.instanceMatrix.needsUpdate = true;
+    // pendar di ujung Ea selama skill Ea
+    tipGlow.visible = tipGlow2.visible = !!esk;
+    if (esk) {
+      tipGlow.position.set(eTx, eTy, eTz); tipGlow2.position.set(eTx, eTy, eTz);
+      tipGlow.material.opacity = 0.7 + Math.sin(t * 30) * 0.2; tipGlow.scale.setScalar(3.5 + Math.sin(t * 13) * 0.6);
+      tipGlow2.material.opacity = 0.9;
+      for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, r = 0.8 + Math.random() * 1.8; arc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 2.2, eTz + Math.sin(a) * r, 0.045, 0.5); }
+    }
+    // --- badai petir purba ---
+    const SC = KING.eaStorm;
+    const storming = !!esk && esk.kind === 11;
+    stormRing.visible = stormFill.visible = stormAura.visible = storming;
+    if (storming && boss) {
+      const bx = boss.x, bz = boss.z;
+      stormRing.position.set(bx, 0.1, bz); stormRing.scale.setScalar(SC.auraR);
+      (stormRing.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 20) * 0.25;
+      stormFill.position.set(bx, 0.06, bz); stormFill.scale.setScalar(SC.auraR);
+      (stormFill.material as THREE.MeshBasicMaterial).opacity = 0.14 + Math.sin(t * 9) * 0.05;
+      stormAura.position.set(chX, chY, chZ); stormAura.material.opacity = 0.75 + Math.random() * 0.2; stormAura.scale.setScalar(8 + Math.sin(t * 11) * 1.2);
+      // aura listrik: busur dari tubuh ke sekeliling & ke lantai lingkaran aura
+      for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, r = 1.5 + Math.random() * 3; arc(chX, chY, chZ, chX + Math.cos(a) * r, chY + (Math.random() - 0.5) * 4, chZ + Math.sin(a) * r, 0.06, 0.9); }
+      for (let i = 0; i < 2; i++) { const a = Math.random() * TAU; arc(eTx, eTy, eTz, bx + Math.cos(a) * SC.auraR, 0.1, bz + Math.sin(a) * SC.auraR, 0.09); }
+    }
+    let nst = 0, nsg = 0;
+    for (const st of k.strikes ?? []) {
+      if (nst >= MAX_STRIKES) break;
+      if (!st.done) {
+        const u = Math.min(1, st.t / SC.warn);
+        o.position.set(st.x, 0.09, st.z); o.rotation.set(0, 0, 0); o.scale.setScalar(SC.r); o.updateMatrix(); strikeRing.setMatrixAt(nst, o.matrix);
+        o.scale.setScalar(SC.r * (0.15 + 0.85 * u)); o.updateMatrix(); strikeFill.setMatrixAt(nst, o.matrix);
+        nst++;
+      } else {
+        const u = Math.min(1, (st.t - SC.warn) / 0.45);
+        if (u < 0.75) { arc(st.x + (Math.random() - 0.5) * 3, 34, st.z + (Math.random() - 0.5) * 3, st.x, 0.05, st.z, 0.16 * (1 - u) + 0.04, 3.2); arc(eTx, eTy, eTz, st.x, 0.1, st.z, 0.05, 2.2); }
+        if (nsg < MAX_STRIKES) { o.position.set(st.x, 1.2, st.z); o.quaternion.copy(camQ); const gs = (1 - u) * 9 + 0.01; o.scale.set(gs, gs, gs); o.updateMatrix(); strikeGlow.setMatrixAt(nsg++, o.matrix); }
+      }
+    }
+    strikeRing.count = strikeFill.count = nst; strikeGlow.count = nsg;
+    strikeRing.instanceMatrix.needsUpdate = strikeFill.instanceMatrix.needsUpdate = strikeGlow.instanceMatrix.needsUpdate = true;
+    (strikeRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 24) * 0.3;
+
+    // --- arena per fase ---
+    const sm = 1 - Math.exp(-0.9 * fdt);
+    p2w += ((k.riding ? 1 : 0) - p2w) * sm;
+    p3w += ((k.phase3 ? 1 : 0) - p3w) * sm;
+    p2Floor.visible = p2Ring.visible = p2w > 0.005;
+    if (p2Floor.visible) {
+      p2Mat.opacity = 0.16 * p2w; p2Floor.rotation.y = t * 0.05;
+      (p2Ring.material as THREE.MeshBasicMaterial).opacity = (0.5 + Math.sin(t * 2) * 0.15) * p2w;
+    }
+    p3Floor.visible = p3w > 0.005;
+    if (p3Floor.visible) p3Mat.opacity = (0.42 + Math.sin(t * 2.3) * 0.1 + (Math.random() < 0.04 ? 0.25 : 0)) * p3w;
+    const mw = Math.max(p2w, p3w);
+    motes.visible = mw > 0.01;
+    if (motes.visible) {
+      moteMat.opacity = 0.85 * mw;
+      moteMat.color.setRGB(1, 0.82 - p3w * 0.6, 0.38 - p3w * 0.3);
+      moteMat.size = 0.6 + p3w * 0.25;
+      for (let i = 0; i < MOTES; i++) {
+        const m = moteData[i]!;
+        m.y += fdt * m.s * (1 + p3w); m.a += fdt * 0.05 * (1 + p3w * 2);
+        if (m.y > 26) { m.y = 0; m.r = 4 + Math.sqrt(Math.random()) * 34; }
+        motePos[i * 3] = Math.cos(m.a) * m.r; motePos[i * 3 + 1] = m.y; motePos[i * 3 + 2] = Math.sin(m.a) * m.r;
+      }
+      moteGeo.attributes["position"]!.needsUpdate = true;
+    }
+    // puing batu melayang mengitari tepi arena (Fase 3)
+    let nr = 0;
+    if (p3w > 0.01) {
+      for (const rk of rockData) {
+        rk.a += fdt * rk.sp;
+        o.position.set(Math.cos(rk.a) * rk.r, rk.y * p3w + Math.sin(t * 0.8 + rk.rx) * 0.8 - (1 - p3w) * 4, Math.sin(rk.a) * rk.r);
+        o.rotation.set(t * 0.3 + rk.rx, t * 0.2 + rk.ry, 0);
+        o.scale.setScalar(rk.s * Math.min(1, p3w * 1.5)); o.updateMatrix(); rocks.setMatrixAt(nr, o.matrix);
+        o.scale.multiplyScalar(1.12); o.updateMatrix(); rockGlow.setMatrixAt(nr, o.matrix);
+        nr++;
+      }
+      // petir merah di cakrawala
+      hzT -= fdt;
+      if (hzT <= 0 && p3w > 0.5) { const a = Math.random() * TAU, r = 45 + Math.random() * 40; horizon.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, t: 0.22 }); hzT = 0.5 + Math.random() * 1.1; }
+    }
+    rocks.count = rockGlow.count = nr; rocks.instanceMatrix.needsUpdate = rockGlow.instanceMatrix.needsUpdate = true;
+    for (const h of horizon) { h.t -= fdt; if (h.t > 0) { arc(h.x, 70, h.z, h.x + (Math.random() - 0.5) * 8, -2, h.z + (Math.random() - 0.5) * 8, 0.6, 9); arc(h.x, 70, h.z, h.x + (Math.random() - 0.5) * 30, 25 + Math.random() * 20, h.z + (Math.random() - 0.5) * 30, 0.35, 6); } }
+    for (let i = horizon.length - 1; i >= 0; i--) if (horizon[i]!.t <= 0) horizon.splice(i, 1);
+    arcCore.count = arcGlow.count = na;
+    arcCore.instanceMatrix.needsUpdate = arcGlow.instanceMatrix.needsUpdate = true;
 
     if (boss) {
       aura.position.set(chX, chY, chZ);
