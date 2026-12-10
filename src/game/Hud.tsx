@@ -701,6 +701,24 @@ export function Hud() {
         </div>
       )}
 
+      {/* Dialog Gilgamesh saat break fase */}
+      {s.bossLine && (
+        <div
+          key={s.bossLine.sub}
+          className="pointer-events-none absolute inset-x-0 bottom-[24%] flex justify-center px-4 animate-in duration-300 fade-in slide-in-from-bottom-4"
+        >
+          <div className="relative w-full max-w-lg rounded-xl border-2 border-holy/80 bg-ink/85 px-4 pt-5 pb-3 shadow-[0_0_30px_rgba(255,60,40,0.45)] backdrop-blur-sm">
+            <span className="absolute -top-3 left-4 rounded-md border border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.3em] text-ink">
+              GILGAMESH
+            </span>
+            <p className="text-center font-display text-3xl font-black tracking-widest text-red-500 drop-shadow-[0_2px_10px_rgba(255,0,0,0.7)] sm:text-5xl">
+              {s.bossLine.text}
+            </p>
+            <p className="mt-1 text-center text-xs font-bold italic text-holy sm:text-sm">“{s.bossLine.sub}”</p>
+          </div>
+        </div>
+      )}
+
       {/* Banner Pengumuman */}
       {s.banner && (
         <div
