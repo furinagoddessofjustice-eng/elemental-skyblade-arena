@@ -8,6 +8,7 @@ import { addLance, buildHeroes, type Anim } from "./heroes";
 import { buildBosses, type BossRig } from "./bosses";
 import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
 import { createUltimates } from "./ultimates";
+import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -613,16 +614,16 @@ export function createEntities() {
   // Gilgamesh's treasure and dome share bounded GPU instance pools.
   const GOLD=0xffd257,PALE=0xfff4c8,DEEP=0xd99a2a;
   const geoOf=(b:PB,kind:"lit"|"glow"="lit")=>{const geo=b.geometry(kind);if(!geo)throw new Error("Missing Gilgamesh geometry");return geo;};
-  const weaponGeos=[
-    new PB().add(box(0.2,0.04,1.5),PALE,[0,0,0.55]).aim(shard(0.2,0.35,0.3),PALE,[0,0,1.3],[0,0,1]).add(box(0.06,0.06,1.4),GOLD,[0,0,0.55]).add(box(0.55,0.08,0.08),GOLD,[0,0,-0.22]).add(cyl(0.035,0.035,0.4,5),DEEP,[0,0,-0.45],[PI/2,0,0]).add(oct(0.07),0xff4a3a,[0,0,-0.68]),
-    new PB().add(cyl(0.035,0.035,2.2,5),GOLD,Z,[PI/2,0,0]).aim(crystal(0.12,0.7,4,0.2),PALE,[0,0,1.05],[0,0,1]).add(tor(0.12,0.02,TAU,10),DEEP,[0,0,1]).aim(shard(0.12,0.3),GOLD,[0,0,1.05],[0.7,0,-1]).aim(shard(0.12,0.3),GOLD,[0,0,1.05],[-0.7,0,-1]),
-    (()=>{const b=new PB().add(cyl(0.035,0.035,0.4,5),DEEP,[0,0,-0.55],[PI/2,0,0]).add(box(0.4,0.07,0.07),GOLD,[0,0,-0.33]);for(let i=0;i<6;i++)b.add(box(0.2-i*0.015,0.035,0.3),i%2?PALE:0xffe6a0,[i*i*0.012,0,-0.15+i*0.27],[0,i*0.09,0]);return b;})(),
-    new PB().add(cyl(0.04,0.04,1.8,5),DEEP,Z,[PI/2,0,0]).add(cyl(0.38,0.38,0.05,12),PALE,[0.25,0,0.75],Z,[1,1,0.75]).add(cyl(0.38,0.38,0.05,12),PALE,[-0.25,0,0.75],Z,[1,1,0.75]).add(oct(0.1),GOLD,[0,0,0.75]).aim(cone(0.06,0.3,4),GOLD,[0,0,1],[0,0,1]),
-  ].map(b=>geoOf(b));
+  // Harta GOB yang sama dengan boss Gilgamesh (pedang, tombak, flamberge, kapak ganda) — lihat treasury.ts
+  const weaponGeos=treasureGeometries().slice(0,4);
   // Worst-case RNG may select the same weapon for all 250 shots.
   const blades=weaponGeos.map(geo=>inst(geo,m.lit,GIL_E.weapons));
+  // Aura emas membungkus setiap senjata harta (seperti Gate of Babylon raksasa)
+  const gobAuraMat=goldAuraMaterial(0.4);
+  const bladeAura=weaponGeos.map(geo=>inst(geo,gobAuraMat,GIL_E.weapons));
   const swordGeo=weaponGeos[0];if(!swordGeo)throw new Error("Missing golden sword");
   const goldSwords=inst(swordGeo,m.lit,24);
+  const goldSwordAura=inst(swordGeo,gobAuraMat,24);
   const portalGeo=geoOf(new PB().add(tor(1,0.11,TAU,28),GOLD,Z,Z,1,"glow").add(tor(0.72,0.04,TAU,24),PALE,Z,Z,1,"glow").add(tor(0.45,0.03,TAU,20),GOLD,Z,Z,1,"glow"),"glow");
   const portalDisc=new THREE.CircleGeometry(0.95,24);
   const portals=inst(portalGeo,m.glow,256);
@@ -630,7 +631,9 @@ export function createEntities() {
   const bloomSource=glowSprite(GOLD,1);
   const portalBlooms=inst(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:bloomSource.material.map,color:GOLD,transparent:true,opacity:0.48,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false}),256);bloomSource.material.dispose();
   const linkMat=new THREE.MeshToonMaterial({color:0xe8dcb0,gradientMap:m.grad,transparent:true,opacity:1});
-  const links=inst(new THREE.TorusGeometry(0.16,0.045,5,10),linkMat,GIL_R.chains*48);
+  const linkGeo=new THREE.TorusGeometry(0.16,0.045,5,10);
+  const links=inst(linkGeo,linkMat,GIL_R.chains*48);
+  const linkAura=inst(linkGeo,goldAuraMaterial(0.35),GIL_R.chains*48);
   const spearMat=fxMat(GOLD,1);
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
   const eaCharge=new THREE.Group();root.add(eaCharge);
@@ -1449,20 +1452,23 @@ export function createEntities() {
     const nbl=[0,0,0,0];
     for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=GIL_E.weapons)continue;
       o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar(b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1);o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
+      o.scale.set(o.scale.x*1.35,o.scale.y*1.35,o.scale.z*1.08);o.updateMatrix();bladeAura[b.v]?.setMatrixAt(n,o.matrix);
     }
     blades.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
+    bladeAura.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
+    gobAuraMat.opacity=0.32+Math.sin(t*9)*0.1;
     let nl=0,nsp=0;const chn=g.chains;
     if(chn){const el=GIL_R.fade-chn.t,vis=Math.min(1,chn.t/(GIL_R.fade-GIL_R.bind));linkMat.opacity=spearMat.opacity=vis;
       for(const an of chn.anchors){portal(an.x,an.y,an.z,an.ex,0,an.ez,0.75*Math.min(1,el/0.25)*vis);
         const shoot=Math.min(1,el/0.35),end=enkiduSpearPose(an),dx=end.x-an.x,dy=end.y-an.y,dz=end.z-an.z,len=Math.hypot(dx,dy,dz)||1;
         const spacing=Math.max(0.27,len/47),N=Math.min(48,Math.floor(len*shoot/spacing)+1);
         for(let i=0;i<N&&nl<GIL_R.chains*48;i++){const u=Math.min(shoot,i*spacing/len),sag=Math.sin(u*PI)*0.3*(1-shoot*0.7);
-          o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(end.x,end.y,end.z);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl++,o.matrix);
+          o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(end.x,end.y,end.z);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
         }
         if(nsp<GIL_R.chains){const u=Math.min(shoot,1);o.position.set(an.x+dx*u,an.y+dy*u,an.z+dz*u);direction.set(o.position.x+end.direction.x,o.position.y+end.direction.y,o.position.z+end.direction.z);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
       }
     }
-    links.count=nl;links.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
+    links.count=linkAura.count=nl;links.instanceMatrix.needsUpdate=linkAura.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
     for(const im of [portals,portalCores,portalBlooms]){im.count=np;im.instanceMatrix.needsUpdate=true;}
 
         // ---- enemies
@@ -1591,7 +1597,9 @@ let ni = 0, nshield = 0, nelite = 0;
       if (pr.kind === 2) o.rotation.set(t * 4, t * 6, 0);
       o.updateMatrix();
       if (pr.kind === 3 && ngold < 24) {
-        goldSwords.setMatrixAt(ngold++, o.matrix);
+        goldSwords.setMatrixAt(ngold, o.matrix);
+        o.scale.set(1.35, 1.35, 1.08); o.updateMatrix(); goldSwordAura.setMatrixAt(ngold++, o.matrix);
+        if (ngold <= 8) halo(pr.x, pr.y, pr.z, 1.5, 1, 0.45);
       } else if (pr.kind === 0 && na < 48) {
         arrows.setMatrixAt(na++, o.matrix);
         if (na <= 8) halo(pr.x, pr.y, pr.z, 1.3, 0, 0.55);
@@ -1619,7 +1627,7 @@ let ni = 0, nshield = 0, nelite = 0;
         if (Math.random() < 0.4) emit(1, o.position.x, o.position.y, o.position.z, 1, 0.4, 0, 0.4, 0.2);
       }
     }
-    goldSwords.count=ngold;goldSwords.instanceMatrix.needsUpdate=true;
+    goldSwords.count=goldSwordAura.count=ngold;goldSwords.instanceMatrix.needsUpdate=goldSwordAura.instanceMatrix.needsUpdate=true;
     arrows.count = na;
     bigArrows.count = nb;
     orbs.count = no;
