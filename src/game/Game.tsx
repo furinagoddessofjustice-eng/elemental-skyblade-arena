@@ -13,7 +13,7 @@ import { Hud } from "./Hud";
 import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
-import { setKingGame } from "./scene/worldBosses";
+import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
 export const game = createGame();
@@ -101,6 +101,7 @@ function syncHud() {
     blessing: !!boss,
     bossAttack: boss && boss.wind > 0 && boss.attack >= 0 ? (boss.boss >= 3 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : boss.mini !== undefined ? MINI_BOSSES[boss.mini]?.skills[boss.attack] ?? "" : "") : "",
     bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
+    bossLine: g.king?.line && g.king.line.t > 0 ? { text: g.king.line.text, sub: g.king.line.sub } : null,
     locked: [...g.heroLocked],
     kingWin: g.unlockHero === KING_HERO,
   });
@@ -189,22 +190,30 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     );
     c.lookAt(tgt.current);
     // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
-    // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera hanya mundur, naik dan FOV melebar
-    // supaya zona aman di lantai dan Gilgamesh di langit sama-sama lebih mudah terlihat.
+    // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
+    // pandangan diangkat ke arah Gilgamesh di langit supaya terlihat jelas saat mengangkat Ea.
     const ken = game.king?.enuma;
     const kingE = ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
     cine.current += ((ken && kingE ? 1 : 0) - cine.current) * (1 - Math.exp(-(ken ? 2.2 : 3.5) * dt));
     if (cine.current > 0.002) {
       const w = cine.current * cine.current * (3 - 2 * cine.current);
       const boom = ken && ken.t >= KING.enuma.charge ? 1 - Math.min(1, (ken.t - KING.enuma.charge) / 0.9) : 0;
-      const far = dist * (1 + 0.55 * w), pitch = cam.pitch + 0.18 * w, cpp = Math.cos(pitch);
+      const far = dist * (1 + 0.85 * w), pitch = cam.pitch + 0.32 * w, cpp = Math.cos(pitch);
       const jit = (game.shake * 0.5 + boom * 0.8) * w;
       c.position.set(
         tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * jit,
-        Math.max(tgt.current.y + Math.sin(pitch) * far + (Math.random() - 0.5) * jit, 0.4),
+        Math.max(tgt.current.y + Math.sin(pitch) * far + 5 * w + (Math.random() - 0.5) * jit, 0.4),
         tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * jit,
       );
-      cineLook.set(tgt.current.x, tgt.current.y + 1.5 * w, tgt.current.z);
+      // Titik pandang naik ke arah tubuh Gilgamesh (posisi dunia dari rig), sedikit bergeser ke arahnya
+      const gx = kingE && kingAnchor.ok ? kingAnchor.chest.x : tgt.current.x;
+      const gy = kingE && kingAnchor.ok ? kingAnchor.chest.y : tgt.current.y + KING.enuma.rise;
+      const gz = kingE && kingAnchor.ok ? kingAnchor.chest.z : tgt.current.z;
+      cineLook.set(
+        tgt.current.x + (gx - tgt.current.x) * 0.3 * w,
+        tgt.current.y + (gy - tgt.current.y) * 0.55 * w,
+        tgt.current.z + (gz - tgt.current.z) * 0.3 * w,
+      );
       c.lookAt(cineLook);
     }
     const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0));
