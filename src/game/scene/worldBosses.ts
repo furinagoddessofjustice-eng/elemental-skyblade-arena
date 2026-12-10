@@ -11,6 +11,15 @@ const PI = Math.PI;
 const TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
 const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
+/** 0..1 seberapa cepat boss berjalan (dari perpindahan posisi), untuk siklus langkah yang halus. */
+type Gait = { x: number; z: number; m: number; init: boolean };
+const walkAmt = (e: Enemy, dt: number, g: Gait) => {
+  if (!g.init) { g.x = e.x; g.z = e.z; g.init = true; }
+  const sp = dt > 0 ? Math.hypot(e.x - g.x, e.z - g.z) / dt : 0;
+  g.x = e.x; g.z = e.z;
+  g.m += ((e.y < .3 && sp > .5 ? Math.min(1.3, sp / 3) : 0) - g.m) * (1 - Math.exp(-8 * dt));
+  return g.m;
+};
 const wind = (e: Enemy, dt: number, state: { v: number }) => {
   state.v += ((e.wind > 0 ? 1 : 0) - state.v) * (1 - Math.exp(-8 * dt));
   return state.v;
@@ -36,20 +45,10 @@ function chimera(): BossRig {
     b.aim(crystal(.24, 1.1 + i % 2 * .4, 5, .24), PALE, [0, 1.8, -.9 + i * .35], [0, 1, -.4]);
   }
   for (const s of [1, -1]) {
-    for (const z of [-0.7, 0.65]) {
-      b.aim(cyl(0.18, 0.3, 1.05, 6), DARK, [s * 0.85, 0.65, z], [s * 0.12, -1, z * 0.12])
-        .add(gem(0.25, 0.55, 0.75), DEEP, [s * 0.9, 0.18, z + 0.15]);
-      for (let c = 0; c < 3; c++) b.aim(crystal(0.065, 0.5, 4, 0.15), PALE, [s * 0.9 + (c - 1) * 0.13, 0.12, z + 0.38], [(c - 1) * 0.15, -0.2, 1]);
-    }
     for (let i = 0; i < 5; i++) b.aim(crystal(0.22, 1.5 - i * 0.16, 4, 0.2, 0.25), i % 2 ? GLOW : ICE, [s * 0.75, 1.5, -0.25], [s, 0.5 - i * 0.25, -0.45], 1, i % 2 ? "glow" : "lit");
   }
   for (let i = 0; i < 5; i++) b.aim(crystal(0.16 - i * 0.015, 0.8, 5, 0.2), i % 2 ? ICE : DARK, [0, 1.15 - i * 0.08, -1.25 - i * 0.38], [0, -0.2, -1]);
-  for (const side of [-1, 1]) {
-    b.add(new THREE.IcosahedronGeometry(.55, 1), DEEP, [side * 1.05, .68, .8], Z, [.85, 1.2, .9])
-      .add(gem(.45, .95, .9), ICE, [side * 1.04, .9, 1.05], [0, 0, side * -.25])
-      .add(box(.75, .25, .95), DARK, [side * 1.02, .18, 1.1]);
-    for (let i = 0; i < 3; i++) b.aim(crystal(.11,.6,5,.22), PALE, [side * 1.02 + (i-1)*.2,.15,1.4], [0,-.12,1]);
-  }
+
   for (const side of [-1,1]) for(let row=0;row<3;row++) for(let i=0;i<8;i++) {
     b.add(gem(.11,.27,.5),row%2?PALE:ICE,[side*(1.02-row*.08),.95+row*.24,-1.2+i*.3],[0,0,side*.5]);
   }
@@ -78,16 +77,56 @@ function chimera(): BossRig {
     return head;
   });
   body.add(at(glowSprite(0x62d9ff, 3.8, 0.45), 0, 1.4, 1.1));
+  // Kaki berartikulasi (pinggul → lutut → cakar) agar langkahnya tidak kaku.
+  const legs = ([[1, 0.75], [-1, 0.75], [1, -0.7], [-1, -0.7]] as const).map(([s, z]) => {
+    const front = z > 0;
+    const hip = new THREE.Group(); hip.position.set(s * 0.95, 1.15, z); body.add(hip);
+    new PB().add(new THREE.IcosahedronGeometry(front ? .5 : .45, 1), DEEP, [0, -.1, 0], Z, [.85, 1.25, .95])
+      .aim(cyl(0.2, 0.3, 0.6, 7), DARK, [0, -.45, front ? .05 : -.05], [0, -1, front ? .1 : -.15])
+      .add(gem(.32, .7, .8), ICE, [s * .08, -.2, .2], [0, 0, s * -.25]).build(hip);
+    const knee = new THREE.Group(); knee.position.set(0, -.72, front ? .08 : -.08); hip.add(knee);
+    const kp = new PB().aim(cyl(0.16, 0.22, 0.55, 7), DEEP, [0, -.25, 0], [0, -1, front ? -.1 : .15])
+      .add(box(.62, .22, .82), DARK, [0, -.52, .2]);
+    for (let c = 0; c < 3; c++) kp.aim(crystal(.09, .55, 5, .2), PALE, [(c - 1) * .18, -.55, .55], [(c - 1) * .12, -.15, 1]);
+    kp.build(knee);
+    return { hip, knee, s, front };
+  });
+  const tail = new THREE.Group(); tail.position.set(0, 1.15, -1.25); body.add(tail);
+  // Ekor kristal terpisah dari badan agar bisa mengibas
+  const tailPB = new PB();
+  for (let i = 0; i < 5; i++) tailPB.aim(crystal(.13, .6, 5, .25), i % 2 ? GLOW : PALE, [0, .1 - i * .06, -i * .4], [0, 1, -.5], 1, i % 2 ? "glow" : "lit");
+  tailPB.build(tail);
+  // Mahkota kristal mengorbit (megah, makin cepat di Fase 2)
+  const halo = new THREE.Group(); halo.position.set(0, 3.6, 0); root.add(halo);
+  const hp2 = new PB();
+  for (let i = 0; i < 10; i++) hp2.aim(crystal(.12, .75, 5, .3), i % 2 ? GLOW : PALE, [Math.cos(i * TAU / 10) * 2.4, Math.sin(i * 1.7) * .25, Math.sin(i * TAU / 10) * 2.4], [0, 1, 0], 1, "glow");
+  hp2.build(halo);
   outline(root, 900);
   const state = { v: 0 };
+  let castT = 9, lastW = 0, air = 0;
+  const gaitC = { x: 0, z: 0, m: 0, init: false };
   return { root, scale: 2.65, update(e, t, dt) {
     const w = wind(e, dt, state);
-    body.position.y = Math.sin(t * 1.8) * 0.08;
+    if (e.wind > lastW + 0.25) castT = 0; else castT += dt; lastW = e.wind;
+    air += ((e.y > .4 ? 1 : 0) - air) * (1 - Math.exp(-10 * dt));
+    root.position.y = e.y;
+    const m = walkAmt(e, dt, gaitC), ph = e.anim * 5.5;
+    body.position.y = Math.sin(t * 1.8) * 0.08 - (e.attack === 2 && w > .2 && air < .2 ? .35 : 0);
+    halo.rotation.y = t * (e.phase === 2 ? 1.6 : .5);
+    halo.visible = true;
+    tail.rotation.y = Math.sin(t * 1.6) * .35; tail.rotation.x = Math.sin(t * 1.1) * .1;
+    legs.forEach(({ hip, knee, s, front }) => {
+      const sw = Math.sin(ph + (front ? 0 : PI) + (s > 0 ? 0 : PI));
+      hip.rotation.x = air > .1 ? (front ? -1.0 : .9) * air : sw * .45 * m;
+      knee.rotation.x = air > .1 ? (front ? .6 : -.5) * air : (front ? Math.max(0, sw) : -Math.max(0, -sw)) * .55 * m;
+    });
     body.scale.setScalar(e.phase === 2 ? 1.12 : 1);
     body.rotation.z = e.staggerT > 0 ? .18 : 0;
     body.rotation.x = -w * (e.attack === 3 ? .32 : .18);
+    const breath = e.attack === 0 && w > .2;
     heads.forEach((h, i) => {
-      h.rotation.set(w * 0.4 + Math.sin(t * 2 + i) * 0.05, (i - 1) * 0.18 + Math.sin(t * 1.3 + i) * 0.15, (i - 1) * -0.08);
+      const lunge = breath && castT > .8 + i * .3 && castT < 1.7 + i * .3 ? .55 : 0;
+      h.rotation.set(w * 0.4 - lunge + Math.sin(t * 2 + i) * 0.05 + (e.attack === 4 && w > .2 ? -.6 : 0), (i - 1) * 0.18 + Math.sin(t * 1.3 + i) * 0.15 + (breath ? (i - 1) * .35 : 0), (i - 1) * -0.08);
       h.position.y = 2.2 + (i === 1 ? 0.6 : 0) + Math.sin(t * 2.2 + i) * 0.06;
     });
   } };
@@ -111,16 +150,11 @@ function colossus(): BossRig {
     b.aim(crystal(0.22, 0.75 + (i % 3) * 0.25, 5, 0.2), i % 4 === 0 ? LAVA : ROCK2, [Math.cos(a) * 0.85, 2.4 + Math.sin(a) * 0.45, Math.sin(a) * 0.45], [Math.cos(a), 0.5, Math.sin(a)], 1, i % 4 === 0 ? "glow" : "lit");
   }
   for (const s of [1, -1]) {
-    b.add(gem(0.5, 1.35, 0.7), ROCK, [s * 0.55, 0.65, 0])
-      .add(box(0.65, 0.3, 0.85), ROCK2, [s * 0.58, 0.08, 0.2])
-      .add(new THREE.IcosahedronGeometry(0.65, 1), ROCK2, [s * 1.0, 2.65, 0]);
+    b.add(new THREE.IcosahedronGeometry(0.65, 1), ROCK2, [s * 1.0, 2.65, 0]);
     for (let i = 0; i < 4; i++) b.aim(crystal(0.16, 0.75, 5, 0.15), i === 1 ? LAVA : ROCK, [s * (0.8 + i * 0.15), 2.85, -0.15], [s * (0.3 + i * 0.25), 1, -0.2], 1, i === 1 ? "glow" : "lit");
-    b.add(gem(0.06, 0.85, 0.3), LAVA, [s * 0.54, 0.62, 0.4], [0, 0, s * 0.25], 1, "glow");
   }
   for (const side of [-1, 1]) {
-    b.add(new THREE.IcosahedronGeometry(.63,1), ROCK2, [side*.43,2.42,.2], [0,0,side*.2], [1.15,.8,1])
-      .add(gem(.4,.9,1.6), ROCK, [side*.5,.67,.3], [0,0,side*.12])
-      .add(gem(.36,.5,1.8), ROCK2, [side*.55,.43,.38]);
+    b.add(new THREE.IcosahedronGeometry(.63,1), ROCK2, [side*.43,2.42,.2], [0,0,side*.2], [1.15,.8,1]);
     for (let i=0;i<3;i++) b.add(box(.035,.48,.03), LAVA, [side*(.22+i*.17),2.5-i*.07,.68], [0,0,side*.32], 1, "glow");
   }
   for(const side of [-1,1])for(let row=0;row<5;row++){
@@ -163,16 +197,61 @@ function colossus(): BossRig {
   mp.build(mace);
   arms[1]?.add(mace);
   root.add(at(glowSprite(0xff4b16, 4.2, 0.38), 0, 2.1, 0.7));
+  // Kaki batu berartikulasi: pinggul → lutut, telapak basalt; langkah berat menghentak.
+  const legs = [1, -1].map((s) => {
+    const hip = new THREE.Group(); hip.position.set(s * 0.55, 1.3, 0); root.add(hip);
+    new PB().add(gem(0.5, 0.95, 0.7), ROCK, [0, -0.35, 0]).add(gem(0.06, 0.6, 0.3), LAVA, [0, -0.35, 0.38], [0, 0, s * 0.25], 1, "glow")
+      .add(gem(.4, .7, 1.6), ROCK, [0, -.45, .25], [0, 0, s * .12]).build(hip);
+    const knee = new THREE.Group(); knee.position.set(0, -0.75, 0.05); hip.add(knee);
+    new PB().add(gem(0.42, 0.75, 0.7), ROCK2, [0, -0.25, 0]).add(box(0.68, 0.3, 0.9), ROCK2, [0, -0.5, 0.2]).add(gem(.36, .5, 1.8), ROCK2, [0, -.35, .35])
+      .add(box(.04, .3, .03), LAVA, [0, -.2, .36], Z, 1, "glow").build(knee);
+    return { hip, knee, s };
+  });
+  // Bara api mengorbit dan cincin magma di Fase 2
+  const embers = new THREE.Group(); embers.position.set(0, 2.2, 0); root.add(embers);
+  const ep = new PB();
+  for (let i = 0; i < 14; i++) ep.add(gem(.1, .3, .6), i % 2 ? HOT : LAVA, [Math.cos(i * TAU / 14) * (2.2 + (i % 3) * .3), Math.sin(i * 1.9) * .9, Math.sin(i * TAU / 14) * (2.2 + (i % 3) * .3)], [i, i * 2, 0], 1, "glow");
+  ep.build(embers);
   outline(root, 900);
   const state = { v: 0 };
+  const gaitC = { x: 0, z: 0, m: 0, init: false };
+  let castT = 9, lastW = 0, air = 0;
   return { root, scale: 2.55, update(e, t, dt) {
     const w = wind(e, dt, state);
-    root.position.y = e.staggerT > 0 ? -.5 : Math.abs(Math.sin(t * 1.4)) * 0.06;
+    if (e.wind > lastW + 0.25) castT = 0; else castT += dt; lastW = e.wind;
+    air += ((e.y > .4 ? 1 : 0) - air) * (1 - Math.exp(-10 * dt));
+    const m = walkAmt(e, dt, gaitC), ph = e.anim * 4.2;
+    const busy = w > .2;
+    root.position.y = e.y + (e.staggerT > 0 ? -.5 : Math.abs(Math.sin(ph)) * 0.12 * m);
+    root.rotation.z = Math.sin(ph) * .05 * m;
+    embers.rotation.y = t * (e.phase === 2 ? 1.4 : .45);
+    embers.scale.setScalar(e.phase === 2 ? 1.15 : 1);
     head.scale.setScalar(e.phase === 2 ? 1.15 : 1);
-    head.rotation.set(-w * 0.25, Math.sin(t * 0.8) * 0.12, 0);
+    head.rotation.set(-w * 0.25 + (busy && e.attack === 1 ? -.45 : 0), Math.sin(t * 0.8) * 0.12, 0);
+    legs.forEach(({ hip, knee, s }) => {
+      const sw = Math.sin(ph + (s > 0 ? 0 : PI));
+      hip.rotation.x = air > .1 ? -.9 * air : sw * .5 * m + (busy && e.attack === 4 && s > 0 ? -.5 : 0);
+      knee.rotation.x = air > .1 ? 1.2 * air : Math.max(0, -sw) * .7 * m;
+    });
     const right = arms[0], left = arms[1];
-    if (right) right.rotation.x = -w * 1.8 + Math.sin(t * 1.5) * 0.08;
-    if (left) left.rotation.set(-w * (e.attack === 4 ? 2.8 : 1.4), w * Math.sin(t*2)*.25, -.15-w*.35);
+    const swing = Math.sin(ph) * .35 * m;
+    if (right && left) {
+      if (busy && e.attack === 0) {            // gada diangkat lalu dihantam
+        const k = castT < 1.0 ? Math.min(1, castT / .9) : Math.max(0, 1 - (castT - 1.0) / .25);
+        left.rotation.set(-2.9 * k - (castT >= 1.0 ? -.6 : 0), 0, -.2); right.rotation.set(-.6 * k, 0, .2);
+      } else if (busy && e.attack === 1) {     // memanggil meteor: kedua lengan ke langit
+        left.rotation.set(-2.8, 0, -.45); right.rotation.set(-2.8, 0, .45);
+      } else if (busy && e.attack === 2) {     // menyapu lava ke samping
+        left.rotation.set(-1.4, Math.sin(castT * 2) * .8, -.9); right.rotation.set(-1.4, -Math.sin(castT * 2) * .8, .9);
+      } else if (air > .1 || (busy && e.attack === 3)) {
+        left.rotation.set(-2.6 * Math.max(air, .5), 0, -.5); right.rotation.set(-2.6 * Math.max(air, .5), 0, .5);
+      } else if (busy && e.attack === 4) {     // tinju ke tanah memicu erupsi berantai
+        left.rotation.set(-.4 + Math.sin(t * 9) * .5, 0, -.2); right.rotation.set(-.4 - Math.sin(t * 9) * .5, 0, .2);
+      } else {
+        right.rotation.set(-w * 1.8 + swing + Math.sin(t * 1.5) * 0.08, 0, .1);
+        left.rotation.set(-swing - w * 1.4, w * Math.sin(t * 2) * .25, -.15 - w * .35);
+      }
+    }
   } };
 }
 
@@ -259,13 +338,27 @@ function voidDragon(): BossRig {
     }
     wp.aim(cone(.11,.45,6),BONE,tip,[side,.4,-.2]);wp.build(wing);return{wing,side};
   });
-  outline(root,1800);const state={v:0};
+  // Partikel kehampaan mengorbit
+  const motes=new THREE.Group();motes.position.set(0,2.4,0);root.add(motes);
+  const mp2=new PB();for(let i=0;i<12;i++)mp2.add(gem(.1,.35,.6),i%2?VOID:0xe0c8ff,[Math.cos(i*TAU/12)*3,Math.sin(i*2.1)*.8,Math.sin(i*TAU/12)*3],[i,i,0],1,"glow");mp2.build(motes);
+  outline(root,1800);const state={v:0};const gaitC={x:0,z:0,m:0,init:false};let castT=9,lastW=0,air=0;
   return{root,scale:2.35,update(e,t,dt){const w=wind(e,dt,state);
-    body.position.y=(e.staggerT>0?-.1:e.phase===2?.9:.18)+Math.sin(t*1.3)*.07;body.rotation.x=e.staggerT>0?.22:-w*.12;
-    neck.rotation.x=-w*.28;head.rotation.y=Math.sin(t*.8)*.09;
-    jaw.rotation.x=.06+w*.42;tail.rotation.y=Math.sin(t*1.4)*.16;
-    legs.forEach(({leg,side,front})=>leg.rotation.x=Math.sin(e.anim*4+side+(front?0:PI))*.16-w*.08);
-    wings.forEach(({wing,side})=>{wing.rotation.z=side*((e.phase===2?-.24:.04)+Math.sin(t*(e.phase===2?2.4:1.2))*.09+w*.2);wing.rotation.y=side*(.08+w*.24);});
+    if(e.wind>lastW+.25)castT=0;else castT+=dt;lastW=e.wind;
+    air+=((e.y>.5?1:0)-air)*(1-Math.exp(-8*dt));
+    const m=walkAmt(e,dt,gaitC),ph=e.anim*4.5,busy=w>.2;
+    root.position.y=e.y;
+    motes.rotation.y=t*(e.phase===2?1.2:.4);
+    body.position.y=(e.staggerT>0?-.1:e.phase===2?.9:.18)+Math.sin(t*1.3)*.07+Math.abs(Math.sin(ph))*.08*m;
+    const breath=busy&&e.attack===0;
+    body.rotation.x=e.staggerT>0?.22:air>.1?(e.mv&&e.mv.t>e.mv.dur*.5?.45:-.35)*air:-w*.12;
+    body.rotation.z=Math.sin(ph)*.04*m;
+    neck.rotation.x=breath?.25:busy&&e.attack===1?-.55:-w*.28+Math.sin(ph*2)*.05*m;
+    neck.rotation.y=breath?Math.sin(castT*2.2-2)*.6:Math.sin(t*.7)*.1;
+    head.rotation.y=Math.sin(t*.8)*.09;
+    jaw.rotation.x=breath?.75:.06+w*.42;tail.rotation.y=Math.sin(t*1.4+ph*.5)*(.16+.12*m);tail.rotation.x=air*.3;
+    legs.forEach(({leg,side,front})=>leg.rotation.x=air>.1?(front?-.9:.8)*air:Math.sin(ph+(side>0?0:PI)+(front?0:PI))*.5*m-w*.08);
+    const flap=air>.1||busy&&e.attack===3;
+    wings.forEach(({wing,side})=>{wing.rotation.z=side*(flap?-.2+Math.sin(t*7)*.65:(e.phase===2?-.24:.04)+Math.sin(t*(e.phase===2?2.4:1.2))*.09+w*.2);wing.rotation.y=side*(.08+w*.24+(busy&&e.attack===2?.4:0));});
   }};
 }
 
@@ -341,13 +434,26 @@ function archon(): BossRig {
       wb.aim(crystal(.018,len*.88,4,.2,.35),layer===0?GOLD:EDGE,[x,y,.018-layer*.045],[side*Math.cos(angle),Math.sin(angle),-.12]);
     }wb.build(wing);wings.push({wing,side,tier});
   }
-  outline(root,2400);const state={v:0};
+  // Bulu cahaya mengorbit
+  const plumes=new THREE.Group();plumes.position.set(0,3,0);root.add(plumes);
+  const pp=new PB();for(let i=0;i<12;i++)pp.aim(crystal(.07,.8,5,.3),i%2?EDGE:0xfff4c8,[Math.cos(i*TAU/12)*3.2,Math.sin(i*1.3)*.6,Math.sin(i*TAU/12)*3.2],[0,1,0],1,"glow");pp.build(plumes);
+  outline(root,2400);const state={v:0};let castT=9,lastW=0;
   return{root,scale:2.85,update(e,t,dt){const w=wind(e,dt,state);
-    body.position.y=(e.staggerT>0?0:.55)+Math.sin(t*1.1)*.08+w*.18;
-    head.rotation.set(-.14-w*.16,Math.sin(t*.65)*.06,0);
-    wheel.rotation.z+=((e.phase===2?1.7:.35)+w*1.8)*dt;
-    arms.forEach(({arm,side})=>{arm.rotation.x=-w*(e.attack===3?1.4:.65);arm.rotation.z=side*(.12+w*.2);});
-    wings.forEach(({wing,side,tier})=>{wing.rotation.z=side*((e.phase===2?-.28:.08)+Math.sin(t*1.4+tier*.7)*.045+w*.18);wing.rotation.y=side*(-.1+w*.15);});
+    if(e.wind>lastW+.25)castT=0;else castT+=dt;lastW=e.wind;
+    const busy=w>.2,a=e.attack;
+    root.position.y=e.y;
+    plumes.rotation.y=t*(e.phase===2?1:.3);
+    body.position.y=(e.staggerT>0?0:.55)+Math.sin(t*1.1)*.08+w*.18+(busy&&a===4?.6:0);
+    body.rotation.y=busy&&a===2?Math.sin(castT*3)*.35:0;
+    head.rotation.set(-.14-w*.16+(busy&&(a===0||a===3)?-.3:0),Math.sin(t*.65)*.06,0);
+    wheel.rotation.z+=((e.phase===2?1.7:.35)+w*1.8+(busy&&a===2?4:0))*dt;
+    arms.forEach(({arm,side})=>{
+      if(busy&&(a===0||a===3)){arm.rotation.x=-2.7;arm.rotation.z=side*.35;}           // menengadah memanggil pedang / gerhana
+      else if(busy&&a===1){arm.rotation.x=side<0?-2.9+Math.min(1,castT/1.3)*1.6:-.6;arm.rotation.z=side*.2;} // melempar tombak takhta
+      else if(busy&&a===4){arm.rotation.x=-1.4;arm.rotation.z=side*1.25;}              // merentangkan tangan: bulu & salib cahaya
+      else{arm.rotation.x=-w*.65+Math.sin(t*1.2+side)*.06;arm.rotation.z=side*(.12+w*.2);}
+    });
+    wings.forEach(({wing,side,tier})=>{const spread=busy&&(a===4||a===3)?-.45:0;wing.rotation.z=side*((e.phase===2?-.28:.08)+spread+Math.sin(t*1.4+tier*.7)*.045+w*.18);wing.rotation.y=side*(-.1+w*.15+(busy&&a===4?-.2:0));});
   }};
 }
 
