@@ -6,8 +6,8 @@ import { PB, box, cone, crystal, cyl, glowSprite, mats, oct, shard, tor } from "
 
 const PI = Math.PI;
 const TAU = PI * 2;
-const MAX_PORTALS = 40;
-const MAX_BLADES = 320;
+const MAX_PORTALS = 260;
+const MAX_BLADES = 600;
 const Zf = new THREE.Vector3(0, 0, 1);
 
 function add(color: number, opacity: number) {
@@ -95,6 +95,66 @@ export function createKingFx() {
   // aura emas raja
   const aura = glowSprite(0xffcc55, 7, 0.0); root.add(aura);
 
+  // ---------- Enuma Elish: sinematik megah ----------
+  // Tiga cincin sigil merah raksasa berputar di belakang Gilgamesh, pilar langit, gelombang kejut & mahkota portal
+  const eaCine = new THREE.Group(); root.add(eaCine);
+  const haloMats = [0xff2a14, 0xffb347, 0xff4a1a].map((c, i) => new THREE.MeshBasicMaterial({ map: sigil, color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const halos = haloMats.map((m, i) => { const h = new THREE.Mesh(new THREE.CircleGeometry(1, 64), m); h.scale.setScalar(6 + i * 3.5); eaCine.add(h); return h; });
+  const floorSigil = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: sigil, color: 0xff3a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  floorSigil.position.y = 0.11; root.add(floorSigil);
+  const pillarMat = add(0xff3018, 0);
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 160, 32, 1, true), pillarMat); pillar.position.y = 80; root.add(pillar);
+  const pillarCore = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 160, 16, 1, true), add(0xfff0d0, 0)); pillarCore.position.y = 80; root.add(pillarCore);
+  const shockMat = add(0xff5a2a, 0);
+  const shock = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 5, 64, 1, true), shockMat); shock.position.y = 2.5; root.add(shock);
+  const shock2Mat = add(0xffd890, 0);
+  const shock2 = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96).rotateX(-PI / 2), shock2Mat); shock2.position.y = 0.15; root.add(shock2);
+  const flash = glowSprite(0xffe6c0, 60, 0); root.add(flash);
+  // Garis-garis badai merah yang berputar mengelilingi pusaran (bilah angin Ea)
+  const STREAKS = 36;
+  const streaks = inst(new THREE.CylinderGeometry(0.05, 0.25, 1, 4).rotateX(PI / 2), add(0xff4a22, 0.75), STREAKS);
+
+  // ---------- Merodach: penanda lingkaran emas ----------
+  const merMark = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: sigil, color: 0xffc23a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const merFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), add(0xff8a1a, 0.3));
+  merMark.position.y = 0.09; merFill.position.y = 0.1; root.add(merMark, merFill);
+  const merBeam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 24, 1, true), add(0xffd060, 0.12)); merBeam.position.y = 15; root.add(merBeam);
+
+  // ---------- Garis peringatan (Ig-Alima & jalur Vimana) ----------
+  const laneMat = add(0xff6a1a, 0.3);
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), laneMat); lane.position.y = 0.08; root.add(lane);
+  const IGMARK = 12;
+  const igMarks = inst(new THREE.RingGeometry(0.8, 1, 32).rotateX(-PI / 2), add(0xffa030, 0.85), IGMARK);
+
+  // ---------- Penjara Babylon: celah keluar bercahaya ----------
+  const gapBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 12, 16, 1, true), add(0x7fffd0, 0.35)); gapBeam.position.y = 6;
+  const gapMark = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32).rotateX(-PI / 2), add(0x7fffd0, 0.5)); gapMark.position.y = 0.1;
+  const prisonRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-PI / 2), add(0xffb43a, 0.7)); prisonRing.position.y = 0.09;
+  const gapGrp = new THREE.Group(); gapGrp.add(gapBeam, gapMark); root.add(gapGrp, prisonRing);
+
+  // ---------- Vimana: kapal terbang emas dengan sayap zamrud ----------
+  const vim = new THREE.Group(); root.add(vim);
+  const EMR = 0x2dffa8;
+  const vimHull = geoOf(new PB()
+    .add(box(1.6, 0.35, 4.2), GOLD, [0, 0, 0])
+    .aim(cone(0.8, 1.8, 4), GOLD, [0, 0, 2.9], [0, 0, 1])
+    .add(box(1.2, 0.25, 3.4), DEEP, [0, -0.25, -0.1])
+    .aim(cone(0.6, 1.4, 4), DEEP, [0, -0.25, 2.4], [0, 0, 1])
+    .add(box(1.9, 0.12, 0.5), PALE, [0, 0.2, -1.6])
+    .add(box(0.9, 0.9, 0.25), GOLD, [0, 0.6, -1.85])
+    .add(oct(0.25), 0xff4a3a, [0, 1.2, -1.85])
+    .add(tor(0.55, 0.06, TAU, 20), PALE, [0, 0.2, 0.6], [PI / 2, 0, 0])
+    .add(cyl(0.2, 0.3, 0.6, 8), GOLD, [0, -0.5, -1.9], [PI / 2, 0, 0]));
+  vim.add(new THREE.Mesh(vimHull, mats().lit));
+  const wingGeo = new THREE.BufferGeometry();
+  wingGeo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.8, 4.2, 0.3, -0.6, 3.4, 0.1, -1.6, 0, 0, -1.2, 0, 0, 0.8, 3.4, 0.1, -1.6], 3));
+  const wingMat = new THREE.MeshBasicMaterial({ color: EMR, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const wingL = new THREE.Mesh(wingGeo, wingMat), wingR = new THREE.Mesh(wingGeo, wingMat);
+  wingL.position.set(0.7, 0.05, -0.2); wingR.position.set(-0.7, 0.05, -0.2); wingR.scale.x = -1;
+  vim.add(wingL, wingR);
+  const vimGlow = glowSprite(EMR, 5, 0.5); vimGlow.position.set(0, -0.6, -2.2); vim.add(vimGlow);
+  const vimGold = glowSprite(GOLD, 6, 0.35); vim.add(vimGold);
+
   function update(g: Game, t: number) {
     const k = g.king;
     root.visible = !!k;
@@ -115,6 +175,7 @@ export function createKingFx() {
       n++;
     };
     k.portals.forEach((p, i) => portal(p.x, p.y, p.z, p.ax, p.ay, p.az, 1.2 * p.open * (1 + Math.sin(t * 6 + i) * 0.05)));
+    (k.sky ?? []).forEach((p, i) => portal(p.x, p.y, p.z, p.ax, p.ay, p.az, 1.1 * p.open * (1 + Math.sin(t * 5 + i) * 0.06)));
 
     // senjata
     const nbl = [0, 0, 0, 0];
@@ -126,15 +187,16 @@ export function createKingFx() {
       o.position.set(b.x, b.y + (stuck ? 0.6 : 0), b.z);
       v.set(o.position.x + b.vx, o.position.y + b.vy, o.position.z + b.vz);
       o.lookAt(v);
-      o.scale.setScalar(stuck ? Math.max(0.01, Math.min(1, b.stuck / 0.25)) * 1.25 : 1.25);
+      const bs = 1.25 * (b.big ?? 1);
+      o.scale.setScalar(stuck ? Math.max(0.01, Math.min(1, b.stuck / 0.25)) * bs : bs);
       o.updateMatrix();
       im.setMatrixAt(c, o.matrix);
       nbl[b.v % 4] = c + 1;
       if (!stuck) {
-        o.translateZ(-1.6); o.scale.set(1, 1, 3); o.updateMatrix(); trail.setMatrixAt(nt++, o.matrix);
+        o.translateZ(-1.6 * (b.big ?? 1)); o.scale.set(b.big ?? 1, b.big ?? 1, 3 * (b.big ?? 1)); o.updateMatrix(); trail.setMatrixAt(nt++, o.matrix);
         const k2 = Math.min(1, b.t / b.life);
         o.position.set(b.tx, 0.05, b.tz); o.rotation.set(0, 0, 0);
-        o.scale.setScalar((b.focus ? 0.7 : KING.gate.hitR) * (0.4 + k2 * 0.6));
+        o.scale.setScalar((b.focus ? 0.7 : b.r ?? KING.gate.hitR) * (0.4 + k2 * 0.6));
         o.updateMatrix(); mark.setMatrixAt(nm++, o.matrix);
       }
     }
@@ -182,6 +244,22 @@ export function createKingFx() {
       }
     }
     spears.count = en && en.bind > 0 ? CHAINS : 0; spears.instanceMatrix.needsUpdate = true;
+    // Mahkota portal Enuma Elish: 3 cincin portal emas-merah terbuka di belakang & di atas Gilgamesh
+    if (k.enuma && boss) {
+      const ch = Math.min(1, k.enuma.t / (KING.enuma.charge * 0.6));
+      const back = Math.atan2(boss.x - g.p.x, boss.z - g.p.z);
+      for (let ring = 0; ring < 3; ring++) {
+        const cnt = 12 + ring * 6, rad = 4 + ring * 2.6;
+        for (let i = 0; i < cnt; i++) {
+          const a = (i / cnt) * TAU + t * (ring % 2 ? -0.4 : 0.3);
+          const lx = Math.cos(a) * rad, ly = Math.sin(a) * rad;
+          const x = boss.x + Math.sin(back) * (1.5 + ring) + Math.cos(back) * lx;
+          const z = boss.z + Math.cos(back) * (1.5 + ring) - Math.sin(back) * lx;
+          const y = boss.y + 2.4 + ly;
+          portal(x, Math.max(0.8, y), z, -Math.sin(back), 0, -Math.cos(back), 0.8 * Math.min(1, Math.max(0, ch * 3 - ring)));
+        }
+      }
+    }
     for (const m of [portalRing, portalDisc, portalCore]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
     links.count = nl; links.instanceMatrix.needsUpdate = true;
 
@@ -201,12 +279,103 @@ export function createKingFx() {
       dangerFill.scale.setScalar(27.5);
       (dangerFill.material as THREE.MeshBasicMaterial).opacity = 0.06 + ch * 0.16 + Math.sin(t * 10) * 0.03;
       vortex.position.set(ea.x, 0, ea.z);
-      vortex.scale.set(0.4 + ch * 1.1, 0.5 + ch * 0.8, 0.4 + ch * 1.1);
+      vortex.scale.set(0.5 + ch * 2.1, 0.6 + ch * 1.6, 0.5 + ch * 2.1);
     } else if (boss) {
       vortex.position.set(boss.x, 0, boss.z);
       vortex.scale.set(0.12, 0.12, 0.12);
     }
     vParts.forEach((m, i) => { m.rotation.y = t * (i % 2 ? -6 : 8); });
+
+    // ---- Sinematik Enuma Elish ----
+    const nn = k.enuma;
+    eaCine.visible = floorSigil.visible = pillar.visible = pillarCore.visible = streaks.visible = !!nn && !!boss;
+    shock.visible = shock2.visible = flash.visible = !!nn && nn.t >= KING.enuma.charge;
+    if (nn && boss) {
+      const ch = Math.min(1, nn.t / KING.enuma.charge);
+      const back = Math.atan2(boss.x - g.p.x, boss.z - g.p.z);
+      eaCine.position.set(boss.x + Math.sin(back) * 2, boss.y + 2.4, boss.z + Math.cos(back) * 2);
+      eaCine.rotation.set(0, back, 0);
+      halos.forEach((h, i) => {
+        h.position.z = i * 0.6;
+        h.rotation.z = t * (i % 2 ? -1.2 : 0.8) * (1 + ch);
+        h.scale.setScalar((5 + i * 3.8) * (0.3 + ch * 0.9));
+        haloMats[i]!.opacity = Math.min(0.85, ch * 1.4) * (0.75 + Math.sin(t * 9 + i) * 0.25);
+      });
+      floorSigil.position.set(nn.x, 0.11, nn.z); floorSigil.rotation.y = t * 1.6;
+      floorSigil.scale.setScalar(4 + ch * 16);
+      (floorSigil.material as THREE.MeshBasicMaterial).opacity = 0.35 + ch * 0.5;
+      const pk = Math.max(0, (ch - 0.25) / 0.75);
+      pillar.position.set(nn.x, 80, nn.z); pillarCore.position.set(nn.x, 80, nn.z);
+      pillar.scale.set(1 + pk * 3.5, 1, 1 + pk * 3.5); pillar.rotation.y = t * 4;
+      pillarMat.opacity = pk * (0.35 + Math.sin(t * 22) * 0.08);
+      (pillarCore.material as THREE.MeshBasicMaterial).opacity = pk * 0.6;
+      // garis badai berputar
+      for (let i = 0; i < STREAKS; i++) {
+        const a = (i / STREAKS) * TAU + t * (3 + ch * 6), rr = 3 + (i % 6) * 1.6 * (0.5 + ch), yy = 1 + ((i * 7) % 13) * (0.6 + ch);
+        o.position.set(nn.x + Math.cos(a) * rr, yy, nn.z + Math.sin(a) * rr);
+        v.set(nn.x + Math.cos(a + 0.5) * rr, yy + 0.4, nn.z + Math.sin(a + 0.5) * rr); o.lookAt(v);
+        o.scale.set(1, 1, 2 + ch * 4); o.updateMatrix(); streaks.setMatrixAt(i, o.matrix);
+      }
+      streaks.count = STREAKS; streaks.instanceMatrix.needsUpdate = true;
+      if (nn.t >= KING.enuma.charge) {
+        const u = Math.min(1, (nn.t - KING.enuma.charge) / 0.9);
+        shock.position.set(nn.x, 2.5, nn.z); shock.scale.set(2 + u * 38, 1 + u * 2, 2 + u * 38);
+        shockMat.opacity = (1 - u) * 0.7;
+        shock2.position.set(nn.x, 0.15, nn.z); shock2.scale.setScalar(2 + u * 45);
+        shock2Mat.opacity = (1 - u) * 0.9;
+        flash.position.set(nn.x, 6, nn.z); flash.material.opacity = (1 - u) * (1 - u) * 0.9;
+        pillarMat.opacity = (1 - u) * 0.9; pillar.scale.set(6 + u * 10, 1, 6 + u * 10);
+      }
+    } else streaks.count = 0;
+
+    // ---- Merodach ----
+    const sk = k.sk;
+    const mer = sk?.kind === 4 && !sk.done ? sk : null;
+    merMark.visible = merFill.visible = merBeam.visible = !!mer;
+    if (mer) {
+      const R = KING.merodach.r, lockK = Math.min(1, mer.t / (KING.merodach.track + KING.merodach.lock));
+      merMark.position.set(mer.x, 0.09, mer.z); merMark.scale.setScalar(R); merMark.rotation.y = -t * 2;
+      merFill.position.set(mer.x, 0.1, mer.z); merFill.scale.setScalar(R * lockK);
+      (merFill.material as THREE.MeshBasicMaterial).opacity = 0.2 + (mer.t > KING.merodach.track ? 0.25 + Math.sin(t * 30) * 0.15 : 0);
+      merBeam.position.set(mer.x, 15, mer.z); merBeam.scale.set(R * 0.9, 1, R * 0.9);
+    }
+    // ---- Ig-Alima & Vimana: garis peringatan ----
+    let ni = 0;
+    lane.visible = false;
+    if (sk?.kind === 7) {
+      const c = KING.igalima, L = c.count * c.step + 2;
+      lane.visible = true;
+      lane.position.set(sk.x + sk.dx * (2.5 + L / 2 - c.step / 2), 0.08, sk.z + sk.dz * (2.5 + L / 2 - c.step / 2));
+      lane.rotation.set(0, Math.atan2(sk.dx, sk.dz), 0); lane.scale.set(c.r * 2, 1, L);
+      laneMat.opacity = 0.18 + Math.sin(t * 16) * 0.08;
+      k.portals.forEach((pt, i) => { if (i < sk.i || ni >= IGMARK) return; o.position.set(pt.x, 0.1, pt.z); o.rotation.set(0, 0, 0); o.scale.setScalar(c.r); o.updateMatrix(); igMarks.setMatrixAt(ni++, o.matrix); });
+    } else if (sk?.kind === 5 && sk.t < KING.vimana.warn + KING.vimana.fly) {
+      const c = KING.vimana;
+      lane.visible = true;
+      lane.position.set(sk.x + sk.dx * c.len / 2, 0.08, sk.z + sk.dz * c.len / 2);
+      lane.rotation.set(0, Math.atan2(sk.dx, sk.dz), 0); lane.scale.set(c.strip * 2, 1, c.len + 6);
+      laneMat.opacity = 0.14 + Math.sin(t * 12) * 0.06;
+    }
+    igMarks.count = ni; igMarks.instanceMatrix.needsUpdate = true;
+    // ---- Penjara Babylon ----
+    const pr = sk?.kind === 6 ? sk : null;
+    gapGrp.visible = prisonRing.visible = !!pr;
+    if (pr) {
+      const R = KING.prison.r;
+      gapGrp.position.set(pr.x + Math.cos(pr.gap) * R, 0, pr.z + Math.sin(pr.gap) * R);
+      (gapBeam.material as THREE.MeshBasicMaterial).opacity = 0.25 + Math.sin(t * 10) * 0.12;
+      prisonRing.position.set(pr.x, 0.09, pr.z); prisonRing.scale.setScalar(R);
+    }
+    // ---- Vimana ----
+    const vm = k.vimana;
+    vim.visible = !!vm && vm.on > 0.01;
+    if (vm && vim.visible) {
+      vim.position.set(vm.x, vm.y + Math.sin(t * 3) * 0.12, vm.z);
+      vim.rotation.set(Math.sin(t * 1.7) * 0.04, vm.yaw, Math.sin(t * 2.3) * 0.06);
+      vim.scale.setScalar(Math.max(0.01, vm.on) * 1.15);
+      wingL.rotation.z = 0.12 + Math.sin(t * 6) * 0.08; wingR.rotation.z = -wingL.rotation.z;
+      wingMat.opacity = 0.55 + Math.sin(t * 9) * 0.2;
+    }
 
     if (boss) {
       aura.position.set(boss.x, boss.y + 2.6, boss.z);
