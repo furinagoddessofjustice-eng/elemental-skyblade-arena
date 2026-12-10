@@ -1216,103 +1216,140 @@ function arthur(): HeroView {
       .add(box(0.064, 0.011, 0.012), LASH, [x, 0.05, 0.161], [0, ry, -s * 0.12]) // garis bulu mata atas
       .add(box(0.046, 0.009, 0.01), HAIR_SHADOW, [x, 0.085, 0.158], [0, ry, -s * 0.08]); // alis
   }
-  // Rambut: tempurung atas (tidak menutupi mata) + rambut belakang
-  h.add(sph(0.19, 14, 10), HAIR, [0, 0.135, -0.035], Z, [1.04, 0.92, 1.05])
-    .add(sph(0.175, 12, 10), HAIR_SHADOW, [0, 0.03, -0.065], Z, [1.04, 1.08, 0.95]);
-  // Poni depan: helai tebal jatuh ke dahi, berhenti di atas mata
-  const bangs: [number, number, number][] = [[-0.13, 0.13, 0.15], [-0.085, 0.15, 0.16], [-0.04, 0.14, 0.17], [0.0, 0.16, 0.18], [0.045, 0.14, 0.17], [0.09, 0.15, 0.16], [0.13, 0.13, 0.15]];
-  bangs.forEach(([x, len, w], i) => {
-    h.aim(shard(0.045, len, 0.45), i % 2 ? HAIR_SHADOW : HAIR, [x, 0.215, 0.1], [x * 1.6 + (i === 3 ? 0.15 : 0), -1, 0.55]);
+  // Rambut (mengikuti artwork): pirang pendek berantakan bervolume, poni tebal menyamping, helai samping sampai pipi, ahoge
+  h.add(sph(0.188, 16, 12), HAIR, [0, 0.12, -0.03], Z, [1.08, 0.95, 1.08])
+    .add(sph(0.18, 14, 10), HAIR_SHADOW, [0, 0.04, -0.07], Z, [1.08, 1.05, 0.98]);
+  // gumpalan runcing mencuat di samping & belakang (dua lapis)
+  for (let ring = 0; ring < 2; ring++) {
+    const n = ring ? 9 : 11;
+    for (let i = 0; i < n; i++) {
+      const ang = PI * 0.42 + (i / (n - 1)) * PI * 1.16;
+      const dx = Math.sin(ang), dz = Math.cos(ang);
+      const y = ring ? 0.0 : 0.13;
+      h.aim(cone(0.065 - ring * 0.01, 0.17 + R(i * 3 + ring * 17) * 0.07, 4), (i + ring) % 2 ? HAIR : HAIR_SHADOW,
+        [dx * 0.17, y, dz * 0.16 - 0.04], [dx, ring ? -1.1 : -0.35 + R(i + 9) * 0.3, dz - 0.25]);
+    }
+  }
+  // helai atas acak
+  for (let i = 0; i < 6; i++) {
+    const ang = -0.9 + i * 0.36;
+    h.aim(cone(0.05, 0.1, 4), i % 2 ? HAIR_SHADOW : HAIR, [Math.sin(ang) * 0.1, 0.27, -0.02 + Math.cos(ang) * 0.02], [Math.sin(ang) * 0.9, 0.7, -0.5]);
+  }
+  // Poni: helai tebal jatuh menyamping ke dahi, satu helai tengah jatuh di antara mata
+  const bangs: [number, number, number, number][] = [
+    [-0.12, 0.12, -0.55, 0.05], [-0.07, 0.15, -0.35, 0.055], [-0.02, 0.17, -0.12, 0.05],
+    [0.03, 0.18, 0.15, 0.055], [0.08, 0.14, 0.4, 0.05], [0.125, 0.11, 0.6, 0.045],
+  ];
+  bangs.forEach(([x, len, tilt, w], i) => {
+    h.aim(shard(w, len, 0.55), i % 2 ? HAIR_SHADOW : HAIR, [x, 0.235, 0.115], [tilt, -1, 0.42]);
   });
-  // Helai samping dekat telinga
+  // Helai samping membingkai wajah sampai pipi
   for (const s of [1, -1]) {
-    h.aim(shard(0.04, 0.15, 0.5), HAIR, [s * 0.16, 0.13, 0.05], [s * 0.08, -1, 0.1]);
-    h.aim(shard(0.035, 0.13, 0.5), HAIR_SHADOW, [s * 0.15, 0.1, -0.06], [s * 0.12, -1, -0.15]);
+    h.aim(shard(0.05, 0.17, 0.55), HAIR, [s * 0.155, 0.13, 0.08], [s * 0.12, -1, 0.15])
+      .aim(shard(0.04, 0.14, 0.55), HAIR_SHADOW, [s * 0.17, 0.1, 0.0], [s * 0.2, -1, -0.05])
+      .aim(shard(0.04, 0.12, 0.55), HAIR, [s * 0.15, 0.08, -0.1], [s * 0.25, -1, -0.3]);
   }
-  // Helai runcing acak di atas & belakang
-  for (let i = 0; i < 9; i++) {
-    const ang = PI * 0.35 + (i / 8) * PI * 1.3;
-    const dx = Math.sin(ang), dz = Math.cos(ang);
-    h.aim(shard(0.06, 0.1 + R(i + 40) * 0.04, 0.5), i % 2 ? HAIR : HAIR_SHADOW, [dx * 0.13, 0.2 - (i % 3) * 0.06, dz * 0.13 - 0.05], [dx * 0.8, -1.1 + (i % 3) * 0.15, dz * 0.8 - 0.3]);
-  }
-  // Ahoge (jambul khas Arthur) melengkung ke depan
-  h.aim(shard(0.026, 0.12, 0.5), HAIR, [0.0, 0.28, 0.0], [0.15, 1, 0.25])
-    .aim(shard(0.02, 0.1, 0.5), HAIR, [0.018, 0.385, 0.03], [0.2, 0.2, 1]);
+  // Ahoge melengkung
+  h.aim(shard(0.03, 0.12, 0.5), HAIR, [0.01, 0.29, 0.02], [0.1, 1, 0.35])
+    .aim(shard(0.022, 0.1, 0.5), HAIR, [0.03, 0.395, 0.07], [0.25, 0.1, 1]);
   h.build(r.head);
   buildFace(fc, r.head);
 
-  // Torso: White-Silver Knight Cuirass + Aksen Lengkung Biru + Sabuk Kulit Bergesper
+  // ===== Pakaian mengikuti artwork Stage 3 =====
+  const NAVY = 0x24347a, NAVY_DARK = 0x1a2558, FUR = 0xf1ece2, STRAP = 0x7a4a26;
+  // Torso: zirah dada putih-perak berlapis, garis tengah biru, sabuk kulit cokelat
   const ch = new PB()
-    .add(cyl(0.18, 0.16, 0.38, 8), SIL, [0, 0.28, 0], Z, [1.1, 1, 0.9])
-    .add(box(0.22, 0.28, 0.08), SIL, [0, 0.28, 0.12])
-    // Emblem Garis Lengkung Biru Royal di Dada
-    .add(tor(0.09, 0.012, PI, 12), BLU_BRIGHT, [0, 0.34, 0.162], [PI / 2, 0, PI])
-    .add(box(0.02, 0.10, 0.012), BLU_BRIGHT, [0, 0.28, 0.162])
-    // Tali Sabuk Kulit Cokelat Melintang di Dada & Gesper Perak
-    .add(box(0.24, 0.025, 0.012), LEATHER, [0, 0.22, 0.163], [0, 0, 0.15])
-    .add(box(0.24, 0.025, 0.012), LEATHER, [0, 0.18, 0.163], [0, 0, -0.15])
-    .add(box(0.04, 0.04, 0.014), BUCKLE, [0, 0.20, 0.168]);
-
-  // Bahu Pauldrons Putih-Perak dengan Trim Biru
+    .add(cyl(0.17, 0.15, 0.4, 10), NAVY_DARK, [0, 0.27, 0], Z, [1.08, 1, 0.88]) // baju dalam navy
+    .add(sph(0.17, 12, 10), SIL, [0, 0.33, 0.035], Z, [1.08, 0.95, 0.82]) // pelat dada membulat
+    .add(box(0.24, 0.12, 0.13), SIL, [0, 0.18, 0.04]) // pelat perut
+    .add(box(0.2, 0.035, 0.135), SIL_DARK, [0, 0.13, 0.045])
+    .add(box(0.03, 0.2, 0.012), BLU_BRIGHT, [0, 0.29, 0.183]) // garis biru tengah
+    .add(box(0.08, 0.02, 0.012), BLU_BRIGHT, [0, 0.37, 0.178])
+    .add(box(0.26, 0.032, 0.02), STRAP, [0, 0.235, 0.165]) // sabuk dada
+    .add(box(0.035, 0.04, 0.025), BUCKLE, [0.06, 0.235, 0.172])
+    .add(box(0.035, 0.04, 0.025), BUCKLE, [-0.06, 0.235, 0.172]);
+  // Pauldron berlapis tiga (perak) dengan tepi biru
   for (const s of [1, -1]) {
-    ch.add(sph(0.12, 8, 6), SIL, [s * 0.24, 0.42, 0], Z, [1.1, 0.9, 1.1])
-      .add(tor(0.11, 0.014, PI, 10), BLU, [s * 0.24, 0.38, 0], [PI / 2, 0, s > 0 ? 0 : PI]);
+    for (let i = 0; i < 3; i++) {
+      ch.add(sph(0.12 - i * 0.012, 10, 6), i ? SIL_DARK : SIL, [s * (0.235 + i * 0.02), 0.43 - i * 0.055, 0], [0, 0, -s * (0.25 + i * 0.15)], [1.1, 0.5, 1.05]);
+    }
+    ch.add(tor(0.105, 0.012, PI, 10), BLU, [s * 0.255, 0.395, 0], [PI / 2, 0, s > 0 ? -0.3 : PI + 0.3]);
+    ch.add(box(0.03, 0.06, 0.02), STRAP, [s * 0.18, 0.4, 0.13]); // tali bahu
   }
-
-  // Kerah Jubah Biru Bertepi Emas (Stage 3 Cape Collar)
-  ch.add(tor(0.15, 0.02, PI, 14), BLU, [0, 0.46, -0.04], [PI / 2 + 0.3, 0, PI])
-    .add(tor(0.16, 0.01, PI, 14), GOLD, [0, 0.46, -0.04], [PI / 2 + 0.3, 0, PI]);
-
+  // Kerah tinggi berdiri (navy bertepi emas) yang mekar di belakang kepala — ciri khas Stage 3
+  for (let i = 0; i < 7; i++) {
+    const a = -1.25 + i * (2.5 / 6);
+    const x = Math.sin(a) * 0.17, z = -Math.cos(a) * 0.13 + 0.01;
+    ch.aim(shard(0.16, 0.37, 0.16), NAVY, [x * 1.25, 0.44, z * 1.25], [Math.sin(a) * 0.75, 1, -Math.cos(a) * 0.55]);
+    ch.aim(shard(0.13, 0.33, 0.06), GOLD, [x * 1.08, 0.44, z * 1.08 + 0.01], [Math.sin(a) * 0.72, 1, -Math.cos(a) * 0.5]);
+  }
+  ch.add(tor(0.13, 0.02, TAU, 16), NAVY, [0, 0.48, 0], [PI / 2, 0, 0]);
   ch.build(r.torso);
 
-  // Mantel Jubah Belakang (Capelet Biru Tua)
+  // Jubah panjang navy bertepi emas di punggung
   const cape = grp(r.torso, 0, 0.44, -0.12);
   const capeMesh = new PB();
-  for (let i = 0; i < 5; i++) {
-    const a = -0.3 + i * 0.15;
-    capeMesh.aim(crystal(0.12, 0.85, 4, 0.4, 0.08), BLU, [Math.sin(a) * 0.14, -0.05, -0.02], [Math.sin(a) * 0.4, -1, -0.3]);
-        capeMesh.add(box(0.014, 0.85, 0.01), GOLD, [Math.sin(a) * 0.14, -0.45, -0.04]);
+  for (let i = 0; i < 7; i++) {
+    const a = -0.6 + i * 0.2;
+    capeMesh.aim(crystal(0.13, 1.25, 4, 0.35, 0.08), NAVY, [Math.sin(a) * 0.17, -0.02, -0.02], [Math.sin(a) * 0.45, -1, -0.32]);
   }
   capeMesh.build(cape);
 
-  // Pinggul & Rok Perang (Faulds / Tassets 4 Lapis + Surcoat Biru Berbelah Depan)
+  // Pinggang: rok zirah putih (faulds) dengan tali & gesper kulit, lalu rok panjang navy terbelah depan
   const sk = new PB()
-    .add(tube(0.16, 0.23, 0.32, 1.2), SIL, [0, -0.15, 0], Z, [1, 1, 0.85])
-    .add(box(0.08, 0.42, 0.02), SIL_DARK, [0, -0.25, 0.15])
-    .add(box(0.24, 0.04, 0.03), LEATHER, [0, -0.04, 0.12])
-    .add(box(0.05, 0.05, 0.04), BUCKLE, [0, -0.04, 0.14]);
-
-  // Jubah Biru Panjang (Knight Surcoat) dengan List Putih Bersih di Bagian Bawah
-  for (let i = 0; i < 7; i++) {
-    const a = -0.65 + i * 1.3 / 6;
-    sk.aim(crystal(0.10, 0.76, 4, 0.5, 0.12), BLU, [Math.sin(a) * 0.16, -0.08, -0.12 - Math.cos(a) * 0.04], [Math.sin(a) * 0.35, -1, -0.3]);
-        sk.add(box(0.016, 0.72, 0.01), SIL, [Math.sin(a) * 0.16, -0.42, -0.12 - Math.cos(a) * 0.04]);
+    .add(tube(0.165, 0.2, 0.12, 0, 14), SIL, [0, -0.02, 0], Z, [1, 1, 0.86])
+    .add(box(0.3, 0.04, 0.03), STRAP, [0, 0.02, 0.15]) // sabuk pinggang
+    .add(box(0.05, 0.05, 0.03), BUCKLE, [0, 0.02, 0.165]);
+  for (let i = 0; i < 5; i++) {
+    const a = -0.9 + i * 0.45;
+    const x = Math.sin(a) * 0.19, z = Math.cos(a) * 0.16;
+    sk.add(box(0.095, 0.17, 0.025), SIL, [x, -0.14, z], [0.18, a, 0]) // pelat fauld
+      .add(box(0.095, 0.02, 0.028), SIL_DARK, [x, -0.2, z + 0.003], [0.18, a, 0]);
+    if (i % 2 === 0) {
+      sk.add(box(0.03, 0.12, 0.03), STRAP, [x, -0.14, z + 0.016], [0.18, a, 0]) // tali kulit
+        .add(box(0.04, 0.03, 0.034), BUCKLE, [x, -0.13, z + 0.02], [0.18, a, 0]);
+    }
+  }
+  // Rok panjang navy sampai pergelangan kaki, terbelah di depan, bertepi putih
+  for (let i = 0; i < 11; i++) {
+    const a = 0.45 + i * ((TAU - 0.9) / 10); // celah depan (sudut ~0)
+    const x = Math.sin(a) * 0.19, z = Math.cos(a) * 0.17;
+    sk.aim(crystal(0.14, 0.95, 4, 0.6, 0.12), i % 2 ? NAVY : NAVY_DARK, [x, -0.1, z], [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.3]);
   }
   sk.build(r.hips);
 
-  // Kaki: Greaves Putih-Perak + Sepatu Besi (Sabatons)
+  // Kaki: celana navy + greave perak + sepatu besi
   for (const leg of [r.legL, r.legR]) {
     new PB()
-      .add(cyl(0.075, 0.07, 0.48, 8), 0x242834, [0, -0.22, 0]) // paha (supaya kaki menyambung ke pinggul)
-      .add(sph(0.07, 8, 6), SIL_DARK, [0, -0.44, 0.02])
-      .add(cyl(0.08, 0.065, 0.42, 8), SIL, [0, -0.64, 0])
-      .add(box(0.012, 0.38, 0.01), BLU, [0, -0.64, 0.08])
+      .add(cyl(0.075, 0.068, 0.48, 8), NAVY_DARK, [0, -0.22, 0])
+      .add(sph(0.068, 8, 6), SIL_DARK, [0, -0.44, 0.02])
+      .add(cyl(0.078, 0.066, 0.42, 8), SIL, [0, -0.64, 0])
+      .add(box(0.014, 0.36, 0.01), BLU, [0, -0.64, 0.077])
       .aim(shard(0.06, 0.16), SIL, [0, -0.42, 0.07], [0, 0.4, 1])
       .add(box(0.11, 0.06, 0.22), SIL_DARK, [0, -0.88, 0.04])
       .aim(cone(0.045, 0.12, 4), SIL, [0, -0.88, 0.15], [0, 0, 1])
       .build(leg);
   }
 
-    // Tangan: Lengan Zirah Panjang + Sarung Tangan Besi (panjang normal seperti hero lain)
-  for (const arm of [r.armL, r.armR]) {
-    new PB()
-      .add(sph(0.075, 8, 6), SIL, [0, 0, 0])
-      .add(cyl(0.065, 0.055, 0.56, 8), 0x242834, [0, -0.28, 0])
-      .add(box(0.08, 0.24, 0.07), SIL, [0, -0.4, 0.01])
-      .add(tor(0.05, 0.016, TAU, 12), 0xffffff, [0, -0.52, 0], [PI / 2, 0, 0])
-      .add(sph(0.058, 8, 6), SIL_DARK, [0, -0.6, 0])
-      .build(arm);
+  // Lengan kanan: zirah perak + sarung tangan besi
+  new PB()
+    .add(sph(0.075, 8, 6), SIL, [0, 0, 0])
+    .add(cyl(0.064, 0.056, 0.56, 8), NAVY_DARK, [0, -0.28, 0])
+    .add(cyl(0.07, 0.062, 0.2, 8), SIL, [0, -0.18, 0])
+    .add(box(0.085, 0.22, 0.075), SIL, [0, -0.42, 0.01])
+    .add(tor(0.052, 0.016, TAU, 12), STRAP, [0, -0.5, 0], [PI / 2, 0, 0])
+    .add(sph(0.06, 8, 6), SIL_DARK, [0, -0.6, 0])
+    .build(r.armR);
+  // Lengan kiri: lengan navy bertali kulit silang & manset bulu putih (seperti artwork)
+  const la = new PB()
+    .add(sph(0.075, 8, 6), SIL, [0, 0, 0])
+    .add(cyl(0.07, 0.064, 0.52, 8), NAVY, [0, -0.27, 0]);
+  for (let i = 0; i < 5; i++) {
+    la.add(box(0.15, 0.014, 0.012), STRAP, [0, -0.1 - i * 0.075, 0.062], [0, 0, i % 2 ? 0.45 : -0.45]);
   }
+  la.add(tor(0.07, 0.03, TAU, 12), FUR, [0, -0.52, 0], [PI / 2, 0, 0])
+    .add(sph(0.058, 8, 6), STRAP, [0, -0.6, 0])
+    .build(r.armL);
 
   // Senjata: Excalibur Proto Dinamis (Bisa Tersegel / Terbuka)
   const sword = buildExcaliburProto(r.armR);
