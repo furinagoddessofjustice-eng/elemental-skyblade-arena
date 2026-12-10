@@ -198,9 +198,10 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       const orbit = (ken?.t ?? 0) * 0.12;
       const ox = ax / al, oz = az / al;
       const rx = ox * Math.cos(orbit) - oz * Math.sin(orbit), rz = ox * Math.sin(orbit) + oz * Math.cos(orbit);
-      const back = 13 + ch * 7;
-      const cx = p.x + rx * back, cz = p.z + rz * back, cy = 2.2 + ch * 1.5;
-      const lx = (p.x + bx) / 2, lz = (p.z + bz) / 2, ly = kingE.y + 3 + ch * 4;
+      // Gilgamesh terbang sangat tinggi: kamera mundur jauh & menengadah agar pemain (bawah) dan Gilgamesh + badai (atas) sama-sama terlihat
+      const back = 16 + ch * 12;
+      const cx = p.x + rx * back, cz = p.z + rz * back, cy = 2.4 + ch * 1.2;
+      const lx = p.x + (bx - p.x) * 0.6, lz = p.z + (bz - p.z) * 0.6, ly = 1 + (kingE.y + 2.4) * 0.5;
       const w = cine.current * cine.current * (3 - 2 * cine.current);
       const boom = ken && ken.t >= KING.enuma.charge ? 1 - Math.min(1, (ken.t - KING.enuma.charge) / 0.9) : 0;
       const jit = (game.shake * 0.5 + boom * 0.8);
