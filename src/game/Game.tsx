@@ -10,9 +10,15 @@ import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { Hud } from "./Hud";
-import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS } from "./rules";
+import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, KING, KING_BOSS, KING_HERO } from "./rules";
+import { createKingFx } from "./scene/kingFx";
+import { setKingGame } from "./scene/worldBosses";
+import { isKingUnlocked, unlockKing } from "./auth-save";
 
 export const game = createGame();
+setKingGame(game);
+/** Gilgamesh terkunci di roster sampai Lantai 101 dimenangkan. */
+function applyLocks() { game.heroLocked = game.heroLocked.map((_, i) => i === KING_HERO && !isKingUnlocked()); if (game.heroLocked[game.active]) game.active = 0; }
 let diagnostics: ReturnType<typeof createFrameProbe> | null = null;
 export const performanceReport = () => diagnostics?.report() ?? "Belum ada frame.";
 
@@ -45,6 +51,7 @@ import { saveProgress } from "./auth-save";
 export function begin(targetWave = 1) {
   initAudio();
   startGame(game);
+  applyLocks();
   if (targetWave > 1) {
     game.wave = targetWave;
   }
@@ -57,6 +64,7 @@ export function begin(targetWave = 1) {
 export function beginWorldBoss(stage: number) {
   initAudio();
   if (!startWorldBossTest(game, stage)) return;
+  applyLocks();
   held.mouse = held.key = held.touch = false;
   keys.clear(); joy.x = joy.y = 0;
   Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, skill2: false, burst: false, dash: false, switchTo: -1 });
@@ -80,7 +88,7 @@ function syncHud() {
     heroes: g.heroes.map((h) => ({ rCd: h.rCd, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     dashCd: g.p.dashCd,
-    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
+    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: boss.boss === KING_BOSS ? KING.title : bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
     stacks: g.bossKills,
     banner: g.banner.t > 0 ? g.banner.text : "",
     covenant: g.orbsT,
@@ -91,6 +99,9 @@ function syncHud() {
     reactions: g.reactions.map(r=>({...r})),
     blessing: !!boss,
     bossAttack: boss && boss.boss >= 3 && boss.wind > 0 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : "",
+    bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
+    locked: [...g.heroLocked],
+    kingWin: g.unlockHero === KING_HERO,
   });
 }
 
@@ -101,6 +112,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const probe = useMemo(() => createFrameProbe(gl), [gl]);
   const world = useMemo(createWorld, []);
   const ents = useMemo(createEntities, []);
+  const kingFx = useMemo(createKingFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -177,8 +189,10 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const anaIce = game.phase === "playing" && game.active === 0 && (game.heroes[0]?.eT ?? 0) > 0;
     const dkTarget = game.dark > 0 ? 1 : anaIce ? DUSK_ICE_FORM : 0;
     dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
-    world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills));
+    world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0);
     ents.update(game, dt, t, pxScale);
+    kingFx.update(game, t);
+    if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
     const host = numsEl.current;
@@ -223,6 +237,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     <>
       <primitive object={world.root} />
       <primitive object={ents.root} />
+      <primitive object={kingFx.root} />
     </>
   );
 }
