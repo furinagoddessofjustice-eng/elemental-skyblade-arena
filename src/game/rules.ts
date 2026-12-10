@@ -29,10 +29,11 @@ export const KING_HERO = 4;
 /** Battle-only blessings supplement earned ascension; campaign stats stay unchanged outside boss fights. */
 export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cooldown: 1.3, move: 1.12, dash: 0.75 };
 export const WORLD_ATTACKS = [
-  ["Napas Tri-Glasial", "Hujan Icicle", "Letusan Glasial", "Terjangan Gorgon", "Dinding Es Berantai", "Cermin Kristal", "Cincin Nol Mutlak", "NUKE: Badai Nol Absolut"],
-  ["Gempa Kaldera", "Hantaman Gada", "Jejak Magma", "Retakan Basalt", "Palu Meteor", "Sungai Lava", "Rantai Erupsi", "NUKE: Hujan Meteor Kaldera"],
-  ["Tebasan Event Horizon", "Hujan Komet Gelap", "Pusaran Singularitas", "Gerbang Kehampaan", "Sabit Bintang Mati", "Badai Gravitasi", "Lensa Kosmik", "NUKE: Singularity Collapse"],
-  ["Hujan Pedang Emas", "Rantai Penghakiman", "Roda Eksekusi", "Tombak Takhta", "Langkah Dewa & Gempa", "Gerhana Mahkota Hitam", "Badai Bulu Seraph", "NUKE: Heavenly Ragnarok"],
+  // World Boss 25/50/75/100: indeks 0-1 = skill Fase 1, indeks 2-4 = skill Fase 2, indeks 7 = ultimate (Fase 2).
+  ["Napas Tri-Glasial", "Hujan Icicle", "Terjangan Gorgon", "Hutan Kristal", "Cincin Nol Mutlak", "", "", "NUKE: Badai Nol Absolut"],
+  ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Erupsi", "", "", "NUKE: Hujan Meteor Kaldera"],
+  ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Singularity Collapse"],
+  ["Hujan Pedang Emas", "Tombak Takhta", "Roda Eksekusi", "Gerhana Mahkota Hitam", "Badai Bulu Seraph & Salib Cahaya", "", "", "NUKE: Heavenly Ragnarok"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Gate of Babylon: Tembok Harta", "Merodach: Pedang Purba", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
@@ -316,12 +317,27 @@ export function capitanoLifeSteal(chilled: boolean) {
 
 /** Regular mini-boss look and name evolve per zone; two guardians alternate inside each zone. */
 export const ZONE_BOSS_NAMES = [
-  ["Frost Drake Guardian", "Yeti Berserker"],
-  ["Magma Wyrm", "Obsidian Juggernaut"],
-  ["Void Infiltrator", "Abyssal Herald"],
-  ["Divine Paladin", "Solar Cherub"],
+  ["Yeti Raksasa", "Hantu Salju"],
+  ["Iblis Bara", "Banteng Raksasa"],
+  ["Malaikat Maut", "Wendigo"],
+  ["Kesatria Surgawi", "Kesatria Berkuda"],
 ] as const;
-export function miniBossVariant(wave: number) { return (Math.max(1, Math.floor(wave / BOSS_EVERY)) - 1) % 2; }
+export function miniBossVariant(wave: number) { return Math.floor((Math.max(1, wave) - 1) % 25 / BOSS_EVERY) % 2; }
+/** Boss biasa tiap 5 stage: dua boss per zona (Stage 1-25, 26-50, 51-75, 76-100), masing-masing dua skill yang jelas terlihat. */
+export const MINI_BOSSES = [
+  { name: "Yeti Raksasa", hp: 4600, atk: 175, r: 2.2, speed: 3.1, c: 0, skills: ["Bongkah Es Raksasa", "Hentakan Longsor"] },
+  { name: "Hantu Salju", hp: 4000, atk: 185, r: 1.9, speed: 3.8, c: 0, skills: ["Badai Arwah Salju", "Jerit Beku"] },
+  { name: "Iblis Bara", hp: 4800, atk: 190, r: 2.4, speed: 3, c: 4, skills: ["Hujan Meteor Neraka", "Napas Api Jurang"] },
+  { name: "Banteng Raksasa", hp: 5400, atk: 200, r: 2.5, speed: 3.4, c: 4, skills: ["Serudukan Banteng", "Hentak Gempa Magma"] },
+  { name: "Malaikat Maut", hp: 4400, atk: 215, r: 2.1, speed: 3.8, c: 3, skills: ["Sabit Penuai Jiwa", "Tangan Kematian"] },
+  { name: "Wendigo", hp: 4700, atk: 210, r: 2.2, speed: 4.4, c: 3, skills: ["Terkaman Lapar", "Lolongan Tanduk Kutukan"] },
+  { name: "Kesatria Surgawi", hp: 5600, atk: 225, r: 2.2, speed: 3.4, c: 1, skills: ["Pedang Penghakiman", "Salib Cahaya Suci"] },
+  { name: "Kesatria Berkuda", hp: 5200, atk: 220, r: 2.6, speed: 4.6, c: 1, skills: ["Serbuan Kavaleri", "Hujan Tombak Langit"] },
+] as const;
+/** Indeks MINI_BOSSES untuk stage boss biasa: zona × 2 + varian. */
+export function miniBossIndex(wave: number) { return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave))); }
+/** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
+export const WORLD_PHASE_SKILLS = [[0, 1], [2, 3, 4]] as const;
 export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
