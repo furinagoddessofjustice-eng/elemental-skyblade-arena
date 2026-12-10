@@ -10,7 +10,7 @@ import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { Hud } from "./Hud";
-import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO } from "./rules";
+import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
@@ -19,7 +19,12 @@ import { isKingUnlocked, unlockKing } from "./auth-save";
 export const game = createGame();
 setKingGame(game);
 /** Gilgamesh terkunci di roster sampai Lantai 101 dimenangkan. */
-function applyLocks() { game.heroLocked = game.heroLocked.map((_, i) => i === KING_HERO && !isKingUnlocked()); if (game.heroLocked[game.active]) game.active = 0; }
+function applyLocks() {
+  game.heroLocked = game.heroLocked.map((_, i) => i === KING_HERO && !isKingUnlocked());
+  // Hanya 3 hero party (dipilih di lobby) yang ikut ke dalam permainan
+  game.party = normalizeParty(useHud.getState().party, game.heroLocked);
+  if (game.heroLocked[game.active] || !game.party.includes(game.active)) game.active = game.party[0] ?? 0;
+}
 let diagnostics: ReturnType<typeof createFrameProbe> | null = null;
 export const performanceReport = () => diagnostics?.report() ?? "Belum ada frame.";
 
@@ -103,6 +108,7 @@ function syncHud() {
     bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
     bossLine: g.king?.line && g.king.line.t > 0 ? { text: g.king.line.text, sub: g.king.line.sub } : null,
     locked: [...g.heroLocked],
+    party: g.party.length ? [...g.party] : useHud.getState().party,
     kingWin: g.unlockHero === KING_HERO,
   });
 }
@@ -335,7 +341,11 @@ export default function GameScreen() {
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
-            else if (c >= "Digit1" && c <= "Digit6") input.switchTo = Number(c.slice(5)) - 1;
+      else if (c >= "Digit1" && c <= "Digit3") {
+        // tombol 1–3 = slot party 1–3
+        const slot = Number(c.slice(5)) - 1, hero = game.party[slot];
+        if (hero !== undefined) input.switchTo = hero;
+      }
       else if (c === "Enter" && game.phase !== "playing") begin();
       if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
     };
