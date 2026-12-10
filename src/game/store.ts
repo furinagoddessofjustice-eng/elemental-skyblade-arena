@@ -24,6 +24,8 @@ export interface Hud {
   bossAttack: string;
   /** Peringatan pola boss di bawah bar HP (satu baris, tidak bertumpuk). */
   bossWarn: string;
+  /** Dialog Gilgamesh saat break fase ("ZASSHU!!!"). */
+  bossLine: { text: string; sub: string } | null;
   /** Hero yang masih terkunci. */
   locked: boolean[];
   kingWin: boolean;
@@ -51,6 +53,7 @@ export const useHud = create<Hud>(() => ({
   blessing: false,
   bossAttack: "",
   bossWarn: "",
+  bossLine: null,
   locked: HEROES.map(() => false),
   kingWin: false,
   reactions: [],
