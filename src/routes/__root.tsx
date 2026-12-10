@@ -81,10 +81,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
-      { title: "Skyfrost Arena" },
+      { title: "Tales of Babylonia" },
       { name: "description", content: "Game arena hack-and-slash 3D bergaya anime dengan empat pahlawan elemen." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Skyfrost Arena" },
+      { property: "og:title", content: "Tales of Babylonia" },
       { property: "og:description", content: "Game arena hack-and-slash 3D bergaya anime dengan empat pahlawan elemen." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
