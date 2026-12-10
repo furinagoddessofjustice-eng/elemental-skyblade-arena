@@ -182,14 +182,21 @@
   }
 }
 
-/* Combat rails leave the centre open, including short landscape phones. */
-.combat-status { width: min(48vw, 240px); }
-.combat-party { top: 8rem; }
-.combat-boss { top: 11.5rem; width: min(86vw, 400px); }
-.combat-practice { top: 8rem; }
+/* Combat rails leave the centre open, including short landscape phones (Tales of Babylonia HUD). */
+.combat-top { top: max(.5rem, env(safe-area-inset-top)); left: max(.5rem, env(safe-area-inset-left)); }
+.combat-party { top: max(.5rem, env(safe-area-inset-top)); right: calc(max(.5rem, env(safe-area-inset-right)) + 2.75rem); }
+.combat-boss { top: 3.4rem; width: min(92vw, 420px); }
+.combat-hp { bottom: 12.5rem; width: min(72vw, 320px); }
+.combat-practice { top: 3rem; left: max(.5rem, env(safe-area-inset-left)); }
+.combat-pad { right: max(0px, env(safe-area-inset-right)); bottom: max(0px, env(safe-area-inset-bottom)); }
+.combat-joy { left: max(0px, env(safe-area-inset-left)); bottom: max(0px, env(safe-area-inset-bottom)); }
 @media (orientation: landscape) {
-  .combat-status { width: min(27vw, 240px); }
-  .combat-party { top: .5rem; }
-  .combat-boss { top: 3.5rem; width: min(32vw, 400px); }
-  .combat-practice { top: 8rem; }
+  .combat-boss { top: max(.5rem, env(safe-area-inset-top)); width: min(40vw, 440px); }
+  .combat-hp { bottom: max(.5rem, env(safe-area-inset-bottom)); width: min(34vw, 340px); }
+}
+/* Lobby: dua kolom di layar landscape pendek agar tidak terpotong */
+.menu-shell { min-height: 100%; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .menu-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 1rem; }
+  .menu-title { font-size: 1.9rem; line-height: 2.1rem; }
 }
