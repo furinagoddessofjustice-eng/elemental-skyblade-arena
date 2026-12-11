@@ -1,3 +1,4 @@
+// FILE: src/game/Hud.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Hud.tsx)
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
 import {
   Heart,
@@ -24,7 +25,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
-import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE } from "./rules";
+import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL } from "./rules";
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
@@ -44,6 +45,41 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Shield, text: "text-[#f0c070]", ring: "border-[#e2b66a]", bg: "bg-[#c99a4a]", title: "Shielder Padang Pasir" },
 ];
 const FIRMAN_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
+
+/** Seal Thirteen: 13 lambang perisai ksatria Meja Bundar melingkari tombol Excalibur (Q). Menyala satu per satu. */
+function SealRing({ seals }: { seals: number }) {
+  const need = ARTHUR_SEAL.need;
+  const ready = seals >= need;
+  return (
+    <div className="pointer-events-none absolute right-[6.6rem] bottom-[5.6rem] size-16" aria-label={`Segel Excalibur ${seals} dari ${need}`}>
+      {/* meja bundar */}
+      <span className={`absolute -inset-[0.55rem] rounded-full border ${ready ? "border-holy shadow-[0_0_14px_rgba(255,216,102,0.8)]" : "border-holy/30"}`} />
+      {ARTHUR_SEAL.knights.map((name, i) => {
+        const a = (i / need) * Math.PI * 2 - Math.PI / 2;
+        const lit = i < seals;
+        return (
+          <span
+            key={name}
+            title={name}
+            className="absolute size-[0.62rem]"
+            style={{ left: `calc(50% + ${Math.cos(a) * 2.45}rem - 0.31rem)`, top: `calc(50% + ${Math.sin(a) * 2.45}rem - 0.31rem)` }}
+          >
+            <span
+              className={`absolute inset-0 ${lit ? "bg-gradient-to-b from-amber-200 via-holy to-amber-600 shadow-[0_0_6px_rgba(255,216,102,0.9)]" : "bg-ink/80"}`}
+              style={{ clipPath: "polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%)" }}
+            />
+            {/* salib ksatria di tengah perisai */}
+            <span className={`absolute top-[18%] left-1/2 h-[55%] w-[1.5px] -translate-x-1/2 ${lit ? "bg-ink/80" : "bg-holy/35"}`} />
+            <span className={`absolute top-[34%] left-[22%] h-[1.5px] w-[56%] ${lit ? "bg-ink/80" : "bg-holy/35"}`} />
+          </span>
+        );
+      })}
+      <span className={`absolute -bottom-[1.35rem] left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-ink/70 px-1 text-[8px] font-black tracking-wider ${ready ? "text-holy" : "text-primary-foreground/80"}`}>
+        {ready ? "EXCALIBUR" : `SEGEL ${seals}/${need}`}
+      </span>
+    </div>
+  );
+}
 
 const JOY_R = 46;
 const RECORD_KEY = "skyfrost_offline_save_v1";
@@ -753,11 +789,25 @@ export function Hud() {
           ) : s.bossAttack ? (
             <p className="mt-0.5 truncate text-center text-[9px] font-bold text-amber-300 drop-shadow">{s.bossAttack}</p>
           ) : null}
+          {/* Dialog boss & banner ditumpuk RAPI di bawah bar HP boss (satu kolom, tidak saling menimpa / menutupi layar) */}
+          {s.bossLine && (
+            <div key={s.bossLine.sub} className="mx-auto mt-1 w-fit max-w-full animate-in rounded-md border border-holy/50 bg-ink/65 px-2 py-0.5 text-center duration-300 fade-in">
+              <p className="truncate text-[9px] leading-tight">
+                <span className="mr-1 font-display font-black tracking-widest text-red-400">{s.bossLine.text}</span>
+                <span className="font-bold italic text-holy/90">“{s.bossLine.sub}”</span>
+              </p>
+            </div>
+          )}
+          {s.banner && (
+            <p key={s.banner} className="mx-auto mt-1 w-fit max-w-full animate-in truncate rounded-md bg-ink/45 px-2 py-0.5 text-center font-display text-[10px] font-black tracking-widest text-holy drop-shadow duration-300 fade-in">
+              {s.banner}
+            </p>
+          )}
         </div>
       )}
 
       {/* Dialog Gilgamesh saat break fase (lebih kecil) */}
-      {s.bossLine && (
+      {s.bossLine && !s.boss && (
         <div key={s.bossLine.sub} className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center px-4 animate-in duration-300 fade-in slide-in-from-top-2">
           <div className="relative max-w-sm rounded-xl border border-holy/70 bg-ink/75 px-4 pt-4 pb-2 shadow-[0_0_20px_rgba(255,60,40,0.35)] backdrop-blur-sm">
             <span className="absolute -top-2.5 left-3 rounded-md border border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 px-2 py-0.5 font-display text-[9px] font-black tracking-[0.3em] text-ink">GILGAMESH</span>
@@ -768,7 +818,7 @@ export function Hud() {
       )}
 
       {/* Banner pengumuman (kecil, tidak menutupi arena) */}
-      {s.banner && (
+      {s.banner && !s.boss && (
         <div key={s.banner} className="absolute inset-x-0 top-[24%] flex animate-in justify-center px-4 text-center duration-300 fade-in zoom-in-90">
           <span className="max-w-[80vw] rounded-lg bg-ink/45 px-3 py-1 font-display text-sm font-black tracking-widest text-holy drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] sm:text-xl">
             {s.banner}
@@ -830,8 +880,16 @@ export function Hud() {
         </Btn>
         {/* Burst Q */}
         <Btn label={`Burst: ${hero.qName}`} hint="Q" size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
-          <L.icon className={`size-7 ${L.text}`} />
+          {s.active === 5 && s.arthurSeals < ARTHUR_SEAL.need ? (
+            <span className="relative flex items-center justify-center">
+              <L.icon className={`size-7 opacity-35 ${L.text}`} />
+              <Lock className="absolute size-4 text-holy" />
+            </span>
+          ) : (
+            <L.icon className={`size-7 ${L.text}`} />
+          )}
         </Btn>
+        {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
           <Btn label={s.active === 6 ? `Ganti Senjata (${FIRMAN_WEAPONS[s.firmanW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
