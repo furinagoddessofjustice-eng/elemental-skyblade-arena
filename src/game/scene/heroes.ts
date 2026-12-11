@@ -1,6 +1,6 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
-import { ARTHUR_E, GIL_Q } from "../rules";
+import { ARTHUR_E, FIRMAN, GIL_Q } from "../rules";
 import type { Game } from "../engine";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 
@@ -1462,22 +1462,36 @@ function arthur(): HeroView {
         r.legR.rotation.x = 0.5 * e;
         r.body.position.y -= 0.08 * e;
       } else if (eT > 0) {
-        // Skill E: maju 3 langkah sambil menebas kiri -> kanan -> dari atas
+        // Skill E (baru): kuda-kuda rendah menghisap angin -> berputar 2x -> tebasan naik melepas tornado
         const u = 1 - eT / ARTHUR_E.dur;
-        const i = Math.min(2, Math.floor(u * 3));
-        const k = u * 3 - i;
-        const e = ease(Math.min(Math.max((k - 0.05) / 0.4, 0), 1));
-        lunge(k, i !== 1);
-        if (i < 2) {
-          const dir = i === 0 ? 1 : -1;
-          grip(-1.35, 0.3);
-          sword.root.rotation.set(PI / 2 + 0.15, 0, dir * 1.25);
-          r.torso.rotation.set(0.12, dir * (1.1 - e * 2.2), 0);
-          r.head.rotation.y = -r.torso.rotation.y * 0.6;
+        if (u < 0.25) {
+          const e = ease(u / 0.25);
+          grip(-0.55, 0.3);
+          sword.root.rotation.set(PI / 2 + 0.95, 0, 0.5);
+          r.torso.rotation.set(0.25 * e, 0.9 * e, 0);
+          r.head.rotation.y = -0.6 * e;
+          r.legL.rotation.x = -0.55 * e; r.legR.rotation.x = 0.45 * e;
+          r.body.position.y -= 0.16 * e;
+          sword.windAura.scale.setScalar(1.6 + e * 2.2);
+        } else if (u < 0.65) {
+          const k = (u - 0.25) / 0.4;
+          grip(-1.4, 0.3);
+          sword.root.rotation.set(PI / 2 + 0.15, 0, 1.3);
+          r.body.rotation.y = 0.9 - ease(k) * TAU * 2;
+          r.torso.rotation.set(0.15, 0, 0);
+          r.legL.rotation.x = -0.35; r.legR.rotation.x = 0.3;
+          r.body.position.y -= 0.1;
+          sword.windAura.scale.setScalar(3.2);
+          if (Math.random() < 0.6) emit((g.arthurBuffT ?? 0) > 0 ? 1 : 5, g.p.x + (Math.random() - 0.5) * 3, g.p.y + 0.4 + Math.random(), g.p.z + (Math.random() - 0.5) * 3, 2, 3, 0, 0.35, 0.16);
         } else {
-          grip(-2.9 + e * 2.9, 0.28);
+          const e = ease(Math.min(1, (u - 0.65) / 0.15));
+          grip(-0.5 - 2.4 * e, 0.28);
           sword.root.rotation.set(PI, 0, 0);
-          r.torso.rotation.set(-0.2 + e * 0.6, 0, 0);
+          r.torso.rotation.set(0.35 - 0.6 * e, 0, 0);
+          r.head.rotation.x = -0.25 * e;
+          r.legL.rotation.x = -0.8 * e; r.legR.rotation.x = 0.55 * e;
+          r.body.position.y += 0.12 * e;
+          sword.windAura.scale.setScalar(3.4 - e * 1.6);
         }
       } else if (a.k >= 0) {
         // Serangan biasa 4 combo, dua tangan + langkah kaki
@@ -1519,78 +1533,143 @@ function arthur(): HeroView {
   };
 }
 
-// ================================================================ Firman (hero common, tanpa elemen)
-/** Firman: petualang biasa — rambut hitam, mata cokelat, tunik hijau lumut, rompi kulit, syal, sabuk & tas kecil.
- *  Senjata berganti kapan saja (g.firmanW): 0 pedang, 1 panah (busur di tangan kiri), 2 tombak, 3 kapak. */
+// ================================================================ Firman (hero pemula, tanpa elemen)
+/** Firman "The Adventurer" sesuai concept sheet: rambut hitam jabrik, mata biru, mantel putih kerah tinggi,
+ *  jubah biru tua berlapis putih dengan tepi & lambang bintang emas, baju dalam hitam, pelindung bahu/lutut emas
+ *  ber-permata biru, sabuk kulit, sarung tangan hitam berpelindung emas.
+ *  Senjata berganti kapan saja (g.firmanW): 0 pedang, 1 busur emas, 2 tombak emas, 3 kapak emas. */
 function firman(): HeroView {
   const r = makeRig(1.02);
-  const SKIN = 0xf2c9a4, HAIR = 0x15120f, HAIR2 = 0x2a2420, EYE = 0x6b3d1c, TUNIC = 0x4d6b3a, VEST = 0x7a4f2c, VEST2 = 0x5e3a1f;
-  const PANTS = 0x4a4038, BOOT = 0x3b2a1c, SCARF = 0xb5462e, BELT = 0x3a2615, BUCKLE = 0xc9a24a, STEEL = 0xd9dee6, STEEL2 = 0xa9b1bd, WOOD = 0x8a5a2e;
-  baseBody(r, { skin: SKIN, leg: PANTS, boot: BOOT, arm: TUNIC, hand: SKIN, torso: TUNIC, eye: EYE }, false);
-  // rompi kulit, syal, sabuk & tas
+  const SKIN = 0xf6d3b5, HAIR = 0x111219, HAIR2 = 0x262a3a, EYE = 0x2f6fe0, COAT = 0xf4f5fa, COAT2 = 0xd6d9e6;
+  const NAVY = 0x2c3192, NAVY2 = 0x1c1f62, BLACK = 0x17181f, BLACK2 = 0x2a2c36, GOLD = 0xe6b54c, GOLD2 = 0xa9782a;
+  const BELT = 0x5b3a22, GEM = 0x5aa8ff, STEEL = 0xeaf0fa, STEEL2 = 0xb7c2d6;
+  baseBody(r, { skin: SKIN, leg: BLACK, boot: BLACK, arm: COAT, hand: BLACK, torso: BLACK, eye: EYE }, false);
+  // ---- badan: baju dalam hitam, mantel putih terbuka di depan, tali silang & sabuk
   new PB()
-    .add(cyl(0.158, 0.12, 0.34, 8), VEST, [0, 0.3, 0], Z, [1, 1, 0.76])
-    .add(box(0.05, 0.3, 0.02), VEST2, [0.045, 0.3, 0.112]).add(box(0.05, 0.3, 0.02), VEST2, [-0.045, 0.3, 0.112])
-    .add(tor(0.1, 0.035, TAU, 12), SCARF, [0, 0.5, 0.01], [PI / 2, 0, 0], [1, 1, 0.8])
-    .add(box(0.07, 0.2, 0.025), SCARF, [0.05, 0.36, -0.1], [0.2, 0, 0.15])
-    .add(cyl(0.125, 0.125, 0.06, 10), BELT, [0, 0.04, 0], Z, [1, 1, 0.75]).add(box(0.05, 0.045, 0.02), BUCKLE, [0, 0.04, 0.1])
-    .add(box(0.09, 0.1, 0.06), VEST2, [0.13, -0.02, 0.03]).add(box(0.03, 0.03, 0.02), BUCKLE, [0.13, 0.0, 0.065])
+    .add(box(0.11, 0.4, 0.02), BLACK2, [0, 0.27, 0.118])
+    .add(box(0.115, 0.42, 0.24), COAT, [0.1, 0.27, -0.005], [0, 0, -0.04]).add(box(0.115, 0.42, 0.24), COAT, [-0.1, 0.27, -0.005], [0, 0, 0.04])
+    .add(box(0.014, 0.42, 0.02), GOLD, [0.052, 0.27, 0.122]).add(box(0.014, 0.42, 0.02), GOLD, [-0.052, 0.27, 0.122])
+    .add(box(0.3, 0.035, 0.02), BELT, [0, 0.33, 0.125], [0, 0, 0.5]).add(box(0.028, 0.028, 0.02), GOLD, [0, 0.33, 0.132])
+    // kerah tinggi putih berlapis biru
+    .add(cyl(0.1, 0.12, 0.13, 10), COAT, [0, 0.52, -0.015], Z, [1, 1, 0.9]).add(cyl(0.085, 0.1, 0.12, 10), NAVY2, [0, 0.53, -0.01], Z, [1, 1, 0.9])
+    .add(box(0.03, 0.06, 0.02), GOLD, [0, 0.47, 0.11])
+    // sabuk kulit + gesper & kantong
+    .add(cyl(0.13, 0.13, 0.065, 12), BELT, [0, 0.04, 0], Z, [1, 1, 0.78]).add(box(0.06, 0.05, 0.02), GOLD, [0, 0.04, 0.105])
+    .add(box(0.08, 0.09, 0.05), BELT, [0.12, -0.02, 0.06]).add(box(0.08, 0.09, 0.05), BELT, [-0.13, -0.02, 0.04])
+    // rok mantel putih bertepi emas (depan kiri/kanan & belakang)
+    .add(box(0.11, 0.46, 0.02), COAT, [0.1, -0.22, 0.1], [-0.1, 0, -0.08]).add(box(0.11, 0.46, 0.02), COAT, [-0.1, -0.22, 0.1], [-0.1, 0, 0.08])
+    .add(box(0.012, 0.46, 0.022), GOLD, [0.05, -0.22, 0.11], [-0.1, 0, -0.08]).add(box(0.012, 0.46, 0.022), GOLD, [-0.05, -0.22, 0.11], [-0.1, 0, 0.08])
+    .add(box(0.3, 0.5, 0.02), COAT2, [0, -0.24, -0.1], [0.14, 0, 0])
+    // pelindung bahu emas berlapis + permata biru
+    .add(sph(0.095, 10, 8), GOLD, [0.22, 0.45, 0], Z, [1.15, 0.6, 1.05]).add(sph(0.095, 10, 8), GOLD, [-0.22, 0.45, 0], Z, [1.15, 0.6, 1.05])
+    .add(box(0.15, 0.03, 0.17), NAVY, [0.24, 0.4, 0], [0, 0, -0.5]).add(box(0.15, 0.03, 0.17), NAVY, [-0.24, 0.4, 0], [0, 0, 0.5])
+    .aim(cone(0.03, 0.12, 4), GOLD2, [0.27, 0.5, 0], [0.6, 1, 0]).aim(cone(0.03, 0.12, 4), GOLD2, [-0.27, 0.5, 0], [-0.6, 1, 0])
+    .add(oct(0.025), GEM, [0.26, 0.47, 0.07], Z, 1, "glow").add(oct(0.025), GEM, [-0.26, 0.47, 0.07], Z, 1, "glow")
     .build(r.torso);
-  // sarung tangan & pelindung lengan kulit
-  for (const arm of [r.armL, r.armR]) new PB().add(cyl(0.05, 0.046, 0.18, 6), VEST, [0, -0.46, 0]).add(sph(0.053, 6, 5), BOOT, [0, -0.6, 0]).build(arm);
-  // celana menggembung sedikit di atas sepatu bot
-  for (const leg of [r.legL, r.legR]) new PB().add(cyl(0.07, 0.07, 0.2, 6), BOOT, [0, -0.72, 0]).add(tor(0.07, 0.015, TAU, 10), BELT, [0, -0.62, 0], [PI / 2, 0, 0]).build(leg);
-  // kepala: rambut hitam pendek berantakan + poni
-  const hd = new PB().add(sph(0.16, 14, 12), SKIN, [0, 0, 0], Z, [1, 1.04, 0.98])
+  // lengan: lengan mantel putih, pelindung lengan emas, sarung tangan hitam
+  for (const arm of [r.armL, r.armR]) new PB()
+    .add(cyl(0.055, 0.05, 0.2, 8), GOLD, [0, -0.43, 0]).add(tor(0.056, 0.012, TAU, 10), GOLD2, [0, -0.33, 0], [PI / 2, 0, 0])
+    .add(oct(0.02), GEM, [0, -0.43, 0.055], Z, 1, "glow")
+    .add(sph(0.056, 8, 6), BLACK, [0, -0.6, 0]).build(arm);
+  // kaki: pelindung lutut emas ber-permata, sepatu bot hitam bertepi emas
+  for (const leg of [r.legL, r.legR]) new PB()
+    .add(oct(0.07), GOLD, [0, -0.42, 0.05], Z, [0.9, 1.2, 0.5]).add(oct(0.025), GEM, [0, -0.42, 0.085], Z, 1, "glow")
+    .add(cyl(0.072, 0.07, 0.24, 8), BLACK2, [0, -0.72, 0]).add(tor(0.072, 0.014, TAU, 10), GOLD, [0, -0.61, 0], [PI / 2, 0, 0])
+    .add(box(0.11, 0.04, 0.23), GOLD2, [0, -0.905, 0.04]).build(leg);
+  // ---- jubah biru tua (lapisan putih, tepi & bintang emas), berkibar
+  const cape = grp(r.torso, 0, 0.5, -0.13);
+  const capePts: [number, number][] = [[-0.17, 0], [0.17, 0], [0.33, -0.6], [0.36, -1.12], [0.16, -1.04], [0, -1.16], [-0.16, -1.04], [-0.36, -1.12], [-0.33, -0.6]];
+  new PB()
+    .add(slab(capePts, 0.02), NAVY, [0, 0, -0.01])
+    .add(slab(capePts, 0.012), COAT, [0, 0, 0.008], Z, [0.92, 0.97, 1])
+    .add(slab(capePts, 0.012), GOLD, [0, -0.006, -0.026], Z, [1.04, 1.02, 1])
+    .add(slab([[0, 0.13], [0.03, 0.03], [0.13, 0], [0.03, -0.03], [0, -0.13], [-0.03, -0.03], [-0.13, 0], [-0.03, 0.03]], 0.014), GOLD, [0, -0.36, -0.03])
+    .add(oct(0.03), GEM, [0, -0.36, -0.045], Z, 1, "glow")
+    .add(sph(0.13, 10, 8), COAT, [0, 0.02, 0.02], Z, [1.3, 0.55, 0.6])
+    .build(cape);
+  // ---- kepala: rambut hitam jabrik, poni ke depan, satu helai mencuat
+  const hd = new PB().add(sph(0.16, 14, 12), SKIN, Z, Z, [1, 1.04, 0.98])
     .add(sph(0.03, 6, 5), SKIN, [0.158, 0, 0], Z, [0.5, 1, 0.8]).add(sph(0.03, 6, 5), SKIN, [-0.158, 0, 0], Z, [0.5, 1, 0.8])
-    .add(sph(0.172, 14, 10, ), HAIR, [0, 0.045, -0.018], Z, [1.02, 0.9, 1.03]);
-  for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; hd.aim(cone(0.045, 0.16, 5), i % 2 ? HAIR2 : HAIR, [Math.sin(a) * 0.12, 0.1, 0.11 + Math.cos(a) * 0.02], [Math.sin(a) * 0.4, -0.55, 0.8]); }
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; hd.aim(cone(0.05, 0.14, 5), HAIR, [Math.sin(a) * 0.12, 0.13, -0.04 + Math.cos(a) * 0.08], [Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.3 - 0.4]); }
+    .add(sph(0.174, 14, 10), HAIR, [0, 0.05, -0.02], Z, [1.03, 0.9, 1.04]);
+  for (let i = 0; i < 9; i++) { const a = -1.0 + i * 0.25; hd.aim(cone(0.042, 0.17, 5), i % 2 ? HAIR2 : HAIR, [Math.sin(a) * 0.12, 0.1, 0.1 + Math.cos(a) * 0.03], [Math.sin(a) * 0.45, -0.6, 0.75]); }
+  for (let i = 0; i < 10; i++) { const a = i * 0.63; hd.aim(cone(0.055, 0.2, 5), i % 3 ? HAIR : HAIR2, [Math.sin(a) * 0.11, 0.12, -0.05 + Math.cos(a) * 0.07], [Math.sin(a) * 0.75, 0.55, Math.cos(a) * 0.35 - 0.65]); }
+  hd.aim(cone(0.03, 0.16, 4), HAIR, [0.02, 0.21, 0.02], [0.3, 1, -0.4]);
+  for (const sd of [1, -1]) hd.aim(cone(0.035, 0.16, 4), HAIR, [sd * 0.15, 0.0, 0.03], [sd * 0.2, -1, 0.1]);
   hd.build(r.head);
-  const fc = new PB().add(box(0.03, 0.006, 0.008), 0xa8664e, [0, -0.07, 0.152]);
+  const fc = new PB().add(box(0.026, 0.006, 0.008), 0xb06a55, [0, -0.072, 0.152]);
   for (const s of [1, -1]) {
     const x = s * 0.058, ry = s * 0.3;
-    fc.add(box(0.048, 0.042, 0.01), 0xffffff, [x, 0.012, 0.15], [0, ry, 0])
-      .add(box(0.032, 0.044, 0.012), EYE, [x - s * 0.002, 0.01, 0.154], [0, ry, 0])
-      .add(box(0.015, 0.02, 0.013), 0x2a160a, [x - s * 0.002, 0.012, 0.156], [0, ry, 0])
-      .add(box(0.009, 0.009, 0.014), 0xffffff, [x + s * 0.007, 0.024, 0.158], [0, ry, 0])
-      .add(box(0.06, 0.012, 0.012), HAIR, [x, 0.058, 0.148], [0, ry, s * -0.12]);
+    fc.add(box(0.05, 0.048, 0.01), 0xffffff, [x, 0.012, 0.15], [0, ry, 0])
+      .add(box(0.034, 0.05, 0.012), EYE, [x - s * 0.002, 0.01, 0.154], [0, ry, 0])
+      .add(box(0.016, 0.024, 0.013), 0x0d1d4a, [x - s * 0.002, 0.008, 0.156], [0, ry, 0])
+      .add(box(0.01, 0.01, 0.014), 0xffffff, [x + s * 0.008, 0.026, 0.158], [0, ry, 0])
+      .add(box(0.062, 0.012, 0.012), HAIR, [x, 0.06, 0.148], [0, ry, s * -0.14]);
   }
   buildFace(fc, r.head);
 
-  // ---- senjata (dibangun sepanjang +Y lalu diputar agar menghadap depan saat digenggam)
+  // ---- senjata (dibangun sepanjang +Y; gagang di titik genggam = 0) + kepalan sarung tangan membungkus gagang
   const hold = (parent: THREE.Object3D) => { const gg = grp(parent, 0, -0.6, 0); gg.rotation.x = PI / 2; return gg; };
+  const fist = (pb: PB, y = 0, rad = 0.026) => pb
+    .add(tor(rad + 0.012, 0.02, TAU, 10), BLACK, [0, y, 0], [PI / 2, 0, 0])
+    .add(box(0.05, 0.05, 0.035), BLACK, [0, y + 0.005, 0.035]).add(box(0.02, 0.035, 0.02), BLACK2, [0.03, y + 0.02, 0.01]);
   const sword = hold(r.armR);
-  new PB().add(slab([[-0.04, 0.08], [0.04, 0.08], [0.036, 0.8], [0, 0.9], [-0.036, 0.8]], 0.018), STEEL)
-    .add(box(0.012, 0.7, 0.024), STEEL2, [0, 0.44, 0])
-    .add(box(0.2, 0.035, 0.05), BUCKLE, [0, 0.07, 0]).add(cyl(0.022, 0.022, 0.18, 6), BELT, [0, -0.03, 0]).add(sph(0.032, 6, 5), BUCKLE, [0, -0.13, 0])
+  fist(new PB()
+    .add(slab([[-0.036, 0.1], [0.036, 0.1], [0.033, 0.96], [0, 1.1], [-0.033, 0.96]], 0.02), STEEL)
+    .add(box(0.012, 0.82, 0.026), GEM, [0, 0.53, 0], Z, 1, "glow")
+    .add(box(0.26, 0.04, 0.055), GOLD, [0, 0.085, 0]).aim(cone(0.022, 0.08, 4), GOLD, [0.13, 0.12, 0], [0.4, 1, 0]).aim(cone(0.022, 0.08, 4), GOLD, [-0.13, 0.12, 0], [-0.4, 1, 0])
+    .add(oct(0.03), GEM, [0, 0.085, 0.03], Z, 1, "glow")
+    .add(cyl(0.022, 0.022, 0.2, 8), NAVY2, [0, -0.02, 0]).add(sph(0.033, 8, 6), GOLD, [0, -0.13, 0]))
     .build(sword);
   const spear = hold(r.armR);
-  new PB().add(cyl(0.02, 0.022, 1.9, 6), WOOD, [0, 0.35, 0]).aim(shard(0.09, 0.28, 0.3), STEEL, [0, 1.3, 0], [0, 1, 0])
-    .add(tor(0.026, 0.01, TAU, 8), BUCKLE, [0, 1.2, 0], [PI / 2, 0, 0]).add(box(0.05, 0.12, 0.012), SCARF, [0.03, 1.12, 0])
-    .add(cone(0.025, 0.08, 5), STEEL2, [0, -0.62, 0], [PI, 0, 0])
+  const spearMark = grp(spear, 0, 0.55, 0);
+  fist(new PB()
+    .add(cyl(0.02, 0.022, 2.0, 8), GOLD, [0, 0.3, 0]).add(tor(0.024, 0.008, TAU, 8), GOLD2, [0, 0.55, 0], [PI / 2, 0, 0])
+    .aim(crystal(0.07, 0.5, 4, 0.25, 0.4), STEEL, [0, 1.3, 0], [0, 1, 0]).aim(crystal(0.04, 0.42, 4, 0.25, 0.4), GEM, [0, 1.33, 0], [0, 1, 0], 1, "glow")
+    .aim(cone(0.03, 0.14, 4), GOLD, [0.06, 1.28, 0], [0.8, -0.5, 0]).aim(cone(0.03, 0.14, 4), GOLD, [-0.06, 1.28, 0], [-0.8, -0.5, 0])
+    .add(oct(0.035), GEM, [0, 1.27, 0], Z, 1, "glow").add(cone(0.025, 0.1, 5), GOLD2, [0, -0.73, 0], [PI, 0, 0]))
     .build(spear);
   const axe = hold(r.armR);
-  new PB().add(cyl(0.024, 0.028, 0.95, 6), WOOD, [0, 0.25, 0])
-    .add(slab([[0.02, 0.0], [0.2, -0.1], [0.26, 0.04], [0.24, 0.2], [0.2, 0.26], [0.02, 0.14]], 0.03), STEEL, [0, 0.55, 0])
-    .add(box(0.06, 0.16, 0.05), STEEL2, [0, 0.62, 0]).add(cone(0.03, 0.09, 4), STEEL2, [-0.05, 0.62, 0], [0, 0, PI / 2])
-    .add(tor(0.03, 0.01, TAU, 8), BELT, [0, -0.12, 0], [PI / 2, 0, 0])
+  const axeMark = grp(axe, 0, 0.42, 0);
+  const bit = (sd: number) => slab([[0, -0.08], [sd * 0.2, -0.17], [sd * 0.27, 0], [sd * 0.2, 0.17], [0, 0.08]], 0.03);
+  fist(new PB()
+    .add(cyl(0.024, 0.026, 1.05, 8), GOLD2, [0, 0.28, 0]).add(tor(0.027, 0.008, TAU, 8), GOLD, [0, 0.42, 0], [PI / 2, 0, 0])
+    .add(bit(1), STEEL, [0.03, 0.72, 0]).add(bit(-1), STEEL, [-0.03, 0.72, 0])
+    .add(box(0.08, 0.2, 0.06), GOLD, [0, 0.72, 0]).add(oct(0.035), GEM, [0, 0.72, 0.04], Z, 1, "glow")
+    .aim(cone(0.025, 0.12, 4), GOLD, [0, 0.86, 0], [0, 1, 0]).add(sph(0.03, 6, 5), GOLD, [0, -0.25, 0]))
     .build(axe);
-  // busur di tangan kiri + anak panah di tangan kanan
+  // busur emas melengkung (tangan kiri) + anak panah (tangan kanan)
   const bow = hold(r.armL);
-  const bowPb = new PB();
-  // busur: lengkung di bidang YZ (pegangan di depan), tali lurus di belakang
-  for (let i = 0; i < 9; i++) { const u = (i / 8) * 2 - 1, a = u * 1.0; bowPb.add(box(0.035, 0.15, 0.03), i === 4 ? BELT : WOOD, [0, Math.sin(a) * 0.6, (Math.cos(a) - 1) * 0.55], [-a, 0, 0]); }
-  bowPb.add(box(0.006, 1.0, 0.006), 0xeeeeee, [0, 0, -0.253]);
+  const bowPb = fist(new PB(), 0, 0.03);
+  for (let i = 0; i < 11; i++) {
+    const u = (i / 10) * 2 - 1, a = u * 1.05;
+    bowPb.add(box(0.035, 0.13, 0.03), i === 5 ? NAVY2 : GOLD, [0, Math.sin(a) * 0.62, (Math.cos(a) - 1) * 0.5 + Math.abs(u) ** 3 * 0.12], [-a, 0, 0]);
+  }
+  bowPb.add(oct(0.035), GEM, [0, 0, 0.03], Z, 1, "glow").add(box(0.006, 1.06, 0.006), 0xeeeeff, [0, 0, -0.3]);
   bowPb.build(bow);
   const arrow = hold(r.armR);
-  new PB().add(cyl(0.008, 0.008, 0.7, 4), WOOD, [0, 0.2, 0]).aim(cone(0.02, 0.07, 4), STEEL, [0, 0.58, 0], [0, 1, 0]).add(box(0.04, 0.08, 0.004), SCARF, [0, -0.12, 0]).build(arrow);
-  // panah di punggung (quiver)
-  const quiver = new PB().add(cyl(0.05, 0.045, 0.42, 8), VEST2, [0, 0, 0]);
-  for (let i = 0; i < 4; i++) quiver.add(cyl(0.006, 0.006, 0.18, 4), WOOD, [-0.02 + i * 0.013, 0.27, 0]).add(box(0.025, 0.05, 0.004), SCARF, [-0.02 + i * 0.013, 0.36, 0]);
-  const qg = grp(r.torso, -0.06, 0.32, -0.14); qg.rotation.z = 0.5; quiver.build(qg);
+  new PB().add(cyl(0.008, 0.008, 0.72, 4), GOLD2, [0, 0.2, 0]).aim(crystal(0.025, 0.1, 4, 0.3), GEM, [0, 0.56, 0], [0, 1, 0], 1, "glow").add(box(0.04, 0.08, 0.004), COAT, [0, -0.12, 0]).build(arrow);
   const weapons = [sword, bow, spear, axe];
-  const ease = (x: number) => 1 - (1 - x) * (1 - x);
+  // ---- senjata roh (ulti): pedang, kapak, busur, tombak cahaya mengorbit
+  const spirits = [0, 3, 1, 2].map((w) => {
+    const gg = new THREE.Group(); r.root.add(gg);
+    const pb = new PB();
+    if (w === 0) pb.add(slab([[-0.08, 0], [0.08, 0], [0.07, 1.6], [0, 1.85], [-0.07, 1.6]], 0.03), 0xbfe0ff, Z, Z, 1, "glow").add(box(0.5, 0.07, 0.08), GOLD, Z, Z, 1, "glow");
+    else if (w === 3) pb.add(cyl(0.04, 0.04, 1.6, 6), GOLD, [0, 0.8, 0], Z, 1, "glow").add(bit(1), 0xbfe0ff, [0.05, 1.4, 0], Z, [1.8, 1.8, 1], "glow").add(bit(-1), 0xbfe0ff, [-0.05, 1.4, 0], Z, [1.8, 1.8, 1], "glow");
+    else if (w === 1) { for (let i = 0; i < 9; i++) { const a = ((i / 8) * 2 - 1) * 1.05; pb.add(box(0.06, 0.24, 0.05), 0xbfe0ff, [0, 0.9 + Math.sin(a) * 0.9, (Math.cos(a) - 1) * 0.7], [-a, 0, 0], 1, "glow"); } }
+    else pb.add(cyl(0.035, 0.035, 2.2, 6), GOLD, [0, 1.1, 0], Z, 1, "glow").aim(crystal(0.12, 0.7, 4, 0.25, 0.4), 0xbfe0ff, [0, 2.2, 0], [0, 1, 0], 1, "glow");
+    pb.build(gg);
+    const gl = glowSprite(GEM, 1.6, 0.5); gl.position.y = 0.9; gg.add(gl);
+    gg.visible = false;
+    return gg;
+  });
+  const SPIRIT_AT = [0.35, 0.6, 0.85, 1.1];
+  const _mk = new THREE.Vector3();
+  /** Tangan kiri ikut menggenggam gagang (dua tangan) di titik `mark`. */
+  const leftGrip = (mark: THREE.Object3D) => {
+    r.root.updateMatrixWorld(true);
+    mark.getWorldPosition(_mk); r.torso.worldToLocal(_mk);
+    reach(r.armL, _mk.x, _mk.y, _mk.z);
+  };
   return {
     root: r.root,
     update(g, a, emit) {
@@ -1598,128 +1677,228 @@ function firman(): HeroView {
       const w = g.firmanW ?? 0;
       weapons.forEach((m, i) => (m.visible = i === w));
       arrow.visible = w === 1;
-      qg.visible = true;
-      spear.rotation.set(PI / 2, 0, 0);
-      if (a.k >= 0) {
-        const e = ease(Math.min(a.k / 0.55, 1)), s = a.step % 4;
-        r.legL.rotation.x = -0.35 * e; r.legR.rotation.x = 0.25 * e;
-        if (w === 1) {
-          // tarik busur: tangan kiri lurus ke depan, kanan menarik tali
-          r.armL.rotation.set(-PI / 2, 0, 0.05); r.armR.rotation.set(-PI / 2 + 0.05, 0, -0.35 + e * 0.15);
-          r.torso.rotation.set(0, 0.35, 0); r.head.rotation.y = -0.3;
-        } else if (w === 2) {
-          // tombak: tarik lalu tusuk lurus ke depan
-          r.armR.rotation.set(-PI / 2 + 0.1, 0, 0); r.armL.rotation.set(-1.2, 0, -0.35);
-          spear.rotation.set(PI, 0, 0); spear.position.y = -0.6 + (e - 0.5) * 0.5;
-          r.torso.rotation.set(0.1, -0.3 + e * 0.3, 0);
+      sword.rotation.set(PI / 2 + 0.55, 0, 0); spear.rotation.set(PI / 2 - 0.35, 0, 0); axe.rotation.set(PI / 2 - 0.15, 0, 0); bow.rotation.set(PI / 2, 0, 0);
+      spear.position.y = axe.position.y = -0.6;
+      const sw = Math.sin(a.walk) * a.mv, br = Math.sin(a.t * 1.8) * (1 - a.mv);
+      let two = w === 2 || w === 3;
+      // kuda-kuda dasar per senjata
+      if (w === 0) { r.armR.rotation.set(-0.38 + sw * 0.2 + br * 0.03, 0, -0.16); }
+      else if (w === 1) { r.armL.rotation.set(-0.35 - sw * 0.2, 0, 0.18); r.armR.rotation.set(0.1 + sw * 0.3, 0, -0.12); bow.rotation.set(PI / 2 - 0.9, 0, 0); }
+      else { r.armR.rotation.set(-0.55 + sw * 0.12 + br * 0.03, 0, -0.08); r.torso.rotation.y = 0.18; }
+      const h = g.heroes[6];
+      const q = h?.qT ?? 0, qd = FIRMAN.q.dur;
+      const eT = h?.eT ?? 0;
+      let lift = 0;
+      if (q > 0) {
+        // ULTI "Bintang Petualang"
+        const u = 1 - q / qd, tq = u * qd;
+        const jump = sm(0.08, 0.2, u) * (1 - sm(0.7, 0.76, u));
+        lift = jump * 1.7 - 0.2 * sm(0, 0.08, u) * (1 - sm(0.08, 0.14, u)) - 0.28 * sm(0.74, 0.8, u) * (1 - sm(0.9, 1, u));
+        if (u < 0.7) {
+          r.armR.rotation.set(-2.5 + Math.sin(a.t * 6) * 0.05, 0, -0.35); r.armL.rotation.set(-0.4, 0, 1.0);
+          r.legL.rotation.x = -0.5 * jump; r.legR.rotation.x = 0.35 * jump; r.torso.rotation.set(-0.15 * jump, 0, 0);
+          sword.rotation.set(PI * 0.95, 0, 0); two = false;
+        } else if (u < 0.76) {
+          r.armR.rotation.set(-2.9, 0, 0.3); r.armL.rotation.set(-2.9, 0, -0.3); r.torso.rotation.set(-0.3, 0, 0); sword.rotation.set(PI, 0, 0);
         } else {
-          // pedang / kapak: ayunan diagonal bergantian, combo terakhir menebas ke bawah
-          if (s === 3) { r.armR.rotation.set(-2.9 + e * 2.6, 0, -0.1); r.torso.rotation.set(-0.15 + e * 0.5, 0, 0); }
-          else { const dir = s % 2 ? -1 : 1; r.armR.rotation.set(-1.5, 0, dir * (1.1 - e * 2.0)); r.torso.rotation.set(0.08, dir * (0.7 - e * 1.4), 0); }
-          r.armL.rotation.set(-0.4, 0, 0.4);
+          const e = sm(0.74, 0.8, u);
+          r.armR.rotation.set(mix(-2.9, -0.5, e), 0, 0.3); r.armL.rotation.set(mix(-2.9, -0.5, e), 0, -0.3);
+          r.torso.rotation.set(0.45 * e, 0, 0); r.legL.rotation.x = -1.05 * e; r.legR.rotation.x = 0.8 * e; sword.rotation.set(PI, 0, 0);
         }
-      } else if (a.cast > 0) {
-        // skill: angkat senjata tinggi lalu hantam / tusuk
-        r.armR.rotation.set(-2.7, 0, -0.15); r.armL.rotation.set(-0.6, 0, 0.5); r.torso.rotation.set(-0.12, 0, 0);
-        if (w === 1) { r.armL.rotation.set(-PI / 2 - 0.6, 0, 0); r.armR.rotation.set(-PI / 2 - 0.55, 0, -0.3); }
+        spirits.forEach((sp, i) => {
+          const on = tq > 0.1 && tq < (SPIRIT_AT[i] ?? 1);
+          sp.visible = on;
+          if (!on) return;
+          const ang = a.t * 2.6 + (i / 4) * TAU, rad = 1.6;
+          sp.position.set(Math.sin(ang) * rad, 1.1 + lift + Math.sin(a.t * 4 + i) * 0.1, Math.cos(ang) * rad);
+          sp.rotation.set(0, ang + PI / 2, 0.35);
+          sp.scale.setScalar(Math.min(1, (tq - 0.1) / 0.2) * 0.9);
+        });
+        if (Math.random() < 0.5) emit(6, g.p.x + (Math.random() - 0.5) * 2, g.p.y + lift + 0.5 + Math.random(), g.p.z + (Math.random() - 0.5) * 2, 1, 1.2, -0.3, 0.6, 0.15);
+      } else {
+        spirits.forEach((sp) => (sp.visible = false));
+        if (a.k >= 0) {
+          // serangan biasa: ancang-ancang -> ayunan cepat -> follow-through
+          const k = a.k, wu = sm(0, 0.28, k), st = sm(0.22, 0.6, k), s = a.step % 4;
+          r.legL.rotation.x = -0.5 * st; r.legR.rotation.x = 0.38 * st; r.body.position.y -= 0.05 * st;
+          if (w === 1) {
+            r.armL.rotation.set(-PI / 2, 0, 0.05); bow.rotation.set(PI / 2, 0, 0);
+            r.armR.rotation.set(-PI / 2 + 0.08, 0, -0.08 - 0.42 * wu * (1 - st));
+            r.torso.rotation.set(0, 0.45, 0); r.head.rotation.y = -0.4;
+            arrow.visible = k < 0.5;
+          } else if (w === 2) {
+            r.armR.rotation.set(mix(mix(-0.55, -1.2, wu), -1.55, st), 0, 0.05);
+            spear.rotation.set(PI, 0, 0); spear.position.y = -0.6 + 0.22 * wu - 0.45 * st;
+            r.torso.rotation.set(0.12 * st, mix(0.4 * wu, -0.15, st), 0);
+          } else if (w === 3) {
+            const dir = s % 2 ? -1 : 1;
+            if (s === 3) { r.armR.rotation.set(mix(mix(-0.55, -3.0, wu), -0.5, st), 0, 0); r.torso.rotation.set(mix(-0.25 * wu, 0.5, st), 0, 0); r.body.position.y += Math.sin(Math.min(1, k * 1.6) * PI) * 0.25; }
+            else { r.armR.rotation.set(mix(mix(-0.55, -2.4, wu), -0.7, st), 0, dir * mix(0.6, -0.4, st)); r.torso.rotation.set(0.2 * st, dir * mix(0.7 * wu, -0.6, st), 0); }
+            axe.rotation.set(PI / 2 + 0.6, 0, 0);
+          } else {
+            // pedang: kanan->kiri, kiri->kanan, tebasan naik, tebasan lompat dari atas
+            sword.rotation.set(PI * 0.8, 0, 0);
+            if (s === 0) { r.armR.rotation.set(-1.45, 0, mix(mix(-0.2, -1.3, wu), 1.15, st)); r.torso.rotation.set(0.1, mix(-0.6 * wu, 0.75, st), 0); }
+            else if (s === 1) { r.armR.rotation.set(-1.45, 0, mix(mix(0.2, 1.2, wu), -1.2, st)); r.torso.rotation.set(0.1, mix(0.7 * wu, -0.75, st), 0); }
+            else if (s === 2) { r.armR.rotation.set(mix(mix(-0.38, 0.45, wu), -2.6, st), 0, -0.2); r.torso.rotation.set(mix(0.25 * wu, -0.25, st), 0.2, 0); sword.rotation.set(PI / 2 + 0.3, 0, 0); }
+            else {
+              r.armR.rotation.set(mix(mix(-0.38, -2.95, wu), -0.45, st), 0, -0.1); r.armL.rotation.set(mix(mix(0, -2.95, wu), -0.45, st), 0, 0.1);
+              r.torso.rotation.set(mix(-0.3 * wu, 0.5, st), 0, 0); r.body.position.y += Math.sin(Math.min(1, k * 1.5) * PI) * 0.3; sword.rotation.set(PI, 0, 0);
+            }
+            if (s < 3) r.armL.rotation.set(-0.35, 0, 0.55);
+          }
+          if (st > 0.2 && st < 0.9 && w !== 1 && Math.random() < 0.6) {
+            const wp = new THREE.Vector3(); (w === 0 ? sword : w === 2 ? spear : axe).getWorldPosition(wp);
+            emit(6, wp.x, wp.y, wp.z, 1, 0.6, 0, 0.25, 0.12);
+          }
+        } else if (a.cast > 0 || eT > 0) {
+          const k = 1 - eT / 0.6;
+          if (w === 0) { r.body.rotation.y = -ease(Math.min(1, k * 1.4)) * TAU; r.armR.rotation.set(-1.5, 0, 1.25); r.armL.rotation.set(-0.3, 0, 0.9); sword.rotation.set(PI * 0.85, 0, 0); r.body.position.y -= 0.12; r.legL.rotation.x = -0.5; r.legR.rotation.x = 0.4; }
+          else if (w === 1) { r.armL.rotation.set(-2.5, 0, 0); r.armR.rotation.set(-2.35, 0, -0.35); bow.rotation.set(PI / 2, 0, 0); r.head.rotation.x = -0.35; r.torso.rotation.set(-0.2, 0.3, 0); arrow.visible = k < 0.4; }
+          else if (w === 2) { r.armR.rotation.set(-1.55, 0, 0.05); spear.rotation.set(PI, 0, 0); spear.position.y = -1.0; r.torso.rotation.set(0.35, -0.15, 0); r.legL.rotation.x = -0.9; r.legR.rotation.x = 0.7; r.body.position.y -= 0.1; }
+          else { const e = sm(0.25, 0.55, k); r.armR.rotation.set(mix(-3.0, -0.4, e), 0, 0); axe.rotation.set(PI / 2 + 0.6, 0, 0); r.torso.rotation.set(mix(-0.3, 0.55, e), 0, 0); r.body.position.y += Math.sin(Math.min(1, k * 1.8) * PI) * 0.4 - 0.15 * e; r.legL.rotation.x = -0.8 * e; r.legR.rotation.x = 0.6 * e; }
+        }
       }
-      if (a.k < 0) spear.position.y = -0.6;
+      r.body.position.y += lift;
+      if (two && (w === 2 ? spear : axe).visible) leftGrip(w === 2 ? spearMark : axeMark);
+      cape.rotation.set(0.12 + a.mv * 0.5 + Math.sin(a.t * 2.6) * 0.05 + (q > 0 ? 0.5 : 0), 0, Math.sin(a.t * 1.7) * 0.04);
       if (Math.random() < a.mv * 0.08) emit(6, g.p.x + (Math.random() - 0.5) * 0.5, g.p.y + 0.05, g.p.z + (Math.random() - 0.5) * 0.5, 1, 0.4, 0, 0.4, 0.1);
     },
   };
 }
 
-// ================================================================ Ali (shielder, Tanah)
-/** Ali: prajurit Arab — sorban putih-krem dengan ekor kain, janggut hitam rapi, mata cokelat, baju zirah rantai
- *  di balik jubah pasir, selempang merah, celana sirwal, sepatu bot kulit, perisai bundar kuningan di lengan kiri.
- *  Zulfikar: pedang melengkung bermata dua di ujung (bercabang), guard emas melengkung ke bawah, gagang kulit. */
+// ================================================================ Ali (tanker, Tanah)
+/** Ali — desain ala Khaleed (MLBB): sorban putih bermahkota emas & permata zamrud, janggut hitam, syal putih-toska,
+ *  rompi putih terbuka, pelindung bahu emas besar bertanduk sabit di bahu kiri, pelindung lengan kulit,
+ *  celana putih menggembung, pelindung kaki & sepatu runcing emas, jubah panjang putih berlapis toska.
+ *  Zulfikar: pedang melengkung panjang dengan ujung bercabang dua, pelindung emas berbentuk C, gagang kayu melengkung. */
 function ali(): HeroView {
-  const r = makeRig(1.08);
-  const SKIN = 0xc98e62, BEARD = 0x18120e, EYE = 0x5a3416, TURBAN = 0xf1e6cf, TURBAN2 = 0xd8c8a6, ROBE = 0xd9b77e, ROBE2 = 0xb48d52;
-  const MAIL = 0x9aa0a8, SASH = 0xa8231e, PANTS = 0xe6d6b4, BOOT = 0x5a3a1e, BRASS = 0xd9a441, BRASS2 = 0x9c6f22, STEEL = 0xe4e8ee, STEEL2 = 0xaeb6c2, LEATHER = 0x3d2414, GEM = 0x1f8a7a;
-  baseBody(r, { skin: SKIN, leg: PANTS, boot: BOOT, arm: ROBE, hand: SKIN, torso: MAIL, eye: EYE, w: 1.12 }, false);
-  // jubah, selempang, zirah dada, bahu
+  const r = makeRig(1.1);
+  const SKIN = 0xc68a5c, SKIN2 = 0xa86f45, BEARD = 0x1a120c, EYE = 0x4a2a12, WHITE = 0xf4f0e6, WHITE2 = 0xdcd4c2;
+  const TEAL = 0x1fa596, TEAL2 = 0x137267, GOLD = 0xebb366, GOLD2 = 0xb57a35, LEATHER = 0x4d2c17, WOOD = 0x5a3418, STEEL = 0xe9edf2, STEEL2 = 0xb4bcc8;
+  baseBody(r, { skin: SKIN, leg: WHITE, boot: GOLD, arm: SKIN, hand: SKIN, torso: SKIN, eye: EYE, w: 1.15 }, false);
+  // badan: rompi putih terbuka (dada terlihat), tepi toska, syal, sabuk toska + kulit
   new PB()
-    .add(cyl(0.175, 0.14, 0.38, 10), ROBE, [0, 0.28, -0.01], Z, [1, 1, 0.78])
-    .add(box(0.16, 0.34, 0.02), MAIL, [0, 0.28, 0.128])
-    .add(box(0.22, 0.05, 0.13), SASH, [0, 0.3, 0.02], [0, 0, 0.6], [1, 1, 1.3])
-    .add(cyl(0.15, 0.15, 0.08, 12), SASH, [0, 0.04, 0], Z, [1, 1, 0.78])
-    .add(box(0.07, 0.2, 0.02), SASH, [0.08, -0.08, 0.12], [0.1, 0, 0.1])
-    .add(sph(0.085, 8, 6), BRASS, [0.2, 0.44, 0], Z, [1, 0.6, 1]).add(sph(0.085, 8, 6), BRASS, [-0.2, 0.44, 0], Z, [1, 0.6, 1])
-    .add(oct(0.03), GEM, [0, 0.42, 0.14])
-    // rok jubah (kain menjuntai di depan & belakang)
-    .add(box(0.2, 0.42, 0.02), ROBE2, [0, -0.2, 0.11], [-0.1, 0, 0]).add(box(0.26, 0.48, 0.02), ROBE, [0, -0.22, -0.11], [0.12, 0, 0])
-    .add(box(0.02, 0.4, 0.18), ROBE2, [0.15, -0.2, 0], [0, 0, 0.1]).add(box(0.02, 0.4, 0.18), ROBE2, [-0.15, -0.2, 0], [0, 0, -0.1])
+    .add(box(0.04, 0.12, 0.02), SKIN2, [0.035, 0.3, 0.118]).add(box(0.04, 0.12, 0.02), SKIN2, [-0.035, 0.3, 0.118])
+    .add(box(0.12, 0.44, 0.27), WHITE, [0.115, 0.27, -0.01], [0, 0, -0.05]).add(box(0.12, 0.44, 0.27), WHITE, [-0.115, 0.27, -0.01], [0, 0, 0.05])
+    .add(box(0.022, 0.44, 0.02), TEAL, [0.06, 0.27, 0.13], [0, 0, -0.05]).add(box(0.022, 0.44, 0.02), TEAL, [-0.06, 0.27, 0.13], [0, 0, 0.05])
+    .add(tor(0.125, 0.05, TAU, 16), WHITE, [0, 0.5, 0], [PI / 2, 0, 0], [1, 1, 0.85]).add(tor(0.13, 0.018, TAU, 16), TEAL, [0, 0.47, 0.005], [PI / 2, 0, 0], [1, 1, 0.85])
+    .add(box(0.1, 0.24, 0.025), WHITE, [0.07, 0.36, 0.13], [0.05, 0, 0.35]).add(box(0.03, 0.24, 0.027), TEAL, [0.09, 0.36, 0.135], [0.05, 0, 0.35])
+    .add(cyl(0.155, 0.15, 0.1, 12), TEAL, [0, 0.05, 0], Z, [1, 1, 0.8]).add(cyl(0.16, 0.16, 0.03, 12), LEATHER, [0, 0.1, 0], Z, [1, 1, 0.8])
+    .add(box(0.07, 0.07, 0.02), GOLD, [0, 0.06, 0.125]).add(box(0.06, 0.12, 0.03), LEATHER, [0.1, -0.03, 0.1], [0, 0, 0.2])
+    // panel toska menjuntai di depan
+    .add(box(0.08, 0.52, 0.015), TEAL, [0.05, -0.24, 0.125], [-0.06, 0, 0]).add(box(0.02, 0.52, 0.017), GOLD, [0.05, -0.24, 0.13], [-0.06, 0, 0])
+    // pelindung bahu emas besar (kiri) + tanduk sabit, bahu kanan kain putih
+    .add(sph(0.15, 12, 10), GOLD, [0.25, 0.45, 0], Z, [1.2, 0.72, 1.15]).add(sph(0.11, 10, 8), GOLD2, [0.3, 0.38, 0], Z, [1.1, 0.6, 1.1])
+    .aim(crystal(0.05, 0.38, 5, 0.25, 0.5), GOLD, [0.3, 0.52, 0.02], [0.55, 1, -0.15]).aim(crystal(0.04, 0.3, 5, 0.25, 0.5), GOLD2, [0.33, 0.5, -0.08], [0.85, 0.8, -0.4])
+    .aim(crystal(0.035, 0.22, 5, 0.25, 0.5), GOLD, [0.33, 0.48, 0.09], [0.85, 0.55, 0.4]).add(oct(0.035), TEAL, [0.3, 0.46, 0.15], Z, 1, "glow")
+    .add(sph(0.1, 10, 8), WHITE, [-0.22, 0.44, 0], Z, [1.1, 0.75, 1.05])
     .build(r.torso);
-  // sirwal menggembung + pembebat kaki
-  for (const leg of [r.legL, r.legR]) new PB().add(sph(0.095, 8, 6), PANTS, [0, -0.45, 0], Z, [1, 2.2, 1]).add(cyl(0.065, 0.06, 0.22, 6), BOOT, [0, -0.73, 0]).build(leg);
-  for (const arm of [r.armL, r.armR]) new PB().add(cyl(0.056, 0.05, 0.2, 6), BRASS2, [0, -0.44, 0]).add(tor(0.055, 0.012, TAU, 10), BRASS, [0, -0.36, 0], [PI / 2, 0, 0]).build(arm);
-  // kepala: sorban + janggut
-  const hd = new PB().add(sph(0.16, 14, 12), SKIN, [0, 0, 0], Z, [1, 1.05, 0.98])
+  // lengan: lengan baju putih pendek, pelindung lengan kulit + cincin emas
+  for (const [arm, sd] of [[r.armL, 1], [r.armR, -1]] as const) new PB()
+    .add(cyl(0.064, 0.058, 0.18, 8), WHITE, [0, -0.08, 0])
+    .add(cyl(0.056, 0.05, 0.2, 8), LEATHER, [0, -0.44, 0]).add(tor(0.057, 0.012, TAU, 10), GOLD, [0, -0.35, 0], [PI / 2, 0, 0])
+    .add(sd > 0 ? box(0.06, 0.18, 0.04) : box(0.001, 0.001, 0.001), GOLD, [0, -0.44, 0.04]).build(arm);
+  // kaki: celana putih menggembung, pelindung kaki emas, sepatu runcing emas
+  for (const leg of [r.legL, r.legR]) new PB()
+    .add(sph(0.1, 10, 8), WHITE, [0, -0.38, 0], Z, [1, 2.0, 1])
+    .add(cyl(0.075, 0.062, 0.32, 8), GOLD, [0, -0.7, 0]).add(oct(0.075), GOLD2, [0, -0.52, 0.05], Z, [0.9, 1.1, 0.5])
+    .aim(cone(0.055, 0.2, 6), GOLD, [0, -0.89, 0.12], [0, 0.25, 1]).add(tor(0.06, 0.012, TAU, 10), TEAL, [0, -0.58, 0], [PI / 2, 0, 0])
+    .build(leg);
+  // jubah panjang putih berlapis toska di punggung (berkibar)
+  const cape = grp(r.torso, 0, 0.46, -0.14);
+  const cp: [number, number][] = [[-0.2, 0], [0.2, 0], [0.3, -0.7], [0.32, -1.32], [0.1, -1.26], [-0.1, -1.3], [-0.32, -1.32], [-0.3, -0.7]];
+  new PB().add(slab(cp, 0.02), WHITE, [0, 0, -0.012]).add(slab(cp, 0.012), TEAL, [0, 0, 0.008], Z, [0.9, 0.98, 1])
+    .add(slab([[-0.3, -1.14], [0.3, -1.14], [0.32, -1.32], [-0.32, -1.32]], 0.014), TEAL2, [0, 0, -0.026]).build(cape);
+  // kepala: janggut hitam, sorban putih + pita toska + mahkota api emas
+  const hd = new PB().add(sph(0.16, 14, 12), SKIN, Z, Z, [1, 1.05, 0.98])
     .add(sph(0.03, 6, 5), SKIN, [0.158, 0, 0], Z, [0.5, 1, 0.8]).add(sph(0.03, 6, 5), SKIN, [-0.158, 0, 0], Z, [0.5, 1, 0.8])
-    // janggut & kumis
-    .add(sph(0.13, 10, 8), BEARD, [0, -0.09, 0.05], Z, [1, 0.75, 0.9])
-    .add(box(0.08, 0.016, 0.02), BEARD, [0, -0.055, 0.15])
-    // sorban berlapis
-    .add(sph(0.18, 14, 10), TURBAN, [0, 0.08, -0.01], Z, [1.04, 0.72, 1.05])
-    .add(tor(0.16, 0.035, TAU, 16), TURBAN2, [0, 0.07, 0], [PI / 2 + 0.12, 0, 0])
-    .add(tor(0.145, 0.032, TAU, 16), TURBAN, [0, 0.12, -0.01], [PI / 2 - 0.15, 0, 0])
-    .add(sph(0.1, 10, 8), TURBAN, [0, 0.19, -0.02], Z, [1, 0.6, 1])
-    .add(oct(0.024), GEM, [0, 0.1, 0.17])
-    // ekor kain sorban di belakang
-    .add(box(0.08, 0.32, 0.02), TURBAN2, [0.04, -0.1, -0.16], [0.25, 0, 0.1]);
+    .add(sph(0.135, 10, 8), BEARD, [0, -0.085, 0.045], Z, [1, 0.78, 0.92]).add(box(0.09, 0.018, 0.022), BEARD, [0, -0.052, 0.15])
+    .add(sph(0.185, 14, 10), WHITE, [0, 0.08, -0.012], Z, [1.05, 0.75, 1.06])
+    .add(tor(0.165, 0.035, TAU, 18), TEAL, [0, 0.07, 0], [PI / 2 + 0.1, 0, 0])
+    .add(tor(0.15, 0.03, TAU, 18), WHITE2, [0, 0.13, -0.01], [PI / 2 - 0.14, 0, 0])
+    .add(sph(0.11, 10, 8), WHITE, [0, 0.2, -0.02], Z, [1, 0.65, 1])
+    .add(oct(0.035), TEAL, [0, 0.1, 0.18], Z, 1, "glow").add(tor(0.042, 0.01, TAU, 10), GOLD, [0, 0.1, 0.172])
+    .add(box(0.09, 0.3, 0.02), WHITE2, [0.04, -0.12, -0.17], [0.25, 0, 0.1]);
+  for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.32; hd.aim(crystal(0.035, i === 2 ? 0.26 : 0.18, 4, 0.3, 0.45), i % 2 ? GOLD2 : GOLD, [Math.sin(a) * 0.05, 0.16, 0.16], [Math.sin(a) * 0.9, 1, 0.15]); }
   hd.build(r.head);
   const fc = new PB();
   for (const s of [1, -1]) {
     const x = s * 0.058, ry = s * 0.3;
-    fc.add(box(0.046, 0.034, 0.01), 0xffffff, [x, 0.015, 0.15], [0, ry, 0])
-      .add(box(0.03, 0.036, 0.012), EYE, [x - s * 0.002, 0.014, 0.154], [0, ry, 0])
+    fc.add(box(0.046, 0.032, 0.01), 0xffffff, [x, 0.015, 0.15], [0, ry, 0])
+      .add(box(0.03, 0.034, 0.012), EYE, [x - s * 0.002, 0.014, 0.154], [0, ry, 0])
       .add(box(0.014, 0.018, 0.013), 0x1e0f06, [x - s * 0.002, 0.015, 0.156], [0, ry, 0])
-      .add(box(0.009, 0.009, 0.014), 0xffffff, [x + s * 0.007, 0.024, 0.158], [0, ry, 0])
-      .add(box(0.066, 0.016, 0.014), BEARD, [x, 0.055, 0.148], [0, ry, s * 0.15]);
+      .add(box(0.008, 0.008, 0.014), 0xffffff, [x + s * 0.007, 0.023, 0.158], [0, ry, 0])
+      .add(box(0.07, 0.018, 0.014), BEARD, [x, 0.052, 0.148], [0, ry, s * 0.2]);
   }
   buildFace(fc, r.head);
-  // Zulfikar di tangan kanan
+  // Zulfikar: bilah melengkung panjang, ujung bercabang dua
   const zul = grp(r.armR, 0, -0.6, 0); zul.rotation.x = PI / 2;
+  const L = 1.35, cx = (u: number) => 0.26 * u * u, wd = (u: number) => 0.05 + 0.028 * Math.sin(PI * Math.min(u, 0.85));
+  const blade: [number, number][] = [];
+  for (let i = 0; i <= 8; i++) { const u = 0.07 + (i / 8) * 0.78; blade.push([cx(u) - wd(u), u * L]); }
+  blade.push([cx(1) - 0.035, L], [cx(0.88) + 0.005, 0.86 * L], [cx(0.97) + 0.075, 0.99 * L]);
+  for (let i = 8; i >= 0; i--) { const u = 0.07 + (i / 8) * 0.78; blade.push([cx(u) + wd(u), u * L]); }
+  const fuller: [number, number][] = [];
+  for (let i = 0; i <= 6; i++) { const u = 0.1 + (i / 6) * 0.65; fuller.push([cx(u) - 0.012, u * L]); }
+  for (let i = 6; i >= 0; i--) { const u = 0.1 + (i / 6) * 0.65; fuller.push([cx(u) + 0.012, u * L]); }
+  const zulMark = grp(zul, 0, -0.15, 0);
   new PB()
-    .add(slab([[-0.038, 0.06], [0.038, 0.06], [0.05, 0.45], [0.07, 0.8], [0.085, 1.0], [0.09, 1.2], [0.04, 1.03], [0.0, 1.22], [-0.02, 1.0], [-0.025, 0.6]], 0.02), STEEL)
-    .add(slab([[-0.012, 0.1], [0.012, 0.1], [0.03, 0.8], [0.02, 0.95], [0.0, 0.8]], 0.026), STEEL2)
-    .add(box(0.24, 0.04, 0.06), BRASS, [0, 0.05, 0])
-    .add(cone(0.025, 0.09, 5), BRASS, [0.13, 0.02, 0], [0, 0, -2.3]).add(cone(0.025, 0.09, 5), BRASS, [-0.13, 0.02, 0], [0, 0, 2.3])
-    .add(oct(0.026), GEM, [0, 0.05, 0.03])
-    .add(cyl(0.024, 0.026, 0.2, 8), LEATHER, [0, -0.07, 0]).add(tor(0.025, 0.007, TAU, 8), BRASS, [0, -0.02, 0], [PI / 2, 0, 0])
-    .add(sph(0.036, 8, 6), BRASS, [0, -0.19, 0])
+    .add(slab(blade, 0.022), STEEL).add(slab(fuller, 0.028), STEEL2)
+    .add(box(0.1, 0.05, 0.06), GOLD, [0, 0.07, 0])
+    .add(tor(0.06, 0.015, PI * 1.1, 10), GOLD, [0.07, 0.03, 0], [0, 0, -PI * 0.55]).add(tor(0.06, 0.015, PI * 1.1, 10), GOLD, [-0.07, 0.03, 0], [0, 0, PI * 0.45])
+    .add(cyl(0.025, 0.028, 0.24, 8), WOOD, [0, -0.06, 0]).add(sph(0.012, 4, 4), GOLD, [0, -0.02, 0.026]).add(sph(0.012, 4, 4), GOLD, [0, -0.11, 0.026])
+    .add(tor(0.04, 0.016, PI * 1.2, 10), WOOD, [0.03, -0.19, 0], [0, 0, PI * 0.9])
+    .add(tor(0.035, 0.02, TAU, 10), SKIN, [0, 0, 0], [PI / 2, 0, 0])
     .build(zul);
-  // perisai bundar kuningan (lengan kiri), menghadap ke luar
-  const shield = grp(r.armL, 0.06, -0.42, 0);
-  new PB()
-    .add(cyl(0.24, 0.24, 0.035, 20), BRASS, [0, 0, 0], [0, 0, PI / 2])
-    .add(tor(0.235, 0.018, TAU, 24), BRASS2, [0.02, 0, 0], [0, PI / 2, 0])
-    .add(tor(0.14, 0.01, TAU, 20), BRASS2, [0.022, 0, 0], [0, PI / 2, 0])
-    .add(sph(0.055, 10, 8), BRASS2, [0.03, 0, 0], Z, [0.6, 1, 1])
-    .add(oct(0.03), GEM, [0.06, 0, 0])
-    .build(shield);
-  const sand = glowSprite(0xf0c070, 1.6, 0); sand.position.y = 1; r.root.add(sand);
-  const ease = (x: number) => 1 - (1 - x) * (1 - x);
+  const sand = glowSprite(0xf0c070, 1.8, 0); sand.position.y = 1; r.root.add(sand);
+  const _mk = new THREE.Vector3();
   return {
     root: r.root,
     update(g, a, emit) {
       walkPose(r, a, 0.55, 0.4);
-      const taunting = !!g.taunt;
-      shield.rotation.set(0, 0, 0);
-      if (a.k >= 0) {
-        const e = ease(Math.min(a.k / 0.55, 1)), s = a.step % 4;
-        r.legL.rotation.x = -0.35 * e; r.legR.rotation.x = 0.25 * e;
-        if (s === 3) { r.armR.rotation.set(-2.9 + e * 2.6, 0, -0.1); r.torso.rotation.set(-0.15 + e * 0.55, 0, 0); }
-        else { const dir = s % 2 ? -1 : 1; r.armR.rotation.set(-1.5, 0, dir * (1.1 - e * 2.0)); r.torso.rotation.set(0.08, dir * (0.65 - e * 1.3), 0); }
-        r.armL.rotation.set(-1.1, 0, -0.25);
-      } else if (a.cast > 0 || taunting) {
-        // kuda-kuda bertahan: perisai di depan dada, Zulfikar terangkat siap membalas
-        r.armL.rotation.set(-1.35, 0, -0.45); r.armR.rotation.set(-2.2, 0, -0.35);
-        r.legL.rotation.x = -0.25; r.legR.rotation.x = 0.3; r.torso.rotation.set(0.12, 0, 0);
-        r.body.position.y -= 0.05;
+      const tz = g.taunt;
+      const sw = Math.sin(a.walk) * a.mv, br = Math.sin(a.t * 1.6) * (1 - a.mv);
+      // pose dasar seperti artwork: Zulfikar di tangan kanan, ujung melengkung ke depan-bawah
+      r.armR.rotation.set(-0.3 + sw * 0.2 + br * 0.03, 0, -0.22);
+      zul.rotation.set(PI / 2 + 0.75, 0, 0);
+      r.torso.rotation.y = 0.12;
+      let twoHand = false;
+      if (tz) {
+        // ULTI: berlutut & menancapkan Zulfikar ke tanah (dua tangan di gagang)
+        const age = tz.age ?? 1;
+        const up = sm(0, 0.3, age), down = sm(0.32, 0.55, age);
+        const armX = mix(mix(-0.3, -2.8, up), -0.95, down);
+        r.armR.rotation.set(armX, 0, 0);
+        zul.rotation.set(down > 0.5 ? PI - armX : PI, 0, 0);
+        r.legL.rotation.x = -1.15 * down; r.legR.rotation.x = 0.95 * down;
+        r.body.position.y -= 0.36 * down;
+        r.torso.rotation.set(mix(-0.2 * up, 0.35, down), 0, 0);
+        r.head.rotation.x = -0.25 * down;
+        twoHand = down > 0.3;
+        if (down > 0.9 && Math.random() < 0.5) emit(7, tz.x + Math.sin(tz.yaw) * 0.9 + (Math.random() - 0.5) * 0.6, 0.1, tz.z + Math.cos(tz.yaw) * 0.9 + (Math.random() - 0.5) * 0.6, 1, 2.2, -1.5, 0.6, 0.16);
+      } else if (a.k >= 0) {
+        // serangan berat: ancang-ancang -> tebasan
+        const k = a.k, wu = sm(0, 0.3, k), st = sm(0.24, 0.62, k), s = a.step % 4;
+        r.legL.rotation.x = -0.45 * st; r.legR.rotation.x = 0.35 * st; r.body.position.y -= 0.06 * st;
+        zul.rotation.set(PI * 0.78, 0, 0);
+        if (s === 0) { r.armR.rotation.set(-1.4, 0, mix(mix(-0.2, -1.3, wu), 1.15, st)); r.torso.rotation.set(0.1, mix(-0.6 * wu, 0.75, st), 0); }
+        else if (s === 1) { r.armR.rotation.set(-1.4, 0, mix(mix(0.2, 1.2, wu), -1.2, st)); r.torso.rotation.set(0.1, mix(0.7 * wu, -0.75, st), 0); }
+        else if (s === 2) { r.armR.rotation.set(mix(mix(-0.3, 0.4, wu), -2.6, st), 0, -0.2); r.torso.rotation.set(mix(0.25 * wu, -0.25, st), 0.2, 0); zul.rotation.set(PI / 2 + 0.4, 0, 0); }
+        else { r.armR.rotation.set(mix(mix(-0.3, -3.0, wu), -0.5, st), 0, -0.05); r.torso.rotation.set(mix(-0.3 * wu, 0.55, st), 0, 0); zul.rotation.set(PI, 0, 0); twoHand = true; }
+        if (s < 3) r.armL.rotation.set(-0.5, 0, 0.6);
+      } else if (a.cast > 0 || (g.heroes[7]?.eT ?? 0) > 0) {
+        // E: kuda-kuda badak — lengan menyilang di dada, badan merendah, perisai batu bangkit
+        r.armL.rotation.set(-1.5, 0, -0.75); r.armR.rotation.set(-1.25, 0, 0.55); zul.rotation.set(PI / 2 + 1.1, 0, 0);
+        r.legL.rotation.x = -0.4; r.legR.rotation.x = 0.4; r.torso.rotation.set(0.18, 0, 0); r.body.position.y -= 0.12;
       }
-      const sOn = g.shield > 0 || taunting;
+      if (twoHand) {
+        r.root.updateMatrixWorld(true);
+        zulMark.getWorldPosition(_mk); r.torso.worldToLocal(_mk);
+        reach(r.armL, _mk.x, _mk.y, _mk.z);
+      }
+      cape.rotation.set(0.1 + a.mv * 0.45 + Math.sin(a.t * 2.2) * 0.05, 0, Math.sin(a.t * 1.5) * 0.03);
+      const sOn = g.shield > 0 || !!tz;
       sand.material.opacity = sOn ? 0.18 + Math.sin(a.t * 4) * 0.05 : 0;
       if (sOn && Math.random() < 0.25) {
         const x0 = r.root.position.x, z0 = r.root.position.z;
