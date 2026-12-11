@@ -1478,7 +1478,8 @@ const nbat = [0, 0, 0, 0], nbr = [0, 0, 0, 0], nsh = [0, 0, 0, 0];
 let ni = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
     for (const e of g.enemies) {
-      const sc = e.spawnT > 0 ? Math.max(.1, 1 - e.spawnT / (e.phase === 2 ? 1.2 : .7)) : 1;
+      // spawnT ≥ 50 = pembukaan Gilgamesh di singgasana (model tampil penuh, hanya belum bisa diserang)
+      const sc = e.spawnT > 0 && e.spawnT < 50 ? Math.max(.1, 1 - e.spawnT / (e.phase === 2 ? 1.2 : .7)) : 1;
       const hit = e.hitT > 0;
       if (e.freezeT > 0) col.setRGB(0.65, 0.95, 1.5);
       else if (hit) col.setRGB(2, 2, 2);
@@ -1530,7 +1531,7 @@ let ni = 0, nshield = 0, nelite = 0;
         o.rotation.set(0, e.yaw, 0);
         o.scale.set(sc * (2 - sq) * (hit ? 1.15 : 1), sc * sq, sc * (2 - sq));
         o.updateMatrix();
-        slimes[z]!.setMatrixAt(ns[z], o.matrix);
+        slimes[z]!.setMatrixAt(ns[z]!, o.matrix);
         if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : 0xffffff));
         slimes[z]!.setColorAt(ns[z]!++, col);
             } else if (e.kind === 3) {
@@ -1560,7 +1561,7 @@ let ni = 0, nshield = 0, nelite = 0;
         o.rotation.set(e.wind > 0 ? 0.5 : Math.sin(e.anim * 9) * 0.08, e.yaw, Math.sin(e.anim * 9) * 0.1);
         o.scale.setScalar(sc * (hit ? 1.12 : 1));
         o.updateMatrix();
-        goblins[z]!.setMatrixAt(ng[z], o.matrix);
+        goblins[z]!.setMatrixAt(ng[z]!, o.matrix);
         goblins[z]!.setColorAt(ng[z]!++, col);
       }
     }
@@ -1578,11 +1579,11 @@ let ni = 0, nshield = 0, nelite = 0;
       goblins[i]!.count = ng[i] ?? 0;
       bats[i]!.instanceMatrix.needsUpdate = brutes[i]!.instanceMatrix.needsUpdate = shamans[i]!.instanceMatrix.needsUpdate = true;
       slimes[i]!.instanceMatrix.needsUpdate = goblins[i]!.instanceMatrix.needsUpdate = true;
-      if (bats[i]!.instanceColor) bats[i]!.instanceColor.needsUpdate = true;
-      if (brutes[i]!.instanceColor) brutes[i]!.instanceColor.needsUpdate = true;
-      if (shamans[i]!.instanceColor) shamans[i]!.instanceColor.needsUpdate = true;
-      if (slimes[i]!.instanceColor) slimes[i]!.instanceColor.needsUpdate = true;
-      if (goblins[i]!.instanceColor) goblins[i]!.instanceColor.needsUpdate = true;
+      { const ic = bats[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
+      { const ic = brutes[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
+      { const ic = shamans[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
+      { const ic = slimes[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
+      { const ic = goblins[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
     }
 
     iceBlocks.count = ni;
