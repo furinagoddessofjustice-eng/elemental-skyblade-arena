@@ -180,4 +180,5 @@ export class PB {
   }
 }
 
-export const PALETTE = [0xbfeaff, 0xffd866, 0x3d5296, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff];
+/** 0 cryo, 1 holy, 2 obsidian, 3 electro, 4 merah, 5 angin, 6 netral (Firman), 7 pasir (Ali). */
+export const PALETTE = [0xbfeaff, 0xffd866, 0x3d5296, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff, 0xe2b66a];
