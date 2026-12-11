@@ -1,3 +1,4 @@
+// FILE: src/game/scene/entities.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/entities.ts)
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -785,7 +786,7 @@ export function createEntities() {
     g.add(swirl(0xff2a14, 18));
     const beam = createBolt(0xffe3bd, 0.36), beamGlow = createBolt(0xff2518, 1.15, true);
     g.add(beamGlow.mesh, beam.mesh);
-    const forks = Array.from({ length: 6 }, () => {
+    const forks = Array.from({ length: 8 }, () => {
       const arc = createBolt(0xff5235, 0.12, true);
       g.add(arc.mesh);
       return arc;
@@ -815,8 +816,9 @@ export function createEntities() {
     matOf(release.beamGlow.mesh).opacity = flash * 0.7;
 
     release.forks.forEach((arc, i) => {
-      const a = (i * TAU) / 6 + t * 0.6;
-      arc.set(Math.cos(a) * 7, 20 + Math.sin(t * 8 + i) * 4, Math.sin(a) * 7, Math.cos(a + 0.7) * 13, 0.2, Math.sin(a + 0.7) * 13, 2.8);
+      // 8 cabang petir tersebar rata (simetris) dari langit ke tepi pusaran
+      const a = (i * TAU) / 8 + t * 0.4;
+      arc.set(Math.cos(a) * 7, 21, Math.sin(a) * 7, Math.cos(a + 0.5) * 13, 0.2, Math.sin(a + 0.5) * 13, 1.6);
       matOf(arc.mesh).opacity = Math.min(1, (1 - k) * 3) * (0.55 + Math.sin(t * 25 + i) * 0.2);
     });
 
@@ -1369,7 +1371,13 @@ export function createEntities() {
     const [bow, arrow] = ob.children as [THREE.Group, THREE.Group];
     const draw = f.v || 0.48, t = f.t;
     ob.position.set(f.x, f.y, f.z);
-    ob.rotation.set(0, f.yaw, 0);
+    // c === 9: busur di LANGIT, anak panah-tombak mengarah KE BAWAH ke titik target (penutup combo tombak)
+    const down = f.c === 9;
+    const pitch = down ? Math.atan2(f.y - f.y2, Math.max(0.01, Math.hypot(f.x2 - f.x, f.z2 - f.z))) : 0;
+    ob.rotation.order = "YXZ";
+    ob.rotation.set(pitch, f.yaw, 0);
+    const cp = Math.cos(pitch), dX = Math.sin(f.yaw) * cp, dY = -Math.sin(pitch), dZ = Math.cos(f.yaw) * cp;
+    if (down) ob.scale.setScalar(2.4); else ob.scale.setScalar(1);
     const appear = ease(Math.min(1, t / 0.18));
     const fade = t < draw ? 1 : Math.max(0, 1 - (t - draw) / Math.max(0.05, f.dur - draw));
     bow.scale.setScalar(appear * (1 + (t > draw ? (t - draw) * 0.6 : 0)));
@@ -1379,17 +1387,127 @@ export function createEntities() {
     let az = 0.3 - 0.55 * ease(pull);
     if (t >= draw) {
       const u = Math.min(1, (t - draw) / 0.22);
-      az = -0.25 + Math.max(0, f.r - 3.6) * u;
+      const sc = down ? 2.4 : 1;
+      az = -0.25 + Math.max(0, (f.r - 3.6 * sc) / sc) * u;
       arrow.visible = u < 1;
       if (u < 1) {
-        const ax = f.x + Math.sin(f.yaw) * (az + 3.8), azw = f.z + Math.cos(f.yaw) * (az + 3.8);
-        halo(ax, f.y, azw, 4.5, 0, 0.9);
-        emit(Math.random() < 0.5 ? 6 : 0, ax, f.y, azw, 3, 1.4, -0.5, 0.45, 0.24);
+        const w = (az + 3.8) * sc;
+        const ax = f.x + dX * w, ay = f.y + dY * w, azw = f.z + dZ * w;
+        halo(ax, ay, azw, down ? 7 : 4.5, 0, 0.9);
+        for (let i = 0; i < (down ? 3 : 1); i++) emit(Math.random() < 0.5 ? 6 : 0, ax - dX * i * 1.5, ay - dY * i * 1.5, azw - dZ * i * 1.5, 3, 1.4, -0.5, 0.45, 0.24);
       }
     } else arrow.visible = true;
     arrow.position.set(0, 0, az);
-    halo(f.x + Math.sin(f.yaw) * 0.8, f.y, f.z + Math.cos(f.yaw) * 0.8, 3.6 * appear * fade, 0, 0.6);
-    if (t < draw && Math.random() < 0.6) emit(6, f.x + Math.sin(f.yaw) * 0.8 + (Math.random() - 0.5) * 1.2, f.y + (Math.random() - 0.5) * 2.4, f.z + Math.cos(f.yaw) * 0.8 + (Math.random() - 0.5) * 1.2, 1, 0.6, 0.4, 0.5, 0.18);
+    const hs = down ? 2.4 : 1;
+    halo(f.x + dX * 0.8 * hs, f.y + dY * 0.8 * hs, f.z + dZ * 0.8 * hs, 3.6 * appear * fade * hs, 0, 0.6);
+    if (t < draw && Math.random() < 0.6) emit(6, f.x + dX * 0.8 * hs + (Math.random() - 0.5) * 1.2 * hs, f.y + dY * 0.8 * hs + (Math.random() - 0.5) * 2.4 * hs, f.z + dZ * 0.8 * hs + (Math.random() - 0.5) * 1.2 * hs, 1, 0.6, 0.4, 0.5, 0.18);
+  });
+
+  // ---- FX.ICESHATTER: LEDAKAN GLETSER Anastasya — bukan bunga: kristal es bergerigi tak beraturan menyembur dari
+  //      tanah, retakan es menjalar, lalu gletser PECAH dan pecahan es terlempar berputar lalu jatuh karena gravitasi.
+  const crackTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const x = c.getContext("2d");
+    if (x) {
+      const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gr.addColorStop(0, "rgba(220,245,255,0.9)"); gr.addColorStop(0.35, "rgba(140,205,255,0.35)"); gr.addColorStop(1, "rgba(120,190,255,0)");
+      x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+      x.strokeStyle = "rgba(255,255,255,0.95)"; x.lineCap = "round";
+      let sd = 7;
+      const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 11; i++) {
+        let a = (i / 11) * Math.PI * 2 + rr() * 0.4, px = 128, py = 128;
+        x.lineWidth = 3.2;
+        x.beginPath(); x.moveTo(px, py);
+        for (let s2 = 0; s2 < 7; s2++) {
+          a += (rr() - 0.5) * 0.7; const L = 10 + rr() * 9;
+          px += Math.cos(a) * L; py += Math.sin(a) * L; x.lineTo(px, py);
+          if (rr() < 0.35) { const b = a + (rr() - 0.5) * 1.6; x.moveTo(px, py); x.lineTo(px + Math.cos(b) * 14, py + Math.sin(b) * 14); x.moveTo(px, py); }
+          x.lineWidth = Math.max(0.8, x.lineWidth - 0.35);
+        }
+        x.stroke();
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const SHARDS = 22;
+  const shardGeo = shard(0.28, 1.1, 0.35);
+  pool(FX.ICESHATTER, 6, () => {
+    const g = new THREE.Group();
+    // gletser: gugusan kristal bergerigi dengan sudut acak (deterministik), tinggi tidak seragam
+    const glacier = new THREE.Group();
+    const pb = new PB();
+    let sd = 11;
+    const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    pb.aim(crystal(0.7, 4.2, 5, 0.25), 0xf4fbff, Z, [0.15, 1, -0.1], 1, "glow").aim(crystal(1.05, 4.6, 5, 0.25), 0xcfeeff, Z, [0.15, 1, -0.1], 1, "ice");
+    for (let i = 0; i < 13; i++) {
+      const a = rr() * TAU, out = 0.25 + rr() * 0.95, len = 1.4 + rr() * 2.8, w = 0.28 + rr() * 0.4;
+      const p: V3 = [Math.cos(a) * out, 0, Math.sin(a) * out], d: V3 = [Math.cos(a) * (0.4 + rr() * 1.2), 1, Math.sin(a) * (0.4 + rr() * 1.2)];
+      pb.aim(crystal(w, len, 4 + (i % 3), 0.2 + rr() * 0.2, 0.7), i % 3 ? 0xdff3ff : 0xbfe6ff, p, d, 1, "lit");
+      pb.aim(crystal(w * 1.35, len * 1.06, 4 + (i % 3), 0.2, 0.7), 0xcfeeff, p, d, 1, "ice");
+      if (i % 3 === 0) pb.aim(crystal(w * 0.3, len * 1.1, 4, 0.2), 0xffffff, p, d, 1, "glow");
+    }
+    pb.build(glacier);
+    g.add(glacier);
+    // retakan es di tanah
+    const crack = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    crack.position.y = 0.06; g.add(crack);
+    // gelombang dingin
+    const wave = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 56).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    wave.position.y = 0.09; g.add(wave);
+    // pecahan es yang terlempar
+    const shards = new THREE.Group();
+    const sMat = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const sMat2 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, fog: false });
+    for (let i = 0; i < SHARDS; i++) shards.add(new THREE.Mesh(shardGeo, i % 4 === 0 ? sMat2 : sMat));
+    g.add(shards);
+    const glow = glowSprite(0xbfe6ff, 10, 0.6); glow.position.y = 1.6; g.add(glow);
+    g.userData["seed"] = Array.from({ length: SHARDS }, () => [rr() * TAU, 0.5 + rr(), 0.6 + rr() * 0.9, rr() * 10, 0.6 + rr() * 0.9]);
+    return g;
+  }, (ob, f, k, t) => {
+    const [glacier, crack, wave, shards, glow] = ob.children as [THREE.Group, THREE.Mesh, THREE.Mesh, THREE.Group, THREE.Sprite];
+    const R = f.r, life = f.dur, tt = f.t;
+    const BREAK = Math.min(0.55, life * 0.42); // gletser pecah pada detik ini
+    ob.position.set(f.x, 0, f.z);
+    ob.rotation.y = f.yaw;
+    // 1) gletser menyembur cepat dari tanah lalu retak & menyusut saat pecah
+    const rise = ease(Math.min(1, tt / 0.14));
+    const brk = tt > BREAK ? Math.min(1, (tt - BREAK) / 0.22) : 0;
+    glacier.visible = brk < 1;
+    const gs = R * 0.36;
+    glacier.scale.set(gs * (1 + brk * 0.25), gs * rise * (1 - brk), gs * (1 + brk * 0.25));
+    glacier.position.y = -brk * 0.6;
+    if (tt < BREAK) glacier.rotation.z = Math.sin(t * 70) * 0.015 * (tt / BREAK);
+    // 2) retakan menjalar
+    const cr = ease(Math.min(1, tt / 0.3));
+    crack.scale.setScalar(R * 1.15 * cr + 0.01);
+    matOf(crack).opacity = Math.min(1, (1 - k) * 1.8);
+    // 3) gelombang dingin saat pecah
+    const wu = tt > BREAK ? Math.min(1, (tt - BREAK) / 0.4) : 0;
+    wave.visible = tt > BREAK && wu < 1;
+    wave.scale.setScalar(R * (0.4 + wu * 1.2));
+    matOf(wave).opacity = 0.85 * (1 - wu);
+    // 4) pecahan es: terlempar keluar, berputar, jatuh karena gravitasi
+    const seeds = ob.userData["seed"] as number[][];
+    shards.visible = tt > BREAK;
+    if (tt > BREAK) {
+      const st = tt - BREAK, fadeS = Math.max(0, 1 - st / Math.max(0.2, life - BREAK));
+      shards.children.forEach((m, i) => {
+        const [a, sp, up, rot, sz] = seeds[i] as [number, number, number, number, number];
+        const v = R * 1.6 * sp, vy = R * 1.1 * up;
+        const yy = 0.6 + vy * st - 9.8 * st * st;
+        m.visible = yy > -0.2;
+        m.position.set(Math.cos(a) * v * st, Math.max(0.05, yy), Math.sin(a) * v * st);
+        m.rotation.set(rot + st * 9 * sp, rot * 0.5 + st * 7, st * 5);
+        m.scale.setScalar(Math.max(0.3, R * 0.16) * sz * (0.4 + 0.6 * fadeS));
+      });
+      ((shards.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * fadeS;
+      ((shards.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * fadeS;
+    }
+    glow.material.opacity = 0.7 * (tt < BREAK ? rise : Math.max(0, 1 - (tt - BREAK) / 0.4));
+    glow.scale.setScalar(R * (1.4 + wu));
+    if (tt > BREAK && tt < BREAK + 0.1) halo(f.x, 1.2, f.z, R * 2.2, 0, 0.9);
+    if (Math.random() < 0.5) { const a = Math.random() * TAU, r = Math.random() * R; emit(6, f.x + Math.cos(a) * r, 0.3 + Math.random() * 2, f.z + Math.sin(a) * r, 1, 1.2, 1.5, 0.7, 0.2); }
   });
 
   // ---- FX.WINDDRILL: satu pusaran angin besar MENDATAR searah tusukan Arthur (ujung runcing di depan pedang)
@@ -1744,18 +1862,24 @@ export function createEntities() {
         // Dentum halo cahaya merah tebal di sekitar Ea saat berputar
         halo(eaPoint.x, eaPoint.y, eaPoint.z, 7 * spinPower, 4, 0.75);
       } else {
-        // FASE 2: Gilgamesh mengarahkan Ea menunjuk ke bawah
-        // Ke-18 petir tebal langsung menyatu menyambar lurus ke titik target tanah 
+        // FASE 2: Gilgamesh mengarahkan Ea menunjuk ke bawah — petir tersusun SIMETRIS:
+        // 12 petir membentuk kerucut rapi (sudut sama rata, jari-jari sama) + 6 petir inti lurus ke pusat target
         const strikeProg = Math.min(1, (e.t - T2) / GIL_Q.strike);
+        const curY = eaPoint.y + (0 - eaPoint.y) * strikeProg;
         eaArcs.forEach(({ core, glow }, i) => {
-          const spreadA = (i * TAU) / 18 + Math.sin(t * 24 + i) * 0.25;
-          const groundSpread = (0.5 + (i % 4) * 0.8) * (1 - strikeProg * 0.6);
-          const targetX = e.x + Math.cos(spreadA) * groundSpread;
-          const targetZ = e.z + Math.sin(spreadA) * groundSpread;
-          const curY = eaPoint.y + (0 - eaPoint.y) * strikeProg;
-
-          core.set(eaPoint.x, eaPoint.y, eaPoint.z, targetX, curY, targetZ, 1.6, 0.052);
-          glow.set(eaPoint.x, eaPoint.y, eaPoint.z, targetX, curY, targetZ, 1.9, 0.25);
+          if (i < 12) {
+            const spreadA = (i * TAU) / 12 + t * 1.2;
+            const ring = 3.2 * (1 - strikeProg * 0.55);
+            const targetX = e.x + Math.cos(spreadA) * ring;
+            const targetZ = e.z + Math.sin(spreadA) * ring;
+            core.set(eaPoint.x, eaPoint.y, eaPoint.z, targetX, curY, targetZ, 0.9, 0.05);
+            glow.set(eaPoint.x, eaPoint.y, eaPoint.z, targetX, curY, targetZ, 1.1, 0.22);
+          } else {
+            const a = ((i - 12) * TAU) / 6 + t * -2;
+            const tx = e.x + Math.cos(a) * 0.45, tz = e.z + Math.sin(a) * 0.45;
+            core.set(eaPoint.x, eaPoint.y, eaPoint.z, tx, curY, tz, 0.5, 0.07);
+            glow.set(eaPoint.x, eaPoint.y, eaPoint.z, tx, curY, tz, 0.7, 0.3);
+          }
           matOf(core.mesh).opacity = 0.95;
           matOf(glow.mesh).opacity = 0.8;
         });
@@ -1780,14 +1904,18 @@ export function createEntities() {
     bladeAura.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
     gobAuraMat.opacity=0.32+Math.sin(t*9)*0.1;
     let nl=0,nsp=0;const chn=g.chains;
-    if(chn){const el=GIL_R.fade-chn.t,vis=Math.min(1,chn.t/(GIL_R.fade-GIL_R.bind));linkMat.opacity=spearMat.opacity=vis;
-      for(const an of chn.anchors){portal(an.x,an.y,an.z,an.ex,0,an.ez,0.75*Math.min(1,el/0.25)*vis);
-        const shoot=Math.min(1,el/0.35),end=enkiduSpearPose(an),dx=end.x-an.x,dy=end.y-an.y,dz=end.z-an.z,len=Math.hypot(dx,dy,dz)||1;
-        const spacing=Math.max(0.27,len/47),N=Math.min(48,Math.floor(len*shoot/spacing)+1);
-        for(let i=0;i<N&&nl<GIL_R.chains*48;i++){const u=Math.min(shoot,i*spacing/len),sag=Math.sin(u*PI)*0.3*(1-shoot*0.7);
-          o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(end.x,end.y,end.z);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
+    if(chn){
+      // Urutan memudar: rantai memudar dulu (t 1.7→0.7), BARU portal menutup (t 0.7→0)
+      const el=GIL_R.fade-chn.t,chainVis=Math.min(1,Math.max(0,(chn.t-0.7)/1.0)),portalVis=Math.min(1,Math.max(0,chn.t/0.7));
+      linkMat.opacity=spearMat.opacity=chainVis;
+      for(const an of chn.anchors){portal(an.x,an.y,an.z,an.hx,an.hy,an.hz,0.75*Math.min(1,el/0.25)*portalVis);
+        if(chainVis<=0.01||el<an.d)continue;
+        const dx=an.hx-an.x,dy=an.hy-an.y,dz=an.hz-an.z,len=Math.hypot(dx,dy,dz)||1;
+        const spacing=Math.max(0.27,len/47),N=Math.min(48,Math.floor(len/spacing)+1),slack=chn.caught?0.06:0.3;
+        for(let i=0;i<N&&nl<GIL_R.chains*48;i++){const u=Math.min(1,i*spacing/len),sag=Math.sin(u*PI)*slack;
+          o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(an.hx,an.hy,an.hz);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
         }
-        if(nsp<GIL_R.chains){const u=Math.min(shoot,1);o.position.set(an.x+dx*u,an.y+dy*u,an.z+dz*u);direction.set(o.position.x+end.direction.x,o.position.y+end.direction.y,o.position.z+end.direction.z);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
+        if(nsp<GIL_R.chains){o.position.set(an.hx,an.hy,an.hz);direction.set(an.hx+dx/len,an.hy+dy/len,an.hz+dz/len);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
       }
     }
     links.count=linkAura.count=nl;links.instanceMatrix.needsUpdate=linkAura.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
