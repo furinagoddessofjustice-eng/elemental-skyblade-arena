@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ARENA_R } from "../rules";
 import { mats } from "./builders";
 import { createSanctums } from "./sanctum";
+import { createArenaHD } from "./arenaHD";
 import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
 
@@ -56,10 +57,10 @@ const ARENAS: readonly Theme[] = [
   { skyBot: 0xa8dcff, skyMid: 0x4a82bd, skyTop: 0x132b54, cloud: 0xd6f0ff, sun: 0xd9f7ff, fog: 0x78b0dc, hemiSky: 0xc4ecff, hemiGnd: 0x3b638f, hemiInt: 1.45, dlCol: 0xdcf4ff, dlInt: 2.0, floor: 0x9cd8ff, stone: 0x355c85, ruin: 0x75b8e3, rune1: 0x38d4ff, rune2: 0xd9fbff, cry: 0x8ce8ff, cryEm: 0x1c79a8, mote1: 0xffffff, mote2: 0xa6e8ff, fall: -1.8, stars: 0.25, eclipse: 0, voidHole: 0, grass: false },
   // Stage 50: Volcanic Caldera / Obsidian Rift (obsidian hitam dengan retakan lava, hujan abu bara api)
   { skyBot: 0xff5a1f, skyMid: 0x8f2214, skyTop: 0x1a0808, cloud: 0x4a1e19, sun: 0xff822e, fog: 0x5c1c12, hemiSky: 0xff8c52, hemiGnd: 0x2e110d, hemiInt: 1.25, dlCol: 0xff9b4a, dlInt: 1.9, floor: 0x332b2d, stone: 0x1f191c, ruin: 0x332528, rune1: 0xff3b0a, rune2: 0xffb833, cry: 0xff6b26, cryEm: 0x9e2508, mote1: 0xff5e1a, mote2: 0xffc84a, fall: 1.3, stars: 0.1, eclipse: 0, voidHole: 0, grass: false },
-  // Stage 75: Abyssal Cosmic Void (cincin rune ungu, nebula galaksi, lubang hitam di langit)
-  { skyBot: 0x3d1c73, skyMid: 0x170b38, skyTop: 0x04020d, cloud: 0x34195e, sun: 0xc278ff, fog: 0x1b0d38, hemiSky: 0xa96eff, hemiGnd: 0x1a0d30, hemiInt: 1.15, dlCol: 0xc99eff, dlInt: 1.55, floor: 0x4a3b6e, stone: 0x1a132e, ruin: 0x3a2961, rune1: 0xa348ff, rune2: 0xf0d6ff, cry: 0xb86eff, cryEm: 0x571d9e, mote1: 0xb866ff, mote2: 0xf2dbff, fall: 0.2, stars: 1, eclipse: 0, voidHole: 1, grass: false },
-  // Stage 100: Divine Dawn (marmer emas, lautan awan dan berkas cahaya surgawi)
-  { skyBot: 0xffe7ad, skyMid: 0x89c9ef, skyTop: 0x3968b5, cloud: 0xfff7df, sun: 0xfff3b0, fog: 0xc9e2ef, hemiSky: 0xfff2cf, hemiGnd: 0x8294b5, hemiInt: 1.65, dlCol: 0xffe8a3, dlInt: 2.35, floor: 0xfff7e0, stone: 0xc4c2b8, ruin: 0xe5d9b7, rune1: 0xffcf55, rune2: 0xffffff, cry: 0xffe8a3, cryEm: 0x9a7426, mote1: 0xffe599, mote2: 0xffffff, fall: 0.35, stars: 0.08, eclipse: 0, voidHole: 0, grass: false },
+  // Stage 75: Galaksi Bintang Mati (nebula biru-magenta, galaksi spiral, planet bercincin, lantai lebih terang)
+  { skyBot: 0x2b4a9a, skyMid: 0x141c5a, skyTop: 0x02030f, cloud: 0x2a3a78, sun: 0x9fe8ff, fog: 0x141c48, hemiSky: 0xa8d8ff, hemiGnd: 0x2a2450, hemiInt: 1.55, dlCol: 0xd8ecff, dlInt: 2.0, floor: 0xe6e2ff, stone: 0x2a3150, ruin: 0x4a5688, rune1: 0x5ff0ff, rune2: 0xffffff, cry: 0x7fe8ff, cryEm: 0x1d6a9e, mote1: 0x8ff0ff, mote2: 0xffb8e8, fall: 0.2, stars: 1.2, eclipse: 0, voidHole: 1, grass: false },
+  // Stage 100: Pengadilan Surgawi (langit senja emas-hitam, marmer hitam berukir emas, patung hakim raksasa)
+  { skyBot: 0xffb456, skyMid: 0x4a2f63, skyTop: 0x0a0618, cloud: 0xffdca0, sun: 0xfff0b0, fog: 0x3e2c48, hemiSky: 0xffe6b8, hemiGnd: 0x3a2e40, hemiInt: 1.6, dlCol: 0xffe2a8, dlInt: 2.3, floor: 0xffffff, stone: 0x2a2420, ruin: 0xd8b060, rune1: 0xffc840, rune2: 0xfff6d8, cry: 0xffe0a0, cryEm: 0x8a6420, mote1: 0xffe08a, mote2: 0xffffff, fall: 0.35, stars: 0.8, eclipse: 0, voidHole: 0, grass: false },
   // Lantai 101: Senja Uruk (langit jingga-ungu lembut, bulan sabit emas, cahaya hangat yang nyaman di mata)
   { skyBot: 0xf0a868, skyMid: 0x7d6290, skyTop: 0x22295a, cloud: 0xe8b08a, sun: 0xffc878, fog: 0x8c7078, hemiSky: 0xffe0b8, hemiGnd: 0x6a4c36, hemiInt: 1.3, dlCol: 0xffd8a4, dlInt: 1.65, floor: 0xd8c09a, stone: 0x9c7a55, ruin: 0xb08c62, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xffd77a, mote2: 0xfff1c4, fall: 0.12, stars: 0.35, eclipse: 0, voidHole: 0, grass: false },
 ];
@@ -112,6 +113,9 @@ function floorTexture() {
 export function createWorld() {
   const root = new THREE.Group();
   const sanctums: THREE.Object3D[] = createSanctums();
+  const arenaHD = createArenaHD();
+  sanctums[2]?.add(arenaHD.arena75);
+  sanctums[3]?.add(arenaHD.arena100);
   const uruk = createUruk();
   const terrains = [...createBossTerrain(), uruk.terrain];
   root.add(...terrains);
@@ -490,6 +494,7 @@ export function createWorld() {
       time.value = t;
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
+      arenaHD.update(t, arenaIdx);
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0;
       clouds.visible = arenaIdx < 0 || arenaIdx === 3;
