@@ -544,6 +544,10 @@ export function createKingFx() {
   const sunDarkMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x0a0003, transparent: true, opacity: 0, depthWrite: false, fog: false });
   const sunDark = new THREE.Sprite(sunDarkMat); root.add(sunDark);
   const sunBlood = glowSprite(0xd0000c, 12, 0); root.add(sunBlood);
+  const sunPuffs = Array.from({ length: 12 }, (_, j) => {
+    const sp = j % 2 === 0 ? new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: 0x0a0003, transparent: true, opacity: 0, depthWrite: false, fog: false })) : glowSprite(0xe0000e, 3, 0);
+    sp.visible = false; root.add(sp); return sp;
+  });
   const SUNT = 90;
   const sunStrip = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xff3a14, 0.5), SUNT);
   const sunTrail: { a: number; t: number }[] = [];
@@ -579,9 +583,14 @@ export function createKingFx() {
   const auraVortexDark = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: galaxyTexture(true), transparent: true, opacity: 0, depthWrite: false, fog: false }));
   const auraVortexRed = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: bloodVortexTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   auraVortexDark.renderOrder = 2; auraVortexRed.renderOrder = 3;
-  const pillarGeo = new THREE.CylinderGeometry(1, 1.35, 1, 40, 1, true).translate(0, 0.5, 0);
-  const auraPillarDark = new THREE.Mesh(pillarGeo, darkMat(0)), auraPillarRed = new THREE.Mesh(pillarGeo, add(0xff1a10, 0));
-  root.add(auraVortexDark, auraVortexRed, auraPillarDark, auraPillarRed);
+  // REVISI: bukan tabung ke atas lagi — aura Ea DILEPASKAN dari tubuh Gilgamesh: arus-arus aura merah & hitam
+  // berpilin keluar dari dada turun ke pusaran di lantai, plus selubung aura gelap-merah di tubuhnya.
+  const AST_L = 7, AST_S = 18, AST = AST_L * AST_S;
+  const auraStream = inst(new THREE.CylinderGeometry(0.05, 0.16, 1, 8).rotateX(PI / 2), add(0xff1a10, 0), AST);
+  const auraStreamDark = inst(new THREE.CylinderGeometry(0.1, 0.26, 1, 8).rotateX(PI / 2), darkMat(0), AST);
+  const auraBodyDark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: 0x0a0003, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  const auraBodyRed = glowSprite(0xd0000c, 10, 0);
+  root.add(auraVortexDark, auraVortexRed, auraBodyDark, auraBodyRed);
   const darkArcs = inst(arcGeo, darkMat(0.9), 64 * ASEG);
   let nda = 0;
   const darkArc = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number) => {
@@ -613,9 +622,6 @@ export function createKingFx() {
   const lanePlane = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5);
   const rushLine = new THREE.Mesh(lanePlane, rushLineMat), rushCore = new THREE.Mesh(lanePlane, rushCoreMat);
   rushLine.position.y = 0.09; rushCore.position.y = 0.1; root.add(rushLine, rushCore);
-  const RUSHT = 48;
-  const rushTrail = inst(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), add(0xff2010, 0.55), RUSHT);
-  const rushTrailDark = inst(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), darkMat(0.5), RUSHT);
   const rushAura = glowSprite(0xff1a0a, 8, 0), rushAura2 = glowSprite(0x2a0006, 12, 0); rushAura2.material.blending = THREE.NormalBlending;
   root.add(rushAura2, rushAura);
   const RUSHW = 28;
@@ -628,6 +634,12 @@ export function createKingFx() {
   const twLayers = [twMat(0x050002, 0, false, 3), twMat(0xff1408, 0, true, 4), twMat(0xff6a5a, 0, true, 5)].map((m) => { const mesh = new THREE.Mesh(twGeo, m); root.add(mesh); return mesh; });
   const drGeo = new THREE.CylinderGeometry(0.18, 1, 1, 32, 1, true).translate(0, 0.5, 0).rotateX(PI / 2);
   const drLayers = [twMat(0x050002, 0, false, 3), twMat(0xff1408, 0, true, 4), twMat(0xff7060, 0, true, 6)].map((m) => { const mesh = new THREE.Mesh(drGeo, m); mesh.matrixAutoUpdate = false; root.add(mesh); return mesh; });
+  // REVISI 2: jejak terjangan BUKAN bulatan di tanah lagi — bor topan merah-hitam berlistrik yang tertinggal
+  // di sepanjang jalur terjangan (seperti E Arthur tapi lebih gahar), lalu memudar.
+  const RUSHT = 64;
+  const trGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0).rotateX(PI / 2);
+  const rushTrailMatDark = twMat(0x050002, 0.5, false, 2), rushTrailMat = twMat(0xff1408, 0.8, true, 2), rushTrailMatCore = twMat(0xff7a66, 0.45, true, 3);
+  const rushTrailDark = inst(trGeo, rushTrailMatDark, RUSHT), rushTrail = inst(trGeo, rushTrailMat, RUSHT), rushTrailCore = inst(trGeo, rushTrailMatCore, RUSHT);
 
   // ---------- Sinematik Fase 3 (Fate/Zero vs Iskandar): portal → kunci Ea → merah-merah → Ea utuh → hempasan aura ----------
   const cine = new THREE.Group(); root.add(cine);
@@ -1104,7 +1116,8 @@ export function createKingFx() {
     (waveSpike.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 20) * 0.15;
     {
       const on = !!auraSk && !!boss;
-      auraVortexDark.visible = auraVortexRed.visible = auraPillarDark.visible = auraPillarRed.visible = on;
+      auraVortexDark.visible = auraVortexRed.visible = auraBodyDark.visible = auraBodyRed.visible = on;
+      let nas = 0;
       if (on && auraSk && boss) {
         const ch = Math.min(1, auraSk.t / AC.charge);
         const end = auraSk.i >= AC.waves && !(k.waves?.length) ? 0 : 1;
@@ -1113,11 +1126,26 @@ export function createKingFx() {
         auraVortexRed.position.set(boss.x, 0.08, boss.z); auraVortexRed.rotation.set(-PI / 2, 0, -t * 2.2); auraVortexRed.scale.setScalar(R);
         (auraVortexDark.material as THREE.MeshBasicMaterial).opacity = 0.9 * ch * end;
         (auraVortexRed.material as THREE.MeshBasicMaterial).opacity = 0.85 * ch * end;
-        const ph = 4 + ch * 10;
-        auraPillarDark.position.set(boss.x, 0, boss.z); auraPillarDark.scale.set(2.6 + ch * 1.4, ph, 2.6 + ch * 1.4); auraPillarDark.rotation.y = t * 3;
-        auraPillarRed.position.set(boss.x, 0, boss.z); auraPillarRed.scale.set(2.2 + ch * 1.2, ph * 0.9, 2.2 + ch * 1.2); auraPillarRed.rotation.y = -t * 4;
-        (auraPillarDark.material as THREE.MeshBasicMaterial).opacity = 0.32 * ch * end;
-        (auraPillarRed.material as THREE.MeshBasicMaterial).opacity = (0.22 + Math.sin(t * 18) * 0.06) * ch * end;
+        // selubung aura di tubuh
+        auraBodyDark.position.set(chX, chY, chZ); auraBodyDark.material.opacity = 0.7 * ch * end; auraBodyDark.scale.setScalar(7 + ch * 4 + Math.sin(t * 5) * 0.5);
+        auraBodyRed.position.set(chX, chY, chZ); auraBodyRed.material.opacity = (0.55 + Math.sin(t * 16) * 0.12) * ch * end; auraBodyRed.scale.setScalar(8 + ch * 5);
+        // arus aura berpilin keluar dari dada → lantai pusaran (mengalir terus ke luar = aura dilepaskan)
+        if (end) for (let l = 0; l < AST_L; l++) {
+          for (let si = 0; si < AST_S; si++) {
+            const u = ((si / AST_S) + t * 0.7 + l * 0.13) % 1, du = 0.06;
+            const pt = (uu: number) => {
+              const a = (l / AST_L) * TAU + uu * 2.8 + t * 1.6, r = 0.8 + uu * R * 0.95;
+              return [boss.x + Math.cos(a) * r, chY * (1 - uu) ** 1.6 + 0.25, boss.z + Math.sin(a) * r] as const;
+            };
+            const [x0, y0, z0] = pt(u), [x1, y1, z1] = pt(Math.min(1, u + du));
+            o.position.set(x0, y0, z0); v.set(x1, y1, z1); const L = o.position.distanceTo(v) + 0.05; o.lookAt(v);
+            const w = (0.45 + u * 1.0) * ch * (1 - u * 0.35);
+            o.scale.set(w, w, L); o.updateMatrix();
+            auraStream.setMatrixAt(nas, o.matrix); auraStreamDark.setMatrixAt(nas, o.matrix); nas++;
+          }
+        }
+        (auraStream.material as THREE.MeshBasicMaterial).opacity = (0.7 + Math.sin(t * 22) * 0.12) * ch * end;
+        (auraStreamDark.material as THREE.MeshBasicMaterial).opacity = 0.3 * ch * end;
         // petir hitam-merah menyambar dari langit & menjalar di permukaan pusaran
         if (end) for (let j = 0; j < 6; j++) {
           const a = Math.random() * TAU, rr = R * (0.3 + Math.random() * 0.7);
@@ -1125,6 +1153,7 @@ export function createKingFx() {
           else darkArc(boss.x, 0.15, boss.z, boss.x + Math.cos(a) * rr, 0.15 + Math.random() * 1.5, boss.z + Math.sin(a) * rr, 0.06);
         }
       }
+      auraStream.count = auraStreamDark.count = nas; auraStream.instanceMatrix.needsUpdate = auraStreamDark.instanceMatrix.needsUpdate = true;
     }
     if (auraSk && boss) {
       // cincin angin berputar di bilah Ea selama mengisi & melepas gelombang
@@ -1148,7 +1177,8 @@ export function createKingFx() {
       tipGlow.position.set(eTx, eTy, eTz); tipGlow2.position.set(eTx, eTy, eTz);
       tipGlow.material.opacity = 0.7 + Math.sin(t * 30) * 0.2; tipGlow.scale.setScalar(3.5 + Math.sin(t * 13) * 0.6);
       tipGlow2.material.opacity = 0.9;
-      for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, r = 0.8 + Math.random() * 1.8; arc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 2.2, eTz + Math.sin(a) * r, 0.045, 0.5); }
+      const tipN = esk.kind === 10 || esk.kind === 12 ? 1 : 3;
+      for (let i = 0; i < tipN; i++) { const a = Math.random() * TAU, r = 0.8 + Math.random() * 1.8; arc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 2.2, eTz + Math.sin(a) * r, 0.045, 0.5); }
     }
     // --- badai petir purba ---
     const SC = KING.eaStorm;
@@ -1237,20 +1267,30 @@ export function createKingFx() {
       });
       // REVISI Pemisah Langit & Bumi: aura hitam-merah menyelimuti tubuh + listrik kecil merah & hitam di sekitarnya
       sunDark.visible = sunBlood.visible = isSunder;
+      if (!isSunder) sunPuffs.forEach((sp) => (sp.visible = false));
       if (isSunder) {
         const pw = (0.55 + ch * 0.45) * fade * (sweeping ? 1.15 : 1);
         sunDark.position.set(chX, chY, chZ); sunDarkMat.opacity = Math.min(0.85, 0.6 * pw); sunDark.scale.setScalar(9 + ch * 4 + Math.sin(t * 5) * 0.6);
         sunBlood.position.set(chX, chY, chZ); sunBlood.material.opacity = 0.55 * pw * (0.85 + Math.sin(t * 17) * 0.15); sunBlood.scale.setScalar(11 + ch * 5);
-        for (let j = 0; j < 7; j++) {
+        // REVISI 2: petir dikurangi, aura merah-hitam diperbanyak (gumpalan aura berputar & naik di sekeliling tubuh)
+        sunPuffs.forEach((sp, j) => {
+          const dark = j % 2 === 0, ph = (t * 0.55 + j / sunPuffs.length) % 1;
+          const a = (j / sunPuffs.length) * TAU + t * (dark ? 1.1 : -1.4), r = 1.6 + Math.sin(t * 2 + j) * 0.6 + ph * 1.4;
+          sp.position.set(chX + Math.cos(a) * r, chY - 2 + ph * 5, chZ + Math.sin(a) * r);
+          sp.material.opacity = (dark ? 0.75 : 0.6) * pw * Math.sin(ph * PI);
+          sp.scale.setScalar((dark ? 4.2 : 3.4) * (0.7 + ph * 0.8));
+          sp.visible = true;
+        });
+        for (let j = 0; j < 3; j++) {
           const a = Math.random() * TAU, r = 1.2 + Math.random() * 3.2, y = chY + (Math.random() - 0.5) * 4.5;
           const x0 = chX + Math.cos(a) * r * 0.4, z0 = chZ + Math.sin(a) * r * 0.4, x1 = chX + Math.cos(a + 0.8) * r, z1 = chZ + Math.sin(a + 0.8) * r;
-          if (j < 4) arc(x0, y, z0, x1, y + (Math.random() - 0.5) * 2, z1, 0.035, 0.7);
+          if (j < 1) arc(x0, y, z0, x1, y + (Math.random() - 0.5) * 2, z1, 0.03, 0.6);
           else darkArc(x0, y, z0, x1, y + (Math.random() - 0.5) * 2, z1, 0.04);
         }
         // listrik kecil di sepanjang bilah angin saat menyapu
         if (sweeping) {
           const u3 = (su.t - SD.charge) / SD.sweep, a3 = su.sx + su.dx * SD.arc * u3;
-          for (let j = 0; j < 4; j++) {
+          for (let j = 0; j < 2; j++) {
             const f = Math.random(), bx = boss.x + Math.cos(a3) * SD.len * f, bz = boss.z + Math.sin(a3) * SD.len * f, by = eTy * (1 - f) + 0.2;
             const a = Math.random() * TAU, r = 1 + Math.random() * 2;
             if (j % 2) arc(bx, by, bz, bx + Math.cos(a) * r, by + (Math.random() - 0.2) * 2, bz + Math.sin(a) * r, 0.04, 0.8);
@@ -1275,7 +1315,7 @@ export function createKingFx() {
           const rs = wv * (0.9 + f * 1.3); o.scale.set(rs, rs, rs); o.updateMatrix(); bladeRings.setMatrixAt(nbr2++, o.matrix);
         }
       }
-    } else { bladeOuter.visible = bladeMid.visible = bladeCore.visible = false; sunDark.visible = sunBlood.visible = false; if (sunTrail.length) sunTrail.length = 0; sunLastT = -1; }
+    } else { bladeOuter.visible = bladeMid.visible = bladeCore.visible = false; sunDark.visible = sunBlood.visible = false; sunPuffs.forEach((sp) => (sp.visible = false)); if (sunTrail.length) sunTrail.length = 0; sunLastT = -1; }
     sunWind.count = nw; sunWind2.count = nsp2; sunWind.instanceMatrix.needsUpdate = sunWind2.instanceMatrix.needsUpdate = true;
     bladeRings.count = nbr2; bladeRings.instanceMatrix.needsUpdate = true;
     // jejak tanah terbelah: strip merah di lantai yang memudar perlahan
@@ -1351,15 +1391,28 @@ export function createKingFx() {
         }
       }
       let ntr = 0;
-      for (const tr of (rs ? k.trail : null) ?? []) {
-        if (ntr >= RUSHT) break;
-        const f = 1 - tr.t / RC.trail, sc = 1.5 * Math.max(0.05, f) * (0.9 + Math.sin(t * 12 + ntr) * 0.1);
-        o.position.set(tr.x, 0.075, tr.z); o.rotation.set(0, 0, 0); o.scale.setScalar(sc * 1.25); o.updateMatrix(); rushTrailDark.setMatrixAt(ntr, o.matrix);
-        o.position.y = 0.085; o.scale.setScalar(sc); o.updateMatrix(); rushTrail.setMatrixAt(ntr, o.matrix);
-        if (Math.random() < 0.08) arc(tr.x, 0.1, tr.z, tr.x + (Math.random() - 0.5) * 2, 0.8 + Math.random(), tr.z + (Math.random() - 0.5) * 2, 0.04, 0.6);
+      const trl = (rs ? k.trail : null) ?? [];
+      for (let i = 1; i < trl.length && ntr < RUSHT; i++) {
+        const ta = trl[i - 1]!, tb = trl[i]!, dl = Math.hypot(tb.x - ta.x, tb.z - ta.z);
+        if (dl > 12 || dl < 0.01) continue;
+        const f = Math.max(0, 1 - tb.t / RC.trail), rad = RC.w * 0.95 * (0.35 + 0.65 * f) * (1 + Math.sin(t * 30 + i) * 0.06);
+        const ex = (tb.x - ta.x) / dl, ez = (tb.z - ta.z) / dl;
+        o.position.set(ta.x - ex * 0.4, 1.2 + Math.sin(t * 6 + i * 0.7) * 0.08, ta.z - ez * 0.4); v.set(tb.x + ex * 0.4, o.position.y, tb.z + ez * 0.4);
+        o.lookAt(v); o.rotateZ(t * 14 + i);
+        const L = dl + 0.8;
+        o.scale.set(rad * 1.2, rad * 1.2, L); o.updateMatrix(); rushTrailDark.setMatrixAt(ntr, o.matrix);
+        o.scale.set(rad, rad, L); o.updateMatrix(); rushTrail.setMatrixAt(ntr, o.matrix);
+        o.scale.set(rad * 0.55, rad * 0.55, L); o.updateMatrix(); rushTrailCore.setMatrixAt(ntr, o.matrix);
+        if (Math.random() < 0.12 * f) {
+          const a = Math.random() * TAU;
+          if (Math.random() < 0.6) arc(ta.x + Math.cos(a) * rad, 1.2 + Math.sin(a) * rad, ta.z + Math.sin(a) * rad, tb.x + Math.cos(a + 1) * rad * 1.3, 1.2 + Math.sin(a + 1) * rad, tb.z + Math.sin(a + 1) * rad * 1.3, 0.04, 0.7);
+          else darkArc(ta.x, 1.2, ta.z, tb.x + Math.cos(a) * rad * 1.4, 1.2 + Math.sin(a) * rad, tb.z + Math.sin(a) * rad * 1.4, 0.05);
+        }
         ntr++;
       }
-      rushTrail.count = rushTrailDark.count = ntr; rushTrail.instanceMatrix.needsUpdate = rushTrailDark.instanceMatrix.needsUpdate = true;
+      rushTrail.count = rushTrailDark.count = rushTrailCore.count = ntr;
+      rushTrail.instanceMatrix.needsUpdate = rushTrailDark.instanceMatrix.needsUpdate = rushTrailCore.instanceMatrix.needsUpdate = true;
+      for (const [mt, sp] of [[rushTrailMatDark, 1.5], [rushTrailMat, 2.4], [rushTrailMatCore, 3.2]] as const) if (mt.map) mt.map.offset.y = -t * sp;
     }
     // --- Sinematik Fase 3 (REVISI): portal → kunci Ea → tirai sirkuit merah dari langit → Ea utuh → hempasan topan ---
     {
@@ -1372,7 +1425,8 @@ export function createKingFx() {
         const yaw = boss.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
         const px = chX + fx * 2.4, py = chY + 0.3, pz = chZ + fz * 2.4;
         // portal emas di depan Gilgamesh
-        const pOpen = Math.min(1, ct / 0.6) * (ct > t3 ? Math.max(0, 1 - (ct - t3) / 0.6) : 1);
+        const rage = (cn.rage ?? 0) > 0;
+        const pOpen = rage ? 0 : Math.min(1, ct / 0.6) * (ct > t3 ? Math.max(0, 1 - (ct - t3) / 0.6) : 1);
         cPortal.position.set(px, py, pz); cPortal.lookAt(px + fx, py, pz + fz); cPortal.rotateZ(t * 1.5); cPortal.scale.setScalar(1.8 * pOpen + 0.001);
         cPortalRing.position.copy(cPortal.position); cPortalRing.quaternion.copy(cPortal.quaternion); cPortalRing.scale.setScalar(1.85 * pOpen + 0.001);
         cPortalGlow.position.set(px, py, pz); cPortalGlow.scale.setScalar(5 * pOpen + 0.01);
@@ -1381,7 +1435,7 @@ export function createKingFx() {
         const redK = ct < t2 ? 0 : Math.min(1, (ct - t2) / 0.5);
         cPortalMat.color.setRGB(1, 0.79 - redK * 0.65, 0.29 - redK * 0.25);
         // kunci: keluar dari portal, ditarik ke tangan, lalu diputar
-        const keyOn = ct > t1 * 0.7 && ct < t3 + 0.4;
+        const keyOn = !rage && ct > t1 * 0.7 && ct < t3 + 0.4;
         keyGrp.visible = keyOn;
         const kx = px - fx * 1.6, ky = py, kz = pz - fz * 1.6;
         if (keyOn) {
