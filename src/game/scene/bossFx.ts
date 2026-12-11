@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { BFX, type BFx, type Game } from "../engine";
 import { PB, box, crystal, cyl, mats } from "./builders";
+import { plate } from "./heroKit";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -101,6 +102,37 @@ export function createBossFx() {
   // ---------- Sinar tanah
   const rayFloor = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0.85), 40);
   const rayWall = inst(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(PI / 2).translate(0, 0, 0.5), add(0.5), 80);
+
+  // ---------- Pedang suci raksasa (jatuh dari langit & menancap) — bilah putih-emas, pelindung bersayap, gagang & permata
+  const swordPB = new PB()
+    .add(plate([[-0.32, 0], [0.32, 0], [0.28, -4.6], [0, -5.6], [-0.28, -4.6]], 0.12, 0.03), 0xfff8e6)
+    .add(plate([[-0.06, -0.25], [0.06, -0.25], [0.05, -4.3], [0, -4.8], [-0.05, -4.3]], 0.16, 0.01), 0xf2c84a)
+    .add(plate([[-1.3, 0.15], [-0.3, 0], [0.3, 0], [1.3, 0.15], [1.55, 0.5], [0.8, 0.32], [0, 0.42], [-0.8, 0.32], [-1.55, 0.5]], 0.22, 0.03), 0xf2c84a)
+    .add(cyl(0.1, 0.12, 1.2, 10), 0xb88a2a, [0, 1.0, 0])
+    .add(new THREE.OctahedronGeometry(0.2), 0x66d8ff, [0, 0.25, 0.12])
+    .add(new THREE.SphereGeometry(0.2, 12, 8), 0xf2c84a, [0, 1.7, 0]);
+  const sword = inst(swordPB.geometry("lit")!, toon(), 40);
+  const swordGlow = inst(new THREE.CylinderGeometry(0.5, 0.5, 1, 16, 1, true).translate(0, 0.5, 0), add(0.55), 40);
+  const swordMark = inst(new THREE.RingGeometry(0.55, 1, 32).rotateX(-PI / 2), add(0.8), 40);
+  // ---------- Tombak cahaya (dilempar miring, menancap)
+  const spearPB = new PB()
+    .add(cyl(0.07, 0.07, 4.2, 8), 0xf2c84a, [0, -2.1, 0])
+    .add(plate([[-0.28, 0], [0.28, 0], [0, 1.3]], 0.1, 0.02), 0xffffff, [0, 0, 0])
+    .add(plate([[-0.5, -0.1], [-0.1, 0.25], [0, 0], [0.1, 0.25], [0.5, -0.1], [0, 0.1]], 0.1, 0.02), 0xf2c84a, [0, -0.1, 0]);
+  const spear = inst(spearPB.geometry("lit")!.rotateX(PI / 2), toon(), 40);
+  const spearTrail = inst(new THREE.ConeGeometry(0.35, 1, 10, 1, true).rotateX(-PI / 2).translate(0, 0, -0.5), add(0.6), 40);
+  // ---------- Roda takhta (Ophanim): cincin emas berbilah yang berputar
+  const wheelRing = inst(new THREE.TorusGeometry(1, 0.05, 8, 64).rotateX(PI / 2), add(0.95), 12);
+  const wheelBladePB = new PB().add(plate([[0, -0.18], [1.1, -0.06], [1.5, 0.15], [1.0, 0.12], [0, 0.18]], 0.08, 0.02), 0xfff2c0);
+  const wheelBlade = inst(wheelBladePB.geometry("lit")!.rotateX(PI / 2), toon(), 12 * 10);
+  // ---------- Bulu malaikat tajam (terbang menyebar)
+  const featherPB = new PB().add(plate([[0, 0], [0.16, 0.25], [0.12, 1.1], [0, 1.45], [-0.12, 1.1], [-0.16, 0.25]], 0.05, 0.01), 0xffffff);
+  const feather = inst(featherPB.geometry("lit")!.rotateX(PI / 2), toon(), 160);
+  const featherGlow = inst(new THREE.OctahedronGeometry(0.35), add(0.8), 160);
+  // ---------- Geiser lava / es (kolom menyembur dari tanah)
+  const geyser = inst(new THREE.CylinderGeometry(0.6, 1, 1, 18, 1, true).translate(0, 0.5, 0), add(0.75), 48);
+  const geyserCore = inst(new THREE.CylinderGeometry(0.3, 0.55, 1, 12, 1, true).translate(0, 0.5, 0), add(0.95), 48);
+  const geyserBlob = inst(new THREE.IcosahedronGeometry(0.5, 1), add(0.9), 48 * 6);
 
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
 
@@ -242,6 +274,63 @@ export function createBossFx() {
           put(spike, b.c === 0 ? 0xbfeeff : b.c === 3 ? 0xe2d6c4 : 0xffffff);
           o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * 1.3);
           put(spikeGlow, c, 0.6 * (1 - sink));
+        } else if (b.k === BFX.SWORD) {
+          if (sword.count >= 40) continue;
+          // tanda di tanah sejak awal; pedang muncul dari langit 0.45 dtk sebelum menghantam
+          const fallT = 0.45, k0 = (b.t - (b.d - fallT)) / fallT, sink = clamp01((b.t - (b.dur - 0.35)) / 0.35);
+          o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0);
+          o.scale.setScalar(b.r * (b.t < b.d ? 0.5 + 0.5 * clamp01(b.t / Math.max(0.1, b.d)) : 1.15));
+          put(swordMark, c, (b.t < b.d ? 0.5 + Math.sin(time * 16) * 0.3 : 1 - sink));
+          if (k0 > 0) {
+            const u = clamp01(k0), sc = b.r * 0.5, y = 5.6 * sc * 0.8 + (1 - u * u) * 22 - sink * 6 * sc;
+            o.position.set(b.x, y, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(sc);
+            put(sword, 0xffffff);
+            if (u < 1) { o.position.set(b.x, y, b.z); o.rotation.set(0, 0, 0); o.scale.set(0.7 * b.r * 0.5, 12, 0.7 * b.r * 0.5); put(swordGlow, hot, 0.6); }
+          }
+        } else if (b.k === BFX.SPEAR) {
+          if (spear.count >= 40 || b.t < b.d - 0.4) continue;
+          const u = clamp01((b.t - (b.d - 0.4)) / 0.4), stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.3)) / 0.3);
+          v.set(b.x2 - b.x, -b.y, b.z2 - b.z).normalize();
+          o.position.set(b.x + (b.x2 - b.x) * u, b.y * (1 - u) + (stuck ? 1.2 : 0) - sink * 3, b.z + (b.z2 - b.z) * u);
+          o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v);
+          o.scale.setScalar(b.r);
+          put(spear, 0xffffff);
+          if (!stuck) { o.scale.set(b.r, b.r, 6); put(spearTrail, hot, 0.8); }
+          o.quaternion.identity();
+        } else if (b.k === BFX.WHEEL) {
+          if (wheelRing.count >= 12) continue;
+          const u = clamp01(b.t / b.dur), grow = Math.min(1, b.t * 2.5), fade = Math.min(1, (1 - u) * 5);
+          const spin = time * (b.t < b.d ? 2 : 7) + seed;
+          for (let ri = 0; ri < 2; ri++) { o.position.set(b.x, 0.6 + ri * 0.35, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * grow * (ri ? 0.55 : 1)); put(wheelRing, ri ? hot : c, fade); }
+          for (let i = 0; i < 10; i++) {
+            const a = spin + (i * TAU) / 10, R = b.r * grow * 0.8;
+            o.position.set(b.x + Math.cos(a) * R, 0.8, b.z + Math.sin(a) * R);
+            o.rotation.set(0, -a - PI / 2, 0); o.scale.setScalar(Math.max(0.6, b.r * 0.22) * fade);
+            put(wheelBlade, 0xffffff);
+          }
+        } else if (b.k === BFX.FEATHER) {
+          if (b.t < b.d) continue;
+          const u = flash(b), fade = Math.min(1, (1 - u) * 6);
+          for (let i = 0; i < 7; i++) {
+            if (feather.count >= 160) break;
+            const sp = (i - 3) * 0.06, dist = u * b.r, a = b.yaw + sp;
+            o.position.set(b.x + Math.sin(a) * dist, b.y + Math.sin(i * 1.7) * 0.3, b.z + Math.cos(a) * dist);
+            o.rotation.set(0, a, Math.sin(time * 9 + i) * 0.3); o.scale.setScalar(1.6);
+            put(feather, 0xffffff);
+            o.scale.setScalar(0.8 * fade); put(featherGlow, c, fade);
+          }
+        } else if (b.k === BFX.GEYSER) {
+          if (geyser.count >= 48) continue;
+          o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0);
+          if (b.t < b.d) { o.scale.setScalar(b.r * clamp01(b.t / Math.max(0.1, b.d)) * 0.6); put(swordMark, c, 0.5 + Math.sin(time * 18) * 0.3); continue; }
+          const k = b.t - b.d, u = flash(b), h = Math.min(1, k / 0.15) * (1 - u * u) * 9 * b.r / 2.5;
+          o.position.set(b.x, 0, b.z); o.rotation.set(0, time * 3, 0); o.scale.set(b.r * 0.9, Math.max(0.01, h), b.r * 0.9);
+          put(geyser, c, 1 - u); o.scale.set(b.r * 0.6, Math.max(0.01, h * 1.1), b.r * 0.6); put(geyserCore, hot, 1 - u);
+          for (let i = 0; i < 6; i++) {
+            const hh = hash(i + seed), ff = (k * 1.6 + hh) % 1;
+            o.position.set(b.x + Math.cos(i * 2.4 + seed) * b.r * 0.6 * ff, h * (0.4 + ff * 0.8) - ff * ff * 3, b.z + Math.sin(i * 2.4 + seed) * b.r * 0.6 * ff);
+            o.scale.setScalar(b.r * 0.35 * (1 - ff)); put(geyserBlob, i % 2 ? c : hot, 1 - u);
+          }
         } else if (b.k === BFX.RAY) {
           if (b.t < b.d || rayFloor.count >= 40) continue;
           const u = flash(b), k = (1 - u) * Math.min(1, (b.t - b.d) * 10);
