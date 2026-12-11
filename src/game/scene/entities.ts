@@ -715,8 +715,7 @@ export function createEntities() {
     const groundArcs = Array.from({ length: 16 }, () => {
       const glow = createBolt(0xff160b, 0.045, true);
       const core = createBolt(0xfff2e0, 0.014, true);
-      glow.mesh.material.depthTest = false;
-      core.mesh.material.depthTest = false;
+      // (depthTest tetap aktif: retakan tidak lagi tembus terlihat di atas karakter / dinding)
       glow.mesh.renderOrder = 8;
       core.mesh.renderOrder = 9;
       g.add(glow.mesh, core.mesh);
@@ -1266,6 +1265,66 @@ export function createEntities() {
     halo(f.x, f.y, f.z, 8 * s * (1 + Math.sin(t * 9) * 0.08), 3, 0.75);
     const a = Math.random() * TAU, reach = 5.6 * f.r;
     emit(3, f.x + Math.cos(a) * reach, 0.3 + Math.random() * 2, f.z + Math.sin(a) * reach, 2, 1.5, 0, 0.6, 0.36);
+  });
+  // ---- Tornado angin (Arthur E): pita-pita angin berputar berbentuk corong, hijau (tersegel) / emas (Excalibur)
+  const windTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = 128; cv.height = 256;
+    const x = cv.getContext("2d")!;
+    for (let i = 0; i < 22; i++) {
+      const y0 = Math.random() * 256, w = 3 + Math.random() * 7, a = 0.25 + Math.random() * 0.55;
+      const grd = x.createLinearGradient(0, 0, 128, 0);
+      grd.addColorStop(0, "rgba(255,255,255,0)"); grd.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(2)})`); grd.addColorStop(1, "rgba(255,255,255,0)");
+      x.strokeStyle = grd; x.lineWidth = w;
+      x.beginPath(); x.moveTo(0, y0); x.bezierCurveTo(40, y0 - 30, 90, y0 - 50, 128, y0 - 70); x.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  pool(FX.CYCLONE, 10, () => {
+    const g = new THREE.Group();
+    const layers: [number, number, number, number][] = [[1.9, 0.35, 4.6, 0.85], [1.35, 0.25, 4.0, 0.95], [2.4, 0.6, 3.2, 0.5]];
+    layers.forEach(([top, bot, h, op], i) => {
+      const geo = new THREE.CylinderGeometry(top, bot, h, 24, 4, true);
+      geo.translate(0, h / 2, 0);
+      const tex = windTex.clone(); tex.needsUpdate = true; tex.repeat.set(2 + i, 1);
+      const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }));
+      g.add(me);
+    });
+    const base = swirl(0xffffff, 2.2); base.position.y = 0.06; g.add(base);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0, f.z);
+    const grow = Math.min(1, f.t / 0.18), fade = Math.min(1, (1 - k) * 3);
+    ob.scale.set(f.r * grow, f.r * (0.6 + 0.4 * grow), f.r * grow);
+    const col = TINT[f.c] ?? 0x7dffa0;
+    ob.children.forEach((c, i) => {
+      const m = matOf(c);
+      m.color.setHex(i === 1 ? 0xffffff : col);
+      m.opacity = (i === 3 ? 0.55 : i === 1 ? 0.7 : 0.85) * fade;
+      c.rotation.y = t * (9 + i * 3) * (i % 2 ? -1 : 1);
+      if (m.map && i < 3) m.map.offset.y = -t * (1.6 + i * 0.5);
+    });
+    halo(f.x, 1.6 * f.r, f.z, 4 * f.r * fade, f.c, 0.45);
+    if (Math.random() < 0.7) { const a = Math.random() * TAU, rr = (0.6 + Math.random()) * f.r; emit(f.c, f.x + Math.cos(a) * rr, Math.random() * 4 * f.r, f.z + Math.sin(a) * rr, 1, 3, -0.6, 0.45, 0.16); }
+  });
+  // ---- Bilah sabit energi yang melesat lurus (Ali, Firman, Celestial Sovereign)
+  const bladeArcGeo = (() => { const g = new THREE.RingGeometry(0.72, 1, 40, 1, -PI * 0.42, PI * 0.84); g.rotateX(-PI / 2); g.rotateY(PI / 2); return g; })();
+  pool(FX.CRESCENT, 24, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(bladeArcGeo, fxMat(0xffffff, 0.9, true)));
+    const core = new THREE.Mesh(bladeArcGeo, fxMat(0xffffff, 1, true)); core.scale.set(0.96, 1, 0.96); core.position.y = 0.01; g.add(core);
+    return g;
+  }, (ob, f, k) => {
+    const d = f.v * ease(k);
+    ob.position.set(f.x + Math.sin(f.yaw) * d, f.y, f.z + Math.cos(f.yaw) * d);
+    ob.rotation.set(0, f.yaw, 0);
+    ob.scale.setScalar(f.r * (0.7 + 0.3 * k));
+    const col = TINT[f.c] ?? 0xffffff, fade = Math.min(1, (1 - k) * 2.5);
+    matOf(ob.children[0]!).color.setHex(col); matOf(ob.children[0]!).opacity = 0.85 * fade;
+    matOf(ob.children[1]!).opacity = 0.75 * fade;
+    halo(ob.position.x, f.y, ob.position.z, f.r * 1.6 * fade, f.c, 0.5);
   });
   pool(FX.DOMAIN, 1, () => {
     const g = new THREE.Group();
