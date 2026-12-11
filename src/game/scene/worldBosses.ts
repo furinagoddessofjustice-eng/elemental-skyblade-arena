@@ -476,9 +476,11 @@ function kingOfHeroes(): BossRig {
   // Merodach di tangan kanan (skill Merodach): pedang dicabut dari portal di samping lalu dipakai menerjang
   const meroGrp = new THREE.Group(); meroGrp.position.set(0, -0.62, 0); r.armR.add(meroGrp);
   const meroGeo = treasureGeometries()[10]!;
-  const meroMesh = new THREE.Mesh(meroGeo, mats().lit); meroMesh.rotation.x = PI / 2; meroMesh.scale.setScalar(0.62); meroMesh.position.y = -0.45 * 0.62;
+  /** Ukuran Merodach di tangan (lebih ramping & proporsional, sebelumnya 0.62). */
+  const MERO_S = 0.44;
+  const meroMesh = new THREE.Mesh(meroGeo, mats().lit); meroMesh.rotation.x = PI / 2; meroMesh.scale.setScalar(MERO_S); meroMesh.position.y = -0.45 * MERO_S;
   const meroAuraMat = goldAuraMaterial(0.3);
-  const meroAura = new THREE.Mesh(meroGeo, meroAuraMat); meroAura.rotation.x = PI / 2; meroAura.scale.set(0.62 * 1.3, 0.62 * 1.3, 0.62 * 1.04); meroAura.position.y = -0.45 * 0.62;
+  const meroAura = new THREE.Mesh(meroGeo, meroAuraMat); meroAura.rotation.x = PI / 2; meroAura.scale.set(MERO_S * 1.35, MERO_S * 1.35, MERO_S * 1.04); meroAura.position.y = -0.45 * MERO_S;
   meroGrp.add(meroMesh); outline(meroGrp); meroGrp.add(meroAura); meroGrp.visible = false;
   const anim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0 };
   const fake = { gate: null as object | null, ea: null as { t: number } | null, p: { x: 0, y: 0, z: 0 } };
@@ -506,8 +508,8 @@ function kingOfHeroes(): BossRig {
         const T1 = GIL_Q.rise, ch = Math.min(1, k.enuma.t / KING.enuma.charge);
         fake.ea = { t: k.enuma.t >= KING.enuma.charge ? T2 + 0.05 : ch < 0.12 ? (ch / 0.12) * T1 * 0.999 : T1 + (T2 - T1) * 0.98 * ((ch - 0.12) / 0.88) };
       }
-      // Ea belum full power: laser = Ea diarahkan lurus ke depan; badai petir = Ea diangkat ke langit & berputar
-      else if (k?.sk && k.sk.kind === 10) fake.ea = { t: GIL_Q.rise * 0.95 };
+      // Ea belum full power: Gelombang Aura & badai petir = Ea diangkat ke langit & berputar
+      else if (k?.sk && k.sk.kind === 10) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       else if (k?.sk && k.sk.kind === 11) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       // Enuma Elish: Pemisah Langit & Bumi — Ea diangkat & berputar saat mengisi, lalu diarahkan menyapu arena
       else if (k?.sk && k.sk.kind === 12) fake.ea = { t: k.sk.t < KING.sunder.charge ? GIL_Q.rise + GIL_Q.spin * 0.5 : GIL_Q.rise * 0.95 };
@@ -596,6 +598,19 @@ function kingOfHeroes(): BossRig {
         r.armR.rotation.set(-PI * 0.78, 0, -0.35);
         r.armL.rotation.set(0.15, 0, 0.7);
         r.head.rotation.set(-0.18, 0, 0);
+      }
+      // Pemisah Langit & Bumi: lengan kanan + Ea diarahkan LURUS ke ujung bilah angin di lantai,
+      // sehingga arah tangan, Ea dan laser selalu sejajar sepanjang sapuan (tubuh menghadap arah sapuan).
+      const sunSk = k?.sk?.kind === 12 && !k.enuma ? k.sk : null;
+      if (sunSk && sunSk.t >= KING.sunder.charge) {
+        const shoulderY = e.y * KING.modelScale + 2.3;
+        const pitch = Math.atan2(shoulderY, KING.sunder.len);
+        r.body.rotation.set(0, 0, 0);
+        r.torso.rotation.set(0.08, 0, 0);
+        r.armR.rotation.set(-PI / 2 + pitch - 0.08, 0, 0);
+        r.armL.rotation.set(0.25, 0, 0.6);
+        r.head.rotation.set(0.12, 0, 0);
+        r.legL.rotation.set(-0.25, 0, 0.08); r.legR.rotation.set(0.2, 0, -0.08);
       }
       if (e.spawnT > 0 && !seated && !intro) { r.armL.rotation.set(0.1, 0, 0.5); r.armR.rotation.set(0.1, 0, -0.5); r.head.rotation.x = -0.2; }
       // Simpan posisi dunia: ujung Ea, kaki & dada (efek & kamera membaca nilai ini)
