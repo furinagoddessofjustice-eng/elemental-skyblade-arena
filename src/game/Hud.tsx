@@ -880,15 +880,28 @@ export function Hud() {
         </Btn>
         {/* Burst Q */}
         <Btn label={`Burst: ${hero.qName}`} hint="Q" size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
-          {s.active === 5 && s.arthurSeals < ARTHUR_SEAL.need ? (
-            <span className="relative flex items-center justify-center">
-              <L.icon className={`size-7 opacity-35 ${L.text}`} />
-              <Lock className="absolute size-4 text-holy" />
-            </span>
+          {s.active === 5 ? (
+            s.arthurSeals < ARTHUR_SEAL.need ? (
+              // Excalibur masih tersegel: pedang redup + gembok
+              <span className="relative flex items-center justify-center">
+                <Sword className="size-7 -rotate-45 text-holy opacity-35" />
+                <Lock className="absolute size-4 text-holy" />
+              </span>
+            ) : (
+              // Segel terbuka: ikon PEDANG Excalibur langsung bercahaya
+              <span className="relative flex items-center justify-center">
+                <span className="absolute size-9 animate-ping rounded-full bg-holy/30" />
+                <Sword className="relative size-7 -rotate-45 text-holy drop-shadow-[0_0_8px_rgba(255,216,102,1)]" />
+              </span>
+            )
           ) : (
             <L.icon className={`size-7 ${L.text}`} />
           )}
         </Btn>
+        {s.active === 5 && s.arthurSeals >= ARTHUR_SEAL.need && (
+          // cahaya emas berdenyut mengelilingi tombol ulti begitu 13 segel terbuka
+          <span className="pointer-events-none absolute right-[6.6rem] bottom-[5.6rem] size-16 animate-pulse rounded-full ring-2 ring-holy shadow-[0_0_18px_6px_rgba(255,216,102,0.85),inset_0_0_12px_rgba(255,216,102,0.6)]" />
+        )}
         {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
