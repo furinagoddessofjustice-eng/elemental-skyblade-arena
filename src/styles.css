@@ -200,3 +200,25 @@
   .menu-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 1rem; }
   .menu-title { font-size: 1.9rem; line-height: 2.1rem; }
 }
+
+/* ---- Overlay (menang/kalah/stage clear): judul menyesuaikan tinggi layar, tidak pernah terpotong ---- */
+.overlay-title { font-size: clamp(1.6rem, 7vmin, 3.75rem); line-height: 1.1; }
+.combat-pad { transform-origin: bottom right; }
+.combat-joy { transform-origin: bottom left; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .overlay-shell { gap: .5rem; padding-top: max(.5rem, env(safe-area-inset-top)); padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+  .overlay-title { font-size: clamp(1.25rem, 8vh, 2.4rem); }
+  .overlay-cta { padding: .45rem 2rem; font-size: .95rem; }
+  .pause-shell { gap: .5rem; justify-content: flex-start; }
+  .pause-shell > * { flex-shrink: 0; }
+  .pause-shell h2 { font-size: 1.6rem; line-height: 1.8rem; }
+  /* tombol tempur sedikit diperkecil supaya tidak menutupi tengah layar & tidak keluar tepi */
+  .combat-pad { transform: scale(.84); }
+  .combat-hp { width: min(30vw, 300px); }
+  .combat-boss { width: min(36vw, 400px); }
+  .menu-shell { padding-top: max(.75rem, env(safe-area-inset-top)); padding-bottom: max(.75rem, env(safe-area-inset-bottom)); padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .combat-pad { transform: scale(.74); }
+  .menu-title { font-size: 1.5rem; line-height: 1.7rem; }
+}
