@@ -100,6 +100,74 @@ function crackTexture() {
   return t;
 }
 
+/** Pusaran darah merah tua TANPA inti putih/emas (dipakai Gelombang Aura Ea: cukup aura merah-hitam). */
+function bloodVortexTexture() {
+  const S = 512, c = S / 2;
+  const cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d")!;
+  const bg = x.createRadialGradient(c, c, 0, c, c, c);
+  bg.addColorStop(0, "rgba(255,20,30,0.95)"); bg.addColorStop(0.25, "rgba(200,0,16,0.7)"); bg.addColorStop(0.6, "rgba(110,0,10,0.3)"); bg.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = bg; x.fillRect(0, 0, S, S);
+  const ARMS = 5;
+  for (let a = 0; a < ARMS; a++) {
+    for (let i = 0; i < 420; i++) {
+      const u = i / 420, th = a * (TAU / ARMS) + u * 5.2, r = 10 + u * (c - 20);
+      const sp = (Math.random() - 0.5) * (6 + u * 40);
+      const px = c + Math.cos(th) * r + Math.cos(th + PI / 2) * sp, py = c + Math.sin(th) * r + Math.sin(th + PI / 2) * sp;
+      const al = (1 - u) * 0.8 + 0.1;
+      x.fillStyle = `rgba(${170 + Math.random() * 85 | 0},0,${Math.random() * 25 | 0},${al})`;
+      x.beginPath(); x.arc(px, py, (1 - u) * 6 + Math.random() * 2.5, 0, TAU); x.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+/** Goresan angin (topan): garis-garis miring tipis untuk silinder topan yang berputar. */
+function windStreakTexture() {
+  const W = 256, H = 256;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d")!;
+  x.clearRect(0, 0, W, H); x.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const y0 = Math.random() * H, len = 40 + Math.random() * 140, w = 1 + Math.random() * 4;
+    const gr = x.createLinearGradient(0, y0, len, y0 - len * 0.35);
+    gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, `rgba(255,255,255,${0.5 + Math.random() * 0.5})`); gr.addColorStop(1, "rgba(255,255,255,0)");
+    x.strokeStyle = gr; x.lineWidth = w;
+    const x0 = Math.random() * W;
+    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + len, y0 - len * 0.35); x.stroke();
+    x.beginPath(); x.moveTo(x0 - W, y0); x.lineTo(x0 - W + len, y0 - len * 0.35); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+/** Garis-garis merah Ea (referensi Fate/Zero): sirkuit cahaya bertangga — jalur vertikal dengan belokan siku,
+ *  merah/merah muda dengan kilau putih, latar transparan. Dipakai untuk "tirai" cahaya merah yang turun dari langit. */
+function circuitTexture() {
+  const W = 512, H = 1024;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d")!;
+  x.clearRect(0, 0, W, H); x.lineJoin = "miter"; x.lineCap = "square";
+  const cols = ["rgba(255,30,40,", "rgba(255,60,120,", "rgba(255,110,170,", "rgba(230,20,60,", "rgba(255,170,200,"];
+  for (let i = 0; i < 150; i++) {
+    let px = Math.random() * W, py = Math.random() * H * 0.2 - 40;
+    const al = 0.35 + Math.random() * 0.6, c = cols[i % cols.length]!;
+    x.strokeStyle = c + al + ")"; x.lineWidth = i % 7 === 0 ? 3 : 1 + Math.random() * 1.6;
+    x.beginPath(); x.moveTo(px, py);
+    while (py < H + 20) {
+      py += 20 + Math.random() * 90; x.lineTo(px, py);
+      if (Math.random() < 0.55) { px += (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 26); x.lineTo(px, py); }
+      // kotak kecil sirkuit (seperti pola di foto)
+      if (Math.random() < 0.12) { x.stroke(); x.strokeRect(px - 4, py, 8 + Math.random() * 10, 10 + Math.random() * 16); x.beginPath(); x.moveTo(px, py); }
+    }
+    x.stroke();
+  }
+  // kilau putih tipis di beberapa jalur
+  x.strokeStyle = "rgba(255,240,250,0.85)"; x.lineWidth = 1;
+  for (let i = 0; i < 26; i++) { const px = Math.random() * W, py = Math.random() * H, l = 60 + Math.random() * 200; x.beginPath(); x.moveTo(px, py); x.lineTo(px, py + l); x.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 export function createKingFx() {
   const root = new THREE.Group();
   root.name = "king-fx";
@@ -403,11 +471,11 @@ export function createKingFx() {
   const beamOuter = inst(beamGeo, add(0xff2a14, 0.5), MAX_BEAMS);
   const beamMid = inst(beamGeo, add(0xff7a4a, 0.45), MAX_BEAMS);
   const beamCore = inst(beamGeo, add(0xfff2e6, 0.95), MAX_BEAMS);
-  const beamRing = inst(new THREE.TorusGeometry(1, 0.07, 6, 28), add(0xff5a2a, 0.75), MAX_BEAMS * 4);
+  const beamRing = inst(new THREE.TorusGeometry(1, 0.07, 6, 28), add(0xff1a10, 0.75), MAX_BEAMS * 4);
   const beamLine = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xff2a10, 0.42), MAX_BEAMS);
   const beamEdge = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xffd0a0, 0.8), MAX_BEAMS * 2);
   const tipGlow = glowSprite(0xff3a1a, 4, 0); root.add(tipGlow);
-  const tipGlow2 = glowSprite(0xffe0c0, 1.6, 0); root.add(tipGlow2);
+  const tipGlow2 = glowSprite(0xffd0d0, 1.6, 0); root.add(tipGlow2);
   const MAX_STRIKES = 24;
   const strikeRing = inst(new THREE.RingGeometry(0.9, 1, 40).rotateX(-PI / 2), add(0xff3a1a, 0.9), MAX_STRIKES);
   const strikeFill = inst(new THREE.CircleGeometry(1, 32).rotateX(-PI / 2), add(0xff2010, 0.28), MAX_STRIKES);
@@ -416,7 +484,7 @@ export function createKingFx() {
   const stormFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), add(0xff1a0a, 0)); stormFill.position.y = 0.06; root.add(stormFill);
   const stormAura = glowSprite(0xff1a10, 9, 0); root.add(stormAura);
   // busur listrik generik (instanced, dibangun ulang tiap frame agar berkedip)
-  const ARCS = 80, ASEG = 7;
+  const ARCS = 170, ASEG = 7;
   const arcGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   const arcCore = inst(arcGeo, add(0xfff0f0, 0.95), ARCS * ASEG);
   const arcGlow = inst(arcGeo, add(0xff2414, 0.45), ARCS * ASEG);
@@ -461,17 +529,21 @@ export function createKingFx() {
 
   // ---------- Enuma Elish: Pemisah Langit & Bumi — aura angin merah ala Fate/Zero (tanpa pusaran void) ----------
   const sun = new THREE.Group(); root.add(sun);
-  const sunAura = glowSprite(0xff2a14, 9, 0); const sunAura2 = glowSprite(0xff7a3a, 4, 0); const sunTip = glowSprite(0xfff0d8, 2.4, 0);
+  const sunAura = glowSprite(0xff1a10, 9, 0); const sunAura2 = glowSprite(0xb0000e, 4, 0); const sunTip = glowSprite(0xffd0d0, 2.4, 0);
   sun.add(sunAura, sunAura2, sunTip);
   const SUNW = 64;
   const sunWind = inst(new THREE.CylinderGeometry(0.04, 0.16, 1, 4).rotateX(PI / 2), add(0xff3a1a, 0.7), SUNW);
-  const sunWind2 = inst(new THREE.CylinderGeometry(0.02, 0.07, 1, 4).rotateX(PI / 2), add(0xffd2b0, 0.75), SUNW);
-  const sunRings = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.7 + i * 0.45, 0.05, 6, 40), add(i === 1 ? 0xffb080 : 0xff2a14, 0)); sun.add(m); return m; });
+  const sunWind2 = inst(new THREE.CylinderGeometry(0.02, 0.07, 1, 4).rotateX(PI / 2), add(0xff4a3a, 0.75), SUNW);
+  const sunRings = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.7 + i * 0.45, 0.05, 6, 40), add(i === 1 ? 0xff4a3a : 0xff1a10, 0)); sun.add(m); return m; });
   // bilah angin raksasa saat menyapu + jejak tanah terbelah (strip lantai merah yang memudar)
   const bladeGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(PI / 2).translate(0, 0, 0.5);
   const bladeOuterMat = add(0xff2410, 0), bladeMidMat = add(0xff8a4a, 0), bladeCoreMat = add(0xfff4ea, 0);
   const bladeOuter = new THREE.Mesh(bladeGeo, bladeOuterMat), bladeMid = new THREE.Mesh(bladeGeo, bladeMidMat), bladeCore = new THREE.Mesh(bladeGeo, bladeCoreMat);
   root.add(bladeOuter, bladeMid, bladeCore);
+  // Pemisah Langit & Bumi (REVISI): aura hitam-merah menyelimuti Gilgamesh + listrik kecil di sekitarnya (seperti foto)
+  const sunDarkMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x0a0003, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const sunDark = new THREE.Sprite(sunDarkMat); root.add(sunDark);
+  const sunBlood = glowSprite(0xd0000c, 12, 0); root.add(sunBlood);
   const SUNT = 90;
   const sunStrip = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xff3a14, 0.5), SUNT);
   const sunTrail: { a: number; t: number }[] = [];
@@ -489,23 +561,31 @@ export function createKingFx() {
   const waveWallGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0);
   const waveFloorGeo = new THREE.RingGeometry(0.9, 1, 72).rotateX(-PI / 2);
   const darkMat = (o2: number) => new THREE.MeshBasicMaterial({ color: 0x080003, transparent: true, opacity: o2, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  // REVISI: tanpa unsur emas/oranye di bawahnya — lantai digelapkan dulu (hitam) lalu merah darah di atasnya
+  const waveDarkFloorGeo = new THREE.RingGeometry(0.82, 1.04, 72).rotateX(-PI / 2);
   const waveSet = Array.from({ length: WAVES }, () => {
-    const wallMat = add(0xe0101a, 0), coreMat = add(0xffb8a0, 0), floorMat = add(0xff2a14, 0), darkWallMat = darkMat(0);
+    const wallMat = add(0xd0000e, 0), coreMat = add(0xff2418, 0), floorMat = add(0xff1010, 0), darkWallMat = darkMat(0), darkFloorMat = darkMat(0);
     const wall = new THREE.Mesh(waveWallGeo, wallMat), core = new THREE.Mesh(waveWallGeo, coreMat), floor = new THREE.Mesh(waveFloorGeo, floorMat);
-    const dark = new THREE.Mesh(waveWallGeo, darkWallMat);
-    root.add(dark, wall, core, floor);
-    return { wall, core, floor, dark, wallMat, coreMat, floorMat, darkWallMat };
+    const dark = new THREE.Mesh(waveWallGeo, darkWallMat), darkFloor = new THREE.Mesh(waveDarkFloorGeo, darkFloorMat);
+    darkFloor.renderOrder = 2; floor.renderOrder = 3;
+    root.add(darkFloor, dark, wall, core, floor);
+    return { wall, core, floor, dark, darkFloor, wallMat, coreMat, floorMat, darkWallMat, darkFloorMat };
   });
+  // duri aura merah-hitam yang menyembul di sepanjang muka gelombang (AoE lebih seram)
+  const WSPIKE = 48 * WAVES;
+  const waveSpike = inst(new THREE.ConeGeometry(0.35, 1, 5, 1, true).translate(0, 0.5, 0), add(0xff1a10, 0.7), WSPIKE);
+  const waveSpikeDark = inst(new THREE.ConeGeometry(0.5, 1, 5, 1, true).translate(0, 0.5, 0), darkMat(0.55), WSPIKE);
   // Pusat aura Ea hitam-merah: pusaran galaksi di lantai + pilar aura gelap membungkus Gilgamesh (sinematik)
   const auraVortexDark = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: galaxyTexture(true), transparent: true, opacity: 0, depthWrite: false, fog: false }));
-  const auraVortexRed = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: galaxyTexture(false), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  const auraVortexRed = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: bloodVortexTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  auraVortexDark.renderOrder = 2; auraVortexRed.renderOrder = 3;
   const pillarGeo = new THREE.CylinderGeometry(1, 1.35, 1, 40, 1, true).translate(0, 0.5, 0);
   const auraPillarDark = new THREE.Mesh(pillarGeo, darkMat(0)), auraPillarRed = new THREE.Mesh(pillarGeo, add(0xff1a10, 0));
   root.add(auraVortexDark, auraVortexRed, auraPillarDark, auraPillarRed);
-  const darkArcs = inst(arcGeo, darkMat(0.9), 24 * ASEG);
+  const darkArcs = inst(arcGeo, darkMat(0.9), 64 * ASEG);
   let nda = 0;
   const darkArc = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number) => {
-    if (nda + ASEG > 24 * ASEG) return;
+    if (nda + ASEG > 64 * ASEG) return;
     const j = Math.min(2.5, Math.hypot(bx - ax, by - ay, bz - az) * 0.18);
     let px = ax, py = ay, pz = az;
     for (let i = 1; i <= ASEG; i++) {
@@ -540,17 +620,14 @@ export function createKingFx() {
   root.add(rushAura2, rushAura);
   const RUSHW = 28;
   const rushWind = inst(new THREE.CylinderGeometry(0.04, 0.2, 1, 4).rotateX(PI / 2), add(0xff3a1a, 0.75), RUSHW);
-
-  // ---------- Ea (Fase 3): Badai Retakan Dimensi — pusaran ruang robek merah-hitam ----------
-  const RIFTS = 6;
-  const riftWarnRing = inst(new THREE.RingGeometry(0.9, 1, 48).rotateX(-PI / 2), add(0xff2a14, 0.85), RIFTS);
-  const riftWarnFill = inst(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), add(0xff1a0a, 0.2), RIFTS);
-  const riftGeo = new THREE.CylinderGeometry(1, 0.3, 1, 24, 4, true).translate(0, 0.5, 0);
-  const riftDark = inst(riftGeo, darkMat(0.62), RIFTS);
-  const riftRed = inst(riftGeo, add(0xff1a10, 0.5), RIFTS);
-  const riftCore = inst(new THREE.CylinderGeometry(0.32, 0.1, 1, 12, 1, true).translate(0, 0.5, 0), add(0xffd6c0, 0.65), RIFTS);
-  const riftFloor = inst(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: galaxyTexture(false), transparent: true, opacity: 0.9, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }), RIFTS);
-  const riftFloorDark = inst(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: galaxyTexture(true), transparent: true, opacity: 0.85, depthWrite: false, fog: false }), RIFTS);
+  // REVISI: topan Ea merah-hitam berlistrik (seperti E Arthur, tapi merah & hitam) — berputar membungkus Gilgamesh,
+  // lalu jadi bor topan mendatar searah terjangan.
+  const windTex = windStreakTexture();
+  const twMat = (c: number, o2: number, addB: boolean, rep2: number) => { const tx = windTex.clone(); tx.needsUpdate = true; tx.repeat.set(rep2, 1.5); return new THREE.MeshBasicMaterial({ map: tx, color: c, transparent: true, opacity: o2, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: addB ? THREE.AdditiveBlending : THREE.NormalBlending }); };
+  const twGeo = new THREE.CylinderGeometry(1, 0.38, 1, 32, 1, true).translate(0, 0.5, 0);
+  const twLayers = [twMat(0x050002, 0, false, 3), twMat(0xff1408, 0, true, 4), twMat(0xff6a5a, 0, true, 5)].map((m) => { const mesh = new THREE.Mesh(twGeo, m); root.add(mesh); return mesh; });
+  const drGeo = new THREE.CylinderGeometry(0.18, 1, 1, 32, 1, true).translate(0, 0.5, 0).rotateX(PI / 2);
+  const drLayers = [twMat(0x050002, 0, false, 3), twMat(0xff1408, 0, true, 4), twMat(0xff7060, 0, true, 6)].map((m) => { const mesh = new THREE.Mesh(drGeo, m); mesh.matrixAutoUpdate = false; root.add(mesh); return mesh; });
 
   // ---------- Sinematik Fase 3 (Fate/Zero vs Iskandar): portal → kunci Ea → merah-merah → Ea utuh → hempasan aura ----------
   const cine = new THREE.Group(); root.add(cine);
@@ -589,7 +666,25 @@ export function createKingFx() {
   const blastRedMat = add(0xff1a0c, 0), blastCoreMat = add(0xffb08a, 0), blastDarkMat = darkMat(0);
   const blastDark = new THREE.Mesh(blastGeo, blastDarkMat), blastRed = new THREE.Mesh(blastGeo, blastRedMat), blastCore = new THREE.Mesh(blastGeo, blastCoreMat);
   for (const m of [blastDark, blastRed, blastCore]) { m.matrixAutoUpdate = false; root.add(m); }
-  const blastRings = inst(new THREE.TorusGeometry(1, 0.06, 6, 40), add(0xff4a2a, 0.75), 10);
+  const blastRings = inst(new THREE.TorusGeometry(1, 0.06, 6, 40), add(0xff2a1a, 0.75), 14);
+  // REVISI: tirai cahaya merah "sirkuit" Ea yang mengalir dari langit ke kunci (seperti foto Fate/Zero)
+  const circTex = circuitTexture();
+  const curtainMat = (c: number, rep2: number) => { const tx = circTex.clone(); tx.needsUpdate = true; tx.repeat.set(rep2, 1); return new THREE.MeshBasicMaterial({ map: tx, color: c, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }); };
+  const curtainGeo = new THREE.CylinderGeometry(1, 0.03, 1, 56, 1, true).translate(0, 0.5, 0);
+  const curtains = [curtainMat(0xff2a3a, 5), curtainMat(0xff4a9a, 7), curtainMat(0xff1a1a, 4)].map((m) => { const mesh = new THREE.Mesh(curtainGeo, m); cine.add(mesh); return mesh; });
+  const CSPARK = 260;
+  const sparkPos = new Float32Array(CSPARK * 3);
+  const sparkData = Array.from({ length: CSPARK }, () => ({ a: Math.random() * TAU, r: Math.random(), y: Math.random(), s: 0.25 + Math.random() * 0.6 }));
+  const sparkGeo = new THREE.BufferGeometry(); sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+  const sparkMat = new THREE.PointsMaterial({ map: glowMap, color: 0xcfe6ff, size: 0.55, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const sparks = new THREE.Points(sparkGeo, sparkMat); sparks.frustumCulled = false; cine.add(sparks);
+  // hempasan Ea: spiral topan merah-hitam di sepanjang kerucut + garis angin kencang melintasi seluruh arena
+  const BSW = 140;
+  const blastSwirl = inst(new THREE.CylinderGeometry(0.06, 0.3, 1, 4).rotateX(PI / 2), add(0xff2010, 0.8), BSW);
+  const blastSwirlDark = inst(new THREE.CylinderGeometry(0.1, 0.45, 1, 4).rotateX(PI / 2), darkMat(0.6), BSW);
+  const BWIND = 70;
+  const blastWind = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), add(0xffb0a0, 0.6), BWIND);
+  const blastWindData = Array.from({ length: BWIND }, () => ({ s: Math.random() * 2 - 1, h: 0.3 + Math.random() * 7, o: Math.random(), l: 4 + Math.random() * 9 }));
 
   const IDQ = new THREE.Quaternion();
   function update(g: Game, t: number, cam?: THREE.Camera) {
@@ -971,10 +1066,11 @@ export function createKingFx() {
     const AC = KING.eaAura;
     const auraSk = k.sk?.kind === 10 && boss ? k.sk : null;
     nda = 0;
+    let nws = 0;
     waveSet.forEach((w, i) => {
       const wv = auraSk ? k.waves?.[i] : undefined;
       const on = !!wv && !!auraSk;
-      w.wall.visible = w.core.visible = w.floor.visible = w.dark.visible = on;
+      w.wall.visible = w.core.visible = w.floor.visible = w.dark.visible = w.darkFloor.visible = on;
       if (!on || !wv || !auraSk) return;
       const fade = 1 - wv.r / AC.maxR;
       const h = 3.4 * (0.6 + fade * 0.4);
@@ -983,15 +1079,29 @@ export function createKingFx() {
       w.wall.position.set(auraSk.x, 0, auraSk.z); w.wall.scale.set(wv.r, h, wv.r); w.wall.rotation.y = t * 2;
       w.core.position.set(auraSk.x, 0, auraSk.z); w.core.scale.set(wv.r * 0.985, h * 0.4, wv.r * 0.985);
       w.floor.position.set(auraSk.x, 0.09, auraSk.z); w.floor.scale.setScalar(wv.r + AC.w * 0.5);
-      w.darkWallMat.opacity = 0.55 * fade; w.wallMat.opacity = 0.6 * fade; w.coreMat.opacity = 0.55 * fade; w.floorMat.opacity = 0.85 * fade;
-      // petir hitam & merah merambat di puncak dinding gelombang
-      for (let j = 0; j < 3; j++) {
+      w.darkFloor.position.set(auraSk.x, 0.085, auraSk.z); w.darkFloor.scale.setScalar(wv.r + AC.w * 0.5);
+      w.darkWallMat.opacity = 0.6 * fade; w.wallMat.opacity = 0.6 * fade; w.coreMat.opacity = 0.5 * fade; w.floorMat.opacity = 0.8 * fade; w.darkFloorMat.opacity = 0.7 * fade;
+      // duri aura merah-hitam menyembul berdenyut di sepanjang muka gelombang
+      const NSP = Math.min(48, Math.floor(wv.r * 2.2) + 10);
+      for (let j = 0; j < NSP && nws < WSPIKE; j++) {
+        const a = (j / NSP) * TAU + i * 0.4 + t * 0.6, fl = 0.55 + 0.45 * Math.abs(Math.sin(t * 9 + j * 1.7));
+        const sh = h * (0.7 + (j % 3) * 0.3) * fl;
+        o.position.set(auraSk.x + Math.cos(a) * wv.r, 0, auraSk.z + Math.sin(a) * wv.r);
+        o.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        o.scale.set(1, sh, 1); o.updateMatrix(); waveSpike.setMatrixAt(nws, o.matrix);
+        o.scale.set(1.15, sh * 1.1, 1.15); o.updateMatrix(); waveSpikeDark.setMatrixAt(nws, o.matrix);
+        nws++;
+      }
+      // petir hitam & merah merambat di puncak dinding gelombang (lebih banyak)
+      for (let j = 0; j < 6; j++) {
         const a0 = Math.random() * TAU, a1 = a0 + 0.35 + Math.random() * 0.4;
         const x0 = auraSk.x + Math.cos(a0) * wv.r, z0 = auraSk.z + Math.sin(a0) * wv.r, x1 = auraSk.x + Math.cos(a1) * wv.r, z1 = auraSk.z + Math.sin(a1) * wv.r;
-        if (j === 0) arc(x0, h, z0, x1, h * (0.3 + Math.random() * 0.7), z1, 0.05, 1.2);
+        if (j < 2) arc(x0, h, z0, x1, h * (0.3 + Math.random() * 0.7), z1, 0.05, 1.2);
         else darkArc(x0, h * Math.random(), z0, x1, h, z1, 0.05);
       }
     });
+    waveSpike.count = waveSpikeDark.count = nws; waveSpike.instanceMatrix.needsUpdate = waveSpikeDark.instanceMatrix.needsUpdate = true;
+    (waveSpike.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 20) * 0.15;
     {
       const on = !!auraSk && !!boss;
       auraVortexDark.visible = auraVortexRed.visible = auraPillarDark.visible = auraPillarRed.visible = on;
@@ -1009,14 +1119,13 @@ export function createKingFx() {
         (auraPillarDark.material as THREE.MeshBasicMaterial).opacity = 0.32 * ch * end;
         (auraPillarRed.material as THREE.MeshBasicMaterial).opacity = (0.22 + Math.sin(t * 18) * 0.06) * ch * end;
         // petir hitam-merah menyambar dari langit & menjalar di permukaan pusaran
-        if (end) for (let j = 0; j < 3; j++) {
+        if (end) for (let j = 0; j < 6; j++) {
           const a = Math.random() * TAU, rr = R * (0.3 + Math.random() * 0.7);
           if (j === 0) arc(boss.x + Math.cos(a) * rr, 22, boss.z + Math.sin(a) * rr, boss.x + Math.cos(a) * rr * 0.6, 0.1, boss.z + Math.sin(a) * rr * 0.6, 0.08, 2.5);
           else darkArc(boss.x, 0.15, boss.z, boss.x + Math.cos(a) * rr, 0.15 + Math.random() * 1.5, boss.z + Math.sin(a) * rr, 0.06);
         }
       }
     }
-    darkArcs.count = nda; darkArcs.instanceMatrix.needsUpdate = true;
     if (auraSk && boss) {
       // cincin angin berputar di bilah Ea selama mengisi & melepas gelombang
       const ch = Math.min(1, auraSk.t / AC.charge);
@@ -1126,6 +1235,29 @@ export function createKingFx() {
         m.scale.setScalar((0.8 + ch * 0.9) * (1 + Math.sin(t * 20 + i) * 0.06));
         (m.material as THREE.MeshBasicMaterial).opacity = (0.4 + ch * 0.5) * fade;
       });
+      // REVISI Pemisah Langit & Bumi: aura hitam-merah menyelimuti tubuh + listrik kecil merah & hitam di sekitarnya
+      sunDark.visible = sunBlood.visible = isSunder;
+      if (isSunder) {
+        const pw = (0.55 + ch * 0.45) * fade * (sweeping ? 1.15 : 1);
+        sunDark.position.set(chX, chY, chZ); sunDarkMat.opacity = Math.min(0.85, 0.6 * pw); sunDark.scale.setScalar(9 + ch * 4 + Math.sin(t * 5) * 0.6);
+        sunBlood.position.set(chX, chY, chZ); sunBlood.material.opacity = 0.55 * pw * (0.85 + Math.sin(t * 17) * 0.15); sunBlood.scale.setScalar(11 + ch * 5);
+        for (let j = 0; j < 7; j++) {
+          const a = Math.random() * TAU, r = 1.2 + Math.random() * 3.2, y = chY + (Math.random() - 0.5) * 4.5;
+          const x0 = chX + Math.cos(a) * r * 0.4, z0 = chZ + Math.sin(a) * r * 0.4, x1 = chX + Math.cos(a + 0.8) * r, z1 = chZ + Math.sin(a + 0.8) * r;
+          if (j < 4) arc(x0, y, z0, x1, y + (Math.random() - 0.5) * 2, z1, 0.035, 0.7);
+          else darkArc(x0, y, z0, x1, y + (Math.random() - 0.5) * 2, z1, 0.04);
+        }
+        // listrik kecil di sepanjang bilah angin saat menyapu
+        if (sweeping) {
+          const u3 = (su.t - SD.charge) / SD.sweep, a3 = su.sx + su.dx * SD.arc * u3;
+          for (let j = 0; j < 4; j++) {
+            const f = Math.random(), bx = boss.x + Math.cos(a3) * SD.len * f, bz = boss.z + Math.sin(a3) * SD.len * f, by = eTy * (1 - f) + 0.2;
+            const a = Math.random() * TAU, r = 1 + Math.random() * 2;
+            if (j % 2) arc(bx, by, bz, bx + Math.cos(a) * r, by + (Math.random() - 0.2) * 2, bz + Math.sin(a) * r, 0.04, 0.8);
+            else darkArc(bx, by, bz, bx + Math.cos(a) * r, by + Math.random() * 2, bz + Math.sin(a) * r, 0.04);
+          }
+        }
+      }
       // bilah angin raksasa dari ujung Ea menyapu sepanjang sudut sapuan
       bladeOuter.visible = bladeMid.visible = bladeCore.visible = sweeping;
       if (sweeping) {
@@ -1143,7 +1275,7 @@ export function createKingFx() {
           const rs = wv * (0.9 + f * 1.3); o.scale.set(rs, rs, rs); o.updateMatrix(); bladeRings.setMatrixAt(nbr2++, o.matrix);
         }
       }
-    } else { bladeOuter.visible = bladeMid.visible = bladeCore.visible = false; if (sunTrail.length) sunTrail.length = 0; sunLastT = -1; }
+    } else { bladeOuter.visible = bladeMid.visible = bladeCore.visible = false; sunDark.visible = sunBlood.visible = false; if (sunTrail.length) sunTrail.length = 0; sunLastT = -1; }
     sunWind.count = nw; sunWind2.count = nsp2; sunWind.instanceMatrix.needsUpdate = sunWind2.instanceMatrix.needsUpdate = true;
     bladeRings.count = nbr2; bladeRings.instanceMatrix.needsUpdate = true;
     // jejak tanah terbelah: strip merah di lantai yang memudar perlahan
@@ -1184,6 +1316,40 @@ export function createKingFx() {
         for (let i = 0; i < 2; i++) { const a = Math.random() * TAU; arc(eTx, eTy, eTz, chX + Math.cos(a) * 2.4, chY + (Math.random() - 0.5) * 3, chZ + Math.sin(a) * 2.4, 0.05, 0.8); }
       }
       rushWind.count = nw2; rushWind.instanceMatrix.needsUpdate = true;
+      // topan Ea merah-hitam berlistrik: berputar tegak membungkus Gilgamesh saat membidik/jeda,
+      // berubah jadi bor topan mendatar dari titik awal sampai depan Gilgamesh saat menerjang
+      const twOn = !!rs && !!boss && !dashing;
+      twLayers.forEach((m, i) => {
+        m.visible = twOn;
+        if (!twOn || !boss) return;
+        const pw = aiming ? 0.6 + 0.4 * (u / RC.aim) : 0.5;
+        const R = (2.2 + i * 0.35) * (0.8 + pw * 0.4), H = 7 + pw * 4 - i * 0.6;
+        m.position.set(boss.x, Math.max(0, feetY - 0.3), boss.z); m.scale.set(R, H, R); m.rotation.y = t * (10 + i * 4) * (i % 2 ? -1 : 1);
+        const mt = m.material as THREE.MeshBasicMaterial;
+        mt.opacity = (i === 0 ? 0.5 : i === 1 ? 0.75 : 0.4) * pw;
+        if (mt.map) mt.map.offset.y = -t * (1.6 + i * 0.5);
+      });
+      drLayers.forEach((m, i) => {
+        m.visible = dashing && !!rs && !!boss;
+        if (!m.visible || !rs || !boss) return;
+        const ax = rs.sx - rs.dx * 1.5, az = rs.sz - rs.dz * 1.5, bx = boss.x + rs.dx * 3.2, bz = boss.z + rs.dz * 3.2;
+        const L = Math.max(2, Math.hypot(bx - ax, bz - az)), rad = (RC.w * 1.25 + i * 0.3) * (1 + Math.sin(t * 40 + i) * 0.05);
+        o.position.set(ax, chY - 0.6, az); v.set(bx, chY - 0.8, bz); o.lookAt(v); o.rotateZ(t * (16 + i * 5) * (i % 2 ? -1 : 1));
+        o.scale.set(rad, rad, L); o.updateMatrix(); m.matrix.copy(o.matrix);
+        const mt = m.material as THREE.MeshBasicMaterial;
+        mt.opacity = i === 0 ? 0.5 : i === 1 ? 0.8 : 0.45;
+        if (mt.map) mt.map.offset.y = -t * (3 + i);
+      });
+      if (rs && boss) {
+        // listrik merah & hitam menyambar di sekitar topan
+        for (let i = 0; i < 5; i++) {
+          const a = Math.random() * TAU, r = 1.5 + Math.random() * 2.5, y0 = feetY + Math.random() * (dashing ? 3 : 9);
+          const cx = dashing ? boss.x - rs.dx * Math.random() * 8 : boss.x, cz = dashing ? boss.z - rs.dz * Math.random() * 8 : boss.z;
+          const x0 = cx + Math.cos(a) * r, z0 = cz + Math.sin(a) * r, x1 = cx + Math.cos(a + 1.1) * (r + 0.8), z1 = cz + Math.sin(a + 1.1) * (r + 0.8);
+          if (i < 3) arc(x0, y0, z0, x1, y0 + (Math.random() - 0.5) * 2.5, z1, 0.045, 0.9);
+          else darkArc(x0, y0, z0, x1, y0 + (Math.random() - 0.5) * 2.5, z1, 0.05);
+        }
+      }
       let ntr = 0;
       for (const tr of (rs ? k.trail : null) ?? []) {
         if (ntr >= RUSHT) break;
@@ -1195,42 +1361,11 @@ export function createKingFx() {
       }
       rushTrail.count = rushTrailDark.count = ntr; rushTrail.instanceMatrix.needsUpdate = rushTrailDark.instanceMatrix.needsUpdate = true;
     }
-    // --- Ea: Badai Retakan Dimensi ---
-    {
-      const RF = KING.eaRift;
-      let nwr = 0, nrf = 0;
-      if (k.sk?.kind === 14 && boss) for (const rf of k.rifts ?? []) {
-        if (rf.t < RF.warn) {
-          if (nwr >= RIFTS) continue;
-          const f = rf.t / RF.warn;
-          o.position.set(rf.x, 0.09, rf.z); o.rotation.set(0, t * 2, 0); o.scale.setScalar(RF.r * 1.3); o.updateMatrix(); riftWarnRing.setMatrixAt(nwr, o.matrix);
-          o.scale.setScalar(RF.r * 1.3 * f); o.updateMatrix(); riftWarnFill.setMatrixAt(nwr, o.matrix);
-          nwr++;
-        } else if (rf.t < RF.warn + RF.life + 0.2) {
-          if (nrf >= RIFTS) continue;
-          const age = rf.t - RF.warn, grow = Math.min(1, age / 0.35), end = rf.t > RF.warn + RF.life ? Math.max(0.01, 1 - (rf.t - RF.warn - RF.life) / 0.2) : 1;
-          const h = 14 * grow * end, w = RF.r * (0.8 + grow * 0.5) * end;
-          o.position.set(rf.x, 0, rf.z);
-          o.rotation.set(0, t * 6 + nrf, 0); o.scale.set(w * 1.1, h * 1.05, w * 1.1); o.updateMatrix(); riftDark.setMatrixAt(nrf, o.matrix);
-          o.rotation.set(0, -t * 8 + nrf, 0); o.scale.set(w, h, w); o.updateMatrix(); riftRed.setMatrixAt(nrf, o.matrix);
-          o.rotation.set(0, t * 12, 0); o.scale.set(w * 0.8, h * 0.95, w * 0.8); o.updateMatrix(); riftCore.setMatrixAt(nrf, o.matrix);
-          o.position.y = 0.07; o.rotation.set(0, -t * 1.5, 0); o.scale.setScalar(w * 1.9); o.updateMatrix(); riftFloorDark.setMatrixAt(nrf, o.matrix);
-          o.position.y = 0.08; o.rotation.set(0, t * 2.5, 0); o.scale.setScalar(w * 1.6); o.updateMatrix(); riftFloor.setMatrixAt(nrf, o.matrix);
-          // retakan ruang: petir merah & hitam meloncat dari pusaran
-          if (Math.random() < 0.6) { const a = Math.random() * TAU; arc(rf.x, h * Math.random(), rf.z, rf.x + Math.cos(a) * w * 1.8, Math.random() * h, rf.z + Math.sin(a) * w * 1.8, 0.05, 1.2); }
-          nrf++;
-        }
-      }
-      riftWarnRing.count = riftWarnFill.count = nwr;
-      riftDark.count = riftRed.count = riftCore.count = riftFloor.count = riftFloorDark.count = nrf;
-      for (const m of [riftWarnRing, riftWarnFill, riftDark, riftRed, riftCore, riftFloor, riftFloorDark]) m.instanceMatrix.needsUpdate = true;
-      (riftWarnRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 22) * 0.3;
-    }
-    // --- Sinematik Fase 3: portal → kunci Ea → merah-merah → Ea utuh → hempasan aura ---
+    // --- Sinematik Fase 3 (REVISI): portal → kunci Ea → tirai sirkuit merah dari langit → Ea utuh → hempasan topan ---
     {
       const cn = k.cine, CC = KING.eaCine;
       cine.visible = !!cn && !!boss;
-      let ncs = 0, nbr3 = 0;
+      let ncs = 0, nbr3 = 0, nsw = 0, nbw = 0;
       blastDark.visible = blastRed.visible = blastCore.visible = false;
       if (cn && boss) {
         const ct = cn.t, t1 = CC.portal, t2 = t1 + CC.key, t3 = t2 + CC.red, t4 = t3 + CC.form, t5 = t4 + CC.blast;
@@ -1245,9 +1380,10 @@ export function createKingFx() {
         // merah menjalar ke portal saat kunci diputar
         const redK = ct < t2 ? 0 : Math.min(1, (ct - t2) / 0.5);
         cPortalMat.color.setRGB(1, 0.79 - redK * 0.65, 0.29 - redK * 0.25);
-        // kunci: muncul dari portal, ditarik ke tangan, lalu diputar
+        // kunci: keluar dari portal, ditarik ke tangan, lalu diputar
         const keyOn = ct > t1 * 0.7 && ct < t3 + 0.4;
         keyGrp.visible = keyOn;
+        const kx = px - fx * 1.6, ky = py, kz = pz - fz * 1.6;
         if (keyOn) {
           const out = Math.min(1, Math.max(0, (ct - t1 * 0.7) / 0.8));
           const turn = ct > t1 + 0.9 ? Math.min(1, (ct - t1 - 0.9) / 0.4) : 0;
@@ -1260,56 +1396,121 @@ export function createKingFx() {
           keyRedMat.opacity = redK * 0.55 * fade * (0.8 + Math.sin(t * 25) * 0.2);
           keyGlow.material.opacity = (0.5 + redK * 0.4) * fade; keyGlow.material.color.setRGB(1, 0.85 - redK * 0.7, 0.55 - redK * 0.5);
         }
-        // merah-merah: garis cahaya merah memancar ke langit dari kunci (Fate/Zero), cincin rune merah bertingkat
-        const red = ct < t2 ? 0 : ct < t4 ? Math.min(1, (ct - t2) / 0.6) : Math.max(0, 1 - (ct - t4) / 0.8);
-        cStreakMat.opacity = 0.85 * red; cStreakCoreMat.opacity = 0.75 * red;
+        // merah-merah (Fate/Zero): tirai garis sirkuit merah/merah muda berbentuk kerucut terbalik raksasa,
+        // mengalir dari langit turun ke kunci di tangan Gilgamesh; saat Ea terbentuk, semuanya mengerut ke ujung Ea.
+        const red = ct < t2 ? 0 : ct < t4 ? Math.min(1, (ct - t2) / 0.8) : Math.max(0, 1 - (ct - t4) / 0.7);
+        const conv = ct > t3 ? Math.min(1, (ct - t3) / CC.form) : 0;
+        const ax = kx + (eTx - kx) * conv, ay = ky + (eTy - ky) * conv, az = kz + (eTz - kz) * conv;
+        const grow = ct < t2 ? 0 : Math.min(1, (ct - t2) / 1.2);
+        curtains.forEach((m, i) => {
+          m.visible = red > 0.01;
+          if (!m.visible) return;
+          const R = (20 + i * 5) * (0.35 + grow * 0.65) * (1 - conv * 0.92), H = (36 + i * 6) * (0.4 + grow * 0.6) * (1 - conv * 0.75);
+          m.position.set(ax, ay, az); m.scale.set(R, H, R); m.rotation.y = t * (0.12 + i * 0.05) * (i % 2 ? -1 : 1) + i;
+          const mt = m.material as THREE.MeshBasicMaterial;
+          mt.opacity = (i === 1 ? 0.75 : 0.9) * red * (0.85 + Math.sin(t * 7 + i) * 0.15);
+          if (mt.map) mt.map.offset.y = t * (0.35 + i * 0.12);
+        });
+        cStreakMat.opacity = 0.85 * red; cStreakCoreMat.opacity = 0.8 * red;
+        sparks.visible = red > 0.01;
         if (red > 0.01) {
-          const conv = ct > t3 ? Math.min(1, (ct - t3) / CC.form) : 0; // menyatu ke ujung Ea saat Ea terbentuk
+          // garis cahaya merah tebal jatuh lurus dari langit lalu berbelok siku ke kunci (seperti sirkuit)
           for (let i = 0; i < CSTREAK; i++) {
             const lane = i % 24, ring = Math.floor(i / 24);
-            const a = (lane / 24) * TAU + t * (0.6 + ring * 0.25) * (ring % 2 ? -1 : 1);
-            const r0 = 2 + ring * 2.6 + Math.sin(t * 3 + i) * 0.4;
-            const rise = (ct - t2) * (10 + ring * 6);
-            const sx = chX + Math.cos(a) * r0 * (1 - conv), sz = chZ + Math.sin(a) * r0 * (1 - conv), sy = feetY + 0.1 + ring * 0.8;
-            const ex = conv > 0 ? eTx : chX + Math.cos(a + 0.6) * (r0 + 6 + ring * 4), ez = conv > 0 ? eTz : chZ + Math.sin(a + 0.6) * (r0 + 6 + ring * 4);
-            const ey = conv > 0 ? eTy : Math.min(60, sy + rise * (0.6 + (i % 5) * 0.12));
-            o.position.set(sx, sy, sz); v.set(ex, ey, ez); const L = o.position.distanceTo(v) + 0.01; o.lookAt(v);
-            const w = 0.09 + (i % 3) * 0.05;
-            o.scale.set(w * 2.4, w * 2.4, L); o.updateMatrix(); cStreak.setMatrixAt(ncs, o.matrix);
+            const a = (lane / 24) * TAU + ring * 0.7 + t * 0.15 * (ring % 2 ? -1 : 1);
+            const R0 = (6 + ring * 6 + (i % 5)) * (0.4 + grow * 0.6) * (1 - conv * 0.9);
+            const topY = ay + (26 + ring * 6 + (i % 7)) * (0.5 + grow * 0.5) * (1 - conv * 0.7);
+            const sx = ax + Math.cos(a) * R0, sz = az + Math.sin(a) * R0;
+            const fall = ((t * (0.9 + (i % 4) * 0.25) + i * 0.137) % 1);
+            const y0 = topY - fall * (topY - ay) * 0.9, y1 = Math.max(ay, y0 - (4 + (i % 3) * 2));
+            const k1 = (topY - y1) / Math.max(0.01, topY - ay);
+            const ex = sx + (ax - sx) * k1 * k1, ez = sz + (az - sz) * k1 * k1;
+            const bx0 = sx + (ax - sx) * ((topY - y0) / Math.max(0.01, topY - ay)) ** 2, bz0 = sz + (az - sz) * ((topY - y0) / Math.max(0.01, topY - ay)) ** 2;
+            o.position.set(bx0, y0, bz0); v.set(ex, y1, ez); const L = o.position.distanceTo(v) + 0.01; o.lookAt(v);
+            const w = 0.07 + (i % 3) * 0.05;
+            o.scale.set(w * 2.6, w * 2.6, L); o.updateMatrix(); cStreak.setMatrixAt(ncs, o.matrix);
             o.scale.set(w * 0.7, w * 0.7, L); o.updateMatrix(); cStreakCore.setMatrixAt(ncs, o.matrix);
             ncs++;
           }
+          // percikan cahaya biru-putih & merah muda berjatuhan di dalam tirai
+          sparkMat.opacity = 0.9 * red; sparkMat.size = 0.4 + grow * 0.3;
+          for (let i = 0; i < CSPARK; i++) {
+            const sd = sparkData[i]!;
+            sd.y -= fdt * sd.s; if (sd.y < 0) { sd.y = 1; sd.a = Math.random() * TAU; sd.r = Math.random(); }
+            const R = (20 * sd.y + 1) * (0.35 + grow * 0.65) * (1 - conv * 0.9) * sd.r, Y = ay + sd.y * 38 * (0.4 + grow * 0.6) * (1 - conv * 0.75);
+            sparkPos[i * 3] = ax + Math.cos(sd.a) * R; sparkPos[i * 3 + 1] = Y; sparkPos[i * 3 + 2] = az + Math.sin(sd.a) * R;
+          }
+          sparkGeo.attributes["position"]!.needsUpdate = true;
+          sparkMat.color.setRGB(0.85 + Math.sin(t * 3) * 0.15, 0.75, 1);
           runes.forEach((rn, i) => {
             rn.position.set(chX, feetY + 0.2 + i * 3.2 * red, chZ); rn.rotation.set(0, t * (i % 2 ? -1.2 : 1.6), 0);
-            rn.scale.setScalar((5 + i * 2.2) * (0.6 + red * 0.4) * (1 - (ct > t3 ? Math.min(1, (ct - t3) / CC.form) * 0.6 : 0)));
-            runeMats[i]!.opacity = (0.75 - i * 0.12) * red;
+            rn.scale.setScalar((5 + i * 2.2) * (0.6 + red * 0.4) * (1 - conv * 0.6));
+            runeMats[i]!.opacity = (0.6 - i * 0.12) * red;
           });
-          cRedSky.position.set(chX, chY + 18, chZ); cRedSky.material.opacity = 0.35 * red; cRedSky.scale.setScalar(46 + Math.sin(t * 4) * 4);
-          for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, r = 3 + Math.random() * 8; arc(chX + Math.cos(a) * r, 40, chZ + Math.sin(a) * r, chX + Math.cos(a) * r * 0.4, feetY, chZ + Math.sin(a) * r * 0.4, 0.09, 3); }
+          cRedSky.position.set(ax, ay + 20, az); cRedSky.material.opacity = 0.4 * red; cRedSky.scale.setScalar(50 + Math.sin(t * 4) * 4);
+          for (let i = 0; i < 4; i++) { const a = Math.random() * TAU, r = 3 + Math.random() * 10; arc(ax + Math.cos(a) * r, ay + 30, az + Math.sin(a) * r, ax + Math.cos(a) * r * 0.2, ay, az + Math.sin(a) * r * 0.2, 0.08, 3); }
         } else { runeMats.forEach((m) => (m.opacity = 0)); cRedSky.material.opacity = 0; }
         // ujung Ea menyala selama terbentuk & saat dihempaskan
-        const tipOn = ct > t3 ? Math.min(1, (ct - t3) / 0.4) * (ct > t4 + 0.6 ? Math.max(0, 1 - (ct - t4 - 0.6) / 0.6) : 1) : 0;
+        const tipOn = ct > t3 ? Math.min(1, (ct - t3) / 0.4) * (ct > t4 + 0.8 ? Math.max(0, 1 - (ct - t4 - 0.8) / 0.6) : 1) : 0;
         cTip.position.set(eTx, eTy, eTz); cTip2.position.set(eTx, eTy, eTz);
-        cTip.material.opacity = 0.85 * tipOn; cTip.scale.setScalar(4 + tipOn * 4 + Math.sin(t * 30) * 0.8); cTip2.material.opacity = tipOn;
-        if (tipOn > 0.1) for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, r = 1 + Math.random() * 2.5; arc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 3, eTz + Math.sin(a) * r, 0.05, 0.7); }
-        // hempasan aura Ea ke arah pemain (seperti Gilgamesh vs Iskandar)
-        if (cn.blast && ct < t5) {
-          const bu = Math.min(1, (ct - t4) / 0.55), bf = ct > t4 + 0.6 ? Math.max(0, 1 - (ct - t4 - 0.6) / (CC.blast - 0.6)) : 1;
-          const L = 6 + bu * 34, W = 2 + bu * 9;
-          o.position.set(chX, chY - 0.6, chZ); v.set(chX + cn.dx, chY - 0.6 - 0.12, chZ + cn.dz); o.lookAt(v);
-          for (const [m, mul] of [[blastDark, 1.12], [blastRed, 1], [blastCore, 0.45]] as const) { o.scale.set(W * mul, W * mul * 0.55, L); o.updateMatrix(); m.matrix.copy(o.matrix); m.visible = true; }
-          blastDarkMat.opacity = 0.5 * bf; blastRedMat.opacity = 0.6 * bf * (0.85 + Math.sin(t * 30) * 0.15); blastCoreMat.opacity = 0.5 * bf;
-          for (let r = 0; r < 10; r++) {
-            const f = ((t * 1.6 + r / 10) % 1) * bu;
-            o.position.set(chX + cn.dx * L * f, chY - 0.6 - f * 1.2, chZ + cn.dz * L * f); v.set(o.position.x + cn.dx, o.position.y, o.position.z + cn.dz); o.lookAt(v); o.rotateZ(t * 8 + r);
-            const rr = 1 + W * f * 0.9; o.scale.set(rr, rr * 0.6, rr); o.updateMatrix(); blastRings.setMatrixAt(nbr3++, o.matrix);
+        cTip.material.opacity = 0.85 * tipOn; cTip.scale.setScalar(4 + tipOn * 5 + Math.sin(t * 30) * 0.8); cTip2.material.opacity = tipOn;
+        if (tipOn > 0.1) for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, r = 1 + Math.random() * 3; if (i < 3) arc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 3, eTz + Math.sin(a) * r, 0.05, 0.7); else darkArc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 3, eTz + Math.sin(a) * r, 0.05); }
+        // hempasan aura Ea (Gilgamesh vs Iskandar): topan merah-hitam raksasa berlistrik + angin kencang
+        // melebar dari Gilgamesh, lebih luas dari arena, menelan pemain.
+        if (cn.blast && ct < t5 + 0.6) {
+          const bu = Math.min(1, (ct - t4) / 0.6), bf = ct > t4 + 1.0 ? Math.max(0, 1 - (ct - t4 - 1.0) / Math.max(0.3, CC.blast - 0.4)) : 1;
+          const L = 6 + bu * CC.blastLen, W = 3 + bu * CC.blastW;
+          const ox = chX, oy = chY - 0.6, oz = chZ;
+          o.position.set(ox, oy, oz); v.set(ox + cn.dx, oy - 0.08, oz + cn.dz); o.lookAt(v);
+          const base = o.quaternion.clone();
+          for (const [m, mul] of [[blastDark, 1.12], [blastRed, 1], [blastCore, 0.45]] as const) {
+            o.quaternion.copy(base); o.rotateZ(t * (mul === 1 ? 4 : -3));
+            o.scale.set(W * mul, W * mul * 0.6, L); o.updateMatrix(); m.matrix.copy(o.matrix); m.visible = true;
+          }
+          blastDarkMat.opacity = 0.62 * bf; blastRedMat.opacity = 0.62 * bf * (0.85 + Math.sin(t * 30) * 0.15); blastCoreMat.opacity = 0.35 * bf;
+          // cincin tekanan angin bergulung sepanjang hempasan
+          for (let r = 0; r < 14; r++) {
+            const f = ((t * 1.8 + r / 14) % 1) * bu;
+            o.position.set(ox + cn.dx * L * f, oy - f * 1.2, oz + cn.dz * L * f); v.set(o.position.x + cn.dx, o.position.y, o.position.z + cn.dz); o.lookAt(v); o.rotateZ(t * 8 + r);
+            const rr = 1 + W * f * 0.95; o.scale.set(rr, rr * 0.6, rr); o.updateMatrix(); blastRings.setMatrixAt(nbr3++, o.matrix);
           }
           (blastRings.material as THREE.MeshBasicMaterial).opacity = 0.7 * bf;
-          for (let i = 0; i < 4; i++) { const f = Math.random() * bu, a = Math.random() * TAU; const cx = chX + cn.dx * L * f, cz = chZ + cn.dz * L * f; arc(cx, chY - 0.6, cz, cx + Math.cos(a) * W * f, chY - 0.6 + (Math.random() - 0.5) * W, cz + Math.sin(a) * W * f, 0.06, 1.5); }
+          // spiral topan merah & hitam berputar di sepanjang kerucut hempasan
+          const sxp = -cn.dz, szp = cn.dx;
+          for (let i = 0; i < BSW; i++) {
+            const lane = i % 5, f = (((i / BSW) + t * 0.9) % 1) * bu;
+            const a = f * TAU * 6 + lane * (TAU / 5) - t * 9;
+            const rr = (0.6 + W * 0.5 * f) * (0.75 + (lane % 2) * 0.3);
+            const cx = ox + cn.dx * L * f, cz = oz + cn.dz * L * f;
+            o.position.set(cx + sxp * Math.cos(a) * rr, Math.max(0.2, oy + Math.sin(a) * rr * 0.6), cz + szp * Math.cos(a) * rr);
+            const a2 = a + 0.35, f2 = f + 0.01;
+            v.set(ox + cn.dx * L * f2 + sxp * Math.cos(a2) * rr, Math.max(0.2, oy + Math.sin(a2) * rr * 0.6), oz + cn.dz * L * f2 + szp * Math.cos(a2) * rr);
+            o.lookAt(v); o.scale.set(1 + f * 2, 1 + f * 2, 2 + f * 6); o.updateMatrix();
+            blastSwirl.setMatrixAt(nsw, o.matrix); blastSwirlDark.setMatrixAt(nsw, o.matrix); nsw++;
+          }
+          (blastSwirl.material as THREE.MeshBasicMaterial).opacity = 0.8 * bf; (blastSwirlDark.material as THREE.MeshBasicMaterial).opacity = 0.55 * bf;
+          // garis angin kencang melintasi SELURUH arena searah hempasan
+          for (let i = 0; i < BWIND; i++) {
+            const d = blastWindData[i]!, f = (d.o + t * 2.4) % 1;
+            const along = -10 + f * (L + 20), side = d.s * (W * 0.6 + 8);
+            o.position.set(ox + cn.dx * along + sxp * side, d.h, oz + cn.dz * along + szp * side);
+            v.set(o.position.x + cn.dx, d.h, o.position.z + cn.dz); o.lookAt(v);
+            o.scale.set(0.06, 0.06, d.l * (0.6 + bu)); o.updateMatrix(); blastWind.setMatrixAt(nbw++, o.matrix);
+          }
+          (blastWind.material as THREE.MeshBasicMaterial).opacity = 0.55 * bf;
+          // listrik merah & hitam menyambar di dalam topan hempasan
+          for (let i = 0; i < 9; i++) {
+            const f = Math.random() * bu, a = Math.random() * TAU, cx = ox + cn.dx * L * f, cz = oz + cn.dz * L * f, rr = W * 0.5 * f;
+            const x0 = cx + sxp * Math.cos(a) * rr, y0 = Math.max(0.3, oy + Math.sin(a) * rr * 0.6), z0 = cz + szp * Math.cos(a) * rr;
+            if (i < 5) arc(x0, y0, z0, x0 + cn.dx * 4 + (Math.random() - 0.5) * 4, y0 + (Math.random() - 0.5) * 4, z0 + cn.dz * 4 + (Math.random() - 0.5) * 4, 0.07, 2);
+            else darkArc(x0, y0, z0, x0 + cn.dx * 4 + (Math.random() - 0.5) * 4, y0 + (Math.random() - 0.5) * 4, z0 + cn.dz * 4 + (Math.random() - 0.5) * 4, 0.07);
+          }
         }
-      }
+      } else { curtains.forEach((m) => (m.visible = false)); sparks.visible = false; }
       cStreak.count = cStreakCore.count = ncs; cStreak.instanceMatrix.needsUpdate = cStreakCore.instanceMatrix.needsUpdate = true;
       blastRings.count = nbr3; blastRings.instanceMatrix.needsUpdate = true;
+      blastSwirl.count = blastSwirlDark.count = nsw; blastSwirl.instanceMatrix.needsUpdate = blastSwirlDark.instanceMatrix.needsUpdate = true;
+      blastWind.count = nbw; blastWind.instanceMatrix.needsUpdate = true;
     }
 
     // --- arena per fase ---
@@ -1358,6 +1559,7 @@ export function createKingFx() {
     for (const h of horizon) { h.t -= fdt; if (h.t > 0) { arc(h.x, 70, h.z, h.x + (Math.random() - 0.5) * 8, -2, h.z + (Math.random() - 0.5) * 8, 0.6, 9); arc(h.x, 70, h.z, h.x + (Math.random() - 0.5) * 30, 25 + Math.random() * 20, h.z + (Math.random() - 0.5) * 30, 0.35, 6); } }
     for (let i = horizon.length - 1; i >= 0; i--) if (horizon[i]!.t <= 0) horizon.splice(i, 1);
     arcCore.count = arcGlow.count = na;
+    darkArcs.count = nda; darkArcs.instanceMatrix.needsUpdate = true;
     arcCore.instanceMatrix.needsUpdate = arcGlow.instanceMatrix.needsUpdate = true;
 
     if (boss) {
