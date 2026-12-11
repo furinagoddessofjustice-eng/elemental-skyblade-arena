@@ -186,7 +186,7 @@
 .combat-top { top: max(.5rem, env(safe-area-inset-top)); left: max(.5rem, env(safe-area-inset-left)); }
 .combat-party { top: max(.5rem, env(safe-area-inset-top)); right: calc(max(.5rem, env(safe-area-inset-right)) + 2.75rem); }
 .combat-boss { top: 3.4rem; width: min(92vw, 420px); }
-.combat-hp { bottom: 12.5rem; width: min(72vw, 320px); }
+.combat-hp { bottom: 12.5rem; width: min(72vw, 320px); max-width: calc(100vw - 1.5rem); box-sizing: border-box; padding: .3rem .5rem .35rem; border-radius: .75rem; background: linear-gradient(180deg, rgba(10,12,24,.55), rgba(10,12,24,.35)); border: 1px solid rgba(255,216,102,.18); backdrop-filter: blur(4px); overflow: visible; }
 .combat-practice { top: 3rem; left: max(.5rem, env(safe-area-inset-left)); }
 .combat-pad { right: max(0px, env(safe-area-inset-right)); bottom: max(0px, env(safe-area-inset-bottom)); }
 .combat-joy { left: max(0px, env(safe-area-inset-left)); bottom: max(0px, env(safe-area-inset-bottom)); }
