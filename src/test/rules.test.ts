@@ -145,10 +145,10 @@ describe("game rules", () => {
     expect([25, 50, 75, 100].map(worldArena)).toEqual([0, 1, 2, 3]);
     expect(worldArena(10)).toBe(-1);
     expect([25, 50, 75, 100].map((w) => bossDef(bossType(w)).name)).toEqual([
-      "Gorgon Kristal Purba",
-      "Colossus Obsidian",
-      "Naga Void Bintang Mati",
-      "Celestial Sovereign",
+      "Cerberus Glasial",
+      "Titan Obsidian",
+      "Naga Bintang Mati",
+      "Hakim Surgawi",
     ]);
     expect([0, 1, 2, 3, 4, 9].map(weatherIndex)).toEqual([0, 1, 2, 3, 4, 4]);
   });
