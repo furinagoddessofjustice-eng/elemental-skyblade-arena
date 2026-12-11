@@ -1,3 +1,4 @@
+// FILE: src/game/rules.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/rules.ts)
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
@@ -34,7 +35,7 @@ export const WORLD_ATTACKS = [
   ["Tebasan Pedang Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Geiser Magma", "", "", "NUKE: Meteor Lava Raksasa"],
   ["Napas Api Bintang", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Supernova Galaksi"],
   ["Vonis Pedang Salib", "Timbangan Dosa", "Rantai Hukuman", "Palu Vonis", "Mata Pengadilan", "", "", "NUKE: Putusan Akhir"],
-  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
+  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk", "Ea: Badai Retakan Dimensi"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -81,6 +82,15 @@ export const KING = {
   eaAura: { hover: 6.2, charge: 1.4, waves: 3, gap: 0.9, speed: 13, w: 1.4, maxR: 30, dmg: 0.11 },
   /** Ea (Fase 3, belum full power): badai petir purba — aura listrik merah + sambaran petir bergelombang. */
   eaStorm: { hover: 6.2, waves: 3, per: 6, first: 0.9, gap: 1.05, warn: 0.85, r: 2.6, dmg: 0.1, spread: 22, auraR: 5.2, auraDmg: 0.04, auraTick: 0.5 },
+  /** Ea (Fase 3): Terjangan Raja Penakluk — Gilgamesh turun, Ea berputar lalu MENERJANG 3x ke arah pemain
+   *  meninggalkan jejak aura merah. aim = bidik (garis peringatan), dash = durasi terjangan, gap = jeda antar terjangan. */
+  eaRush: { dashes: 3, aim: 0.75, dash: 0.32, gap: 0.45, len: 26, w: 2.2, dmg: 0.24, trail: 1.6, trailDmg: 0.05 },
+  /** Ea (Fase 3): Badai Retakan Dimensi (Fate/Zero) — ruang robek: pusaran merah-hitam muncul di sekitar pemain,
+   *  lalu mengejar perlahan dan meledak. warn = lingkaran peringatan, life = umur pusaran. */
+  eaRift: { count: 4, warn: 1.0, gap: 0.35, life: 3.6, speed: 4.6, r: 2.4, tick: 0.5, dmg: 0.07, boom: 0.14, boomR: 4.2 },
+  /** Sinematik Fase 3 (Fate/Zero, Gilgamesh vs Iskandar): portal di depan → kunci Ea keluar → merah-merah menyala
+   *  → Ea utuh → aura menyeramkan dihempaskan ke pemain. Total ±6.2 detik; Gilgamesh kebal selama sinematik. */
+  eaCine: { portal: 1.0, key: 1.3, red: 1.6, form: 1.1, blast: 1.2, dmg: 0.15, push: 9 },
   /** Penjara Babylon: cincin portal mengurung pemain dengan satu celah keluar. */
   prison: { portals: 30, r: 11.5, gap: 3, warn: 1.3, dur: 2.8, rate: 0.006, speed: 64, dmg: 0.08, rings: 7, aimed: 0.5 },
   /** Ig-Alima: barisan portal Gate of Babylon BIASA berjajar dari Gilgamesh ke pemain, tiap titik dihujam
@@ -114,6 +124,10 @@ export const KING = {
     broadside: "SALVO SAYAP HARTA — SAPUAN DARI SISI VIMANA, LARI KE ARAH BERLAWANAN!",
     eaAura: "EA: GELOMBANG AURA — DASH MENEMBUS CINCIN ANGIN MERAH!",
     eaStorm: "EA: BADAI PETIR PURBA — MENJAUH DARI GILGAMESH & LINGKARAN PETIR!",
+    eaRush: "EA: TERJANGAN RAJA — DASH KE SAMPING DARI GARIS MERAH!",
+    eaRift: "EA: RETAKAN DIMENSI — RUANG ROBEK! JAUHI PUSARAN MERAH!",
+    eaCine: "GILGAMESH MEMBUKA GERBANG — KUNCI EA DILEPASKAN!",
+    cineLine: "Bangunlah, Ea. Panggung ini pantas untukmu!",
     win: "Manusia yang layak... Kekuatanku kini menjadi milikmu!",
     /** Dialog saat bar nyawa pecah (break fase). */
     zasshu: "ZASSHU!!!",
@@ -174,9 +188,14 @@ export const ANA_E = { dur: 15, freezeAll: 3.5, auraR: 6, auraFreeze: 0.6, lance
 export const ANA_COMBO = {
   steps: 6,
   dmg: [150, 165, 180, 200, 260] as const,
-  dur: [0.36, 0.4, 0.46, 0.42, 0.6, 1.05] as const,
-  /** penutup busur es: jeda tarik busur, damage panah tembus, ledakan es di ujung */
-  bow: { draw: 0.48, len: 22, w: 1.6, arrow: 520, boom: 780, boomR: 6.5, freeze: 2.2 },
+  dur: [0.36, 0.4, 0.46, 0.42, 0.6, 1.45] as const,
+  /** langkah maju tiap gerakan (biar combo terasa mengalir, tidak diam di tempat) */
+  lunge: [2.2, 1.6, 0, 2.4, 3.2] as const,
+  /** PECAH KRISTAL: musuh yang sedang membeku dan terkena tombak pecah → damage bonus besar + pecahan es */
+  shatter: 240,
+  /** penutup: Anastasya TERBANG, busur es raksasa muncul di langit, tombak jadi anak panah menghujam KE BAWAH
+   *  rise = waktu naik, draw = tarik busur, fall = lama panah jatuh, sky = ketinggian terbang */
+  bow: { rise: 0.32, draw: 0.5, fall: 0.2, sky: 7.5, len: 22, w: 1.6, arrow: 360, boom: 820, boomR: 6.8, freeze: 2.2, crack: 150, cracks: 6, crackLen: 9 },
 };
 /** Il Capitano: aerial combo damage while flying and the aimed recast plunge. */
 export const CAP_E = { dur: 10, air: [215, 190, 240, 380], plunge: 780, plungeR: 8, plungeTime: 0.6 };
@@ -232,8 +251,13 @@ export function babylonPortals(rng: () => number = Math.random) {
 }
 /** Arthur Pendragon (Prototype) - Wind */
 export const ARTHUR_ATK = { dmg1: 140, dmg2: 160, dmg3: 190, dmg4: 280, interval: 0.32, speed: 42 };
-export const ARTHUR_E = { cd: 5, dur: 0.95, windup: 0.18, dash: 0.42, len: 13, w: 3.2, r: 5.5, dmg: 820, speedBuff: 0.4, buffDur: 6 };
+export const ARTHUR_E = { cd: 5, dur: 1.35, windup: 0.2, dash: 0.62, len: 22, w: 3.6, r: 6.5, dmg: 820, speedBuff: 0.4, buffDur: 6,
+  /** gelombang Strike Air lanjutan yang melesat dari ujung terjangan (jarak, lebar, damage) */
+  waveLen: 14, waveW: 3, waveDmg: 560 };
 export const ARTHUR_R = { cd: 5, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5 };
+/** Seal Thirteen (lore Proto Arthur): Excalibur terkunci sampai 13 segel disetujui para ksatria Meja Bundar.
+ *  Tiap dash Seal Thirteen (R) = 1 segel. Segel habis dipakai saat Excalibur dilepaskan. */
+export const ARTHUR_SEAL = { need: 13, knights: ["Bedivere", "Gareth", "Lamorak", "Gawain", "Kay", "Palamedes", "Agravain", "Tristan", "Mordred", "Lancelot", "Galahad", "Percival", "Arthur"] as const };
 export const ARTHUR_Q = { cd: 12, nuke: 25000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8 };
 
 export const CRIT = { rate: 0.05, damage: 0.50 };
@@ -266,7 +290,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12 },
   { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 11, qCd: 18 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
-  { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 8 },
+  { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 5.5 },
   { name: "Firman", element: "Netral", eName: "Teknik Senjata", qName: "Bintang Petualang", eCd: 7, qCd: 16, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
 ];
