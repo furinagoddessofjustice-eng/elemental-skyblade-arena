@@ -65,6 +65,9 @@ export function begin(targetWave = 1) {
   applyLocks();
   if (targetWave > 1) {
     game.wave = targetWave;
+    // Lanjut dari lantai tersimpan: cuaca ikut jumlah World Boss yang sudah dilewati
+    // (mis. lantai 51-75 = Malam Aurora), tidak kembali ke siang.
+    game.worldKills = Math.max(game.worldKills, Math.floor((targetWave - 1) / 25));
   }
   cam.yaw = 0;
   cam.pitch = 0.38;
