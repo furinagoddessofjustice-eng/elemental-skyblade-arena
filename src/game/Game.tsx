@@ -98,6 +98,10 @@ function syncHud() {
     stacks: g.bossKills,
     banner: g.banner.t > 0 ? g.banner.text : "",
     covenant: g.orbsT,
+    shield: g.shield,
+    shieldMax: g.shieldMax,
+    taunt: g.taunt?.t ?? 0,
+    firmanW: g.firmanW,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
     envLabel,
@@ -258,7 +262,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const anaIce = game.phase === "playing" && game.active === 0 && (game.heroes[0]?.eT ?? 0) > 0;
     const dkTarget = game.dark > 0 ? 1 : anaIce ? DUSK_ICE_FORM : 0;
     dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
-    world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0);
+    world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1);
     ents.update(game, dt, t, pxScale);
     kingFx.update(game, t, c);
     bossFx.update(game, t);
