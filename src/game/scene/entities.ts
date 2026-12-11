@@ -5,6 +5,7 @@ import { FX, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
+import { ALI_HERO } from "../rules";
 import { buildBosses, type BossRig } from "./bosses";
 import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
 import { createUltimates } from "./ultimates";
@@ -507,6 +508,15 @@ export function createEntities() {
     root.add(h.root);
   }
   const anim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0 };
+  /** Pose Ali yang tetap berdiri menahan musuh (taunt) saat pemain sudah ganti ke hero lain. */
+  const decoyAnim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0.5 };
+  // Shield pasir tim (Ali) + lingkar taunt di bawah Ali
+  const sandMat = (o2: number) => new THREE.MeshBasicMaterial({ color: 0xf0c070, transparent: true, opacity: o2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const shieldBubble = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 14), sandMat(0.14));
+  const shieldRim = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.04, 6, 40).rotateX(Math.PI / 2), sandMat(0.5));
+  const tauntRing = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 48).rotateX(-Math.PI / 2), sandMat(0.6));
+  const tauntRing2 = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.75, 6).rotateX(-Math.PI / 2), sandMat(0.45));
+  root.add(shieldBubble, shieldRim, tauntRing, tauntRing2);
 
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
     const im = new THREE.InstancedMesh(geo, mat, n);
@@ -566,7 +576,7 @@ export function createEntities() {
   /** Additive material whose vertex colours act as brightness, for gradient glows. */
   const addV = (color = 0xffffff) => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
   /** Brighter per-element tints for glows (the obsidian palette colour is too dark to glow). */
-  const TINT = [0x9fd8ff, 0xffd866, 0x6f8cff, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff];
+  const TINT = [0x9fd8ff, 0xffd866, 0x6f8cff, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff, 0xf0c070];
   // soft light blooms, re-assigned every frame to projectiles and impacts
   // Billboard halos share one draw call rather than one transparent sprite per glow.
   const haloOpacity = new THREE.InstancedBufferAttribute(new Float32Array(HALOS), 1);
@@ -1363,8 +1373,21 @@ export function createEntities() {
       o.updateMatrix();
       shadows.setMatrixAt(si++, o.matrix);
     };
+    const tz = g.taunt;
     heroes.forEach((h, i) => {
       const on = i === g.active && g.phase !== "menu";
+      // Ali tetap terlihat di posisinya selama taunt walau pemain sudah ganti hero
+      if (!on && i === ALI_HERO && tz && g.phase !== "menu") {
+        h.root.visible = true;
+        h.root.position.set(tz.x, 0, tz.z);
+        h.root.rotation.set(0, tz.yaw, 0);
+        h.root.scale.set(1, 1, 1);
+        decoyAnim.t = t; decoyAnim.dt = dt;
+        decoyAnim.k = tz.cd > 0 ? 1 - tz.cd / 0.18 : -1; decoyAnim.step = 3;
+        h.update(g, decoyAnim, emit);
+        shadow(tz.x, tz.z, 0.55);
+        return;
+      }
       h.root.visible = on && !(p.hurtT > 0 && Math.floor(t * 30) % 2 === 0);
       if (!on) return;
       h.root.position.set(p.x, p.y, p.z);
@@ -1374,6 +1397,22 @@ export function createEntities() {
       h.update(g, anim, emit);
     });
     if (g.phase !== "menu") shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
+    const shOn = g.shield > 0 && g.phase !== "menu";
+    shieldBubble.visible = shieldRim.visible = shOn;
+    if (shOn) {
+      const fr = g.shieldMax > 0 ? g.shield / g.shieldMax : 0;
+      shieldBubble.position.set(p.x, p.y + 1, p.z); shieldBubble.scale.set(1, 1.15, 1);
+      (shieldBubble.material as THREE.MeshBasicMaterial).opacity = 0.06 + fr * 0.1 + Math.sin(t * 5) * 0.02;
+      shieldRim.position.set(p.x, p.y + 0.15 + ((t * 0.8) % 1) * 1.8, p.z);
+      (shieldRim.material as THREE.MeshBasicMaterial).opacity = 0.25 + fr * 0.3;
+      if (Math.random() < dt * 10) emit(7, p.x + (Math.random() - 0.5) * 1.6, p.y + 0.3, p.z + (Math.random() - 0.5) * 1.6, 1, 1.2, -0.5, 0.6, 0.18);
+    }
+    tauntRing.visible = tauntRing2.visible = !!tz && g.phase !== "menu";
+    if (tz) {
+      tauntRing.position.set(tz.x, 0.07, tz.z); tauntRing.rotation.y = t * 1.5; tauntRing.scale.setScalar(1 + Math.sin(t * 8) * 0.06);
+      tauntRing2.position.set(tz.x, 0.075, tz.z); tauntRing2.rotation.y = -t * 0.8;
+      if (Math.random() < dt * 18) emit(7, tz.x + (Math.random() - 0.5) * 3, 0.2, tz.z + (Math.random() - 0.5) * 3, 1, 2, -0.3, 0.8, 0.22);
+    }
     if (p.dashT > 0) emit(g.active === 2 ? 2 : g.active === 3 ? 3 : g.active === 1 ? 1 : 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
