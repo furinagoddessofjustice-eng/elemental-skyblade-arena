@@ -28,19 +28,19 @@ describe("combined combat revision",()=>{
     const g=createGame();startGame(g);g.wave=5;step(g,idle(),.05);g.waveT=.01;step(g,idle(),.05);
     expect(g.enemies.find(e=>e.kind===2)?.lives).toBe(1);
   });
-  it.each([[0,8],[1,6],[2,5],[3,12],[4,1]])("hero %i gets damage multiplier %i without changing Gilgamesh",(hero,mul)=>{
+  it.each([[0,11],[1,8],[2,7],[3,16],[4,1]])("hero %i gets damage multiplier %i without changing Gilgamesh",(hero,mul)=>{
     const {g,e}=prepare();e.maxHp=e.hp=1e8;damage(g,e,100,{c:hero,source:hero});
     expect(g.nums.at(-1)?.v).toBe(135*mul);
   });
   it("Superconduct works in both orders and shreds defense 40% for eight seconds",()=>{
     expect(elementalReaction(0,3)).toBe("superconduct");expect(elementalReaction(3,0)).toBe("superconduct");
     const {g,e}=prepare();e.aura=0;e.auraT=5;
-    damage(g,e,100,{c:3,source:3});expect(e.shredT).toBe(8);expect(g.nums.at(-1)?.v).toBe(2700);
+    damage(g,e,100,{c:3,source:3});expect(e.shredT).toBe(8);expect(g.nums.at(-1)?.v).toBe(3600);
     expect(COMBAT.shred).toBe(.4);expect(g.reactions.at(-1)?.text).toBe("SUPERCONDUCT");
   });
   it("Divine Shatter is a true critical 2.5x hit and destroys the barrier",()=>{
     const {g,e}=prepare();e.aura=1;e.auraT=5;e.shield=10000;
-    damage(g,e,100,{c:2});expect(e.shield).toBe(0);expect(g.nums.at(-1)?.v).toBe(1688);expect(g.nums.at(-1)?.crit).toBe(true);
+    damage(g,e,100,{c:2});expect(e.shield).toBe(0);expect(g.nums.at(-1)?.v).toBe(2363);expect(g.nums.at(-1)?.crit).toBe(true);
   });
   it("Sovereign resonance uses the attack owner, not the shared gold color",()=>{
     const {g,e}=prepare();e.aura=0;e.auraT=5;e.slowT=3;
