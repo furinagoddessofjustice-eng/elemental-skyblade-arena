@@ -74,6 +74,12 @@ export const FX = {
   ECLIPSE: 25,
   JUDGMENT_SPEAR: 26,
   GATE: 27, RUPTURE: 28, CRACKS: 29,
+  /** Gempa batu & debu (pendaratan boss) — bukan retakan merah Enuma Elish. */
+  QUAKE: 30,
+  /** Pusaran pasir Ali (ulti). */
+  SANDSTORM: 31,
+  /** Lempeng batu perisai Ali (E). */
+  EARTHWALL: 32,
 } as const;
 /** palette index: 0 ice, 1 gold, 2 obsidian, 3 violet, 4 red, 5 green, 6 white */
 export interface Fx {
@@ -372,7 +378,9 @@ export interface Game {
   shieldMax: number;
   shieldT: number;
   /** Taunt Ali: posisi Ali yang menarik semua serangan musuh selama durasi. */
-  taunt: { x: number; z: number; t: number; iframe: number; cd: number; yaw: number } | null;
+  taunt: { x: number; z: number; t: number; iframe: number; cd: number; yaw: number; age?: number; swapped?: boolean; tick?: number } | null;
+  /** Permintaan ganti hero yang ditahan sebentar (saat cooldown / animasi terkunci) agar tidak hilang. */
+  switchQ?: { i: number; t: number } | null;
   /** true selama serangan musuh sedang diarahkan ke Ali (taunt). */
   tauntOn: boolean;
   arthurSealT?: number;
@@ -604,7 +612,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     else e.freezeT = Math.max(e.freezeT, o.freeze);
   }
   heal(g, d * ls);
-  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.c ?? 6, t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
+  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.source === FIRMAN_HERO ? 8 : o.source === ALI_HERO ? 7 : (o.c ?? 6), t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
   if (g.nums.length > 40) g.nums.shift();
   puff(g, o.c ?? 0, e.x, e.y + e.r, e.z, 5, 5);
   if (e.elite === 3 && d > 0) hurt(g, Math.min(g.maxHp * 0.02, d * 0.04), false);
@@ -702,6 +710,8 @@ function hurt(g: Game, amt: number, ground: boolean) {
     dmg *= 1 - ALI.q.reduction;
     aliCounter(g);
   }
+  // Kulit batu Ali: selama shield aktif, damage yang masuk dikurangi
+  if (g.shield > 0) dmg *= 1 - ALI.e.reduction;
   // Shield pasir Ali menyerap damage dulu
   if (g.shield > 0 && dmg > 0) {
     const take = Math.min(g.shield, dmg);
@@ -991,6 +1001,16 @@ function doBurst(g: Game) {
   if (!def) return;
   h.qCd = def.qCd;
   p.castT = 0.6;
+  // Hero lama (Anastasya, Rinnedottir, Capitano, Pierro): ledakan pembuka elemen saat burst — lebih bertenaga
+  if (g.active <= 3) {
+    const el = g.active;
+    areaDamage(g, p.x, p.z, 6, 160, { c: el, source: el });
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 7, 0, el);
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.45, 4, 0, 6);
+    addFx(g, FX.DOME, p.x, 0, p.z, 0.45, 3.4, 0, el);
+    puff(g, el, p.x, 1, p.z, 40, 9);
+    g.shake = Math.max(g.shake, 0.45);
+  }
   if (g.active === 0) {
     if (h.eT > 0) {
       const c = aimPoint(g, 8);
@@ -1285,46 +1305,49 @@ function arthurSkill(g: Game) {
   g.arthurSpeedT = ARTHUR_E.buffDur;
   p.castT = ARTHUR_E.dur; // tidak bisa serangan biasa selama E
   p.atkT = 0;
-
+  p.iframe = Math.max(p.iframe, 0.5);
   // Setelah Excalibur semua efek & damage jadi EMAS (1), sebelumnya hijau angin (5)
   const elem = (g.arthurBuffT ?? 0) > 0 ? 1 : 5;
-  // Invisible Air: maju & menebas 3x (kiri, kanan, lalu tebasan dari atas)
-  const HITS = [
-    { at: 0.08, mul: 0.35, side: 1 },
-    { at: 0.46, mul: 0.35, side: -1 },
-    { at: 0.84, mul: 0.7, side: 0 },
-  ];
+  const D = ARTHUR_E.dmg;
+  lockTarget(g, 12);
   sfx(g, "holy_e");
-  HITS.forEach((hit, i) => {
-    sched(g, hit.at, () => {
-      if (g.active !== 5) return;
-      lockTarget(g, 10);
-      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-      // langkah maju yang halus (bukan teleport)
-      for (let k = 1; k <= 4; k++) {
-        sched(g, k * 0.025, () => {
-          const pos = constrainTerrain(g.wave, p.x + sin * 0.32, p.z + cos * 0.32);
-          p.x = pos.x; p.z = pos.z;
-        });
-      }
-      sched(g, 0.1, () => {
-        const fin = hit.side === 0;
-        meleeArc(g, fin ? 5.5 : 4.8, fin ? 0.7 : 1.15, ARTHUR_E.dmg * hit.mul, { c: elem });
-        const sx = p.x + Math.sin(p.yaw) * 1.6, sz = p.z + Math.cos(p.yaw) * 1.6;
-        if (fin) {
-          addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, 0.35, 6.5, p.yaw, elem, 2);
-          addFx(g, FX.RING, sx, 0.1, sz, 0.5, 4.5, 0, elem);
-          puff(g, elem, sx, 1.0, sz, 30, 8);
-          g.shake = Math.max(g.shake, 0.4);
-          sfx(g, "break");
-        } else {
-          addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.3, 5.5, p.yaw + hit.side * 0.35, elem, i % 2);
-          puff(g, elem, sx, 1.1, sz, 14, 5);
-          g.shake = Math.max(g.shake, 0.18);
-          sfx(g, "obs_slash");
-        }
-      });
+  // INVISIBLE AIR (baru, beda dari serangan biasa):
+  // 1) kuda-kuda rendah, angin dihisap ke bilah (menarik musuh mendekat)
+  addFx(g, FX.SIGIL, p.x, 0, p.z, 0.5, 3.2, 0, elem);
+  addFx(g, FX.VORTEX, p.x, 1, p.z, 0.5, 0.55, 0, elem);
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0 || e.kind === 2) continue;
+    const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+    if (d > ARTHUR_E.r + 2 || d < 1.5) continue;
+    const pull = Math.min(d - 1.5, 2.5) / d, pos = constrainTerrain(g.wave, e.x + dx * pull, e.z + dz * pull);
+    e.x = pos.x; e.z = pos.z;
+  }
+  // 2) tebasan berputar 360° dua kali (badai angin di sekitar Arthur)
+  for (let n = 0; n < 2; n++) sched(g, 0.3 + n * 0.2, () => {
+    if (g.active !== 5) return;
+    areaDamage(g, p.x, p.z, 5.2, D * 0.4, { c: elem });
+    addFx(g, FX.SLASH, p.x, p.y + 0.9, p.z, 0.3, 5.4, p.yaw + n * Math.PI, elem, n);
+    addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.3, 5.0, p.yaw + n * Math.PI + Math.PI / 2, elem, 1 - n);
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, 5.2, 0, elem);
+    puff(g, elem, p.x, 1, p.z, 22, 8);
+    g.shake = Math.max(g.shake, 0.22);
+    sfx(g, "obs_slash");
+  });
+  // 3) tebasan naik melepaskan TORNADO angin yang menerjang lurus ke depan
+  sched(g, 0.78, () => {
+    if (g.active !== 5) return;
+    lockTarget(g, 14);
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), len = 13;
+    lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, 2.2, D * 1.1, { c: elem, slow: 2 });
+    addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.45, len, p.yaw, elem, 2);
+    addFx(g, FX.SLASH, p.x, p.y + 1.4, p.z, 0.35, 6.2, p.yaw, elem, 0);
+    for (let k = 1; k <= 4; k++) sched(g, k * 0.07, () => {
+      const x = p.x + sin * k * 3, z = p.z + cos * k * 3;
+      addFx(g, FX.VORTEX, x, 1.2, z, 0.5, 0.42, 0, elem);
+      puff(g, elem, x, 1.4, z, 12, 6);
     });
+    g.shake = Math.max(g.shake, 0.45);
+    sfx(g, "break");
   });
 }
 
@@ -1581,68 +1604,121 @@ function firmanSkill(g: Game, h: Game["heroes"][number]) {
   }
 }
 function firmanBurst(g: Game, h: Game["heroes"][number]) {
+  // BINTANG PETUALANG: Firman melompat tinggi, memanggil 4 senjata roh (pedang, kapak, panah, tombak)
+  // yang menghantam musuh bergantian, lalu menukik dengan pedang membentuk ledakan bintang 8 arah.
   const p = g.p, c = FIRMAN.q, prevW = g.firmanW;
-  h.qT = c.hits * c.gap + 0.4;
-  p.castT = h.qT;
-  p.iframe = Math.max(p.iframe, 0.5);
-  for (let i = 0; i < c.hits; i++) {
-    sched(g, i * c.gap, () => {
-      // tiap tebasan memakai senjata berbeda: pedang, panah, tombak, kapak
-      g.firmanW = i % 4;
-      faceTarget(g, c.r + 3);
-      const last = i === c.hits - 1;
-      areaDamage(g, p.x + Math.sin(p.yaw) * 2, p.z + Math.cos(p.yaw) * 2, c.r, last ? c.fin : c.dmg, FIRMAN_HIT);
-      addFx(g, i % 2 ? FX.THRUST : FX.SLASH, p.x, p.y + 1, p.z, 0.3, c.r, p.yaw + (i % 2 ? 0 : 0.6), 6, i % 2);
-      if (last) { addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, c.r + 1, 0, 6); g.shake = Math.max(g.shake, 0.6); }
-      puff(g, 6, p.x, 1, p.z, 14, 6);
-      sfx(g, last ? "obs_boom" : "obs_slash");
-    });
-  }
-  sched(g, c.hits * c.gap + 0.05, () => { g.firmanW = prevW; });
-  g.banner = { text: "SERBUAN PETUALANG", t: 1.2 };
+  h.qT = c.dur;
+  p.castT = c.dur;
+  p.atkT = 0;
+  p.iframe = Math.max(p.iframe, c.dur + 0.2);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, c.dur, 4.2, 0, 6);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 4, 0, 6);
+  puff(g, 6, p.x, 0.4, p.z, 30, 7);
+  sfx(g, "holy_e");
+  const target = () => { const t = lockTarget(g, 16); return t ? { x: t.x, z: t.z } : aimPoint(g, 6); };
+  const strikes: [number, number, () => void][] = [
+    [0.35, 0, () => { // pedang roh: tebasan silang raksasa
+      const at = target();
+      areaDamage(g, at.x, at.z, c.r, c.dmg, FIRMAN_HIT);
+      addFx(g, FX.SLASH, at.x, 1.2, at.z, 0.35, c.r + 1.5, p.yaw + 0.7, 6, 0);
+      addFx(g, FX.SLASH, at.x, 1.0, at.z, 0.35, c.r + 1.5, p.yaw - 0.7, 1, 1);
+      puff(g, 6, at.x, 1, at.z, 16, 6); sfx(g, "obs_slash");
+    }],
+    [0.6, 3, () => { // kapak roh: menghantam dari langit
+      const at = target();
+      areaDamage(g, at.x, at.z, c.r, c.dmg, { ...FIRMAN_HIT, slow: 2 });
+      addFx(g, FX.QUAKE, at.x, 0.05, at.z, 0.9, c.r + 1, 0, 6);
+      addFx(g, FX.DOME, at.x, 0, at.z, 0.4, c.r * 0.7, 0, 6);
+      g.shake = Math.max(g.shake, 0.4); sfx(g, "obs_boom");
+    }],
+    [0.85, 1, () => { // panah roh: hujan anak panah cahaya
+      const at = target();
+      areaDamage(g, at.x, at.z, c.r + 0.6, c.dmg, FIRMAN_HIT);
+      for (let j = 0; j < 9; j++) {
+        const a = rnd() * TAU, r = Math.sqrt(rnd()) * (c.r + 0.6), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
+        bolt(g, x + 0.8, 9, z - 0.5, x, 0.1, z, 6, 0.5);
+      }
+      addFx(g, FX.RING, at.x, 0.1, at.z, 0.4, c.r + 0.6, 0, 6); sfx(g, "ice_shot");
+    }],
+    [1.1, 2, () => { // tombak roh: tusukan lurus menembus barisan
+      const at = target();
+      const a = Math.atan2(at.x - p.x, at.z - p.z), len = Math.max(10, Math.hypot(at.x - p.x, at.z - p.z) + 4);
+      lineDamage(g, p.x, p.z, p.x + Math.sin(a) * len, p.z + Math.cos(a) * len, 1.6, c.dmg, FIRMAN_HIT);
+      addFx(g, FX.THRUST, p.x, 1.4, p.z, 0.4, len, a, 6, 3);
+      addFx(g, FX.THRUST, p.x, 1.1, p.z, 0.4, len, a, 1, 2);
+      sfx(g, "dash");
+    }],
+    [1.55, 0, () => { // tukikan bintang
+      const at = target();
+      const pos = constrainTerrain(g.wave, p.x + (at.x - p.x) * 0.6, p.z + (at.z - p.z) * 0.6);
+      p.x = pos.x; p.z = pos.z;
+      areaDamage(g, p.x, p.z, c.finR, c.fin, FIRMAN_HIT);
+      for (let k = 0; k < 4; k++) addFx(g, FX.SLASH, p.x, 0.6, p.z, 0.5, c.finR + 1, p.yaw + k * Math.PI / 4, k % 2 ? 1 : 6, k % 2);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, c.finR + 1, 0, 6);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.finR * 0.6, 0, 1);
+      addFx(g, FX.DOME, p.x, 0, p.z, 0.5, c.finR * 0.55, 0, 6);
+      addFx(g, FX.QUAKE, p.x, 0.05, p.z, 1.0, c.finR, 0, 6);
+      puff(g, 6, p.x, 0.5, p.z, 50, 11); puff(g, 1, p.x, 0.8, p.z, 24, 8);
+      g.shake = Math.max(g.shake, 0.85); g.hitstop = Math.max(g.hitstop, 0.05);
+      sfx(g, "holy_boom");
+    }],
+  ];
+  for (const [at, w, fn] of strikes) sched(g, at, () => { g.firmanW = w; faceTarget(g, 16); fn(); });
+  sched(g, c.dur - 0.05, () => { g.firmanW = prevW; });
+  g.banner = { text: "BINTANG PETUALANG", t: 1.4 };
 }
 const ALI_HIT: HitOpt = { c: 7, source: ALI_HERO };
 function aliAttack(g: Game, s: number) {
   const p = g.p, fin = s === 3;
   faceTarget(g, 6);
-  meleeArc(g, fin ? 4.9 : 4.3, fin ? 1.5 : 1.2, ALI.atk[s] ?? 40, fin ? { ...ALI_HIT, slow: 1.5 } : ALI_HIT);
-  addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.3, fin ? 4.9 : 4.3, p.yaw, 7, s % 2);
+  meleeArc(g, fin ? 5.2 : 4.5, fin ? 1.6 : 1.25, ALI.atk[s] ?? 50, fin ? { ...ALI_HIT, slow: 1.5 } : ALI_HIT);
+  addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.26, fin ? 5.2 : 4.5, p.yaw, 7, s % 2);
   puff(g, 7, p.x + Math.sin(p.yaw) * 2.2, 0.6, p.z + Math.cos(p.yaw) * 2.2, fin ? 22 : 9, 5);
-  if (fin) { addFx(g, FX.RING, p.x + Math.sin(p.yaw) * 2, 0.1, p.z + Math.cos(p.yaw) * 2, 0.4, 3.5, 0, 7); g.shake = Math.max(g.shake, 0.3); }
+  if (fin) { addFx(g, FX.QUAKE, p.x + Math.sin(p.yaw) * 2.2, 0.05, p.z + Math.cos(p.yaw) * 2.2, 0.7, 3.6, p.yaw, 7); g.shake = Math.max(g.shake, 0.3); }
   sfx(g, fin ? "obs_boom" : "obs_slash");
   p.x += Math.sin(p.yaw) * 0.35; p.z += Math.cos(p.yaw) * 0.35;
-  return fin ? 0.62 : 0.44;
+  return fin ? 0.5 : 0.34;
 }
 function aliShield(g: Game, frac: number, dur: number) {
   const amount = g.maxHp * frac;
   g.shield = Math.max(g.shield, amount);
   g.shieldMax = Math.max(g.shield, amount);
-  g.shieldT = dur;
+  g.shieldT = Math.max(g.shieldT, dur);
 }
 function aliSkill(g: Game, h: Game["heroes"][number]) {
+  // PERISAI PASIR: lempeng batu tebal mengelilingi tim (shield besar + kulit badak, damage masuk dikurangi)
   const p = g.p, c = ALI.e;
   h.eT = 0.6;
+  p.castT = 0.35;
   aliShield(g, c.shield, c.dur);
   areaDamage(g, p.x, p.z, c.r, c.dmg, { ...ALI_HIT, slow: c.slow });
-  addFx(g, FX.DOME, p.x, 0, p.z, 0.6, 2.4, 0, 7);
-  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, c.r, 0, 7);
-  addFx(g, FX.VORTEX, p.x, 1, p.z, 0.8, 0.5, 0, 7);
-  puff(g, 7, p.x, 1, p.z, 40, 7);
-  g.banner = { text: "PERISAI PASIR — SHIELD TIM", t: 1.2 };
-  sfx(g, "holy_e");
+  addFx(g, FX.EARTHWALL, p.x, 0, p.z, 0.9, 2.2, p.yaw, 7);
+  addFx(g, FX.QUAKE, p.x, 0.05, p.z, 0.8, c.r, p.yaw, 7);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.r, 0, 7);
+  puff(g, 7, p.x, 0.6, p.z, 36, 7);
+  g.shake = Math.max(g.shake, 0.35);
+  g.banner = { text: "PERISAI PASIR — SHIELD TEBAL TIM", t: 1.2 };
+  sfx(g, "obs_boom");
 }
 function aliBurst(g: Game, h: Game["heroes"][number]) {
+  // TANTANGAN ZULFIKAR: Ali berlutut menancapkan Zulfikar ke tanah, pusaran pasir keluar dari pedang,
+  // menyedot & memaksa semua musuh menyerang Ali. Ali tetap diam di tempat — kamu bebas memainkan hero lain.
   const p = g.p, c = ALI.q;
   h.qT = c.dur;
+  p.castT = c.plant;
+  p.atkT = 0;
   aliShield(g, c.shield, c.shieldDur);
-  g.taunt = { x: p.x, z: p.z, t: c.dur, iframe: 0, cd: 0, yaw: p.yaw };
-  addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 9, 0, 7);
-  addFx(g, FX.DOME, p.x, 0, p.z, 0.8, 4, 0, 7);
-  addFx(g, FX.SIGIL, p.x, 0, p.z, c.dur, 3, 0, 7);
-  puff(g, 7, p.x, 1.2, p.z, 70, 10);
-  g.shake = Math.max(g.shake, 0.5);
+  g.taunt = { x: p.x, z: p.z, t: c.dur, iframe: 0, cd: 0, yaw: p.yaw, age: 0, swapped: false };
+  const sx = p.x + Math.sin(p.yaw) * 0.9, sz = p.z + Math.cos(p.yaw) * 0.9;
+  sched(g, c.plant * 0.6, () => {
+    addFx(g, FX.SANDSTORM, sx, 0, sz, c.dur - c.plant * 0.6, c.pullR * 0.55, 0, 7);
+    addFx(g, FX.QUAKE, sx, 0.05, sz, 1.0, 5, p.yaw, 7);
+    addFx(g, FX.RING, sx, 0.1, sz, 0.8, 6, 0, 7);
+    puff(g, 7, sx, 0.6, sz, 30, 8);
+    g.shake = Math.max(g.shake, 0.6);
+    sfx(g, "obs_boom");
+  });
   g.banner = { text: "TANTANGAN ZULFIKAR — SEMUA MUSUH MENYERANG ALI!", t: 1.8 };
-  sfx(g, "obs_boom");
 }
 /** Counter attack Ali setiap kali diserang selama taunt. */
 function aliCounter(g: Game) {
@@ -1655,19 +1731,44 @@ function aliCounter(g: Game) {
   addFx(g, FX.RING, t.x, 0.1, t.z, 0.3, c.counterR, 0, 7);
   puff(g, 7, t.x, 0.8, t.z, 12, 6);
 }
-/** Taunt, shield & heal tipis Ali (jalan terus walau hero lain sedang aktif). */
+/** Taunt, shield & heal Ali (jalan terus walau hero lain sedang aktif). */
 function aliUpdate(g: Game, dt: number) {
   if (g.shieldT > 0) { g.shieldT = max0(g.shieldT - dt); if (g.shieldT <= 0) { g.shield = 0; g.shieldMax = 0; } }
   const t = g.taunt;
   if (!t) return;
+  const c = ALI.q;
   t.t -= dt; t.cd = max0(t.cd - dt); t.iframe = max0(t.iframe - dt);
-  // Ali aktif = taunt mengikuti Ali; kalau ganti hero, Ali tetap berdiri di tempat menahan musuh
-  if (g.active === ALI_HERO) { t.x = g.p.x; t.z = g.p.z; t.yaw = g.p.yaw; }
-  else {
-    const n = nearest(g, t.x, t.z, 30);
-    if (n) t.yaw = Math.atan2(n.x - t.x, n.z - t.z);
+  t.age = (t.age ?? 0) + dt;
+  // Ali tertanam di tempat: kalau Ali sedang dimainkan, ia tetap di titik pedangnya
+  if (g.active === ALI_HERO) { g.p.x = t.x; g.p.z = t.z; g.p.yaw = t.yaw; }
+  // Setelah pedang tertancap, otomatis ganti ke hero party berikutnya (Ali tetap menahan musuh)
+  if (!t.swapped && t.age >= c.plant + 0.15) {
+    t.swapped = true;
+    if (g.active === ALI_HERO && g.phase === "playing") {
+      const next = g.party.find((i) => i !== ALI_HERO && !g.heroLocked[i]);
+      if (next !== undefined) {
+        g.switchQ = { i: next, t: 1.4 };
+        g.switchCd = 0;
+      }
+    }
   }
-  heal(g, g.maxHp * ALI.q.heal * dt);
+  // Pusaran pasir: sedot musuh ke arah Ali & damage pasir berkala
+  if (t.age >= c.plant * 0.6) {
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz);
+      if (d > c.pullR || d < e.r + 1.6) continue;
+      const k = (e.kind === 2 ? c.pull * 0.18 : c.pull) * dt / d;
+      const pos = constrainTerrain(g.wave, e.x + dx * k, e.z + dz * k);
+      e.x = pos.x; e.z = pos.z;
+    }
+    t.tick = (t.tick ?? 0) - dt;
+    if (t.tick <= 0) {
+      t.tick = 0.5;
+      areaDamage(g, t.x, t.z, c.sandR, c.sandDmg, ALI_HIT);
+    }
+  }
+  heal(g, g.maxHp * c.heal * dt);
   if (rnd() < dt * 14) puff(g, 7, t.x + (rnd() - 0.5) * 2, 0.3, t.z + (rnd() - 0.5) * 2, 2, 2);
   if (t.t <= 0) {
     addFx(g, FX.RING, t.x, 0.1, t.z, 0.5, 3, 0, 7);
@@ -1805,6 +1906,11 @@ function bfx(g: Game, k: number, x: number, y: number, z: number, dur: number, o
   return b;
 }
 /** Mulai lompatan / serudukan; posisi akhir dibatasi bentuk arena. */
+/** Warna efek pendaratan sesuai tema boss (mini boss / World Boss). */
+function bossTint(e: Enemy) {
+  if (e.mini !== undefined) return MINI_BOSSES[e.mini]?.c ?? 2;
+  return [0, 4, 3, 1][e.boss - 3] ?? 2;
+}
 function bossMove(g: Game, e: Enemy, dur: number, x1: number, z1: number, h: number, dust = 0) {
   const end = constrainTerrain(g.wave, x1, z1);
   e.mv = { t: 0, dur, x0: e.x, z0: e.z, x1: end.x, z1: end.z, h, dust };
@@ -1816,7 +1922,8 @@ function updateBossMove(g: Game, e: Enemy, dt: number) {
   if (!m) return false;
   m.t += dt;
   const u = Math.min(1, m.t / m.dur);
-  const s = m.h > 0 ? u : u * u * (3 - 2 * u) * 0.35 + u * 0.65;
+  // lompatan: horizontal melambat di akhir (berat), tinggi melengkung halus
+  const s = m.h > 0 ? 1 - (1 - u) * (1 - u) * (1 - 0.35 * u) : u * u * (3 - 2 * u) * 0.35 + u * 0.65;
   e.x = m.x0 + (m.x1 - m.x0) * s;
   e.z = m.z0 + (m.z1 - m.z0) * s;
   e.y = m.h > 0 ? Math.sin(u * Math.PI) * m.h : 0;
@@ -1828,7 +1935,7 @@ function updateBossMove(g: Game, e: Enemy, dt: number) {
   if (u >= 1) {
     e.mv = null;
     e.y = 0;
-    if (m.h > 0) { g.shake = Math.max(g.shake, 0.9); addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.4, e.r * 2.2, e.yaw, 2); }
+    if (m.h > 0) { g.shake = Math.max(g.shake, 0.9); addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.1, e.r * 2.4, e.yaw, bossTint(e)); puff(g, 7, e.x, 0.4, e.z, 18, 7); }
   }
   e.wind = Math.max(e.wind, 0.15);
   return true;
@@ -1966,7 +2073,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         const a = e.yaw + k * TAU / 6;
         for (let i = 1; i <= 5; i++) W(0, e.x + Math.sin(a) * (3 + i * 2.6), e.z + Math.cos(a) * (3 + i * 2.6), 1.9, 1.15 + i * 0.12, 0.9, 0, 2);
       }
-      sched(g, 1.1, () => { if (alive()) addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.8, 16, e.yaw, 4); });
+      sched(g, 1.1, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.4, 16, e.yaw, 4); addFx(g, FX.RING, e.x, 0.1, e.z, 0.7, 16, 0, 4); } });
       wind = 2.5;
     }
   } else if (id === 4) {
@@ -1996,12 +2103,12 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   } else if (id === 5) {
     if (skill === 0) {
       // Terkaman Lapar: tiga terkaman beruntun, tiap pendaratan mencakar.
-      for (let i = 0; i < 3; i++) sched(g, i * 0.85, () => {
+      for (let i = 0; i < 3; i++) sched(g, i * 0.95, () => {
         if (!alive()) return;
         const tx = p.x, tz = p.z;
         W(0, tx, tz, 3.6, 0.8, 1.05, 0, 6);
-        sched(g, 0.3, () => { if (alive()) bossMove(g, e, 0.5, tx, tz, 2.8); });
-        sched(g, 0.8, () => { if (alive()) { addFx(g, FX.SLASH, tx, 1.2, tz, 0.45, 4, e.yaw, 3, 0); addFx(g, FX.SLASH, tx, 1.0, tz, 0.45, 4, e.yaw + 0.6, 4, 1); } });
+        sched(g, 0.3, () => { if (alive()) bossMove(g, e, 0.55, tx, tz, 3.4); });
+        sched(g, 0.85, () => { if (alive()) { addFx(g, FX.SLASH, tx, 1.2, tz, 0.45, 4, e.yaw, 3, 0); addFx(g, FX.SLASH, tx, 1.0, tz, 0.45, 4, e.yaw + 0.6, 4, 1); } });
       });
       e.wind = 2.7; e.atkCd = 1.5 + rnd();
       sfx(g, "tele");
@@ -2198,7 +2305,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       // Hantaman Gada Magma: gada menghantam ke depan, retakan lava menjalar lurus.
       T(1, e.x, e.z, 10, 1.25, 1.5, 0.55, 2);
       for (let i = 1; i <= 7; i++) T(0, e.x + sy * (8 + i * 2.4), e.z + cy * (8 + i * 2.4), 2.4, 1.35 + i * 0.1, 1.0, 0, 2);
-      sched(g, 1.25, () => { if (alive()) addFx(g, FX.CRACKS, e.x + sy * 6, 0.05, e.z + cy * 6, 1.8, 10, e.yaw, 4); });
+      sched(g, 1.25, () => { if (alive()) addFx(g, FX.QUAKE, e.x + sy * 6, 0.05, e.z + cy * 6, 1.4, 10, e.yaw, 4); });
       wind = 2.3;
     } else if (pat === 1) {
       // Palu Meteor: batu meteor membara jatuh dari langit.
@@ -3372,21 +3479,32 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   }
   // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
   const arthurLocked = g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0;
+  // Ali berlutut menancapkan Zulfikar selama taunt: diam di tempat (tetap bisa ganti hero)
+  const aliPlanted = g.active === ALI_HERO && !!g.taunt;
 
-  if (sw >= 0 && g.heroLocked[sw]) {
-    g.banner = { text: "GILGAMESH TERKUNCI — TAKLUKKAN LANTAI 101", t: 1.6 };
-  } else if (sw >= 0 && g.party.length > 0 && !g.party.includes(sw)) {
-    // hero di luar party tidak bisa dipakai di dalam permainan
-  } else if (sw >= 0 && sw < HEROES.length && sw !== g.active && g.switchCd <= 0 && !g.ea && !arthurLocked) {
-    const cur = g.heroes[g.active];
-    if (!cur) return;
-    if (g.active === 0 || g.active === 2) cur.eT = 0;
-    g.active = sw;
-    g.switchCd = SWITCH_CD;
-    p.atkStep = 0;
-    p.atkT = 0;
-    sfx(g, "switch");
-    puff(g, [0, 1, 2, 3, 1][sw] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+  // Ganti hero: permintaan yang datang saat cooldown / animasi terkunci DISIMPAN sebentar (bukan dibuang),
+  // jadi tombol hero tidak terasa "macet" — hero langsung berganti begitu boleh.
+  if (sw >= 0) {
+    if (g.heroLocked[sw]) g.banner = { text: "GILGAMESH TERKUNCI — TAKLUKKAN LANTAI 101", t: 1.6 };
+    else if (sw < HEROES.length && (g.party.length === 0 || g.party.includes(sw))) g.switchQ = sw === g.active ? null : { i: sw, t: 1.4 };
+  }
+  if (g.switchQ) {
+    g.switchQ.t -= dt;
+    const want = g.switchQ.i;
+    if (g.switchQ.t <= 0 || want === g.active || g.heroLocked[want]) g.switchQ = null;
+    else if (g.switchCd <= 0 && !g.ea && !arthurLocked) {
+      g.switchQ = null;
+      const cur = g.heroes[g.active];
+      if (cur && (g.active === 0 || g.active === 2)) cur.eT = 0;
+      g.active = want;
+      g.switchCd = SWITCH_CD;
+      p.atkStep = 0;
+      p.atkT = 0;
+      p.castT = 0;
+      p.comboT = 0;
+      sfx(g, "switch");
+      puff(g, [0, 1, 2, 3, 1, 5, 6, 7][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+    }
   }
   const h = g.heroes[g.active];
   if (!h) return;
@@ -3424,9 +3542,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const wx = fX * my - fZ * mx;
   const wz = fZ * my + fX * mx;
   const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0;
-  p.moving = ml > 0.1 && !arthurLocked && !bound;
+  p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted;
   const arthurE = g.active === 5 && h.eT > 0;
-  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked && !bound) {
+  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked && !bound && !aliPlanted) {
     const l = Math.hypot(wx, wz);
     p.dx = p.moving ? wx / l : Math.sin(p.yaw);
     p.dz = p.moving ? wz / l : Math.cos(p.yaw);
@@ -3468,7 +3586,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       sfx(g, "obs_slash");
     }
     else if (skill && h.eCd <= 0) doSkill(g);
-    else if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g);
+    else if (inp.attack && p.atkT <= 0 && p.castT <= 0 && !aliPlanted) doAttack(g);
   }
 
   gilUpdate(g, dt, real);
@@ -3700,7 +3818,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
 
   // Taunt Ali: selama fase musuh, "posisi pemain" yang dibidik musuh = posisi Ali.
   // Posisi, iframe & efek terluka pemain asli dikembalikan setelah semua serangan musuh selesai diproses.
-  aliUpdate(g, dt);
+  // (aliUpdate sudah dipanggil sekali di atas — dulu dipanggil dua kali sehingga durasi shield/taunt habis 2x lebih cepat)
   const decoy = g.taunt && g.taunt.t > 0 ? g.taunt : null;
   const real0 = decoy ? { x: p.x, y: p.y, z: p.z, iframe: p.iframe, hurtT: p.hurtT } : null;
   if (decoy) { p.x = decoy.x; p.z = decoy.z; p.y = 0; p.iframe = decoy.iframe; g.tauntOn = true; }
