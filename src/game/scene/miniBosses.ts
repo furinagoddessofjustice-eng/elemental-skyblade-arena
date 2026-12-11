@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { Enemy } from "../engine";
 import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, shard, sph, tor, tube, type V3 } from "./builders";
 import type { BossRig } from "./bosses";
+import { reaperHD, wendigoHD, snowWraithHD } from "./miniBossesHD";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -927,5 +928,7 @@ function cavalier(): BossRig {
 
 /** Urutan sama dengan MINI_BOSSES di rules.ts. */
 export function buildMiniBosses(): BossRig[] {
-  return [yeti(), snowWraith(), demon(), bull(), reaper(), wendigo(), holyKnight(), cavalier()];
+  // Hantu Salju, Malaikat Maut & Wendigo memakai model HD baru (miniBossesHD.ts); model lama disimpan sebagai cadangan.
+  void snowWraith; void reaper; void wendigo;
+  return [yeti(), snowWraithHD(), demon(), bull(), reaperHD(), wendigoHD(), holyKnight(), cavalier()];
 }
