@@ -314,7 +314,7 @@ function PartyPicker() {
   const kingOpen = isKingUnlocked();
   const isLocked = (i: number) => i === KING_HERO && !kingOpen;
   const members = party.filter((i) => !isLocked(i));
-  const commit = (next: number[]) => { saveParty(next); useHud.setState({ party: next }); };
+  const commit = (next: number[]) => { saveParty(next); useHud.setState({ party: next }); game.party = [...next]; };
   const kick = (i: number) => commit(members.filter((m) => m !== i));
   const join = (i: number) => {
     if (isLocked(i) || members.includes(i)) return;
@@ -783,12 +783,13 @@ export function Hud() {
             <L.icon className={`size-3 shrink-0 ${L.text}`} />
             <span className="truncate">{hero.name}</span>
           </span>
-          <span className="tabular-nums text-primary-foreground/85">{Math.ceil(s.hp)} / {Math.round(s.maxHp)}</span>
+          <span className="shrink-0 whitespace-nowrap pl-1 tabular-nums text-primary-foreground/85">{Math.ceil(s.hp)} / {Math.round(s.maxHp)}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <Heart className="size-3 shrink-0 fill-hp text-hp" />
-          <div className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full border border-primary-foreground/30 bg-ink/70">
-            <div className={`h-full rounded-full transition-[width] duration-150 ${hpFrac < 0.3 ? "bg-red-500" : "bg-hp"}`} style={{ width: `${hpFrac * 100}%` }} />
+          <div className="relative h-2.5 min-w-0 flex-1 overflow-hidden rounded-full border border-primary-foreground/40 bg-ink/80 shadow-[0_0_6px_rgba(0,0,0,.5)]">
+            <div className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 ${hpFrac < 0.3 ? "bg-red-500" : "bg-hp"}`} style={{ width: `${Math.max(0, Math.min(1, hpFrac)) * 100}%` }} />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-full bg-white/20" />
           </div>
         </div>
         {/* Shield pasir Ali: bar cokelat cerah tipis tepat di bawah bar HP */}
