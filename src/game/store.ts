@@ -34,6 +34,13 @@ export interface Hud {
   banner: string;
   covenant: number;
   pegasus: number;
+  /** Shield tim dari Ali. */
+  shield: number;
+  shieldMax: number;
+  /** Sisa detik taunt Ali. */
+  taunt: number;
+  /** Senjata Firman: 0 pedang, 1 panah, 2 tombak, 3 kapak. */
+  firmanW: number;
   plunge: boolean;
   envLabel: string;
   bossTest: boolean;
@@ -66,6 +73,10 @@ export const useHud = create<Hud>(() => ({
   banner: "",
   covenant: 0,
   pegasus: 0,
+  shield: 0,
+  shieldMax: 0,
+  taunt: 0,
+  firmanW: 0,
   plunge: false,
   envLabel: "",
   bossTest: false,
