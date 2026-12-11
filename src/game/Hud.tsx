@@ -19,6 +19,8 @@ import {
   Plus,
   X,
   Users,
+  Swords,
+  Shield,
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
@@ -38,7 +40,10 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Zap, text: "text-electro", ring: "border-electro", bg: "bg-electro", title: "Electro Vanguard" },
   { icon: Crown, text: "text-amber-300", ring: "border-amber-400", bg: "bg-amber-400", title: "King of Heroes" },
   { icon: Wind, text: "text-emerald-400", ring: "border-emerald-400", bg: "bg-emerald-500", title: "King of Britania" },
+  { icon: Swords, text: "text-slate-200", ring: "border-slate-300", bg: "bg-slate-400", title: "Petualang Pemula" },
+  { icon: Shield, text: "text-[#f0c070]", ring: "border-[#e2b66a]", bg: "bg-[#c99a4a]", title: "Shielder Padang Pasir" },
 ];
+const FIRMAN_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
 
 const JOY_R = 46;
 const RECORD_KEY = "skyfrost_offline_save_v1";
@@ -285,18 +290,20 @@ function Overlay({
   children?: ReactNode;
 }) {
   return (
-    <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-5 bg-linear-to-b from-ink/30 via-ink/55 to-ink/85 px-6 text-center text-primary-foreground">
-      <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">{sub}</p>
-      <h1 className="font-display text-4xl font-bold tracking-wide drop-shadow-lg sm:text-6xl">{title}</h1>
-      {children}
-      <Button
-        variant="ghost"
-        type="button"
-        onClick={() => begin()}
-        className="mt-2 rounded-full border-2 border-holy bg-holy/90 px-10 py-3 font-display text-lg font-bold tracking-widest text-ink shadow-xl transition-transform hover:scale-105 active:scale-95"
-      >
-        {cta}
-      </Button>
+    <div className="pointer-events-auto absolute inset-0 overflow-y-auto overscroll-contain bg-linear-to-b from-ink/30 via-ink/55 to-ink/85 text-center text-primary-foreground">
+      <div className="overlay-shell mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-4 px-6 py-5">
+        <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">{sub}</p>
+        <h1 className="overlay-title max-w-full font-display font-bold tracking-wide break-words drop-shadow-lg">{title}</h1>
+        {children}
+        <Button
+          variant="ghost"
+          type="button"
+          onClick={() => begin()}
+          className="overlay-cta mt-1 rounded-full border-2 border-holy bg-holy/90 px-10 py-3 font-display text-lg font-bold tracking-widest text-ink shadow-xl transition-transform hover:scale-105 active:scale-95"
+        >
+          {cta}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -445,7 +452,7 @@ function MainMenu() {
         <div className="flex w-full max-w-xl flex-col items-center gap-2">
           <PartyPicker />
           <p className="hidden text-[10px] text-primary-foreground/70 pointer-fine:block">
-            WASD gerak · Klik serang · E skill · R rantai · Q burst · Spasi dash · 1–3 ganti hero party · Mouse putar kamera
+            WASD gerak · Klik serang · E skill · R rantai / ganti senjata · Q burst · Spasi dash · 1–3 ganti hero party · Mouse putar kamera
           </p>
           <p className="text-[10px] text-primary-foreground/70 pointer-fine:hidden">
             Sentuh kiri bawah = joystick · Tombol kanan = serang & skill · Geser layar = kamera
@@ -526,7 +533,7 @@ export function Hud() {
 
   if (isPaused) {
     return (
-      <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink/85 px-4 text-center text-primary-foreground backdrop-blur-md">
+      <div className="pause-shell pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain bg-ink/85 px-4 py-4 text-center text-primary-foreground backdrop-blur-md">
         <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-xs font-bold tracking-widest text-holy uppercase">
           <Pause className="size-3.5 fill-holy" />
           <span>Permainan Dijeda</span>
@@ -780,10 +787,22 @@ export function Hud() {
         </div>
         <div className="flex items-center gap-1.5">
           <Heart className="size-3 shrink-0 fill-hp text-hp" />
-          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full border border-primary-foreground/30 bg-ink/70">
+          <div className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full border border-primary-foreground/30 bg-ink/70">
             <div className={`h-full rounded-full transition-[width] duration-150 ${hpFrac < 0.3 ? "bg-red-500" : "bg-hp"}`} style={{ width: `${hpFrac * 100}%` }} />
           </div>
         </div>
+        {/* Shield pasir Ali: bar cokelat cerah tipis tepat di bawah bar HP */}
+        {s.shield > 0 && (
+          <div className="mt-[2px] ml-[18px] h-[5px] overflow-hidden rounded-full bg-ink/60">
+            <div className="h-full rounded-full bg-[#dcae64] transition-[width] duration-150" style={{ width: `${Math.min(1, s.shield / s.maxHp) * 100}%` }} />
+          </div>
+        )}
+        {(s.shield > 0 || s.taunt > 0) && (
+          <div className="mt-0.5 flex items-center justify-between px-0.5 text-[9px] font-bold text-[#f0c070] drop-shadow">
+            <span>{s.shield > 0 ? `Shield ${Math.ceil(s.shield)}` : ""}</span>
+            <span>{s.taunt > 0 ? `Taunt Ali ${s.taunt.toFixed(1)}s` : ""}</span>
+          </div>
+        )}
       </div>
 
       {/* Kontrol sentuh */}
@@ -814,8 +833,8 @@ export function Hud() {
         </Btn>
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
-          <Btn label={`Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
-            <Link className={`size-5 ${L.text}`} />
+          <Btn label={s.active === 6 ? `Ganti Senjata (${FIRMAN_WEAPONS[s.firmanW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{FIRMAN_WEAPONS[s.firmanW] ?? "Pedang"}</span> : <Link className={`size-5 ${L.text}`} />}
           </Btn>
         )}
         {/* Dash */}
