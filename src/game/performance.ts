@@ -1,13 +1,17 @@
 // Browser-side render diagnostics; no React state in the frame loop.
 import type { Camera, Object3D, WebGLRenderer } from "three";
 
-export const TARGET_RESOLUTION = 960;
-/** Render lebih tajam (HD): sisi terpendek ±960px, tidak melebihi kerapatan layar perangkat.
- *  tier 0 = hemat (HP lambat, tetap ≥768px), 1 = normal, 2 = tajam. */
+export const TARGET_RESOLUTION = 900;
+/** Render tajam tapi tetap lancar: sisi terpendek ±900px, TIDAK melebihi kerapatan layar perangkat
+ *  (sebelumnya bisa melampaui DPR sehingga HP landscape merender terlalu banyak piksel & patah-patah).
+ *  tier 0 = hemat (HP lambat ±750px), 1 = normal, 2 = tajam (±1035px). */
 export function resolutionRatio(width: number, height: number, tier = 1) {
   const shortest = Math.max(1, Math.min(width, height));
   const floor = Math.max(1, Math.ceil(TARGET_RESOLUTION / shortest * 10000) / 10000);
-  return Math.max(1, floor * ([0.8, 1, 1.15][tier] ?? 1));
+  const dpr = typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 2;
+  // batas bawah 740p tetap dijaga; di atas itu tidak melebihi kerapatan layar perangkat
+  const minRatio = Math.ceil(740 / shortest * 10000) / 10000;
+  return Math.max(1, minRatio, Math.min(floor * ([0.83, 1, 1.15][tier] ?? 1), Math.max(1, dpr)));
 }
 export function createFrameProbe(gl: WebGLRenderer) {
   let last = 0, elapsed = 0, sum = 0, count = 0, slow = 0, fast = 0;
@@ -41,7 +45,7 @@ export function createFrameProbe(gl: WebGLRenderer) {
       latest = { fps: Math.round(1000 / average), work, calls: row.calls, triangles: row.triangles, ratio: gl.getPixelRatio() };
       slow = average > 24 ? slow + elapsed : 0;
       fast = average < 17.5 ? fast + elapsed : 0;
-      if (slow > 3 && tier > 0) { tier--; slow = fast = 0; }
+      if (slow > 2 && tier > 0) { tier--; slow = fast = 0; }
       else if (fast > 12 && tier < 2) { tier++; slow = fast = 0; }
       resize();
       elapsed = sum = count = 0;
