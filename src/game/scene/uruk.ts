@@ -13,10 +13,12 @@ const rr = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; 
 /** Lantai bata batu kapur hangat ala Uruk: alur bata melingkar, sabuk lapis lazuli dengan roset emas (gaya Gerbang Ishtar),
  *  cakram matahari Shamash di pusat. Garis emas hanya berpendar tipis agar tidak menyilaukan. */
 function floorMaps() {
-  const S = 1024, c = S / 2;
-  const base = document.createElement("canvas"); base.width = base.height = S;
-  const glow = document.createElement("canvas"); glow.width = glow.height = S;
+  // HD: kanvas 2048 px (koordinat gambar tetap 1024 lalu di-skala 2x) agar bata & ornamen tajam dari dekat
+  const S = 1024, c = S / 2, HD = 2;
+  const base = document.createElement("canvas"); base.width = base.height = S * HD;
+  const glow = document.createElement("canvas"); glow.width = glow.height = S * HD;
   const b = base.getContext("2d")!, gl = glow.getContext("2d")!;
+  b.scale(HD, HD); gl.scale(HD, HD);
   const grd = b.createRadialGradient(c, c, 0, c, c, c);
   grd.addColorStop(0, "#d9c29a"); grd.addColorStop(0.7, "#c8ab7e"); grd.addColorStop(1, "#a9895e");
   b.fillStyle = grd; b.fillRect(0, 0, S, S);
@@ -33,6 +35,27 @@ function floorMaps() {
       b.beginPath(); b.arc(c, c, r1 - 1.5, a0 + 0.004, a1 - 0.004); b.arc(c, c, r0 + 1.5, a1 - 0.004, a0 + 0.004, true); b.closePath(); b.fill();
     }
     b.strokeStyle = "rgba(90,66,40,0.35)"; b.lineWidth = 2; b.beginPath(); b.arc(c, c, r0, 0, TAU); b.stroke();
+    // nat radial tipis antar-bata + sorot tepi atas bata (kesan timbul)
+    b.strokeStyle = "rgba(80,58,34,0.28)"; b.lineWidth = 0.9;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + (ring % 2) * 0.5) / n) * TAU;
+      b.beginPath(); b.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0); b.lineTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); b.stroke();
+    }
+    b.strokeStyle = "rgba(255,240,205,0.18)"; b.lineWidth = 0.8; b.beginPath(); b.arc(c, c, r1 - 2.2, 0, TAU); b.stroke();
+  }
+  // butiran batu kapur halus (noise) agar permukaan tidak datar/buram
+  for (let i = 0; i < 14000; i++) {
+    const x = rr(i * 7.3) * S, y = rr(i * 3.1 + 9) * S, d = rr(i * 1.7 + 4);
+    b.fillStyle = d > 0.5 ? `rgba(255,244,215,${0.05 + d * 0.06})` : `rgba(70,48,26,${0.05 + d * 0.08})`;
+    b.fillRect(x, y, 0.8 + d * 1.2, 0.8 + d * 1.2);
+  }
+  // retak & noda usia yang samar
+  b.strokeStyle = "rgba(85,60,36,0.22)"; b.lineWidth = 0.7;
+  for (let i = 0; i < 70; i++) {
+    let x = rr(i * 13.7) * S, y = rr(i * 5.9 + 2) * S;
+    b.beginPath(); b.moveTo(x, y);
+    for (let k = 0; k < 4; k++) { x += (rr(i * 31 + k) - 0.5) * 26; y += (rr(i * 17 + k * 3) - 0.5) * 26; b.lineTo(x, y); }
+    b.stroke();
   }
   // sabuk lapis lazuli biru dengan roset emas (Gerbang Ishtar)
   b.strokeStyle = "#23479a"; b.lineWidth = 46; b.beginPath(); b.arc(c, c, 455, 0, TAU); b.stroke();
@@ -66,9 +89,11 @@ function floorMaps() {
   // aksara paku kecil di sekeliling cakram
   b.fillStyle = "rgba(80,56,30,0.6)";
   for (let i = 0; i < 48; i++) { const a = (i / 48) * TAU; b.save(); b.translate(c + Math.cos(a) * 150, c + Math.sin(a) * 150); b.rotate(a + PI / 2); b.fillRect(-6, -2, 12, 4); if (i % 2) b.fillRect(-2, -8, 4, 8); else b.fillRect(3, -5, 3, 5); b.restore(); }
-  const map = new THREE.CanvasTexture(base); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const em = new THREE.CanvasTexture(glow); em.colorSpace = THREE.SRGBColorSpace; em.anisotropy = 4;
-  return { map, em };
+  const map = new THREE.CanvasTexture(base); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16;
+  const em = new THREE.CanvasTexture(glow); em.colorSpace = THREE.SRGBColorSpace; em.anisotropy = 16;
+  // peta relief (bump) dari kecerahan lantai: nat & retak tampak masuk, bata timbul
+  const bump = new THREE.CanvasTexture(base); bump.anisotropy = 16;
+  return { map, em, bump };
 }
 
 export function createUruk() {
@@ -76,10 +101,10 @@ export function createUruk() {
   const terrain = new THREE.Group();
   terrain.name = "boss-terrain-uruk";
   terrain.visible = false;
-  const { map, em } = floorMaps();
-  const topMat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffc54a, emissiveIntensity: 0.35, roughness: 0.85, metalness: 0.05 });
+  const { map, em, bump } = floorMaps();
+  const topMat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffc54a, emissiveIntensity: 0.35, roughness: 0.78, metalness: 0.06, bumpMap: bump, bumpScale: 1.4 });
   const sideMat = new THREE.MeshStandardMaterial({ color: 0xa8865c, roughness: 0.9, metalness: 0 });
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(R + 1, R + 0.6, 2.2, 96), [sideMat, topMat, sideMat]);
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(R + 1, R + 0.6, 2.2, 160), [sideMat, topMat, sideMat]);
   floor.position.y = -1.1;
   terrain.add(floor);
   // garis emas bercahaya di tepi lantai
@@ -100,7 +125,7 @@ export function createUruk() {
   const flames: THREE.Sprite[] = [];
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU + PI / 10;
-    if (Math.abs(Math.sin(a) - 1) < 0.08) continue; // jangan menutupi Gerbang Ishtar (selatan, +Z)
+    if (Math.abs(Math.sin(a)) > 0.92) continue; // jangan menutupi Gerbang Ishtar (selatan, +Z) maupun singgasana (utara, -Z)
     const x = Math.cos(a) * (R + 2.6), z = Math.sin(a) * (R + 2.6);
     ap.add(box(1.6, 0.6, 1.6), GOLD2, [x, 0.3, z]);
     ap.add(cyl(0.55, 0.65, 7, 8), LAPIS, [x, 3.9, z]);
@@ -222,6 +247,7 @@ export function createUruk() {
   // pilar batu raksasa dengan lentera api emas
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * TAU + 0.11, r = 52 + (i % 2) * 6;
+    if (Math.sin(a) < -0.85) continue; // biarkan pandangan ke singgasana (utara) bersih
     const x = Math.cos(a) * r, z = Math.sin(a) * r, h = 26 + (i % 3) * 5;
     cp.add(cyl(1.8, 2.4, h, 8), STONE, [x, -12 + h / 2, z])
       .add(box(5, 1.4, 5), GOLD2, [x, -12 + h + 0.7, z])
