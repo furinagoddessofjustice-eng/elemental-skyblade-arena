@@ -521,7 +521,7 @@ function kingOfHeroes(): BossRig {
       else if (k?.sk && k.sk.kind === 10) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       else if (k?.sk && k.sk.kind === 11) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       // Enuma Elish: Pemisah Langit & Bumi — Ea diangkat & berputar saat mengisi, lalu diarahkan menyapu arena
-      else if (k?.sk && (k.sk.kind === 13 || k.sk.kind === 14)) fake.ea = { t: k.sk.kind === 14 ? GIL_Q.rise + GIL_Q.spin * 0.5 : T2 + 0.3 };
+      else if (k?.sk && k.sk.kind === 13) fake.ea = { t: T2 + 0.3 };
       else if (k?.sk && k.sk.kind === 12) fake.ea = { t: k.sk.t < KING.sunder.charge ? GIL_Q.rise + GIL_Q.spin * 0.5 : GIL_Q.rise * 0.95 };
       else if (k?.phase3 && !(k.exhaust > 0)) fake.ea = { t: T2 + 0.3 };
       else fake.ea = null;
