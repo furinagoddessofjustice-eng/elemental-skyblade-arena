@@ -1,3 +1,4 @@
+// FILE: src/game/store.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/store.ts)
 import { create } from "zustand";
 import { BASE_HP, HEROES, PARTY_SIZE } from "./rules";
 
@@ -41,6 +42,8 @@ export interface Hud {
   taunt: number;
   /** Senjata Firman: 0 pedang, 1 panah, 2 tombak, 3 kapak. */
   firmanW: number;
+  /** Arthur: segel Excalibur yang sudah terkumpul (0-13). */
+  arthurSeals: number;
   plunge: boolean;
   envLabel: string;
   bossTest: boolean;
@@ -77,6 +80,7 @@ export const useHud = create<Hud>(() => ({
   shieldMax: 0,
   taunt: 0,
   firmanW: 0,
+  arthurSeals: 0,
   plunge: false,
   envLabel: "",
   bossTest: false,
