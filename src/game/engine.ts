@@ -27,6 +27,7 @@ import {
   MOVE_SPEED,
   SWITCH_CD,
   VOID_E,
+  PIERRO_Q,
   WORLD_NUKES,
   WORLD_PHASE_SKILLS,
   MINI_BOSSES,
@@ -93,6 +94,10 @@ export const FX = {
   SANDWAVE: 37,
   /** Ledakan GLETSER Anastasya: kristal es bergerigi menyembur dari tanah lalu pecah berhamburan (bukan bunga). */
   ICESHATTER: 38,
+  /** Pierro E (REVISI): singularitas void — lubang hitam berpiringan akresi ungu, lingkaran rune & listrik. */
+  VOIDSING: 39,
+  /** Pierro Ulti (REVISI): Pilar Mata Fatui — portal rune di langit, laser penanda ungu, pilar kristal jatuh, retakan listrik. */
+  FATUI: 40,
 } as const;
 /** palette index: 0 ice, 1 gold, 2 obsidian, 3 violet, 4 red, 5 green, 6 white */
 export interface Fx {
@@ -358,7 +363,9 @@ export interface King {
   trail?: { x: number; z: number; t: number }[];
   /** Sinematik Fase 3 (Fate/Zero): portal → kunci Ea → merah-merah → Ea utuh → aura dihempaskan ke pemain.
    *  dx/dz = arah hempasan (dikunci saat Ea utuh), kb = sisa waktu pemain terlempar (knockback jauh), hit = sudah kena. */
-  cine?: { t: number; blast: boolean; dx: number; dz: number; kb?: number; hit?: boolean } | null;
+  cine?: { t: number; blast: boolean; dx: number; dz: number; kb?: number; hit?: boolean; rage?: number } | null;
+  /** Fase 3: berapa kali Gilgamesh sudah kena Break — makin sering, makin marah (hempasan Ea makin sakit). */
+  rage?: number;
 }
 export interface Game {
   hitstop: number;
@@ -1182,9 +1189,9 @@ function doSkill(g: Game) {
   } else {
     const c = aimPoint(g, 7);
     g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
-    addFx(g, FX.VORTEX, c.x, 1.4, c.z, VOID_E.dur, VOID_E.r / 5.6, 0, 3);
-    addFx(g, FX.SIGIL, c.x, 0, c.z, VOID_E.dur, VOID_E.r, 0, 3);
+    addFx(g, FX.VOIDSING, c.x, 1.8, c.z, VOID_E.dur, VOID_E.r, 0, 3);
     addFx(g, FX.RING, c.x, 0.1, c.z, 0.6, VOID_E.r, 0, 3);
+    puff(g, 3, c.x, 1.8, c.z, 30, 8);
     sfx(g, "thunder");
   }
 }
@@ -1332,9 +1339,12 @@ function doBurst(g: Game) {
   } else if (g.active === ALI_HERO) {
     aliBurst(g, h);
   } else {
-    g.domain = { t: 6.4, n: 0, next: 0.5 };
-    addFx(g, FX.DOMAIN, 0, 0, 0, 6.6, ARENA_R, 0, 3);
-    sfx(g, "thunder");
+    // Pilar Mata Fatui: 5 pilar beruntun (4 besar + 1 super raksasa)
+    const Q = PIERRO_Q, total = (Q.count - 1) * Q.gap + Q.warnLast + Q.fall + 0.6;
+    g.domain = { t: total, n: 0, next: 0.15 };
+    addFx(g, FX.DOMAIN, 0, 0, 0, total + 0.4, ARENA_R, 0, 3);
+    g.banner = { text: "Pilar Mata Fatui", t: 1.2 };
+    sfx(g, "elec_shot");
   }
 }
 
@@ -1414,8 +1424,13 @@ function gilChainsUpdate(g: Game, dt: number) {
       // melilit tubuh target: tiap rantai membentuk lilitan spiral di ketinggian berbeda, makin lama makin kencang
       const tight=Math.min(1,(c.chase-an.d)*2);
       const a=an.a+g.time*(i%2?1.6:-1.6)*(1-tight*0.7)+Math.sin(g.time*2+i)*0.12;
-      const lvl=((i%5)/4-0.5)*bodyH;
-      const gx=tx+Math.cos(a)*reach*(1.2-tight*0.3), gz=tz+Math.sin(a)*reach*(1.2-tight*0.3), gy=ty+lvl;
+      // ketinggian lilitan sama dengan pita spiral yang digambar di tubuh target (kaki → kepala)
+      const king=tgt?.boss===KING_BOSS, big=tgt?.kind===2;
+      const feet=tgt?(king?Math.max(0,tgt.y)*KING.modelScale:Math.max(0,tgt.y)):0;
+      const H=tgt?(king?3.6:big?Math.max(1.6,tgt.r*1.6):Math.max(0.8,tgt.r*1.3)):bodyH;
+      const R0=tgt?(king?0.95:Math.max(0.45,tgt.r*(big?0.62:0.75))):reach;
+      const n=c.anchors.length, gy=tgt?feet+H*(0.12+0.83*(i/(n-1||1))):ty+((i%5)/4-0.5)*bodyH;
+      const gx=tx+Math.cos(a)*R0*(1.25-tight*0.25), gz=tz+Math.sin(a)*R0*(1.25-tight*0.25);
       const k=1-Math.exp(-14*dt); an.hx+=(gx-an.hx)*k; an.hy+=(gy-an.hy)*k; an.hz+=(gz-an.hz)*k;
     }else{
       // mengejar: melesat ke target (termasuk ke atas bila target terbang) dengan liukan seperti ular
@@ -2920,6 +2935,23 @@ function kingCancel(g: Game) {
   // Saat Fase 2 (menunggangi Vimana) kapal tetap ada; di luar itu kapal langsung hilang
   if (k.vimana && !k.riding) k.vimana.on = 0;
 }
+/** Fase 3: setiap Break selesai, Gilgamesh MURKA — mengangkat Ea dan menghempaskan aura Ea lagi (seperti Fate/Zero),
+ *  tanpa portal/kunci, damage lebih sakit dari hempasan pembuka dan bertambah tiap kali kena Break. */
+function kingRageBlast(g: Game, e: Enemy, k: King) {
+  k.rage = (k.rage ?? 0) + 1;
+  kingCancel(g);
+  k.trail = []; k.waves = [];
+  const c = KING.eaCine;
+  k.cine = { t: c.portal + c.key + c.red * 0.55, blast: false, dx: 0, dz: 1, kb: 0, hit: false, rage: k.rage };
+  e.wind = 0; e.atkCd = 1.4;
+  const lines = KING.text.rageLines;
+  k.line = { text: KING.text.zasshu, sub: lines[Math.min(lines.length - 1, k.rage - 1)] ?? "", t: 2.8 };
+  kingWarn(k, KING.text.rage, 2.4);
+  addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, 10, 0, 4);
+  puff(g, 4, e.x, 2, e.z, 50, 10);
+  g.shake = Math.max(g.shake, 0.8);
+  sfx(g, "ea_spin");
+}
 /** Dialog break fase: Gilgamesh berteriak "ZASSHU!!!" setiap bar nyawanya pecah. */
 function kingLine(g: Game, livesLeft: number) {
   const k = g.king;
@@ -3077,17 +3109,19 @@ function kingCineUpdate(g: Game, e: Enemy, k: King, dt: number) {
   if (cross(t2)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.5); k.line = { text: "Gilgamesh", sub: KING.text.cineLine, t: 3.2 }; }
   if (cn.t > t2 && cn.t < t4 && Math.floor(cn.t / 0.2) !== Math.floor(prev / 0.2)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.3 + (cn.t - t2) / (t4 - t2) * 0.4); }
   if (cross(t3)) { sfx(g, "ea_spin"); sfx(g, "king_laser"); puff(g, 4, e.x, 3, e.z, 60, 10); }
+  const rage = cn.rage ?? 0;
   if (cross(t4)) {
     // Ea utuh: arah hempasan dikunci ke pemain
     const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1;
     cn.dx = dx / l; cn.dz = dz / l; cn.blast = true;
-    sfx(g, "ea_boom"); g.shake = Math.max(g.shake, 1.3);
-    k.line = { text: "Gilgamesh", sub: KING.text.cineBlast, t: 2.2 };
+    sfx(g, "ea_boom"); g.shake = Math.max(g.shake, 1.3 + rage * 0.15);
+    if (!rage) k.line = { text: "Gilgamesh", sub: KING.text.cineBlast, t: 2.2 };
   }
   if (cross(t4 + c.hitAt)) {
     // aura Ea menelan pemain (tak bisa dihindari) → terlempar jauh terbawa topan & angin kencang
     cn.hit = true;
-    kingHurt(g, c.dmg);
+    // murka: tiap Break menambah sakit (lebih sakit dari hempasan pembuka), dibatasi agar tetap bisa dilawan
+    kingHurt(g, rage ? Math.min(c.rageMax, c.dmg * (c.rageBase + c.rageStep * (rage - 1))) : c.dmg);
     cn.kb = c.kbTime;
     p.hurtT = c.kbTime;
     addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 8, 0, 4);
@@ -3110,7 +3144,7 @@ function kingCineUpdate(g: Game, e: Enemy, k: King, dt: number) {
   }
   if (cn.t >= t5 && (cn.kb ?? 0) <= 0) {
     k.cine = null; e.spawnT = 0; e.atkCd = 1.2; p.y = 0;
-    kingWarn(k, KING.text.phase3, 2.6);
+    if (!rage) kingWarn(k, KING.text.phase3, 2.6);
     return false;
   }
   return true;
@@ -4338,35 +4372,36 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     }
     if (vx.t <= 0) g.vortex = null;
   }
-  // Pierro domain: 15 strikes, then the giant pillar at the arena centre
+  // Pierro Ulti (REVISI): 5 Pilar Mata Fatui dari portal di langit — laser tipis ungu menandai arah jatuh,
+  // pilar menghujam → AoE, retakan listrik di tanah. Pilar ke-5 super raksasa dari portal yang lebih besar.
   const dom = g.domain;
   if (dom) {
     dom.t -= dt;
     dom.next -= dt;
-    if (dom.next <= 0 && dom.n < 15) {
-      dom.next = 0.3;
+    const Q = PIERRO_Q;
+    if (dom.next <= 0 && dom.n < Q.count) {
       dom.n++;
+      const last = dom.n === Q.count;
+      dom.next = Q.gap;
       const alive = g.enemies.filter((e) => !e.dead && e.spawnT <= 0);
-      const t = alive[Math.floor(rnd() * alive.length)];
-      const a = rnd() * TAU;
-      const r = Math.sqrt(rnd()) * ARENA_R * 0.8;
-      const x = t ? t.x : Math.cos(a) * r;
-      const z = t ? t.z : Math.sin(a) * r;
-      addFx(g, FX.STRIKE, x, 0, z, 0.4, 1, 0, 3);
-      areaDamage(g, x, z, 3.2, 125, { c: 3 });
-      puff(g, 3, x, 0.5, z, 16, 9);
-      g.shake = Math.max(g.shake, 0.35);
-      sfx(g, "thunder");
-      if (dom.n === 15) {
-        sched(g, 0.6, () => {
-          addFx(g, FX.PILLAR, 0, 0, 0, 1.6, 4, 0, 3);
-          areaDamage(g, 0, 0, 13, 580, { c: 3 });
-          addFx(g, FX.RING, 0, 0.1, 0, 1, 15, 0, 3);
-          puff(g, 3, 0, 1, 0, 100, 16);
-          g.shake = 1;
-          sfx(g, "pillar");
-        });
-      }
+      // pilar terakhir mengincar boss/musuh terbesar; pilar lain mengincar musuh acak (atau titik bidik)
+      const t = last ? (alive.find((e) => e.kind === 2) ?? alive[0]) : alive[Math.floor(rnd() * alive.length)];
+      const aim = aimPoint(g, 7);
+      const x = t ? t.x : aim.x, z = t ? t.z : aim.z;
+      const warn = last ? Q.warnLast : Q.warn;
+      addFx(g, FX.FATUI, x, 0, z, warn + Q.fall + Q.crack, last ? Q.scaleLast : Q.scale, rnd() * TAU, 3, warn);
+      sfx(g, "elec_shot");
+      sched(g, warn + Q.fall, () => {
+        const r = last ? Q.rLast : Q.r;
+        areaDamage(g, x, z, r, last ? Q.dmgLast : Q.dmg, { c: 3 });
+        addFx(g, FX.RING, x, 0.1, z, last ? 1 : 0.6, r * 1.15, 0, 3);
+        addFx(g, FX.RING, x, 0.1, z, 0.5, r * 0.6, 0, 6);
+        puff(g, 3, x, 1, z, last ? 110 : 45, last ? 16 : 10);
+        g.shake = Math.max(g.shake, last ? 1.1 : 0.55);
+        g.hitstop = Math.max(g.hitstop, last ? 0.09 : 0.03);
+        sfx(g, "pillar");
+        if (last) sfx(g, "thunder");
+      });
     }
     if (dom.t <= 0) g.domain = null;
   }
@@ -4432,7 +4467,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     e.staggerRecovery=max0(e.staggerRecovery-dt);
     // Lompatan/serudukan yang terputus (stagger, jerat, beku) langsung mendarat agar boss tidak melayang.
     if(e.mv&&(e.staggerT>0||e.bindT>0||e.freezeT>0)){e.x=e.mv.x1;e.z=e.mv.z1;e.y=0;e.mv=null;}
-    if(e.staggerT>0){if(e.boss===5&&e.y>0)e.y=Math.max(0,e.y-dt*9);e.staggerT=max0(e.staggerT-dt);if(e.staggerT===0){e.stagger=e.maxStagger;e.staggerRecovery=COMBAT.staggerRecovery;}continue;}
+    if(e.staggerT>0){if(e.boss===5&&e.y>0)e.y=Math.max(0,e.y-dt*9);e.staggerT=max0(e.staggerT-dt);if(e.staggerT===0){e.stagger=e.maxStagger;e.staggerRecovery=COMBAT.staggerRecovery;if(e.boss===KING_BOSS&&g.king?.phase3&&!g.king.cine)kingRageBlast(g,e,g.king);}continue;}
     e.vulnT = max0(e.vulnT - dt);
     e.hitT = max0(e.hitT - dt);
     if (e.bindT > 0) { e.bindT = max0(e.bindT - dt); continue; }
