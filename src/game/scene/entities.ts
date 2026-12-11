@@ -1328,79 +1328,122 @@ export function createEntities() {
     matOf(ob.children[1]!).opacity = 0.75 * fade;
     halo(ob.position.x, f.y, ob.position.z, f.r * 1.6 * fade, f.c, 0.5);
   });
-  // ---- FX.ICEBOW: busur es raksasa Anastasya — tombak dipasang sebagai anak panah, ditarik, dilepas lalu melesat
-  pool(FX.ICEBOW, 2, () => {
+  // ---- FX.ICEBOW: busur es Anastasya (REVISI) — busur recurve kristal ramping & anggun seukuran tombaknya,
+  //      tombak dipasang sebagai anak panah, tali ditarik, dilepas lalu tombak menghujam ke titik target.
+  //      c === 9: penutup combo tombak (busur di langit, anak panah-tombak MENGARAH KE BAWAH).
+  const BOW_H = 1.55, BOW_G = 0.62, BOW_D = 0.78, BOW_C = 0.36, NOCK_REST = -0.12, NOCK_FULL = -0.78, ARROW_BUTT = 2.45, ARROW_TIP = 3.95;
+  /** titik lengkung busur recurve: s 0..1 dari pegangan ke ujung, sd = sisi (−1 bawah, +1 atas) */
+  const bowPt = (s: number, sd: number): [number, number] => {
+    const curl = s > 0.78 ? ((s - 0.78) / 0.22) ** 2 * BOW_C : 0;
+    return [sd * BOW_H * s, BOW_G - BOW_D * s * s + curl];
+  };
+  pool(FX.ICEBOW, 3, () => {
     const g = new THREE.Group();
     const bow = new THREE.Group();
-    const BR = 1.7, ARC = 2.0, BZ = -0.9;
-    const bp = new PB()
-      .add(tor(BR, 0.05, ARC, 40), 0xf4fbff, [0, 0, BZ], [0, -PI / 2, -ARC / 2], 1, "glow")
-      .add(tor(BR + 0.04, 0.12, ARC, 40), 0xbfe6ff, [0, 0, BZ], [0, -PI / 2, -ARC / 2], 1, "ice")
-      .add(tor(BR - 0.12, 0.02, ARC * 0.9, 36), 0x9fd4ff, [0, 0, BZ], [0, -PI / 2, -ARC * 0.45], 1, "glow")
-      .add(gem(0.12, 0.42), 0x6d95ff, [0, 0, BZ + BR], Z, 1, "glow")
-      .add(tor(0.22, 0.02, TAU, 20), 0xf4fbff, [0, 0, BZ + BR], Z, 1, "glow");
-    const tipY = Math.sin(ARC / 2) * BR, tipZ = BZ + Math.cos(ARC / 2) * BR, nockZ = -0.55;
+    const bp = new PB();
+    const SEG = 14;
     for (const sd of [-1, 1]) {
-      // ujung busur: kristal bercabang seperti sayap es
-      bp.aim(crystal(0.08, 0.7, 5, 0.25), 0xf4fbff, [0, sd * tipY, tipZ], [0, sd * 0.8, -0.6], 1, "glow")
-        .aim(crystal(0.14, 0.8, 5, 0.25), 0xcfeeff, [0, sd * tipY, tipZ], [0, sd * 0.8, -0.6], 1, "ice")
-        .aim(crystal(0.05, 0.45, 5, 0.25), 0xf4fbff, [0, sd * tipY * 0.8, tipZ + 0.3], [0, sd * 0.4, 1], 1, "glow")
-        .aim(crystal(0.06, 0.5, 5, 0.25), 0xdff3ff, [0, sd * 0.35, BZ + BR - 0.05], [0, sd, 0.5], 1, "glow");
-      for (let i = 1; i <= 3; i++) {
-        const a = sd * (ARC / 2) * (i / 4), y = Math.sin(a) * BR, z = BZ + Math.cos(a) * BR;
-        bp.aim(crystal(0.045, 0.32 - i * 0.04, 5, 0.25), 0xf4fbff, [0, y, z], [0, Math.sin(a), Math.cos(a)], 1, "glow");
+      for (let i = 0; i < SEG; i++) {
+        const s0 = i / SEG, s1 = (i + 1) / SEG;
+        const [y0, z0] = bowPt(s0, sd), [y1, z1] = bowPt(s1, sd);
+        const dy = y1 - y0, dz = z1 - z0, len = Math.hypot(dy, dz) * 1.04;
+        const w0 = 0.085 - s0 * 0.06, w1 = 0.085 - s1 * 0.06;
+        const mid: V3 = [0, (y0 + y1) / 2, (z0 + z1) / 2];
+        // inti bercahaya tipis + lapisan es bening di luarnya (bahu busur ramping, tidak lebar)
+        bp.aim(cyl(w1 * 0.45, w0 * 0.45, len, 6), 0xf4fbff, mid, [0, dy, dz], 1, "glow");
+        bp.aim(cyl(w1, w0, len, 6), 0xbfe6ff, mid, [0, dy, dz], 1, "ice");
+        // duri kristal kecil di punggung busur (setiap 3 ruas), menghadap ke depan & sedikit keluar
+        if (i % 3 === 1 && i < SEG - 2) {
+          const nY = -dz, nZ = dy, nl = Math.hypot(nY, nZ) || 1;
+          const out = sd > 0 ? 1 : -1;
+          bp.aim(crystal(0.035, 0.22 - i * 0.006, 4, 0.25), 0xf4fbff, mid, [0, (nY / nl) * out * 0.4 + sd * 0.25, Math.abs(nZ / nl) + 0.35], 1, "glow");
+        }
       }
-      // tali busur yang ditarik ke titik nock
-      const dy = -sd * tipY, dz = nockZ - tipZ, len = Math.hypot(dy, dz);
-      bp.aim(cyl(0.012, 0.012, len, 4), 0xffffff, [0, sd * tipY + dy / 2, tipZ + dz / 2], [0, dy, dz], 1, "glow");
+      // ujung recurve: kristal runcing melengkung ke depan seperti sayap es kecil
+      const [ty, tz] = bowPt(1, sd), [py, pz] = bowPt(0.93, sd);
+      bp.aim(crystal(0.05, 0.42, 5, 0.25), 0xf4fbff, [0, ty, tz], [0, ty - py, tz - pz + 0.15], 1, "glow")
+        .aim(crystal(0.08, 0.5, 5, 0.25), 0xcfeeff, [0, ty, tz], [0, ty - py, tz - pz + 0.15], 1, "ice")
+        .aim(crystal(0.03, 0.28, 4, 0.25), 0xffffff, [0, ty * 0.97, tz - 0.05], [0, sd * 0.3, -1], 1, "glow")
+        .add(gem(0.05, 0.16), 0x8fc2ff, [0, ty * 0.9, tz - 0.06], Z, 1, "glow");
+      // sirip kristal tipis di dekat pegangan
+      bp.aim(crystal(0.04, 0.34, 4, 0.25), 0xe6f5ff, [0, sd * 0.24, BOW_G - 0.02], [0, sd * 0.8, 0.55], 1, "glow")
+        .aim(crystal(0.03, 0.24, 4, 0.25), 0xcfeeff, [0, sd * 0.36, BOW_G - 0.08], [0, sd * 0.45, -0.7], 1, "glow");
+    }
+    // pegangan: permata biru tua dengan cincin salju tipis (ornamen bunga es 6 kelopak)
+    bp.add(gem(0.08, 0.3), 0x6d95ff, [0, 0, BOW_G + 0.02], Z, 1, "glow")
+      .add(tor(0.19, 0.012, TAU, 28), 0xf4fbff, [0, 0, BOW_G - 0.02], [0, PI / 2, 0], 1, "glow")
+      .add(cyl(0.06, 0.06, 0.34, 8), 0x9fd4ff, [0, 0, BOW_G - 0.04], Z, 1, "ice");
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      bp.aim(crystal(0.022, 0.13, 4, 0.3), 0xffffff, [0, Math.cos(a) * 0.19, BOW_G - 0.02 + Math.sin(a) * 0.19], [0, Math.cos(a), Math.sin(a)], 1, "glow");
     }
     bp.build(bow);
-    const bowGlow = glowSprite(0xbfe6ff, 3.4, 0.5);
-    bowGlow.position.set(0, 0, BZ + BR * 0.7);
+    const bowGlow = glowSprite(0xbfe6ff, 2.2, 0.45);
+    bowGlow.position.set(0, 0, BOW_G * 0.6);
     bow.add(bowGlow);
+    // tali busur: dua ruas yang digerakkan tiap frame (ujung atas/bawah → titik tarik)
+    const strMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+    const strGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 4);
+    const strA = new THREE.Mesh(strGeo, strMat), strB = new THREE.Mesh(strGeo, strMat);
+    bow.add(strA, strB);
     const arrow = new THREE.Group();
     const lance = addLance(new PB()).build(arrow);
     lance.rotation.x = PI / 2;
-    const arrowGlow = glowSprite(0xdff3ff, 2.6, 0.7);
-    arrowGlow.position.set(0, 0, 3.4);
+    const arrowGlow = glowSprite(0xdff3ff, 1.8, 0.7);
+    arrowGlow.position.set(0, 0, 3.2);
     arrow.add(arrowGlow);
-    arrow.scale.setScalar(1.15);
+    arrow.scale.setScalar(1.12);
     g.add(bow, arrow);
+    g.userData["str"] = [strA, strB];
     return g;
   }, (ob, f) => {
     const [bow, arrow] = ob.children as [THREE.Group, THREE.Group];
+    const [strA, strB] = ob.userData["str"] as [THREE.Mesh, THREE.Mesh];
     const draw = f.v || 0.48, t = f.t;
-    ob.position.set(f.x, f.y, f.z);
-    // c === 9: busur di LANGIT, anak panah-tombak mengarah KE BAWAH ke titik target (penutup combo tombak)
     const down = f.c === 9;
     const pitch = down ? Math.atan2(f.y - f.y2, Math.max(0.01, Math.hypot(f.x2 - f.x, f.z2 - f.z))) : 0;
+    const cp = Math.cos(pitch), dX = Math.sin(f.yaw) * cp, dY = -Math.sin(pitch), dZ = Math.cos(f.yaw) * cp;
+    // busur sedikit di depan dada Anastasya, ukuran normal (tidak raksasa)
+    const fwd = down ? 0.7 : 0.4;
+    ob.position.set(f.x + dX * fwd, f.y + dY * fwd, f.z + dZ * fwd);
     ob.rotation.order = "YXZ";
     ob.rotation.set(pitch, f.yaw, 0);
-    const cp = Math.cos(pitch), dX = Math.sin(f.yaw) * cp, dY = -Math.sin(pitch), dZ = Math.cos(f.yaw) * cp;
-    if (down) ob.scale.setScalar(2.4); else ob.scale.setScalar(1);
-    const appear = ease(Math.min(1, t / 0.18));
+    ob.scale.setScalar(1);
+    const appear = ease(Math.min(1, t / 0.16));
     const fade = t < draw ? 1 : Math.max(0, 1 - (t - draw) / Math.max(0.05, f.dur - draw));
-    bow.scale.setScalar(appear * (1 + (t > draw ? (t - draw) * 0.6 : 0)));
+    bow.scale.setScalar(Math.max(0.01, appear * (1 + (t > draw ? (t - draw) * 0.25 : 0))));
     bow.visible = fade > 0.02;
-    bow.rotation.z = t < draw ? Math.sin(t * 18) * 0.015 : 0;
+    bow.rotation.z = t < draw ? Math.sin(t * 18) * 0.012 : 0;
     const pull = Math.min(1, t / draw);
-    let az = 0.3 - 0.55 * ease(pull);
+    // titik tarik tali: ditarik saat membidik, tersentak kembali lalu bergetar setelah dilepas
+    const nock = t < draw ? NOCK_REST + (NOCK_FULL - NOCK_REST) * ease(pull) : NOCK_REST + Math.sin((t - draw) * 60) * 0.06 * Math.max(0, 1 - (t - draw) * 4);
+    const [tyU, tzU] = bowPt(1, 1);
+    for (const [m, sd] of [[strA, 1], [strB, -1]] as const) {
+      const ay = sd * tyU, az2 = tzU, dy = -ay, dz = nock - az2, len = Math.hypot(dy, dz) || 0.01;
+      m.position.set(0, ay + dy / 2, az2 + dz / 2);
+      m.scale.set(1, len, 1);
+      m.rotation.set(Math.atan2(dz, dy), 0, 0);
+    }
+    let az: number;
     if (t >= draw) {
-      const u = Math.min(1, (t - draw) / 0.22);
-      const sc = down ? 2.4 : 1;
-      az = -0.25 + Math.max(0, (f.r - 3.6 * sc) / sc) * u;
+      // dilepas: tombak melesat lurus sampai ujungnya menyentuh titik target
+      const u = Math.min(1, (t - draw) / Math.max(0.12, down ? 0.2 : 0.22));
+      const startZ = NOCK_FULL + ARROW_BUTT, endZ = Math.max(startZ, f.r - fwd - ARROW_TIP);
+      az = startZ + (endZ - startZ) * u * u;
       arrow.visible = u < 1;
       if (u < 1) {
-        const w = (az + 3.8) * sc;
-        const ax = f.x + dX * w, ay = f.y + dY * w, azw = f.z + dZ * w;
-        halo(ax, ay, azw, down ? 7 : 4.5, 0, 0.9);
-        for (let i = 0; i < (down ? 3 : 1); i++) emit(Math.random() < 0.5 ? 6 : 0, ax - dX * i * 1.5, ay - dY * i * 1.5, azw - dZ * i * 1.5, 3, 1.4, -0.5, 0.45, 0.24);
+        const w = az + ARROW_TIP;
+        const ax = ob.position.x + dX * w, ay = ob.position.y + dY * w, azw = ob.position.z + dZ * w;
+        halo(ax, ay, azw, down ? 3.2 : 2.6, 0, 0.85);
+        for (let i = 0; i < (down ? 2 : 1); i++) emit(Math.random() < 0.5 ? 6 : 0, ax - dX * i * 1.2, ay - dY * i * 1.2, azw - dZ * i * 1.2, 2, 1.0, -0.4, 0.4, 0.18);
       }
-    } else arrow.visible = true;
+    } else {
+      arrow.visible = true;
+      az = nock + ARROW_BUTT;
+    }
     arrow.position.set(0, 0, az);
-    const hs = down ? 2.4 : 1;
-    halo(f.x + dX * 0.8 * hs, f.y + dY * 0.8 * hs, f.z + dZ * 0.8 * hs, 3.6 * appear * fade * hs, 0, 0.6);
-    if (t < draw && Math.random() < 0.6) emit(6, f.x + dX * 0.8 * hs + (Math.random() - 0.5) * 1.2 * hs, f.y + dY * 0.8 * hs + (Math.random() - 0.5) * 2.4 * hs, f.z + dZ * 0.8 * hs + (Math.random() - 0.5) * 1.2 * hs, 1, 0.6, 0.4, 0.5, 0.18);
+    halo(ob.position.x + dX * 0.5, ob.position.y + dY * 0.5, ob.position.z + dZ * 0.5, 2.2 * appear * fade, 0, 0.5);
+    if (t < draw && Math.random() < 0.5) emit(6, ob.position.x + (Math.random() - 0.5) * 0.8, ob.position.y + (Math.random() - 0.5) * 2.2, ob.position.z + (Math.random() - 0.5) * 0.8, 1, 0.5, 0.3, 0.45, 0.14);
   });
 
   // ---- FX.ICESHATTER: LEDAKAN GLETSER Anastasya — bukan bunga: kristal es bergerigi tak beraturan menyembur dari
@@ -1511,7 +1554,7 @@ export function createEntities() {
   });
 
   // ---- FX.WINDDRILL: satu pusaran angin besar MENDATAR searah tusukan Arthur (ujung runcing di depan pedang)
-  pool(FX.WINDDRILL, 2, () => {
+  pool(FX.WINDDRILL, 6, () => {
     const g = new THREE.Group();
     g.rotation.order = "YXZ";
     const layers: [number, number, number][] = [[0.1, 1, 0.85], [0.06, 0.72, 0.95], [0.16, 1.25, 0.45]];
@@ -1894,7 +1937,7 @@ export function createEntities() {
       portals.setMatrixAt(np,o.matrix);portalBlooms.setMatrixAt(np,o.matrix);portalCores.setMatrixAt(np++,o.matrix);
     };
     const gate=g.gate;
-    if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
+    if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
     const nbl=[0,0,0,0];
     for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=GIL_E.weapons)continue;
       o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar(b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1);o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
