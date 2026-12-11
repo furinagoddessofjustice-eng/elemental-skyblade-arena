@@ -90,7 +90,9 @@ export const KING = {
    *  kencang) dihempaskan & menelan pemain → knockback JAUH ke tepi arena. Gilgamesh kebal selama sinematik.
    *  hitAt = jeda dari Ea utuh sampai aura mengenai, push = jarak lempar (dibatasi tepi arena), kbTime = lama terlempar,
    *  blastLen/blastW = panjang & lebar hempasan (lebih luas dari arena). */
-  eaCine: { portal: 1.0, key: 1.4, red: 2.4, form: 1.2, blast: 2.0, dmg: 0.15, push: 46, kbTime: 0.9, hitAt: 0.4, blastLen: 80, blastW: 34 },
+  eaCine: { portal: 1.0, key: 1.4, red: 2.4, form: 1.2, blast: 2.0, dmg: 0.15, push: 46, kbTime: 0.9, hitAt: 0.4, blastLen: 80, blastW: 34,
+    /** Hempasan murka setelah Break (fase 3): dmg = dmg × (rageBase + rageStep × (break ke-n − 1)), maks rageMax. */
+    rageBase: 1.45, rageStep: 0.3, rageMax: 0.42 },
   /** Penjara Babylon: cincin portal mengurung pemain dengan satu celah keluar. */
   prison: { portals: 30, r: 11.5, gap: 3, warn: 1.3, dur: 2.8, rate: 0.006, speed: 64, dmg: 0.08, rings: 7, aimed: 0.5 },
   /** Ig-Alima: barisan portal Gate of Babylon BIASA berjajar dari Gilgamesh ke pemain, tiap titik dihujam
@@ -128,6 +130,8 @@ export const KING = {
     eaCine: "GILGAMESH MEMBUKA GERBANG — KUNCI EA DILEPASKAN!",
     cineLine: "Bangunlah, Ea. Panggung ini pantas untukmu!",
     cineBlast: "Rasakan angin yang membelah langit dan bumi... ENUMA ELISH!",
+    rage: "GILGAMESH MURKA — EA DIANGKAT, AURA DIHEMPASKAN LAGI!",
+    rageLines: ["Berani-beraninya kau membuatku berlutut... Terimalah murka Ea!", "Lagi?! Rasa sakitku akan kubalas berlipat ganda!", "Cukup, bedebah! Lenyaplah ditelan badai Ea!", "AKU RAJA SEGALA PAHLAWAN! MUSNAHLAH!"],
     win: "Manusia yang layak... Kekuatanku kini menjadi milikmu!",
     /** Dialog saat bar nyawa pecah (break fase). */
     zasshu: "ZASSHU!!!",
@@ -205,6 +209,10 @@ export const CAP_E = { dur: 10, air: [215, 190, 240, 380], plunge: 780, plungeR:
 export const CAP_Q = { count: 3, fall: 0.7, stand: 3, scale: 2, fallDmg: 180, dmg: 1120, impactR: 7.5, quake: 420, spikeDur: 5, spikeTick: 0.5, spikeDmg: 140, spikeR: 9.5, spikeScale: 1.9 };
 /** Pierro's E: the visible singularity, pull radius and damaging centre all use this expanded reach. */
 export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 24 };
+/** Pierro's Ulti (REVISI): 5 Pilar Mata Fatui dijatuhkan dari portal sihir di langit. 4 pilar besar, lalu pilar ke-5
+ *  SUPER RAKSASA dari portal yang lebih besar. Sebelum jatuh ada laser tipis ungu ke bawah (penanda arah jatuh),
+ *  bekasnya retakan listrik ungu di tanah. warn = lama laser penanda, fall = lama jatuh, scale = skala pilar. */
+export const PIERRO_Q = { count: 5, gap: 0.95, warn: 0.6, warnLast: 1.1, fall: 0.22, crack: 2.4, scale: 1, scaleLast: 2.6, dmg: 380, r: 5.5, dmgLast: 1300, rLast: 12 };
 /** Holy covenant survives hero switching; all heroes share its healing and critical bonuses. */
 export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage: 0.60, laser: 140, laserFinish: 210, range: 26, width: 1.1 };
 export const ANA_Q = { nuke: 1450, radius: 11 };
@@ -292,7 +300,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 13, qCd: 17 },
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18 },
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12 },
-  { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 11, qCd: 18 },
+  { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 4 },
   { name: "Firman", element: "Netral", eName: "Teknik Senjata", qName: "Bintang Petualang", eCd: 7, qCd: 16, rName: "Ganti Senjata", rCd: 0.5 },
