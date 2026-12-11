@@ -1,105 +1,222 @@
-// Pooled cinematic World Boss ultimates. Only the active boss rig is visible.
+// Ultimate (nuke) World Boss yang sinematik. Satu set efek per boss, di-pool, hanya aktif saat nuke berjalan.
+//  25  Badai Salju Abadi     — badai salju se-arena, berlindung di kubah kristal es.
+//  50  Meteor Lava Raksasa   — satu meteor raksasa jatuh dari langit ke kawah, lari keluar lingkaran.
+//  75  Supernova Galaksi     — galaksi spiral memadat jadi bintang lalu meledak, lawan tarikan gravitasi.
+//  100 Penghakiman Surgawi   — langit terbelah, pedang emas raksasa turun, berlindung di sanctuary cahaya.
 import * as THREE from "three";
 import type { Game } from "../engine";
-import { PB, crystal, glowSprite, tor, box, cyl, gem, mats } from "./builders";
+import { PB, crystal, glowSprite, mats } from "./builders";
+import { plate, ring as hring, lathe } from "./heroKit";
 
-const TAU = Math.PI * 2;
+const PI = Math.PI;
+const TAU = PI * 2;
 function material(color: number, opacity = 0.5, additive = true) {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
 }
-function flat(geometry: THREE.BufferGeometry) { geometry.rotateX(-Math.PI / 2); return geometry; }
+function flat(geometry: THREE.BufferGeometry) { geometry.rotateX(-PI / 2); return geometry; }
+const op = (m: THREE.Object3D | THREE.Material, v: number) => { ((m as THREE.Mesh).material as THREE.MeshBasicMaterial ?? m as THREE.MeshBasicMaterial).opacity = v; };
+const sm = (a: number, b: number, k: number) => { const x = Math.min(1, Math.max(0, (k - a) / (b - a))); return x * x * (3 - 2 * x); };
+
+function canvasTex(draw: (x: CanvasRenderingContext2D, s: number) => void, size = 256) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = size;
+  draw(cv.getContext("2d")!, size);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+/** Garis-garis angin/salju diagonal (dipakai untuk dinding badai yang berputar). */
+const streakTex = () => canvasTex((x, s) => {
+  for (let i = 0; i < 90; i++) {
+    const y = Math.random() * s, len = 20 + Math.random() * 70, a = 0.15 + Math.random() * 0.6;
+    x.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; x.lineWidth = 1 + Math.random() * 3;
+    const x0 = Math.random() * s;
+    x.beginPath(); x.moveTo(x0, y); x.lineTo(x0 + len, y - len * 0.35); x.stroke();
+  }
+});
+/** Galaksi spiral: lengan bintang + inti terang. */
+const galaxyTex = () => canvasTex((x, s) => {
+  x.translate(s / 2, s / 2);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, s / 2);
+  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.12, "rgba(255,220,255,0.9)"); g.addColorStop(0.4, "rgba(150,80,255,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, s / 2, 0, TAU); x.fill();
+  for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 260; i++) {
+    const k = i / 260, a = (arm * TAU) / 4 + k * 5.2 + (Math.random() - 0.5) * 0.35, r = 10 + k * (s / 2 - 14);
+    x.fillStyle = `rgba(${200 + Math.random() * 55 | 0},${160 + Math.random() * 95 | 0},255,${((1 - k) * 0.85).toFixed(2)})`;
+    x.beginPath(); x.arc(Math.cos(a) * r, Math.sin(a) * r, 0.6 + Math.random() * 2.2 * (1 - k * 0.5), 0, TAU); x.fill();
+  }
+}, 512);
+/** Retakan lava menyala untuk permukaan meteor. */
+const lavaTex = () => canvasTex((x, s) => {
+  x.fillStyle = "#2a1410"; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 40; i++) {
+    x.strokeStyle = i % 3 ? "#ff5a14" : "#ffc04a"; x.lineWidth = 1 + Math.random() * 3;
+    let px = Math.random() * s, py = Math.random() * s;
+    x.beginPath(); x.moveTo(px, py);
+    for (let j = 0; j < 6; j++) { px += (Math.random() - 0.5) * 50; py += (Math.random() - 0.5) * 50; x.lineTo(px, py); }
+    x.stroke();
+  }
+});
 
 function warningBase(color: number) {
   const root = new THREE.Group();
-  const disc = new THREE.Mesh(flat(new THREE.CircleGeometry(1, 64)), material(color, 0.1));
+  const disc = new THREE.Mesh(flat(new THREE.CircleGeometry(1, 72)), material(color, 0.1));
   disc.position.y = 0.035;
-  const ring = new THREE.Mesh(flat(new THREE.RingGeometry(0.965, 1, 64)), material(color, 0.9));
-  ring.position.y = 0.065;
-  root.add(disc, ring);
-  const safe = Array.from({ length: 3 }, () => {
-    const group = new THREE.Group();
-    const fill = new THREE.Mesh(flat(new THREE.CircleGeometry(1, 40)), material(color, 0.16));
-    fill.position.y = 0.085;
-    const edge = new THREE.Mesh(flat(new THREE.RingGeometry(0.9, 1, 40)), material(0xffffff, 0.95));
-    edge.position.y = 0.1;
-    group.add(fill, edge);
-    root.add(group);
-    return group;
-  });
-  return { root, disc, ring, safe };
+  const edge = new THREE.Mesh(flat(new THREE.RingGeometry(0.965, 1, 72)), material(color, 0.9));
+  edge.position.y = 0.065;
+  root.add(disc, edge);
+  return { root, disc, edge };
 }
 
 export function createUltimates() {
   const root = new THREE.Group();
-  const bases = [0x79ddff, 0xff5b1f, 0xa55cff, 0xffdf78].map(warningBase);
-  bases.forEach((base) => { base.root.visible = false; root.add(base.root); });
-
-  // Ice: a vast freezing dome and a crown of glacier spears.
-  const ice = new THREE.Group();
-  const iceDome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 14, 0, TAU, 0, Math.PI / 2), material(0x8eeaff, 0.16));
-  ice.add(iceDome);
-  const iceSpikes = new PB();
-  for (let i = 0; i < 16; i++) {
-    const a = i * TAU / 16;
-    iceSpikes.aim(crystal(0.35, 4 + i % 3, 5, 0.2), i % 2 ? 0xdffaff : 0x76d8ff, [Math.cos(a) * 8, 0, Math.sin(a) * 8], [Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35], 1, i % 2 ? "ice" : "glow");
-  }
-  iceSpikes.build(ice);
-  bases[0]!.root.add(ice);
-
-  // Lava: an erupting caldera, expanding molten rings and physical falling meteors.
-  const lava = new THREE.Group();
-  const lavaColumn = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 4, 32, 16, 1, true), material(0xff5a17, 0.45));
-  lavaColumn.position.y = 16;
-  lava.add(lavaColumn);
-  const lavaRings = [0, 1, 2].map((i) => {
-    const ring = new THREE.Mesh(flat(new THREE.RingGeometry(0.82, 1, 48)), material(i === 1 ? 0xffc04a : 0xff4b12, 0.8));
-    ring.position.y = 0.12 + i * 0.02;
-    lava.add(ring);
-    return ring;
-  });
-  const meteors = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.8, 0), material(0xff7b24, 0.95, false), 18);
-  meteors.frustumCulled = false;
-  lava.add(meteors);
-  bases[1]!.root.add(lava);
-
-  // Void: a black event horizon surrounded by tilted violet accretion discs.
-  const cosmic = new THREE.Group();
-  const hole = new THREE.Mesh(new THREE.SphereGeometry(2.1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x030106, fog: false }));
-  hole.position.y = 3;
-  cosmic.add(hole);
-  const discs = [0, 1, 2].map((i) => {
-    const ring = new THREE.Mesh(tor(3 + i * 0.8, 0.12 - i * 0.02, TAU, 48), material(i === 1 ? 0xf0c8ff : 0x9b45ff, 0.85));
-    ring.position.y = 3;
-    ring.rotation.set(Math.PI / 2 + i * 0.35, i * 0.6, 0);
-    cosmic.add(ring);
-    return ring;
-  });
-  const holeGlow = glowSprite(0xa34fff, 12, 0.65);
-  holeGlow.position.y = 3;
-  cosmic.add(holeGlow);
-  bases[2]!.root.add(cosmic);
-
-  // Celestial: an opaque eclipsed sun and an orbit of physical black-gold execution swords.
-  const holy = new THREE.Group();
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(3.1,32,20),new THREE.MeshBasicMaterial({color:0x121018,fog:false}));
-  sun.position.y=14;holy.add(sun);
-  const halos=[0,1,2].map(i=>{
-    const ring=new THREE.Mesh(tor(3.35+i*.7,.07,TAU,56),material(i===1?0xc49a3c:0xeac868,.9,false));
-    ring.position.y=14;ring.rotation.set(i*.65,0,i*.35);holy.add(ring);return ring;
-  });
-  const swordPb=new PB().aim(crystal(.38,5,6,.25,.28),0xc49a3c,[0,0,0],[0,-1,0])
-    .aim(crystal(.22,4.6,6,.25,.22),0x17151c,[0,-.15,.07],[0,-1,0])
-    .add(box(1.2,.15,.25),0xeac868,[0,.1,0]).add(cyl(.08,.09,1.3,10),0xc49a3c,[0,.7,0])
-    .add(gem(.15,.4,.5),0x17151c,[0,1.4,0]);
-  const swordGeo=swordPb.geometry("lit");
-  const swords=swordGeo?new THREE.InstancedMesh(swordGeo,mats().lit,12):null;
-  if(swords){swords.frustumCulled=false;holy.add(swords);}
-  bases[3]?.root.add(holy);
-
+  const bases = [0x9fe6ff, 0xff5b1f, 0xb46cff, 0xffdf78].map(warningBase);
+  bases.forEach((b) => { b.root.visible = false; root.add(b.root); });
   const o = new THREE.Object3D();
+
+  // ------------------------------------------------------------ 25: BADAI SALJU ABADI
+  const ice = new THREE.Group();
+  bases[0]!.root.add(ice);
+  const sTex = streakTex();
+  const storm = [0, 1, 2].map((i) => {
+    const m = material(i === 1 ? 0xffffff : 0xbfeeff, 0.4);
+    const tex = sTex.clone(); tex.needsUpdate = true; tex.repeat.set(4 + i * 2, 2 + i);
+    m.map = tex;
+    const me = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true), m);
+    me.userData['r'] = [0.55, 0.8, 1.02][i]; me.userData['h'] = [16, 22, 28][i];
+    ice.add(me);
+    return me;
+  });
+  const snowFog = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, TAU, 0, PI / 2), material(0xe6f8ff, 0.2, false));
+  ice.add(snowFog);
+  const FLAKES = 520;
+  const flakes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.09, 0), material(0xffffff, 0.95), FLAKES);
+  flakes.frustumCulled = false;
+  ice.add(flakes);
+  const flakeSeed = Array.from({ length: FLAKES }, (_, i) => ({ a: Math.random() * TAU, r: Math.sqrt(Math.random()), h: Math.random(), s: 0.6 + Math.random() * 1.6, k: i }));
+  // kubah perlindungan kristal es di zona aman
+  const shelters = [0, 1, 2].map(() => {
+    const gp = new THREE.Group();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 14, 0, TAU, 0, PI / 2), new THREE.MeshBasicMaterial({ color: 0xbff2ff, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    const rim = new THREE.Mesh(flat(new THREE.RingGeometry(0.92, 1, 48)), material(0xffffff, 0.95));
+    rim.position.y = 0.09;
+    const pb = new PB();
+    for (let i = 0; i < 10; i++) { const a = (i * TAU) / 10; pb.aim(crystal(0.09, 0.9 + (i % 3) * 0.35, 6, 0.2), i % 2 ? 0xdffaff : 0x7fdcff, [Math.cos(a) * 0.98, 0, Math.sin(a) * 0.98], [Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3], 1, "glow"); }
+    const spikes = pb.build(gp);
+    gp.add(dome, rim);
+    ice.add(gp);
+    return { gp, dome, spikes };
+  });
+  // ledakan beku akhir: hutan duri es di seluruh arena
+  const frostPb = new PB();
+  for (let i = 0; i < 70; i++) { const a = i * 2.39996, r = 2.5 + Math.sqrt(i / 70) * 26; frostPb.aim(crystal(0.35 + (i % 4) * 0.12, 2.6 + (i % 5) * 0.9, 6, 0.22), i % 3 ? 0x9fe6ff : 0xe9fbff, [Math.cos(a) * r, -0.2, Math.sin(a) * r], [Math.cos(a) * 0.25, 1, Math.sin(a) * 0.25], 1, i % 2 ? "glow" : "ice"); }
+  const frost = frostPb.build(ice);
+  const iceFlash = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), material(0xffffff, 0));
+  ice.add(iceFlash);
+
+  // ------------------------------------------------------------ 50: METEOR LAVA RAKSASA
+  const lava = new THREE.Group();
+  bases[1]!.root.add(lava);
+  const lTex = lavaTex();
+  const meteor = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshBasicMaterial({ map: lTex, fog: false }));
+  // bentuk batu tidak bulat sempurna
+  { const p = rock.geometry.getAttribute("position"); for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const k = 1 + Math.sin(v.x * 5.1) * 0.08 + Math.cos(v.y * 4.3 + v.z * 3.7) * 0.09; p.setXYZ(i, v.x * k, v.y * k, v.z * k); } rock.geometry.computeVertexNormals(); }
+  const heat = new THREE.Mesh(new THREE.SphereGeometry(1.18, 32, 20), material(0xff6a1a, 0.45));
+  const trail = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5, 32, 1, true), material(0xff5a1a, 0.45));
+  trail.position.y = 2.6;
+  const trail2 = new THREE.Mesh(new THREE.ConeGeometry(0.8, 6, 24, 1, true), material(0xff8a2a, 0.3));
+  trail2.position.y = 3.4;
+  const mGlow = glowSprite(0xff7a2a, 7, 0.8);
+  meteor.add(rock, heat, trail, trail2, mGlow);
+  lava.add(meteor);
+  const crater = new THREE.Mesh(flat(new THREE.CircleGeometry(1, 64)), material(0xff3b0a, 0.25));
+  crater.position.y = 0.08;
+  lava.add(crater);
+  const lavaRings = [0, 1, 2].map((i) => { const r = new THREE.Mesh(flat(new THREE.RingGeometry(0.85, 1, 64)), material(i === 1 ? 0xffc04a : 0xff4b12, 0.8)); r.position.y = 0.12 + i * 0.02; lava.add(r); return r; });
+  const SMALL = 22;
+  const smalls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.7, 1), new THREE.MeshBasicMaterial({ map: lTex, fog: false }), SMALL);
+  smalls.frustumCulled = false;
+  lava.add(smalls);
+  const boom = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, TAU, 0, PI / 2), material(0xff7a1a, 0));
+  const boomCore = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, TAU, 0, PI / 2), material(0xfff0a0, 0));
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 30, 32, 1, true), material(0xff8a2a, 0));
+  pillar.position.y = 15;
+  lava.add(boom, boomCore, pillar);
+
+  // ------------------------------------------------------------ 75: SUPERNOVA GALAKSI
+  const cosmic = new THREE.Group();
+  bases[2]!.root.add(cosmic);
+  const gTex = galaxyTex();
+  const galaxy = new THREE.Mesh(flat(new THREE.CircleGeometry(1, 64)), new THREE.MeshBasicMaterial({ map: gTex, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+  galaxy.position.y = 5;
+  const galaxy2 = galaxy.clone(); galaxy2.material = (galaxy.material as THREE.MeshBasicMaterial).clone(); galaxy2.rotation.z = 0.6;
+  cosmic.add(galaxy, galaxy2);
+  const star = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+  star.position.y = 5;
+  const corona = glowSprite(0xd6a8ff, 10, 0.9); corona.position.y = 5;
+  const corona2 = glowSprite(0xffffff, 5, 0.9); corona2.position.y = 5;
+  cosmic.add(star, corona, corona2);
+  const STARS = 160;
+  const motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.12, 0), material(0xf0d8ff, 0.95), STARS);
+  motes.frustumCulled = false;
+  cosmic.add(motes);
+  const nova = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material(0xe9d2ff, 0));
+  const novaShell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material(0x9b45ff, 0));
+  const novaRing = new THREE.Mesh(hring(1, 0.06, TAU, 96), material(0xffffff, 0));
+  novaRing.rotation.x = PI / 2; novaRing.position.y = 5;
+  nova.position.y = novaShell.position.y = 5;
+  cosmic.add(nova, novaShell, novaRing);
+
+  // ------------------------------------------------------------ 100: PENGHAKIMAN SURGAWI
+  const holy = new THREE.Group();
+  bases[3]!.root.add(holy);
+  const HG = 0xf2c84a, HG2 = 0xb88a2a, HW = 0xfff6da;
+  // pedang emas raksasa (bilah panjang ber-alur, pelindung bersayap, gagang & permata)
+  const giant = new THREE.Group();
+  const sp = new PB()
+    .add(plate([[-0.55, 0], [0.55, 0], [0.5, -9], [0, -11], [-0.5, -9]], 0.22, 0.05), HW)
+    .add(plate([[-0.12, -0.4], [0.12, -0.4], [0.1, -8.6], [0, -9.4], [-0.1, -8.6]], 0.3, 0.02), HG, Z3(), Z3(), 1, "glow")
+    .add(plate([[-2.2, 0.35], [-0.5, 0.0], [0.5, 0.0], [2.2, 0.35], [2.6, 0.9], [1.4, 0.55], [0, 0.75], [-1.4, 0.55], [-2.6, 0.9]], 0.4, 0.06), HG)
+    .add(new THREE.CylinderGeometry(0.2, 0.24, 2.2, 20), HG2, [0, 1.8, 0])
+    .add(new THREE.OctahedronGeometry(0.45), 0xffffff, [0, 0.45, 0.22], Z3(), 1, "glow")
+    .add(new THREE.SphereGeometry(0.4, 20, 14), HG, [0, 3.1, 0]);
+  sp.build(giant);
+  const gGlow = glowSprite(0xfff0b0, 9, 0.7); gGlow.position.y = -4; giant.add(gGlow);
+  holy.add(giant);
+  const skyRing = [0, 1, 2].map((i) => { const r = new THREE.Mesh(hring(5 + i * 1.6, 0.12, TAU, 96), material(i === 1 ? 0xffffff : HG, 0.9)); r.position.y = 20; r.rotation.x = PI / 2; holy.add(r); return r; });
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(1, 64), material(0xfff1b8, 0.6));
+  sky.rotation.x = PI / 2; sky.position.y = 20.2;
+  holy.add(sky);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 20, 32, 1, true), material(0xfff2c0, 0));
+  beam.position.y = 10;
+  holy.add(beam);
+  // sanctuary: pilar cahaya emas di zona aman
+  const sanct = [0, 1, 2].map(() => {
+    const gp = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 32, 1, true), material(0xffe7a0, 0.25));
+    col.position.y = 7;
+    const rim = new THREE.Mesh(flat(new THREE.RingGeometry(0.9, 1, 48)), material(0xffffff, 0.95));
+    rim.position.y = 0.1;
+    const rune = new THREE.Mesh(hring(0.7, 0.03, TAU, 48), material(HG, 0.9));
+    rune.rotation.x = PI / 2; rune.position.y = 0.15;
+    gp.add(col, rim, rune);
+    holy.add(gp);
+    return { gp, col, rune };
+  });
+  const swordGeo = new PB()
+    .add(plate([[-0.2, 0], [0.2, 0], [0.17, -3.2], [0, -3.8], [-0.17, -3.2]], 0.1, 0.02), HW)
+    .add(plate([[-0.8, 0.1], [0.8, 0.1], [0.9, 0.35], [-0.9, 0.35]], 0.16, 0.03), HG)
+    .add(new THREE.CylinderGeometry(0.07, 0.08, 0.9, 10), HG2, [0, 0.75, 0]).geometry("lit");
+  const swords = swordGeo ? new THREE.InstancedMesh(swordGeo, mats().lit, 16) : null;
+  if (swords) { swords.frustumCulled = false; holy.add(swords); }
+  const cross = [0, 1].map((i) => { const m = new THREE.Mesh(flat(new THREE.PlaneGeometry(1, 1)), material(0xfff0b0, 0)); m.rotation.y = i * PI / 2; m.position.y = 0.2; holy.add(m); return m; });
+  const holyFlash = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, TAU, 0, PI / 2), material(0xffffff, 0));
+  holy.add(holyFlash);
+
   function update(g: Game, time: number) {
     const n = g.bossNuke;
-    bases.forEach((base) => { base.root.visible = false; });
+    bases.forEach((b) => { b.root.visible = false; });
     if (!n) return;
     const index = n.boss - 3;
     const base = bases[index];
@@ -110,59 +227,134 @@ export function createUltimates() {
     const after = n.done ? Math.min(1, (n.t - n.dur) / 1.25) : 0;
     const fade = n.done ? 1 - after : 1;
     base.disc.scale.setScalar(n.radius);
-    base.ring.scale.setScalar(n.radius);
-    (base.disc.material as THREE.MeshBasicMaterial).opacity = (0.07 + charge * 0.14) * fade;
-    (base.ring.material as THREE.MeshBasicMaterial).opacity = (0.55 + Math.sin(time * 8) * 0.2) * fade;
-    base.safe.forEach((zone, i) => {
-      const safe = n.safe[i];
-      zone.visible = !!safe;
-      if (!safe) return;
-      zone.position.set(safe.x, 0, safe.z);
-      zone.scale.setScalar(safe.r * (1 + Math.sin(time * 5 + i) * 0.025));
-    });
+    base.edge.scale.setScalar(n.radius);
+    op(base.disc, (0.07 + charge * 0.16) * fade);
+    op(base.edge, (0.55 + Math.sin(time * 8) * 0.25) * fade);
 
     if (index === 0) {
-      const scale = 0.35 + charge * 0.65 + after * 0.35;
-      ice.scale.setScalar(scale);
-      ice.rotation.y = time * 0.12;
-      (iceDome.material as THREE.MeshBasicMaterial).opacity = (0.08 + charge * 0.18) * fade;
-    } else if (index === 1) {
-      lavaColumn.scale.set(0.3 + charge * 0.7, 1, 0.3 + charge * 0.7);
-      (lavaColumn.material as THREE.MeshBasicMaterial).opacity = (0.18 + charge * 0.42) * fade;
-      lavaRings.forEach((ring, i) => {
-        const progress = (charge * 2.4 + i / 3) % 1;
-        ring.scale.setScalar(2 + progress * 13);
-        (ring.material as THREE.MeshBasicMaterial).opacity = (1 - progress) * 0.75 * fade;
+      const R = n.radius;
+      storm.forEach((me, i) => {
+        const r = me.userData['r'] * R, h = me.userData['h'];
+        me.scale.set(r * (1.15 - charge * 0.15), h, r * (1.15 - charge * 0.15)); me.position.y = h / 2;
+        me.rotation.y = time * (0.6 + i * 0.35) * (i % 2 ? -1 : 1);
+        const m = me.material as THREE.MeshBasicMaterial;
+        m.opacity = (0.12 + charge * 0.4) * fade;
+        if (m.map) m.map.offset.y = -time * (0.5 + i * 0.3);
       });
-      for (let i = 0; i < 18; i++) {
-        const a = i * 2.39996, r = 3 + (i % 6) * 2;
-        const fall = (n.t * 0.65 + i * 0.137) % 1;
-        o.position.set(Math.cos(a) * r, 28 * (1 - fall), Math.sin(a) * r);
+      snowFog.scale.set(R, 10, R);
+      op(snowFog, (0.04 + charge * 0.22) * fade);
+      for (let i = 0; i < FLAKES; i++) {
+        const f = flakeSeed[i]!;
+        const a = f.a + time * (0.9 + f.r) * 0.8, rr = f.r * R, y = ((f.h - time * 0.35 * f.s) % 1 + 1) % 1 * 14;
+        o.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
+        o.rotation.set(time * f.s, time * 2, 0);
+        o.scale.set(f.s, f.s * 3.5, f.s);
+        o.updateMatrix(); flakes.setMatrixAt(i, o.matrix);
+      }
+      flakes.count = Math.floor(FLAKES * Math.min(1, 0.25 + charge));
+      flakes.instanceMatrix.needsUpdate = true;
+      shelters.forEach((s, i) => {
+        const z = n.safe[i];
+        s.gp.visible = !!z;
+        if (!z) return;
+        s.gp.position.set(z.x - n.x, 0, z.z - n.z);
+        s.gp.scale.setScalar(z.r * (1 + Math.sin(time * 4 + i) * 0.02));
+        (s.dome.material as THREE.MeshBasicMaterial).opacity = (0.18 + Math.sin(time * 3 + i) * 0.05) * fade;
+      });
+      const pop = n.done ? sm(0, 0.18, after) : 0;
+      frost.visible = n.done;
+      frost.scale.set(1, Math.max(0.01, pop) * fade, 1);
+      iceFlash.scale.setScalar(R * (0.4 + after));
+      op(iceFlash, n.done ? (1 - after) * 0.6 : 0);
+    } else if (index === 1) {
+      const R = n.radius;
+      // meteor raksasa turun miring dari langit, membesar & membara, menghantam tepat saat charge penuh
+      const fall = sm(0, 1, charge);
+      const y = 42 * (1 - fall) + 2.5;
+      meteor.visible = !n.done;
+      meteor.position.set(-14 * (1 - fall), y, -10 * (1 - fall));
+      meteor.lookAt(base.root.position.x - 100, -100, base.root.position.z - 70);
+      meteor.rotateX(-PI / 2);
+      meteor.scale.setScalar(3.2 + charge * 2.8);
+      rock.rotation.set(time * 0.7, time * 0.5, 0);
+      op(heat, 0.35 + Math.sin(time * 12) * 0.12);
+      op(trail, 0.25 + charge * 0.25); op(trail2, 0.2 + charge * 0.15);
+      crater.scale.setScalar(R * 0.5 * (0.4 + charge * 0.6));
+      op(crater, (0.15 + charge * 0.4 + Math.sin(time * 10) * 0.05) * fade);
+      lavaRings.forEach((r, i) => { const p = (charge * 2.2 + i / 3) % 1; r.scale.setScalar(2 + p * R); op(r, (1 - p) * 0.75 * fade); });
+      for (let i = 0; i < SMALL; i++) {
+        const a = i * 2.39996, rr = 4 + (i % 7) * 1.9, ff = (n.t * 0.7 + i * 0.137) % 1;
+        o.position.set(Math.cos(a) * rr - 6 * (1 - ff), 30 * (1 - ff), Math.sin(a) * rr - 4 * (1 - ff));
         o.rotation.set(time * 2 + i, a, time + i);
-        o.scale.setScalar(0.5 + i % 3 * 0.22);
-        o.updateMatrix();
-        meteors.setMatrixAt(i, o.matrix);
+        o.scale.setScalar((0.6 + (i % 3) * 0.3) * (n.done ? 0 : 1));
+        o.updateMatrix(); smalls.setMatrixAt(i, o.matrix);
       }
-      meteors.instanceMatrix.needsUpdate = true;
+      smalls.instanceMatrix.needsUpdate = true;
+      const b = n.done ? sm(0, 0.35, after) : 0;
+      boom.scale.set(R * (0.3 + b * 0.9), R * (0.3 + b * 0.75), R * (0.3 + b * 0.9));
+      boomCore.scale.set(R * 0.6 * b, R * 0.9 * b, R * 0.6 * b);
+      op(boom, n.done ? (1 - after) * 0.75 : 0); op(boomCore, n.done ? (1 - after) * 0.9 : 0);
+      pillar.scale.set(3 + b * 4, 1, 3 + b * 4); op(pillar, n.done ? (1 - after) * 0.6 : 0);
     } else if (index === 2) {
-      const scale = 0.45 + charge * 0.8 + after * 0.6;
-      cosmic.scale.setScalar(scale);
-      hole.scale.setScalar(0.8 + charge * 0.4);
-      discs.forEach((ring, i) => { ring.rotation.z = time * (0.7 + i * 0.4) * (i % 2 ? -1 : 1); });
-      holeGlow.scale.setScalar(12 * (0.8 + charge * 0.4));
-    } else {
-      sun.scale.setScalar(.55+charge*.45+after*.25);
-      halos.forEach((ring,i)=>{ring.rotation.z=time*(.3+i*.22);ring.scale.setScalar(.65+charge*.35+after*.4);});
-      if(swords) {
-        for(let i=0;i<12;i++){
-          const a=i*TAU/12+time*.12;
-          const fall=n.done?after*after:0;
-          o.position.set(Math.cos(a)*12,11+charge*6-fall*15,Math.sin(a)*12);
-          o.rotation.set(0,-a,0);o.scale.setScalar((.55+charge*.45)*fade);o.updateMatrix();swords.setMatrixAt(i,o.matrix);
-        }
-        swords.instanceMatrix.needsUpdate=true;
+      const R = n.radius;
+      // galaksi berputar makin cepat & memadat ke tengah, bintang makin terang, lalu SUPERNOVA
+      const k = 1 - charge * 0.55;
+      galaxy.scale.setScalar(R * 1.6 * k); galaxy2.scale.setScalar(R * 1.2 * k);
+      galaxy.rotation.y = time * (0.6 + charge * 2.5); galaxy2.rotation.y = -time * (0.9 + charge * 3);
+      galaxy.position.y = galaxy2.position.y = 6;
+      galaxy.rotation.x = 0.35; galaxy2.rotation.x = -0.3;
+      op(galaxy, (0.7 + charge * 0.3) * (n.done ? 1 - sm(0, 0.15, after) : 1)); op(galaxy2, 0.6 * (n.done ? 1 - sm(0, 0.15, after) : 1));
+      const pulse = 1 + Math.sin(time * (6 + charge * 20)) * 0.08 * charge;
+      star.scale.setScalar((0.6 + charge * 2.2) * pulse * (n.done ? 1 - after : 1));
+      (star.material as THREE.MeshBasicMaterial).color.setHSL(0.78, 0.6, 0.65 + charge * 0.35);
+      corona.scale.setScalar((8 + charge * 14) * pulse); corona2.scale.setScalar((4 + charge * 7) * pulse);
+      (corona.material as THREE.SpriteMaterial).opacity = 0.7 * fade; (corona2.material as THREE.SpriteMaterial).opacity = 0.9 * fade;
+      for (let i = 0; i < STARS; i++) {
+        const a = i * 2.39996 + time * (0.5 + charge * 2), rr = ((1 - ((n.t * 0.3 + i * 0.0137) % 1)) * R * 1.4);
+        o.position.set(Math.cos(a) * rr, 5 + Math.sin(i * 1.7) * 0.6 * (rr / R), Math.sin(a) * rr);
+        o.rotation.set(time, i, 0); o.scale.setScalar(n.done ? 0 : 1 + (i % 3) * 0.5);
+        o.updateMatrix(); motes.setMatrixAt(i, o.matrix);
       }
+      motes.instanceMatrix.needsUpdate = true;
+      const b = n.done ? sm(0, 0.45, after) : 0;
+      nova.scale.setScalar(R * 1.25 * b + 0.01); op(nova, n.done ? (1 - after) * 0.55 : 0);
+      novaShell.scale.setScalar(R * 1.5 * b + 0.01); op(novaShell, n.done ? (1 - after) * 0.6 : 0);
+      novaRing.scale.setScalar(R * 2.4 * b + 0.01); op(novaRing, n.done ? (1 - after) : 0);
+    } else {
+      const R = n.radius;
+      // langit terbelah: cincin halo di langit, pedang raksasa turun pelan lalu menghunjam
+      skyRing.forEach((r, i) => { r.rotation.z = time * (0.3 + i * 0.2) * (i % 2 ? -1 : 1); r.scale.setScalar(0.6 + charge * 0.7 + after * 0.6); op(r, 0.85 * fade); });
+      sky.scale.setScalar(3 + charge * 9); op(sky, (0.25 + charge * 0.5) * fade);
+      const drop = n.done ? 1 : sm(0, 0.8, charge) * 0.55 + sm(0.92, 1, charge) * 0.45;
+      giant.visible = !n.done || after < 0.6;
+      giant.position.y = 32 - drop * 21;
+      giant.scale.setScalar(1.25 + charge * 0.35);
+      giant.rotation.y = time * 0.25 * (1 - charge);
+      beam.scale.set(1.2 + charge * 2.5, 1, 1.2 + charge * 2.5); op(beam, (0.06 + charge * 0.25) * fade);
+      sanct.forEach((s, i) => {
+        const z = n.safe[i];
+        s.gp.visible = !!z;
+        if (!z) return;
+        s.gp.position.set(z.x - n.x, 0, z.z - n.z);
+        s.gp.scale.set(z.r, 1, z.r);
+        op(s.col, (0.18 + Math.sin(time * 4 + i) * 0.07) * fade);
+        s.rune.rotation.z = time * 1.5;
+      });
+      if (swords) {
+        for (let i = 0; i < 16; i++) {
+          const a = (i * TAU) / 16 + time * 0.25, fallS = n.done ? sm(0, 0.3, after) : 0, rr = R * 0.75;
+          o.position.set(Math.cos(a) * rr, 9 + charge * 4 - fallS * 13, Math.sin(a) * rr);
+          o.rotation.set(0, -a, 0); o.scale.setScalar((0.9 + charge * 0.5) * (n.done && after > 0.85 ? 0 : 1));
+          o.updateMatrix(); swords.setMatrixAt(i, o.matrix);
+        }
+        swords.instanceMatrix.needsUpdate = true;
+      }
+      const b = n.done ? sm(0, 0.3, after) : 0;
+      cross.forEach((c) => { c.scale.set(R * 2.4 * b + 0.01, 3.5, 1); op(c, n.done ? (1 - after) * 0.9 : 0); });
+      holyFlash.scale.set(R * b + 0.01, R * 0.8 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.6 : 0);
     }
   }
   return { root, update };
 }
+function Z3(): readonly [number, number, number] { return [0, 0, 0]; }
+void lathe;
