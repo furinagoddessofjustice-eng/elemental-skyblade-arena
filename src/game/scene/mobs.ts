@@ -1,6 +1,7 @@
 // Zone-themed flyer, heavy and caster mobs. Each zone gets its own silhouette, not a tint.
 // Zones: 0 frost, 1 fire, 2 electro/void, 3 celestial.
 import { PB, box, cone, crystal, cyl, gem, shard, sph, tor, type V3 } from "./builders";
+import { taper } from "./heroKit";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -64,18 +65,28 @@ export function heavyGeo(zone: number) {
     }
     pb.aim(cyl(0.05, 0.02, 0.8, 5), H, [0, 1.15, -1.05], [0, -0.6, -1]);
   } else if (zone === 2) {
-    // Void serpent: coiled body rising into a hooded head
-    const V = 0x1c1030, V2 = 0x34205a, E = 0xb46cff, N = 0xf0d8ff;
-    for (let i = 0; i < 9; i++) {
-      const a = i * 0.75, r = 0.9 - i * 0.04;
-      pb.add(sph(0.36 - i * 0.012, 9, 7), i % 2 ? V2 : V, [Math.cos(a) * r, 0.3 + i * 0.03, Math.sin(a) * r - 0.2]);
-      if (i % 2 === 0) pb.add(gem(0.08, 0.2, 0.5), E, [Math.cos(a) * r, 0.62 + i * 0.03, Math.sin(a) * r - 0.2], Z, 1, "glow");
-    }
-    pb.aim(cyl(0.24, 0.32, 1.3, 9), V2, [0, 1.0, 0.45], [0, 1, 0.35]).add(sph(0.34, 10, 8), V, [0, 1.7, 0.75], Z, [1.1, 0.8, 1.4])
-      .add(box(0.52, 0.06, 0.5), V2, [0, 1.62, 0.62], [-0.2, 0, 0], [1.4, 1, 1])
-      .add(sph(0.06, 5, 4), N, [0.14, 1.78, 1.12], Z, 1, "glow").add(sph(0.06, 5, 4), N, [-0.14, 1.78, 1.12], Z, 1, "glow")
-      .aim(cone(0.03, 0.2, 4), 0xffffff, [0.08, 1.56, 1.14], [0, -1, 0.2]).aim(cone(0.03, 0.2, 4), 0xffffff, [-0.08, 1.56, 1.14], [0, -1, 0.2]);
-    for (const s of [1, -1]) for (let i = 0; i < 3; i++) pb.aim(shard(0.1, 0.6), E, [s * 0.3, 1.75 - i * 0.18, 0.5 - i * 0.1], [s, 0.3, -0.4], 1, "glow");
+    // Void serpent (kobra void): badan melingkar di tanah yang meruncing ke ekor, leher melengkung-S yang condong ke depan,
+    // tudung lebar pipih bercorak, kepala segitiga bertaring — bukan tiang tegak berkepala bulat.
+    const V = 0x1c1030, V2 = 0x34205a, E = 0xb46cff, BL = 0x8c78b8, N = 0xf0d8ff;
+    const coil: V3[] = [];
+    for (let i = 0; i <= 16; i++) { const u = i / 16, a = PI * 0.5 + u * PI * 3.1, r = 0.55 + u * 0.45; coil.push([Math.cos(a) * r, 0.24 - u * 0.12, Math.sin(a) * r - 0.15]); }
+    pb.add(taper(coil, 0.3, 0.05, 40, 12), V)
+      .add(taper([[0, 0.24, 0.4], [0, 0.55, 0.78], [0, 1.0, 0.42], [0, 1.45, 0.34], [0, 1.88, 0.66]], 0.29, 0.19, 24, 12), V2)
+      .add(taper([[0, 0.3, 0.6], [0, 0.58, 0.98], [0, 1.0, 0.62], [0, 1.45, 0.52]], 0.14, 0.1, 20, 10), BL);
+    // sisik bercahaya di sepanjang punggung lingkaran
+    for (let i = 1; i < 15; i += 2) { const q = coil[i]!; pb.add(gem(0.07, 0.18, 0.5), E, [q[0], q[1] + 0.24 - i * 0.008, q[2]], [0, 0, 0]); }
+    // tudung kobra: lebar & pipih, dengan corak mata void
+    pb.add(sph(0.5, 18, 12), V, [0, 1.62, 0.42], [-0.22, 0, 0], [1.3, 1.15, 0.16])
+      .add(sph(0.4, 18, 12), V2, [0, 1.6, 0.48], [-0.22, 0, 0], [1.2, 1.05, 0.1]);
+    for (const sx of [1, -1]) pb.add(sph(0.1, 12, 8), E, [sx * 0.24, 1.7, 0.53], [-0.22, 0, 0], [1, 1.3, 0.3]).add(sph(0.045, 10, 8), N, [sx * 0.24, 1.7, 0.56], Z, [1, 1.2, 0.4]);
+    // kepala segitiga, alis bertulang, taring & lidah bercabang
+    pb.add(sph(0.2, 16, 12), V2, [0, 1.95, 0.82], [0.15, 0, 0], [1.05, 0.6, 1.45])
+      .aim(cone(0.15, 0.32, 10), V, [0, 1.92, 1.1], [0, -0.15, 1], [1.1, 1, 0.55])
+      .aim(cone(0.05, 0.22, 6), V, [0.1, 2.06, 0.82], [0.4, 0.4, -0.6]).aim(cone(0.05, 0.22, 6), V, [-0.1, 2.06, 0.82], [-0.4, 0.4, -0.6])
+      .add(sph(0.045, 10, 8), N, [0.12, 2.0, 0.98], Z, [1, 0.7, 1]).add(sph(0.045, 10, 8), N, [-0.12, 2.0, 0.98], Z, [1, 0.7, 1])
+      .aim(cone(0.02, 0.14, 6), 0xffffff, [0.06, 1.84, 1.12], [0, -1, 0.15]).aim(cone(0.02, 0.14, 6), 0xffffff, [-0.06, 1.84, 1.12], [0, -1, 0.15])
+      .add(taper([[0, 1.86, 1.2], [0, 1.84, 1.34], [0.04, 1.85, 1.42]], 0.012, 0.004, 6, 5), 0xff4d8a)
+      .add(taper([[0, 1.86, 1.2], [0, 1.84, 1.34], [-0.04, 1.85, 1.42]], 0.012, 0.004, 6, 5), 0xff4d8a);
   } else if (zone === 3) {
     // Paladin cavalry: armoured horse with a lance-bearing rider
     const W = 0xf4efe2, G = 0xe7b744, G2 = 0xa8781e, S = 0xd9dde6, BL = 0x2c3b66;
@@ -142,4 +153,3 @@ export function casterGeo(zone: number) {
   }
   return pb.geometry("lit")!;
 }
-
