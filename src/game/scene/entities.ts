@@ -517,6 +517,19 @@ export function createEntities() {
   const tauntRing = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 48).rotateX(-Math.PI / 2), sandMat(0.6));
   const tauntRing2 = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.75, 6).rotateX(-Math.PI / 2), sandMat(0.45));
   root.add(shieldBubble, shieldRim, tauntRing, tauntRing2);
+  // Perisai batu tebal Ali: 6 lempeng batu-pasir mengorbit tim selama shield aktif
+  const shieldPlates = new THREE.Group();
+  {
+    const pb = new PB();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      pb.add(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 6), 0xc9a066, [Math.sin(a) * 1.3, 0, Math.cos(a) * 1.3], [PI / 2, a, 0], [1, 1, 1.35])
+        .add(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 6), 0xf0d29a, [Math.sin(a) * 1.36, 0, Math.cos(a) * 1.36], [PI / 2, a, 0], [1, 1, 1.35]);
+    }
+    pb.build(shieldPlates);
+    outline(shieldPlates);
+  }
+  root.add(shieldPlates);
 
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
     const im = new THREE.InstancedMesh(geo, mat, n);
@@ -880,6 +893,80 @@ export function createEntities() {
     const wv = matOf(ob.children[1]!);
     wv.color.set(TINT[f.c] ?? 0xffffff);
     wv.opacity = 0.8 * (1 - k);
+  });
+
+  // FX.QUAKE: hentakan gempa — gelombang debu, cincin kejut & bongkahan batu terlempar (pengganti retakan merah di boss)
+  const rockGeo = new THREE.DodecahedronGeometry(0.16, 0);
+  const dustGeo = new THREE.RingGeometry(0.25, 1, 40); dustGeo.rotateX(-PI / 2);
+  pool(FX.QUAKE, 8, () => {
+    const g = new THREE.Group();
+    const dust = new THREE.Mesh(dustGeo, fxMat(0xcdb48a, 0.6));
+    const wave = new THREE.Mesh(ringGeo, fxMat(0xffffff, 1, true));
+    const rockMat = new THREE.MeshToonMaterial({ color: 0x9a7f5e, gradientMap: m.grad, transparent: true });
+    const rocks = new THREE.Group();
+    for (let i = 0; i < 12; i++) rocks.add(new THREE.Mesh(rockGeo, rockMat));
+    g.add(dust, wave, rocks);
+    return g;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, 0.05, f.z);
+    const [dust, wave, rocks] = ob.children as [THREE.Mesh, THREE.Mesh, THREE.Group];
+    dust.scale.setScalar(f.r * (0.35 + 0.85 * ease(k)));
+    const dm = matOf(dust); dm.color.set(0xcdb48a).lerp(tint.set(PALETTE[f.c] ?? 0xffffff), 0.3); dm.opacity = 0.55 * (1 - k);
+    wave.scale.setScalar(f.r * (0.2 + 1.05 * ease(Math.min(1, k * 1.7))));
+    const wm = matOf(wave); wm.color.set(TINT[f.c] ?? 0xffffff); wm.opacity = 0.6 * Math.max(0, 1 - k * 1.6);
+    const rm = (rocks.children[0] as THREE.Mesh).material as THREE.MeshToonMaterial;
+    rm.color.set(0x9a7f5e).lerp(tint.set(PALETTE[f.c] ?? 0xffffff), 0.25); rm.opacity = Math.min(1, (1 - k) * 3);
+    rocks.children.forEach((rk, i) => {
+      const a = f.yaw + (i / 12) * TAU + Math.sin(i * 12.9) * 0.3, sp = 0.55 + ((i * 37) % 10) / 22;
+      const d = f.r * (0.2 + 0.75 * sp * ease(k)), up = Math.min(1, k * 1.25);
+      rk.position.set(Math.cos(a) * d, Math.max(0, Math.sin(up * PI) * (1.2 + f.r * 0.18) * sp), Math.sin(a) * d);
+      rk.rotation.set(k * 9 + i, k * 7 + i * 2, 0);
+      rk.scale.setScalar((0.6 + sp * 0.7) * Math.min(1.2, f.r / 8 + 0.4));
+    });
+    halo(f.x, 0.6, f.z, f.r * 0.9 * (1 - k), f.c, 0.25);
+  });
+  // FX.SANDSTORM: pusaran pasir dari Zulfikar yang tertancap (ulti Ali)
+  pool(FX.SANDSTORM, 2, () => {
+    const g = new THREE.Group();
+    const funnelGeo = new THREE.CylinderGeometry(1, 0.28, 5.5, 32, 4, true); funnelGeo.translate(0, 2.75, 0);
+    const mk = (c: number, o2: number, add: boolean) => new THREE.MeshBasicMaterial({ map: swirlTex, color: c, transparent: true, opacity: o2, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const outer = new THREE.Mesh(funnelGeo, mk(0x8a6436, 0.5, false));
+    const inner = new THREE.Mesh(funnelGeo, mk(0xffd590, 0.6, true)); inner.scale.set(0.7, 0.9, 0.7);
+    const disc = swirl(0xe0a85a, 1); disc.position.y = 0.08;
+    const disc2 = swirl(0x6b4a26, 1.25); disc2.position.y = 0.06; (disc2.material as THREE.MeshBasicMaterial).blending = THREE.NormalBlending;
+    g.add(outer, inner, disc, disc2);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0, f.z);
+    const fade = Math.min(1, f.t / 0.35) * Math.min(1, (f.dur - f.t) / 0.5);
+    ob.scale.set(f.r * (0.4 + 0.6 * fade), 0.4 + 0.6 * fade, f.r * (0.4 + 0.6 * fade));
+    const [outer, inner, disc, disc2] = ob.children as THREE.Mesh[];
+    outer!.rotation.y = t * 3.2; inner!.rotation.y = -t * 5;
+    disc!.rotation.z = t * 2.5; disc2!.rotation.z = -t * 1.4;
+    matOf(outer!).opacity = 0.45 * fade; matOf(inner!).opacity = 0.55 * fade;
+    matOf(disc!).opacity = 0.75 * fade; matOf(disc2!).opacity = 0.5 * fade;
+    if (Math.random() < 0.7) {
+      const a = Math.random() * TAU, rr = f.r * (0.6 + Math.random() * 0.8);
+      emit(7, f.x + Math.cos(a) * rr, 0.2 + Math.random() * 2.5, f.z + Math.sin(a) * rr, 1, 1.5, -0.2, 0.7, 0.2);
+    }
+    halo(f.x, 1.2, f.z, f.r * 1.2 * fade, 7, 0.35);
+  });
+  // FX.EARTHWALL: lempeng batu muncul dari tanah mengelilingi Ali saat E
+  const slabGeo = new THREE.BoxGeometry(0.75, 1.5, 0.22); slabGeo.translate(0, 0.75, 0);
+  pool(FX.EARTHWALL, 2, () => {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshToonMaterial({ color: 0xb08850, gradientMap: m.grad, transparent: true });
+    for (let i = 0; i < 8; i++) g.add(new THREE.Mesh(slabGeo, mat));
+    return g;
+  }, (ob, f, k) => {
+    ob.position.set(f.x, 0, f.z);
+    const rise = ease(Math.min(1, k * 3)), sink = k > 0.7 ? (k - 0.7) / 0.3 : 0;
+    ob.children.forEach((sl, i) => {
+      const a = f.yaw + (i / 8) * TAU;
+      sl.position.set(Math.sin(a) * f.r, -1.6 + 1.6 * rise - 1.6 * sink, Math.cos(a) * f.r);
+      sl.rotation.set(-0.18, a, 0);
+    });
+    ((ob.children[0] as THREE.Mesh).material as THREE.MeshToonMaterial).opacity = 1 - sink;
   });
 
   pool(FX.LANCE, 18, () => lanceModel(false), (ob, f, k) => {
@@ -1383,7 +1470,7 @@ export function createEntities() {
         h.root.rotation.set(0, tz.yaw, 0);
         h.root.scale.set(1, 1, 1);
         decoyAnim.t = t; decoyAnim.dt = dt;
-        decoyAnim.k = tz.cd > 0 ? 1 - tz.cd / 0.18 : -1; decoyAnim.step = 3;
+        decoyAnim.k = -1; decoyAnim.step = 3; decoyAnim.mv = 0;
         h.update(g, decoyAnim, emit);
         shadow(tz.x, tz.z, 0.55);
         return;
@@ -1398,11 +1485,14 @@ export function createEntities() {
     });
     if (g.phase !== "menu") shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
     const shOn = g.shield > 0 && g.phase !== "menu";
-    shieldBubble.visible = shieldRim.visible = shOn;
+    shieldBubble.visible = shieldRim.visible = shieldPlates.visible = shOn;
     if (shOn) {
       const fr = g.shieldMax > 0 ? g.shield / g.shieldMax : 0;
       shieldBubble.position.set(p.x, p.y + 1, p.z); shieldBubble.scale.set(1, 1.15, 1);
-      (shieldBubble.material as THREE.MeshBasicMaterial).opacity = 0.06 + fr * 0.1 + Math.sin(t * 5) * 0.02;
+      (shieldBubble.material as THREE.MeshBasicMaterial).opacity = 0.1 + fr * 0.16 + Math.sin(t * 5) * 0.03;
+      shieldPlates.position.set(p.x, p.y + 0.95 + Math.sin(t * 2) * 0.08, p.z);
+      shieldPlates.rotation.y = t * 1.6;
+      shieldPlates.scale.setScalar(0.75 + 0.25 * fr);
       shieldRim.position.set(p.x, p.y + 0.15 + ((t * 0.8) % 1) * 1.8, p.z);
       (shieldRim.material as THREE.MeshBasicMaterial).opacity = 0.25 + fr * 0.3;
       if (Math.random() < dt * 10) emit(7, p.x + (Math.random() - 0.5) * 1.6, p.y + 0.3, p.z + (Math.random() - 0.5) * 1.6, 1, 1.2, -0.5, 0.6, 0.18);
@@ -1413,7 +1503,7 @@ export function createEntities() {
       tauntRing2.position.set(tz.x, 0.075, tz.z); tauntRing2.rotation.y = -t * 0.8;
       if (Math.random() < dt * 18) emit(7, tz.x + (Math.random() - 0.5) * 3, 0.2, tz.z + (Math.random() - 0.5) * 3, 1, 2, -0.3, 0.8, 0.22);
     }
-    if (p.dashT > 0) emit(g.active === 2 ? 2 : g.active === 3 ? 3 : g.active === 1 ? 1 : 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
+    if (p.dashT > 0) emit([0, 1, 2, 3, 1, 5, 6, 7][g.active] ?? 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
     eaCharge.visible = !!g.ea && g.active === 4;
