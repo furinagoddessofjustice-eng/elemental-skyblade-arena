@@ -459,6 +459,34 @@ export function createKingFx() {
   const sunStrip = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xff3a14, 0.5), SUNT);
   const sunTrail: { a: number; t: number }[] = [];
   let sunLastT = -1;
+  // peringatan sapuan Pemisah Langit & Bumi: kipas merah lembut di lantai (menggantikan laser bombardir)
+  const fanPivot = new THREE.Group(); root.add(fanPivot);
+  const fanMat = add(0xff2a14, 0);
+  const fanEdgeMat = add(0xffb08a, 0);
+  let fanArc = -1;
+  const fan = new THREE.Mesh(new THREE.BufferGeometry(), fanMat); fan.rotation.x = -PI / 2; fan.position.y = 0.075; fanPivot.add(fan);
+  const fanEdge = new THREE.Mesh(new THREE.BufferGeometry(), fanEdgeMat); fanEdge.rotation.x = -PI / 2; fanEdge.position.y = 0.08; fanPivot.add(fanEdge);
+
+  // ---------- Ea: Gelombang Aura — dinding angin merah berbentuk cincin yang menyebar ----------
+  const WAVES = 4;
+  const waveWallGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0);
+  const waveFloorGeo = new THREE.RingGeometry(0.9, 1, 72).rotateX(-PI / 2);
+  const waveSet = Array.from({ length: WAVES }, () => {
+    const wallMat = add(0xff2a14, 0), coreMat = add(0xffd2b8, 0), floorMat = add(0xff5a2a, 0);
+    const wall = new THREE.Mesh(waveWallGeo, wallMat), core = new THREE.Mesh(waveWallGeo, coreMat), floor = new THREE.Mesh(waveFloorGeo, floorMat);
+    root.add(wall, core, floor);
+    return { wall, core, floor, wallMat, coreMat, floorMat };
+  });
+
+  // ---------- Merodach: aura emas & bayangan terjangan ----------
+  const merAura = glowSprite(0xffc23a, 6, 0), merAura2 = glowSprite(0xfff2c0, 2.6, 0);
+  root.add(merAura, merAura2);
+  const MER_GHOSTS = 8;
+  const merGhosts = Array.from({ length: MER_GHOSTS }, () => { const sp = glowSprite(0xffcc55, 3, 0); root.add(sp); return sp; });
+  const merBoomMat = add(0xffe08a, 0);
+  const merBoom = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), merBoomMat); root.add(merBoom);
+  const bladeRings = inst(new THREE.TorusGeometry(1, 0.05, 6, 32), add(0xffb48a, 0.7), 12);
+  const merDust = inst(new THREE.CylinderGeometry(0.03, 0.1, 1, 4).rotateX(PI / 2), add(0xffd27a, 0.75), 24);
 
   const IDQ = new THREE.Quaternion();
   function update(g: Game, t: number, cam?: THREE.Camera) {
@@ -745,6 +773,44 @@ export function createKingFx() {
       o.scale.set(0.5 * (1 - u * 0.6), 1.4 * (1 - u * 0.5), L); o.updateMatrix(); merTrail.matrix.copy(o.matrix); merTrail.matrixAutoUpdate = false;
       merTrailMat.opacity = mer.t < mt4 ? 0.75 : 0.75 * (1 - (mer.t - mt4) / 0.45);
     }
+    // aura emas membesar saat mencabut & membidik, meledak saat menerjang; bayangan emas di sepanjang jalur
+    const merOn = !!mer && !!boss && mer.t > MC.descend;
+    merAura.visible = merAura2.visible = merOn;
+    let nmd = 0;
+    if (mer && boss && merOn) {
+      const ch = Math.min(1, (mer.t - MC.descend) / (MC.draw + MC.aim));
+      const dashing = mer.t >= mt3 && mer.t < mt4;
+      const after = mer.t >= mt4 ? Math.max(0, 1 - (mer.t - mt4) / 0.6) : 1;
+      merAura.position.set(chX, chY, chZ); merAura.material.opacity = (0.25 + ch * 0.4 + (dashing ? 0.25 : 0)) * after; merAura.scale.setScalar((3 + ch * 3 + (dashing ? 2 : 0)) * (1 + Math.sin(t * 12) * 0.06));
+      merAura2.position.set(chX, chY, chZ); merAura2.material.opacity = (0.4 + ch * 0.4) * after; merAura2.scale.setScalar(1.6 + ch * 1.2);
+      // garis-garis angin emas tersedot ke tubuh saat mengisi, lalu menyembur ke belakang saat menerjang
+      for (let i = 0; i < 24; i++) {
+        const f = ((i / 24) + t * (dashing ? 3 : 1.2)) % 1, a = i * 2.4 + t * 2;
+        const rr = dashing ? 0.6 + f * 1.4 : (1 - f) * 3.2 + 0.4;
+        const back = dashing ? f * 4 : 0;
+        o.position.set(chX + Math.cos(a) * rr - mer.dx * back, chY - 1 + (i % 5) * 0.45, chZ + Math.sin(a) * rr - mer.dz * back);
+        if (dashing) v.set(o.position.x - mer.dx, o.position.y, o.position.z - mer.dz); else v.set(chX, chY, chZ);
+        o.lookAt(v); const sc = (dashing ? 1.6 : 0.8) * after * (0.3 + ch); o.scale.set(1, 1, sc + 0.01); o.updateMatrix(); merDust.setMatrixAt(nmd++, o.matrix);
+      }
+    }
+    merDust.count = nmd; merDust.instanceMatrix.needsUpdate = true;
+    const ghostOn = !!mer && !!boss && mer.t >= mt3 && mer.t < mt4 + 0.5 && mer.gap > 0;
+    merGhosts.forEach((sp, i) => {
+      sp.visible = ghostOn;
+      if (!ghostOn || !mer || !boss) return;
+      const f = (i + 1) / (MER_GHOSTS + 1);
+      sp.position.set(mer.sx + (boss.x - mer.sx) * f, 1.4, mer.sz + (boss.z - mer.sz) * f);
+      const fade = mer.t < mt4 ? 1 : 1 - (mer.t - mt4) / 0.5;
+      sp.material.opacity = 0.55 * fade * (0.5 + f * 0.5); sp.scale.setScalar(2.2 + f * 1.4);
+    });
+    const boomOn = !!mer && !!boss && mer.t >= mt3 && mer.t < mt3 + 0.45;
+    merBoom.visible = boomOn;
+    if (boomOn && mer && boss) {
+      const u = (mer.t - mt3) / 0.45;
+      merBoom.position.set(boss.x + mer.dx * 1.2, 1.4, boss.z + mer.dz * 1.2);
+      merBoom.lookAt(merBoom.position.x + mer.dx, 1.4, merBoom.position.z + mer.dz);
+      merBoom.scale.setScalar(1 + u * 3.5); merBoomMat.opacity = (1 - u) * 0.85;
+    }
     // ---- Ig-Alima & Vimana: garis peringatan ----
     let ni = 0;
     lane.visible = false;
@@ -796,42 +862,38 @@ export function createKingFx() {
     na = 0;
     const eTx = anc ? anc.tip.x : chX, eTy = anc ? anc.tip.y : chY + 2, eTz = anc ? anc.tip.z : chZ;
     const esk = k.sk && k.sk.kind >= 10 && boss ? k.sk : null;
-    // --- laser tekanan angin ---
-    const LC = KING.eaLaser;
-    let nbm = 0, nbr = 0, nbl2 = 0, nbe = 0;
-    for (const bm of k.beams ?? []) {
-      if (nbm >= MAX_BEAMS) break;
-      const dx = bm.tx - bm.x0, dz = bm.tz - bm.z0, L2 = Math.hypot(dx, dz) || 1, yaw = Math.atan2(dx, dz);
-      if (!bm.fired) {
-        const u = Math.min(1, bm.t / LC.warn);
-        o.position.set(bm.x0, 0.07, bm.z0); o.rotation.set(0, yaw, 0);
-        o.scale.set(LC.w * 2 * (0.3 + 0.7 * u), 1, L2); o.updateMatrix(); beamLine.setMatrixAt(nbl2++, o.matrix);
-        for (const sd of [1, -1]) {
-          o.position.set(bm.x0 + Math.cos(yaw) * LC.w * sd, 0.08, bm.z0 - Math.sin(yaw) * LC.w * sd); o.rotation.set(0, yaw, 0);
-          o.scale.set(0.12, 1, L2); o.updateMatrix(); beamEdge.setMatrixAt(nbe++, o.matrix);
-        }
-        // percikan dari ujung Ea ke arah garis
-        if (Math.random() < 0.5) arc(eTx, eTy, eTz, eTx + dx / L2 * 3 + (Math.random() - 0.5) * 2, eTy - 1 + Math.random() * 2, eTz + dz / L2 * 3 + (Math.random() - 0.5) * 2, 0.05);
-      } else {
-        const u = Math.min(1, (bm.t - LC.warn) / LC.len), fade = 1 - u;
-        o.position.set(eTx, eTy, eTz); v.set(bm.tx, 0, bm.tz);
-        const L = o.position.distanceTo(v); o.lookAt(v);
-        const wv = LC.w * (0.55 + 0.45 * fade) * (1 + Math.sin(t * 60) * 0.06);
-        o.scale.set(wv * 1.1, wv * 1.1, L); o.updateMatrix(); beamOuter.setMatrixAt(nbm, o.matrix);
-        o.scale.set(wv * 0.6, wv * 0.6, L); o.updateMatrix(); beamMid.setMatrixAt(nbm, o.matrix);
-        o.scale.set(wv * 0.22 * fade + 0.02, wv * 0.22 * fade + 0.02, L); o.updateMatrix(); beamCore.setMatrixAt(nbm, o.matrix);
-        nbm++;
-        // cincin tekanan angin berputar menjalar sepanjang laser
-        for (let r = 0; r < 4 && nbr < MAX_BEAMS * 4; r++) {
-          const f = (t * 2.4 + r / 4) % 1;
-          o.position.set(eTx + (bm.tx - eTx) * f, eTy * (1 - f), eTz + (bm.tz - eTz) * f); o.lookAt(v);
-          o.rotateZ(t * 8 + r);
-          const rs = wv * (1.2 + f * 1.4) * fade + 0.01; o.scale.set(rs, rs, rs); o.updateMatrix(); beamRing.setMatrixAt(nbr++, o.matrix);
-        }
-        if (fade > 0.4) for (let i = 0; i < 2; i++) { const f = Math.random(); arc(eTx + (bm.tx - eTx) * f, eTy * (1 - f), eTz + (bm.tz - eTz) * f, eTx + (bm.tx - eTx) * f + (Math.random() - 0.5) * 5, eTy * (1 - f) + (Math.random() - 0.5) * 4, eTz + (bm.tz - eTz) * f + (Math.random() - 0.5) * 5, 0.06); }
+    // --- Ea: Gelombang Aura (cincin angin merah yang menyebar dari Gilgamesh) ---
+    beamOuter.count = beamMid.count = beamCore.count = beamLine.count = beamEdge.count = 0;
+    let nbr = 0;
+    const AC = KING.eaAura;
+    const auraSk = k.sk?.kind === 10 && boss ? k.sk : null;
+    waveSet.forEach((w, i) => {
+      const wv = auraSk ? k.waves?.[i] : undefined;
+      const on = !!wv && !!auraSk;
+      w.wall.visible = w.core.visible = w.floor.visible = on;
+      if (!on || !wv || !auraSk) return;
+      const fade = 1 - wv.r / AC.maxR;
+      const h = 2.6 * (0.6 + fade * 0.4);
+      w.wall.position.set(auraSk.x, 0, auraSk.z); w.wall.scale.set(wv.r, h, wv.r); w.wall.rotation.y = t * 2;
+      w.core.position.set(auraSk.x, 0, auraSk.z); w.core.scale.set(wv.r * 0.985, h * 0.45, wv.r * 0.985);
+      w.floor.position.set(auraSk.x, 0.09, auraSk.z); w.floor.scale.setScalar(wv.r + AC.w * 0.5);
+      w.wallMat.opacity = 0.42 * fade; w.coreMat.opacity = 0.6 * fade; w.floorMat.opacity = 0.75 * fade;
+    });
+    if (auraSk && boss) {
+      // cincin angin berputar di bilah Ea selama mengisi & melepas gelombang
+      const ch = Math.min(1, auraSk.t / AC.charge);
+      for (let r = 0; r < 6 && nbr < MAX_BEAMS * 4; r++) {
+        o.position.set(eTx, eTy - r * 0.5, eTz); o.rotation.set(PI / 2 + Math.sin(t * 3 + r) * 0.3, t * (r % 2 ? -6 : 7), 0);
+        const rs = (0.6 + r * 0.35) * (0.5 + ch * 0.6); o.scale.set(rs, rs, rs); o.updateMatrix(); beamRing.setMatrixAt(nbr++, o.matrix);
+      }
+      // gelombang tekanan angin di permukaan lantai di bawah Gilgamesh
+      for (let r = 0; r < 4 && nbr < MAX_BEAMS * 4; r++) {
+        const f = (t * 0.9 + r / 4) % 1;
+        o.position.set(boss.x, 0.2 + f * 0.6, boss.z); o.rotation.set(PI / 2, 0, t + r);
+        const rs = 1 + f * 5 * ch; o.scale.set(rs, rs, rs * 2); o.updateMatrix(); beamRing.setMatrixAt(nbr++, o.matrix);
       }
     }
-    beamOuter.count = beamMid.count = beamCore.count = nbm; beamRing.count = nbr; beamLine.count = nbl2; beamEdge.count = nbe;
+    beamRing.count = nbr;
     for (const m of [beamOuter, beamMid, beamCore, beamRing, beamLine, beamEdge]) m.instanceMatrix.needsUpdate = true;
     // pendar di ujung Ea selama skill Ea
     tipGlow.visible = tipGlow2.visible = !!esk;
@@ -876,12 +938,32 @@ export function createKingFx() {
 
     // --- Pemisah Langit & Bumi: aura angin merah berpusar (Fate/Zero), bilah angin, tanah terbelah ---
     const SD = KING.sunder;
-    const su = k.sk?.kind === 12 && boss ? k.sk : null;
+    // aura angin merah Ea dipakai bersama oleh Pemisah Langit & Bumi (12) dan Gelombang Aura (10)
+    const su = (k.sk?.kind === 12 || k.sk?.kind === 10) && boss ? k.sk : null;
+    const isSunder = su?.kind === 12;
+    const chargeT = isSunder ? SD.charge : KING.eaAura.charge;
     sun.visible = !!su;
-    let nw = 0, nsp2 = 0;
+    let nw = 0, nsp2 = 0, nbr2 = 0;
+    // kipas peringatan di lantai selama Ea mengisi kekuatan
+    const fanOn = !!su && isSunder && !!boss && su.t < SD.charge;
+    fan.visible = fanEdge.visible = fanOn;
+    if (fanOn && su && boss) {
+      if (fanArc !== SD.arc) {
+        fanArc = SD.arc;
+        fan.geometry.dispose(); fan.geometry = new THREE.RingGeometry(SD.inner, SD.len, 64, 1, 0, SD.arc);
+        fanEdge.geometry.dispose(); fanEdge.geometry = new THREE.RingGeometry(SD.len - 0.5, SD.len, 64, 1, 0, SD.arc);
+      }
+      const maxA = su.dx > 0 ? su.sx + SD.arc : su.sx;
+      fanPivot.position.set(boss.x, 0, boss.z); fanPivot.rotation.set(0, -maxA, 0);
+      const u = su.t / SD.charge;
+      fanMat.opacity = (0.08 + u * 0.14) * (0.85 + Math.sin(t * 10) * 0.15);
+      fanEdgeMat.opacity = 0.35 + u * 0.4;
+    }
     if (su && boss) {
-      const ch = Math.min(1, su.t / SD.charge), sweeping = su.t >= SD.charge && su.t < SD.charge + SD.sweep;
-      const after = su.t >= SD.charge + SD.sweep ? Math.min(1, (su.t - SD.charge - SD.sweep) / 0.6) : 0;
+      const ch = Math.min(1, su.t / chargeT), sweeping = isSunder && su.t >= SD.charge && su.t < SD.charge + SD.sweep;
+      const after = isSunder
+        ? (su.t >= SD.charge + SD.sweep ? Math.min(1, (su.t - SD.charge - SD.sweep) / 0.6) : 0)
+        : (su.i >= KING.eaAura.waves && !(k.waves?.length) ? 1 : 0);
       const fade = 1 - after;
       sunAura.position.set(chX, chY, chZ); sunAura.material.opacity = (0.35 + ch * 0.45) * fade * (0.85 + Math.sin(t * 13) * 0.15); sunAura.scale.setScalar(5 + ch * 5 + Math.sin(t * 7) * 0.5);
       sunAura2.position.set(chX, chY, chZ); sunAura2.material.opacity = (0.3 + ch * 0.3) * fade; sunAura2.scale.setScalar(3 + ch * 2);
@@ -916,10 +998,16 @@ export function createKingFx() {
         for (const [m, mul] of [[bladeOuter, 1.25], [bladeMid, 0.7], [bladeCore, 0.25]] as const) { o.scale.set(wv * mul, wv * mul * 0.55, L); o.updateMatrix(); m.matrix.copy(o.matrix); m.matrixAutoUpdate = false; }
         bladeOuterMat.opacity = 0.45; bladeMidMat.opacity = 0.55; bladeCoreMat.opacity = 0.95;
         if (sunLastT < 0 || t - sunLastT > 0.03) { sunTrail.push({ a, t }); sunLastT = t; }
-        for (let i = 0; i < 2; i++) { const f = Math.random(); arc(eTx + (ex - eTx) * f, eTy * (1 - f) + 0.3, eTz + (ez - eTz) * f, eTx + (ex - eTx) * f + (Math.random() - 0.5) * 4, eTy * (1 - f) + Math.random() * 3, eTz + (ez - eTz) * f + (Math.random() - 0.5) * 4, 0.05); }
+        // cincin tekanan angin berputar mengalir sepanjang bilah (dari ujung Ea ke tanah)
+        for (let r = 0; r < 12; r++) {
+          const f = (t * 1.8 + r / 12) % 1;
+          o.position.set(eTx + (ex - eTx) * f, eTy + (0.2 - eTy) * f, eTz + (ez - eTz) * f); o.lookAt(v); o.rotateZ(t * 9 + r);
+          const rs = wv * (0.9 + f * 1.3); o.scale.set(rs, rs, rs); o.updateMatrix(); bladeRings.setMatrixAt(nbr2++, o.matrix);
+        }
       }
     } else { bladeOuter.visible = bladeMid.visible = bladeCore.visible = false; if (sunTrail.length) sunTrail.length = 0; sunLastT = -1; }
     sunWind.count = nw; sunWind2.count = nsp2; sunWind.instanceMatrix.needsUpdate = sunWind2.instanceMatrix.needsUpdate = true;
+    bladeRings.count = nbr2; bladeRings.instanceMatrix.needsUpdate = true;
     // jejak tanah terbelah: strip merah di lantai yang memudar perlahan
     let nts = 0;
     if (su && boss) for (const tr of sunTrail) {
