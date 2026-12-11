@@ -1,16 +1,17 @@
 // Browser-side render diagnostics; no React state in the frame loop.
 import type { Camera, Object3D, WebGLRenderer } from "three";
 
-export const TARGET_RESOLUTION = 740;
-/** Keep the shortest render axis at least 740px, even on portrait phones. */
-export function resolutionRatio(width: number, height: number, tier = 0) {
+export const TARGET_RESOLUTION = 960;
+/** Render lebih tajam (HD): sisi terpendek ±960px, tidak melebihi kerapatan layar perangkat.
+ *  tier 0 = hemat (HP lambat, tetap ≥768px), 1 = normal, 2 = tajam. */
+export function resolutionRatio(width: number, height: number, tier = 1) {
   const shortest = Math.max(1, Math.min(width, height));
   const floor = Math.max(1, Math.ceil(TARGET_RESOLUTION / shortest * 10000) / 10000);
-  return floor * ([1, 1.1, 1.2][tier] ?? 1);
+  return Math.max(1, floor * ([0.8, 1, 1.15][tier] ?? 1));
 }
 export function createFrameProbe(gl: WebGLRenderer) {
   let last = 0, elapsed = 0, sum = 0, count = 0, slow = 0, fast = 0;
-  let tier = 0;
+  let tier = 1;
   const samples: { interval: number; work: number; calls: number; triangles: number }[] = [];
   const dips: { wave: number; fx: number; ms: number; programs: number }[] = [];
   let latest = { fps: 0, work: 0, calls: 0, triangles: 0, ratio: 1 };
