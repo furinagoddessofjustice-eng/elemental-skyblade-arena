@@ -276,11 +276,13 @@ export function createKingFx() {
     }
   }
 
-  // ---------- Merodach: penanda lingkaran emas ----------
-  const merMark = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: sigil, color: 0xffc23a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  const merFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), add(0xff8a1a, 0.3));
-  merMark.position.y = 0.09; merFill.position.y = 0.1; root.add(merMark, merFill);
-  const merBeam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 24, 1, true), add(0xffd060, 0.12)); merBeam.position.y = 15; root.add(merBeam);
+  // ---------- Merodach: jalur terjangan (garis emas di lantai) + jejak tebasan ----------
+  const merLaneMat = add(0xffb030, 0.25);
+  const merLane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), merLaneMat); merLane.position.y = 0.085; root.add(merLane);
+  const merEdgeMat = add(0xfff0b0, 0.8);
+  const merEdges = [1, -1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), merEdgeMat); m.position.y = 0.09; root.add(m); return m; });
+  const merTrailMat = add(0xffe28a, 0);
+  const merTrail = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), merTrailMat); root.add(merTrail);
 
   // ---------- Garis peringatan (Ig-Alima & jalur Vimana) ----------
   const laneMat = add(0xff6a1a, 0.3);
@@ -439,6 +441,24 @@ export function createKingFx() {
   const rockData = Array.from({ length: ROCKS }, (_, i) => ({ a: (i / ROCKS) * TAU + Math.random() * 0.2, r: 58 + Math.random() * 22, y: 8 + Math.random() * 22, s: 1 + Math.random() * 2.6, sp: 0.04 + Math.random() * 0.08, rx: Math.random() * 6, ry: Math.random() * 6 }));
   const horizon: { x: number; z: number; t: number }[] = [];
   let hzT = 0, p2w = 0, p3w = 0, lastT = -1;
+
+  // ---------- Enuma Elish: Pemisah Langit & Bumi — aura angin merah ala Fate/Zero (tanpa pusaran void) ----------
+  const sun = new THREE.Group(); root.add(sun);
+  const sunAura = glowSprite(0xff2a14, 9, 0); const sunAura2 = glowSprite(0xff7a3a, 4, 0); const sunTip = glowSprite(0xfff0d8, 2.4, 0);
+  sun.add(sunAura, sunAura2, sunTip);
+  const SUNW = 64;
+  const sunWind = inst(new THREE.CylinderGeometry(0.04, 0.16, 1, 4).rotateX(PI / 2), add(0xff3a1a, 0.7), SUNW);
+  const sunWind2 = inst(new THREE.CylinderGeometry(0.02, 0.07, 1, 4).rotateX(PI / 2), add(0xffd2b0, 0.75), SUNW);
+  const sunRings = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.7 + i * 0.45, 0.05, 6, 40), add(i === 1 ? 0xffb080 : 0xff2a14, 0)); sun.add(m); return m; });
+  // bilah angin raksasa saat menyapu + jejak tanah terbelah (strip lantai merah yang memudar)
+  const bladeGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).rotateX(PI / 2).translate(0, 0, 0.5);
+  const bladeOuterMat = add(0xff2410, 0), bladeMidMat = add(0xff8a4a, 0), bladeCoreMat = add(0xfff4ea, 0);
+  const bladeOuter = new THREE.Mesh(bladeGeo, bladeOuterMat), bladeMid = new THREE.Mesh(bladeGeo, bladeMidMat), bladeCore = new THREE.Mesh(bladeGeo, bladeCoreMat);
+  root.add(bladeOuter, bladeMid, bladeCore);
+  const SUNT = 90;
+  const sunStrip = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0xff3a14, 0.5), SUNT);
+  const sunTrail: { a: number; t: number }[] = [];
+  let sunLastT = -1;
 
   const IDQ = new THREE.Quaternion();
   function update(g: Game, t: number, cam?: THREE.Camera) {
@@ -703,16 +723,27 @@ export function createKingFx() {
       }
     } else { streaks.count = 0; boltCore.count = boltGlow.count = 0; }
 
-    // ---- Merodach ----
+    // ---- Merodach: garis jalur terjangan saat membidik, jejak tebasan emas saat menerjang ----
     const sk = k.sk;
-    const mer = sk?.kind === 4 && !sk.done ? sk : null;
-    merMark.visible = merFill.visible = merBeam.visible = !!mer;
-    if (mer) {
-      const R = KING.merodach.r, lockK = Math.min(1, mer.t / (KING.merodach.track + KING.merodach.lock));
-      merMark.position.set(mer.x, 0.09, mer.z); merMark.scale.setScalar(R); merMark.rotation.y = -t * 2;
-      merFill.position.set(mer.x, 0.1, mer.z); merFill.scale.setScalar(R * lockK);
-      (merFill.material as THREE.MeshBasicMaterial).opacity = 0.2 + (mer.t > KING.merodach.track ? 0.25 + Math.sin(t * 30) * 0.15 : 0);
-      merBeam.position.set(mer.x, 15, mer.z); merBeam.scale.set(R * 0.9, 1, R * 0.9);
+    const MC = KING.merodach, mt2 = MC.descend + MC.draw, mt3 = mt2 + MC.aim, mt4 = mt3 + MC.dash;
+    const mer = sk?.kind === 4 && boss ? sk : null;
+    const aiming = !!mer && mer.t >= mt2 - 0.2 && mer.t < mt3;
+    merLane.visible = merEdges[0]!.visible = merEdges[1]!.visible = aiming;
+    if (mer && boss && aiming) {
+      const yaw = Math.atan2(mer.dx, mer.dz), L = MC.len;
+      merLane.position.set(boss.x, 0.085, boss.z); merLane.rotation.set(0, yaw, 0); merLane.scale.set(MC.w * 2, 1, L);
+      const locked = mer.t >= mt3 - MC.lock;
+      merLaneMat.opacity = locked ? 0.42 + Math.sin(t * 40) * 0.15 : 0.18 + Math.sin(t * 12) * 0.06;
+      merEdges.forEach((m, i) => { const sd = i ? -1 : 1; m.position.set(boss.x + Math.cos(yaw) * MC.w * sd, 0.09, boss.z - Math.sin(yaw) * MC.w * sd); m.rotation.set(0, yaw, 0); m.scale.set(0.14, 1, L); });
+    }
+    const trailOn = !!mer && mer.t >= mt3 && mer.t < mt4 + 0.45 && mer.gap > 0;
+    merTrail.visible = trailOn;
+    if (mer && boss && trailOn) {
+      const u = Math.min(1, (mer.t - mt3) / 0.45 - MC.dash / 0.45 + 1);
+      o.position.set(mer.sx, 1.3, mer.sz); v.set(boss.x, 1.3, boss.z);
+      const L = Math.max(0.1, o.position.distanceTo(v)); o.lookAt(v);
+      o.scale.set(0.5 * (1 - u * 0.6), 1.4 * (1 - u * 0.5), L); o.updateMatrix(); merTrail.matrix.copy(o.matrix); merTrail.matrixAutoUpdate = false;
+      merTrailMat.opacity = mer.t < mt4 ? 0.75 : 0.75 * (1 - (mer.t - mt4) / 0.45);
     }
     // ---- Ig-Alima & Vimana: garis peringatan ----
     let ni = 0;
@@ -723,7 +754,7 @@ export function createKingFx() {
       lane.position.set(sk.x + sk.dx * (2.5 + L / 2 - c.step / 2), 0.08, sk.z + sk.dz * (2.5 + L / 2 - c.step / 2));
       lane.rotation.set(0, Math.atan2(sk.dx, sk.dz), 0); lane.scale.set(c.r * 2, 1, L);
       laneMat.opacity = 0.18 + Math.sin(t * 16) * 0.08;
-      k.portals.forEach((pt, i) => { if (i < sk.i || ni >= IGMARK) return; o.position.set(pt.x, 0.1, pt.z); o.rotation.set(0, 0, 0); o.scale.setScalar(c.r); o.updateMatrix(); igMarks.setMatrixAt(ni++, o.matrix); });
+      for (let i = sk.i; i < c.count && ni < IGMARK; i++) { o.position.set(sk.x + sk.dx * (2.5 + i * c.step), 0.1, sk.z + sk.dz * (2.5 + i * c.step)); o.rotation.set(0, 0, 0); o.scale.setScalar(c.r); o.updateMatrix(); igMarks.setMatrixAt(ni++, o.matrix); }
     } else if (sk?.kind === 5 && sk.t < KING.vimana.warn + KING.vimana.fly) {
       const c = KING.vimana;
       lane.visible = true;
@@ -843,6 +874,63 @@ export function createKingFx() {
     strikeRing.instanceMatrix.needsUpdate = strikeFill.instanceMatrix.needsUpdate = strikeGlow.instanceMatrix.needsUpdate = true;
     (strikeRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 24) * 0.3;
 
+    // --- Pemisah Langit & Bumi: aura angin merah berpusar (Fate/Zero), bilah angin, tanah terbelah ---
+    const SD = KING.sunder;
+    const su = k.sk?.kind === 12 && boss ? k.sk : null;
+    sun.visible = !!su;
+    let nw = 0, nsp2 = 0;
+    if (su && boss) {
+      const ch = Math.min(1, su.t / SD.charge), sweeping = su.t >= SD.charge && su.t < SD.charge + SD.sweep;
+      const after = su.t >= SD.charge + SD.sweep ? Math.min(1, (su.t - SD.charge - SD.sweep) / 0.6) : 0;
+      const fade = 1 - after;
+      sunAura.position.set(chX, chY, chZ); sunAura.material.opacity = (0.35 + ch * 0.45) * fade * (0.85 + Math.sin(t * 13) * 0.15); sunAura.scale.setScalar(5 + ch * 5 + Math.sin(t * 7) * 0.5);
+      sunAura2.position.set(chX, chY, chZ); sunAura2.material.opacity = (0.3 + ch * 0.3) * fade; sunAura2.scale.setScalar(3 + ch * 2);
+      sunTip.position.set(eTx, eTy, eTz); sunTip.material.opacity = (0.5 + ch * 0.5) * fade; sunTip.scale.setScalar(1.8 + ch * 2.4 + Math.sin(t * 30) * 0.3);
+      // angin merah berpusar naik membungkus tubuh & Ea (heliks)
+      for (let i = 0; i < SUNW; i++) {
+        const lane2 = i % 4, f = ((i / SUNW) + t * (0.6 + ch * 0.8)) % 1;
+        const a = f * TAU * 3 + lane2 * (TAU / 4) + t * (4 + ch * 6) * (lane2 % 2 ? -1 : 1);
+        const rr2 = (1.1 + lane2 * 0.45) * (0.7 + ch * 0.6) * (1 - f * 0.35);
+        const yy = (anc ? anc.feet.y : feetY) + f * 5.5;
+        o.position.set(chX + Math.cos(a) * rr2, yy, chZ + Math.sin(a) * rr2);
+        v.set(chX + Math.cos(a + 0.4) * rr2, yy + 0.25, chZ + Math.sin(a + 0.4) * rr2); o.lookAt(v);
+        o.scale.set(1, 1, (1.2 + ch * 1.6) * fade + 0.01); o.updateMatrix();
+        if (i % 3) sunWind.setMatrixAt(nw++, o.matrix); else sunWind2.setMatrixAt(nsp2++, o.matrix);
+      }
+      (sunWind.material as THREE.MeshBasicMaterial).opacity = (0.35 + ch * 0.45) * fade;
+      (sunWind2.material as THREE.MeshBasicMaterial).opacity = (0.4 + ch * 0.4) * fade;
+      // cincin tekanan angin berputar di bilah Ea
+      sunRings.forEach((m, i) => {
+        m.position.set(eTx, eTy, eTz);
+        m.rotation.set(PI / 2 + Math.sin(t * 2 + i) * 0.5, t * (i % 2 ? -7 : 9), Math.cos(t * 1.7 + i) * 0.5);
+        m.scale.setScalar((0.8 + ch * 0.9) * (1 + Math.sin(t * 20 + i) * 0.06));
+        (m.material as THREE.MeshBasicMaterial).opacity = (0.4 + ch * 0.5) * fade;
+      });
+      // bilah angin raksasa dari ujung Ea menyapu sepanjang sudut sapuan
+      bladeOuter.visible = bladeMid.visible = bladeCore.visible = sweeping;
+      if (sweeping) {
+        const u2 = (su.t - SD.charge) / SD.sweep, a = su.sx + su.dx * SD.arc * u2;
+        const ex = boss.x + Math.cos(a) * SD.len, ez = boss.z + Math.sin(a) * SD.len;
+        o.position.set(eTx, eTy, eTz); v.set(ex, 0.2, ez); const L = o.position.distanceTo(v); o.lookAt(v);
+        const wv = SD.w * (1 + Math.sin(t * 50) * 0.08);
+        for (const [m, mul] of [[bladeOuter, 1.25], [bladeMid, 0.7], [bladeCore, 0.25]] as const) { o.scale.set(wv * mul, wv * mul * 0.55, L); o.updateMatrix(); m.matrix.copy(o.matrix); m.matrixAutoUpdate = false; }
+        bladeOuterMat.opacity = 0.45; bladeMidMat.opacity = 0.55; bladeCoreMat.opacity = 0.95;
+        if (sunLastT < 0 || t - sunLastT > 0.03) { sunTrail.push({ a, t }); sunLastT = t; }
+        for (let i = 0; i < 2; i++) { const f = Math.random(); arc(eTx + (ex - eTx) * f, eTy * (1 - f) + 0.3, eTz + (ez - eTz) * f, eTx + (ex - eTx) * f + (Math.random() - 0.5) * 4, eTy * (1 - f) + Math.random() * 3, eTz + (ez - eTz) * f + (Math.random() - 0.5) * 4, 0.05); }
+      }
+    } else { bladeOuter.visible = bladeMid.visible = bladeCore.visible = false; if (sunTrail.length) sunTrail.length = 0; sunLastT = -1; }
+    sunWind.count = nw; sunWind2.count = nsp2; sunWind.instanceMatrix.needsUpdate = sunWind2.instanceMatrix.needsUpdate = true;
+    // jejak tanah terbelah: strip merah di lantai yang memudar perlahan
+    let nts = 0;
+    if (su && boss) for (const tr of sunTrail) {
+      if (nts >= SUNT) break;
+      const age = t - tr.t; if (age > 1.8) continue;
+      o.position.set(boss.x + Math.cos(tr.a) * SD.inner, 0.07, boss.z + Math.sin(tr.a) * SD.inner);
+      o.rotation.set(0, Math.atan2(Math.cos(tr.a), Math.sin(tr.a)), 0);
+      o.scale.set(SD.w * 1.1 * Math.max(0.05, 1 - age / 1.8), 1, SD.len - SD.inner); o.updateMatrix(); sunStrip.setMatrixAt(nts++, o.matrix);
+    }
+    sunStrip.count = nts; sunStrip.instanceMatrix.needsUpdate = true;
+
     // --- arena per fase ---
     const sm = 1 - Math.exp(-0.9 * fdt);
     p2w += ((k.riding ? 1 : 0) - p2w) * sm;
@@ -872,7 +960,8 @@ export function createKingFx() {
     // puing batu melayang mengitari tepi arena (Fase 3)
     let nr = 0;
     if (p3w > 0.01) {
-      for (const rk of rockData) {
+      // (puing batu gelap dihapus: terlihat seperti void aneh) — hanya petir merah di cakrawala
+      if (rockData.length < 0) for (const rk of rockData) {
         rk.a += fdt * rk.sp;
         o.position.set(Math.cos(rk.a) * rk.r, rk.y * p3w + Math.sin(t * 0.8 + rk.rx) * 0.8 - (1 - p3w) * 4, Math.sin(rk.a) * rk.r);
         o.rotation.set(t * 0.3 + rk.rx, t * 0.2 + rk.ry, 0);
