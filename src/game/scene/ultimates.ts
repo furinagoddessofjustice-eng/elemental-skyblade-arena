@@ -184,9 +184,9 @@ export function createUltimates() {
   sp.build(giant);
   const gGlow = glowSprite(0xfff0b0, 9, 0.7); gGlow.position.y = -4; giant.add(gGlow);
   holy.add(giant);
-  const skyRing = [0, 1, 2].map((i) => { const r = new THREE.Mesh(hring(5 + i * 1.6, 0.12, TAU, 96), material(i === 1 ? 0xffffff : HG, 0.9)); r.position.y = 20; r.rotation.x = PI / 2; holy.add(r); return r; });
+  const skyRing = [0, 1, 2].map((i) => { const r = new THREE.Mesh(hring(5 + i * 1.6, 0.12, TAU, 96), material(i === 1 ? 0xffffff : HG, 0.9)); r.position.y = 14; r.rotation.x = PI / 2; holy.add(r); return r; });
   const sky = new THREE.Mesh(new THREE.CircleGeometry(1, 64), material(0xfff1b8, 0.6));
-  sky.rotation.x = PI / 2; sky.position.y = 20.2;
+  sky.rotation.x = PI / 2; sky.position.y = 14.2;
   holy.add(sky);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 20, 32, 1, true), material(0xfff2c0, 0));
   beam.position.y = 10;
@@ -213,6 +213,28 @@ export function createUltimates() {
   const cross = [0, 1].map((i) => { const m = new THREE.Mesh(flat(new THREE.PlaneGeometry(1, 1)), material(0xfff0b0, 0)); m.rotation.y = i * PI / 2; m.position.y = 0.2; holy.add(m); return m; });
   const holyFlash = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, TAU, 0, PI / 2), material(0xffffff, 0));
   holy.add(holyFlash);
+  // TIMBANGAN PUTUSAN AKHIR: timbangan emas raksasa muncul rendah di langit (selalu terlihat kamera), menimbang lalu runtuh.
+  const bigScale = new THREE.Group();
+  bigScale.position.y = 13;
+  new PB().add(new THREE.CylinderGeometry(0.28, 0.4, 8, 20), HG, [0, -2, 0]).add(new THREE.SphereGeometry(0.75, 24, 16), HG, [0, 2.2, 0])
+    .add(new THREE.OctahedronGeometry(0.7), 0xffffff, [0, 2.2, 0.5], Z3(), 1, "glow").add(new THREE.ConeGeometry(0.4, 1.8, 12), HG, [0, 3.5, 0]).build(bigScale);
+  const bigBeam = new THREE.Group(); bigBeam.position.y = 1.8; bigScale.add(bigBeam);
+  new PB().add(new THREE.CylinderGeometry(0.22, 0.22, 17, 12), HG, Z3(), [0, 0, PI / 2]).add(new THREE.SphereGeometry(0.45, 14, 10), HG, [8.5, 0, 0]).add(new THREE.SphereGeometry(0.45, 14, 10), HG, [-8.5, 0, 0]).build(bigBeam);
+  const bigPans = [1, -1].map((sd) => {
+    const pg = new THREE.Group(); pg.position.x = sd * 8.5; bigBeam.add(pg);
+    const pp = new PB();
+    for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; pp.add(new THREE.CylinderGeometry(0.06, 0.06, 5, 5), HG2, [Math.cos(a) * 1.1, -2.5, Math.sin(a) * 1.1], [Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22]); }
+    pp.add(new THREE.SphereGeometry(2.4, 28, 10, 0, TAU, PI / 2, PI / 2), HG, [0, -4.6, 0]).add(new THREE.TorusGeometry(2.4, 0.12, 6, 36), HW, [0, -4.6, 0], [PI / 2, 0, 0]);
+    pp.build(pg);
+    const fire = glowSprite(sd > 0 ? 0xff5a2a : 0x8fe6ff, 5, 0.85); fire.position.y = -4.2; pg.add(fire);
+    return pg;
+  });
+  holy.add(bigScale);
+  // segel pengadilan di lantai: cincin rune berputar + garis-garis jari-jari
+  const seal = new THREE.Group(); seal.position.y = 0.12; holy.add(seal);
+  const sealRings = [0.98, 0.72, 0.46].map((r, i) => { const m = new THREE.Mesh(flat(new THREE.RingGeometry(r - 0.012, r, 96)), material(i === 1 ? 0xffffff : HG, 0.9)); seal.add(m); return m; });
+  const spokes = new THREE.Group(); seal.add(spokes);
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(flat(new THREE.PlaneGeometry(0.008, 0.52)), material(HG, 0.8)); m.position.set(Math.cos(i * TAU / 12) * 0.72, 0, Math.sin(i * TAU / 12) * 0.72); m.rotation.z = -i * TAU / 12 + PI / 2; spokes.add(m); }
 
   function update(g: Game, time: number) {
     const n = g.bossNuke;
@@ -327,7 +349,7 @@ export function createUltimates() {
       sky.scale.setScalar(3 + charge * 9); op(sky, (0.25 + charge * 0.5) * fade);
       const drop = n.done ? 1 : sm(0, 0.8, charge) * 0.55 + sm(0.92, 1, charge) * 0.45;
       giant.visible = !n.done || after < 0.6;
-      giant.position.y = 32 - drop * 21;
+      giant.position.y = 23 - drop * 12;
       giant.scale.setScalar(1.25 + charge * 0.35);
       giant.rotation.y = time * 0.25 * (1 - charge);
       beam.scale.set(1.2 + charge * 2.5, 1, 1.2 + charge * 2.5); op(beam, (0.06 + charge * 0.25) * fade);
@@ -349,6 +371,15 @@ export function createUltimates() {
         }
         swords.instanceMatrix.needsUpdate = true;
       }
+      // timbangan raksasa: makin goyah selama charge, lalu satu sisi jatuh (vonis dijatuhkan)
+      bigScale.visible = !n.done || after < 0.7;
+      bigScale.scale.setScalar(Math.min(1, charge * 3) * (n.done ? 1 - after * 0.6 : 1) + 0.01);
+      bigScale.rotation.y = time * 0.2;
+      bigBeam.rotation.z = n.done ? Math.min(0.6, after * 3) : Math.sin(time * (2 + charge * 6)) * (0.05 + charge * 0.25);
+      bigPans.forEach((pg) => { pg.rotation.z = -bigBeam.rotation.z; });
+      seal.scale.setScalar(R * (0.6 + charge * 0.4));
+      spokes.rotation.y = time * 0.6; sealRings.forEach((r, i) => { r.rotation.z = time * (i % 2 ? -0.5 : 0.4); op(r, (0.4 + charge * 0.5) * fade); });
+      spokes.children.forEach((c) => op(c as THREE.Mesh, (0.3 + charge * 0.5) * fade));
       const b = n.done ? sm(0, 0.3, after) : 0;
       cross.forEach((c) => { c.scale.set(R * 2.4 * b + 0.01, 3.5, 1); op(c, n.done ? (1 - after) * 0.9 : 0); });
       holyFlash.scale.set(R * b + 0.01, R * 0.8 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.6 : 0);
