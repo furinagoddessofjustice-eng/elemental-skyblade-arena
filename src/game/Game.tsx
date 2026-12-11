@@ -1,3 +1,4 @@
+// FILE: src/game/Game.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Game.tsx)
 // Canvas, single stepper, camera rig and input wiring. The simulation lives in ./engine.
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -110,6 +111,7 @@ function syncHud() {
     shieldMax: g.shieldMax,
     taunt: g.taunt?.t ?? 0,
     firmanW: g.firmanW,
+    arthurSeals: g.arthurSeals ?? 0,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
     envLabel,
@@ -240,7 +242,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // diangkat ke arah Gilgamesh agar terlihat megah — arah kamera tetap dikendalikan pemain.
     const kg = game.king;
     const kingNow = kg && !ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
-    const wantRide = kingNow && kg ? (kg.riding && kg.vimana ? 1 : kg.sk && kg.sk.kind >= 10 ? 0.7 : 0) : 0;
+    const wantRide = kingNow && kg ? (kg.cine ? 1 : kg.riding && kg.vimana ? 1 : kg.sk && kg.sk.kind >= 10 ? 0.7 : 0) : 0;
     rideCine.current += (wantRide - rideCine.current) * (1 - Math.exp(-2.2 * dt));
     if (rideCine.current > 0.002 && cine.current < 0.5) {
       const r0 = rideCine.current, w = r0 * r0 * (3 - 2 * r0) * (1 - cine.current * 2);
