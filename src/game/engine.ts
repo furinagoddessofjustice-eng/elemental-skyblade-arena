@@ -277,7 +277,9 @@ export interface Peg {
   tz: number;
 }
 export interface Blade { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; v: number; }
-export interface Gate { t: number; fired: number; acc: number; portals: {x:number;y:number;z:number}[]; fx: number; fz: number; }
+export interface Gate { t: number; fired: number; acc: number; portals: {x:number;y:number;z:number}[]; fx: number; fz: number;
+  /** Ketinggian titik bidik (musuh terbang tinggi → GOB ikut membidik ke atas). */
+  fy?: number; }
 /** Rantai Enkidu (Gilgamesh playable): rantai melesat dari portal, MENGEJAR target, lalu menjerat.
  *  hx/hy/hz = posisi ujung tombak rantai (dikejar tiap frame), d = jeda lepas tiap rantai, a = sudut jerat. */
 export interface Chains { x: number; z: number; t: number; tid: number; caught: boolean; chase: number;
@@ -354,11 +356,9 @@ export interface King {
   intro?: { t: number; line: number } | null;
   /** Ea: Terjangan Raja Penakluk — jejak aura merah di lantai (x,z, umur). */
   trail?: { x: number; z: number; t: number }[];
-  /** Ea: Badai Retakan Dimensi — pusaran ruang robek merah-hitam. t = umur, warn → aktif → meledak. */
-  rifts?: { x: number; z: number; t: number; boom: boolean }[];
   /** Sinematik Fase 3 (Fate/Zero): portal → kunci Ea → merah-merah → Ea utuh → aura dihempaskan ke pemain.
-   *  dx/dz = arah hempasan (dikunci saat Ea utuh). */
-  cine?: { t: number; blast: boolean; dx: number; dz: number } | null;
+   *  dx/dz = arah hempasan (dikunci saat Ea utuh), kb = sisa waktu pemain terlempar (knockback jauh), hit = sudah kena. */
+  cine?: { t: number; blast: boolean; dx: number; dz: number; kb?: number; hit?: boolean } | null;
 }
 export interface Game {
   hitstop: number;
@@ -941,8 +941,8 @@ function doAttack(g: Game) {
           g.shake = Math.max(g.shake, 0.45);
         });
       } else {
-        // 6. PENUTUP — Anastasya TERBANG tinggi, BUSUR ES RAKSASA muncul di langit,
-        //    tombaknya dipasang jadi anak panah MENGARAH KE BAWAH, dilepas → menghujam → LEDAKAN GLETSER
+        // 6. PENUTUP — Anastasya TERBANG tinggi, BUSUR ES ramping (seukuran tombaknya) muncul di depannya,
+        //    tombaknya dipasang jadi anak panah MENGARAH KE BAWAH, dilepas → menghujam → LEDAKAN ES
         const c = ANA_COMBO.bow;
         const t = lockTarget(g, c.len);
         const yaw = p.yaw;
@@ -973,7 +973,7 @@ function doAttack(g: Game) {
         sched(g, c.rise + c.draw + c.fall, () => {
           // LEDAKAN GLETSER: pecahkan yang beku dulu, lalu ledakan & bekukan ulang
           anaShatter(g, anaFrozen(g, end.x, end.z, c.boomR, 0, true), ANA_COMBO.shatter * 1.5, ls);
-          areaDamage(g, end.x, end.z, 2.6, c.arrow, ls); // hujaman langsung anak panah-tombak
+          areaDamage(g, end.x, end.z, c.arrowR, c.arrow, ls); // hujaman langsung anak panah-tombak
           areaDamage(g, end.x, end.z, c.boomR, c.boom, { ...ls, freeze: c.freeze });
           addFx(g, FX.ICESHATTER, end.x, 0, end.z, 1.5, c.boomR, rnd() * TAU, 0);
           addFx(g, FX.DOME, end.x, 0, end.z, 0.6, c.boomR, 0, 0);
@@ -1171,7 +1171,7 @@ function doSkill(g: Game) {
     } else if (g.active === 4) {
     h.eT = GIL_E.dur;
     const f = gilFocus(g);
-    g.gate = { t: GIL_E.dur, fired: 0, acc: 0, portals: babylonPortals(rnd), fx: f.x, fz: f.z };
+    g.gate = { t: GIL_E.dur, fired: 0, acc: 0, portals: babylonPortals(rnd), fx: f.x, fz: f.z, fy: f.y };
     sfx(g, "gil_gate");
   } else if (g.active === 5) {
     arthurSkill(g);
@@ -1353,18 +1353,26 @@ function gilVolley(g: Game) {
 }
 function gilFocus(g: Game) {
   const e=g.enemies.find(e=>e.kind===2&&!e.dead&&e.spawnT<=0)??nearest(g,g.p.x,g.p.z,40);
-  return e?{x:e.x,z:e.z,e}:{...aimPoint(g,8),e:null};
+  return e?{x:e.x,z:e.z,y:enemyAimY(e),e}:{...aimPoint(g,8),y:0.6,e:null};
+}
+/** Ketinggian badan musuh di dunia (untuk bidikan GOB & rantai Enkidu). Musuh/boss yang terbang tinggi —
+ *  termasuk World Boss dan Gilgamesh (Last Boss) — dibidik di udara, bukan di tanah. */
+function enemyAimY(e: Enemy) {
+  if (e.boss === KING_BOSS) return Math.max(0, e.y) * KING.modelScale + 2.2;
+  return Math.max(0, e.y) + Math.min(2.4, 0.4 + e.r * 0.6);
 }
 function gilChains(g: Game) {
   const h=g.heroes[4]; if(!h)return;
   h.rCd=HEROES[4]?.rCd??7; g.p.castT=0.5;
-  // Portal jangkar terbuka di sekeliling Gilgamesh & target; rantai bertombak melesat lalu MENGEJAR target (seperti versi boss)
+  // Portal jangkar terbuka di sekeliling Gilgamesh & di sekitar target (mengikuti ketinggian target bila ia terbang).
+  // Rantai bertombak melesat lalu MENGEJAR target meliuk seperti ular (seperti versi boss), lalu MENJERAT melilit tubuhnya.
   const f=gilFocus(g), anchors:Chains["anchors"]=[], p=g.p;
   for(let i=0;i<GIL_R.chains;i++){
     const a=i*TAU/GIL_R.chains+rnd()*0.3, near=i%2===0;
-    const cx=near?p.x:f.x, cz=near?p.z:f.z, rr=near?3+rnd()*2:6+rnd()*2.5;
-    const x=cx+Math.cos(a)*rr, y=3+rnd()*4, z=cz+Math.sin(a)*rr;
-    anchors.push({x,y,z,ex:f.x,ez:f.z,hx:x,hy:y,hz:z,d:(i%5)*0.06+Math.floor(i/5)*0.04,a:a+Math.PI,hit:false});
+    const cx=near?p.x:f.x, cz=near?p.z:f.z, rr=near?3+rnd()*2:7+rnd()*3;
+    const baseY=near?3:Math.max(3,f.y);
+    const x=cx+Math.cos(a)*rr, y=baseY+rnd()*4, z=cz+Math.sin(a)*rr;
+    anchors.push({x,y,z,ex:f.x,ez:f.z,hx:x,hy:y,hz:z,d:(i%5)*0.07+Math.floor(i/5)*0.05,a:a+Math.PI,hit:false});
   }
   g.chains={x:f.x,z:f.z,t:GIL_R.fade,tid:f.e?f.e.id:-1,caught:false,chase:0,anchors};
   addFx(g,FX.SIGIL,f.x,0,f.z,1.2,GIL_R.r*0.6,0,1);
@@ -1382,44 +1390,50 @@ function gilChainsBind(g: Game, c: Chains, x: number, z: number, main: Enemy | n
   // Interrupt pending attacks, not just the boss's walking animation.
   g.tele=g.tele.filter(t=>t.owner===undefined||!bound.has(t.owner));
   if(g.bossNuke&&bound.size&&main?.kind===2)g.bossNuke=null;
+  const hy=main?enemyAimY(main):1;
   addFx(g,FX.RING,x,0.1,z,0.8,GIL_R.r,0,1);
+  addFx(g,FX.RING,x,hy,z,0.6,(main?.r??1.5)*1.8,0,1);
   addFx(g,FX.SIGIL,x,0,z,GIL_R.bind,GIL_R.r*0.8,0,1);
-  puff(g,1,x,1,z,50,9);g.shake=Math.max(g.shake,0.5);
+  puff(g,1,x,hy,z,50,9);g.shake=Math.max(g.shake,0.5);
   g.banner={text:"Divine Punishment",t:1.4};sfx(g,"chain");
 }
-/** Gerak rantai Enkidu: mengejar target (meliuk seperti ular), lalu menempel & menjerat target. */
+/** Gerak rantai Enkidu: mengejar target (meliuk seperti ular, ikut naik bila target terbang), lalu melilit & menjerat. */
 function gilChainsUpdate(g: Game, dt: number) {
   const c=g.chains; if(!c)return;
   c.t-=dt; c.chase+=dt;
   if(c.t<=0){g.chains=null;return;}
   let tgt=c.tid>=0?g.enemies.find(e=>e.id===c.tid&&!e.dead)??null:null;
   if(!tgt&&!c.caught){tgt=nearest(g,c.x,c.z,24);if(tgt)c.tid=tgt.id;}
-  const tx=tgt?tgt.x:c.x, tz=tgt?tgt.z:c.z, ty=tgt?Math.min(2.2,0.4+tgt.r*0.6):0.6, reach=tgt?tgt.r*0.85:0.8;
+  const tx=tgt?tgt.x:c.x, tz=tgt?tgt.z:c.z, ty=tgt?enemyAimY(tgt):0.6, reach=tgt?tgt.r*0.85:0.8;
+  const bodyH=tgt?(tgt.boss===KING_BOSS?2.6:Math.min(2.2,0.6+tgt.r*0.5)):1;
   if(tgt){c.x=tx;c.z=tz;}
-  const SPEED=36;
+  const SPEED=24;
   for(const [i,an] of c.anchors.entries()){
     if(c.chase<an.d)continue;
     if(c.caught){
-      // menempel melilit tubuh target
-      const a=an.a+Math.sin(g.time*2+i)*0.15, gx=tx+Math.cos(a)*reach, gz=tz+Math.sin(a)*reach, gy=ty+((i%3)-1)*0.35;
+      // melilit tubuh target: tiap rantai membentuk lilitan spiral di ketinggian berbeda, makin lama makin kencang
+      const tight=Math.min(1,(c.chase-an.d)*2);
+      const a=an.a+g.time*(i%2?1.6:-1.6)*(1-tight*0.7)+Math.sin(g.time*2+i)*0.12;
+      const lvl=((i%5)/4-0.5)*bodyH;
+      const gx=tx+Math.cos(a)*reach*(1.2-tight*0.3), gz=tz+Math.sin(a)*reach*(1.2-tight*0.3), gy=ty+lvl;
       const k=1-Math.exp(-14*dt); an.hx+=(gx-an.hx)*k; an.hy+=(gy-an.hy)*k; an.hz+=(gz-an.hz)*k;
     }else{
-      // mengejar: melesat ke target dengan liukan menyamping
+      // mengejar: melesat ke target (termasuk ke atas bila target terbang) dengan liukan seperti ular
       const dx=tx-an.hx, dy=ty-an.hy, dz=tz-an.hz, l=Math.hypot(dx,dy,dz)||1;
-      const wig=Math.sin(c.chase*14+i*1.7)*0.55, sx=-dz/l, sz=dx/l, step=Math.min(l,SPEED*dt);
-      an.hx+=dx/l*step+sx*wig*step*0.35; an.hy+=dy/l*step; an.hz+=dz/l*step+sz*wig*step*0.35;
-      if(l<reach+0.7)an.hit=true;
+      const wig=Math.sin(c.chase*12+i*1.7)*0.7, sx=-dz/l, sz=dx/l, step=Math.min(l,SPEED*dt*(1+c.chase*0.6));
+      an.hx+=dx/l*step+sx*wig*step*0.4; an.hy+=dy/l*step+Math.cos(c.chase*10+i)*wig*step*0.2; an.hz+=dz/l*step+sz*wig*step*0.4;
+      if(l<reach+0.8)an.hit=true;
     }
     an.ex=an.hx; an.ez=an.hz;
   }
-  if(!c.caught&&(c.anchors.some(a=>a.hit)||c.chase>1.6))gilChainsBind(g,c,tx,tz,tgt);
+  if(!c.caught&&(c.anchors.some(a=>a.hit)||c.chase>2.2))gilChainsBind(g,c,tx,tz,tgt);
 }
 function gilUpdate(g: Game, dt: number, real: number) {
   const gate=g.gate;
   if(gate){
     const elapsed=Math.min(dt,Math.max(0,gate.t)); gate.t-=dt;
     const f=gilFocus(g), follow=f.e?.kind===2?1:1-Math.exp(-4*dt);
-    gate.fx+=(f.x-gate.fx)*follow;gate.fz+=(f.z-gate.fz)*follow;
+    gate.fx+=(f.x-gate.fx)*follow;gate.fz+=(f.z-gate.fz)*follow;gate.fy=(gate.fy??f.y)+(f.y-(gate.fy??f.y))*follow;
     gate.acc+=elapsed*(GIL_E.weapons/GIL_E.dur);
     const required=gate.t<=1e-8?GIL_E.weapons:Math.floor((GIL_E.dur-gate.t)*GIL_E.weapons/GIL_E.dur+1e-8);
     const alive=g.enemies.filter(e=>!e.dead&&e.spawnT<=0), boss=alive.find(e=>e.kind===2);
@@ -1428,7 +1442,9 @@ function gilUpdate(g: Game, dt: number, real: number) {
       gate.fired++;gate.acc=Math.max(0,gate.acc-1);
       const tgt=boss??alive[Math.floor(rnd()*alive.length)], a=rnd()*TAU, r=Math.sqrt(rnd())*(tgt?tgt.r*0.8:9);
       const tx=(tgt?.x??gate.fx)+Math.cos(a)*r,tz=(tgt?.z??gate.fz)+Math.sin(a)*r;
-      const dx=tx-pt.x,dy=-pt.y,dz=tz-pt.z,l=Math.hypot(dx,dy,dz)||1;
+      // bidik ke BADAN musuh: bila musuh terbang tinggi, senjata melesat ke atas mengikuti ketinggiannya
+      const ty=tgt?enemyAimY(tgt)+(rnd()-0.5)*0.8:0;
+      const dx=tx-pt.x,dy=ty-pt.y,dz=tz-pt.z,l=Math.hypot(dx,dy,dz)||1;
       g.blades.push({x:pt.x,y:pt.y,z:pt.z,vx:dx/l*GIL_E.speed,vy:dy/l*GIL_E.speed,vz:dz/l*GIL_E.speed,t:l/GIL_E.speed,v:Math.floor(rnd()*4)});
       if(gate.fired%3===0)sfx(g,"gil_shot");
     }
@@ -1437,7 +1453,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
   for(const b of g.blades){
     if(b.t>0){
       const travel=Math.min(dt,b.t); b.x+=b.vx*travel;b.y+=b.vy*travel;b.z+=b.vz*travel;b.t-=dt;
-      if(b.t<=0){b.y=0;areaDamage(g,b.x,b.z,GIL_E.hitR,GIL_E.dmg,{c:1,source:4});puff(g,1,b.x,0.3,b.z,7,6);g.shake=Math.max(g.shake,0.12);sfx(g,"gil_hit");}
+      if(b.t<=0){if(b.y<0.8)b.y=0;areaDamage(g,b.x,b.z,GIL_E.hitR,GIL_E.dmg,{c:1,source:4});puff(g,1,b.x,Math.max(0.3,b.y),b.z,7,6);g.shake=Math.max(g.shake,0.12);sfx(g,"gil_hit");}
     }else b.t-=dt;
   }
   g.blades=g.blades.filter(b=>b.t>=-GIL_E.stuck);
@@ -1532,31 +1548,34 @@ function arthurAttack(g: Game) {
 }
 
 function arthurSkill(g: Game) {
-  // INVISIBLE AIR — STRIKE AIR CHARGE: Arthur menerjang lurus menusuk.
-  // Angin membentuk SATU pusaran BESAR yang mengikuti ARAH TUSUKAN (bor angin mendatar, sedikit menukik ke bawah),
-  // bukan lagi tornado-tornado kecil yang naik ke atas. Musuh di jalur tersedot ke poros pusaran.
+  // INVISIBLE AIR — STRIKE AIR CHARGE (REVISI): Arthur menerjang lurus menusuk JAUH ke depan.
+  // Satu pusaran angin PANJANG yang terus memanjang searah tusukan (tidak lagi ditumpuk di satu titik):
+  // terjangan menembus target, lalu bor angin yang sama melesat lebih jauh lagi dari ujung terjangan.
   const p = g.p;
   const h = g.heroes[5];
   if (!h) return;
   const c = ARTHUR_E;
+  const unsealed = (g.arthurBuffT ?? 0) > 0;
   h.eT = c.dur;
   g.arthurSpeedT = c.buffDur;
-  p.castT = c.dur;
+  p.castT = c.windup + c.dash;
   p.atkT = 0;
-  p.iframe = Math.max(p.iframe, c.dur + 0.1);
-  const elem = (g.arthurBuffT ?? 0) > 0 ? 1 : 5;
-  const t = lockTarget(g, c.len + 4);
-  const len = t ? Math.min(c.len, Math.max(5, Math.hypot(t.x - p.x, t.z - p.z) + 3)) : c.len;
+  p.iframe = Math.max(p.iframe, c.windup + c.dash + 0.15);
+  const elem = unsealed ? 1 : 5;
+  // bidik ke target terdekat di depan, tapi jarak terjangan SELALU penuh (menembus, tidak berhenti di target)
+  const t = lockTarget(g, c.len + c.waveLen);
+  if (t) p.yaw = Math.atan2(t.x - p.x, t.z - p.z);
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const x0 = p.x, z0 = p.z;
-  const end = constrainTerrain(g.wave, x0 + sin * len, z0 + cos * len);
-  const real = Math.hypot(end.x - x0, end.z - z0);
+  const end = constrainTerrain(g.wave, x0 + sin * c.len, z0 + cos * c.len);
+  const far = constrainTerrain(g.wave, end.x + sin * c.waveLen, end.z + cos * c.waveLen);
+  const real = Math.hypot(end.x - x0, end.z - z0), total = Math.hypot(far.x - x0, far.z - z0);
   sfx(g, "holy_e");
   // 1) ancang-ancang: angin terhisap ke bilah
   addFx(g, FX.RING, x0, 0.1, z0, 0.3, 2.4, 0, elem);
   puff(g, elem, x0, 1, z0, 14, 4);
-  // 2) terjangan: maju bertahap, tornado tertinggal sepanjang jalur
-  const T0 = c.windup, STEPS = 10, hit = new Set<number>();
+  // 2) terjangan: maju bertahap, musuh di jalur tersedot ke poros pusaran
+  const T0 = c.windup, STEPS = 14, hit = new Set<number>();
   for (let i = 1; i <= STEPS; i++) sched(g, T0 + (i / STEPS) * c.dash, () => {
     if (g.active !== 5) return;
     const k = i / STEPS;
@@ -1565,51 +1584,52 @@ function arthurSkill(g: Game) {
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0) continue;
       if (d2(e.x, e.z, p.x, p.z) > (c.w + e.r) ** 2) continue;
-      if (e.kind !== 2) { // tersedot ke garis jalur
+      if (e.kind !== 2) {
         const pp = constrainTerrain(g.wave, e.x + (p.x - e.x) * 0.35, e.z + (p.z - e.z) * 0.35); e.x = pp.x; e.z = pp.z;
       }
       if (hit.has(e.id)) continue;
       hit.add(e.id);
       damage(g, e, c.dmg * 0.55, { c: elem, slow: 1.5 });
     }
+    if (i % 2 === 0) addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, c.w * 0.9, 0, elem);
     puff(g, elem, p.x + sin * 1.6, 1.0, p.z + cos * 1.6, 6, 5);
   });
-  addFx(g, FX.THRUST, x0, 1.1, z0, T0 + c.dash + 0.15, real, p.yaw, elem, 2);
-  // satu pusaran angin besar searah tusukan: ujung runcing di depan pedang, melebar ke belakang
-  const drill = addFx(g, FX.WINDDRILL, x0, 1.1, z0, T0 + c.dash + 0.55, c.w * 1.25, p.yaw, elem, T0 + c.dash);
-  drill.x2 = end.x; drill.z2 = end.z;
-  // 3) ujung jalur: ledakan pusaran angin, sekali lagi AoE sepanjang jalur
+  addFx(g, FX.THRUST, x0, 1.1, z0, T0 + c.dash + 0.2, real, p.yaw, elem, 2);
+  // SATU bor angin panjang: memanjang dari titik awal sampai ujung terjauh (terjangan + gelombang lanjutan)
+  const reachT = T0 + c.dash + c.waveTime;
+  const drill = addFx(g, FX.WINDDRILL, x0, 1.1, z0, reachT + 0.55, c.w * 1.2, p.yaw, elem, reachT);
+  drill.x2 = far.x; drill.z2 = far.z;
+  // 3) akhir terjangan: AoE sepanjang jalur terjangan
   sched(g, T0 + c.dash + 0.05, () => {
     if (g.active !== 5) return;
     lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * 0.45, { c: elem, slow: 2 });
-    areaDamage(g, end.x, end.z, c.r, c.dmg * 0.6, { c: elem });
-    addFx(g, FX.RING, end.x, 0.1, end.z, 0.5, c.r, 0, elem);
-    addFx(g, FX.RING, end.x, 0.1, end.z, 0.35, c.r * 0.6, 0, 6);
     addFx(g, FX.SLASH, end.x, 1.3, end.z, 0.35, 6, p.yaw, elem, 0);
-    puff(g, elem, end.x, 1.2, end.z, 30, 9);
-    g.shake = Math.max(g.shake, 0.5);
+    puff(g, elem, end.x, 1.2, end.z, 20, 8);
+    g.shake = Math.max(g.shake, 0.4);
+    sfx(g, "obs_slash");
+  });
+  // 4) bor angin terus melesat lebih jauh: damage mengikuti ujung bor (berurutan, bukan menumpuk)
+  const WS = 6;
+  for (let i = 1; i <= WS; i++) sched(g, T0 + c.dash + (i / WS) * c.waveTime, () => {
+    const k0 = (i - 1) / WS, k1 = i / WS;
+    const ax = end.x + (far.x - end.x) * k0, az = end.z + (far.z - end.z) * k0;
+    const bx = end.x + (far.x - end.x) * k1, bz = end.z + (far.z - end.z) * k1;
+    lineDamage(g, ax, az, bx, bz, c.waveW, c.waveDmg / WS * 1.6, { c: elem, slow: 2 });
+    addFx(g, FX.RING, bx, 0.1, bz, 0.4, c.waveW * (0.9 + k1 * 0.4), 0, elem);
+    puff(g, elem, bx, 1.1, bz, 8, 6);
+  });
+  // 5) ujung terjauh: ledakan pusaran angin
+  sched(g, reachT + 0.05, () => {
+    areaDamage(g, far.x, far.z, c.r, c.dmg * 0.6, { c: elem });
+    addFx(g, FX.RING, far.x, 0.1, far.z, 0.5, c.r, 0, elem);
+    addFx(g, FX.RING, far.x, 0.1, far.z, 0.35, c.r * 0.6, 0, 6);
+    puff(g, elem, far.x, 1.2, far.z, 30, 9);
+    g.shake = Math.max(g.shake, 0.45);
     sfx(g, "break");
   });
-  // 4) STRIKE AIR lanjutan: gelombang badai angin melesat lebih jauh dari ujung terjangan
-  sched(g, T0 + c.dash + 0.18, () => {
-    if (g.active !== 5) return;
-    const wEnd = constrainTerrain(g.wave, end.x + sin * c.waveLen, end.z + cos * c.waveLen);
-    addFx(g, FX.THRUST, end.x, 1.2, end.z, 0.55, Math.hypot(wEnd.x - end.x, wEnd.z - end.z), p.yaw, elem, 3);
-    const wave = addFx(g, FX.WINDDRILL, end.x, 1.2, end.z, 0.7, c.waveW * 1.2, p.yaw, elem, 0.4);
-    wave.x2 = wEnd.x; wave.z2 = wEnd.z;
-    for (let i = 1; i <= 4; i++) sched(g, i * 0.08, () => {
-      const k = i / 4, x = end.x + (wEnd.x - end.x) * k, z = end.z + (wEnd.z - end.z) * k;
-      addFx(g, FX.RING, x, 0.1, z, 0.35, c.waveW * (0.8 + k * 0.5), 0, elem);
-      puff(g, elem, x, 1.1, z, 8, 6);
-    });
-    sched(g, 0.34, () => {
-      lineDamage(g, end.x, end.z, wEnd.x, wEnd.z, c.waveW, c.waveDmg, { c: elem, slow: 2 });
-      areaDamage(g, wEnd.x, wEnd.z, c.waveW + 1.5, c.waveDmg * 0.5, { c: elem });
-      addFx(g, FX.RING, wEnd.x, 0.1, wEnd.z, 0.5, c.waveW + 2, 0, elem);
-      g.shake = Math.max(g.shake, 0.35);
-      sfx(g, "obs_slash");
-    });
-  });
+  void total;
+  // Saat Excalibur aktif (segel terbuka): E bisa di-spam selama durasi pedang Excalibur belum habis
+  if (unsealed) h.eCd = c.spamCd;
 }
 
 function arthurSeal(g: Game) {
@@ -3037,16 +3057,10 @@ function kingEaRush(g: Game, e: Enemy, k: King) {
   e.wind = cyc * c.dashes + 0.5;
   sfx(g, "ea_spin");
 }
-/** Ea: Badai Retakan Dimensi — ruang robek: pusaran merah-hitam muncul di sekitar pemain lalu mengejar & meledak. */
-function kingEaRift(g: Game, e: Enemy, k: King) {
-  const c = KING.eaRift;
-  kingSkill(k, 14, e.x, e.z);
-  k.rifts = [];
-  kingWarn(k, KING.text.eaRift, c.warn + c.count * c.gap);
-  e.wind = c.count * c.gap + c.warn + c.life + 0.6;
-  sfx(g, "ea_spin"); sfx(g, "king_laser");
-}
-/** Sinematik Fase 3: kembalikan true selama sinematik berjalan (boss kebal & tidak menyerang). */
+/** Sinematik Fase 3 (REVISI, Fate/Zero Gilgamesh vs Iskandar): portal di depan → kunci Ea dikeluarkan & diputar →
+ *  garis-garis merah (sirkuit cahaya) mengalir dari langit ke kunci → Ea utuh → aura Ea yang menyeramkan dihempaskan:
+ *  topan merah-hitam berlistrik + angin sangat kencang menelan pemain dan melemparnya JAUH sampai tepi arena.
+ *  Kembalikan true selama sinematik berjalan (boss kebal & tidak menyerang). */
 function kingCineUpdate(g: Game, e: Enemy, k: King, dt: number) {
   const cn = k.cine;
   if (!cn) return false;
@@ -3060,28 +3074,42 @@ function kingCineUpdate(g: Game, e: Enemy, k: King, dt: number) {
   const cross = (x: number) => prev < x && cn.t >= x;
   if (cross(0.05)) { sfx(g, "king_portal"); g.shake = Math.max(g.shake, 0.3); }
   if (cross(t1)) { sfx(g, "gil_gate"); puff(g, 1, e.x + Math.sin(e.yaw) * 2, 3, e.z + Math.cos(e.yaw) * 2, 30, 5); }
-  if (cross(t2)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.5); k.line = { text: "Gilgamesh", sub: KING.text.cineLine, t: 2.8 }; }
-  if (cn.t > t2 && cn.t < t4 && Math.floor(cn.t / 0.22) !== Math.floor(prev / 0.22)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.35); }
-  if (cross(t3)) { sfx(g, "ea_spin"); puff(g, 4, e.x, 3, e.z, 60, 10); }
+  if (cross(t2)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.5); k.line = { text: "Gilgamesh", sub: KING.text.cineLine, t: 3.2 }; }
+  if (cn.t > t2 && cn.t < t4 && Math.floor(cn.t / 0.2) !== Math.floor(prev / 0.2)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.3 + (cn.t - t2) / (t4 - t2) * 0.4); }
+  if (cross(t3)) { sfx(g, "ea_spin"); sfx(g, "king_laser"); puff(g, 4, e.x, 3, e.z, 60, 10); }
   if (cross(t4)) {
     // Ea utuh: arah hempasan dikunci ke pemain
     const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1;
     cn.dx = dx / l; cn.dz = dz / l; cn.blast = true;
-    sfx(g, "ea_boom"); g.shake = Math.max(g.shake, 1.2);
+    sfx(g, "ea_boom"); g.shake = Math.max(g.shake, 1.3);
+    k.line = { text: "Gilgamesh", sub: KING.text.cineBlast, t: 2.2 };
   }
-  if (cross(t4 + 0.35)) {
-    // aura merah menyeramkan menghantam pemain & menghempaskannya
+  if (cross(t4 + c.hitAt)) {
+    // aura Ea menelan pemain (tak bisa dihindari) → terlempar jauh terbawa topan & angin kencang
+    cn.hit = true;
     kingHurt(g, c.dmg);
-    const pos = constrainTerrain(g.wave, p.x + cn.dx * c.push, p.z + cn.dz * c.push);
-    p.x = pos.x; p.z = pos.z;
-    p.hurtT = 0.4;
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 7, 0, 4);
-    puff(g, 4, p.x, 1.2, p.z, 50, 10);
-    g.shake = Math.max(g.shake, 1.6);
+    cn.kb = c.kbTime;
+    p.hurtT = c.kbTime;
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 8, 0, 4);
+    puff(g, 4, p.x, 1.2, p.z, 60, 12);
+    g.shake = Math.max(g.shake, 1.8);
+    g.hitstop = Math.max(g.hitstop, 0.08);
     sfx(g, "ea_boom");
   }
-  if (cn.t >= t5) {
-    k.cine = null; e.spawnT = 0; e.atkCd = 1.2;
+  if ((cn.kb ?? 0) > 0) {
+    // knockback: kecepatan tinggi di awal lalu melambat, didorong sampai tepi arena
+    const k0 = cn.kb ?? 0, u = 1 - k0 / c.kbTime;
+    const sp = c.push * 2.2 / c.kbTime * (1 - u) ;
+    const pos = constrainTerrain(g.wave, p.x + cn.dx * sp * dt, p.z + cn.dz * sp * dt);
+    p.x = pos.x; p.z = pos.z;
+    p.y = Math.sin(Math.min(1, u * 1.4) * Math.PI) * 2.2;
+    p.yaw = Math.atan2(-cn.dx, -cn.dz);
+    if (rnd() < dt * 18) puff(g, 4, p.x, 0.6, p.z, 6, 7);
+    cn.kb = max0(k0 - dt);
+    if (cn.kb <= 0) { p.y = 0; addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 4, 0, 4); puff(g, 7, p.x, 0.4, p.z, 24, 6); g.shake = Math.max(g.shake, 0.6); }
+  }
+  if (cn.t >= t5 && (cn.kb ?? 0) <= 0) {
+    k.cine = null; e.spawnT = 0; e.atkCd = 1.2; p.y = 0;
     kingWarn(k, KING.text.phase3, 2.6);
     return false;
   }
@@ -3590,43 +3618,6 @@ function updateKingSkill(g: Game, e: Enemy, k: King, dt: number) {
     k.auraT = (k.auraT ?? 0) - dt;
     if (k.auraT <= 0 && p.iframe <= 0 && k.trail.some((tr) => d2(p.x, p.z, tr.x, tr.z) < 1.4 * 1.4)) { k.auraT = 0.5; hurt(g, g.maxHp * c.trailDmg, false); }
     if (sk.t >= cyc * c.dashes + 0.3) { k.mode = 0; k.sk = null; }
-  } else if (sk.kind === 14) {
-    // Ea — Badai Retakan Dimensi: pusaran ruang robek muncul bergantian di sekitar pemain, mengejar, lalu meledak
-    const c = KING.eaRift, rifts = k.rifts ?? (k.rifts = []);
-    const due = Math.min(c.count, Math.floor(sk.t / c.gap) + 1);
-    while (sk.i < due) {
-      const first = sk.i === 0;
-      sk.i++;
-      const [lx, lz] = kingLead(g, k, { x: e.x, y: 1, z: e.z }, 30, 0.6);
-      const a = rnd() * TAU, r = first ? 0 : 3 + rnd() * 5;
-      const pos = constrainTerrain(g.wave, lx + Math.cos(a) * r, lz + Math.sin(a) * r);
-      rifts.push({ x: pos.x, z: pos.z, t: 0, boom: false });
-      sfx(g, "king_portal");
-    }
-    k.auraT = (k.auraT ?? 0) - dt;
-    let touched = false;
-    for (const rf of rifts) {
-      rf.t += dt;
-      if (rf.t < c.warn) continue;
-      if (rf.t < c.warn + c.life) {
-        // pusaran merayap mengejar pemain
-        const dx = p.x - rf.x, dz = p.z - rf.z, l = Math.hypot(dx, dz) || 1, st = Math.min(l, c.speed * dt);
-        rf.x += dx / l * st; rf.z += dz / l * st;
-        if (l < c.r) touched = true;
-        if (rnd() < dt * 3) sfx(g, "thunder");
-      } else if (!rf.boom) {
-        rf.boom = true;
-        if (d2(p.x, p.z, rf.x, rf.z) <= c.boomR * c.boomR && p.iframe <= 0) hurt(g, g.maxHp * c.boom, false);
-        addFx(g, FX.RING, rf.x, 0.1, rf.z, 0.6, c.boomR * 1.3, 0, 4);
-        addFx(g, FX.DOME, rf.x, 0, rf.z, 0.7, c.boomR, 0, 4);
-        puff(g, 4, rf.x, 1.5, rf.z, 40, 9);
-        g.shake = Math.max(g.shake, 0.7);
-        sfx(g, "ea_boom");
-      }
-    }
-    if (touched && k.auraT <= 0 && p.iframe <= 0) { k.auraT = c.tick; hurt(g, g.maxHp * c.dmg, false); }
-    k.rifts = rifts.filter((rf) => rf.t < c.warn + c.life + 0.5);
-    if (sk.i >= c.count && k.rifts.length === 0) { k.mode = 0; k.sk = null; }
   } else if (sk.kind === 6) {
     // Penjara Babylon: tiap portal menembak di sepanjang garis ke pusat
     const c = KING.prison;
@@ -3778,12 +3769,14 @@ function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   // Fase 3: dua serangan Ea belum full power (10 laser, 11 badai petir) + Enuma Elish full power (7)
   // Fase 3 fokus Ea & Enuma Elish (7 nuke + 12 Pemisah Langit & Bumi); GOB (0) hanya sesekali.
   // Fase 1: Rantai Enkidu (1 jerat, 2 perburuan) lebih sering.
-  // Fase 3 + 2 skill Ea baru: 13 Terjangan Raja Penakluk, 14 Badai Retakan Dimensi
-  const seq = k.phase3 ? [10, 13, 12, 14, 7, 11, 13, 2, 12, 14, 10, 7] : [2, 0, 1, 3, 2, 6, 1, 5];
+  // Fase 3 (REVISI): Badai Retakan Dimensi (topan merah) DIHAPUS. Gelombang Aura Ea (10, AoE) LEBIH SERING,
+  // Terjangan Raja (13) dengan topan merah-hitam berlistrik sesekali, Pemisah Langit & Bumi (12), badai petir (11),
+  // Enuma Elish (7) dan Perburuan Enkidu (2) sesekali.
+  const seq = k.phase3 ? [10, 12, 10, 13, 11, 10, 7, 10, 12, 13, 10, 2, 11, 10, 7] : [2, 0, 1, 3, 2, 6, 1, 5];
   const pat = seq[k.cycle % seq.length] ?? 0;
   k.cycle++;
   kingCast(g, e, k, pat);
-  e.atkCd = (k.phase2 ? 1.2 : 1.8) + rnd() * 0.8;
+  e.atkCd = (k.phase3 ? 1.0 : k.phase2 ? 1.2 : 1.8) + rnd() * 0.8;
 }
 function kingCast(g: Game, e: Enemy, k: King, pat: number) {
   e.attack = pat;
@@ -3800,7 +3793,6 @@ function kingCast(g: Game, e: Enemy, k: King, pat: number) {
   else if (pat === 11) kingEaStorm(g, e, k);
   else if (pat === 12) kingSunder(g, e, k);
   else if (pat === 13) kingEaRush(g, e, k);
-  else if (pat === 14) kingEaRift(g, e, k);
   else kingEnuma(g, e, k);
 }
 function updateKing(g: Game, dt: number) {
@@ -3836,10 +3828,10 @@ function updateKing(g: Game, dt: number) {
     // Fase 3: turun dari Vimana (kapal terbang pergi), Ea dihunus
     k.phase3 = true; k.riding = false; k.cycle = 0;
     if (k.sk) { k.sk = null; k.mode = 0; k.open = 0; }
-    k.enkidu = null; k.enuma = null; k.hunt = null; k.beams = []; k.strikes = []; k.focusShare = 0; k.trail = []; k.rifts = [];
+    k.enkidu = null; k.enuma = null; k.hunt = null; k.beams = []; k.strikes = []; k.focusShare = 0; k.trail = [];
     k.blades = []; k.portals = []; k.sky = []; k.open = 0;
     // Sinematik Fate/Zero: portal di depan → kunci Ea → merah-merah → Ea utuh → aura dihempaskan
-    k.cine = { t: 0, blast: false, dx: 0, dz: 1 };
+    k.cine = { t: 0, blast: false, dx: 0, dz: 1, kb: 0, hit: false };
     kingWarn(k, KING.text.eaCine, 3);
     addFx(g, FX.RING, e.x, 0.1, e.z, 1.2, 12, 0, 4);
     puff(g, 4, e.x, 2, e.z, 60, 12);
