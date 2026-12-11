@@ -1,7 +1,7 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [8, 6, 5, 12, 1, 1, 5, 4] as const;
+export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6] as const;
 export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
 export function elementalReaction(aura: number, incoming: number) {
   if (aura < 0 || aura === incoming) return null;
@@ -223,7 +223,7 @@ export function babylonPortals(rng: () => number = Math.random) {
 }
 /** Arthur Pendragon (Prototype) - Wind */
 export const ARTHUR_ATK = { dmg1: 140, dmg2: 160, dmg3: 190, dmg4: 280, interval: 0.32, speed: 42 };
-export const ARTHUR_E = { cd: 5, dur: 1.2, r: 8.5, dmg: 750, speedBuff: 0.4, buffDur: 6 };
+export const ARTHUR_E = { cd: 5, dur: 1.2, r: 8.5, dmg: 820, speedBuff: 0.4, buffDur: 6 };
 export const ARTHUR_R = { cd: 5, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5 };
 export const ARTHUR_Q = { cd: 12, nuke: 25000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8 };
 
@@ -252,14 +252,14 @@ export interface HeroDef {
   rCd?: number;
 }
 export const HEROES: readonly HeroDef[] = [
-  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 16, qCd: 20 },
-  { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 14, qCd: 22 },
-  { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 10, qCd: 14 },
-  { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 14, qCd: 22 },
+  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 13, qCd: 17 },
+  { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18 },
+  { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12 },
+  { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 11, qCd: 18 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 8 },
-  { name: "Firman", element: "Netral", eName: "Teknik Senjata", qName: "Serbuan Petualang", eCd: 7, qCd: 16, rName: "Ganti Senjata", rCd: 0.5 },
-  { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 14, qCd: 20 },
+  { name: "Firman", element: "Netral", eName: "Teknik Senjata", qName: "Bintang Petualang", eCd: 7, qCd: 16, rName: "Ganti Senjata", rCd: 0.5 },
+  { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
 ];
 /** Indeks hero baru di HEROES. */
 export const FIRMAN_HERO = 6;
@@ -277,15 +277,18 @@ export const FIRMAN = {
     { name: "Terjangan Tombak", len: 9, w: 1.7, dmg: 185 },
     { name: "Hantaman Bumi", r: 5.6, dmg: 230, slow: 2.5 },
   ] as const,
-  q: { hits: 4, gap: 0.24, r: 6.2, dmg: 120, fin: 220 },
+  /** Ulti "Bintang Petualang": 4 senjata roh bergantian lalu tukikan bintang. */
+  q: { dur: 2.1, r: 4.6, dmg: 150, fin: 380, finR: 7.5 },
 };
 /** Ali — shielder elemen Tanah dengan Zulfikar. Shield melindungi seluruh tim (HP tim dipakai bersama).
- *  Ultimate: taunt 5 detik (semua musuh/boss/world boss menyerang Ali, termasuk setelah kamu ganti hero),
+ *  Ultimate: taunt 9 detik (semua musuh/boss/world boss menyerang Ali, termasuk setelah kamu ganti hero),
  *  shield diperbarui lebih tebal, heal tipis, dan counter attack setiap kali Ali diserang. */
 export const ALI = {
-  atk: [40, 44, 50, 88] as const,
-  e: { shield: 0.3, dur: 10, r: 5, dmg: 90, slow: 2 },
-  q: { dur: 5, shield: 0.55, shieldDur: 10, heal: 0.012, reduction: 0.35, counter: 140, counterR: 4.8, counterCd: 0.18 },
+  atk: [55, 60, 68, 120] as const,
+  /** E: shield tebal 10 detik + kulit badak (damage masuk -25% selama shield ada). Cooldown 11 detik. */
+  e: { shield: 0.5, dur: 10, r: 5.5, dmg: 160, slow: 2.5, reduction: 0.25 },
+  /** Q (cooldown 14 detik): berlutut menancapkan Zulfikar 9 detik, pusaran pasir menyedot & taunt semua musuh. */
+  q: { dur: 9, plant: 0.7, shield: 0.7, shieldDur: 12, heal: 0.02, reduction: 0.5, counter: 220, counterR: 5, counterCd: 0.16, pullR: 16, pull: 5.5, sandR: 6, sandDmg: 70 },
 };
 
 /** Party: hanya 3 hero dibawa ke dalam satu permainan agar ringan & mudah dikendalikan. */
