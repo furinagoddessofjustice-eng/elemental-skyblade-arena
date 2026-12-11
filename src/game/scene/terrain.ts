@@ -121,16 +121,18 @@ function surface(index: number) {
     }
   } else if (index === 2) {
     // Luar angkasa: batu meteor gelap, nebula ungu-biru, bintang, cincin rune
-    ctx.fillStyle = "#0d0a18"; ctx.fillRect(0, 0, S, S);
-    const neb = ["rgba(150,80,255,0.35)", "rgba(60,120,255,0.28)", "rgba(255,90,200,0.2)"];
+    ctx.fillStyle = "#2c3a78"; ctx.fillRect(0, 0, S, S);
+    const neb = ["rgba(80,200,255,0.6)", "rgba(130,110,255,0.55)", "rgba(255,110,210,0.45)"];
     for (let i = 0; i < 22; i++) blob(ctx, r() * S, r() * S, 80 + r() * 200, neb[i % 3]!, "rgba(0,0,0,0)");
-    for (let i = 0; i < 26; i++) blob(ctx, r() * S, r() * S, 30 + r() * 70, "rgba(0,0,0,0.45)", "rgba(0,0,0,0)");
+    // nebula samar ikut berpendar (emissive) agar lantai luar angkasa tetap terbaca
+    for (let i = 0; i < 14; i++) blob(gl, r() * S, r() * S, 90 + r() * 180, ["rgba(40,120,200,0.35)", "rgba(90,60,200,0.3)", "rgba(200,60,160,0.25)"][i % 3]!, "rgba(0,0,0,0)");
+    for (let i = 0; i < 26; i++) blob(ctx, r() * S, r() * S, 30 + r() * 70, "rgba(0,0,0,0.25)", "rgba(0,0,0,0)");
     for (let i = 0; i < 900; i++) {
       const x = r() * S, y = r() * S, s = r() < 0.08 ? 2.4 : 1 + r();
       ctx.fillStyle = `rgba(255,255,255,${0.4 + r() * 0.6})`; ctx.fillRect(x, y, s, s);
       if (s > 2) { gl.fillStyle = "rgba(220,210,255,0.9)"; gl.fillRect(x - 1, y - 1, s + 2, s + 2); }
     }
-    gl.strokeStyle = "rgba(185,140,255,0.85)"; gl.lineWidth = 3;
+    gl.strokeStyle = "rgba(120,240,255,0.9)"; gl.lineWidth = 3;
     [150, 260].forEach((rad) => { gl.beginPath(); gl.arc(C, C, rad, 0, TAU); gl.stroke(); });
     gl.lineWidth = 2;
     for (let i = 0; i < 16; i++) {
@@ -138,7 +140,8 @@ function surface(index: number) {
       gl.beginPath(); gl.moveTo(C + Math.cos(a) * 150, C + Math.sin(a) * 150); gl.lineTo(C + Math.cos(a) * 260, C + Math.sin(a) * 260); gl.stroke();
       gl.beginPath(); gl.arc(C + Math.cos(a + 0.2) * 205, C + Math.sin(a + 0.2) * 205, 7, 0, TAU); gl.stroke();
     }
-    ctx.drawImage(gv, 0, 0);
+    // dulu kanvas glow (latar hitam pekat) ditimpa begitu saja → lantai 75 jadi hitam total; kini ditambahkan (additive).
+    ctx.globalCompositeOperation = "lighter"; ctx.drawImage(gv, 0, 0); ctx.globalCompositeOperation = "source-over";
   } else {
     // Arena surgawi: marmer hitam mengilap dengan urat & ukiran emas
     const g = ctx.createRadialGradient(C, C, 30, C, C, C);
