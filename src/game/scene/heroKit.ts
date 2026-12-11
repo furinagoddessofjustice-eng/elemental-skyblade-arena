@@ -1,0 +1,146 @@
+// Kit hero "HD": tubuh anime proporsional (leher, siku, lutut), wajah anime detail, dan helper geometri halus.
+// Dipakai oleh heroes.ts untuk Firman, Ali, Anastasya, Rinnedottir, Capitano dan Pierro.
+import * as THREE from "three";
+import { PB, sph, box, cone, type V3 } from "./builders";
+
+const TAU = Math.PI * 2;
+const Z: V3 = [0, 0, 0];
+
+/** Bentuk putar halus dari profil [radius, y] (pinggang, dada, rok, kerah...). phi0/phiLen untuk sisi terbuka (0 = depan). */
+export function lathe(prof: readonly (readonly [number, number])[], seg = 22, phi0 = 0, phiLen = TAU) {
+  const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), seg, phi0, phiLen);
+  g.computeVertexNormals();
+  return g;
+}
+/** Tabung halus meruncing (r0 → r1) mengikuti titik-titik kurva: rambut, tali, ekor, tanduk. */
+export function taper(points: readonly V3[], r0: number, r1: number, seg = 14, sides = 10) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, sides, false);
+  const pos = g.getAttribute("position");
+  for (let ring = 0; ring <= seg; ring++) {
+    const u = ring / seg, c = curve.getPointAt(u), k = r0 + (r1 - r0) * u;
+    for (let j = 0; j <= sides; j++) {
+      const i = ring * (sides + 1) + j;
+      pos.setXYZ(i, c.x + (pos.getX(i) - c.x) * k, c.y + (pos.getY(i) - c.y) * k, c.z + (pos.getZ(i) - c.z) * k);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+/** Kapsul halus (lengan/kaki). */
+export const capsule = (r: number, len: number, seg = 14) => new THREE.CapsuleGeometry(r, len, 4, seg);
+/** Torus halus (cincin, kerah). */
+export const ring = (r: number, t: number, arc = TAU, ts = 32) => new THREE.TorusGeometry(r, t, 10, Math.max(ts, 40), arc);
+/** Pelat ber-bevel dari siluet 2D (bilah, pelindung, hiasan) — tepinya membulat, tidak kotak. */
+export function plate(pts: readonly (readonly [number, number])[], d: number, bevel = 0.006) {
+  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -d / 2);
+  g.computeVertexNormals();
+  return g;
+}
+/** Panel kain melengkung (rok, ekor jas, jubah): lebar w0 di atas → w1 di bawah, cembung ke +Z sebesar `bulge`, tebal tipis. */
+export function cloth(w0: number, w1: number, h: number, bulge = 0.05, flare = 0, segW = 10, segH = 8) {
+  const g = new THREE.BoxGeometry(1, 1, 0.012, segW, segH, 1);
+  const pos = g.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const v = 0.5 - y; // 0 atas → 1 bawah
+    const w = w0 + (w1 - w0) * v;
+    const X = x * w;
+    const bz = bulge * (1 - (2 * x) ** 2) + flare * v * v;
+    pos.setXYZ(i, X, -v * h, z + bz);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export interface FaceLook {
+  eye: number;
+  /** warna terang di bagian bawah iris */
+  eye2?: number;
+  lash?: number;
+  brow?: number;
+  lip?: number;
+  shade?: number;
+  female?: boolean;
+  /** 0..1 tingkat sipit (1 = tajam/serius) */
+  sharp?: number;
+  /** pupil vertikal/berbentuk bintang dsb. tidak dipakai — cukup gelap */
+  pupil?: number;
+}
+const R = 0.155;
+const zOn = (x: number, y: number, k = 0.985) => Math.sqrt(Math.max(0, R * R - x * x - y * y)) * k;
+/** Kepala anime: tengkorak + dagu runcing + telinga. `elf` = telinga runcing. */
+export function animeSkull(hd: PB, skin: number, elf = false, jaw = 1) {
+  hd.add(sph(R, 28, 20), skin, Z, Z, [0.97, 1.0, 0.98])
+    .add(sph(0.118, 24, 16), skin, [0, -0.06, 0.03], Z, [0.95 * jaw, 0.86, 0.9]);
+  for (const s of [-1, 1]) {
+    if (elf) hd.aim(cone(0.028, 0.15, 10), skin, [s * 0.15, 0.0, -0.01], [s, 0.4, -0.35]);
+    else hd.add(sph(0.03, 12, 10), skin, [s * 0.148, -0.01, -0.005], Z, [0.45, 1, 0.8]);
+  }
+  return hd;
+}
+/** Wajah anime: mata besar berlapis (putih, iris dua warna, pupil, dua kilau), bulu mata, alis, hidung, mulut. */
+export function animeFace(fc: PB, o: FaceLook) {
+  const lash = o.lash ?? 0x241a22, brow = o.brow ?? lash, sharp = o.sharp ?? 0, f = o.female ?? false;
+  const eh = (f ? 0.036 : 0.031) * (1 - sharp * 0.3), ew = f ? 0.03 : 0.029;
+  for (const s of [-1, 1]) {
+    const x = s * 0.056, y = -0.006, z = zOn(x, y), ry = s * 0.36;
+    fc.add(sph(ew, 16, 12), 0xffffff, [x, y, z - 0.008], [0, ry, 0], [1, eh / ew, 0.3])
+      .add(sph(0.021, 16, 12), o.eye, [x - s * 0.002, y - 0.002, z - 0.002], [0, ry, 0], [0.95, (eh / ew) * 1.05, 0.3])
+      .add(sph(0.014, 14, 10), o.eye2 ?? o.eye, [x - s * 0.002, y - 0.012, z + 0.0005], [0, ry, 0], [1, 0.62, 0.25])
+      .add(sph(0.0105, 12, 8), o.pupil ?? 0x101020, [x - s * 0.002, y + 0.001, z + 0.001], [0, ry, 0], [0.9, 1.3, 0.25])
+      .add(sph(0.0072, 10, 8), 0xffffff, [x + s * 0.009, y + 0.013, z + 0.003], Z, [1, 1, 0.4], "glow")
+      .add(sph(0.0036, 8, 6), 0xffffff, [x - s * 0.01, y - 0.014, z + 0.003], Z, [1, 1, 0.4], "glow")
+      // bulu mata atas tebal, ujung luar naik (perempuan) / tajam (laki-laki)
+      .add(box(0.066, f ? 0.011 : 0.009, 0.01), lash, [x - s * 0.001, y + eh * 0.95, z - 0.002], [0, ry, s * (-0.14 + sharp * 0.18)])
+      .add(box(0.026, 0.008, 0.009), lash, [x + s * 0.034, y + eh * 0.8, z - 0.01], [0, ry, s * (f ? -0.75 : -0.35)])
+      .add(box(0.04, 0.004, 0.006), lash, [x + s * 0.004, y - eh * 0.95, z - 0.004], [0, ry, s * 0.08])
+      .add(box(0.05, f ? 0.007 : 0.01, 0.008), brow, [x + s * 0.002, y + 0.062 - sharp * 0.008, zOn(x, 0.06) - 0.002], [0, ry, s * (f ? -0.08 : 0.06 + sharp * 0.22)]);
+  }
+  fc.aim(cone(0.008, 0.024, 8), o.shade ?? 0xd9a48c, [0, -0.04, zOn(0, -0.04) + 0.004], [0, -1, 0.5])
+    .add(box(f ? 0.02 : 0.026, 0.0045, 0.006), o.lip ?? 0xb86a62, [0, -0.083, zOn(0, -0.083, 0.95) + 0.01]);
+  return fc;
+}
+export interface BodyLook {
+  skin: number;
+  top: number;
+  arm?: number;
+  hand?: number;
+  leg: number;
+  boot: number;
+  female?: boolean;
+  /** lebar bahu/otot */
+  w?: number;
+}
+/** Tubuh dasar halus: leher terlihat, dada/pinggang, lengan atas-siku-lengan bawah-tangan, paha-lutut-betis-sepatu. */
+export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D }, c: BodyLook) {
+  const w = c.w ?? 1, f = c.female ?? false;
+  const arm = c.arm ?? c.top, hand = c.hand ?? c.skin;
+  const torsoProf: [number, number][] = f
+    ? [[0.105, -0.02], [0.098, 0.08], [0.11, 0.2], [0.13, 0.3], [0.128, 0.38], [0.12, 0.43], [0.07, 0.47], [0.04, 0.48]]
+    : [[0.112, -0.02], [0.112, 0.08], [0.125 * w, 0.2], [0.145 * w, 0.32], [0.148 * w, 0.4], [0.125 * w, 0.45], [0.06, 0.48], [0.04, 0.485]];
+  const tp = new PB()
+    .add(lathe(torsoProf, 26), c.top, Z, Z, [1, 1, f ? 0.74 : 0.7])
+    .add(new THREE.CylinderGeometry(0.039, 0.046, 0.18, 16), c.skin, [0, 0.52, 0.003]);
+  if (f) tp.add(sph(0.062, 16, 12), c.top, [0.055, 0.31, 0.06]).add(sph(0.062, 16, 12), c.top, [-0.055, 0.31, 0.06]);
+  tp.build(r.torso as THREE.Group);
+  for (const a of [r.armL, r.armR])
+    new PB()
+      .add(sph(0.058 * w, 16, 12), arm, [0, -0.01, 0])
+      .add(capsule(0.044 * w, 0.2), arm, [0, -0.15, 0])
+      .add(sph(0.04 * w, 14, 10), arm, [0, -0.3, 0])
+      .add(new THREE.CylinderGeometry(0.04 * w, 0.032 * w, 0.24, 14), arm, [0, -0.43, 0])
+      .add(sph(0.04 * w, 14, 10), hand, [0, -0.6, 0.004], Z, [0.82, 1.15, 0.62])
+      .add(capsule(0.012, 0.03, 8), hand, [0.026, -0.58, 0.016], [0.3, 0, -0.6])
+      .build(a as THREE.Group);
+  for (const l of [r.legL, r.legR])
+    new PB()
+      .add(new THREE.CylinderGeometry(0.078 * w, 0.058 * w, 0.42, 16), c.leg, [0, -0.21, 0])
+      .add(sph(0.058 * w, 14, 10), c.leg, [0, -0.43, 0.006])
+      .add(new THREE.CylinderGeometry(0.056 * w, 0.04 * w, 0.4, 16), c.leg, [0, -0.64, 0])
+      .add(sph(0.05, 14, 10), c.boot, [0, -0.875, 0.035], Z, [1, 0.7, 2])
+      .add(new THREE.CylinderGeometry(0.048, 0.054, 0.12, 14), c.boot, [0, -0.82, 0])
+      .build(l as THREE.Group);
+}
