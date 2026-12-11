@@ -299,7 +299,7 @@ export function createKingFx() {
   // ---------- Vimana: kapal terbang emas raksasa dengan sayap zamrud & singgasana merah (Fate/Zero) ----------
   // Koordinat lokal: depan = +Z. Panjang ±24, bentang sayap ±32 (dikali KING.vimana.size).
   const vim = new THREE.Group(); root.add(vim);
-  const EMR = 0x2dffa8, HULL = 0xf0cf6a, HULL2 = 0xc99a2e, TRED = 0xb0141c, TRED2 = 0x6e0a10;
+  const EMR = 0x2dffa8, HULL = 0xf4e9bd, HULL2 = 0xd9c68c, TRED = 0xb0141c, TRED2 = 0x6e0a10;
   const SY = KING.vimana.seatY, SZ = KING.vimana.seatZ;
   const hull = new PB()
     // badan utama krem-emas memanjang
@@ -343,36 +343,52 @@ export function createKingFx() {
     hull.add(box(0.12, 6.6, 0.18), GOLD, [sd * 1.62, SY + 2.2, SZ - 1.6], [0, 0, sd * 0.36]);
   }
   hull.aim(cone(0.5, 1.6, 4), GOLD, [0, SY + 5.4, SZ - 0.3], [0, 1, 0]).add(oct(0.28), 0xff3a2a, [0, SY + 6.3, SZ - 0.3]);
+  // tulang punggung menonjol + sirip-sirip emas sepanjang dek (seperti artwork)
+  hull.add(box(0.5, 0.45, 13), HULL2, [0, 1.2, -3.5]);
+  for (let i = 0; i < 6; i++) hull.aim(crystal(0.28, 1.4 - i * 0.12, 4, 0.3, 0.35), GOLD, [0, 1.4, -5 - i * 1.4], [0, 1, -0.9]);
+  // dua tanduk melengkung (bentuk C) mengapit singgasana
+  for (const sd of [1, -1]) {
+    hull.add(tor(1.5, 0.16, PI * 1.15, 16), GOLD, [sd * 1.6, SY + 1.2, SZ - 1.4], [0, PI / 2, sd > 0 ? -0.2 : PI + 0.2]);
+    hull.aim(cone(0.2, 1.1, 5), GOLD, [sd * 1.6, SY + 2.7, SZ - 0.6], [0, 1, 0.6]);
+  }
   // permata zamrud oval di bawah lambung
   hull.add(sph(0.9, 12, 10), EMR, [0, -0.75, 1.2], Z0, [1, 0.45, 1.6], "glow");
   hull.add(tor(0.95, 0.12, TAU, 20), GOLD, [0, -0.72, 1.2], [PI / 2, 0, 0], [1, 1.6, 1]);
   hull.build(vim);
-  // sayap zamrud berlapis (tekstur sel hijau + rusuk gelap)
+  // sayap zamrud: tiap sisi 3 panel bulu panjang melengkung ke belakang & menjuntai ke bawah, berkisi gelap (sesuai artwork)
   const wingMap = wingTexture();
   const wingMat = new THREE.MeshBasicMaterial({ map: wingMap, transparent: true, opacity: 0.93, side: THREE.DoubleSide, depthWrite: false, fog: false });
   const wingGlowMat = new THREE.MeshBasicMaterial({ color: EMR, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const wingShape = new THREE.Shape([[0, 2.2], [4, 3.4], [9, 2.6], [13, 0.8], [14.5, -1.2], [12.5, -2.3], [9, -1.5], [6, -2.7], [3, -2.1], [0, -1.1]].map(([px, py]) => new THREE.Vector2(px!, py!)));
-  const wingGeo = new THREE.ShapeGeometry(wingShape, 8);
+  const FL = 17, fc = (x: number) => -0.022 * x * x, fw = (x: number) => 0.8 + 4.6 * Math.sin(Math.PI * Math.min(1, x / FL) * 0.92) * (1 - x / (FL * 1.25));
+  const fPts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 24; i++) { const x = (i / 24) * FL; fPts.push(new THREE.Vector2(x, fc(x) + fw(x) / 2)); }
+  for (let i = 24; i >= 0; i--) { const x = (i / 24) * FL; fPts.push(new THREE.Vector2(x, fc(x) - fw(x) / 2 - (i > 2 && i < 23 && i % 4 === 0 ? 0.45 : 0))); }
+  const wingGeo = new THREE.ShapeGeometry(new THREE.Shape(fPts), 4);
   {
     const pos = wingGeo.getAttribute("position"), uv = wingGeo.getAttribute("uv");
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 14.5, (pos.getY(i) + 2.7) / 6.1);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); uv.setXY(i, x / FL, (pos.getY(i) - fc(x)) / Math.max(0.3, fw(x)) + 0.5); }
     uv.needsUpdate = true;
     wingGeo.rotateX(PI / 2);
   }
-  const spar = new PB().aim(cyl(0.12, 0.1, 9, 6), GOLD, [4.5, 0, 2.4], [1, 0, 0.04]).aim(cyl(0.1, 0.06, 4.9, 6), GOLD, [11.2, 0, 1.6], [4.5, 0, -1.8]).aim(cyl(0.08, 0.05, 10, 6), GOLD, [5, 0, 0], [1, 0, -0.05]);
+  // rusuk emas di tepi depan panel (ikut lengkungan)
+  const spar = new PB();
+  for (let i = 0; i < 12; i++) {
+    const x0 = (i / 12) * FL, x1 = ((i + 1) / 12) * FL, z0 = fc(x0) + fw(x0) / 2, z1 = fc(x1) + fw(x1) / 2;
+    spar.aim(cyl(0.14 - i * 0.008, 0.13 - i * 0.008, Math.hypot(x1 - x0, z1 - z0) + 0.05, 6), GOLD, [(x0 + x1) / 2, 0, (z0 + z1) / 2], [x1 - x0, 0, z1 - z0]);
+  }
   const sparGeo = spar.geometry("lit")!;
   const wings: { g: THREE.Group; side: number; base: number }[] = [];
-  const addWing = (side: number, px: number, py: number, pz: number, sc: number, rz: number) => {
+  const addWing = (side: number, px: number, py: number, pz: number, sc: number, rz: number, ry: number) => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(wingGeo, wingMat), new THREE.Mesh(wingGeo, wingGlowMat), new THREE.Mesh(sparGeo, mats().lit));
-    g.position.set(px * side, py, pz); g.scale.set(sc * side, sc, sc); g.rotation.z = rz * side;
+    g.position.set(px * side, py, pz); g.scale.set(sc * side, sc, sc); g.rotation.set(0, ry * side, rz * side);
     vim.add(g); wings.push({ g, side, base: rz });
   };
   for (const sd of [1, -1]) {
-    addWing(sd, 1.6, 0.75, -0.5, 1, 0.1);      // sayap utama
-    addWing(sd, 1.5, 0.55, -6.2, 0.62, 0.22);  // sayap belakang
-    addWing(sd, 1.4, 0.5, 5.2, 0.34, 0.05);    // kanard depan
-    addWing(sd, 0.9, 0.2, -10, 0.42, -0.65);   // ekor bercabang ke bawah
+    addWing(sd, 1.2, 0.9, 2.2, 1.0, -0.12, -0.12);   // panel depan (paling panjang)
+    addWing(sd, 1.2, 0.7, -1.2, 0.9, -0.3, 0.12);    // panel tengah, lebih menjuntai
+    addWing(sd, 1.1, 0.5, -4.6, 0.78, -0.5, 0.34);   // panel belakang, menjuntai ke bawah
+    addWing(sd, 0.6, 0.2, -10.5, 0.3, -0.8, 0.5);    // sirip ekor kecil
   }
   // bola cahaya emas mengambang di sekitar kapal (artwork) + pendar mesin
   const orbs = [0, 1, 2, 3, 4, 5].map((i) => { const o2 = glowSprite(0xfff0a0, 5, 0.6); const c2 = glowSprite(0xffffff, 1.6, 0.9); o2.add(c2); vim.add(o2); return { o: o2, i }; });
@@ -471,12 +487,35 @@ export function createKingFx() {
   const WAVES = 4;
   const waveWallGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0);
   const waveFloorGeo = new THREE.RingGeometry(0.9, 1, 72).rotateX(-PI / 2);
+  const darkMat = (o2: number) => new THREE.MeshBasicMaterial({ color: 0x080003, transparent: true, opacity: o2, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const waveSet = Array.from({ length: WAVES }, () => {
-    const wallMat = add(0xff2a14, 0), coreMat = add(0xffd2b8, 0), floorMat = add(0xff5a2a, 0);
+    const wallMat = add(0xe0101a, 0), coreMat = add(0xffb8a0, 0), floorMat = add(0xff2a14, 0), darkWallMat = darkMat(0);
     const wall = new THREE.Mesh(waveWallGeo, wallMat), core = new THREE.Mesh(waveWallGeo, coreMat), floor = new THREE.Mesh(waveFloorGeo, floorMat);
-    root.add(wall, core, floor);
-    return { wall, core, floor, wallMat, coreMat, floorMat };
+    const dark = new THREE.Mesh(waveWallGeo, darkWallMat);
+    root.add(dark, wall, core, floor);
+    return { wall, core, floor, dark, wallMat, coreMat, floorMat, darkWallMat };
   });
+  // Pusat aura Ea hitam-merah: pusaran galaksi di lantai + pilar aura gelap membungkus Gilgamesh (sinematik)
+  const auraVortexDark = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: galaxyTexture(true), transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  const auraVortexRed = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: galaxyTexture(false), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  const pillarGeo = new THREE.CylinderGeometry(1, 1.35, 1, 40, 1, true).translate(0, 0.5, 0);
+  const auraPillarDark = new THREE.Mesh(pillarGeo, darkMat(0)), auraPillarRed = new THREE.Mesh(pillarGeo, add(0xff1a10, 0));
+  root.add(auraVortexDark, auraVortexRed, auraPillarDark, auraPillarRed);
+  const darkArcs = inst(arcGeo, darkMat(0.9), 24 * ASEG);
+  let nda = 0;
+  const darkArc = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number) => {
+    if (nda + ASEG > 24 * ASEG) return;
+    const j = Math.min(2.5, Math.hypot(bx - ax, by - ay, bz - az) * 0.18);
+    let px = ax, py = ay, pz = az;
+    for (let i = 1; i <= ASEG; i++) {
+      const u = i / ASEG, jj = i === ASEG ? 0 : j;
+      const qx = ax + (bx - ax) * u + (Math.random() - 0.5) * jj, qy = ay + (by - ay) * u + (Math.random() - 0.5) * jj, qz = az + (bz - az) * u + (Math.random() - 0.5) * jj;
+      o.position.set(px, py, pz); v.set(qx, qy, qz);
+      const L = o.position.distanceTo(v); o.lookAt(v);
+      o.scale.set(w * 2.2, w * 2.2, L); o.updateMatrix(); darkArcs.setMatrixAt(nda++, o.matrix);
+      px = qx; py = qy; pz = qz;
+    }
+  };
 
   // ---------- Merodach: aura emas & bayangan terjangan ----------
   const merAura = glowSprite(0xffc23a, 6, 0), merAura2 = glowSprite(0xfff2c0, 2.6, 0);
@@ -867,18 +906,53 @@ export function createKingFx() {
     let nbr = 0;
     const AC = KING.eaAura;
     const auraSk = k.sk?.kind === 10 && boss ? k.sk : null;
+    nda = 0;
     waveSet.forEach((w, i) => {
       const wv = auraSk ? k.waves?.[i] : undefined;
       const on = !!wv && !!auraSk;
-      w.wall.visible = w.core.visible = w.floor.visible = on;
+      w.wall.visible = w.core.visible = w.floor.visible = w.dark.visible = on;
       if (!on || !wv || !auraSk) return;
       const fade = 1 - wv.r / AC.maxR;
-      const h = 2.6 * (0.6 + fade * 0.4);
+      const h = 3.4 * (0.6 + fade * 0.4);
+      // dinding hitam di luar, merah menyala di dalam, inti terang — gelombang aura Ea hitam-merah
+      w.dark.position.set(auraSk.x, 0, auraSk.z); w.dark.scale.set(wv.r + 0.35, h * 1.15, wv.r + 0.35);
       w.wall.position.set(auraSk.x, 0, auraSk.z); w.wall.scale.set(wv.r, h, wv.r); w.wall.rotation.y = t * 2;
-      w.core.position.set(auraSk.x, 0, auraSk.z); w.core.scale.set(wv.r * 0.985, h * 0.45, wv.r * 0.985);
+      w.core.position.set(auraSk.x, 0, auraSk.z); w.core.scale.set(wv.r * 0.985, h * 0.4, wv.r * 0.985);
       w.floor.position.set(auraSk.x, 0.09, auraSk.z); w.floor.scale.setScalar(wv.r + AC.w * 0.5);
-      w.wallMat.opacity = 0.42 * fade; w.coreMat.opacity = 0.6 * fade; w.floorMat.opacity = 0.75 * fade;
+      w.darkWallMat.opacity = 0.55 * fade; w.wallMat.opacity = 0.6 * fade; w.coreMat.opacity = 0.55 * fade; w.floorMat.opacity = 0.85 * fade;
+      // petir hitam & merah merambat di puncak dinding gelombang
+      for (let j = 0; j < 3; j++) {
+        const a0 = Math.random() * TAU, a1 = a0 + 0.35 + Math.random() * 0.4;
+        const x0 = auraSk.x + Math.cos(a0) * wv.r, z0 = auraSk.z + Math.sin(a0) * wv.r, x1 = auraSk.x + Math.cos(a1) * wv.r, z1 = auraSk.z + Math.sin(a1) * wv.r;
+        if (j === 0) arc(x0, h, z0, x1, h * (0.3 + Math.random() * 0.7), z1, 0.05, 1.2);
+        else darkArc(x0, h * Math.random(), z0, x1, h, z1, 0.05);
+      }
     });
+    {
+      const on = !!auraSk && !!boss;
+      auraVortexDark.visible = auraVortexRed.visible = auraPillarDark.visible = auraPillarRed.visible = on;
+      if (on && auraSk && boss) {
+        const ch = Math.min(1, auraSk.t / AC.charge);
+        const end = auraSk.i >= AC.waves && !(k.waves?.length) ? 0 : 1;
+        const R = (4 + ch * 8) * (0.96 + Math.sin(t * 6) * 0.04);
+        auraVortexDark.position.set(boss.x, 0.07, boss.z); auraVortexDark.rotation.set(-PI / 2, 0, t * 1.2); auraVortexDark.scale.setScalar(R * 1.15);
+        auraVortexRed.position.set(boss.x, 0.08, boss.z); auraVortexRed.rotation.set(-PI / 2, 0, -t * 2.2); auraVortexRed.scale.setScalar(R);
+        (auraVortexDark.material as THREE.MeshBasicMaterial).opacity = 0.9 * ch * end;
+        (auraVortexRed.material as THREE.MeshBasicMaterial).opacity = 0.85 * ch * end;
+        const ph = 4 + ch * 10;
+        auraPillarDark.position.set(boss.x, 0, boss.z); auraPillarDark.scale.set(2.6 + ch * 1.4, ph, 2.6 + ch * 1.4); auraPillarDark.rotation.y = t * 3;
+        auraPillarRed.position.set(boss.x, 0, boss.z); auraPillarRed.scale.set(2.2 + ch * 1.2, ph * 0.9, 2.2 + ch * 1.2); auraPillarRed.rotation.y = -t * 4;
+        (auraPillarDark.material as THREE.MeshBasicMaterial).opacity = 0.32 * ch * end;
+        (auraPillarRed.material as THREE.MeshBasicMaterial).opacity = (0.22 + Math.sin(t * 18) * 0.06) * ch * end;
+        // petir hitam-merah menyambar dari langit & menjalar di permukaan pusaran
+        if (end) for (let j = 0; j < 3; j++) {
+          const a = Math.random() * TAU, rr = R * (0.3 + Math.random() * 0.7);
+          if (j === 0) arc(boss.x + Math.cos(a) * rr, 22, boss.z + Math.sin(a) * rr, boss.x + Math.cos(a) * rr * 0.6, 0.1, boss.z + Math.sin(a) * rr * 0.6, 0.08, 2.5);
+          else darkArc(boss.x, 0.15, boss.z, boss.x + Math.cos(a) * rr, 0.15 + Math.random() * 1.5, boss.z + Math.sin(a) * rr, 0.06);
+        }
+      }
+    }
+    darkArcs.count = nda; darkArcs.instanceMatrix.needsUpdate = true;
     if (auraSk && boss) {
       // cincin angin berputar di bilah Ea selama mengisi & melepas gelombang
       const ch = Math.min(1, auraSk.t / AC.charge);
