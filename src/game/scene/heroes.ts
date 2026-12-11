@@ -1519,9 +1519,220 @@ function arthur(): HeroView {
   };
 }
 
+// ================================================================ Firman (hero common, tanpa elemen)
+/** Firman: petualang biasa — rambut hitam, mata cokelat, tunik hijau lumut, rompi kulit, syal, sabuk & tas kecil.
+ *  Senjata berganti kapan saja (g.firmanW): 0 pedang, 1 panah (busur di tangan kiri), 2 tombak, 3 kapak. */
+function firman(): HeroView {
+  const r = makeRig(1.02);
+  const SKIN = 0xf2c9a4, HAIR = 0x15120f, HAIR2 = 0x2a2420, EYE = 0x6b3d1c, TUNIC = 0x4d6b3a, VEST = 0x7a4f2c, VEST2 = 0x5e3a1f;
+  const PANTS = 0x4a4038, BOOT = 0x3b2a1c, SCARF = 0xb5462e, BELT = 0x3a2615, BUCKLE = 0xc9a24a, STEEL = 0xd9dee6, STEEL2 = 0xa9b1bd, WOOD = 0x8a5a2e;
+  baseBody(r, { skin: SKIN, leg: PANTS, boot: BOOT, arm: TUNIC, hand: SKIN, torso: TUNIC, eye: EYE }, false);
+  // rompi kulit, syal, sabuk & tas
+  new PB()
+    .add(cyl(0.158, 0.12, 0.34, 8), VEST, [0, 0.3, 0], Z, [1, 1, 0.76])
+    .add(box(0.05, 0.3, 0.02), VEST2, [0.045, 0.3, 0.112]).add(box(0.05, 0.3, 0.02), VEST2, [-0.045, 0.3, 0.112])
+    .add(tor(0.1, 0.035, TAU, 12), SCARF, [0, 0.5, 0.01], [PI / 2, 0, 0], [1, 1, 0.8])
+    .add(box(0.07, 0.2, 0.025), SCARF, [0.05, 0.36, -0.1], [0.2, 0, 0.15])
+    .add(cyl(0.125, 0.125, 0.06, 10), BELT, [0, 0.04, 0], Z, [1, 1, 0.75]).add(box(0.05, 0.045, 0.02), BUCKLE, [0, 0.04, 0.1])
+    .add(box(0.09, 0.1, 0.06), VEST2, [0.13, -0.02, 0.03]).add(box(0.03, 0.03, 0.02), BUCKLE, [0.13, 0.0, 0.065])
+    .build(r.torso);
+  // sarung tangan & pelindung lengan kulit
+  for (const arm of [r.armL, r.armR]) new PB().add(cyl(0.05, 0.046, 0.18, 6), VEST, [0, -0.46, 0]).add(sph(0.053, 6, 5), BOOT, [0, -0.6, 0]).build(arm);
+  // celana menggembung sedikit di atas sepatu bot
+  for (const leg of [r.legL, r.legR]) new PB().add(cyl(0.07, 0.07, 0.2, 6), BOOT, [0, -0.72, 0]).add(tor(0.07, 0.015, TAU, 10), BELT, [0, -0.62, 0], [PI / 2, 0, 0]).build(leg);
+  // kepala: rambut hitam pendek berantakan + poni
+  const hd = new PB().add(sph(0.16, 14, 12), SKIN, [0, 0, 0], Z, [1, 1.04, 0.98])
+    .add(sph(0.03, 6, 5), SKIN, [0.158, 0, 0], Z, [0.5, 1, 0.8]).add(sph(0.03, 6, 5), SKIN, [-0.158, 0, 0], Z, [0.5, 1, 0.8])
+    .add(sph(0.172, 14, 10, ), HAIR, [0, 0.045, -0.018], Z, [1.02, 0.9, 1.03]);
+  for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; hd.aim(cone(0.045, 0.16, 5), i % 2 ? HAIR2 : HAIR, [Math.sin(a) * 0.12, 0.1, 0.11 + Math.cos(a) * 0.02], [Math.sin(a) * 0.4, -0.55, 0.8]); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; hd.aim(cone(0.05, 0.14, 5), HAIR, [Math.sin(a) * 0.12, 0.13, -0.04 + Math.cos(a) * 0.08], [Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.3 - 0.4]); }
+  hd.build(r.head);
+  const fc = new PB().add(box(0.03, 0.006, 0.008), 0xa8664e, [0, -0.07, 0.152]);
+  for (const s of [1, -1]) {
+    const x = s * 0.058, ry = s * 0.3;
+    fc.add(box(0.048, 0.042, 0.01), 0xffffff, [x, 0.012, 0.15], [0, ry, 0])
+      .add(box(0.032, 0.044, 0.012), EYE, [x - s * 0.002, 0.01, 0.154], [0, ry, 0])
+      .add(box(0.015, 0.02, 0.013), 0x2a160a, [x - s * 0.002, 0.012, 0.156], [0, ry, 0])
+      .add(box(0.009, 0.009, 0.014), 0xffffff, [x + s * 0.007, 0.024, 0.158], [0, ry, 0])
+      .add(box(0.06, 0.012, 0.012), HAIR, [x, 0.058, 0.148], [0, ry, s * -0.12]);
+  }
+  buildFace(fc, r.head);
+
+  // ---- senjata (dibangun sepanjang +Y lalu diputar agar menghadap depan saat digenggam)
+  const hold = (parent: THREE.Object3D) => { const gg = grp(parent, 0, -0.6, 0); gg.rotation.x = PI / 2; return gg; };
+  const sword = hold(r.armR);
+  new PB().add(slab([[-0.04, 0.08], [0.04, 0.08], [0.036, 0.8], [0, 0.9], [-0.036, 0.8]], 0.018), STEEL)
+    .add(box(0.012, 0.7, 0.024), STEEL2, [0, 0.44, 0])
+    .add(box(0.2, 0.035, 0.05), BUCKLE, [0, 0.07, 0]).add(cyl(0.022, 0.022, 0.18, 6), BELT, [0, -0.03, 0]).add(sph(0.032, 6, 5), BUCKLE, [0, -0.13, 0])
+    .build(sword);
+  const spear = hold(r.armR);
+  new PB().add(cyl(0.02, 0.022, 1.9, 6), WOOD, [0, 0.35, 0]).aim(shard(0.09, 0.28, 0.3), STEEL, [0, 1.3, 0], [0, 1, 0])
+    .add(tor(0.026, 0.01, TAU, 8), BUCKLE, [0, 1.2, 0], [PI / 2, 0, 0]).add(box(0.05, 0.12, 0.012), SCARF, [0.03, 1.12, 0])
+    .add(cone(0.025, 0.08, 5), STEEL2, [0, -0.62, 0], [PI, 0, 0])
+    .build(spear);
+  const axe = hold(r.armR);
+  new PB().add(cyl(0.024, 0.028, 0.95, 6), WOOD, [0, 0.25, 0])
+    .add(slab([[0.02, 0.0], [0.2, -0.1], [0.26, 0.04], [0.24, 0.2], [0.2, 0.26], [0.02, 0.14]], 0.03), STEEL, [0, 0.55, 0])
+    .add(box(0.06, 0.16, 0.05), STEEL2, [0, 0.62, 0]).add(cone(0.03, 0.09, 4), STEEL2, [-0.05, 0.62, 0], [0, 0, PI / 2])
+    .add(tor(0.03, 0.01, TAU, 8), BELT, [0, -0.12, 0], [PI / 2, 0, 0])
+    .build(axe);
+  // busur di tangan kiri + anak panah di tangan kanan
+  const bow = hold(r.armL);
+  const bowPb = new PB();
+  // busur: lengkung di bidang YZ (pegangan di depan), tali lurus di belakang
+  for (let i = 0; i < 9; i++) { const u = (i / 8) * 2 - 1, a = u * 1.0; bowPb.add(box(0.035, 0.15, 0.03), i === 4 ? BELT : WOOD, [0, Math.sin(a) * 0.6, (Math.cos(a) - 1) * 0.55], [-a, 0, 0]); }
+  bowPb.add(box(0.006, 1.0, 0.006), 0xeeeeee, [0, 0, -0.253]);
+  bowPb.build(bow);
+  const arrow = hold(r.armR);
+  new PB().add(cyl(0.008, 0.008, 0.7, 4), WOOD, [0, 0.2, 0]).aim(cone(0.02, 0.07, 4), STEEL, [0, 0.58, 0], [0, 1, 0]).add(box(0.04, 0.08, 0.004), SCARF, [0, -0.12, 0]).build(arrow);
+  // panah di punggung (quiver)
+  const quiver = new PB().add(cyl(0.05, 0.045, 0.42, 8), VEST2, [0, 0, 0]);
+  for (let i = 0; i < 4; i++) quiver.add(cyl(0.006, 0.006, 0.18, 4), WOOD, [-0.02 + i * 0.013, 0.27, 0]).add(box(0.025, 0.05, 0.004), SCARF, [-0.02 + i * 0.013, 0.36, 0]);
+  const qg = grp(r.torso, -0.06, 0.32, -0.14); qg.rotation.z = 0.5; quiver.build(qg);
+  const weapons = [sword, bow, spear, axe];
+  const ease = (x: number) => 1 - (1 - x) * (1 - x);
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.6, 0.45);
+      const w = g.firmanW ?? 0;
+      weapons.forEach((m, i) => (m.visible = i === w));
+      arrow.visible = w === 1;
+      qg.visible = true;
+      spear.rotation.set(PI / 2, 0, 0);
+      if (a.k >= 0) {
+        const e = ease(Math.min(a.k / 0.55, 1)), s = a.step % 4;
+        r.legL.rotation.x = -0.35 * e; r.legR.rotation.x = 0.25 * e;
+        if (w === 1) {
+          // tarik busur: tangan kiri lurus ke depan, kanan menarik tali
+          r.armL.rotation.set(-PI / 2, 0, 0.05); r.armR.rotation.set(-PI / 2 + 0.05, 0, -0.35 + e * 0.15);
+          r.torso.rotation.set(0, 0.35, 0); r.head.rotation.y = -0.3;
+        } else if (w === 2) {
+          // tombak: tarik lalu tusuk lurus ke depan
+          r.armR.rotation.set(-PI / 2 + 0.1, 0, 0); r.armL.rotation.set(-1.2, 0, -0.35);
+          spear.rotation.set(PI, 0, 0); spear.position.y = -0.6 + (e - 0.5) * 0.5;
+          r.torso.rotation.set(0.1, -0.3 + e * 0.3, 0);
+        } else {
+          // pedang / kapak: ayunan diagonal bergantian, combo terakhir menebas ke bawah
+          if (s === 3) { r.armR.rotation.set(-2.9 + e * 2.6, 0, -0.1); r.torso.rotation.set(-0.15 + e * 0.5, 0, 0); }
+          else { const dir = s % 2 ? -1 : 1; r.armR.rotation.set(-1.5, 0, dir * (1.1 - e * 2.0)); r.torso.rotation.set(0.08, dir * (0.7 - e * 1.4), 0); }
+          r.armL.rotation.set(-0.4, 0, 0.4);
+        }
+      } else if (a.cast > 0) {
+        // skill: angkat senjata tinggi lalu hantam / tusuk
+        r.armR.rotation.set(-2.7, 0, -0.15); r.armL.rotation.set(-0.6, 0, 0.5); r.torso.rotation.set(-0.12, 0, 0);
+        if (w === 1) { r.armL.rotation.set(-PI / 2 - 0.6, 0, 0); r.armR.rotation.set(-PI / 2 - 0.55, 0, -0.3); }
+      }
+      if (a.k < 0) spear.position.y = -0.6;
+      if (Math.random() < a.mv * 0.08) emit(6, g.p.x + (Math.random() - 0.5) * 0.5, g.p.y + 0.05, g.p.z + (Math.random() - 0.5) * 0.5, 1, 0.4, 0, 0.4, 0.1);
+    },
+  };
+}
+
+// ================================================================ Ali (shielder, Tanah)
+/** Ali: prajurit Arab — sorban putih-krem dengan ekor kain, janggut hitam rapi, mata cokelat, baju zirah rantai
+ *  di balik jubah pasir, selempang merah, celana sirwal, sepatu bot kulit, perisai bundar kuningan di lengan kiri.
+ *  Zulfikar: pedang melengkung bermata dua di ujung (bercabang), guard emas melengkung ke bawah, gagang kulit. */
+function ali(): HeroView {
+  const r = makeRig(1.08);
+  const SKIN = 0xc98e62, BEARD = 0x18120e, EYE = 0x5a3416, TURBAN = 0xf1e6cf, TURBAN2 = 0xd8c8a6, ROBE = 0xd9b77e, ROBE2 = 0xb48d52;
+  const MAIL = 0x9aa0a8, SASH = 0xa8231e, PANTS = 0xe6d6b4, BOOT = 0x5a3a1e, BRASS = 0xd9a441, BRASS2 = 0x9c6f22, STEEL = 0xe4e8ee, STEEL2 = 0xaeb6c2, LEATHER = 0x3d2414, GEM = 0x1f8a7a;
+  baseBody(r, { skin: SKIN, leg: PANTS, boot: BOOT, arm: ROBE, hand: SKIN, torso: MAIL, eye: EYE, w: 1.12 }, false);
+  // jubah, selempang, zirah dada, bahu
+  new PB()
+    .add(cyl(0.175, 0.14, 0.38, 10), ROBE, [0, 0.28, -0.01], Z, [1, 1, 0.78])
+    .add(box(0.16, 0.34, 0.02), MAIL, [0, 0.28, 0.128])
+    .add(box(0.22, 0.05, 0.13), SASH, [0, 0.3, 0.02], [0, 0, 0.6], [1, 1, 1.3])
+    .add(cyl(0.15, 0.15, 0.08, 12), SASH, [0, 0.04, 0], Z, [1, 1, 0.78])
+    .add(box(0.07, 0.2, 0.02), SASH, [0.08, -0.08, 0.12], [0.1, 0, 0.1])
+    .add(sph(0.085, 8, 6), BRASS, [0.2, 0.44, 0], Z, [1, 0.6, 1]).add(sph(0.085, 8, 6), BRASS, [-0.2, 0.44, 0], Z, [1, 0.6, 1])
+    .add(oct(0.03), GEM, [0, 0.42, 0.14])
+    // rok jubah (kain menjuntai di depan & belakang)
+    .add(box(0.2, 0.42, 0.02), ROBE2, [0, -0.2, 0.11], [-0.1, 0, 0]).add(box(0.26, 0.48, 0.02), ROBE, [0, -0.22, -0.11], [0.12, 0, 0])
+    .add(box(0.02, 0.4, 0.18), ROBE2, [0.15, -0.2, 0], [0, 0, 0.1]).add(box(0.02, 0.4, 0.18), ROBE2, [-0.15, -0.2, 0], [0, 0, -0.1])
+    .build(r.torso);
+  // sirwal menggembung + pembebat kaki
+  for (const leg of [r.legL, r.legR]) new PB().add(sph(0.095, 8, 6), PANTS, [0, -0.45, 0], Z, [1, 2.2, 1]).add(cyl(0.065, 0.06, 0.22, 6), BOOT, [0, -0.73, 0]).build(leg);
+  for (const arm of [r.armL, r.armR]) new PB().add(cyl(0.056, 0.05, 0.2, 6), BRASS2, [0, -0.44, 0]).add(tor(0.055, 0.012, TAU, 10), BRASS, [0, -0.36, 0], [PI / 2, 0, 0]).build(arm);
+  // kepala: sorban + janggut
+  const hd = new PB().add(sph(0.16, 14, 12), SKIN, [0, 0, 0], Z, [1, 1.05, 0.98])
+    .add(sph(0.03, 6, 5), SKIN, [0.158, 0, 0], Z, [0.5, 1, 0.8]).add(sph(0.03, 6, 5), SKIN, [-0.158, 0, 0], Z, [0.5, 1, 0.8])
+    // janggut & kumis
+    .add(sph(0.13, 10, 8), BEARD, [0, -0.09, 0.05], Z, [1, 0.75, 0.9])
+    .add(box(0.08, 0.016, 0.02), BEARD, [0, -0.055, 0.15])
+    // sorban berlapis
+    .add(sph(0.18, 14, 10), TURBAN, [0, 0.08, -0.01], Z, [1.04, 0.72, 1.05])
+    .add(tor(0.16, 0.035, TAU, 16), TURBAN2, [0, 0.07, 0], [PI / 2 + 0.12, 0, 0])
+    .add(tor(0.145, 0.032, TAU, 16), TURBAN, [0, 0.12, -0.01], [PI / 2 - 0.15, 0, 0])
+    .add(sph(0.1, 10, 8), TURBAN, [0, 0.19, -0.02], Z, [1, 0.6, 1])
+    .add(oct(0.024), GEM, [0, 0.1, 0.17])
+    // ekor kain sorban di belakang
+    .add(box(0.08, 0.32, 0.02), TURBAN2, [0.04, -0.1, -0.16], [0.25, 0, 0.1]);
+  hd.build(r.head);
+  const fc = new PB();
+  for (const s of [1, -1]) {
+    const x = s * 0.058, ry = s * 0.3;
+    fc.add(box(0.046, 0.034, 0.01), 0xffffff, [x, 0.015, 0.15], [0, ry, 0])
+      .add(box(0.03, 0.036, 0.012), EYE, [x - s * 0.002, 0.014, 0.154], [0, ry, 0])
+      .add(box(0.014, 0.018, 0.013), 0x1e0f06, [x - s * 0.002, 0.015, 0.156], [0, ry, 0])
+      .add(box(0.009, 0.009, 0.014), 0xffffff, [x + s * 0.007, 0.024, 0.158], [0, ry, 0])
+      .add(box(0.066, 0.016, 0.014), BEARD, [x, 0.055, 0.148], [0, ry, s * 0.15]);
+  }
+  buildFace(fc, r.head);
+  // Zulfikar di tangan kanan
+  const zul = grp(r.armR, 0, -0.6, 0); zul.rotation.x = PI / 2;
+  new PB()
+    .add(slab([[-0.038, 0.06], [0.038, 0.06], [0.05, 0.45], [0.07, 0.8], [0.085, 1.0], [0.09, 1.2], [0.04, 1.03], [0.0, 1.22], [-0.02, 1.0], [-0.025, 0.6]], 0.02), STEEL)
+    .add(slab([[-0.012, 0.1], [0.012, 0.1], [0.03, 0.8], [0.02, 0.95], [0.0, 0.8]], 0.026), STEEL2)
+    .add(box(0.24, 0.04, 0.06), BRASS, [0, 0.05, 0])
+    .add(cone(0.025, 0.09, 5), BRASS, [0.13, 0.02, 0], [0, 0, -2.3]).add(cone(0.025, 0.09, 5), BRASS, [-0.13, 0.02, 0], [0, 0, 2.3])
+    .add(oct(0.026), GEM, [0, 0.05, 0.03])
+    .add(cyl(0.024, 0.026, 0.2, 8), LEATHER, [0, -0.07, 0]).add(tor(0.025, 0.007, TAU, 8), BRASS, [0, -0.02, 0], [PI / 2, 0, 0])
+    .add(sph(0.036, 8, 6), BRASS, [0, -0.19, 0])
+    .build(zul);
+  // perisai bundar kuningan (lengan kiri), menghadap ke luar
+  const shield = grp(r.armL, 0.06, -0.42, 0);
+  new PB()
+    .add(cyl(0.24, 0.24, 0.035, 20), BRASS, [0, 0, 0], [0, 0, PI / 2])
+    .add(tor(0.235, 0.018, TAU, 24), BRASS2, [0.02, 0, 0], [0, PI / 2, 0])
+    .add(tor(0.14, 0.01, TAU, 20), BRASS2, [0.022, 0, 0], [0, PI / 2, 0])
+    .add(sph(0.055, 10, 8), BRASS2, [0.03, 0, 0], Z, [0.6, 1, 1])
+    .add(oct(0.03), GEM, [0.06, 0, 0])
+    .build(shield);
+  const sand = glowSprite(0xf0c070, 1.6, 0); sand.position.y = 1; r.root.add(sand);
+  const ease = (x: number) => 1 - (1 - x) * (1 - x);
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.55, 0.4);
+      const taunting = !!g.taunt;
+      shield.rotation.set(0, 0, 0);
+      if (a.k >= 0) {
+        const e = ease(Math.min(a.k / 0.55, 1)), s = a.step % 4;
+        r.legL.rotation.x = -0.35 * e; r.legR.rotation.x = 0.25 * e;
+        if (s === 3) { r.armR.rotation.set(-2.9 + e * 2.6, 0, -0.1); r.torso.rotation.set(-0.15 + e * 0.55, 0, 0); }
+        else { const dir = s % 2 ? -1 : 1; r.armR.rotation.set(-1.5, 0, dir * (1.1 - e * 2.0)); r.torso.rotation.set(0.08, dir * (0.65 - e * 1.3), 0); }
+        r.armL.rotation.set(-1.1, 0, -0.25);
+      } else if (a.cast > 0 || taunting) {
+        // kuda-kuda bertahan: perisai di depan dada, Zulfikar terangkat siap membalas
+        r.armL.rotation.set(-1.35, 0, -0.45); r.armR.rotation.set(-2.2, 0, -0.35);
+        r.legL.rotation.x = -0.25; r.legR.rotation.x = 0.3; r.torso.rotation.set(0.12, 0, 0);
+        r.body.position.y -= 0.05;
+      }
+      const sOn = g.shield > 0 || taunting;
+      sand.material.opacity = sOn ? 0.18 + Math.sin(a.t * 4) * 0.05 : 0;
+      if (sOn && Math.random() < 0.25) {
+        const x0 = r.root.position.x, z0 = r.root.position.z;
+        emit(7, x0 + (Math.random() - 0.5) * 1.2, 0.15 + Math.random() * 1.4, z0 + (Math.random() - 0.5) * 1.2, 1, 0.8, 0.3, 0.6, 0.14);
+      }
+      if (Math.random() < a.mv * 0.2) emit(7, g.p.x + (Math.random() - 0.5) * 0.6, 0.05, g.p.z + (Math.random() - 0.5) * 0.6, 1, 0.6, 0.2, 0.5, 0.14);
+    },
+  };
+}
+
 
 export function buildHeroes(): HeroView[] {
-  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur()];
+  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), firman(), ali()];
   for (const h of all) outline(h.root);
   return all;
 }
