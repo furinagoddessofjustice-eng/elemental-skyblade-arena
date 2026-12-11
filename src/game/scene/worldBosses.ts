@@ -1,3 +1,4 @@
+// FILE: src/game/scene/worldBosses.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/worldBosses.ts)
 // Four World Bosses: Procedural articulated models with unique identities.
 import * as THREE from "three";
 import type { Enemy } from "../engine";
@@ -501,10 +502,17 @@ function kingOfHeroes(): BossRig {
       anim.walk += dt * (intro ? 5.5 : 9) * anim.mv;
       anim.t = t; anim.dt = dt;
       fake.p.x = e.x; fake.p.z = e.z; fake.p.y = e.y;
-      const casting = !!k && (k.mode !== 0 || (!!k.enkidu && !k.enkidu.resolved));
+      const cine = k?.cine ?? null;
+      const CC = KING.eaCine, cKey = CC.portal + CC.key, cForm = cKey + CC.red + CC.form;
+      const casting = !!k && !cine && (k.mode !== 0 || (!!k.enkidu && !k.enkidu.resolved));
       const seated = !!k && !!k.vimana && (k.riding || k.sk?.kind === 5) && k.vimana.on > 0.2;
       fake.gate = casting && !k?.enuma && !seated ? {} : null;
-      if (k?.enuma) {
+      if (cine) {
+        // Sinematik: Ea belum ada saat kunci dikeluarkan; menyatu (berputar) selama merah-merah; utuh lalu diayunkan
+        const ct = cine.t, red0 = cKey;
+        fake.ea = ct < red0 ? null : ct < cForm ? { t: GIL_Q.rise + GIL_Q.spin * 0.5 } : { t: T2 + 0.05 };
+      }
+      else if (k?.enuma) {
         // Enuma Elish: Ea diangkat tinggi ke langit selama charge, lalu diayunkan saat dilepaskan
         const T1 = GIL_Q.rise, ch = Math.min(1, k.enuma.t / KING.enuma.charge);
         fake.ea = { t: k.enuma.t >= KING.enuma.charge ? T2 + 0.05 : ch < 0.12 ? (ch / 0.12) * T1 * 0.999 : T1 + (T2 - T1) * 0.98 * ((ch - 0.12) / 0.88) };
@@ -513,6 +521,7 @@ function kingOfHeroes(): BossRig {
       else if (k?.sk && k.sk.kind === 10) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       else if (k?.sk && k.sk.kind === 11) fake.ea = { t: GIL_Q.rise + GIL_Q.spin * 0.5 };
       // Enuma Elish: Pemisah Langit & Bumi — Ea diangkat & berputar saat mengisi, lalu diarahkan menyapu arena
+      else if (k?.sk && (k.sk.kind === 13 || k.sk.kind === 14)) fake.ea = { t: k.sk.kind === 14 ? GIL_Q.rise + GIL_Q.spin * 0.5 : T2 + 0.3 };
       else if (k?.sk && k.sk.kind === 12) fake.ea = { t: k.sk.t < KING.sunder.charge ? GIL_Q.rise + GIL_Q.spin * 0.5 : GIL_Q.rise * 0.95 };
       else if (k?.phase3 && !(k.exhaust > 0)) fake.ea = { t: T2 + 0.3 };
       else fake.ea = null;
@@ -520,7 +529,9 @@ function kingOfHeroes(): BossRig {
       view.update(fake as unknown as Game, anim, () => {});
       // Pijakan portal emas: tampil saat terbang biasa; disembunyikan saat duduk di Vimana & saat charge Enuma Elish (diganti pusaran galaksi)
       const meroSk = k?.sk?.kind === 4 ? k.sk : null;
-      if (platform) platform.visible = !seated && !intro && !meroSk && !(k?.enuma && k.enuma.t < KING.enuma.charge + 0.9);
+      // Fase 3: pijakan emas disembunyikan saat skill Ea & sinematik (cukup aura merah, tanpa emas di bawah kaki)
+      const eaFx = !!k && (!!cine || (!!k.sk && k.sk.kind >= 10));
+      if (platform) platform.visible = !seated && !intro && !meroSk && !eaFx && !(k?.enuma && k.enuma.t < KING.enuma.charge + 0.9);
       const MC = KING.merodach, m1 = MC.descend, m2 = m1 + MC.draw, m3 = m2 + MC.aim, m4 = m3 + MC.dash;
       meroGrp.visible = !!meroSk && meroSk.t > m1 + MC.draw * 0.55;
       if (meroGrp.visible) meroAuraMat.opacity = 0.24 + Math.sin(t * 9) * 0.08;
@@ -613,7 +624,41 @@ function kingOfHeroes(): BossRig {
         r.head.rotation.set(0.12, 0, 0);
         r.legL.rotation.set(-0.25, 0, 0.08); r.legR.rotation.set(0.2, 0, -0.08);
       }
-      if (e.spawnT > 0 && !seated && !intro) { r.armL.rotation.set(0.1, 0, 0.5); r.armR.rotation.set(0.1, 0, -0.5); r.head.rotation.x = -0.2; }
+      // Sinematik Fase 3: tangan kiri menyentuh portal → kunci Ea diputar → Ea diangkat → diayunkan menghempaskan aura
+      if (cine) {
+        const ct = cine.t;
+        r.body.rotation.set(0, 0, 0);
+        r.legL.rotation.set(-0.15, 0, 0.1); r.legR.rotation.set(0.12, 0, -0.1);
+        if (ct < cKey) {
+          // tangan kanan terulur ke portal di depan, memutar kunci
+          const turn = ct > CC.portal ? Math.min(1, (ct - CC.portal) / CC.key) : 0;
+          r.armR.rotation.set(-1.45, 0, -0.1 + turn * 0.25); r.armL.rotation.set(0.25, 0, 0.75);
+          r.torso.rotation.set(0.05, -0.1, 0); r.head.rotation.set(-0.05, 0, 0);
+        } else if (ct < cForm) {
+          r.torso.rotation.set(-0.12, 0, 0); r.head.rotation.set(-0.3, 0, 0);
+          r.armL.rotation.set(0.2, 0, 0.5);
+        } else {
+          r.torso.rotation.set(0.25, 0, 0); r.head.rotation.set(0.15, 0, 0);
+          r.armR.rotation.set(-0.35, 0, -0.15); r.armL.rotation.set(0.35, 0, 0.45);
+          r.legL.rotation.set(-0.5, 0, 0.1); r.legR.rotation.set(0.4, 0, -0.1);
+        }
+      }
+      // Ea: Terjangan Raja — kuda-kuda rendah, Ea ditodongkan ke depan saat menerjang
+      const rushSk = k?.sk?.kind === 13 && !cine ? k.sk : null;
+      if (rushSk) {
+        const RC = KING.eaRush, cyc = RC.aim + RC.dash + RC.gap, u = rushSk.t % cyc;
+        r.body.rotation.set(0, 0, 0);
+        if (u < RC.aim) {
+          r.legL.rotation.set(-0.5, 0, 0.12); r.legR.rotation.set(0.45, 0, -0.12); r.body.position.y = -0.08;
+          r.torso.rotation.set(0.2, -0.4, 0); r.armR.rotation.set(-0.9, 0.2, -0.9); r.armL.rotation.set(-0.4, 0, 0.6); r.head.rotation.set(0.05, 0.35, 0);
+        } else if (u < RC.aim + RC.dash) {
+          r.legL.rotation.set(-0.85, 0, 0.08); r.legR.rotation.set(0.7, 0, -0.08); r.body.position.y = -0.12;
+          r.torso.rotation.set(0.42, 0, 0); r.armR.rotation.set(-1.6, 0, -0.05); r.armL.rotation.set(0.5, 0, 0.6); r.head.rotation.set(-0.15, 0, 0);
+        } else {
+          r.torso.rotation.set(0.15, 0.4, 0); r.armR.rotation.set(-0.8, 0, 0.5); r.armL.rotation.set(0.2, 0, 0.7);
+        }
+      }
+      if (e.spawnT > 0 && !seated && !intro && !cine) { r.armL.rotation.set(0.1, 0, 0.5); r.armR.rotation.set(0.1, 0, -0.5); r.head.rotation.x = -0.2; }
       // Simpan posisi dunia: ujung Ea, kaki & dada (efek & kamera membaca nilai ini)
       root.updateWorldMatrix(true, true);
       view.root.getWorldPosition(kingAnchor.feet);
