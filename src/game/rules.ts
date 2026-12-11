@@ -34,7 +34,7 @@ export const WORLD_ATTACKS = [
   ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Erupsi", "", "", "NUKE: Hujan Meteor Kaldera"],
   ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Singularity Collapse"],
   ["Hujan Pedang Emas", "Tombak Takhta", "Roda Eksekusi", "Gerhana Mahkota Hitam", "Badai Bulu Seraph & Salib Cahaya", "", "", "NUKE: Heavenly Ragnarok"],
-  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Pedang Purba", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Tebasan Tekanan Angin", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
+  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Tebasan Tekanan Angin", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -52,13 +52,16 @@ export const KING = {
   wall: { cols: 12, rows: 4, dur: 3.4, rate: 0.02, speed: 80, spread: 32, rowGap: 1.6, rowH: 3.2, aimed: 0.55, dmg: 0.08 },
   /** Rantai Enkidu: Perburuan — rantai melesat dari banyak portal di segala sisi dan MENGEJAR pemain ±3 detik.
    *  Bila tertangkap: dijerat brutal lalu Tembok Harta (Gate of Babylon) mengepung & menembak SERENTAK. */
-  hunt: { warn: 0.7, chase: 3.2, chains: 9, spawnR: 15, speed: 11.5, accel: 1.6, turn: 2.4, catchR: 1.1, bind: 2.6,
-    wallDelay: 0.55, wallR: 7.5, wallSpeed: 44, volleyGap: 0.38, dmg: 0.5 },
+  hunt: { warn: 0.7, chase: 3.2, chains: 9, spawnR: 15, speed: 11.5, accel: 1.6, turn: 2.4, catchR: 1.1, bind: 2.8,
+    wallDelay: 0.6, wallSpeed: 70, volleyGap: 0.4, stream: 0.03, dmg: 0.5 },
+  /** Pembukaan Lantai 101: Gilgamesh duduk di singgasana, berdiri, lalu berjalan angkuh menuruni tangga ke arena. */
+  intro: { sit: 2.8, stand: 0.8, walk: 5.2, rise: 0.8, endZ: -23 },
   /** Enuma Elish: Pemisah Langit & Bumi (Fate/Zero vs Iskandar) — Ea mengisi kekuatan lalu tebasan merah raksasa
    *  menyapu arena ±270°, membelah tanah. Dash menembus sapuan (iframe) atau berlindung di bawah kaki Gilgamesh. */
   sunder: { hover: 8, charge: 1.7, sweep: 2.8, arc: 4.7, w: 1.6, inner: 3.2, len: 44, dmg: 0.38, trail: 0.05 },
-  /** Merodach: pedang purba raksasa jatuh dari portal raksasa di atas pemain. */
-  merodach: { track: 1.5, lock: 0.55, r: 4.2, dmg: 0.32, height: 26, speed: 60, shards: 18 },
+  /** Merodach: Gilgamesh turun ke tanah, satu portal terbuka di sampingnya, ia mencabut Merodach lalu menerjang
+   *  lurus ke depan (damage kritikal). descend/draw/aim/dash/recover = durasi tiap tahap (detik). */
+  merodach: { descend: 0.7, draw: 1.0, aim: 0.75, lock: 0.25, dash: 0.34, recover: 1.0, len: 24, w: 1.9, dmg: 0.42, crit: 1.6 },
   /** Vimana (Fase 2): Gilgamesh duduk di singgasana kapal emas raksasa, terbang mengelilingi arena sepanjang Fase 2.
    *  Serbuan Langit = kapal melintas lurus di atas pemain sambil membom karpet senjata. */
   vimana: { warn: 1.0, fly: 2.6, height: 17, raidH: 12, len: 52, strip: 4.5, rate: 0.02, speed: 70, dmg: 0.08,
@@ -79,8 +82,9 @@ export const KING = {
   eaStorm: { hover: 6.2, waves: 3, per: 6, first: 0.9, gap: 1.05, warn: 0.85, r: 2.6, dmg: 0.12, spread: 22, auraR: 5.2, auraDmg: 0.04, auraTick: 0.5 },
   /** Penjara Babylon: cincin portal mengurung pemain dengan satu celah keluar. */
   prison: { portals: 30, r: 11.5, gap: 3, warn: 1.3, dur: 2.8, rate: 0.006, speed: 64, dmg: 0.08, rings: 7, aimed: 0.5 },
-  /** Ig-Alima (Gilgamesh Caster, FGO): barisan pedang raksasa menghujam berurutan dari Gilgamesh ke pemain. */
-  igalima: { count: 9, step: 3.2, delay: 0.14, warn: 0.9, r: 2.4, dmg: 0.2, speed: 58 },
+  /** Ig-Alima: barisan portal Gate of Babylon BIASA berjajar dari Gilgamesh ke pemain, tiap titik dihujam
+   *  pedang & tombak ukuran normal (per = jumlah senjata per titik). */
+  igalima: { count: 9, step: 3.2, delay: 0.14, warn: 0.9, r: 2.1, dmg: 0.18, speed: 64, per: 3 },
   /** Fase 2: portal pengintai di langit yang sesekali menembak pemain (King of Heroes serius). */
   sniper: { portals: 8, every: 1.9, dmg: 0.05, speed: 76 },
   /** Akurasi: bidikan memprediksi gerak pemain & senjata yang melintas dekat pemain ikut mengenai. */
@@ -95,10 +99,13 @@ export const KING = {
     ship: "GATE OF BABYLON RAKSASA — SENJATA RAKSASA DARI VIMANA, TERUS BERGERAK!",
     wall: "TEMBOK HARTA — BERGERAK KE SAMPING, HINDARI JALUR!",
     hunt: "RANTAI ENKIDU MENGEJAR — TERUS BERLARI & DASH MENGHINDAR!",
-    huntBound: "TERJERAT ENKIDU — TEMBOK HARTA MENGEPUNG!",
+    huntBound: "TERJERAT ENKIDU — TEMBOK BABYLON DIBUKA!",
     huntDodge: "RANTAI ENKIDU DIHINDARI!",
     sunder: "ENUMA ELISH: PEMISAH LANGIT & BUMI — DASH MENEMBUS SAPUAN!",
-    merodach: "MERODACH — LARI DARI LINGKARAN EMAS!",
+    merodach: "MERODACH — GILGAMESH AKAN MENERJANG! DASH KE SAMPING!",
+    merodachHit: "MERODACH — SERANGAN KRITIKAL!",
+    intro1: "Zasshu... beraninya kau menginjakkan kaki di Uruk.",
+    intro2: "Berlututlah di hadapan Raja. Akan kutunjukkan harta Babylon!",
     vimana: "VIMANA — MENJAUH DARI JALUR TERBANG!",
     prison: "PENJARA BABYLON — KUBAH HARTA! KELUAR LEWAT CELAH CAHAYA!",
     igalima: "IG-ALIMA — MENGHINDAR DARI GARIS PEDANG!",
