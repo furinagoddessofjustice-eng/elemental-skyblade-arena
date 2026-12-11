@@ -80,6 +80,10 @@ export const FX = {
   SANDSTORM: 31,
   /** Lempeng batu perisai Ali (E). */
   EARTHWALL: 32,
+  /** Tornado angin Arthur (E) — pusaran hijau/emas, BUKAN void ungu. */
+  CYCLONE: 33,
+  /** Gelombang sabit pasir Ali / bilah energi umum (berwarna sesuai c). */
+  CRESCENT: 34,
 } as const;
 /** palette index: 0 ice, 1 gold, 2 obsidian, 3 violet, 4 red, 5 green, 6 white */
 export interface Fx {
@@ -150,7 +154,7 @@ export interface Enemy {
 /** Gerakan boss yang dikendalikan simulasi; scene hanya membaca e.x / e.y / e.z. */
 export interface BossMove { t: number; dur: number; x0: number; z0: number; x1: number; z1: number; h: number; dust: number; }
 /** Jenis visual skill boss (dibaca scene/bossFx.ts). */
-export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8 } as const;
+export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -373,6 +377,8 @@ export interface Game {
   arthurSealN?: number;
   /** Firman: senjata aktif (0 pedang, 1 panah, 2 tombak, 3 kapak). */
   firmanW: number;
+  /** Sisa detik buff Amukan Raksasa (E Kapak Firman). */
+  firmanRage: number;
   /** Shield tim dari Ali (menyerap damage sebelum HP). */
   shield: number;
   shieldMax: number;
@@ -421,7 +427,7 @@ export function createGame(): Game {
     maxHp: BASE_HP,
     arthurBuffT: 0,
     arthurSpeedT: 0,
-    firmanW: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
+    firmanW: 0, firmanRage: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
     worldKills: 0,
     kills: 0,
@@ -1239,7 +1245,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
     if (ea.t >= T3 && !ea.boom) {
       ea.boom = true;
       areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke, { c: 4, source: 4 });
-      addFx(g, FX.CRACKS, ea.x, 0, ea.z, 4, 1, rnd() * 6, 4);
+      addFx(g, FX.CRACKS, ea.x, 0, ea.z, 2.4, 1, rnd() * 6, 4);
       // DoT listrik merah 75 DMG per 0.4 detik selama 4.5 detik
       g.zones.push({ x: ea.x, z: ea.z, r: 15, t: 4.5, tick: 0.4, interval: 0.4, dmg: 75, c: 4, source: 4 });
 
@@ -1298,55 +1304,60 @@ function arthurAttack(g: Game) {
 }
 
 function arthurSkill(g: Game) {
+  // INVISIBLE AIR — STRIKE AIR CHARGE: Arthur menerjang lurus diselimuti pusaran angin.
+  // Sepanjang jalur terjangan muncul tornado (AoE sesuai panjang jalur), musuh di jalur ikut tersedot ke tengah,
+  // lalu di ujung jalur angin meledak. Tidak ada lagi efek void ungu.
   const p = g.p;
   const h = g.heroes[5];
   if (!h) return;
-  h.eT = ARTHUR_E.dur;
-  g.arthurSpeedT = ARTHUR_E.buffDur;
-  p.castT = ARTHUR_E.dur; // tidak bisa serangan biasa selama E
+  const c = ARTHUR_E;
+  h.eT = c.dur;
+  g.arthurSpeedT = c.buffDur;
+  p.castT = c.dur;
   p.atkT = 0;
-  p.iframe = Math.max(p.iframe, 0.5);
-  // Setelah Excalibur semua efek & damage jadi EMAS (1), sebelumnya hijau angin (5)
+  p.iframe = Math.max(p.iframe, c.dur + 0.1);
   const elem = (g.arthurBuffT ?? 0) > 0 ? 1 : 5;
-  const D = ARTHUR_E.dmg;
-  lockTarget(g, 12);
+  const t = lockTarget(g, c.len + 4);
+  const len = t ? Math.min(c.len, Math.max(5, Math.hypot(t.x - p.x, t.z - p.z) + 3)) : c.len;
+  const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+  const x0 = p.x, z0 = p.z;
+  const end = constrainTerrain(g.wave, x0 + sin * len, z0 + cos * len);
+  const real = Math.hypot(end.x - x0, end.z - z0);
   sfx(g, "holy_e");
-  // INVISIBLE AIR (baru, beda dari serangan biasa):
-  // 1) kuda-kuda rendah, angin dihisap ke bilah (menarik musuh mendekat)
-  addFx(g, FX.SIGIL, p.x, 0, p.z, 0.5, 3.2, 0, elem);
-  addFx(g, FX.VORTEX, p.x, 1, p.z, 0.5, 0.55, 0, elem);
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e.kind === 2) continue;
-    const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
-    if (d > ARTHUR_E.r + 2 || d < 1.5) continue;
-    const pull = Math.min(d - 1.5, 2.5) / d, pos = constrainTerrain(g.wave, e.x + dx * pull, e.z + dz * pull);
-    e.x = pos.x; e.z = pos.z;
-  }
-  // 2) tebasan berputar 360° dua kali (badai angin di sekitar Arthur)
-  for (let n = 0; n < 2; n++) sched(g, 0.3 + n * 0.2, () => {
+  // 1) ancang-ancang: angin terhisap ke bilah
+  addFx(g, FX.RING, x0, 0.1, z0, 0.3, 2.4, 0, elem);
+  puff(g, elem, x0, 1, z0, 14, 4);
+  // 2) terjangan: maju bertahap, tornado tertinggal sepanjang jalur
+  const T0 = c.windup, STEPS = 10, hit = new Set<number>();
+  for (let i = 1; i <= STEPS; i++) sched(g, T0 + (i / STEPS) * c.dash, () => {
     if (g.active !== 5) return;
-    areaDamage(g, p.x, p.z, 5.2, D * 0.4, { c: elem });
-    addFx(g, FX.SLASH, p.x, p.y + 0.9, p.z, 0.3, 5.4, p.yaw + n * Math.PI, elem, n);
-    addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.3, 5.0, p.yaw + n * Math.PI + Math.PI / 2, elem, 1 - n);
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, 5.2, 0, elem);
-    puff(g, elem, p.x, 1, p.z, 22, 8);
-    g.shake = Math.max(g.shake, 0.22);
-    sfx(g, "obs_slash");
+    const k = i / STEPS;
+    const pos = constrainTerrain(g.wave, x0 + (end.x - x0) * k, z0 + (end.z - z0) * k);
+    p.x = pos.x; p.z = pos.z;
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      if (d2(e.x, e.z, p.x, p.z) > (c.w + e.r) ** 2) continue;
+      if (e.kind !== 2) { // tersedot ke garis jalur
+        const pp = constrainTerrain(g.wave, e.x + (p.x - e.x) * 0.35, e.z + (p.z - e.z) * 0.35); e.x = pp.x; e.z = pp.z;
+      }
+      if (hit.has(e.id)) continue;
+      hit.add(e.id);
+      damage(g, e, c.dmg * 0.55, { c: elem, slow: 1.5 });
+    }
+    if (i % 2 === 0) addFx(g, FX.CYCLONE, p.x, 0, p.z, 1.1, 1.1, p.yaw, elem);
+    puff(g, elem, p.x, 0.8, p.z, 6, 5);
   });
-  // 3) tebasan naik melepaskan TORNADO angin yang menerjang lurus ke depan
-  sched(g, 0.78, () => {
+  addFx(g, FX.THRUST, x0, 1.1, z0, T0 + c.dash + 0.15, real, p.yaw, elem, 2);
+  // 3) ujung jalur: ledakan pusaran angin, sekali lagi AoE sepanjang jalur
+  sched(g, T0 + c.dash + 0.05, () => {
     if (g.active !== 5) return;
-    lockTarget(g, 14);
-    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), len = 13;
-    lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, 2.2, D * 1.1, { c: elem, slow: 2 });
-    addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.45, len, p.yaw, elem, 2);
-    addFx(g, FX.SLASH, p.x, p.y + 1.4, p.z, 0.35, 6.2, p.yaw, elem, 0);
-    for (let k = 1; k <= 4; k++) sched(g, k * 0.07, () => {
-      const x = p.x + sin * k * 3, z = p.z + cos * k * 3;
-      addFx(g, FX.VORTEX, x, 1.2, z, 0.5, 0.42, 0, elem);
-      puff(g, elem, x, 1.4, z, 12, 6);
-    });
-    g.shake = Math.max(g.shake, 0.45);
+    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * 0.45, { c: elem, slow: 2 });
+    areaDamage(g, end.x, end.z, c.r, c.dmg * 0.6, { c: elem });
+    addFx(g, FX.CYCLONE, end.x, 0, end.z, 1.0, 1.9, p.yaw, elem);
+    addFx(g, FX.RING, end.x, 0.1, end.z, 0.5, c.r, 0, elem);
+    addFx(g, FX.SLASH, end.x, 1.3, end.z, 0.35, 6, p.yaw, elem, 0);
+    puff(g, elem, end.x, 1.2, end.z, 30, 9);
+    g.shake = Math.max(g.shake, 0.5);
     sfx(g, "break");
   });
 }
@@ -1492,25 +1503,32 @@ function lineDamage(g: Game, ax: number, az: number, bx: number, bz: number, w: 
 const FIRMAN_HIT: HitOpt = { c: 6, source: FIRMAN_HERO };
 function firmanAttack(g: Game, s: number) {
   const p = g.p, w = g.firmanW;
-  const base = FIRMAN.atk[w]?.[s] ?? 34;
+  const rage = g.firmanRage > 0;
+  const base = (FIRMAN.atk[w]?.[s] ?? 34) * (rage ? 1 + FIRMAN.rage.dmg : 1);
   const fin = s === 3;
+  const col = FIRMAN.color[w] ?? 6;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   if (w === 0) {
-    // Pedang: tebasan kiri-kanan, tusukan di combo terakhir
+    // Pedang: tebasan kiri-kanan cepat, combo terakhir melepaskan bilah sabit biru
     faceTarget(g, 6);
     meleeArc(g, FIRMAN.range[0], fin ? 1.4 : 1.1, base, FIRMAN_HIT);
-    addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.28, fin ? 4.8 : 4.2, p.yaw, 6, s % 2);
+    addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.28, fin ? 4.8 : 4.2, p.yaw + (s % 2 ? -0.25 : 0.25), col, s % 2);
+    puff(g, col, p.x + sin * 2, p.y + 1, p.z + cos * 2, 8, 5);
+    if (fin) {
+      lineDamage(g, p.x, p.z, p.x + sin * 9, p.z + cos * 9, 1.4, base * 0.6, FIRMAN_HIT);
+      addFx(g, FX.CRESCENT, p.x + sin, p.y + 1, p.z + cos, 0.45, 2.4, p.yaw, col, 8);
+    }
     sfx(g, "obs_slash");
     p.x += sin * 0.4; p.z += cos * 0.4;
   } else if (w === 1) {
-    // Panah: tembakan lurus menembus 1 musuh; combo terakhir 3 anak panah menyebar
+    // Panah: tembakan lurus menembus 1 musuh; combo terakhir 3 anak panah emas menyebar
     const t = lockTarget(g, FIRMAN.range[1]);
     const shots = fin ? [-0.16, 0, 0.16] : [0];
     for (const off of shots) {
       const a = p.yaw + off;
       const len = t && off === 0 ? Math.hypot(t.x - p.x, t.z - p.z) : FIRMAN.range[1];
       const ex = p.x + Math.sin(a) * len, ez = p.z + Math.cos(a) * len;
-      const f = addFx(g, FX.LASER, p.x + Math.sin(a) * 0.6, p.y + 1.3, p.z + Math.cos(a) * 0.6, 0.12, 0.07, a, 6);
+      const f = addFx(g, FX.LASER, p.x + Math.sin(a) * 0.6, p.y + 1.3, p.z + Math.cos(a) * 0.6, 0.14, fin ? 0.1 : 0.07, a, col);
       f.x2 = ex; f.y2 = p.y + 1.1; f.z2 = ez;
       let best: Enemy | null = null, bd = Infinity;
       for (const e of g.enemies) {
@@ -1519,26 +1537,36 @@ function firmanAttack(g: Game, s: number) {
         const d = d2(p.x, p.z, e.x, e.z);
         if (d < bd) { bd = d; best = e; }
       }
-      if (best) { damage(g, best, base, FIRMAN_HIT); puff(g, 6, best.x, best.r, best.z, 4, 3); }
+      if (best) { damage(g, best, base, FIRMAN_HIT); puff(g, col, best.x, best.r, best.z, 6, 3); }
     }
     sfx(g, "ice_shot");
   } else if (w === 2) {
-    // Tombak: tusukan panjang & sempit
+    // Tombak: tusukan panjang & sempit; combo terakhir tusukan beruntun
     faceTarget(g, 8);
-    const len = FIRMAN.range[2] + (fin ? 1.2 : 0);
+    const len = FIRMAN.range[2] + (fin ? 1.4 : 0);
     lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, fin ? 1.1 : 0.8, base, FIRMAN_HIT);
-    addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, fin ? 0.36 : 0.24, len, p.yaw, 6, s);
+    addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, fin ? 0.36 : 0.24, len, p.yaw, col, s);
+    if (fin) for (let i = 1; i <= 2; i++) sched(g, i * 0.08, () => { addFx(g, FX.THRUST, p.x, p.y + 1.0 + i * 0.15, p.z, 0.2, len, p.yaw + (i === 1 ? 0.08 : -0.08), col, 0); });
+    puff(g, col, p.x + sin * len, 1.1, p.z + cos * len, 8, 4);
     sfx(g, "obs_slash");
     p.x += sin * 0.55; p.z += cos * 0.55;
   } else {
-    // Kapak: ayunan berat & lebar, combo terakhir hantaman ke tanah
+    // Kapak: ayunan berat & lebar (paling sakit), combo terakhir hantaman ke tanah
     faceTarget(g, 6);
-    meleeArc(g, FIRMAN.range[3] + (fin ? 0.6 : 0), fin ? 1.6 : 1.3, base, FIRMAN_HIT);
-    addFx(g, FX.SLASH, p.x, p.y + (fin ? 0.6 : 1), p.z, 0.34, fin ? 5.2 : 4.6, p.yaw, 6, s % 2);
-    if (fin) { addFx(g, FX.RING, p.x + sin * 2, 0.1, p.z + cos * 2, 0.45, 4, 0, 6); g.shake = Math.max(g.shake, 0.35); puff(g, 7, p.x + sin * 2, 0.3, p.z + cos * 2, 18, 6); }
+    const n = meleeArc(g, FIRMAN.range[3] + (fin ? 0.8 : 0), fin ? 1.7 : 1.35, base, fin ? { ...FIRMAN_HIT, slow: 1.2 } : FIRMAN_HIT);
+    addFx(g, FX.SLASH, p.x, p.y + (fin ? 0.6 : 1), p.z, 0.34, fin ? 5.4 : 4.8, p.yaw, col, s % 2);
+    if (rage && n) heal(g, g.maxHp * FIRMAN.rage.heal * Math.min(3, n));
+    if (fin) {
+      const bx = p.x + sin * 2.2, bz = p.z + cos * 2.2;
+      areaDamage(g, bx, bz, 3.4, base * 0.5, FIRMAN_HIT);
+      addFx(g, FX.QUAKE, bx, 0.05, bz, 0.8, 4.2, p.yaw, col);
+      addFx(g, FX.RING, bx, 0.1, bz, 0.45, 4, 0, col);
+      g.shake = Math.max(g.shake, 0.45); puff(g, 7, bx, 0.3, bz, 22, 7);
+    }
     sfx(g, fin ? "obs_boom" : "obs_slash");
   }
-  return FIRMAN.atkDur[w]?.[s] ?? 0.4;
+  const dur = FIRMAN.atkDur[w]?.[s] ?? 0.4;
+  return w === 3 && rage ? dur * FIRMAN.rage.speed : dur;
 }
 /** Ganti senjata Firman: Pedang → Panah → Tombak → Kapak → Pedang (bisa kapan saja). */
 function firmanSwap(g: Game, h: Game["heroes"][number]) {
@@ -1552,53 +1580,87 @@ function firmanSwap(g: Game, h: Game["heroes"][number]) {
   sfx(g, "switch");
 }
 function firmanSkill(g: Game, h: Game["heroes"][number]) {
-  const p = g.p, w = g.firmanW;
+  const p = g.p, w = g.firmanW, col = FIRMAN.color[w] ?? 6;
+  const mul = g.firmanRage > 0 ? 1 + FIRMAN.rage.dmg : 1;
   h.eT = 0.6;
   if (w === 0) {
+    // BADAI PEDANG BINTANG: dua putaran tebasan, lalu tiga bilah sabit biru melesat ke depan
     const c = FIRMAN.skills[0];
-    areaDamage(g, p.x, p.z, c.r, c.dmg, FIRMAN_HIT);
-    addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.4, c.r, p.yaw, 6, 0);
-    addFx(g, FX.SLASH, p.x, p.y + 0.9, p.z, 0.4, c.r, p.yaw + Math.PI, 6, 1);
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.45, c.r, 0, 6);
-    puff(g, 6, p.x, 1, p.z, 24, 7);
-    g.shake = Math.max(g.shake, 0.3);
+    faceTarget(g, 10);
+    for (let n = 0; n < 2; n++) sched(g, n * 0.14, () => {
+      areaDamage(g, p.x, p.z, c.r, c.dmg * 0.6 * mul, FIRMAN_HIT);
+      addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.32, c.r, p.yaw + n * Math.PI, col, n);
+      addFx(g, FX.SLASH, p.x, p.y + 0.8, p.z, 0.32, c.r, p.yaw + n * Math.PI + Math.PI / 2, 6, 1 - n);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, c.r, 0, col);
+      puff(g, col, p.x, 1, p.z, 16, 7);
+    });
+    sched(g, 0.32, () => {
+      for (const off of [-0.3, 0, 0.3]) {
+        const a = p.yaw + off;
+        lineDamage(g, p.x, p.z, p.x + Math.sin(a) * c.waveLen, p.z + Math.cos(a) * c.waveLen, 1.2, c.wave * mul, FIRMAN_HIT);
+        addFx(g, FX.CRESCENT, p.x, p.y + 1, p.z, 0.5, 2.2, a, col, c.waveLen);
+      }
+      g.shake = Math.max(g.shake, 0.3);
+      sfx(g, "holy_shot");
+    });
     sfx(g, "obs_slash");
   } else if (w === 1) {
+    // HUJAN PANAH BINTANG: satu panah emas besar menembus barisan, lalu hujan panah di titik bidik
     const c = FIRMAN.skills[1];
-    const at = aimPoint(g, 8);
-    addFx(g, FX.SIGIL, at.x, 0, at.z, c.waves * c.gap + 0.3, c.r, 0, 6);
+    const t = lockTarget(g, c.len);
+    const a = p.yaw, ex = p.x + Math.sin(a) * c.len, ez = p.z + Math.cos(a) * c.len;
+    lineDamage(g, p.x, p.z, ex, ez, 1.3, c.pierce * mul, FIRMAN_HIT);
+    const f = addFx(g, FX.LASER, p.x + Math.sin(a) * 0.6, p.y + 1.3, p.z + Math.cos(a) * 0.6, 0.3, 0.22, a, col);
+    f.x2 = ex; f.y2 = p.y + 1.2; f.z2 = ez;
+    const at = t ? { x: t.x, z: t.z } : aimPoint(g, 8);
+    addFx(g, FX.SIGIL, at.x, 0, at.z, c.waves * c.gap + 0.4, c.r, 0, col);
     for (let i = 0; i < c.waves; i++) {
-      sched(g, 0.25 + i * c.gap, () => {
-        areaDamage(g, at.x, at.z, c.r, c.dmg, FIRMAN_HIT);
-        for (let j = 0; j < 5; j++) {
-          const a = rnd() * TAU, r = Math.sqrt(rnd()) * c.r, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
-          bolt(g, x + 0.6, 7, z - 0.4, x, 0.1, z, 6, 0.5);
+      sched(g, 0.3 + i * c.gap, () => {
+        areaDamage(g, at.x, at.z, c.r, c.dmg * mul, FIRMAN_HIT);
+        for (let j = 0; j < 6; j++) {
+          const aa = rnd() * TAU, r = Math.sqrt(rnd()) * c.r, x = at.x + Math.cos(aa) * r, z = at.z + Math.sin(aa) * r;
+          bolt(g, x + 0.6, 8, z - 0.4, x, 0.1, z, col, 0.5);
         }
-        addFx(g, FX.RING, at.x, 0.1, at.z, 0.3, c.r * 0.8, 0, 6);
+        addFx(g, FX.RING, at.x, 0.1, at.z, 0.3, c.r * 0.8, 0, col);
         sfx(g, "ice_shot");
       });
     }
+    sfx(g, "holy_shot");
   } else if (w === 2) {
+    // TERJANGAN NAGA: menerjang lurus menembus musuh, lalu memutar tombak di ujung jalur
     const c = FIRMAN.skills[2];
     faceTarget(g, c.len + 2);
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
     const x0 = p.x, z0 = p.z;
     const end = constrainTerrain(g.wave, p.x + sin * c.len, p.z + cos * c.len);
-    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg, FIRMAN_HIT);
+    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * mul, FIRMAN_HIT);
     p.x = end.x; p.z = end.z;
-    p.iframe = Math.max(p.iframe, 0.35);
-    addFx(g, FX.THRUST, x0, p.y + 1.1, z0, 0.4, c.len, p.yaw, 6, 3);
-    puff(g, 6, x0, 1, z0, 18, 6);
+    p.iframe = Math.max(p.iframe, 0.45);
+    addFx(g, FX.THRUST, x0, p.y + 1.1, z0, 0.4, c.len, p.yaw, col, 3);
+    addFx(g, FX.CYCLONE, x0 + sin * c.len * 0.5, 0, z0 + cos * c.len * 0.5, 0.6, 0.8, p.yaw, col);
+    puff(g, col, x0, 1, z0, 18, 6);
+    sched(g, 0.12, () => {
+      areaDamage(g, p.x, p.z, c.spinR, c.spin * mul, FIRMAN_HIT);
+      addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.3, c.spinR, p.yaw, col, 0);
+      addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.3, c.spinR, p.yaw + Math.PI, 6, 1);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, c.spinR, 0, col);
+      g.shake = Math.max(g.shake, 0.3);
+    });
     sfx(g, "dash");
   } else {
+    // AMUKAN RAKSASA: melompat & menghantam tanah, lalu Firman mengamuk (buff khusus Kapak)
     const c = FIRMAN.skills[3];
     p.castT = 0.5;
     sched(g, 0.28, () => {
-      areaDamage(g, p.x, p.z, c.r, c.dmg, { ...FIRMAN_HIT, slow: c.slow });
-      addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.r, 0, 6);
-      addFx(g, FX.DOME, p.x, 0, p.z, 0.4, c.r * 0.7, 0, 7);
+      areaDamage(g, p.x, p.z, c.r, c.dmg * mul, { ...FIRMAN_HIT, slow: c.slow });
+      addFx(g, FX.QUAKE, p.x, 0.05, p.z, 1.0, c.r + 1, p.yaw, col);
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.r, 0, col);
+      addFx(g, FX.ERUPTION, p.x, 0, p.z, 0.7, c.r * 0.7, 0, 4);
       puff(g, 7, p.x, 0.4, p.z, 36, 9);
-      g.shake = Math.max(g.shake, 0.6);
+      puff(g, 4, p.x, 1, p.z, 24, 6);
+      g.firmanRage = FIRMAN.rage.dur;
+      g.banner = { text: "AMUKAN RAKSASA — DAMAGE +40%, KAPAK LEBIH CEPAT & MENYERAP HP", t: 1.6 };
+      g.shake = Math.max(g.shake, 0.7);
       sfx(g, "obs_boom");
     });
   }
@@ -1674,7 +1736,12 @@ function aliAttack(g: Game, s: number) {
   meleeArc(g, fin ? 5.2 : 4.5, fin ? 1.6 : 1.25, ALI.atk[s] ?? 50, fin ? { ...ALI_HIT, slow: 1.5 } : ALI_HIT);
   addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.26, fin ? 5.2 : 4.5, p.yaw, 7, s % 2);
   puff(g, 7, p.x + Math.sin(p.yaw) * 2.2, 0.6, p.z + Math.cos(p.yaw) * 2.2, fin ? 22 : 9, 5);
-  if (fin) { addFx(g, FX.QUAKE, p.x + Math.sin(p.yaw) * 2.2, 0.05, p.z + Math.cos(p.yaw) * 2.2, 0.7, 3.6, p.yaw, 7); g.shake = Math.max(g.shake, 0.3); }
+  if (fin) {
+    addFx(g, FX.QUAKE, p.x + Math.sin(p.yaw) * 2.2, 0.05, p.z + Math.cos(p.yaw) * 2.2, 0.7, 3.6, p.yaw, 7); g.shake = Math.max(g.shake, 0.3);
+    // gelombang sabit pasir melesat lurus dari tebasan terakhir
+    lineDamage(g, p.x, p.z, p.x + Math.sin(p.yaw) * 10, p.z + Math.cos(p.yaw) * 10, 1.6, (ALI.atk[3] ?? 120) * 0.7, { ...ALI_HIT, slow: 1.2 });
+    addFx(g, FX.CRESCENT, p.x, 0.9, p.z, 0.55, 2.8, p.yaw, 7, 10);
+  } else addFx(g, FX.CRESCENT, p.x, 1.0, p.z, 0.22, 1.6, p.yaw + (s % 2 ? 0.2 : -0.2), 7, 2.4);
   sfx(g, fin ? "obs_boom" : "obs_slash");
   p.x += Math.sin(p.yaw) * 0.35; p.z += Math.cos(p.yaw) * 0.35;
   return fin ? 0.5 : 0.34;
@@ -1694,6 +1761,8 @@ function aliSkill(g: Game, h: Game["heroes"][number]) {
   areaDamage(g, p.x, p.z, c.r, c.dmg, { ...ALI_HIT, slow: c.slow });
   addFx(g, FX.EARTHWALL, p.x, 0, p.z, 0.9, 2.2, p.yaw, 7);
   addFx(g, FX.QUAKE, p.x, 0.05, p.z, 0.8, c.r, p.yaw, 7);
+  addFx(g, FX.CYCLONE, p.x, 0, p.z, 0.9, 1.4, 0, 7);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; addFx(g, FX.ERUPTION, p.x + Math.sin(a) * c.r * 0.75, 0, p.z + Math.cos(a) * c.r * 0.75, 0.7, 1.1, 0, 7); }
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.r, 0, 7);
   puff(g, 7, p.x, 0.6, p.z, 36, 7);
   g.shake = Math.max(g.shake, 0.35);
@@ -1712,6 +1781,7 @@ function aliBurst(g: Game, h: Game["heroes"][number]) {
   const sx = p.x + Math.sin(p.yaw) * 0.9, sz = p.z + Math.cos(p.yaw) * 0.9;
   sched(g, c.plant * 0.6, () => {
     addFx(g, FX.SANDSTORM, sx, 0, sz, c.dur - c.plant * 0.6, c.pullR * 0.55, 0, 7);
+    addFx(g, FX.CYCLONE, sx, 0, sz, c.dur - c.plant * 0.6, 1.5, 0, 7);
     addFx(g, FX.QUAKE, sx, 0.05, sz, 1.0, 5, p.yaw, 7);
     addFx(g, FX.RING, sx, 0.1, sz, 0.8, 6, 0, 7);
     puff(g, 7, sx, 0.6, sz, 30, 8);
@@ -2212,36 +2282,68 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   let wind = 2;
 
   if (e.boss === 6) {
-    // Celestial Sovereign: koreografi fisik pedang, tombak, roda, gerhana & bulu.
+    // Raja Seraph Surgawi: setiap skill punya visual fisik yang jelas (pedang jatuh, tombak dilempar, roda bilah, bulu tajam).
     const impact = CELESTIAL_IMPACT, x = p.x, z = p.z;
     if (pat === 0) {
+      // Hujan Pedang Penghakiman: pedang suci raksasa jatuh dari langit berpola spiral di sekitar pemain.
       for (let i = 0; i < 9; i++) {
-        const a = i * 2.4, r = i === 0 ? 0 : 3 + (i % 3) * 2.8;
-        T(0, x + Math.cos(a) * r, z + Math.sin(a) * r, 2.5, 1.1 + i * 0.16, 0.95, 0, impact.sword);
+        const a = i * 2.4, r = i === 0 ? 0 : 3 + (i % 3) * 2.8, sx = x + Math.cos(a) * r, sz = z + Math.sin(a) * r, dur = 1.1 + i * 0.16;
+        T(0, sx, sz, 2.5, dur, 0.95, 0, impact.sword);
+        bfx(g, BFX.SWORD, sx, 0, sz, dur + 0.9, { d: dur, r: 2.5, yaw: a, c: 1 });
       }
       wind = 3.1;
     } else if (pat === 1) {
-      for (let i = -1; i <= 1; i++) T(0, x + cy * i * 5, z - sy * i * 5, 3, 1.4 + (i + 1) * 0.32, 1.4, 0, impact.spear);
-      for (let i = 0; i < 6; i++) T(0, x + Math.cos(i * TAU / 6) * 9, z + Math.sin(i * TAU / 6) * 9, 2.4, 2.4, 1, 0, impact.spear, i * TAU / 6);
+      // Tombak Seraphim: tiga tombak cahaya dilempar ke arah pemain, lalu enam tombak mengepung.
+      for (let i = -1; i <= 1; i++) {
+        const tx = x + cy * i * 5, tz = z - sy * i * 5, dur = 1.4 + (i + 1) * 0.32;
+        T(0, tx, tz, 3, dur, 1.4, 0, impact.spear);
+        bfx(g, BFX.SPEAR, e.x, 9, e.z, dur + 0.8, { x2: tx, z2: tz, d: dur, r: 1.5, c: 1 });
+      }
+      for (let i = 0; i < 6; i++) {
+        const tx = x + Math.cos(i * TAU / 6) * 9, tz = z + Math.sin(i * TAU / 6) * 9;
+        T(0, tx, tz, 2.4, 2.4, 1, 0, impact.spear, i * TAU / 6);
+        bfx(g, BFX.SPEAR, tx + Math.cos(i * TAU / 6) * 6, 14, tz + Math.sin(i * TAU / 6) * 6, 3.1, { x2: tx, z2: tz, d: 2.4, r: 1.2, c: 1 });
+      }
       wind = 3.2;
     } else if (pat === 2) {
+      // Roda Ophanim: roda bilah raksasa berputar di sekeliling raja, roda kecil menyapu jalur depan pulang-pergi.
       T(2, e.x, e.z, 12, 1.5, 1.2, 0.7, impact.wheel);
-      for (let i = 1; i <= 5; i++) T(0, e.x + sy * i * 3, e.z + cy * i * 3, 2.5, 1.1 + i * 0.12, 1, 0, impact.wheel);
-      for (let i = 5; i >= 1; i--) T(0, e.x + sy * i * 3, e.z + cy * i * 3, 2.5, 2.5 + (5 - i) * 0.12, 1, 0, impact.wheel);
+      bfx(g, BFX.WHEEL, e.x, 0, e.z, 2.0, { d: 1.5, r: 12, c: 1 });
+      for (let i = 1; i <= 5; i++) {
+        T(0, e.x + sy * i * 3, e.z + cy * i * 3, 2.5, 1.1 + i * 0.12, 1, 0, impact.wheel);
+        bfx(g, BFX.WHEEL, e.x + sy * i * 3, 0, e.z + cy * i * 3, 1.5 + i * 0.12, { d: 1.1 + i * 0.12, r: 2.4, c: 1 });
+      }
+      for (let i = 5; i >= 1; i--) {
+        T(0, e.x + sy * i * 3, e.z + cy * i * 3, 2.5, 2.5 + (5 - i) * 0.12, 1, 0, impact.wheel);
+        bfx(g, BFX.WHEEL, e.x + sy * i * 3, 0, e.z + cy * i * 3, 2.9 + (5 - i) * 0.12, { d: 2.5 + (5 - i) * 0.12, r: 2.4, c: 1 });
+      }
       wind = 3.8;
     } else if (pat === 3) {
+      // Gerhana Mahkota Ilahi: cincin gerhana, pilar cahaya di pusat arena, enam pedang menancap di tepi.
       T(2, 0, 0, 15, 1.6, 1.25, 0.56, impact.eclipse);
       T(0, 0, 0, 7, 2.65, 1.4, 0, impact.eclipse);
-      for (let i = 0; i < 6; i++) T(0, Math.cos(i * TAU / 6) * 17, Math.sin(i * TAU / 6) * 17, 2.6, 2.1, 1, 0, impact.sword);
+      bfx(g, BFX.GEYSER, 0, 0, 0, 3.5, { d: 2.65, r: 7, c: 1 });
+      bfx(g, BFX.WHEEL, 0, 0, 0, 2.2, { d: 1.6, r: 15, c: 1 });
+      for (let i = 0; i < 6; i++) {
+        const sx = Math.cos(i * TAU / 6) * 17, sz = Math.sin(i * TAU / 6) * 17;
+        T(0, sx, sz, 2.6, 2.1, 1, 0, impact.sword);
+        bfx(g, BFX.SWORD, sx, 0, sz, 3.0, { d: 2.1, r: 2.6, yaw: i * TAU / 6, c: 1 });
+      }
       wind = 3.4;
     } else {
-      for (let i = 0; i < 6; i++) T(1, e.x, e.z, 23, 1.25 + i * 0.22, 1.05, 0.14, impact.feathers, e.yaw + i * TAU / 6);
+      // Badai Bulu Seraph: sayap mengibas, enam gelombang bulu tajam menyebar, lalu salib cahaya & roda.
+      for (let i = 0; i < 6; i++) {
+        const a = e.yaw + i * TAU / 6, at = 1.25 + i * 0.22;
+        T(1, e.x, e.z, 23, at, 1.05, 0.14, impact.feathers, a);
+        bfx(g, BFX.FEATHER, e.x, 2.2, e.z, at + 0.65, { d: at, r: 23, yaw: a, c: 1 });
+      }
       for (let k = 0; k < 4; k++) {
         const a = e.yaw + Math.PI / 4 + k * Math.PI / 2;
         T(1, e.x, e.z, 24, 2.9, 1.2, 0.09, 4, a);
         bfx(g, BFX.RAY, e.x, 0, e.z, 3.4, { d: 2.8, r: 24, yaw: a, c: 1 });
       }
       T(2, e.x, e.z, 16, 3.3, 1.25, 0.82, impact.wheel);
+      bfx(g, BFX.WHEEL, e.x, 0, e.z, 3.7, { d: 3.3, r: 16, c: 1 });
       wind = 3.8;
     }
     e.wind = wind;
@@ -2333,8 +2435,8 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       sched(g, 1.25, () => { if (alive()) { addFx(g, FX.ERUPTION, tx, 0, tz, 1.1, 7, 0, 4); puff(g, 4, tx, 0.5, tz, 80, 14); } });
       wind = 1.5;
     } else {
-      // Rantai Erupsi: letusan magma terus mengikuti jejak pemain.
-      for (let i = 0; i < 9; i++) sched(g, i * 0.3, () => { if (alive()) T(0, p.x, p.z, 3.4, 0.85, 0.95, 0, 2); });
+      // Rantai Geiser Magma: geiser lava menyembur mengikuti jejak pemain.
+      for (let i = 0; i < 9; i++) sched(g, i * 0.3, () => { if (!alive()) return; const gx = p.x, gz = p.z; T(0, gx, gz, 3.4, 0.85, 0.95, 0, 2); bfx(g, BFX.GEYSER, gx, 0, gz, 1.7, { d: 0.85, r: 3.4, c: 4 }); });
       wind = 3.0;
     }
   } else {
@@ -3468,6 +3570,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   g.banner.t = max0(g.banner.t - dt);
     if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
   if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
+  if (g.firmanRage) g.firmanRage = max0(g.firmanRage - dt);
   // Seal Thirteen: jendela 3 detik untuk dash ke-2 & ke-3, lewat itu cooldown jalan
   if (g.arthurSealT) {
     g.arthurSealT = max0(g.arthurSealT - dt);
@@ -3850,7 +3953,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       if (e.tacticT <= 0) {
         e.tacticT = 6;
         const target=constrainTerrain(g.wave,p.x-Math.sin(p.yaw)*4,p.z-Math.cos(p.yaw)*4);
-        addFx(g,FX.VORTEX,e.x,1,e.z,.5,.4,0,3);
+        addFx(g,FX.RING,e.x,.1,e.z,.5,2.2,0,3);puff(g,3,e.x,1,e.z,14,4);
         e.x=target.x;e.z=target.z;e.wind=.8;
         addFx(g,FX.RING,e.x,.1,e.z,.8,3,0,3);
       }
@@ -4060,6 +4163,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     g.waveT -= dt;
     if (g.waveT <= 0) spawnWave(g);
   } else if (g.enemies.length === 0 && g.wave < SECRET_STAGE) {
+    // Bersihkan sisa skill musuh/boss dari lantai sebelumnya (tidak ada efek nyasar di lantai baru)
+    g.tele = []; g.bfx = []; g.bossNuke = null;
     g.wave++;
     g.waveT = g.wave === SECRET_STAGE ? 4 : 2.5;
     if (g.wave === SECRET_STAGE) g.banner = { text: "LANTAI 101 — TRIAL OF HUMANITY", t: 3.5 };
