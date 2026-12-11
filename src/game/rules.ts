@@ -1,7 +1,7 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [8, 6, 5, 12, 1] as const;
+export const HERO_DAMAGE = [8, 6, 5, 12, 1, 1, 5, 4] as const;
 export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
 export function elementalReaction(aura: number, incoming: number) {
   if (aura < 0 || aura === incoming) return null;
@@ -34,7 +34,7 @@ export const WORLD_ATTACKS = [
   ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Erupsi", "", "", "NUKE: Hujan Meteor Kaldera"],
   ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Singularity Collapse"],
   ["Hujan Pedang Emas", "Tombak Takhta", "Roda Eksekusi", "Gerhana Mahkota Hitam", "Badai Bulu Seraph & Salib Cahaya", "", "", "NUKE: Heavenly Ragnarok"],
-  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Tebasan Tekanan Angin", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
+  ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -43,7 +43,7 @@ export const KING = {
   hover: 4.6,
   /** Ketinggian melayang saat tidak sedang menyerang (sebelumnya 0.5). */
   idleHover: 3.4,
-  gate: { portals: 64, dur: 4.6, rate: 0.022, speed: 72, hitR: 1.5, dmg: 0.07, nearPlayer: 0.6 },
+  gate: { portals: 64, dur: 4.6, rate: 0.022, speed: 72, hitR: 1.5, dmg: 0.06, nearPlayer: 0.6 },
   enkidu: { warn: 1.2, r: 2.6, bind: 2.2, portals: 56, volley: 110, total: 0.6 },
   /** Skala model boss di scene (rig root). Dipakai juga untuk menghitung posisi dunia (petir, kamera, kursi Vimana). */
   modelScale: 1.45,
@@ -53,15 +53,15 @@ export const KING = {
   /** Rantai Enkidu: Perburuan — rantai melesat dari banyak portal di segala sisi dan MENGEJAR pemain ±3 detik.
    *  Bila tertangkap: dijerat brutal lalu Tembok Harta (Gate of Babylon) mengepung & menembak SERENTAK. */
   hunt: { warn: 0.7, chase: 3.2, chains: 9, spawnR: 15, speed: 11.5, accel: 1.6, turn: 2.4, catchR: 1.1, bind: 2.8,
-    wallDelay: 0.6, wallSpeed: 70, volleyGap: 0.4, stream: 0.03, dmg: 0.5 },
+    wallDelay: 0.6, wallSpeed: 70, volleyGap: 0.4, stream: 0.03, dmg: 0.42 },
   /** Pembukaan Lantai 101: Gilgamesh duduk di singgasana, berdiri, lalu berjalan angkuh menuruni tangga ke arena. */
   intro: { sit: 2.8, stand: 0.8, walk: 5.2, rise: 0.8, endZ: -23 },
   /** Enuma Elish: Pemisah Langit & Bumi (Fate/Zero vs Iskandar) — Ea mengisi kekuatan lalu tebasan merah raksasa
    *  menyapu arena ±270°, membelah tanah. Dash menembus sapuan (iframe) atau berlindung di bawah kaki Gilgamesh. */
-  sunder: { hover: 8, charge: 1.7, sweep: 2.8, arc: 4.7, w: 1.6, inner: 3.2, len: 44, dmg: 0.38, trail: 0.05 },
+  sunder: { hover: 8, charge: 1.7, sweep: 2.8, arc: 4.7, w: 1.6, inner: 3.2, len: 44, dmg: 0.32, trail: 0.05 },
   /** Merodach: Gilgamesh turun ke tanah, satu portal terbuka di sampingnya, ia mencabut Merodach lalu menerjang
    *  lurus ke depan (damage kritikal). descend/draw/aim/dash/recover = durasi tiap tahap (detik). */
-  merodach: { descend: 0.7, draw: 1.0, aim: 0.75, lock: 0.25, dash: 0.34, recover: 1.0, len: 24, w: 1.9, dmg: 0.42, crit: 1.6 },
+  merodach: { descend: 0.7, draw: 1.0, aim: 0.75, lock: 0.25, dash: 0.34, recover: 1.0, len: 24, w: 1.9, dmg: 0.34, crit: 1.6 },
   /** Vimana (Fase 2): Gilgamesh duduk di singgasana kapal emas raksasa, terbang mengelilingi arena sepanjang Fase 2.
    *  Serbuan Langit = kapal melintas lurus di atas pemain sambil membom karpet senjata. */
   vimana: { warn: 1.0, fly: 2.6, height: 17, raidH: 12, len: 52, strip: 4.5, rate: 0.02, speed: 70, dmg: 0.08,
@@ -73,18 +73,19 @@ export const KING = {
      *  (cruiseR = jarak dari pusat, sway = lebar ayunan dalam radian, swaySpeed = kecepatan ayunan). */
     cruiseR: 23, sway: 0.75, swaySpeed: 0.16 },
   /** Vimana: Gate of Babylon Raksasa (Fate/Zero) — portal raksasa di sekitar kapal menembakkan senjata proyektil raksasa. */
-  ship: { warn: 1.1, dur: 3.8, portals: 8, every: 0.22, speed: 62, dmg: 0.13, r: 2.3, big: 2.4, size: 1.9, small: 0.08, smallDmg: 0.06, smallSpeed: 74 },
+  ship: { warn: 1.1, dur: 3.8, portals: 8, every: 0.22, speed: 62, dmg: 0.11, r: 2.3, big: 2.4, size: 1.9, small: 0.08, smallDmg: 0.06, smallSpeed: 74 },
   /** Vimana: Salvo Sayap Harta — portal berjajar di kedua sisi kapal, menyapu arena kiri→kanan. */
   broadside: { warn: 0.9, dur: 3.0, portals: 6, rate: 0.045, speed: 72, dmg: 0.07, spread: 15, size: 1.25 },
-  /** Ea (Fase 3, belum full power): tebasan tekanan angin — laser merah beruntun dari ujung Ea. */
-  eaLaser: { hover: 6.2, beams: 7, first: 0.8, gap: 0.5, warn: 0.42, w: 1.25, dmg: 0.11, over: 7, len: 0.32 },
+  /** Ea (Fase 3, belum full power): Gelombang Aura — Ea diangkat & berputar, aura angin merah membesar lalu
+   *  dilepas sebagai beberapa gelombang cincin angin yang menyebar dari Gilgamesh. Dash menembus gelombang (iframe). */
+  eaAura: { hover: 6.2, charge: 1.4, waves: 3, gap: 0.9, speed: 13, w: 1.4, maxR: 30, dmg: 0.11 },
   /** Ea (Fase 3, belum full power): badai petir purba — aura listrik merah + sambaran petir bergelombang. */
-  eaStorm: { hover: 6.2, waves: 3, per: 6, first: 0.9, gap: 1.05, warn: 0.85, r: 2.6, dmg: 0.12, spread: 22, auraR: 5.2, auraDmg: 0.04, auraTick: 0.5 },
+  eaStorm: { hover: 6.2, waves: 3, per: 6, first: 0.9, gap: 1.05, warn: 0.85, r: 2.6, dmg: 0.1, spread: 22, auraR: 5.2, auraDmg: 0.04, auraTick: 0.5 },
   /** Penjara Babylon: cincin portal mengurung pemain dengan satu celah keluar. */
   prison: { portals: 30, r: 11.5, gap: 3, warn: 1.3, dur: 2.8, rate: 0.006, speed: 64, dmg: 0.08, rings: 7, aimed: 0.5 },
   /** Ig-Alima: barisan portal Gate of Babylon BIASA berjajar dari Gilgamesh ke pemain, tiap titik dihujam
    *  pedang & tombak ukuran normal (per = jumlah senjata per titik). */
-  igalima: { count: 9, step: 3.2, delay: 0.14, warn: 0.9, r: 2.1, dmg: 0.18, speed: 64, per: 3 },
+  igalima: { count: 9, step: 3.2, delay: 0.14, warn: 0.9, r: 2.1, dmg: 0.15, speed: 64, per: 3 },
   /** Fase 2: portal pengintai di langit yang sesekali menembak pemain (King of Heroes serius). */
   sniper: { portals: 8, every: 1.9, dmg: 0.05, speed: 76 },
   /** Akurasi: bidikan memprediksi gerak pemain & senjata yang melintas dekat pemain ikut mengenai. */
@@ -92,10 +93,10 @@ export const KING = {
   text: {
     enuma: "ENUMA ELISH: LARI KE ZONA SUCI — DI LUAR ZONA = MATI!",
     enkidu: "JERAT ENKIDU — DASH KELUAR DARI LINGKARAN!",
-    bound: "TERJERAT! QUICK-SWAP KE HEALER / SHIELDER!",
+    bound: "TERJERAT! QUICK-SWAP KE HEALER / ALI (SHIELDER)!",
     exhaust: "GILGAMESH KELELAHAN — DEF −50%! SERANG DENGAN BURST!",
-    phase2: "GILGAMESH MENAIKI VIMANA — LANGIT URUK MEMERAH!",
-    phase3: "GILGAMESH TURUN DARI VIMANA — EA DIHUNUS! BERSIAP ENUMA ELISH!",
+    phase2: "GILGAMESH MENAIKI VIMANA — TENGAH MALAM URUK!",
+    phase3: "GILGAMESH TURUN DARI VIMANA — LANGIT MEMERAH, EA DIHUNUS!",
     ship: "GATE OF BABYLON RAKSASA — SENJATA RAKSASA DARI VIMANA, TERUS BERGERAK!",
     wall: "TEMBOK HARTA — BERGERAK KE SAMPING, HINDARI JALUR!",
     hunt: "RANTAI ENKIDU MENGEJAR — TERUS BERLARI & DASH MENGHINDAR!",
@@ -111,7 +112,7 @@ export const KING = {
     igalima: "IG-ALIMA — MENGHINDAR DARI GARIS PEDANG!",
     sniper: "GATE OF BABYLON TERBUKA PENUH — JANGAN BERHENTI BERGERAK!",
     broadside: "SALVO SAYAP HARTA — SAPUAN DARI SISI VIMANA, LARI KE ARAH BERLAWANAN!",
-    eaLaser: "EA: TEBASAN TEKANAN ANGIN — HINDARI GARIS MERAH!",
+    eaAura: "EA: GELOMBANG AURA — DASH MENEMBUS CINCIN ANGIN MERAH!",
     eaStorm: "EA: BADAI PETIR PURBA — MENJAUH DARI GILGAMESH & LINGKARAN PETIR!",
     win: "Manusia yang layak... Kekuatanku kini menjadi milikmu!",
     /** Dialog saat bar nyawa pecah (break fase). */
@@ -257,7 +258,35 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Pierro", element: "Electro", eName: "Pusaran", qName: "Domain Badai", eCd: 14, qCd: 22 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 8 },
+  { name: "Firman", element: "Netral", eName: "Teknik Senjata", qName: "Serbuan Petualang", eCd: 7, qCd: 16, rName: "Ganti Senjata", rCd: 0.5 },
+  { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 14, qCd: 20 },
 ];
+/** Indeks hero baru di HEROES. */
+export const FIRMAN_HERO = 6;
+export const ALI_HERO = 7;
+/** Firman — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
+ *  Tiap senjata punya serangan biasa sendiri + satu skill E. Angka damage dikali HERO_DAMAGE[6]. */
+export const FIRMAN = {
+  weapons: ["Pedang", "Panah", "Tombak", "Kapak"] as const,
+  atk: [[34, 38, 42, 70], [24, 24, 26, 44], [40, 40, 46, 74], [58, 62, 68, 112]] as const,
+  atkDur: [[0.36, 0.36, 0.4, 0.58], [0.3, 0.3, 0.3, 0.42], [0.42, 0.42, 0.46, 0.6], [0.56, 0.56, 0.6, 0.8]] as const,
+  range: [4.2, 20, 6.2, 4.6] as const,
+  skills: [
+    { name: "Tebasan Berputar", r: 4.8, dmg: 150 },
+    { name: "Hujan Panah", r: 4.6, dmg: 52, waves: 5, gap: 0.22 },
+    { name: "Terjangan Tombak", len: 9, w: 1.7, dmg: 185 },
+    { name: "Hantaman Bumi", r: 5.6, dmg: 230, slow: 2.5 },
+  ] as const,
+  q: { hits: 4, gap: 0.24, r: 6.2, dmg: 120, fin: 220 },
+};
+/** Ali — shielder elemen Tanah dengan Zulfikar. Shield melindungi seluruh tim (HP tim dipakai bersama).
+ *  Ultimate: taunt 5 detik (semua musuh/boss/world boss menyerang Ali, termasuk setelah kamu ganti hero),
+ *  shield diperbarui lebih tebal, heal tipis, dan counter attack setiap kali Ali diserang. */
+export const ALI = {
+  atk: [40, 44, 50, 88] as const,
+  e: { shield: 0.3, dur: 10, r: 5, dmg: 90, slow: 2 },
+  q: { dur: 5, shield: 0.55, shieldDur: 10, heal: 0.012, reduction: 0.35, counter: 140, counterR: 4.8, counterCd: 0.18 },
+};
 
 /** Party: hanya 3 hero dibawa ke dalam satu permainan agar ringan & mudah dikendalikan. */
 export const PARTY_SIZE = 3;
@@ -294,6 +323,9 @@ export function bossType(wave: number) {
 }
 
 /** Enemy kinds: 0 slime, 1 goblin, 2 boss, 3 bat, 4 brute, 5 shaman. Rebalanced for solid hack-and-slash combat. */
+/** Pengali damage musuh tambahan (penyesuaian kesulitan): boss biasa & world boss dinerf agar skill
+ *  beruntun tidak menumpuk jadi one-shot; elite tidak terlalu sering muncul. */
+export const HOSTILE_ATK = { boss: 0.65, world: 0.5, eliteCap: 0.3 };
 export const ENEMY_STATS = [
   { hp: 220, atk: 45, r: 0.7, speed: 3.2 },
   { hp: 340, atk: 62, r: 0.6, speed: 4.4 },
@@ -321,8 +353,8 @@ export function bossDef(boss: number) {
 export function waveSpec(wave: number) {
   const boss = isBossWave(wave);
   const world = isWorldBossWave(wave);
-  const total = world ? 10 : boss ? 8 : Math.min(6 + Math.floor(wave * 1.2), 22);
-  const zoneBonus = 1 + 0.35 * mobZone(wave);
+  const total = world ? 8 : boss ? 6 : Math.min(6 + Math.floor(wave * 0.6), 16);
+  const zoneBonus = 1 + 0.25 * mobZone(wave);
 
   // Each regular wave rotates a squad pattern so consecutive waves never feel identical.
   const pattern = boss ? 0 : wave % 4;
@@ -347,8 +379,10 @@ export function waveSpec(wave: number) {
     bats,
     brutes,
     shamans,
-    hpMul: (1 + 0.22 * (wave - 1)) * zoneBonus,
-    atkMul: (1 + 0.11 * (wave - 1)) * (1 + 0.2 * mobZone(wave)),
+    // Kurva baru yang lebih landai: damage musuh naik pelan (±6% HP tim per pukulan di semua lantai),
+    // HP musuh tetap naik tapi tidak "gila" di lantai atas.
+    hpMul: (1 + 0.16 * (wave - 1)) * zoneBonus,
+    atkMul: (1 + 0.045 * (wave - 1)) * (1 + 0.1 * mobZone(wave)),
     bossHpMul: (1 + 0.07 * (wave - 1)) * (world ? COMBAT.worldHp : COMBAT.bossHp),
   };
 }
