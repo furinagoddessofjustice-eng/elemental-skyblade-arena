@@ -85,31 +85,32 @@ export function treasureBuilders(): PB[] {
     .add(tor(0.14, 0.03, TAU, 12), G, [0, 0, 1.05], [0, 0.35, 0]).add(tor(0.11, 0.028, TAU, 12), G, [0, 0, 1.4], [0, -0.35, 0]).add(tor(0.075, 0.024, TAU, 12), G, [0, 0, 1.75], [0, 0.35, 0]).add(tor(0.05, 0.02, TAU, 10), G, [0, 0, 2.0]);
   const v9 = new PB().add(cyl(0.04, 0.04, 2.6, 6), G, Z0, [PI / 2, 0, 0]).aim(crystal(0.15, 0.85, 4, 0.25), P, [0, 0, 1.25], [0, 0, 1]).aim(crystal(0.12, 0.6, 4, 0.25), P, [0, 0, -1.25], [0, 0, -1])
     .add(tor(0.07, 0.025, TAU, 10), D, [0, 0, 1.2]).add(tor(0.07, 0.025, TAU, 10), D, [0, 0, -1.2]).add(oct(0.1), R, [0, 0, 0]).add(box(0.08, 0.08, 0.5), D, [0, 0, 0]);
-  // 10: Merodach (sesuai referensi) — pedang panjang lurus: bilah perak ramping dengan rusuk tengah & ukiran dekat pangkal,
-  //     crossguard emas pucat melengkung seperti bulan sabit (ujung naik ke arah bilah), cincin biru, gagang emas, pommel bulat.
-  const SILV = 0xe9edf3, SILV2 = 0xbfc6d2, PG = 0xe2cf7a, PG2 = 0xb9a24e, BLUE = 0x23308f;
+  // 10: Merodach (sesuai foto referensi, didesain ulang) — bilah perak panjang & ramping meruncing halus dengan rusuk tengah,
+  //     crossguard emas berbentuk bulan sabit utuh (ujung melengkung naik ke arah bilah, berujung bulat), cincin biru
+  //     di bawah guard, gagang emas ramping berbalut, pommel bulat dengan cincin perak.
+  const SILV = 0xeef2f7, SILV2 = 0xc3cad6, PG = 0xe8cf72, PG2 = 0xb8963e, BLUE = 0x2440b8;
+  const blade: [number, number][] = [[-0.095, 0.04], [0.095, 0.04], [0.09, 1.85], [0.07, 2.12], [0.035, 2.3], [0, 2.4], [-0.035, 2.3], [-0.07, 2.12], [-0.09, 1.85]];
+  const edge = blade.map(([x, z]) => [x * 1.12, z < 0.1 ? z : z + 0.02] as [number, number]);
+  const ridge: [number, number][] = [[-0.022, 0.12], [0.022, 0.12], [0.018, 2.05], [0, 2.26], [-0.018, 2.05]];
+  const guard: [number, number][] = [];
+  const GN = 14;
+  for (let i = 0; i <= GN; i++) { const u = (i / GN) * 2 - 1; guard.push([u * 0.5, 0.07 + 0.25 * u * u]); }
+  for (let i = GN; i >= 0; i--) { const u = (i / GN) * 2 - 1; guard.push([u * 0.47, -0.05 + 0.29 * u * u]); }
   const mero = new PB()
-    .add(box(0.2, 0.04, 2.25), SILV, [0, 0, 1.12])                 // bilah
-    .add(box(0.035, 0.055, 2.15), 0xffffff, [0, 0, 1.08])           // rusuk tengah mengilap
-    .add(box(0.21, 0.025, 2.2), SILV2, [0, 0, 1.11])                // tepi tajam
-    .aim(shard(0.2, 0.32, 0.2), SILV, [0, 0, 2.24], [0, 0, 1])     // ujung runcing
-    .add(box(0.16, 0.05, 0.24), SILV2, [0, 0, 0.17])                // ukiran dekat pangkal
-    .add(box(0.05, 0.065, 0.16), PG, [0, 0, 0.14]);
-  for (let i = 0; i < 3; i++) mero.add(box(0.03, 0.06, 0.04), 0x8a93a3, [-0.05 + i * 0.05, 0, 0.22]);
-  // crossguard melengkung: ruas-ruas mengikuti busur (tengah di bawah, ujung naik ke arah bilah)
-  const GN = 11;
-  for (let i = 0; i < GN; i++) {
-    const u = (i / (GN - 1)) * 2 - 1, x = u * 0.5, z = 0.02 + u * u * 0.17;
-    const slope = Math.atan2(2 * u * 0.17, 0.5);
-    mero.add(box(0.11, 0.075, 0.085 - Math.abs(u) * 0.02), i % 2 ? PG : PG2, [x, 0, z], [0, -slope, 0]);
-  }
-  mero.add(box(0.26, 0.09, 0.12), PG, [0, 0, 0.02])                 // pusat guard
-    .add(sph(0.045, 8, 6), PG, [0.51, 0, 0.2]).add(sph(0.045, 8, 6), PG, [-0.51, 0, 0.2])
-    .add(cyl(0.05, 0.05, 0.07, 10), BLUE, [0, 0, -0.08], [PI / 2, 0, 0])   // cincin biru
-    .add(cyl(0.042, 0.052, 0.5, 10), PG, [0, 0, -0.37], [PI / 2, 0, 0])   // gagang emas meruncing
-    .add(tor(0.05, 0.01, TAU, 10), PG2, [0, 0, -0.24]).add(tor(0.048, 0.01, TAU, 10), PG2, [0, 0, -0.5])
-    .add(sph(0.075, 10, 8), PG, [0, 0, -0.66], Z0, [1, 1, 0.8])           // pommel bulat
-    .add(tor(0.06, 0.016, TAU, 12), SILV, [0, 0, -0.7], [0, PI / 2, 0]);  // cincin perak pommel
+    .add(slabXZ(edge, 0.016), SILV2)                                   // tepi tajam (sedikit lebih lebar & tipis)
+    .add(slabXZ(blade, 0.036), SILV)                                   // bilah
+    .add(slabXZ(ridge, 0.058), 0xffffff)                               // rusuk tengah mengilap
+    .add(box(0.12, 0.05, 0.16), SILV2, [0, 0, 0.16])                   // ukiran dekat pangkal
+    .add(box(0.04, 0.062, 0.1), PG, [0, 0, 0.15])
+    .add(slabXZ(guard, 0.085), PG)                                     // crossguard bulan sabit
+    .add(slabXZ(guard.map(([x, z]) => [x * 0.92, z + 0.012] as [number, number]), 0.1), PG2, [0, 0, 0])
+    .add(sph(0.05, 10, 8), PG, [0.5, 0, 0.32]).add(sph(0.05, 10, 8), PG, [-0.5, 0, 0.32]) // ujung guard bulat
+    .add(oct(0.045), BLUE, [0, 0.045, 0.03])                           // permata kecil di tengah guard
+    .add(cyl(0.046, 0.046, 0.08, 12), BLUE, [0, 0, -0.08], [PI / 2, 0, 0])   // cincin biru
+    .add(cyl(0.034, 0.042, 0.46, 10), PG, [0, 0, -0.35], [PI / 2, 0, 0])     // gagang emas ramping
+    .add(tor(0.04, 0.009, TAU, 10), PG2, [0, 0, -0.2]).add(tor(0.039, 0.009, TAU, 10), PG2, [0, 0, -0.33]).add(tor(0.038, 0.009, TAU, 10), PG2, [0, 0, -0.46])
+    .add(sph(0.068, 12, 10), PG, [0, 0, -0.63], Z0, [1, 1, 0.85])           // pommel bulat
+    .add(tor(0.056, 0.014, TAU, 14), SILV, [0, 0, -0.66], [0, PI / 2, 0]);  // cincin perak pommel
   return [sword, spear, wavy, axe, v4, v5, v6, v7, v8, v9, mero];
 }
 
