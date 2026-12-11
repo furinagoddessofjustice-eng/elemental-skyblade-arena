@@ -1,3 +1,4 @@
+// FILE: src/game/scene/kingFx.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/kingFx.ts)
 // Efek Secret Final Boss Gilgamesh: portal GOB & senjata (InstancedMesh, tetap 60 FPS), jerat Enkidu, zona suci & Enuma Elish.
 import * as THREE from "three";
 import type { Game } from "../engine";
@@ -526,6 +527,69 @@ export function createKingFx() {
   const merBoom = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), merBoomMat); root.add(merBoom);
   const bladeRings = inst(new THREE.TorusGeometry(1, 0.05, 6, 32), add(0xffb48a, 0.7), 12);
   const merDust = inst(new THREE.CylinderGeometry(0.03, 0.1, 1, 4).rotateX(PI / 2), add(0xffd27a, 0.75), 24);
+
+  // ---------- Ea (Fase 3): Terjangan Raja Penakluk — garis bidik, aura merah & jejak tanah terbakar ----------
+  const rushLineMat = add(0xff2a14, 0), rushCoreMat = add(0xffc0a0, 0);
+  const lanePlane = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5);
+  const rushLine = new THREE.Mesh(lanePlane, rushLineMat), rushCore = new THREE.Mesh(lanePlane, rushCoreMat);
+  rushLine.position.y = 0.09; rushCore.position.y = 0.1; root.add(rushLine, rushCore);
+  const RUSHT = 48;
+  const rushTrail = inst(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), add(0xff2010, 0.55), RUSHT);
+  const rushTrailDark = inst(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), darkMat(0.5), RUSHT);
+  const rushAura = glowSprite(0xff1a0a, 8, 0), rushAura2 = glowSprite(0x2a0006, 12, 0); rushAura2.material.blending = THREE.NormalBlending;
+  root.add(rushAura2, rushAura);
+  const RUSHW = 28;
+  const rushWind = inst(new THREE.CylinderGeometry(0.04, 0.2, 1, 4).rotateX(PI / 2), add(0xff3a1a, 0.75), RUSHW);
+
+  // ---------- Ea (Fase 3): Badai Retakan Dimensi — pusaran ruang robek merah-hitam ----------
+  const RIFTS = 6;
+  const riftWarnRing = inst(new THREE.RingGeometry(0.9, 1, 48).rotateX(-PI / 2), add(0xff2a14, 0.85), RIFTS);
+  const riftWarnFill = inst(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), add(0xff1a0a, 0.2), RIFTS);
+  const riftGeo = new THREE.CylinderGeometry(1, 0.3, 1, 24, 4, true).translate(0, 0.5, 0);
+  const riftDark = inst(riftGeo, darkMat(0.62), RIFTS);
+  const riftRed = inst(riftGeo, add(0xff1a10, 0.5), RIFTS);
+  const riftCore = inst(new THREE.CylinderGeometry(0.32, 0.1, 1, 12, 1, true).translate(0, 0.5, 0), add(0xffd6c0, 0.65), RIFTS);
+  const riftFloor = inst(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: galaxyTexture(false), transparent: true, opacity: 0.9, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }), RIFTS);
+  const riftFloorDark = inst(new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: galaxyTexture(true), transparent: true, opacity: 0.85, depthWrite: false, fog: false }), RIFTS);
+
+  // ---------- Sinematik Fase 3 (Fate/Zero vs Iskandar): portal → kunci Ea → merah-merah → Ea utuh → hempasan aura ----------
+  const cine = new THREE.Group(); root.add(cine);
+  const cPortalMat = new THREE.MeshBasicMaterial({ map: sigil, color: 0xffc94a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const cPortal = new THREE.Mesh(new THREE.CircleGeometry(1, 64), cPortalMat);
+  const cPortalRingMat = add(0xffe08a, 0);
+  const cPortalRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 64), cPortalRingMat);
+  const cPortalGlow = glowSprite(0xffd257, 5, 0);
+  cine.add(cPortal, cPortalRing, cPortalGlow);
+  // Kunci Gudang Harta Raja (kunci Ea): batang emas, gagang cincin berukir & gerigi
+  const keyGrp = new THREE.Group(); cine.add(keyGrp);
+  const keyMat = new THREE.MeshToonMaterial({ color: 0xffd257, emissive: 0x5a3a08, gradientMap: mats().grad, transparent: true, opacity: 1 });
+  const keyRedMat = add(0xff2010, 0);
+  const keyParts: THREE.Mesh[] = [];
+  const kp = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, keyMat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); keyGrp.add(m); keyParts.push(m); return m; };
+  kp(new THREE.CylinderGeometry(0.07, 0.07, 1.7, 10), 0, 0, 0.85, PI / 2);
+  kp(new THREE.TorusGeometry(0.3, 0.06, 8, 24), 0, 0, -0.15);
+  kp(new THREE.TorusGeometry(0.16, 0.035, 6, 18), 0, 0, -0.15);
+  kp(new THREE.BoxGeometry(0.06, 0.28, 0.12), 0, -0.16, 1.45);
+  kp(new THREE.BoxGeometry(0.06, 0.2, 0.1), 0, -0.12, 1.25);
+  kp(new THREE.BoxGeometry(0.06, 0.34, 0.08), 0, -0.19, 1.62);
+  kp(new THREE.OctahedronGeometry(0.11, 0), 0, 0, -0.15);
+  const keyAura = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 10, 1, true).rotateX(PI / 2).translate(0, 0, 0.75), keyRedMat); keyGrp.add(keyAura);
+  const keyGlow = glowSprite(0xffd890, 2.4, 0); keyGrp.add(keyGlow);
+  // merah-merah: garis cahaya merah memancar ke langit (seperti adegan Ea di Fate/Zero), cincin rune merah bertingkat
+  const CSTREAK = 72;
+  const cStreakMat = add(0xff1a10, 0), cStreakCoreMat = add(0xffd0c0, 0);
+  const cStreak = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), cStreakMat, CSTREAK);
+  const cStreakCore = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), cStreakCoreMat, CSTREAK);
+  const runeMats = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ map: sigil, color: 0xff2010, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const runes = runeMats.map((m) => { const r = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-PI / 2), m); cine.add(r); return r; });
+  const cRedSky = glowSprite(0xff1408, 46, 0); cine.add(cRedSky);
+  const cTip = glowSprite(0xff3a1a, 6, 0), cTip2 = glowSprite(0xfff0e0, 2.5, 0); cine.add(cTip, cTip2);
+  // hempasan aura Ea: kerucut angin merah-hitam melebar dari Gilgamesh ke arah pemain
+  const blastGeo = new THREE.ConeGeometry(1, 1, 40, 1, true).rotateX(-PI / 2).translate(0, 0, 0.5);
+  const blastRedMat = add(0xff1a0c, 0), blastCoreMat = add(0xffb08a, 0), blastDarkMat = darkMat(0);
+  const blastDark = new THREE.Mesh(blastGeo, blastDarkMat), blastRed = new THREE.Mesh(blastGeo, blastRedMat), blastCore = new THREE.Mesh(blastGeo, blastCoreMat);
+  for (const m of [blastDark, blastRed, blastCore]) { m.matrixAutoUpdate = false; root.add(m); }
+  const blastRings = inst(new THREE.TorusGeometry(1, 0.06, 6, 40), add(0xff4a2a, 0.75), 10);
 
   const IDQ = new THREE.Quaternion();
   function update(g: Game, t: number, cam?: THREE.Camera) {
@@ -1093,6 +1157,161 @@ export function createKingFx() {
     }
     sunStrip.count = nts; sunStrip.instanceMatrix.needsUpdate = true;
 
+    // --- Ea: Terjangan Raja Penakluk ---
+    {
+      const RC = KING.eaRush;
+      const rs = k.sk?.kind === 13 && boss ? k.sk : null;
+      const cyc = RC.aim + RC.dash + RC.gap, u = rs ? rs.t % cyc : 0, j = rs ? Math.floor(rs.t / cyc) : 0;
+      const aiming = !!rs && j < RC.dashes && u < RC.aim, dashing = !!rs && j < RC.dashes && u >= RC.aim && u < RC.aim + RC.dash;
+      rushLine.visible = rushCore.visible = aiming;
+      if (aiming && rs) {
+        const yaw = Math.atan2(rs.dx, rs.dz), f = u / RC.aim;
+        for (const [m, w] of [[rushLine, RC.w * 2], [rushCore, 0.25]] as const) { m.position.set(rs.sx, m.position.y, rs.sz); m.rotation.set(0, yaw, 0); m.scale.set(w, 1, RC.len * Math.min(1, f * 2.5)); }
+        rushLineMat.opacity = (0.16 + f * 0.22) * (0.8 + Math.sin(t * 18) * 0.2); rushCoreMat.opacity = 0.5 + f * 0.4;
+      }
+      rushAura.visible = rushAura2.visible = !!rs;
+      let nw2 = 0;
+      if (rs && boss) {
+        const pw = dashing ? 1 : aiming ? 0.6 : 0.35;
+        rushAura.position.set(chX, chY, chZ); rushAura.material.opacity = 0.75 * pw; rushAura.scale.setScalar(6 + pw * 4 + Math.sin(t * 20) * 0.6);
+        rushAura2.position.set(chX, chY, chZ); rushAura2.material.opacity = 0.35 * pw; rushAura2.scale.setScalar(9 + pw * 4);
+        // angin merah tersapu ke belakang saat menerjang
+        if (dashing) for (let i = 0; i < RUSHW; i++) {
+          const a = (i / RUSHW) * TAU + t * 9, rr = 1 + (i % 3) * 0.5, back = ((i * 0.37 + t * 5) % 1) * 5;
+          o.position.set(chX + Math.cos(a) * rr - rs.dx * back, chY - 1 + Math.sin(a) * rr * 0.7, chZ + Math.sin(a) * rr - rs.dz * back);
+          v.set(o.position.x - rs.dx, o.position.y, o.position.z - rs.dz); o.lookAt(v); o.scale.set(1, 1, 2.2); o.updateMatrix(); rushWind.setMatrixAt(nw2++, o.matrix);
+        }
+        for (let i = 0; i < 2; i++) { const a = Math.random() * TAU; arc(eTx, eTy, eTz, chX + Math.cos(a) * 2.4, chY + (Math.random() - 0.5) * 3, chZ + Math.sin(a) * 2.4, 0.05, 0.8); }
+      }
+      rushWind.count = nw2; rushWind.instanceMatrix.needsUpdate = true;
+      let ntr = 0;
+      for (const tr of (rs ? k.trail : null) ?? []) {
+        if (ntr >= RUSHT) break;
+        const f = 1 - tr.t / RC.trail, sc = 1.5 * Math.max(0.05, f) * (0.9 + Math.sin(t * 12 + ntr) * 0.1);
+        o.position.set(tr.x, 0.075, tr.z); o.rotation.set(0, 0, 0); o.scale.setScalar(sc * 1.25); o.updateMatrix(); rushTrailDark.setMatrixAt(ntr, o.matrix);
+        o.position.y = 0.085; o.scale.setScalar(sc); o.updateMatrix(); rushTrail.setMatrixAt(ntr, o.matrix);
+        if (Math.random() < 0.08) arc(tr.x, 0.1, tr.z, tr.x + (Math.random() - 0.5) * 2, 0.8 + Math.random(), tr.z + (Math.random() - 0.5) * 2, 0.04, 0.6);
+        ntr++;
+      }
+      rushTrail.count = rushTrailDark.count = ntr; rushTrail.instanceMatrix.needsUpdate = rushTrailDark.instanceMatrix.needsUpdate = true;
+    }
+    // --- Ea: Badai Retakan Dimensi ---
+    {
+      const RF = KING.eaRift;
+      let nwr = 0, nrf = 0;
+      if (k.sk?.kind === 14 && boss) for (const rf of k.rifts ?? []) {
+        if (rf.t < RF.warn) {
+          if (nwr >= RIFTS) continue;
+          const f = rf.t / RF.warn;
+          o.position.set(rf.x, 0.09, rf.z); o.rotation.set(0, t * 2, 0); o.scale.setScalar(RF.r * 1.3); o.updateMatrix(); riftWarnRing.setMatrixAt(nwr, o.matrix);
+          o.scale.setScalar(RF.r * 1.3 * f); o.updateMatrix(); riftWarnFill.setMatrixAt(nwr, o.matrix);
+          nwr++;
+        } else if (rf.t < RF.warn + RF.life + 0.2) {
+          if (nrf >= RIFTS) continue;
+          const age = rf.t - RF.warn, grow = Math.min(1, age / 0.35), end = rf.t > RF.warn + RF.life ? Math.max(0.01, 1 - (rf.t - RF.warn - RF.life) / 0.2) : 1;
+          const h = 14 * grow * end, w = RF.r * (0.8 + grow * 0.5) * end;
+          o.position.set(rf.x, 0, rf.z);
+          o.rotation.set(0, t * 6 + nrf, 0); o.scale.set(w * 1.1, h * 1.05, w * 1.1); o.updateMatrix(); riftDark.setMatrixAt(nrf, o.matrix);
+          o.rotation.set(0, -t * 8 + nrf, 0); o.scale.set(w, h, w); o.updateMatrix(); riftRed.setMatrixAt(nrf, o.matrix);
+          o.rotation.set(0, t * 12, 0); o.scale.set(w * 0.8, h * 0.95, w * 0.8); o.updateMatrix(); riftCore.setMatrixAt(nrf, o.matrix);
+          o.position.y = 0.07; o.rotation.set(0, -t * 1.5, 0); o.scale.setScalar(w * 1.9); o.updateMatrix(); riftFloorDark.setMatrixAt(nrf, o.matrix);
+          o.position.y = 0.08; o.rotation.set(0, t * 2.5, 0); o.scale.setScalar(w * 1.6); o.updateMatrix(); riftFloor.setMatrixAt(nrf, o.matrix);
+          // retakan ruang: petir merah & hitam meloncat dari pusaran
+          if (Math.random() < 0.6) { const a = Math.random() * TAU; arc(rf.x, h * Math.random(), rf.z, rf.x + Math.cos(a) * w * 1.8, Math.random() * h, rf.z + Math.sin(a) * w * 1.8, 0.05, 1.2); }
+          nrf++;
+        }
+      }
+      riftWarnRing.count = riftWarnFill.count = nwr;
+      riftDark.count = riftRed.count = riftCore.count = riftFloor.count = riftFloorDark.count = nrf;
+      for (const m of [riftWarnRing, riftWarnFill, riftDark, riftRed, riftCore, riftFloor, riftFloorDark]) m.instanceMatrix.needsUpdate = true;
+      (riftWarnRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 22) * 0.3;
+    }
+    // --- Sinematik Fase 3: portal → kunci Ea → merah-merah → Ea utuh → hempasan aura ---
+    {
+      const cn = k.cine, CC = KING.eaCine;
+      cine.visible = !!cn && !!boss;
+      let ncs = 0, nbr3 = 0;
+      blastDark.visible = blastRed.visible = blastCore.visible = false;
+      if (cn && boss) {
+        const ct = cn.t, t1 = CC.portal, t2 = t1 + CC.key, t3 = t2 + CC.red, t4 = t3 + CC.form, t5 = t4 + CC.blast;
+        const yaw = boss.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+        const px = chX + fx * 2.4, py = chY + 0.3, pz = chZ + fz * 2.4;
+        // portal emas di depan Gilgamesh
+        const pOpen = Math.min(1, ct / 0.6) * (ct > t3 ? Math.max(0, 1 - (ct - t3) / 0.6) : 1);
+        cPortal.position.set(px, py, pz); cPortal.lookAt(px + fx, py, pz + fz); cPortal.rotateZ(t * 1.5); cPortal.scale.setScalar(1.8 * pOpen + 0.001);
+        cPortalRing.position.copy(cPortal.position); cPortalRing.quaternion.copy(cPortal.quaternion); cPortalRing.scale.setScalar(1.85 * pOpen + 0.001);
+        cPortalGlow.position.set(px, py, pz); cPortalGlow.scale.setScalar(5 * pOpen + 0.01);
+        cPortalMat.opacity = 0.9 * pOpen; cPortalRingMat.opacity = pOpen; cPortalGlow.material.opacity = 0.55 * pOpen;
+        // merah menjalar ke portal saat kunci diputar
+        const redK = ct < t2 ? 0 : Math.min(1, (ct - t2) / 0.5);
+        cPortalMat.color.setRGB(1, 0.79 - redK * 0.65, 0.29 - redK * 0.25);
+        // kunci: muncul dari portal, ditarik ke tangan, lalu diputar
+        const keyOn = ct > t1 * 0.7 && ct < t3 + 0.4;
+        keyGrp.visible = keyOn;
+        if (keyOn) {
+          const out = Math.min(1, Math.max(0, (ct - t1 * 0.7) / 0.8));
+          const turn = ct > t1 + 0.9 ? Math.min(1, (ct - t1 - 0.9) / 0.4) : 0;
+          const fade = ct > t3 ? Math.max(0, 1 - (ct - t3) / 0.4) : 1;
+          keyGrp.position.set(px - fx * 1.6 * out, py, pz - fz * 1.6 * out);
+          keyGrp.lookAt(px + fx * 3, py, pz + fz * 3);
+          keyGrp.rotateZ(turn * PI * 0.5 + (ct > t2 ? Math.sin(t * 30) * 0.03 : 0));
+          keyGrp.scale.setScalar(1.3 * Math.max(0.01, out) * fade + 0.001);
+          keyMat.opacity = fade; keyMat.emissive.setRGB(0.35 + redK * 0.6, 0.23 - redK * 0.2, 0.03);
+          keyRedMat.opacity = redK * 0.55 * fade * (0.8 + Math.sin(t * 25) * 0.2);
+          keyGlow.material.opacity = (0.5 + redK * 0.4) * fade; keyGlow.material.color.setRGB(1, 0.85 - redK * 0.7, 0.55 - redK * 0.5);
+        }
+        // merah-merah: garis cahaya merah memancar ke langit dari kunci (Fate/Zero), cincin rune merah bertingkat
+        const red = ct < t2 ? 0 : ct < t4 ? Math.min(1, (ct - t2) / 0.6) : Math.max(0, 1 - (ct - t4) / 0.8);
+        cStreakMat.opacity = 0.85 * red; cStreakCoreMat.opacity = 0.75 * red;
+        if (red > 0.01) {
+          const conv = ct > t3 ? Math.min(1, (ct - t3) / CC.form) : 0; // menyatu ke ujung Ea saat Ea terbentuk
+          for (let i = 0; i < CSTREAK; i++) {
+            const lane = i % 24, ring = Math.floor(i / 24);
+            const a = (lane / 24) * TAU + t * (0.6 + ring * 0.25) * (ring % 2 ? -1 : 1);
+            const r0 = 2 + ring * 2.6 + Math.sin(t * 3 + i) * 0.4;
+            const rise = (ct - t2) * (10 + ring * 6);
+            const sx = chX + Math.cos(a) * r0 * (1 - conv), sz = chZ + Math.sin(a) * r0 * (1 - conv), sy = feetY + 0.1 + ring * 0.8;
+            const ex = conv > 0 ? eTx : chX + Math.cos(a + 0.6) * (r0 + 6 + ring * 4), ez = conv > 0 ? eTz : chZ + Math.sin(a + 0.6) * (r0 + 6 + ring * 4);
+            const ey = conv > 0 ? eTy : Math.min(60, sy + rise * (0.6 + (i % 5) * 0.12));
+            o.position.set(sx, sy, sz); v.set(ex, ey, ez); const L = o.position.distanceTo(v) + 0.01; o.lookAt(v);
+            const w = 0.09 + (i % 3) * 0.05;
+            o.scale.set(w * 2.4, w * 2.4, L); o.updateMatrix(); cStreak.setMatrixAt(ncs, o.matrix);
+            o.scale.set(w * 0.7, w * 0.7, L); o.updateMatrix(); cStreakCore.setMatrixAt(ncs, o.matrix);
+            ncs++;
+          }
+          runes.forEach((rn, i) => {
+            rn.position.set(chX, feetY + 0.2 + i * 3.2 * red, chZ); rn.rotation.set(0, t * (i % 2 ? -1.2 : 1.6), 0);
+            rn.scale.setScalar((5 + i * 2.2) * (0.6 + red * 0.4) * (1 - (ct > t3 ? Math.min(1, (ct - t3) / CC.form) * 0.6 : 0)));
+            runeMats[i]!.opacity = (0.75 - i * 0.12) * red;
+          });
+          cRedSky.position.set(chX, chY + 18, chZ); cRedSky.material.opacity = 0.35 * red; cRedSky.scale.setScalar(46 + Math.sin(t * 4) * 4);
+          for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, r = 3 + Math.random() * 8; arc(chX + Math.cos(a) * r, 40, chZ + Math.sin(a) * r, chX + Math.cos(a) * r * 0.4, feetY, chZ + Math.sin(a) * r * 0.4, 0.09, 3); }
+        } else { runeMats.forEach((m) => (m.opacity = 0)); cRedSky.material.opacity = 0; }
+        // ujung Ea menyala selama terbentuk & saat dihempaskan
+        const tipOn = ct > t3 ? Math.min(1, (ct - t3) / 0.4) * (ct > t4 + 0.6 ? Math.max(0, 1 - (ct - t4 - 0.6) / 0.6) : 1) : 0;
+        cTip.position.set(eTx, eTy, eTz); cTip2.position.set(eTx, eTy, eTz);
+        cTip.material.opacity = 0.85 * tipOn; cTip.scale.setScalar(4 + tipOn * 4 + Math.sin(t * 30) * 0.8); cTip2.material.opacity = tipOn;
+        if (tipOn > 0.1) for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, r = 1 + Math.random() * 2.5; arc(eTx, eTy, eTz, eTx + Math.cos(a) * r, eTy + (Math.random() - 0.4) * 3, eTz + Math.sin(a) * r, 0.05, 0.7); }
+        // hempasan aura Ea ke arah pemain (seperti Gilgamesh vs Iskandar)
+        if (cn.blast && ct < t5) {
+          const bu = Math.min(1, (ct - t4) / 0.55), bf = ct > t4 + 0.6 ? Math.max(0, 1 - (ct - t4 - 0.6) / (CC.blast - 0.6)) : 1;
+          const L = 6 + bu * 34, W = 2 + bu * 9;
+          o.position.set(chX, chY - 0.6, chZ); v.set(chX + cn.dx, chY - 0.6 - 0.12, chZ + cn.dz); o.lookAt(v);
+          for (const [m, mul] of [[blastDark, 1.12], [blastRed, 1], [blastCore, 0.45]] as const) { o.scale.set(W * mul, W * mul * 0.55, L); o.updateMatrix(); m.matrix.copy(o.matrix); m.visible = true; }
+          blastDarkMat.opacity = 0.5 * bf; blastRedMat.opacity = 0.6 * bf * (0.85 + Math.sin(t * 30) * 0.15); blastCoreMat.opacity = 0.5 * bf;
+          for (let r = 0; r < 10; r++) {
+            const f = ((t * 1.6 + r / 10) % 1) * bu;
+            o.position.set(chX + cn.dx * L * f, chY - 0.6 - f * 1.2, chZ + cn.dz * L * f); v.set(o.position.x + cn.dx, o.position.y, o.position.z + cn.dz); o.lookAt(v); o.rotateZ(t * 8 + r);
+            const rr = 1 + W * f * 0.9; o.scale.set(rr, rr * 0.6, rr); o.updateMatrix(); blastRings.setMatrixAt(nbr3++, o.matrix);
+          }
+          (blastRings.material as THREE.MeshBasicMaterial).opacity = 0.7 * bf;
+          for (let i = 0; i < 4; i++) { const f = Math.random() * bu, a = Math.random() * TAU; const cx = chX + cn.dx * L * f, cz = chZ + cn.dz * L * f; arc(cx, chY - 0.6, cz, cx + Math.cos(a) * W * f, chY - 0.6 + (Math.random() - 0.5) * W, cz + Math.sin(a) * W * f, 0.06, 1.5); }
+        }
+      }
+      cStreak.count = cStreakCore.count = ncs; cStreak.instanceMatrix.needsUpdate = cStreakCore.instanceMatrix.needsUpdate = true;
+      blastRings.count = nbr3; blastRings.instanceMatrix.needsUpdate = true;
+    }
+
     // --- arena per fase ---
     const sm = 1 - Math.exp(-0.9 * fdt);
     p2w += ((k.riding ? 1 : 0) - p2w) * sm;
@@ -1144,7 +1363,9 @@ export function createKingFx() {
     if (boss) {
       aura.position.set(chX, chY, chZ);
       aura.material.opacity = k.exhaust > 0 ? 0.08 : 0.24 + Math.sin(t * 3) * 0.05;
-      aura.material.color.setHex(0xffcc55); // emas saja: tidak ada lagi warna merah di bawah pijakan saat terbang biasa
+      // Fase 3 saat skill Ea / sinematik: aura merah (tanpa emas); selain itu emas
+      const redNow = !!k.phase3 && (!!k.cine || (!!k.sk && k.sk.kind >= 10));
+      aura.material.color.setHex(redNow ? 0xff2a14 : 0xffcc55);
     }
   }
   return { root, update };
