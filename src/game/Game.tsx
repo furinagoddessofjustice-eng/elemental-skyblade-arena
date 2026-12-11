@@ -48,7 +48,12 @@ const NUM_COLORS = [
   "var(--color-obsidian)",
   "var(--color-electro)",
   "var(--color-rupture)",
-  "var(--color-wind)"
+  "var(--color-wind)",
+  "var(--foreground)",
+  // 7: Ali (Tanah) — cokelat
+  "#b9772f",
+  // 8: Firman — hitam (diberi garis tepi terang agar tetap terbaca)
+  "#0b0b0f",
 ];
 const _proj = new THREE.Vector3();
 
@@ -112,7 +117,8 @@ function syncHud() {
     bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
     bossLine: g.king?.line && g.king.line.t > 0 ? { text: g.king.line.text, sub: g.king.line.sub } : null,
     locked: [...g.heroLocked],
-    party: g.party.length ? [...g.party] : useHud.getState().party,
+    // Di lobby, party milik pilihan pemain (store) — jangan ditimpa party game lama (penyebab pilih hero "macet")
+    party: g.phase !== "menu" && g.party.length ? [...g.party] : useHud.getState().party,
     kingWin: g.unlockHero === KING_HERO,
   });
 }
@@ -288,6 +294,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
           el.textContent = `${n.crit ? "✦ " : ""}${n.v}`;
           el.dataset["crit"] = String(n.crit);
           el.style.color = NUM_COLORS[n.c] ?? "var(--foreground)";
+          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : "";
+          el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
         el.style.display = "block";
