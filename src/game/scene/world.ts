@@ -64,6 +64,11 @@ const ARENAS: readonly Theme[] = [
   { skyBot: 0xf0a868, skyMid: 0x7d6290, skyTop: 0x22295a, cloud: 0xe8b08a, sun: 0xffc878, fog: 0x8c7078, hemiSky: 0xffe0b8, hemiGnd: 0x6a4c36, hemiInt: 1.3, dlCol: 0xffd8a4, dlInt: 1.65, floor: 0xd8c09a, stone: 0x9c7a55, ruin: 0xb08c62, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xffd77a, mote2: 0xfff1c4, fall: 0.12, stars: 0.35, eclipse: 0, voidHole: 0, grass: false },
 ];
 
+// Lantai 101 Fase 1: Malam Uruk — bulan purnama keperakan & langit bertabur bintang (lampu kota tetap hangat)
+const URUK_NIGHT: Theme = { skyBot: 0x2a3a6e, skyMid: 0x142050, skyTop: 0x060b26, cloud: 0x34406e, sun: 0xe4ecff, fog: 0x1c2848, hemiSky: 0xa8bce8, hemiGnd: 0x3a2e3c, hemiInt: 1.25, dlCol: 0xd6e2ff, dlInt: 1.55, floor: 0xc8c0b0, stone: 0x6e6680, ruin: 0x8a8098, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xfff1c4, mote2: 0xbfd4ff, fall: 0.08, stars: 1, eclipse: 0, voidHole: 0, grass: false };
+// Lantai 101 Fase 2: Tengah Malam Uruk — lebih gelap, bintang lebih rapat (arena tetap terbaca dari cahaya bulan)
+const URUK_MIDNIGHT: Theme = { skyBot: 0x161f44, skyMid: 0x0a1030, skyTop: 0x020414, cloud: 0x1e2648, sun: 0xd2dcff, fog: 0x0f1630, hemiSky: 0x8a9cd0, hemiGnd: 0x221a2a, hemiInt: 1.0, dlCol: 0xc0d0ff, dlInt: 1.25, floor: 0xb0a898, stone: 0x544e66, ruin: 0x6a6280, rune1: 0xffb830, rune2: 0xffe6a0, cry: 0xffc860, cryEm: 0x5a3c0c, mote1: 0xffe8b0, mote2: 0xaac2ff, fall: 0.06, stars: 1.25, eclipse: 0, voidHole: 0, grass: false };
+
 function floorTexture() {
   const S = 1024;
   const c = document.createElement("canvas");
@@ -129,6 +134,8 @@ export function createWorld() {
   const uArena = { value: -1 };
   const uUruk = { value: 0 };
   const uRift = { value: 0 };
+  /** 1 = bulan purnama (Fase 1–2 Lantai 101), 0 = bulan sabit emas (Fase 3, cuaca lama). */
+  const uMoon = { value: 1 };
   const uRune1 = { value: new THREE.Color(WEATHERS[0]!.rune1) };
   const uRune2 = { value: new THREE.Color(WEATHERS[0]!.rune2) };
   const uMote1 = { value: new THREE.Color(WEATHERS[0]!.mote1) };
@@ -144,12 +151,12 @@ export function createWorld() {
       fog: false,
       uniforms: {
         uTime: time, uSun: { value: sun }, uDark: dark, uFlash: flash,
-        uSkyBot, uSkyMid, uSkyTop, uCloudCol, uSunCol, uStars, uEclipse, uVoidHole, uArena, uUruk, uRift,
+        uSkyBot, uSkyMid, uSkyTop, uCloudCol, uSunCol, uStars, uEclipse, uVoidHole, uArena, uUruk, uRift, uMoon,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
       fragmentShader: `varying vec3 vDir; uniform float uTime; uniform vec3 uSun; uniform float uDark; uniform float uFlash;
       uniform vec3 uSkyBot; uniform vec3 uSkyMid; uniform vec3 uSkyTop; uniform vec3 uCloudCol; uniform vec3 uSunCol;
-      uniform float uStars; uniform float uEclipse; uniform float uVoidHole; uniform float uArena; uniform float uUruk; uniform float uRift; ${NOISE}
+      uniform float uStars; uniform float uEclipse; uniform float uVoidHole; uniform float uArena; uniform float uUruk; uniform float uRift; uniform float uMoon; ${NOISE}
       void main(){
         vec3 d = normalize(vDir); float h = d.y;
         vec3 col = mix(uSkyBot, uSkyMid, smoothstep(-.02,.24,h));
@@ -182,23 +189,29 @@ export function createWorld() {
         // Nebula & starfield for Cosmic Void / Aurora / Eclipse
         if(uStars > .01){
           float neb = fbm(vec2(d.x*2.6 + uTime*.02, d.z*2.6 - uTime*.015)) * smoothstep(.02,.35,h);
-          col += mix(vec3(.25,.75,.85), vec3(.62,.24,.95), uVoidHole) * smoothstep(.42,.78,neb) * .48 * uStars;
+          col += mix(vec3(.25,.75,.85), vec3(.62,.24,.95), uVoidHole) * smoothstep(.42,.78,neb) * .48 * uStars * (1. - uUruk*.8);
           vec2 sg = floor(d.xz / (abs(h)+.2) * 68.);
           col += vec3(.92,.95,1.) * step(.989 - uUruk*.006, hash(sg)) * smoothstep(.03,.25,h) * (.55+.45*sin(uTime*3.+hash(sg+1.)*40.)) * uStars;
         }
-        // Lantai 101: bulan sabit emas besar bercahaya redup + aurora emas tipis di cakrawala
+        // Lantai 101: Fase 1–2 bulan purnama keperakan + Bima Sakti; Fase 3 bulan sabit emas + aurora emas (cuaca lama)
         if(uUruk > .01){
           vec3 shDir = normalize(uSun + vec3(-.045,.03,.02));
-          float disc = smoothstep(.9952,.9958,s);
-          float bite = smoothstep(.9952,.9958,dot(d,shDir));
-          float crescent = disc * (1. - bite);
-          col += vec3(1.,.8,.42) * pow(max(s,0.), 90.) * .45 * uUruk;
-          col = mix(col, vec3(1.,.86,.5), crescent * uUruk);
+          float disc = smoothstep(.9950,.9957,s);
+          float bite = smoothstep(.9952,.9958,dot(d,shDir)) * (1. - uMoon);
+          float moonShape = disc * (1. - bite);
+          float maria = smoothstep(.42,.68,fbm(d.xz*240. + d.y*90.));
+          vec3 moonCol = mix(vec3(1.,.86,.5), mix(vec3(.97,.98,1.), vec3(.74,.78,.86), maria*.6), uMoon);
+          col += mix(vec3(1.,.8,.42), vec3(.72,.82,1.), uMoon) * pow(max(s,0.), 90.) * (.45 + uMoon*.4) * uUruk;
+          col += vec3(.55,.65,1.) * pow(max(s,0.), 10.) * .14 * uMoon * uUruk;
+          col = mix(col, moonCol, moonShape * uUruk);
+          float lane = h - .3 - sin(d.x*2.6 + d.z*1.7)*.16;
+          float milky = exp(-lane*lane*22.) * (.4 + fbm(d.xz*6. + d.xy*2.5)) * smoothstep(.05,.3,h);
+          col += mix(vec3(.3,.4,.78), vec3(.75,.7,1.), fbm(d.xz*3.)) * milky * .38 * uMoon * uUruk;
           float az = atan(d.z,d.x);
           float au = fbm(vec2(az*4. + uTime*.04, h*7. - uTime*.03));
           float band = smoothstep(.015,.08,h) * (1.-smoothstep(.16,.34,h));
-          col += vec3(1.,.74,.28) * smoothstep(.48,.78,au) * band * .32 * uUruk;
-          col += vec3(.9,.65,.3) * (1.-smoothstep(0.,.06,abs(h))) * .08 * uUruk;
+          col += vec3(1.,.74,.28) * smoothstep(.48,.78,au) * band * .32 * uUruk * (1. - uMoon);
+          col += mix(vec3(.9,.65,.3), vec3(.35,.45,.8), uMoon) * (1.-smoothstep(0.,.06,abs(h))) * .08 * uUruk;
         }
         // Fase 2 Gilgamesh: langit memerah dengan retakan dimensi (Rift)
         if(uRift > .01){
@@ -473,7 +486,7 @@ export function createWorld() {
     root,
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1) {
       time.value = t;
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
@@ -485,7 +498,11 @@ export function createWorld() {
       uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
       uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
       if (arenaIdx === 4) uruk.update(t, uRift.value);
-      const th = arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+      // Lantai 101: Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 senja merah seperti sebelumnya
+      const uruk4 = arenaIdx === 4;
+      const th = uruk4 ? (kingPhase >= 3 ? ARENAS[4]! : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
+        : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+      uMoon.value += ((uruk4 && kingPhase < 3 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
       lerpC(uSkyBot.value, th.skyBot);
