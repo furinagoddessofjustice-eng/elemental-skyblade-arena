@@ -31,9 +31,9 @@ export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cool
 export const WORLD_ATTACKS = [
   // World Boss 25/50/75/100: indeks 0-1 = skill Fase 1, indeks 2-4 = skill Fase 2, indeks 7 = ultimate (Fase 2).
   ["Napas Tri-Glasial", "Hujan Icicle", "Terjangan Gorgon", "Hutan Kristal", "Cincin Nol Mutlak", "", "", "NUKE: Badai Salju Abadi"],
-  ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Geiser Magma", "", "", "NUKE: Meteor Lava Raksasa"],
-  ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Supernova Galaksi"],
-  ["Hujan Pedang Penghakiman", "Tombak Seraphim", "Roda Ophanim", "Gerhana Mahkota Ilahi", "Badai Bulu Seraph", "", "", "NUKE: Penghakiman Surgawi"],
+  ["Tebasan Pedang Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Geiser Magma", "", "", "NUKE: Meteor Lava Raksasa"],
+  ["Napas Api Bintang", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Supernova Galaksi"],
+  ["Vonis Pedang Salib", "Timbangan Dosa", "Rantai Hukuman", "Palu Vonis", "Mata Pengadilan", "", "", "NUKE: Putusan Akhir"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
@@ -128,7 +128,7 @@ export const WORLD_NUKES = [
   { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "BADAI SALJU ABADI — berlindung di kubah kristal es!" },
   { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "METEOR LAVA RAKSASA — lari keluar dari kawah!" },
   { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "SUPERNOVA GALAKSI — lawan tarikan, lari keluar lingkaran!" },
-  { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "PENGHAKIMAN SURGAWI — masuk ke pilar sanctuary!" },
+  { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "PUTUSAN AKHIR — masuk ke pilar cahaya suci!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
@@ -348,10 +348,10 @@ export const BOSSES = [
   { name: "Naga Jurang", hp: 5600, atk: 195, r: 2.6, speed: 3.2 },
 ] as const;
 export const WORLD_BOSSES = [
-  { name: "Gorgon Kristal Purba", title: "Crystalline Chimera", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
-  { name: "Colossus Obsidian", title: "Titan of the Dark Frost", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
-  { name: "Naga Void Bintang Mati", title: "Abyssal Void Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
-  { name: "Celestial Sovereign", title: "Penjaga Tahta Fajar", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
+  { name: "Cerberus Glasial", title: "Anjing Penjaga Neraka Beku", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
+  { name: "Titan Obsidian", title: "Raja Iblis Kaldera", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
+  { name: "Naga Bintang Mati", title: "Abyssal Star Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
+  { name: "Hakim Surgawi", title: "Sang Penimbang Dosa", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
   { name: "Gilgamesh", title: "King of Heroes", hp: 50000, atk: 420, r: 1.6, speed: 3.4 },
 ] as const;
 export function bossDef(boss: number) {
