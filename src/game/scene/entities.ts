@@ -1326,6 +1326,139 @@ export function createEntities() {
     matOf(ob.children[1]!).opacity = 0.75 * fade;
     halo(ob.position.x, f.y, ob.position.z, f.r * 1.6 * fade, f.c, 0.5);
   });
+  // ---- FX.ICEBOW: busur es raksasa Anastasya — tombak dipasang sebagai anak panah, ditarik, dilepas lalu melesat
+  pool(FX.ICEBOW, 2, () => {
+    const g = new THREE.Group();
+    const bow = new THREE.Group();
+    const BR = 1.7, ARC = 2.0, BZ = -0.9;
+    const bp = new PB()
+      .add(tor(BR, 0.05, ARC, 40), 0xf4fbff, [0, 0, BZ], [0, -PI / 2, -ARC / 2], 1, "glow")
+      .add(tor(BR + 0.04, 0.12, ARC, 40), 0xbfe6ff, [0, 0, BZ], [0, -PI / 2, -ARC / 2], 1, "ice")
+      .add(tor(BR - 0.12, 0.02, ARC * 0.9, 36), 0x9fd4ff, [0, 0, BZ], [0, -PI / 2, -ARC * 0.45], 1, "glow")
+      .add(gem(0.12, 0.42), 0x6d95ff, [0, 0, BZ + BR], Z, 1, "glow")
+      .add(tor(0.22, 0.02, TAU, 20), 0xf4fbff, [0, 0, BZ + BR], Z, 1, "glow");
+    const tipY = Math.sin(ARC / 2) * BR, tipZ = BZ + Math.cos(ARC / 2) * BR, nockZ = -0.55;
+    for (const sd of [-1, 1]) {
+      // ujung busur: kristal bercabang seperti sayap es
+      bp.aim(crystal(0.08, 0.7, 5, 0.25), 0xf4fbff, [0, sd * tipY, tipZ], [0, sd * 0.8, -0.6], 1, "glow")
+        .aim(crystal(0.14, 0.8, 5, 0.25), 0xcfeeff, [0, sd * tipY, tipZ], [0, sd * 0.8, -0.6], 1, "ice")
+        .aim(crystal(0.05, 0.45, 5, 0.25), 0xf4fbff, [0, sd * tipY * 0.8, tipZ + 0.3], [0, sd * 0.4, 1], 1, "glow")
+        .aim(crystal(0.06, 0.5, 5, 0.25), 0xdff3ff, [0, sd * 0.35, BZ + BR - 0.05], [0, sd, 0.5], 1, "glow");
+      for (let i = 1; i <= 3; i++) {
+        const a = sd * (ARC / 2) * (i / 4), y = Math.sin(a) * BR, z = BZ + Math.cos(a) * BR;
+        bp.aim(crystal(0.045, 0.32 - i * 0.04, 5, 0.25), 0xf4fbff, [0, y, z], [0, Math.sin(a), Math.cos(a)], 1, "glow");
+      }
+      // tali busur yang ditarik ke titik nock
+      const dy = -sd * tipY, dz = nockZ - tipZ, len = Math.hypot(dy, dz);
+      bp.aim(cyl(0.012, 0.012, len, 4), 0xffffff, [0, sd * tipY + dy / 2, tipZ + dz / 2], [0, dy, dz], 1, "glow");
+    }
+    bp.build(bow);
+    const bowGlow = glowSprite(0xbfe6ff, 3.4, 0.5);
+    bowGlow.position.set(0, 0, BZ + BR * 0.7);
+    bow.add(bowGlow);
+    const arrow = new THREE.Group();
+    const lance = addLance(new PB()).build(arrow);
+    lance.rotation.x = PI / 2;
+    const arrowGlow = glowSprite(0xdff3ff, 2.6, 0.7);
+    arrowGlow.position.set(0, 0, 3.4);
+    arrow.add(arrowGlow);
+    arrow.scale.setScalar(1.15);
+    g.add(bow, arrow);
+    return g;
+  }, (ob, f) => {
+    const [bow, arrow] = ob.children as [THREE.Group, THREE.Group];
+    const draw = f.v || 0.48, t = f.t;
+    ob.position.set(f.x, f.y, f.z);
+    ob.rotation.set(0, f.yaw, 0);
+    const appear = ease(Math.min(1, t / 0.18));
+    const fade = t < draw ? 1 : Math.max(0, 1 - (t - draw) / Math.max(0.05, f.dur - draw));
+    bow.scale.setScalar(appear * (1 + (t > draw ? (t - draw) * 0.6 : 0)));
+    bow.visible = fade > 0.02;
+    bow.rotation.z = t < draw ? Math.sin(t * 18) * 0.015 : 0;
+    const pull = Math.min(1, t / draw);
+    let az = 0.3 - 0.55 * ease(pull);
+    if (t >= draw) {
+      const u = Math.min(1, (t - draw) / 0.22);
+      az = -0.25 + Math.max(0, f.r - 3.6) * u;
+      arrow.visible = u < 1;
+      if (u < 1) {
+        const ax = f.x + Math.sin(f.yaw) * (az + 3.8), azw = f.z + Math.cos(f.yaw) * (az + 3.8);
+        halo(ax, f.y, azw, 4.5, 0, 0.9);
+        emit(Math.random() < 0.5 ? 6 : 0, ax, f.y, azw, 3, 1.4, -0.5, 0.45, 0.24);
+      }
+    } else arrow.visible = true;
+    arrow.position.set(0, 0, az);
+    halo(f.x + Math.sin(f.yaw) * 0.8, f.y, f.z + Math.cos(f.yaw) * 0.8, 3.6 * appear * fade, 0, 0.6);
+    if (t < draw && Math.random() < 0.6) emit(6, f.x + Math.sin(f.yaw) * 0.8 + (Math.random() - 0.5) * 1.2, f.y + (Math.random() - 0.5) * 2.4, f.z + Math.cos(f.yaw) * 0.8 + (Math.random() - 0.5) * 1.2, 1, 0.6, 0.4, 0.5, 0.18);
+  });
+
+  // ---- FX.WINDDRILL: satu pusaran angin besar MENDATAR searah tusukan Arthur (ujung runcing di depan pedang)
+  pool(FX.WINDDRILL, 2, () => {
+    const g = new THREE.Group();
+    g.rotation.order = "YXZ";
+    const layers: [number, number, number][] = [[0.1, 1, 0.85], [0.06, 0.72, 0.95], [0.16, 1.25, 0.45]];
+    layers.forEach(([top, bot, op], i) => {
+      const geo = new THREE.CylinderGeometry(top, bot, 1, 28, 6, true);
+      geo.translate(0, 0.5, 0);
+      geo.rotateX(PI / 2);
+      const tex = windTex.clone(); tex.needsUpdate = true; tex.repeat.set(3 + i, 2);
+      g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending })));
+    });
+    return g;
+  }, (ob, f, k, t) => {
+    const dashEnd = Math.max(0.1, f.v);
+    const u = ease(Math.min(1, f.t / dashEnd));
+    const tx = f.x + (f.x2 - f.x) * u, tz = f.z + (f.z2 - f.z) * u;
+    const len = Math.max(2.5, Math.hypot(tx - f.x, tz - f.z) + 2.2);
+    const after = f.t > dashEnd ? (f.t - dashEnd) / Math.max(0.05, f.dur - dashEnd) : 0;
+    const fade = Math.min(1, f.t / 0.12) * (1 - after);
+    ob.position.set(f.x, f.y, f.z);
+    // sedikit menukik ke bawah mengikuti arah tusukan
+    ob.rotation.set(0.08, f.yaw, 0);
+    const rad = f.r * (0.55 + 0.45 * Math.min(1, f.t / 0.25)) * (1 + after * 0.35);
+    ob.scale.set(rad, rad, len);
+    const col = TINT[f.c] ?? 0x7dffa0;
+    ob.children.forEach((c, i) => {
+      const m = matOf(c);
+      m.color.setHex(i === 1 ? 0xffffff : col);
+      m.opacity = (i === 2 ? 0.45 : i === 1 ? 0.7 : 0.85) * fade;
+      c.rotation.z = t * (14 + i * 4) * (i % 2 ? -1 : 1);
+      if (m.map) m.map.offset.y = -t * (2.4 + i * 0.6);
+    });
+    const fx = f.x + Math.sin(f.yaw) * len, fz = f.z + Math.cos(f.yaw) * len;
+    halo(fx, f.y - 0.1, fz, 3 * fade, f.c, 0.8);
+    halo((f.x + fx) / 2, f.y, (f.z + fz) / 2, rad * 2.2 * fade, f.c, 0.3);
+    if (Math.random() < 0.9 * fade) {
+      const a = Math.random() * TAU, along = Math.random() * len, rr = rad * (1 - along / len) * (0.6 + Math.random() * 0.5);
+      emit(f.c, f.x + Math.sin(f.yaw) * along + Math.cos(f.yaw) * Math.cos(a) * rr, Math.max(0.1, f.y + Math.sin(a) * rr), f.z + Math.cos(f.yaw) * along - Math.sin(f.yaw) * Math.cos(a) * rr, 1, 2.4, 0, 0.35, 0.16);
+    }
+  });
+
+  // ---- FX.SANDWAVE: dinding pasir gurun melengkung yang menyapu ke depan (Ali)
+  const duneGeo = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 28, 3, true, -0.55, 1.1); g.translate(0, 0.5, 0); return g; })();
+  pool(FX.SANDWAVE, 12, () => {
+    const g = new THREE.Group();
+    const mk = (c: number, o2: number, add: boolean) => new THREE.MeshBasicMaterial({ map: swirlTex, color: c, transparent: true, opacity: o2, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const outer = new THREE.Mesh(duneGeo, mk(0x9a6c38, 0.7, false));
+    const inner = new THREE.Mesh(duneGeo, mk(0xffd590, 0.6, true)); inner.scale.set(0.96, 0.8, 0.96);
+    g.add(outer, inner);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0, f.z);
+    ob.rotation.set(0, f.yaw, 0);
+    const d = 0.8 + (f.v || 6) * ease(k);
+    const h = f.r * Math.sin(Math.min(1, k * 1.4) * PI * 0.5 + 0.2) * (1 - k * 0.6);
+    ob.scale.set(d, Math.max(0.05, h), d);
+    const fade = Math.min(1, (1 - k) * 2.2);
+    const [outer, inner] = ob.children as THREE.Mesh[];
+    matOf(outer!).opacity = 0.65 * fade; matOf(inner!).opacity = 0.55 * fade;
+    if (matOf(outer!).map) matOf(outer!).map!.offset.x = t * 0.6;
+    if (Math.random() < 0.8 * fade) {
+      const a = f.yaw + (Math.random() - 0.5) * 1.1;
+      emit(7, f.x + Math.sin(a) * d, h * (0.5 + Math.random() * 0.6), f.z + Math.cos(a) * d, 1, 1.8, -1.2, 0.6, 0.2);
+    }
+    halo(f.x + Math.sin(f.yaw) * d, h * 0.5, f.z + Math.cos(f.yaw) * d, h * 2 * fade, 7, 0.35);
+  });
   pool(FX.DOMAIN, 1, () => {
     const g = new THREE.Group();
     const d = new THREE.Mesh(new THREE.CircleGeometry(1, 48), fxMat(0x1a0838, 0.45));
@@ -1508,7 +1641,8 @@ export function createEntities() {
     anim.mv += ((p.moving ? 1 : 0) - anim.mv) * (1 - Math.exp(-12 * dt));
     anim.walk += dt * 11 * anim.mv;
     anim.k = p.atkT > 0 ? 1 - p.atkT / p.atkDur : -1;
-    anim.step = (p.atkStep + 3) % 4;
+    // Anastasya mode tombak memakai combo 6 gerakan; hero lain tetap combo 4
+    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : (p.atkStep + 3) % 4;
     anim.cast = p.castT;
     let si = 0;
     const shadow = (x: number, z: number, r: number) => {
