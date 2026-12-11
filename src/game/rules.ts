@@ -169,6 +169,15 @@ export function constrainTerrain(stage: number, x: number, z: number) {
 }
 /** Anastasya's E: lance flight. Freezes the whole arena on cast, then anything that comes within `auraR`. */
 export const ANA_E = { dur: 15, freezeAll: 3.5, auraR: 6, auraFreeze: 0.6, lance: [145, 160, 180, 325] };
+/** Combo tombak Anastasya (mode E) — 6 gerakan: tusuk, sapuan, putaran, tebasan naik, hujaman, lalu penutup
+ *  BUSUR ES RAKSASA: tombaknya sendiri jadi anak panah, melesat menembus barisan dan meledak jadi badai es. */
+export const ANA_COMBO = {
+  steps: 6,
+  dmg: [150, 165, 180, 200, 260] as const,
+  dur: [0.36, 0.4, 0.46, 0.42, 0.6, 1.05] as const,
+  /** penutup busur es: jeda tarik busur, damage panah tembus, ledakan es di ujung */
+  bow: { draw: 0.48, len: 22, w: 1.6, arrow: 520, boom: 780, boomR: 6.5, freeze: 2.2 },
+};
 /** Il Capitano: aerial combo damage while flying and the aimed recast plunge. */
 export const CAP_E = { dur: 10, air: [215, 190, 240, 380], plunge: 780, plungeR: 8, plungeTime: 0.6 };
 /** Three monoliths: 180 landing damage each, then the existing 1120 shatter after three seconds. */
@@ -268,20 +277,24 @@ export const ALI_HERO = 7;
  *  Tiap senjata punya serangan biasa sendiri + satu skill E. Angka damage dikali HERO_DAMAGE[6]. */
 export const FIRMAN = {
   weapons: ["Pedang", "Panah", "Tombak", "Kapak"] as const,
-  /** Damage per combo. Kapak paling sakit (lambat tapi berat), Panah paling ringan (jarak jauh). */
-  atk: [[36, 40, 44, 78], [24, 24, 26, 48], [42, 42, 48, 82], [78, 84, 92, 165]] as const,
-  atkDur: [[0.34, 0.34, 0.38, 0.55], [0.3, 0.3, 0.3, 0.42], [0.4, 0.4, 0.44, 0.58], [0.58, 0.58, 0.62, 0.84]] as const,
-  range: [4.4, 20, 6.6, 4.8] as const,
+  /** Damage per combo (diperkuat). Tiap senjata beda: Panah ringan tapi jauh, Pedang cepat, Tombak tembus, KAPAK PALING SAKIT. */
+  atk: [[70, 76, 84, 150], [44, 44, 48, 92], [80, 84, 94, 170], [135, 145, 158, 290]] as const,
+  atkDur: [[0.32, 0.32, 0.36, 0.55], [0.28, 0.28, 0.28, 0.42], [0.38, 0.38, 0.42, 0.6], [0.56, 0.56, 0.6, 0.86]] as const,
+  range: [4.6, 22, 7, 5] as const,
   /** Warna efek tiap senjata: Pedang biru, Panah emas, Tombak cyan, Kapak merah. */
   color: [2, 1, 0, 4] as const,
   skills: [
-    { name: "Badai Pedang Bintang", r: 4.8, dmg: 150, wave: 160, waveLen: 11 },
-    { name: "Hujan Panah Bintang", r: 4.6, dmg: 52, waves: 5, gap: 0.22, pierce: 210, len: 22 },
-    { name: "Terjangan Naga", len: 10, w: 1.8, dmg: 190, spinR: 3.8, spin: 140 },
-    { name: "Amukan Raksasa", r: 6, dmg: 260, slow: 2.5 },
+    /** Pedang: 3 tebasan melayang raksasa beruntun + tebasan silang penutup */
+    { name: "Tebasan Melayang Bintang", r: 4.8, dmg: 210, wave: 300, waveLen: 15, waves: 3, gap: 0.16, cross: 420 },
+    /** Panah: hujan panah + buff panah laser (damage naik drastis & selalu kritikal) */
+    { name: "Hujan Panah Bintang", r: 5, dmg: 95, waves: 6, gap: 0.2, pierce: 320, len: 24, buffDur: 8, buffDmg: 1.6 },
+    /** Tombak: menerjang lurus, musuh yang dilewati DEF turun 30% */
+    { name: "Terjangan Naga", len: 12, w: 2, dmg: 380, spinR: 4, spin: 220, defDown: 0.3, defDur: 8 },
+    /** Kapak: hantaman tanah + buff damage SEMUA senjata Firman +40% */
+    { name: "Amukan Raksasa", r: 6.5, dmg: 420, slow: 2.5 },
   ] as const,
-  /** Buff khusus Kapak (E): +damage untuk semua senjata, kapak lebih cepat, tiap hit kapak memulihkan HP. */
-  rage: { dur: 8, dmg: 0.4, speed: 0.8, heal: 0.012 },
+  /** Buff khusus Kapak (E): +40% damage untuk SEMUA senjata, kapak lebih cepat, tiap hit kapak memulihkan HP. */
+  rage: { dur: 10, dmg: 0.4, speed: 0.8, heal: 0.012 },
   /** Ulti "Bintang Petualang": 4 senjata roh bergantian lalu tukikan bintang. */
   q: { dur: 2.1, r: 4.6, dmg: 150, fin: 380, finR: 7.5 },
 };
