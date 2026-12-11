@@ -30,10 +30,10 @@ export const KING_HERO = 4;
 export const BOSS_BLESSING = { damage: 1.35, reduction: 0.25, regen: 0.012, cooldown: 1.3, move: 1.12, dash: 0.75 };
 export const WORLD_ATTACKS = [
   // World Boss 25/50/75/100: indeks 0-1 = skill Fase 1, indeks 2-4 = skill Fase 2, indeks 7 = ultimate (Fase 2).
-  ["Napas Tri-Glasial", "Hujan Icicle", "Terjangan Gorgon", "Hutan Kristal", "Cincin Nol Mutlak", "", "", "NUKE: Badai Nol Absolut"],
-  ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Erupsi", "", "", "NUKE: Hujan Meteor Kaldera"],
-  ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Singularity Collapse"],
-  ["Hujan Pedang Emas", "Tombak Takhta", "Roda Eksekusi", "Gerhana Mahkota Hitam", "Badai Bulu Seraph & Salib Cahaya", "", "", "NUKE: Heavenly Ragnarok"],
+  ["Napas Tri-Glasial", "Hujan Icicle", "Terjangan Gorgon", "Hutan Kristal", "Cincin Nol Mutlak", "", "", "NUKE: Badai Salju Abadi"],
+  ["Hantaman Gada Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Geiser Magma", "", "", "NUKE: Meteor Lava Raksasa"],
+  ["Napas Kehampaan", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Supernova Galaksi"],
+  ["Hujan Pedang Penghakiman", "Tombak Seraphim", "Roda Ophanim", "Gerhana Mahkota Ilahi", "Badai Bulu Seraph", "", "", "NUKE: Penghakiman Surgawi"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
@@ -125,10 +125,10 @@ export const KING = {
 export const CELESTIAL_IMPACT = { sword: 7, wheel: 8, chain: 9, eclipse: 10, feathers: 11, spear: 12 } as const;
 /** Ultimate charge time and counterplay labels shown in the HUD. */
 export const WORLD_NUKES = [
-  { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "Berlindung di dalam lingkaran kristal!" },
-  { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "Keluar dari kawah dan hindari meteor!" },
-  { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "Lawan gravitasi — jauhi lubang hitam!" },
-  { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "Masuk ke sanctuary cahaya!" },
+  { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "BADAI SALJU ABADI — berlindung di kubah kristal es!" },
+  { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "METEOR LAVA RAKSASA — lari keluar dari kawah!" },
+  { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "SUPERNOVA GALAKSI — lawan tarikan, lari keluar lingkaran!" },
+  { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "PENGHAKIMAN SURGAWI — masuk ke pilar sanctuary!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
@@ -223,7 +223,7 @@ export function babylonPortals(rng: () => number = Math.random) {
 }
 /** Arthur Pendragon (Prototype) - Wind */
 export const ARTHUR_ATK = { dmg1: 140, dmg2: 160, dmg3: 190, dmg4: 280, interval: 0.32, speed: 42 };
-export const ARTHUR_E = { cd: 5, dur: 1.2, r: 8.5, dmg: 820, speedBuff: 0.4, buffDur: 6 };
+export const ARTHUR_E = { cd: 5, dur: 0.95, windup: 0.18, dash: 0.42, len: 13, w: 3.2, r: 5.5, dmg: 820, speedBuff: 0.4, buffDur: 6 };
 export const ARTHUR_R = { cd: 5, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5 };
 export const ARTHUR_Q = { cd: 12, nuke: 25000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8 };
 
@@ -268,15 +268,20 @@ export const ALI_HERO = 7;
  *  Tiap senjata punya serangan biasa sendiri + satu skill E. Angka damage dikali HERO_DAMAGE[6]. */
 export const FIRMAN = {
   weapons: ["Pedang", "Panah", "Tombak", "Kapak"] as const,
-  atk: [[34, 38, 42, 70], [24, 24, 26, 44], [40, 40, 46, 74], [58, 62, 68, 112]] as const,
-  atkDur: [[0.36, 0.36, 0.4, 0.58], [0.3, 0.3, 0.3, 0.42], [0.42, 0.42, 0.46, 0.6], [0.56, 0.56, 0.6, 0.8]] as const,
-  range: [4.2, 20, 6.2, 4.6] as const,
+  /** Damage per combo. Kapak paling sakit (lambat tapi berat), Panah paling ringan (jarak jauh). */
+  atk: [[36, 40, 44, 78], [24, 24, 26, 48], [42, 42, 48, 82], [78, 84, 92, 165]] as const,
+  atkDur: [[0.34, 0.34, 0.38, 0.55], [0.3, 0.3, 0.3, 0.42], [0.4, 0.4, 0.44, 0.58], [0.58, 0.58, 0.62, 0.84]] as const,
+  range: [4.4, 20, 6.6, 4.8] as const,
+  /** Warna efek tiap senjata: Pedang biru, Panah emas, Tombak cyan, Kapak merah. */
+  color: [2, 1, 0, 4] as const,
   skills: [
-    { name: "Tebasan Berputar", r: 4.8, dmg: 150 },
-    { name: "Hujan Panah", r: 4.6, dmg: 52, waves: 5, gap: 0.22 },
-    { name: "Terjangan Tombak", len: 9, w: 1.7, dmg: 185 },
-    { name: "Hantaman Bumi", r: 5.6, dmg: 230, slow: 2.5 },
+    { name: "Badai Pedang Bintang", r: 4.8, dmg: 150, wave: 160, waveLen: 11 },
+    { name: "Hujan Panah Bintang", r: 4.6, dmg: 52, waves: 5, gap: 0.22, pierce: 210, len: 22 },
+    { name: "Terjangan Naga", len: 10, w: 1.8, dmg: 190, spinR: 3.8, spin: 140 },
+    { name: "Amukan Raksasa", r: 6, dmg: 260, slow: 2.5 },
   ] as const,
+  /** Buff khusus Kapak (E): +damage untuk semua senjata, kapak lebih cepat, tiap hit kapak memulihkan HP. */
+  rage: { dur: 8, dmg: 0.4, speed: 0.8, heal: 0.012 },
   /** Ulti "Bintang Petualang": 4 senjata roh bergantian lalu tukikan bintang. */
   q: { dur: 2.1, r: 4.6, dmg: 150, fin: 380, finR: 7.5 },
 };
