@@ -7,6 +7,7 @@ import type { BossRig } from "./bosses";
 import type { Game } from "../engine";
 import { gilgamesh, type Anim } from "./heroes";
 import { GIL_Q, KING } from "../rules";
+import { buildWorldBossesHD } from "./worldBossesHD";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -624,5 +625,7 @@ function kingOfHeroes(): BossRig {
 }
 
 export function buildWorldBosses(): BossRig[] {
-  return [chimera(), colossus(), voidDragon(), archon(), kingOfHeroes()];
+  // Model HD baru untuk 4 World Boss; model lama tetap disimpan di file ini sebagai cadangan.
+  void chimera; void colossus; void voidDragon; void archon;
+  return [...buildWorldBossesHD(), kingOfHeroes()];
 }
