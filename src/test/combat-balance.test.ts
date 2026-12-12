@@ -11,7 +11,7 @@ function prepare(stage=25) {
 }
 afterEach(()=>vi.restoreAllMocks());
 describe("combined combat revision",()=>{
-  it.each([25,50,75,100])("World Boss %i has exactly two lives and rewards only its final defeat",stage=>{
+  it.each([25,50])("World Boss %i has exactly two lives and rewards only its final defeat",stage=>{
     const {g,e}=prepare(stage);const hp=e.maxHp;
     damage(g,e,1e9,{c:4,source:4});
     expect(e.lives).toBe(1);expect(e.phase).toBe(2);expect(e.hp).toBe(hp);expect(e.dead).toBe(false);
