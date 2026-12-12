@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { Enemy, Game } from "../engine";
 import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, sph, type V3 } from "./builders";
 import { taper, lathe, plate, cloth, ring as hring } from "./heroKit";
+import { qinShiHuangHD } from "./chinaBosses";
 import type { BossRig } from "./bosses";
 
 const PI = Math.PI;
@@ -822,6 +823,8 @@ function judge(): BossRig {
 }
 
 export function buildWorldBossesHD(): BossRig[] {
-  return [cerberus(), golem(), voidDragon(), judge()];
+  // REVISI Lantai 75: Naga Hampa diganti Qin Shi Huang (chinaBosses.ts); voidDragon disimpan sebagai cadangan.
+  void voidDragon;
+  return [cerberus(), golem(), qinShiHuangHD(), judge()];
 }
 export type { Game };
