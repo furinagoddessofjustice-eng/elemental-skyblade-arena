@@ -7,7 +7,7 @@
 // - Colosseum Qin: tribun bertingkat TERBUKA (tidak ada tutup silinder yang menutupi lantai — bug lama), penonton bersorak,
 //   balkon kaisar, panji hitam-merah Qin, anglo api. Bangunan dekat kamera memudar (dither) agar tidak menghalangi pandangan.
 import * as THREE from "three";
-import { PB, box, cone, cyl, glowSprite, mats, sph, type V3 } from "./builders";
+import { box, cone, cyl, glowSprite, mats, sph, tor, type V3 } from "./builders";
 
 const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
@@ -433,9 +433,34 @@ function guardGeometry(): { lit: THREE.BufferGeometry; } {
 
 // ------------------------------------------------------------------ penonton (instanced, bervariasi)
 function spectatorGeometry() {
+  // REVISI HD: penonton berbentuk utuh — kaki duduk, badan berjubah, lengan terangkat bersorak, kepala, rambut sanggul/topi.
   const L: THREE.BufferGeometry[] = [];
-  put(L, cyl(0.2, 0.28, 0.75, 8), 0xffffff, [0, 0.38, 0]);
-  put(L, sph(0.14, 10, 8), 0xffffff, [0, 0.9, 0]);
+  put(L, box(0.42, 0.18, 0.5), 0xbbbbbb, [0, 0.12, 0.12]);
+  put(L, cyl(0.17, 0.27, 0.7, 8), 0xffffff, [0, 0.52, 0]);
+  put(L, cyl(0.2, 0.2, 0.08, 8), 0xdddddd, [0, 0.66, 0]);
+  for (const s of [-1, 1]) { put(L, cyl(0.05, 0.06, 0.48, 6), 0xffffff, [s * 0.26, 0.98, 0.04], [0, 0, s * -0.35]); put(L, sph(0.06, 6, 5), 0xf0d0b0, [s * 0.35, 1.2, 0.05]); }
+  put(L, cyl(0.06, 0.07, 0.1, 6), 0xf0d0b0, [0, 0.93, 0]);
+  put(L, sph(0.15, 10, 8), 0xf0d0b0, [0, 1.07, 0]);
+  put(L, sph(0.155, 10, 6), 0x222222, [0, 1.12, -0.03], Z, [1, 0.7, 1]);
+  put(L, sph(0.07, 6, 5), 0x222222, [0, 1.25, -0.04]);
+  return mergeList(L);
+}
+/** Prajurit Terakota Qin (statis, instanced): zirah lamellar, jubah, kunciran rambut, tombak ji. */
+function terracottaGeometry() {
+  const L: THREE.BufferGeometry[] = [];
+  const CLAY = 0xa8785a, CLAY2 = 0x8a5e44, ARMR = 0x5a4034, SKIN = 0xb88a68;
+  for (const s of [-1, 1]) { put(L, cyl(0.11, 0.1, 0.8, 7), CLAY2, [s * 0.14, 0.4, 0]); put(L, box(0.18, 0.1, 0.3), ARMR, [s * 0.14, 0.05, 0.04]); }
+  put(L, cyl(0.3, 0.4, 0.6, 10), CLAY, [0, 0.9, 0]);
+  put(L, cyl(0.26, 0.3, 0.62, 10), ARMR, [0, 1.42, 0]);
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; put(L, box(0.1, 0.1, 0.02), 0x3a2a22, [Math.cos(a) * 0.29, 1.2 + i * 0.11, Math.sin(a) * 0.29], [0, -a + PI / 2, 0]); }
+  for (const s of [-1, 1]) { put(L, sph(0.15, 8, 6), ARMR, [s * 0.32, 1.68, 0], Z, [1.2, 0.8, 1]); put(L, cyl(0.07, 0.06, 0.62, 6), CLAY, [s * 0.35, 1.36, 0.04]); put(L, sph(0.07, 6, 5), SKIN, [s * 0.35, 1.04, 0.08]); }
+  put(L, cyl(0.08, 0.09, 0.12, 8), SKIN, [0, 1.8, 0]);
+  put(L, sph(0.16, 12, 10), SKIN, [0, 1.98, 0.01], Z, [0.92, 1.08, 0.96]);
+  put(L, sph(0.165, 12, 8), 0x3a2a22, [0, 2.04, -0.02], Z, [1, 0.6, 1]);
+  put(L, sph(0.07, 8, 6), 0x3a2a22, [0.06, 2.18, -0.06]);
+  put(L, box(0.14, 0.03, 0.02), 0x3a2a22, [0, 1.92, 0.15]);
+  put(L, cyl(0.025, 0.025, 3.2, 6), WOOD, [0.38, 1.6, 0.1]);
+  put(L, cone(0.06, 0.34, 4), 0x6a7a6a, [0.38, 3.35, 0.1]); put(L, box(0.3, 0.05, 0.03), 0x6a7a6a, [0.48, 3.1, 0.1]);
   return mergeList(L);
 }
 
@@ -582,6 +607,42 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
       const gl = glowSprite(0xff7a28, 3.2, 0.6); gl.position.set(x, wallH + 1.4, z); group.add(gl);
       anim.push((t) => { gl.material.opacity = 0.5 + Math.sin(t * 9 + i) * 0.12; });
     }
+    // REVISI HD luar Colosseum Qin: formasi Pasukan Terakota berbaris di 4 penjuru, kereta perang berkuda 4,
+    // menara pengawas beratap, genderang perang raksasa, dan jalan kekaisaran berpanji.
+    {
+      const army = terracottaGeometry();
+      const spotsA: [number, number, number][] = [];
+      for (const a0 of [PI / 2, 0, PI, PI * 1.25, PI * 1.75, PI * 0.25, PI * 0.75]) {
+        const fx = Math.cos(a0), fz = Math.sin(a0), rx = -fz, rz = fx, d0 = TopR + 9;
+        for (let row = 0; row < 7; row++) for (let col = -6; col <= 6; col++) {
+          const d = d0 + row * 2.0, o = col * 1.5;
+          spotsA.push([fx * d + rx * o, fz * d + rz * o, Math.atan2(-fx, -fz) + PI]);
+        }
+        // kereta perang di depan formasi
+        const cx = fx * (d0 - 3.5), cz = fz * (d0 - 3.5), ry = Math.atan2(fx, fz) + PI;
+        const c2 = Math.cos(ry), s2 = Math.sin(ry), Pp = (lx: number, ly: number, lz: number): V3 => [cx + lx * c2 + lz * s2, ly, cz - lx * s2 + lz * c2];
+        put(L, box(2.2, 0.9, 1.8), 0x5a3a24, Pp(0, 1.2, -1.2), [0, ry, 0]); put(L, sph(1.0, 10, 6), 0x7a1a14, Pp(0, 2.4, -1.2), Z, [1.1, 0.25, 1.1]); put(L, cyl(0.05, 0.05, 1.3, 6), WOOD, Pp(0, 1.8, -1.2));
+        for (const sx of [-1, 1]) { put(L, tor(0.8, 0.08, TAU, 14), 0x3a2a18, Pp(sx * 1.25, 0.8, -1.2), [0, ry + PI / 2, 0]); for (let k = 0; k < 4; k++) put(L, box(0.05, 1.5, 0.05), 0x3a2a18, Pp(sx * 1.25, 0.8, -1.2), [k * PI / 4, ry + PI / 2, 0]); }
+        put(L, box(0.12, 0.12, 3.2), WOOD, Pp(0, 1.0, 0.6), [0, ry, 0]);
+        for (let h = 0; h < 4; h++) { const hx = (h - 1.5) * 0.75; put(L, sph(0.42, 9, 7), 0x8a6a4a, Pp(hx, 1.45, 1.6), [0, ry, 0], [0.7, 0.7, 1.5]); put(L, sph(0.2, 8, 6), 0x8a6a4a, Pp(hx, 2.1, 2.45), [0, ry, 0], [0.8, 1, 1.5]); for (const lz of [1.1, 2.1]) for (const lx of [-0.18, 0.18]) put(L, cyl(0.07, 0.05, 1.1, 5), 0x7a5a3a, Pp(hx + lx, 0.55, lz)); }
+      }
+      const imA = new THREE.InstancedMesh(army, toon, spotsA.length);
+      const mA = new THREE.Matrix4(), qA = new THREE.Quaternion(), vA = new THREE.Vector3(), sA = new THREE.Vector3(1.1, 1.1, 1.1);
+      spotsA.forEach(([x, z, ry], i) => { mA.compose(vA.set(x, 0, z), qA.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), sA); imA.setMatrixAt(i, mA); });
+      imA.instanceMatrix.needsUpdate = true; group.add(imA);
+      // menara pengawas & genderang perang
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU + PI / 8, x = Math.cos(a) * (TopR + 28), z = Math.sin(a) * (TopR + 28);
+        put(L, box(4.5, 1.2, 4.5), MARBLE2, [x, 0.6, z]); for (const [dx, dz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]] as const) put(L, cyl(0.3, 0.34, 11, 8), RED2, [x + dx, 6.7, z + dz]);
+        put(L, box(4.8, 0.5, 4.8), 0x2a1a1a, [x, 12.2, z]); put(L, box(4.2, 1.4, 4.2), RED, [x, 13.1, z]); put(L, roofGeo(3.2, 3.2, 2.2, 0.6, 0.3, 6, 10), ROOF, [x, 13.8, z], [0, -a, 0]);
+        put(G, sph(0.5, 8, 6), 0xff8a3a, [x, 13.2, z + 2.2]);
+        const dx = Math.cos(a + 0.12) * (TopR + 20), dz = Math.sin(a + 0.12) * (TopR + 20);
+        put(L, cyl(1.5, 1.5, 1.6, 16), 0x7a1a14, [dx, 2.6, dz], [PI / 2, -a, 0]); put(L, cyl(1.55, 1.55, 0.1, 16), 0xe8d8b0, [dx, 2.6, dz], [PI / 2, -a, 0]);
+        for (const sx of [-1, 1]) put(L, box(0.2, 2.4, 0.2), WOOD, [dx + Math.cos(a + PI / 2) * sx * 1.3, 1.2, dz + Math.sin(a + PI / 2) * sx * 1.3]);
+      }
+      // jalan kekaisaran (selatan) berpaving merah
+      put(L, box(10, 0.08, 34), 0x6a2a20, [0, 0.05, TopR + 20]);
+    }
     // panji hitam-merah Qin di dinding luar
     const banMat = new THREE.MeshLambertMaterial({ map: bannerTexture("#141014", "#c8a040", "秦"), side: THREE.DoubleSide, transparent: true });
     for (let i = 0; i < 24; i++) {
@@ -612,6 +673,26 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
     hall(L, 40, 3.2, PZ + 2, 9, 6, 6.5, ROOF_Y, -0.35, true);
     // menara genderang & lonceng di samping
     pagoda(L, -58, 0, PZ + 20, 3.2, 3, ROOF_Y); pagoda(L, 58, 0, PZ + 20, 3.2, 3, ROOF_Y);
+    // REVISI HD depan kuil: karpet merah di tangga, papan nama emas, kepala naga di sudut teras, lampu batu,
+    // patung bangau & kura-kura perunggu, pot bonsai, gerbang dalam berpintu paku emas, dan anglo dupa besar berasap.
+    {
+      for (let k = 0; k < 3; k++) { const y = k * 3.2, z = PZ - k * 3, d = 18 - k * 3, w = 46 - k * 7; put(L, box(5.2, 0.06, 7.8), 0x8a1a16, [0, y + 1.82, z + d + 3.6], [0.4, 0, 0]); for (const sx of [-1, 1]) { put(L, box(0.9, 0.9, 1.6), MARBLE2, [sx * w, y + 2.6, z + d + 0.4]); put(L, cone(0.3, 0.9, 6), MARBLE, [sx * w, y + 2.6, z + d + 1.6], [PI / 2, 0, 0]); } }
+      put(L, box(7, 2.2, 0.3), 0x1a2a4a, [0, 9.6 + 8.5 + 0.2, PZ - 7 + 9.4]); put(L, box(6.2, 1.6, 0.34), GOLD, [0, 9.6 + 8.5 + 0.2, PZ - 7 + 9.4], Z, [1, 1, 0.5]);
+      for (let i = 0; i < 6; i++) { const lx = -6.5 + i * 2.6; put(L, box(2.2, 6.4, 0.2), 0x7a1a14, [lx, 9.6 + 3.2, PZ - 7 + 8.45]); for (let a2 = 0; a2 < 5; a2++) for (let b2 = 0; b2 < 3; b2++) put(L, sph(0.09, 6, 4), GOLD2, [lx - 0.6 + b2 * 0.6, 9.6 + 1 + a2 * 1.1, PZ - 7 + 8.58]); }
+      for (const sx of [-1, 1]) {
+        for (let k = 0; k < 4; k++) { const x = sx * 13, z = PZ + 24 - k * 6; put(L, box(1.1, 0.4, 1.1), MARBLE2, [x, 0.2, z]); put(L, cyl(0.22, 0.3, 1.6, 8), MARBLE, [x, 1.2, z]); put(L, box(1.0, 0.9, 1.0), MARBLE2, [x, 2.4, z]); put(G, box(0.6, 0.5, 0.6), 0xffb050, [x, 2.4, z]); put(L, roofGeo(0.8, 0.8, 0.5, 0.5, 0.2, 4, 6), 0x5a5448, [x, 2.85, z]); }
+        const cx = sx * 16, cz = PZ + 16;
+        put(L, sph(0.45, 10, 8), 0x5a4a2a, [cx, 2.2, cz], Z, [0.8, 1, 1.4]); put(L, cyl(0.07, 0.07, 1.6, 6), 0x5a4a2a, [cx, 1.1, cz]); put(L, cyl(0.06, 0.04, 1.2, 6), 0x5a4a2a, [cx, 3.0, cz + 0.4], [-0.5, 0, 0]); put(L, cone(0.06, 0.4, 5), 0x3a2a14, [cx, 3.5, cz + 0.9], [PI / 2, 0, 0]);
+        put(L, sph(0.8, 10, 6), 0x4a4228, [cx + sx * 3, 0.5, cz + 2], Z, [1.2, 0.5, 1.4]); put(L, sph(0.3, 8, 6), 0x4a4228, [cx + sx * 3, 0.6, cz + 3.3]);
+        for (let k = 0; k < 3; k++) { const px = sx * (22 + k * 5), pz = PZ + 23; put(L, cyl(0.7, 0.5, 0.9, 10), 0x2a5a8a, [px, 0.45, pz]); put(L, cyl(0.08, 0.12, 1.0, 6), 0x4a3020, [px, 1.4, pz]); put(L, sph(0.7, 9, 6), 0x2a6a32, [px + 0.3, 2.1, pz], Z, [1.4, 0.55, 1]); put(L, sph(0.5, 9, 6), 0x347a3a, [px - 0.3, 2.6, pz], Z, [1.3, 0.5, 1]); }
+      }
+      put(L, cyl(1.6, 1.3, 2.2, 14), 0x5a4a28, [0, 1.3, PZ + 30]); put(L, cyl(1.8, 1.8, 0.25, 14), GOLD, [0, 2.4, PZ + 30]);
+      for (let k = 0; k < 4; k++) { const a2 = (k / 4) * TAU + PI / 4; put(L, cyl(0.16, 0.12, 1.2, 6), 0x4a3a20, [Math.cos(a2) * 1.1, 0.1, PZ + 30 + Math.sin(a2) * 1.1]); }
+      put(L, roofGeo(1.6, 1.6, 1.1, 0.6, 0.3, 5, 8), 0x4a3a20, [0, 3.6, PZ + 30]); put(L, cyl(0.2, 0.2, 1.2, 6), 0x4a3a20, [0, 3.0, PZ + 30]);
+      put(G, sph(0.9, 10, 8), 0xff9030, [0, 2.6, PZ + 30]);
+      const smoke = puffTexture();
+      for (let k = 0; k < 5; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smoke, transparent: true, opacity: 0.35, depthWrite: false, color: 0xd8d4cc })); group.add(sp); const ph = k / 5; anim.push((t) => { const u = (t * 0.18 + ph) % 1; sp.position.set(Math.sin(t * 0.7 + k) * 0.6 * u, 3.6 + u * 9, PZ + 30); sp.scale.setScalar(1.5 + u * 5); sp.material.opacity = 0.4 * (1 - u); }); }
+    }
     // gapura pailou di Timur, Barat, Selatan
     for (const [a, w] of [[0, 1], [PI, 1], [PI / 2, 1.2]] as const) {
       const gx = Math.cos(a) * (R + 9), gz = Math.sin(a) * (R + 9), ry = -a + PI / 2;
@@ -704,6 +785,26 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
     // beberapa puncak dekat & tinggi di sisi kiri-kanan pandangan (bingkai sinematik)
     for (const [x, z, rad, h] of [[-120, -150, 18, 120], [130, -170, 22, 110], [-190, -40, 20, 95], [200, 10, 24, 100], [-150, 140, 18, 85], [170, 160, 20, 90]] as const) placed.push({ x, z, r: rad, h, base: -120 });
     for (const p of placed) { peakGeos.push(karstPeak(r, p, nP)); peaks.push(p); }
+    // REVISI HD: titik air terjun diambil dari permukaan tebing ASLI (sampling vertex) agar air menempel ke tebing,
+    // keluar dari mata air di teras batu — tidak lagi "melayang tiba-tiba" di pucuk tebing.
+    const nearIdx = placed.map((p, i) => ({ i, d: Math.hypot(p.x, p.z) })).sort((a, b) => a.d - b.d).slice(0, 6).map((o) => o.i);
+    const fallSpots: { p: Peak; a: number; ySrc: number; rSrc: number; yMid: number; rMid: number; yLow: number; rLow: number }[] = [];
+    const surfR = (g: THREE.BufferGeometry, p: Peak, a: number, y0: number, y1: number) => {
+      const pos = g.getAttribute("position") as THREE.BufferAttribute; let best = 0;
+      for (let v = 0; v < pos.count; v++) {
+        const y = pos.getY(v); if (y < y0 || y > y1) continue;
+        const dx = pos.getX(v) - p.x, dz = pos.getZ(v) - p.z;
+        let da = Math.atan2(dz, dx) - a; da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) < 0.22) best = Math.max(best, Math.hypot(dx, dz));
+      }
+      return best || p.r;
+    };
+    nearIdx.slice(0, 5).forEach((pi, k) => {
+      const p = placed[pi]!, g = peakGeos[pi]!;
+      const a = Math.atan2(-p.z, -p.x) + (k % 2 ? 0.45 : -0.45);       // menghadap arena (terlihat pemain)
+      const H = p.h - p.base, ySrc = p.base + H * 0.68, yMid = p.base + H * 0.42, yLow = -36;
+      fallSpots.push({ p, a, ySrc, rSrc: surfR(g, p, a, ySrc - 3, ySrc + 3), yMid, rMid: surfR(g, p, a, yMid - 3, yMid + 3), yLow, rLow: surfR(g, p, a, yLow - 4, yLow + 4) });
+    });
     // gabung puncak
     let total = 0; for (const g of peakGeos) total += g.getAttribute("position").count;
     const P = new Float32Array(total * 3), N = new Float32Array(total * 3), C = new Float32Array(total * 3), U = new Float32Array(total * 2);
@@ -739,17 +840,48 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
       for (let k = 0; k < 14; k++) { const a = Math.atan2(-p.z, -p.x) + Math.sin(k * 0.9) * 0.5, u = 1 - k * 0.045; const rad = p.r * (1.15 - 0.25 * u) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.55) + 0.6; put(F, box(2.2, 0.4, 1.2), 0xa09888, [p.x + Math.cos(a) * rad, p.base + (p.h - p.base) * u - 1.5, p.z + Math.sin(a) * rad], [0, -a, 0]); }
       const lg = glowSprite(0xffa050, 3, 0.45); lg.position.set(p.x, p.h + 3, p.z); group.add(lg);
     });
-    // air terjun di 4 puncak terdekat
-    const wf = waterfallTexture();
-    sorted.slice(0, 5).forEach((p, i) => {
-      const a = Math.atan2(-p.z, -p.x) + (i % 2 ? 0.5 : -0.5);
-      const h = p.h + 100, wm = new THREE.MeshBasicMaterial({ map: wf.clone(), transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-      wm.map!.wrapS = wm.map!.wrapT = THREE.RepeatWrapping; wm.map!.repeat.set(1, 4); wm.map!.needsUpdate = true;
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(5, h * 0.75), wm);
-      const rr = p.r * 0.95;
-      pl.position.set(p.x + Math.cos(a) * rr, p.h * 0.85 - h * 0.375 + 10, p.z + Math.sin(a) * rr); pl.rotation.y = -a + PI / 2;
-      group.add(pl);
-      anim.push((t) => { wm.map!.offset.y = t * 1.2 + i; });
+    // air terjun bertingkat: mata air di teras tebing -> jatuhan atas -> kolam teras tengah -> jatuhan panjang ke lautan awan
+    const wf = waterfallTexture(), mistTex = puffTexture();
+    fallSpots.forEach((f, i) => {
+      const { p, a } = f, ca = Math.cos(a), sa = Math.sin(a);
+      const at = (rr: number, y: number): THREE.Vector3 => new THREE.Vector3(p.x + ca * rr, y, p.z + sa * rr);
+      // teras batu + kolam mata air + kuil kecil penjaga mata air
+      const src = at(f.rSrc + 1.6, f.ySrc);
+      put(F, box(9, 1.6, 6), 0x8a8478, [src.x, f.ySrc - 0.8, src.z], [0, -a + PI / 2, 0]);
+      put(F, box(7.6, 0.25, 4.6), 0x3a7a98, [src.x, f.ySrc + 0.05, src.z], [0, -a + PI / 2, 0]);
+      for (let k = 0; k < 6; k++) { const o = (k - 2.5) * 1.4; put(F, sph(0.7, 7, 5), 0x6a665c, [src.x - sa * o + ca * 2.6, f.ySrc + 0.2, src.z + ca * o + sa * 2.6], Z, [1.2, 0.6, 1]); }
+      hall(F, src.x - ca * 2.2 + sa * 3.2, f.ySrc, src.z - sa * 2.2 - ca * 3.2, 2, 1.6, 2.4, i % 2 ? 0x2a3a3a : ROOF_Y, -a - PI / 2, false);
+      const mkFall = (yTop: number, yBot: number, rTop: number, rBot: number, w: number, op: number, speed: number) => {
+        const top = at(rTop + 2.4, yTop), bot = at(rBot + 2.4, yBot);
+        const len = top.distanceTo(bot), mid = top.clone().add(bot).multiplyScalar(0.5);
+        const tex = wf.clone(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, Math.max(2, len / 14)); tex.needsUpdate = true;
+        const wm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: true });
+        // tirai air melengkung (cembung ke luar) menempel kontur tebing, sedikit miring mengikuti lereng
+        const g = new THREE.CylinderGeometry(w, w * 1.25, len, 10, 6, true, -0.55, 1.1);
+        const m = new THREE.Mesh(g, wm);
+        m.rotation.order = "YXZ";
+        m.rotation.set(-Math.atan2(rBot - rTop, yTop - yBot), Math.atan2(ca, sa), 0);
+        m.position.set(mid.x - ca * w, mid.y, mid.z - sa * w);
+        group.add(m);
+        anim.push((t) => { tex.offset.y = t * speed + i * 0.37; });
+        return bot;
+      };
+      mkFall(f.ySrc, f.yMid + 0.5, f.rSrc, f.rMid, 2.2, 0.9, 1.6);
+      // kolam teras tengah (tempat air jatuh lalu tumpah lagi)
+      const midP = at(f.rMid + 2.2, f.yMid);
+      put(F, cyl(4.2, 3.4, 1.4, 12), 0x7a766a, [midP.x, f.yMid - 0.7, midP.z]);
+      put(F, cyl(3.7, 3.7, 0.2, 12), 0x4a8aa8, [midP.x, f.yMid + 0.02, midP.z]);
+      mkFall(f.yMid, f.yLow, f.rMid, Math.max(f.rMid, f.rLow), 3.2, 0.85, 2.1);
+      // kabut percikan di dasar tiap jatuhan + pelangi tipis
+      for (const [mp, sz] of [[midP, 9], [at(Math.max(f.rMid, f.rLow) + 3, -30), 26]] as const) {
+        for (let k = 0; k < 3; k++) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, opacity: 0.55, depthWrite: false, color: 0xf4fbff }));
+          sp.scale.set(sz, sz * 0.55, 1); sp.position.set(mp.x + (k - 1) * sz * 0.2, mp.y + 1 + k, mp.z); group.add(sp);
+          const ph = r() * TAU; anim.push((t) => { sp.material.opacity = 0.4 + Math.sin(t * 1.7 + ph) * 0.15; sp.scale.x = sz * (1 + Math.sin(t * 1.1 + ph) * 0.08); });
+        }
+      }
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(7, 0.35, 4, 24, PI), new THREE.MeshBasicMaterial({ color: 0xffe8c0, transparent: true, opacity: 0.16, depthWrite: false }));
+      bow.position.set(midP.x, f.yMid - 6, midP.z); bow.rotation.y = -a + PI / 2; group.add(bow);
     });
     // pegunungan jauh berlapis (biru memudar)
     group.add(new THREE.Mesh(ridgeRing(470, 30, 95, 3, 0x7a90a8), new THREE.MeshBasicMaterial({ vertexColors: true, fog: true })));
