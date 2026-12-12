@@ -35,7 +35,8 @@ export const WORLD_ATTACKS = [
   ["Tebasan Pedang Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Geiser Magma", "", "", "NUKE: Meteor Lava Raksasa"],
   // REVISI Lantai 75: Qin Shi Huang — indeks dipakai langsung oleh qinAI (engine.ts), 3 skill per fase.
   ["Heavenly Hand of Defense", "Tortoise Ripple", "Mount Tai Dragon Claw", "White Tiger Crescent Moon", "Crossbow Form", "Chi You: Halberd Form", "Shi Huang Yan-Cut", "Goujian's Parry & Riposte", "Sovereign's Judgment"],
-  ["Vonis Pedang Salib", "Timbangan Dosa", "Rantai Hukuman", "Palu Vonis", "Mata Pengadilan", "", "", "NUKE: Putusan Akhir"],
+  // REVISI Lantai 100: Cyrus the Great — indeks dipakai langsung oleh cyrusAI (engine.ts), 3 skill per fase.
+  ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Solar Eclipse Judgment", "Shahanshah: Wrath of the Sun"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
@@ -147,7 +148,7 @@ export const WORLD_NUKES = [
   { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "BADAI SALJU ABADI — berlindung di kubah kristal es!" },
   { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "METEOR LAVA RAKSASA — lari keluar dari kawah!" },
   { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "SUPERNOVA GALAKSI — lawan tarikan, lari keluar lingkaran!" },
-  { dur: 4.6, radius: 30, safeR: 4.2, damage: 4, hint: "PUTUSAN AKHIR — masuk ke pilar cahaya suci!" },
+  { dur: 5.2, radius: 34, safeR: 4.2, damage: 4, hint: "⚠ GERHANA PERSEPOLIS: MASUK KE PILAR API BIRU!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
@@ -160,10 +161,8 @@ export function organicArenaRadius(stage: number, angle: number) {
   if (stage === 50) return k * (29 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
   // REVISI Lantai 75: Colosseum Kekaisaran Qin — lantai batu bundar sempurna yang luas
   if (stage === 75) return k * QIN_ARENA_R;
-  if (stage === 100) {
-    const c = Math.cos(angle), s = Math.sin(angle);
-    return k / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
-  }
+  // REVISI Lantai 100: Istana Persepolis — lantai marmer bundar sempurna
+  if (stage === 100) return k * CYRUS_ARENA_R;
   // Lantai 101: Alun-alun Uruk, lingkaran bata batu kapur bulat sempurna (lebih luas)
   if (stage === SECRET_STAGE) return k * 25;
   return ARENA_R;
@@ -184,7 +183,12 @@ export const CHINA_ARENA_R = 30;
 export function isChinaStage(stage: number) { return stage >= 51 && stage <= 74; }
 /** Jari-jari lantai Colosseum Qin (sebelum dikali WORLD_ARENA_SCALE). */
 export const QIN_ARENA_R = 24;
-export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : isVolcanoStage(stage) ? VOLCANO_ARENA_R : isChinaStage(stage) ? CHINA_ARENA_R : ARENA_R; }
+/** REVISI Lantai 76-99: reruntuhan gurun Persepolis, seluas plaza Tiongkok. */
+export const PERSIA_ARENA_R = 30;
+export function isPersiaStage(stage: number) { return stage >= 76 && stage <= 99; }
+/** Jari-jari lantai Istana Persepolis (Lantai 100, sebelum dikali WORLD_ARENA_SCALE). */
+export const CYRUS_ARENA_R = 24;
+export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : isVolcanoStage(stage) ? VOLCANO_ARENA_R : isChinaStage(stage) ? CHINA_ARENA_R : isPersiaStage(stage) ? PERSIA_ARENA_R : ARENA_R; }
 export function constrainTerrain(stage: number, x: number, z: number) {
   if (stage === 25 || stage === 50 || stage === 75 || stage === 100 || stage === SECRET_STAGE) {
     const length = Math.hypot(x, z);
@@ -419,7 +423,8 @@ export const WORLD_BOSSES = [
   { name: "Agni Penjaga Kaldera", title: "Raksasa Gunung Berapi", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
   // REVISI Lantai 75: Qin Shi Huang — 3 bar nyawa (3 fase). HP per bar sedikit lebih kecil karena ada 3 bar.
   { name: "Qin Shi Huang", title: "Kaisar Pertama Tiongkok", hp: 22000, atk: 330, r: 1.5, speed: 4.2 },
-  { name: "Hakim Surgawi", title: "Sang Penimbang Dosa", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
+  // REVISI Lantai 100: Cyrus the Great — 1 bar HP, 3 fase (66% / 30%).
+  { name: "Cyrus the Great", title: "Shahanshah Persia", hp: 30000, atk: 360, r: 1.5, speed: 4.4 },
   { name: "Gilgamesh", title: "King of Heroes", hp: 50000, atk: 420, r: 1.6, speed: 3.4 },
 ] as const;
 export function bossDef(boss: number) {
@@ -440,9 +445,11 @@ export function waveSpec(wave: number) {
     { s: 0.2, g: 0.6, b: 0.5, br: 1.5, sh: 0.5 }, // warband: melee and heavies
     { s: 0.25, g: 0.3, b: 1, br: 0.5, sh: 2 },    // ambush: ranged casters
   ][pattern]!;
-  const brutes = wave < 4 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 8), 3) * W.br);
+  const brutes = wave < 4 || (isPersiaStage(wave) && wave < 86) ? 0 : Math.round(Math.min(1 + Math.floor(wave / 8), 3) * W.br);
   const shamans = wave < 3 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 10), 2) * W.sh);
-  const bats = wave < 2 ? 0 : Math.round(Math.min(1 + Math.floor(wave / 6), 4) * W.b);
+  // REVISI Persia: Simurgh Hatchling baru muncul Lantai 81+, Homa Stone Sentinel Lantai 86+.
+  const persia = isPersiaStage(wave);
+  const bats = wave < 2 || (persia && wave < 81) ? 0 : Math.round(Math.min(1 + Math.floor(wave / 6), 4) * W.b);
   const remaining = Math.max(4, total - brutes - shamans - bats);
   const slimes = Math.max(2, Math.round(remaining * W.s / (W.s + W.g)));
   const goblins = Math.max(2, remaining - slimes);
@@ -484,7 +491,7 @@ export const ZONE_BOSS_NAMES = [
   ["Yeti Raksasa", "Yuki-Onna"],
   ["Iblis Neraka", "Banteng Neraka"],
   ["Malaikat Maut", "Wendigo"],
-  ["Kesatria Surgawi", "Kesatria Berkuda"],
+  ["Artemisia I", "Mardonius"],
 ] as const;
 export function miniBossVariant(wave: number) { return Math.floor((Math.max(1, wave) - 1) % 25 / BOSS_EVERY) % 2; }
 /** Boss biasa tiap 5 stage: dua boss per zona (Stage 1-25, 26-50, 51-75, 76-100), masing-masing dua skill yang jelas terlihat. */
@@ -497,10 +504,15 @@ export const MINI_BOSSES = [
   { name: "Iblis Neraka", hp: 5600, atk: 200, r: 2.4, speed: 3.6, c: 4, skills: ["Hujan Meteor Neraka", "Napas Api Jurang", "Cakar Bayangan Neraka"] },
   // REVISI Lantai 35: Banteng Neraka — banteng raksasa berzirah obsidian, urat magma, tanduk berapi, rantai neraka.
   { name: "Banteng Neraka", hp: 6200, atk: 210, r: 2.6, speed: 3.6, c: 4, skills: ["Serudukan Banteng", "Hentak Gempa Magma", "Amukan Tanduk Api"] },
-  { name: "Malaikat Maut", hp: 4400, atk: 215, r: 2.1, speed: 3.8, c: 3, skills: ["Sabit Penuai Jiwa", "Tangan Kematian"] },
-  { name: "Wendigo", hp: 4700, atk: 210, r: 2.2, speed: 4.4, c: 3, skills: ["Terkaman Lapar", "Lolongan Tanduk Kutukan"] },
-  { name: "Kesatria Surgawi", hp: 5600, atk: 225, r: 2.2, speed: 3.4, c: 1, skills: ["Pedang Penghakiman", "Salib Cahaya Suci"] },
-  { name: "Kesatria Berkuda", hp: 5200, atk: 220, r: 2.6, speed: 4.6, c: 1, skills: ["Serbuan Kavaleri", "Hujan Tombak Langit"] },
+  // REVISI Lantai 76-100 (Zona Persia): 4 Panglima Sejarah Persia, masing-masing 3 skill unik.
+  // Lantai 80: Artemisia I — laksamana armada, pedang kopis & astrolabe cahaya.
+  { name: "Artemisia I", hp: 7600, atk: 235, r: 1.2, speed: 5.4, c: 0, skills: ["Tidal Wave Slash", "Astrolabe Starfall", "Corsair Counter-Dash"] },
+  // Lantai 85: Mardonius — jenderal tertinggi, perisai matahari & kapak Sagaris.
+  { name: "Mardonius", hp: 9800, atk: 255, r: 1.5, speed: 4.2, c: 1, skills: ["Sunburst Shield Bash", "Sagaris Earth-Splitter", "Phalanx Bastion"] },
+  // Lantai 90: Hydarnes — komandan Pasukan Abadi, tombak emas & busur.
+  { name: "Hydarnes", hp: 9400, atk: 250, r: 1.3, speed: 4.8, c: 7, skills: ["Thousand Spear Thrust", "Phantom Immortal Clones", "Sky-Piercing Volley"] },
+  // Lantai 95: Datis — penakluk Laut Aegea, pedang ganda Akinakes.
+  { name: "Datis", hp: 9600, atk: 260, r: 1.3, speed: 5.8, c: 4, skills: ["Twin Akinakes Cross-Slash", "Mirage Blade Dance", "Aegean Ambush"] },
   // Lantai 15: Qalupalik — makhluk laut mitos Inuit, kulit hijau pucat, rambut panjang basah, kuku panjang,
   // memakai amautik (jaket bertudung) untuk menculik korban di tepi es; selalu bersenandung sebelum menyerang.
   { name: "Qalupalik", hp: 5000, atk: 200, r: 1.9, speed: 3.6, c: 0, skills: ["Senandung Dasar Laut", "Cengkeraman Amautik", "Retakan Es Laut"] },
@@ -522,14 +534,15 @@ export const MINI_BOSSES = [
   { name: "Lu Bu", hp: 9400, atk: 260, r: 1.7, speed: 4.8, c: 4, skills: ["Tenku: Pemakan Langit", "Serbuan Kuda Merah", "Tusukan Penembus Langit", "Hantaman Dewa Perang"] },
 ] as const;
 /** Indeks MINI_BOSSES untuk stage boss biasa: zona × 2 + varian. */
-export function miniBossIndex(wave: number) {
+export function miniBossIndex(wave: number): number {
   // Lantai 1-25: empat boss berbeda — 5 Yeti, 10 Yuki-Onna, 15 Qalupalik, 20 Wendigo.
   if (mobZone(wave) === 0) return ([0, 1, 8, 9] as const)[Math.max(0, Math.min(3, Math.floor((Math.max(1, wave) - 1) / BOSS_EVERY)))]!;
   // Lantai 26-50: 30 Iblis Neraka, 35 Banteng Neraka, 40 Banaspati, 45 Kuyang.
   if (mobZone(wave) === 1) return ([2, 3, 10, 11] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
   // REVISI v3 Lantai 51-75: 55 Ming, 60 Sun Tzu, 65 Lu Bu, 70 Guan Yu.
   if (mobZone(wave) === 2) return ([12, 13, 15, 14] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
-  return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave)));
+  // REVISI Lantai 76-100: 80 Artemisia I, 85 Mardonius, 90 Hydarnes, 95 Datis.
+  return ([4, 5, 6, 7] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
 }
 /** REVISI v3: duo Xiao & Ming di Lantai 60 diganti Sun Tzu — tidak ada lagi boss kembar (-1 = nonaktif). */
 export const TWIN_MINI: { lead: number; twin: number } = { lead: -1, twin: -1 };
@@ -570,13 +583,43 @@ export const QIN = {
   /** Transisi fase (lepas penutup mata / pedang Goujian): kebal, ledakan aura + knockback. */
   trans: { dur: 1.8, blast: 0.9, r: 9, push: 13, dmg: 0.05 },
 } as const;
+/** Pengali serangan mob Persia Lantai 76-99 (prajurit elit, sedikit lebih sakit dari prajurit Qin). */
+export const PERSIA_MOB_ATK = 0.75;
+/** Cyrus the Great (Lantai 100): 1 bar HP, 3 fase per persentase HP. dmg = pengali atk boss. */
+export const CYRUS = {
+  phaseAt: [0.66, 0.3] as const,
+  modelScale: 1.42,
+  pace: [1, 1.18, 1.3] as const,
+  /** Fase 1 */
+  combo: { slashes: 3, gap: 0.42, len: 18, w: 2.4, dmg: 0.75 },
+  phalanx: { soldiers: 4, march: 2.2, len: 26, w: 3.2, dmg: 0.7, arrows: 9, arrowDmg: 0.8 },
+  blink: { warn: 0.55, r: 5.5, dmg: 1.0 },
+  /** Fase 2 */
+  eye: { beams: 6, dur: 4.2, steps: 14, len: 30, spin: 0.9, dmg: 0.55 },
+  chariot: { warn: 1.3, run: 0.9, len: 70, w: 3.6, dmg: 1.15 },
+  barrage: { circles: 16, r: 2.8, dmg: 0.8 },
+  /** Fase 3 */
+  eclipse: { safeR: 4.2, ring: 0.78 },
+  tired: { dur: 4, defDown: 0.5 },
+  trans: { dur: 2, r: 9, push: 12 },
+  text: {
+    phase2: "CYRUS THE GREAT — FASE II · KING OF THE FOUR CORNERS",
+    phase3: "CYRUS THE GREAT — FASE III · SHAHANSHAH: WRATH OF THE SUN",
+    eclipse: "⚠ GERHANA PERSEPOLIS: MASUK KE PILAR API BIRU!",
+    tired: "⚠ CYRUS KELELAHAN — DEF -50%! SERANG DENGAN BURST!",
+    eye: "EYE OF PERSEPOLIS — LARI MENGIKUTI PUTARAN SINAR!",
+    chariot: "SCYTHED CHARIOT BLITZ — MENJAUH DARI JALUR MERAH!",
+    barrage: "ROYAL ARROW BARRAGE — HINDARI LINGKARAN MERAH!",
+    phalanx: "IMMORTAL PHALANX — PASUKAN ABADI MAJU!",
+  },
+} as const;
 /** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
 export const WORLD_PHASE_SKILLS = [[0, 1], [2, 3, 4]] as const;
 export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return MINI_BOSSES[miniBossIndex(wave)]?.name ?? ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
 }
-export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Tahta Surgawi di Atas Awan", "Uruk · Senja Babylonia"] as const;
+export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Istana Megah Persepolis", "Uruk · Senja Babylonia"] as const;
 export const WEATHER_NAMES = ["Hutan Salju Mencekam", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {
