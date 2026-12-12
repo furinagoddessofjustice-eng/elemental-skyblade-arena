@@ -6,6 +6,7 @@ import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, shard, sp
 import type { BossRig } from "./bosses";
 import { reaperHD, wendigoHD, snowWraithHD } from "./miniBossesHD";
 import { qalupalikHD, wendigoFrostHD, yetiHD, yukiOnnaHD } from "./frostBosses";
+import { banaspatiHD, hellBullHD, hellDemonHD, kuyangHD } from "./volcanoBosses";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -931,6 +932,7 @@ function cavalier(): BossRig {
 export function buildMiniBosses(): BossRig[] {
   // Hantu Salju, Malaikat Maut & Wendigo memakai model HD baru (miniBossesHD.ts); model lama disimpan sebagai cadangan.
   // REVISI Lantai 1-25: Yeti, Yuki-Onna, Qalupalik & Wendigo memakai model HD baru (frostBosses.ts).
-  void snowWraith; void reaper; void wendigo; void yeti; void snowWraithHD;
-  return [yetiHD(), yukiOnnaHD(), demon(), bull(), reaperHD(), wendigoHD(), holyKnight(), cavalier(), qalupalikHD(), wendigoFrostHD()];
+  // REVISI Lantai 26-50: Iblis Neraka (30), Banteng Neraka (35), Banaspati (40) & Kuyang (45) memakai model HD baru (volcanoBosses.ts).
+  void snowWraith; void reaper; void wendigo; void yeti; void snowWraithHD; void demon; void bull;
+  return [yetiHD(), yukiOnnaHD(), hellDemonHD(), hellBullHD(), reaperHD(), wendigoHD(), holyKnight(), cavalier(), qalupalikHD(), wendigoFrostHD(), banaspatiHD(), kuyangHD()];
 }
