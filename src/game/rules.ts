@@ -169,6 +169,10 @@ export function terrainHalfWidth(stage: number, z: number) {
   if (stage === 50) return 22 - Math.abs(z) * 0.2;
   return ARENA_R;
 }
+/** REVISI: Lantai 1-24 memakai arena hutan salju yang lebih luas; lantai lain tetap ARENA_R. */
+export const FROST_ARENA_R = 27;
+export function isFrostStage(stage: number) { return stage >= 1 && stage <= 24; }
+export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : ARENA_R; }
 export function constrainTerrain(stage: number, x: number, z: number) {
   if (stage === 25 || stage === 50 || stage === 75 || stage === 100 || stage === SECRET_STAGE) {
     const length = Math.hypot(x, z);
@@ -178,7 +182,8 @@ export function constrainTerrain(stage: number, x: number, z: number) {
   }
   if (!isWorldBossWave(stage)) {
     const length = Math.hypot(x, z);
-    const scale = length > ARENA_R ? ARENA_R / length : 1;
+    const R = regularArenaR(stage);
+    const scale = length > R ? R / length : 1;
     return { x: x * scale, z: z * scale };
   }
   const zz = Math.max(-21, Math.min(21, z));
@@ -462,7 +467,7 @@ export function capitanoLifeSteal(chilled: boolean) {
 
 /** Regular mini-boss look and name evolve per zone; two guardians alternate inside each zone. */
 export const ZONE_BOSS_NAMES = [
-  ["Yeti Raksasa", "Hantu Salju"],
+  ["Yeti Raksasa", "Yuki-Onna"],
   ["Iblis Bara", "Banteng Raksasa"],
   ["Malaikat Maut", "Wendigo"],
   ["Kesatria Surgawi", "Kesatria Berkuda"],
@@ -470,25 +475,36 @@ export const ZONE_BOSS_NAMES = [
 export function miniBossVariant(wave: number) { return Math.floor((Math.max(1, wave) - 1) % 25 / BOSS_EVERY) % 2; }
 /** Boss biasa tiap 5 stage: dua boss per zona (Stage 1-25, 26-50, 51-75, 76-100), masing-masing dua skill yang jelas terlihat. */
 export const MINI_BOSSES = [
-  { name: "Yeti Raksasa", hp: 4600, atk: 175, r: 2.2, speed: 3.1, c: 0, skills: ["Bongkah Es Raksasa", "Hentakan Longsor"] },
-  { name: "Hantu Salju", hp: 4000, atk: 185, r: 1.9, speed: 3.8, c: 0, skills: ["Badai Arwah Salju", "Jerit Beku"] },
+  // REVISI Lantai 1-25: Yeti lebih buas (3 skill, lebih cepat & agresif)
+  { name: "Yeti Raksasa", hp: 4800, atk: 185, r: 2.3, speed: 4.0, c: 0, skills: ["Bongkah Es Raksasa", "Hentakan Longsor", "Amukan Cakar Buas"] },
+  // Lantai 10: Yuki-Onna — wanita salju berkimono putih, cantik namun mematikan
+  { name: "Yuki-Onna", hp: 4300, atk: 190, r: 1.6, speed: 4.0, c: 0, skills: ["Napas Maut Beku", "Tarian Badai Salju", "Pelukan Kekasih Salju"] },
   { name: "Iblis Bara", hp: 4800, atk: 190, r: 2.4, speed: 3, c: 4, skills: ["Hujan Meteor Neraka", "Napas Api Jurang"] },
   { name: "Banteng Raksasa", hp: 5400, atk: 200, r: 2.5, speed: 3.4, c: 4, skills: ["Serudukan Banteng", "Hentak Gempa Magma"] },
   { name: "Malaikat Maut", hp: 4400, atk: 215, r: 2.1, speed: 3.8, c: 3, skills: ["Sabit Penuai Jiwa", "Tangan Kematian"] },
   { name: "Wendigo", hp: 4700, atk: 210, r: 2.2, speed: 4.4, c: 3, skills: ["Terkaman Lapar", "Lolongan Tanduk Kutukan"] },
   { name: "Kesatria Surgawi", hp: 5600, atk: 225, r: 2.2, speed: 3.4, c: 1, skills: ["Pedang Penghakiman", "Salib Cahaya Suci"] },
   { name: "Kesatria Berkuda", hp: 5200, atk: 220, r: 2.6, speed: 4.6, c: 1, skills: ["Serbuan Kavaleri", "Hujan Tombak Langit"] },
+  // Lantai 15: Qalupalik — makhluk laut mitos Inuit, kulit hijau pucat, rambut panjang basah, kuku panjang,
+  // memakai amautik (jaket bertudung) untuk menculik korban di tepi es; selalu bersenandung sebelum menyerang.
+  { name: "Qalupalik", hp: 5000, atk: 200, r: 1.9, speed: 3.6, c: 0, skills: ["Senandung Dasar Laut", "Cengkeraman Amautik", "Retakan Es Laut"] },
+  // Lantai 20: Wendigo — roh kelaparan bertengkorak rusa, tinggi kurus, mata merah; mengejar SANGAT cepat.
+  { name: "Wendigo", hp: 5200, atk: 230, r: 2.0, speed: 6.4, c: 0, skills: ["Kejaran Kelaparan", "Cakar Rakus", "Jeritan Hutan Mati"] },
 ] as const;
 /** Indeks MINI_BOSSES untuk stage boss biasa: zona × 2 + varian. */
-export function miniBossIndex(wave: number) { return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave))); }
+export function miniBossIndex(wave: number) {
+  // Lantai 1-25: empat boss berbeda — 5 Yeti, 10 Yuki-Onna, 15 Qalupalik, 20 Wendigo.
+  if (mobZone(wave) === 0) return ([0, 1, 8, 9] as const)[Math.max(0, Math.min(3, Math.floor((Math.max(1, wave) - 1) / BOSS_EVERY)))]!;
+  return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave)));
+}
 /** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
 export const WORLD_PHASE_SKILLS = [[0, 1], [2, 3, 4]] as const;
 export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
-  return ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
+  return MINI_BOSSES[miniBossIndex(wave)]?.name ?? ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
 }
 export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan", "Uruk · Senja Babylonia"] as const;
-export const WEATHER_NAMES = ["Siang Salju Cerah", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
+export const WEATHER_NAMES = ["Hutan Salju Mencekam", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {
   if (wave === SECRET_STAGE) return 4;
