@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createGame, startGame, startWorldBossTest, step } from "./engine";
+import { createGame, startGame, startWorldBossTest, step, FX } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
 import { initAudio, play } from "./audio";
@@ -141,6 +141,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
   const rideCine = useRef(0);
+  const pierroCam = useRef(0);
+  const pierroLook = useMemo(() => new THREE.Vector3(), []);
   const cineLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -265,7 +267,29 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       );
       c.lookAt(cineLook);
     }
-    const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8;
+    // 4d. Ulti Pierro (Pilar Mata Fatui): kamera mundur & mendongak ke portal raksasa di langit — portal terlihat
+    // terbuka DULU, baru pilar keluar & menghujam. Arah kamera tetap dikendalikan pemain.
+    let fat: (typeof game.fx)[number] | undefined;
+    for (const f of game.fx) if (f.kind === FX.FATUI && f.t < (f.v || 1) + 0.5) fat = f;
+    if (fat) pierroLook.set(fat.x, 20 + (fat.r - 1) * 12, fat.z);
+    pierroCam.current += ((fat ? 1 : 0) - pierroCam.current) * (1 - Math.exp(-(fat ? 3 : 1.6) * dt));
+    if (pierroCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5) {
+      const r0 = pierroCam.current, w = r0 * r0 * (3 - 2 * r0);
+      const far = dist * (1 + 0.9 * w), pitch = cam.pitch - 0.2 * w, cpp = Math.cos(pitch);
+      const sh3 = game.shake * 0.35;
+      c.position.set(
+        tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh3,
+        Math.max(tgt.current.y + Math.sin(pitch) * far + 0.5 * w + (Math.random() - 0.5) * sh3, 0.4),
+        tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh3,
+      );
+      cineLook.set(
+        tgt.current.x + (pierroLook.x - tgt.current.x) * 0.4 * w,
+        tgt.current.y + (pierroLook.y * 0.66 - tgt.current.y) * w,
+        tgt.current.z + (pierroLook.z - tgt.current.z) * 0.4 * w,
+      );
+      c.lookAt(cineLook);
+    }
+    const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8 + pierroCam.current * (1 - cine.current) * 20;
     if (Math.abs(c.fov - wantFov) > 0.01) { c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); }
 
     // 5. scene
