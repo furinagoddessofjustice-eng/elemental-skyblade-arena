@@ -8,10 +8,10 @@ import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outli
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { ALI_HERO, KING, KING_BOSS } from "../rules";
 import { buildBosses, type BossRig } from "./bosses";
-import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
 import { buildChinaMobParts, poseChinaPart, CHINA_PARENTS, CHINA_SCALE } from "./chinaMobs";
+import { buildPersiaMobParts, posePersiaPart, PERSIA_PARENTS, PERSIA_SCALE } from "./persiaMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
@@ -152,135 +152,6 @@ function createBolt(color: number, width: number, add = false) {
   };
 }
 
- // ---------------------------------------------------------------- static models
-// ---- MODEL SLIME PER ZONA (Es, Magma, Void, Surgawi)
-function slimeGeo(zone: number) {
-  const pb = new PB();
-  if (zone === 1) {
-    // Zona 2 (Magma): Slime Lava dengan inti api membara & kerak basalt hitam
-    const LAVA = 0xff4b14, CRUST = 0x221312, HOT = 0xffc444;
-    pb.add(sph(0.72, 12, 9), LAVA, [0, 0.52, 0], Z, [1, 0.78, 1])
-      .add(tor(0.68, 0.12, TAU, 12), CRUST, [0, 0.42, 0], [PI / 2, 0, 0])
-      .add(gem(0.24, 0.55, 0.5), HOT, [0, 0.56, 0.1], [0.3, 0, 0], 1, "glow")
-      .add(sph(0.09, 6, 5), HOT, [0.24, 0.62, 0.6])
-      .add(sph(0.09, 6, 5), HOT, [-0.24, 0.62, 0.6]);
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5;
-      pb.aim(crystal(0.09, 0.45, 4, 0.2), i % 2 ? HOT : LAVA, [Math.cos(a) * 0.48, 0.5, Math.sin(a) * 0.48], [Math.cos(a), 0.7, Math.sin(a)]);
-    }
-  } else if (zone === 2) {
-    // Zona 3 (Void): Slime Nebula Electro ungu gelap dengan kristal petir violet menyala
-    const VOID = 0x241432, ELEC = 0xb46cff, NEON = 0xe4b8ff;
-    pb.add(sph(0.72, 12, 9), VOID, [0, 0.52, 0], Z, [1, 0.78, 1])
-      .add(gem(0.25, 0.6, 0.5), ELEC, [0, 0.55, 0], Z, 1, "glow")
-      .add(sph(0.08, 6, 5), NEON, [0.24, 0.62, 0.6])
-      .add(sph(0.08, 6, 5), NEON, [-0.24, 0.62, 0.6]);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * TAU) / 4 + 0.3;
-      pb.aim(crystal(0.08, 0.5, 4, 0.2), NEON, [Math.cos(a) * 0.45, 0.6, Math.sin(a) * 0.45], [Math.cos(a), 0.8, Math.sin(a)], 1, "glow");
-    }
-  } else if (zone === 3) {
-    // Zona 4 (Surgawi): Slime Cahaya Emas Suci dengan cincin Halo Malaikat melayang
-    const GOLD = 0xffdf66, WHITE = 0xffffff, HALO = 0xfff0a8;
-    pb.add(sph(0.7, 12, 9), GOLD, [0, 0.52, 0], Z, [1, 0.82, 1])
-      .add(sph(0.26, 8, 6), WHITE, [0, 0.56, 0.12], Z, 1, "glow")
-      .add(tor(0.44, 0.04, TAU, 16), HALO, [0, 1.35, 0], [PI / 2, 0, 0], 1, "glow")
-      .add(sph(0.08, 6, 5), WHITE, [0.22, 0.62, 0.6])
-      .add(sph(0.08, 6, 5), WHITE, [-0.22, 0.62, 0.6]);
-    for (let i = 0; i < 3; i++) {
-      pb.aim(shard(0.08, 0.4), GOLD, [(i - 1) * 0.28, 0.95, -0.2], [0, 0.8, -0.4]);
-    }
-  } else {
-    // Zona 1 (Es): Slime Kristal Es Glasial
-    pb.add(sph(0.72, 12, 9), 0xcfeeff, [0, 0.52, 0], Z, [1, 0.78, 1])
-      .add(crystal(0.24, 0.85, 6, 0.3, 0.1), 0xffffff, [0, 0.52, 0], Z, 1, "glow")
-      .add(gem(0.18, 0.45, 0.5), 0x7fd4ff, [0, 0.56, 0.08], [0.3, 0, 0], 1, "glow")
-      .add(sph(0.09, 6, 5), 0x111622, [0.24, 0.62, 0.6])
-      .add(sph(0.09, 6, 5), 0x111622, [-0.24, 0.62, 0.6])
-      .add(sph(0.04, 4, 3), 0xffffff, [0.26, 0.65, 0.66])
-      .add(sph(0.04, 4, 3), 0xffffff, [-0.22, 0.65, 0.66]);
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5;
-      pb.aim(crystal(0.08, 0.38, 4, 0.2), 0x9fd4ff, [Math.cos(a) * 0.48, 0.5, Math.sin(a) * 0.48], [Math.cos(a), 0.6, Math.sin(a)]);
-    }
-  }
-  return pb.geometry("lit")!;
-}
-
-// ---- MODEL KROCO / MINION PER ZONA (Es, Magma, Void, Paladin Surgawi)
-function goblinGeo(zone: number) {
-  const pb = new PB();
-  if (zone === 1) {
-    // Zona 2 (Magma): Monster Lava bertanduk bara & kapak cakar api
-    const SK = 0x3d1612, AR = 0x1a0f0d, LAVA = 0xff5414, HOT = 0xffc444, BN = 0x5a1812;
-    pb.add(box(0.54, 0.58, 0.38), AR, [0, 0.72, 0])
-      .add(sph(0.32, 8, 7), SK, [0, 1.22, 0.03])
-      .add(gem(0.18, 0.4, 0.5), HOT, [0, 0.76, 0.22], Z, 1, "glow")
-      .aim(cone(0.09, 0.42, 4), LAVA, [0.22, 1.38, 0], [0.8, 0.6, -0.2])
-      .aim(cone(0.09, 0.42, 4), LAVA, [-0.22, 1.38, 0], [-0.8, 0.6, -0.2])
-      .add(box(0.09, 0.04, 0.03), HOT, [0.11, 1.24, 0.3])
-      .add(box(0.09, 0.04, 0.03), HOT, [-0.11, 1.24, 0.3])
-      .add(cyl(0.1, 0.08, 0.48, 5), AR, [0.15, 0.24, 0])
-      .add(cyl(0.1, 0.08, 0.48, 5), AR, [-0.15, 0.24, 0])
-      .add(cyl(0.08, 0.07, 0.5, 5), SK, [0.32, 0.74, 0.08], [-0.4, 0, 0.2])
-      .add(cyl(0.08, 0.07, 0.5, 5), SK, [-0.32, 0.86, 0.2], [-1.2, 0, -0.2])
-      .add(cyl(0.04, 0.04, 1.5, 5), 0x221312, [-0.36, 1.15, 0.35], [0.4, 0, 0])
-      .aim(crystal(0.14, 0.55, 4, 0.25), LAVA, [-0.36, 1.75, 0.6], [0, 0.4, 1], 1, "glow");
-  } else if (zone === 2) {
-    // Zona 3 (Void): Stalker Bayangan Kosmik berjubah ungu gelap & belati energi
-    const CL = 0x1e122b, VOID = 0x421c60, ELEC = 0xb46cff, NEON = 0xe4b8ff;
-    pb.add(cyl(0.24, 0.48, 0.9, 7), CL, [0, 0.5, 0])
-      .add(sph(0.28, 8, 7), 0x0f0817, [0, 1.2, 0.02])
-      .add(box(0.32, 0.18, 0.3), VOID, [0, 1.32, 0])
-      .add(sph(0.06, 5, 4), NEON, [0.1, 1.22, 0.26], Z, 1, "glow")
-      .add(sph(0.06, 5, 4), NEON, [-0.1, 1.22, 0.26], Z, 1, "glow")
-      .aim(crystal(0.08, 0.4, 4, 0.2), ELEC, [0.22, 1.4, 0], [0.7, 0.6, -0.3], 1, "glow")
-      .aim(crystal(0.08, 0.4, 4, 0.2), ELEC, [-0.22, 1.4, 0], [-0.7, 0.6, -0.3], 1, "glow")
-      .add(cyl(0.07, 0.06, 0.5, 5), CL, [0.3, 0.8, 0.1], [-0.4, 0, 0.3])
-      .add(cyl(0.07, 0.06, 0.5, 5), CL, [-0.3, 0.8, 0.1], [-0.4, 0, 0.3])
-      .aim(shard(0.08, 0.7), ELEC, [0.35, 0.9, 0.4], [0, 0.3, 1], 1, "glow")
-      .aim(shard(0.08, 0.7), ELEC, [-0.35, 0.9, 0.4], [0, 0.3, 1], 1, "glow");
-  } else if (zone === 3) {
-    // Zona 4 (Surgawi): Ksatria Paladin Minion berzirah pelat emas & perak, helm bersayap, tombak cahaya
-    const GOLD = 0xffdf66, SILVER = 0xe8eef5, WHITE = 0xffffff, CL = 0x3d4b68;
-    pb.add(box(0.56, 0.6, 0.38), SILVER, [0, 0.74, 0]) // Zirah dada perak
-      .add(box(0.58, 0.2, 0.4), GOLD, [0, 0.84, 0])     // Sabuk pelat emas
-      .add(sph(0.3, 8, 7), SILVER, [0, 1.24, 0.02])     // Helm ksatria
-      .add(box(0.32, 0.08, 0.28), GOLD, [0, 1.24, 0.12]) // Visor celah emas
-      // Sayap Malaikat di sisi helm kiri & kanan
-      .aim(cone(0.07, 0.42, 4), GOLD, [0.26, 1.36, -0.05], [0.8, 0.7, -0.2])
-      .aim(cone(0.07, 0.42, 4), GOLD, [-0.26, 1.36, -0.05], [-0.8, 0.7, -0.2])
-      .aim(shard(0.06, 0.28), WHITE, [0.3, 1.45, -0.05], [0.8, 0.7, -0.2])
-      .aim(shard(0.06, 0.28), WHITE, [-0.3, 1.45, -0.05], [-0.8, 0.7, -0.2])
-      // Kaki pelat baja
-      .add(cyl(0.09, 0.08, 0.5, 5), SILVER, [0.16, 0.24, 0])
-      .add(cyl(0.09, 0.08, 0.5, 5), SILVER, [-0.16, 0.24, 0])
-      // Perisai suci di tangan kanan
-      .add(box(0.1, 0.6, 0.36), GOLD, [0.38, 0.75, 0.1], [0, 0.2, 0])
-      .add(gem(0.12, 0.35, 0.5), WHITE, [0.42, 0.75, 0.1], [0, 0.2, 0], 1, "glow")
-      // Tombak Cahaya Emas di tangan kiri
-      .add(cyl(0.035, 0.035, 1.8, 5), GOLD, [-0.36, 1.15, 0.35], [0.4, 0, 0])
-      .aim(crystal(0.11, 0.65, 4, 0.2), WHITE, [-0.36, 1.88, 0.65], [0, 0.4, 1], 1, "glow");
-  } else {
-    // Zona 1 (Es): Goblin Salju / Frost Imp bertombak kristal es
-    const SK = 0x7fa8b8, TU = 0x3d3540, AR = 0x223042, BN = 0xd5e6f2, WD = 0x384250;
-    pb.add(box(0.52, 0.56, 0.36), TU, [0, 0.72, 0])
-      .add(box(0.56, 0.22, 0.4), AR, [0, 0.82, 0])
-      .add(sph(0.3, 8, 7), SK, [0, 1.22, 0.03])
-      .add(box(0.36, 0.16, 0.32), AR, [0, 1.35, 0.02])
-      .aim(cone(0.07, 0.36, 4), BN, [0.22, 1.38, 0], [0.8, 0.6, -0.2])
-      .aim(cone(0.07, 0.36, 4), BN, [-0.22, 1.38, 0], [-0.8, 0.6, -0.2])
-      .add(box(0.08, 0.04, 0.03), 0x62d9ff, [0.11, 1.24, 0.3])
-      .add(box(0.08, 0.04, 0.03), 0x62d9ff, [-0.11, 1.24, 0.3])
-      .add(cyl(0.09, 0.07, 0.48, 5), AR, [0.15, 0.24, 0])
-      .add(cyl(0.09, 0.07, 0.48, 5), AR, [-0.15, 0.24, 0])
-      .add(cyl(0.07, 0.06, 0.5, 5), SK, [0.32, 0.74, 0.08], [-0.4, 0, 0.2])
-      .add(cyl(0.07, 0.06, 0.5, 5), SK, [-0.32, 0.86, 0.2], [-1.2, 0, -0.2])
-      .add(cyl(0.035, 0.035, 1.6, 5), WD, [-0.36, 1.15, 0.35], [0.4, 0, 0])
-      .aim(crystal(0.09, 0.45, 4, 0.25, 0.08), 0xa8e0ff, [-0.36, 1.75, 0.6], [0, 0.4, 1]);
-  }
-  return pb.geometry("lit")!;
-}
 
 function buildPegasus() {
   const root = new THREE.Group();
@@ -594,12 +465,6 @@ export function createEntities() {
     root.add(im);
     return im;
   };
-    // Inisialisasi InstancedMesh terpisah untuk 4 zona (0=Es, 1=Magma, 2=Void, 3=Surgawi)
-  const slimes = [inst(slimeGeo(0), m.lit, 40), inst(slimeGeo(1), m.lit, 40), inst(slimeGeo(2), m.lit, 40), inst(slimeGeo(3), m.lit, 40)];
-  const goblins = [inst(goblinGeo(0), m.lit, 40), inst(goblinGeo(1), m.lit, 40), inst(goblinGeo(2), m.lit, 40), inst(goblinGeo(3), m.lit, 40)];
-    const bats = [inst(flyerGeo(0), m.lit, 24), inst(flyerGeo(1), m.lit, 24), inst(flyerGeo(2), m.lit, 24), inst(flyerGeo(3), m.lit, 24)];
-  const brutes = [inst(heavyGeo(0), m.lit, 16), inst(heavyGeo(1), m.lit, 16), inst(heavyGeo(2), m.lit, 16), inst(heavyGeo(3), m.lit, 16)];
-  const shamans = [inst(casterGeo(0), m.lit, 16), inst(casterGeo(1), m.lit, 16), inst(casterGeo(2), m.lit, 16), inst(casterGeo(3), m.lit, 16)];
   // REVISI Lantai 1-25: mob kroco zona Es memakai model HD bersendi (frostMobs.ts) — tiap bagian satu InstancedMesh.
   const FROST_CAP: Record<number, number> = { 0: 40, 1: 40, 3: 24, 4: 16, 5: 16 };
   const frostKinds = buildFrostMobParts();
@@ -637,10 +502,24 @@ export function createEntities() {
     }));
   }
   const chinaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  // Lantai 76-100: mob kroco zona Persia HD bersendi (persiaMobs.ts).
+  const persiaKinds = buildPersiaMobParts();
+  const persiaIM: typeof frostIM = {};
+  for (const k of [0, 1, 3, 4, 5] as const) {
+    persiaIM[k] = persiaKinds[k].map((pt, i) => ({
+      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
+      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
+      pivot: pt.pivot,
+      parent: PERSIA_PARENTS[k][i] ?? -1,
+    }));
+  }
+  const persiaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  // Semua 4 zona kini memakai mob HD bersendi (model statis lama sudah dihapus).
   const HD_ZONES = [
     { im: frostIM, n: frostN, pose: poseFrostPart, scale: FROST_SCALE },
     { im: volIM, n: volN, pose: poseVolcanoPart, scale: VOLCANO_SCALE },
     { im: chinaIM, n: chinaN, pose: poseChinaPart, scale: CHINA_SCALE },
+    { im: persiaIM, n: persiaN, pose: posePersiaPart, scale: PERSIA_SCALE },
   ];
     const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = Array.from({ length: 16 }, () => new THREE.Matrix4());
   const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
@@ -2693,9 +2572,6 @@ export function createEntities() {
     for(const im of [portals,portalCores,portalBlooms]){im.count=np;im.instanceMatrix.needsUpdate=true;}
 
         // ---- enemies
-    const ns = [0, 0, 0, 0];
-    const ng = [0, 0, 0, 0];
-const nbat = [0, 0, 0, 0], nbr = [0, 0, 0, 0], nsh = [0, 0, 0, 0];
 let ni = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
     for (const e of g.enemies) {
@@ -2747,9 +2623,10 @@ let ni = 0, nshield = 0, nelite = 0;
       o.position.set(e.x, e.y, e.z);
       const z = Math.max(0, Math.min(3, e.zone));
       // ---- REVISI: mob HD bersendi untuk zona Es (lantai 1-25)
-      const hz = z <= 2 ? HD_ZONES[z]! : undefined;
+      const hz = HD_ZONES[z]!;
       const fset = hz ? hz.im[e.kind] : undefined;
-      if (hz && fset && (hz.n[e.kind] ?? 0) < (FROST_CAP[e.kind] ?? 0)) {
+      if (!fset || (hz.n[e.kind] ?? 0) >= (FROST_CAP[e.kind] ?? 0)) continue;
+      {
         const k = e.kind, idx = hz.n[k]!++;
         const moving = e.freezeT > 0 ? 0 : 1;
         let bob = 0;
@@ -2759,7 +2636,7 @@ let ni = 0, nshield = 0, nelite = 0;
         else if (k === 5 && z !== 2) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
         o.position.set(e.x, e.y + bob, e.z);
         o.rotation.set(0, e.yaw, k === 3 && z !== 2 ? Math.sin(t * 3 + e.id) * 0.15 * moving : z === 2 ? Math.sin(e.anim * (k === 4 ? 6 : 8.5) + e.id * 1.37) * 0.035 * moving : 0);
-        if (k === 0 && z !== 2) {
+        if (k === 0 && z < 2) {
           const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
           o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
         } else o.scale.setScalar(sc * (hz.scale[k] ?? 1) * (hit ? 1.1 : 1));
@@ -2781,45 +2658,6 @@ let ni = 0, nshield = 0, nelite = 0;
         }
         continue;
       }
-      if (e.kind === 0) {
-        if ((ns[z] ?? 0) >= 40) continue;
-        const sq = 1 + Math.sin(e.anim * 10) * 0.12 + (e.wind > 0 ? 0.3 : 0);
-        o.rotation.set(0, e.yaw, 0);
-        o.scale.set(sc * (2 - sq) * (hit ? 1.15 : 1), sc * sq, sc * (2 - sq));
-        o.updateMatrix();
-        slimes[z]!.setMatrixAt(ns[z]!, o.matrix);
-        if (!hit && e.freezeT <= 0) col.multiply(tint.set(e.slowT > 0 ? 0x8fd0ff : 0xffffff));
-        slimes[z]!.setColorAt(ns[z]!++, col);
-            } else if (e.kind === 3) {
-        if ((nbat[z] ?? 0) >= 24) continue;
-        const flap = e.freezeT > 0 ? 0 : Math.sin(t * 20 + e.id);
-        o.rotation.set(0.2, e.yaw, flap * 0.3);
-        o.scale.set(sc * (0.85 + 0.2 * Math.abs(flap)) * (hit ? 1.15 : 1), sc, sc);
-        o.updateMatrix();
-        bats[z]!.setMatrixAt(nbat[z]!, o.matrix);
-        bats[z]!.setColorAt(nbat[z]!++, col);
-      } else if (e.kind === 4) {
-        if ((nbr[z] ?? 0) >= 16) continue;
-        o.rotation.set(e.wind > 0 ? -0.35 : Math.sin(e.anim * 6) * 0.06, e.yaw, Math.sin(e.anim * 6) * 0.08);
-        o.scale.setScalar(sc * (hit ? 1.06 : 1));
-        o.updateMatrix();
-        brutes[z]!.setMatrixAt(nbr[z]!, o.matrix);
-        brutes[z]!.setColorAt(nbr[z]!++, col);
-      } else if (e.kind === 5) {
-        if ((nsh[z] ?? 0) >= 16) continue;
-        o.rotation.set(e.wind > 0 ? -0.3 : 0, e.yaw, Math.sin(e.anim * 8) * 0.06);
-        o.scale.setScalar(sc * (hit ? 1.12 : 1));
-        o.updateMatrix();
-        shamans[z]!.setMatrixAt(nsh[z]!, o.matrix);
-        shamans[z]!.setColorAt(nsh[z]!++, col);
-      } else {
-        if ((ng[z] ?? 0) >= 40) continue;
-        o.rotation.set(e.wind > 0 ? 0.5 : Math.sin(e.anim * 9) * 0.08, e.yaw, Math.sin(e.anim * 9) * 0.1);
-        o.scale.setScalar(sc * (hit ? 1.12 : 1));
-        o.updateMatrix();
-        goblins[z]!.setMatrixAt(ng[z]!, o.matrix);
-        goblins[z]!.setColorAt(ng[z]!++, col);
-      }
     }
     for (const b of bosses) if (b !== bossSeen) b.root.visible = false;
     shieldBubbles.count = nshield;
@@ -2836,21 +2674,6 @@ let ni = 0, nshield = 0, nelite = 0;
       }
       hz.n[k] = 0;
     }
-    for (let i = 0; i < 4; i++) {
-      bats[i]!.count = nbat[i] ?? 0;
-      brutes[i]!.count = nbr[i] ?? 0;
-      shamans[i]!.count = nsh[i] ?? 0;
-      slimes[i]!.count = ns[i] ?? 0;
-      goblins[i]!.count = ng[i] ?? 0;
-      bats[i]!.instanceMatrix.needsUpdate = brutes[i]!.instanceMatrix.needsUpdate = shamans[i]!.instanceMatrix.needsUpdate = true;
-      slimes[i]!.instanceMatrix.needsUpdate = goblins[i]!.instanceMatrix.needsUpdate = true;
-      { const ic = bats[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
-      { const ic = brutes[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
-      { const ic = shamans[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
-      { const ic = slimes[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
-      { const ic = goblins[i]!.instanceColor; if (ic) ic.needsUpdate = true; }
-    }
-
     iceBlocks.count = ni;
     iceBlocks.instanceMatrix.needsUpdate = true;
 
