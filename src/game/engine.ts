@@ -534,12 +534,17 @@ export function startWorldBossTest(g: Game, stage: number) {
   g.p.z = 9;
   g.p.yaw = Math.PI;
 
-  // 1. Spawn World Boss di depan
+  // 1. Spawn World Boss tunggal di depan
   spawnEnemy(g, 2, waveSpec(stage).bossHpMul, waveSpec(stage).atkMul, { x: 0, z: -6 });
   if (stage === SECRET_STAGE) {
     g.banner = { text: "LANTAI 101 — TRIAL OF HUMANITY", t: 3 };
     return true;
   }
+
+  g.banner = { text: `Stage ${stage} — TES WORLD BOSS`, t: 2.5 };
+  return true;
+}
+
 
   // 2. Spawn Kroco & Slime sesuai zona agar langsung bisa dilihat dan dites
   const w = waveSpec(stage);
