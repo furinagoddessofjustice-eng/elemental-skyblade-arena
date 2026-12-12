@@ -1746,54 +1746,82 @@ function arthurBurst(g: Game) {
   const t0 = lockTarget(g, ARTHUR_Q.range);
   g.arthurLock = t0 ? t0.id : -1;
 
-  // TAHAP 1: Rapal mantera, cuma lingkaran segel emas, TANPA ledakan
+  // TAHAP 1: Rapal mantera — lingkaran segel emas + pilar cahaya pelancaran di tubuh Arthur (belum ada ledakan)
   g.banner = { text: "Thirteen fangs unsealed... Release: EXCALIBUR!", t: 2.2 };
   addFx(g, FX.SIGIL, p.x, 0.05, p.z, 1.3, 5.0, 0, 1, 1);
-  puff(g, 1, p.x, 1.4, p.z, 14, 2);
+  addFx(g, FX.BEAM, p.x, 0, p.z, 1.15, 2.6, 0, 1);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 1.1, 6, 0, 1);
+  sched(g, 0.45, () => addFx(g, FX.RING, p.x, 0.12, p.z, 0.9, 4.5, 0, 6));
+  puff(g, 1, p.x, 1.4, p.z, 26, 2.4);
   sfx(g, "holy_q");
 
-  // TAHAP 2: Tebasan, diarahkan ulang ke target yang dikunci tepat saat menebas
+  // TAHAP 2: Tebasan — pancaran cahaya lurus yang MENYERET semua musuh (kecuali World Boss) sampai ke ujungnya,
+  // lalu SATU ledakan megah di ujung pancaran. Ledakan selalu terjadi jauh di depan supaya tidak menutupi pandangan.
   sched(g, 1.1, () => {
     const locked = g.enemies.find((e) => e.id === g.arthurLock && !e.dead);
     const tgt = locked ?? lockTarget(g, ARTHUR_Q.range);
     if (tgt) p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
     const sin = Math.sin(p.yaw);
     const cos = Math.cos(p.yaw);
-    const reach = tgt ? Math.min(Math.hypot(tgt.x - p.x, tgt.z - p.z), ARTHUR_Q.range) : 14;
+    const worldTgt = tgt && tgt.kind === 2 && tgt.boss >= 3 ? tgt : null;
+    const tgtDist = tgt ? Math.hypot(tgt.x - p.x, tgt.z - p.z) : 0;
+    // ujung pancaran: minimal EX_MIN_REACH di depan Arthur (dibatasi tepi arena)
+    const want = Math.min(ARTHUR_Q.range, Math.max(EX_MIN_REACH, worldTgt ? tgtDist : tgtDist + 6));
+    const end = constrainTerrain(g.wave, p.x + sin * want, p.z + cos * want);
+    const reach = Math.max(4, Math.hypot(end.x - p.x, end.z - p.z));
 
     p.atkStep = 3;
     g.arthurBuffT = ARTHUR_Q.buffDur;
 
     addFx(g, FX.SLASH, p.x, p.y + 1.3, p.z, 0.5, 10.0, p.yaw, 1);
-    // REVISI: pancaran cahaya LURUS dulu (bukan tebasan acak), baru ledakan megah di ujungnya
-    const fx = addFx(g, FX.EXCALIBEAM, p.x, 1.3, p.z, 0.95, ARTHUR_Q.width * 0.5, p.yaw, 1, 0.3);
-    fx.x2 = p.x + sin * (reach + 3); fx.z2 = p.z + cos * (reach + 3);
+    const fx = addFx(g, FX.EXCALIBEAM, p.x, 1.3, p.z, 1.1, ARTHUR_Q.width * 0.5, p.yaw, 1, EX_DRAG_T);
+    fx.x2 = p.x + sin * (reach + 2); fx.z2 = p.z + cos * (reach + 2);
+    addFx(g, FX.RING, p.x, 1.3, p.z, 0.6, 5, 0, 6);
     g.shake = Math.max(g.shake, 0.7);
     sfx(g, "holy_shot");
 
-    // gelombang cahaya menyapu garis lurus ke arah target
+    // musuh di jalur cahaya kena damage, lalu musuh biasa & mini boss ikut terseret sampai ujung pancaran
+    const dragged: { e: Enemy; x0: number; z0: number; ox: number; oz: number }[] = [];
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0) continue;
       const dx = e.x - p.x, dz = e.z - p.z;
       const along = dx * sin + dz * cos;
       const side = Math.abs(dx * cos - dz * sin);
-      if (along < 0 || along > reach + 3 || side > ARTHUR_Q.width * 0.5 + e.r) continue;
+      if (along < -1 || along > reach + 3 || side > ARTHUR_Q.width * 0.5 + e.r) continue;
       damage(g, e, ARTHUR_Q.nuke * 0.2, { c: 1 });
+      if (e.dead || (e.kind === 2 && e.boss >= 3)) continue;
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * 2.2;
+      dragged.push({ e, x0: e.x, z0: e.z, ox: Math.cos(a) * rr, oz: Math.sin(a) * rr });
+    }
+    const STEPS = 10;
+    for (let i = 1; i <= STEPS; i++) {
+      sched(g, (EX_DRAG_T * i) / STEPS, () => {
+        const u = i / STEPS, ee = 1 - (1 - u) * (1 - u);
+        for (const d of dragged) {
+          if (d.e.dead) continue;
+          const pos = constrainTerrain(g.wave, d.x0 + (end.x + d.ox - d.x0) * ee, d.z0 + (end.z + d.oz - d.z0) * ee);
+          d.e.x = pos.x; d.e.z = pos.z;
+          d.e.hitT = Math.max(d.e.hitT, 0.2);
+          if (i % 3 === 0) puff(g, 1, d.e.x, 1, d.e.z, 2, 0.6);
+        }
+      });
     }
 
-    // TAHAP 3: SATU ledakan cahaya emas tepat di posisi target
-    sched(g, 0.32, () => {
-      const still = tgt && !tgt.dead ? tgt : null;
-      const hitX = still ? still.x : p.x + sin * reach;
-      const hitZ = still ? still.z : p.z + cos * reach;
+    // TAHAP 3: SATU ledakan cahaya emas di ujung pancaran (atau tepat di World Boss yang dikunci)
+    sched(g, EX_DRAG_T + 0.04, () => {
+      const still = worldTgt && !worldTgt.dead ? worldTgt : null;
+      const hitX = still ? still.x : end.x;
+      const hitZ = still ? still.z : end.z;
       const B = ARTHUR_Q.blast;
 
-      addFx(g, FX.EXBLAST, hitX, 0, hitZ, 2.0, B, 0, 1);
-      addFx(g, FX.BEAM, hitX, 0, hitZ, 1.6, 7.0, 0, 1);
+      addFx(g, FX.EXBLAST, hitX, 0, hitZ, 2.6, B, 0, 1);
+      addFx(g, FX.BEAM, hitX, 0, hitZ, 1.8, 7.0, 0, 1);
+      addFx(g, FX.SIGIL, hitX, 0.06, hitZ, 2.4, B * 0.8, 0, 1, 1);
       addFx(g, FX.RING, hitX, 0.1, hitZ, 1.1, B * 1.3, 0, 1);
       sched(g, 0.18, () => addFx(g, FX.RING, hitX, 0.15, hitZ, 1.0, B * 1.7, 0, 6));
+      sched(g, 0.36, () => addFx(g, FX.RING, hitX, 0.2, hitZ, 1.2, B * 2.1, 0, 1));
       addFx(g, FX.DOME, hitX, 0, hitZ, 1.3, B, 0, 1);
-      puff(g, 1, hitX, 2.2, hitZ, 140, B * 1.4);
+      puff(g, 1, hitX, 2.2, hitZ, 160, B * 1.4);
       g.shake = Math.max(g.shake, 2.2);
       sfx(g, "holy_boom");
 
@@ -1801,6 +1829,10 @@ function arthurBurst(g: Game) {
     });
   });
 }
+
+/** Excalibur: jarak minimum ujung pancaran & lama musuh terseret sebelum meledak. */
+const EX_MIN_REACH = 20;
+const EX_DRAG_T = 0.42;
 
 
 // ---------------------------------------------------------------- waves
