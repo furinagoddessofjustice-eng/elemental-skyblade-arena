@@ -9,8 +9,8 @@ import { plate } from "./heroKit";
 
 const PI = Math.PI;
 const TAU = PI * 2;
-const COL = [0x9fe6ff, 0xffd866, 0x6b7cc0, 0xb46cff, 0xff6a2a, 0x7dffa0, 0xffffff];
-const HOT = [0xffffff, 0xfff4c8, 0xc8d4ff, 0xf0d8ff, 0xffe08a, 0xd8ffe0, 0xffffff];
+const COL = [0x9fe6ff, 0xffd866, 0x6b7cc0, 0xb46cff, 0xff6a2a, 0x7dffa0, 0xffffff, 0xffc04a, 0x4aa8ff];
+const HOT = [0xffffff, 0xfff4c8, 0xc8d4ff, 0xf0d8ff, 0xffe08a, 0xd8ffe0, 0xffffff, 0xfff0b0, 0xd8f0ff];
 const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return s - Math.floor(s); };
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
