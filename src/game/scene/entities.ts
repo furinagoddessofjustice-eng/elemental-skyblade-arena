@@ -9,6 +9,7 @@ import { addLance, buildHeroes, type Anim } from "./heroes";
 import { ALI_HERO, KING, KING_BOSS } from "../rules";
 import { buildBosses, type BossRig } from "./bosses";
 import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
+import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
@@ -596,6 +597,21 @@ export function createEntities() {
     const bats = [inst(flyerGeo(0), m.lit, 24), inst(flyerGeo(1), m.lit, 24), inst(flyerGeo(2), m.lit, 24), inst(flyerGeo(3), m.lit, 24)];
   const brutes = [inst(heavyGeo(0), m.lit, 16), inst(heavyGeo(1), m.lit, 16), inst(heavyGeo(2), m.lit, 16), inst(heavyGeo(3), m.lit, 16)];
   const shamans = [inst(casterGeo(0), m.lit, 16), inst(casterGeo(1), m.lit, 16), inst(casterGeo(2), m.lit, 16), inst(casterGeo(3), m.lit, 16)];
+  // REVISI Lantai 1-25: mob kroco zona Es memakai model HD bersendi (frostMobs.ts) — tiap bagian satu InstancedMesh.
+  const FROST_CAP: Record<number, number> = { 0: 40, 1: 40, 3: 24, 4: 16, 5: 16 };
+  const frostKinds = buildFrostMobParts();
+  const frostIM: Record<number, { lit: THREE.InstancedMesh | null; glow: THREE.InstancedMesh | null; pivot: readonly [number, number, number]; parent: number }[]> = {};
+  for (const k of [0, 1, 3, 4, 5] as const) {
+    frostIM[k] = frostKinds[k].map((pt, i) => ({
+      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
+      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
+      pivot: pt.pivot,
+      parent: FROST_PARENTS[k][i] ?? -1,
+    }));
+  }
+  const frostN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = [0, 1, 2, 3, 4, 5].map(() => new THREE.Matrix4());
+  const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
   const arrows = inst(new PB().aim(cyl(0.02, 0.02, 1.1, 4), 0xe8f6ff, [0, 0, -0.3], [0, 0, 1], 1, "glow").aim(shard(0.09, 0.5, 0.5), 0xffffff, [0, 0, 0.2], [0, 0, 1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, 0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, -0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0.6, 0, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [-0.6, 0, -1], 1, "glow").geometry("glow")!, m.glow, 48);
   const bigGeo = new PB().aim(cone(0.42, 2.6, 6), 0xf2faff, [0, 0, 0.6], [0, 0, 1], 1, "glow").aim(cyl(0.05, 0.05, 2, 5), 0xcfeeff, [0, 0, -1.4], [0, 0, 1], 1, "glow").add(tor(0.75, 0.04, TAU, 20), 0xbfe6ff, [0, 0, -0.6], Z, 1, "glow").add(tor(0.5, 0.03, TAU, 16), 0xffffff, [0, 0, -1.3], Z, 1, "glow");
   for (let i = 0; i < 4; i++) bigGeo.aim(shard(0.12, 0.8), 0x9fd4ff, [0, 0, -2.2], [Math.cos(i * PI / 2) * 0.7, Math.sin(i * PI / 2) * 0.7, -1], 1, "glow");
@@ -1773,7 +1789,8 @@ export function createEntities() {
     if (Math.random() < 0.7) { const a = Math.random() * TAU, rr = (0.6 + Math.random()) * f.r; emit(f.c, f.x + Math.cos(a) * rr, Math.random() * 4 * f.r, f.z + Math.sin(a) * rr, 1, 3, -0.6, 0.45, 0.16); }
   });
   // ---- Bilah sabit energi yang melesat lurus (Ali, Firman, Celestial Sovereign)
-  const bladeArcGeo = (() => { const g = new THREE.RingGeometry(0.72, 1, 40, 1, -PI * 0.42, PI * 0.84); g.rotateX(-PI / 2); g.rotateY(PI / 2); return g; })();
+  // REVISI: lengkungan menghadap KE DEPAN (bentuk "n" dilihat dari belakang hero), bukan "U" terbalik.
+  const bladeArcGeo = (() => { const g = new THREE.RingGeometry(0.72, 1, 40, 1, -PI * 0.42, PI * 0.84); g.rotateX(-PI / 2); g.rotateY(-PI / 2); return g; })();
   pool(FX.CRESCENT, 24, () => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(bladeArcGeo, fxMat(0xffffff, 0.9, true)));
@@ -2554,6 +2571,39 @@ let ni = 0, nshield = 0, nelite = 0;
       }
       o.position.set(e.x, e.y, e.z);
       const z = Math.max(0, Math.min(3, e.zone));
+      // ---- REVISI: mob HD bersendi untuk zona Es (lantai 1-25)
+      const fset = z === 0 ? frostIM[e.kind] : undefined;
+      if (fset && (frostN[e.kind] ?? 0) < (FROST_CAP[e.kind] ?? 0)) {
+        const k = e.kind, idx = frostN[k]!++;
+        const moving = e.freezeT > 0 ? 0 : 1;
+        let bob = 0;
+        if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
+        else if (k === 4) bob = Math.abs(Math.sin(e.anim * 5.5 + e.id)) * 0.08 * moving;
+        else if (k === 5) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving;
+        o.position.set(e.x, e.y + bob, e.z);
+        o.rotation.set(0, e.yaw, k === 3 ? Math.sin(t * 3 + e.id) * 0.15 * moving : 0);
+        if (k === 0) {
+          const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
+          o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
+        } else o.scale.setScalar(sc * (FROST_SCALE[k] ?? 1) * (hit ? 1.1 : 1));
+        o.updateMatrix();
+        fBase.copy(o.matrix);
+        if (e.freezeT > 0) fCol.setRGB(0.65, 0.95, 1.5);
+        else if (hit) fCol.setRGB(2, 2, 2);
+        else if (e.slowT > 0) fCol.setRGB(0.75, 0.9, 1.25);
+        else fCol.setRGB(1, 1, 1);
+        for (let pi = 0; pi < fset.length; pi++) {
+          const pt = fset[pi]!;
+          poseFrostPart(k, pi, e, t, fEuler);
+          const pp = pt.parent >= 0 ? fset[pt.parent]!.pivot : null;
+          fV.set(pt.pivot[0] - (pp ? pp[0] : 0), pt.pivot[1] - (pp ? pp[1] : 0), pt.pivot[2] - (pp ? pp[2] : 0));
+          fLocal.compose(fV, fQ.setFromEuler(fEuler), fS);
+          fPartM[pi]!.multiplyMatrices(pt.parent >= 0 ? fPartM[pt.parent]! : fBase, fLocal);
+          if (pt.lit) { pt.lit.setMatrixAt(idx, fPartM[pi]!); pt.lit.setColorAt(idx, fCol); }
+          if (pt.glow) { pt.glow.setMatrixAt(idx, fPartM[pi]!); pt.glow.setColorAt(idx, fCol); }
+        }
+        continue;
+      }
       if (e.kind === 0) {
         if ((ns[z] ?? 0) >= 40) continue;
         const sq = 1 + Math.sin(e.anim * 10) * 0.12 + (e.wind > 0 ? 0.3 : 0);
@@ -2600,6 +2650,15 @@ let ni = 0, nshield = 0, nelite = 0;
     shieldBubbles.instanceMatrix.needsUpdate = eliteRings.instanceMatrix.needsUpdate = true;
     if (shieldBubbles.instanceColor) shieldBubbles.instanceColor.needsUpdate = true;
     if (eliteRings.instanceColor) eliteRings.instanceColor.needsUpdate = true;
+    for (const k of [0, 1, 3, 4, 5]) {
+      for (const pt of frostIM[k]!) for (const im of [pt.lit, pt.glow]) {
+        if (!im) continue;
+        im.count = frostN[k] ?? 0;
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+      frostN[k] = 0;
+    }
     for (let i = 0; i < 4; i++) {
       bats[i]!.count = nbat[i] ?? 0;
       brutes[i]!.count = nbr[i] ?? 0;
