@@ -181,7 +181,7 @@ export interface Enemy {
 /** Gerakan boss yang dikendalikan simulasi; scene hanya membaca e.x / e.y / e.z. */
 export interface BossMove { t: number; dur: number; x0: number; z0: number; x1: number; z1: number; h: number; dust: number; }
 /** Jenis visual skill boss (dibaca scene/bossFx.ts). */
-export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13 } as const;
+export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -612,7 +612,7 @@ interface HitOpt {
 export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (e.dead || e.spawnT > 0) return;
   // REVISI Qin Shi Huang: kuda-kuda Heavenly Hand / Goujian's Parry — kebal & langsung membalas.
-  if (e.boss === 5 && e.kind === 2 && qinParry(g, e)) return;
+  if (e.boss === 5 && e.kind === 2 && (qinInvuln(g) || qinParry(g, e))) return;
   const asc = ascension(g.bossKills);
   const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead) ? BOSS_BLESSING.damage : 1;
   const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
@@ -656,9 +656,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   } else if (!neutral && o.reaction !== false && e.reactionCd <= 0) { e.aura=element; e.auraT=COMBAT.aura; }
   const kingDefDown = e.boss === KING_BOSS && (g.king?.exhaust ?? 0) > 0 ? 1 / (1 - KING.enuma.defDown) : 1;
   const armorDown = (e.armorT ?? 0) > 0 ? 1 + FIRMAN.skills[2].defDown : 1;
-  // REVISI Qin: Tortoise Ripple melemahkan serangan pemain; Star Eyes (fase 2+) ikut kena recoil dari serangan kritis.
+  // REVISI Qin: Tortoise Ripple melemahkan serangan pemain (−30%); Weakness Window memberi bonus damage.
   const qinWeak = (g.qin?.weakT ?? 0) > 0 ? QIN.ripple.weakMul : 1;
-  const qinRecoil = e.boss === 5 && e.kind === 2 && e.phase >= 2 && hit.crit ? 1 + QIN.critRecoil : 1;
+  const qinRecoil = qinDamageMul(g, e);   // REVISI v4: Weakness Window (+25% saat Qin kelelahan)
   let d = divinePunishment(hit.damage, e.vulnT > 0) * (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) * (e.staggerT > 0 ? 1.25 : 1) * kingDefDown * armorDown * qinWeak * qinRecoil;
   let shown = d;
   if (shieldActive(e.shield, e.bindT > 0)) {
@@ -712,23 +712,12 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     g.shake = 1;
     sfx(g, "boss");
   }
-  if (e.kind === 2 && e.boss === 5 && e.hp <= 0 && e.lives > 1) {
-    // REVISI Qin Shi Huang: 3 bar nyawa = 3 fase (Chi You → Blindfold Off → Goujian Sword)
-    e.lives--; e.hp = e.maxHp;
-    e.phase = Math.min(3, e.phase + 1); e.spawnT = 1.4;
+  if (e.kind === 2 && e.boss === 5 && e.hp > 0 && e.phase < 3 && e.hp <= e.maxHp * QIN.phaseAt[e.phase - 1]!) {
+    // REVISI v4 Qin Shi Huang: 1 bar HP, 3 fase — Fase 2 di 70% HP, Fase 3 di 35% HP. Animasi transisi di tempat (tidak mengecil).
+    e.hp = e.maxHp * QIN.phaseAt[e.phase - 1]!;
+    e.phase = Math.min(3, e.phase + 1);
     e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
-    e.mv = null; e.y = 0;
-    g.tele = g.tele.filter(t => t.owner !== e.id);
-    const q = qinState(g); q.parryT = 0; q.bag = []; q.bullets = [];
-    e.atkCd = 1.2; e.wind = 0; e.attack = -1;
-    e.speed *= e.phase === 2 ? 1.35 : 1.1;
-    g.banner = { text: e.phase === 2 ? "QIN SHI HUANG — FASE II · BLINDFOLD OFF: STAR EYES" : "QIN SHI HUANG — FASE III · SHI HUANG YAN-CUT: PEDANG GOUJIAN", t: 3.2 };
-    addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 6, 0, e.phase === 3 ? 4 : 1);
-    addFx(g, FX.RING, e.x, 0.1, e.z, 1.2, 10, 0, e.phase === 3 ? 4 : 1);
-    addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.2, 12, 0, e.phase === 3 ? 4 : 1);
-    puff(g, e.phase === 3 ? 4 : 1, e.x, 2, e.z, 80, 12);
-    g.shake = 1;
-    sfx(g, "boss");
+    qinPhaseShift(g, e);
   }
   if (e.kind === 2 && e.boss >= 3 && e.boss !== KING_BOSS && e.boss !== 5 && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
     e.lives = 1; e.hp = e.maxHp;
@@ -2366,7 +2355,8 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const mini = kind === 2 && boss < 3 ? miniBossIndex(g.wave) : -1;
   const base = mini >= 0 ? MINI_BOSSES[mini] : kind === 2 ? bossDef(boss) : ENEMY_STATS[kind];
   if (!base) return;
-  const hp = base.hp * (kind === 2 ? waveSpec(g.wave).bossHpMul : hpMul);
+  // REVISI v4: Qin kini 1 bar HP (3 fase per persentase) — total HP tetap setara 2.4 bar lama
+  const hp = base.hp * (kind === 2 ? waveSpec(g.wave).bossHpMul * (boss === 5 && mini < 0 ? 2.4 : 1) : hpMul);
   const king = kind === 2 && boss === KING_BOSS;
   const x = king ? 0 : at ? at.x : Math.cos(a) * r;
   const z = king ? -22 : at ? at.z : Math.sin(a) * r;
@@ -2421,8 +2411,9 @@ function spawnWave(g: Game) {
       const cmd = g.enemies.find((o) => o.kind === 2 && o.mini === SUN_TZU_MINI && !o.dead);
       if (cmd) {
         cmd.x = 0; cmd.z = -22;
-        for (let i = 0; i < 8; i++) spawnEnemy(g, ([0, 1, 1, 5, 0, 1, 5, 4] as const)[i]!, w.hpMul * 0.8, w.atkMul, { x: -7 + (i % 4) * 4.5, z: -16 - Math.floor(i / 4) * 2.5 });
-        drills.set(g, { cmdId: cmd.id, order: 0, ids: [], frame: -1 });
+        // REVISI v4: pasukan lebih besar (12 prajurit) — kekuatan Sun Tzu ada pada formasinya, bukan serangannya sendiri
+        for (let i = 0; i < 12; i++) spawnEnemy(g, ([0, 1, 1, 5, 0, 1, 5, 4, 0, 1, 5, 4] as const)[i]!, w.hpMul * 0.8, w.atkMul, { x: -9 + (i % 4) * 6, z: -14 - Math.floor(i / 4) * 2.5 });
+        drills.set(g, { cmdId: cmd.id, order: 0, ids: [], frame: -1, cx: 0, cz: 0 });
         g.banner = { text: "BOSS — Sun Tzu · \"Pasukan, bentuk formasi!\"", t: 3.5 };
       }
     }
@@ -4505,7 +4496,7 @@ function chinaMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn,
         if (!alive()) return;
         const a = Math.atan2(p.x - e.x, p.z - e.z) + (i - 3) * 0.035;
         W(1, e.x, e.z, 17, 0.42, 0.55, 0.065, 0, a);
-        bfx(g, BFX.SPEAR, e.x + Math.sin(a) * 0.8, 2.4, e.z + Math.cos(a) * 0.8, 0.9, { x2: e.x + Math.sin(a) * 17, z2: e.z + Math.cos(a) * 17, d: 0.42, r: 0.55, c: 0 });
+        bfx(g, BFX.FLYSWORD, e.x + Math.sin(a) * 0.8, 1.9, e.z + Math.cos(a) * 0.8, 0.9, { x2: e.x + Math.sin(a) * 17, z2: e.z + Math.cos(a) * 17, d: 0.42, r: 1, c: 0 });
         sfx(g, "obs_slash");
       });
       wind = 1.9;
@@ -4529,7 +4520,7 @@ function chinaMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn,
       for (let i = 0; i < 7; i++) {
         const a = (i / 6) * TAU, r = i === 6 ? 0 : 4.2, sx = x + Math.cos(a) * r, sz = z + Math.sin(a) * r, dur = 1.0 + (i === 6 ? 0.7 : i * 0.08);
         W(0, sx, sz, 2.5, dur, 0.85, 0, 0);
-        bfx(g, BFX.SWORD, sx, 0, sz, dur + 0.8, { d: dur, r: 2.5, yaw: a, c: 0 });
+        bfx(g, BFX.JIAN, sx, 0, sz, dur + 0.8, { d: dur, r: 2.5, yaw: a, c: 0 });
       }
       wind = 2.4;
     } else {
@@ -4537,49 +4528,57 @@ function chinaMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn,
       const x = p.x, z = p.z;
       for (let i = 0; i < 7; i++) {
         const a = (i / 7) * TAU;
-        bfx(g, BFX.SWORD, x + Math.cos(a) * 6, 0, z + Math.sin(a) * 6, 2.6, { d: 0.6, r: 1.4, yaw: a, c: 0 });
+        bfx(g, BFX.JIAN, x + Math.cos(a) * 6, 0, z + Math.sin(a) * 6, 2.6, { d: 0.6, r: 1.6, yaw: a, c: 0 });
       }
       W(0, x, z, 6, 1.8, 1.25, 0, 0);
       addFx(g, FX.SIGIL, x, 0.1, z, 1.8, 6, 0, 0);
       wind = 2.3;
     }
   } else if (id === 13) {
-    // ───── SUN TZU: tidak bertarung langsung — memerintah pasukan dalam formasi rapi ─────
+    // ───── SUN TZU (REVISI v4): TIDAK PERNAH menyerang sendiri — hanya memberi perintah, pasukan menyerang SERENTAK ─────
     const dr = drills.get(g);
+    const troops = () => g.enemies.filter((o) => !o.dead && o.kind !== 2 && o.zone === 2);
     if (skill === 0) {
-      // Formasi Hujan Panah: pasukan berhenti, semua prajurit membidik serempak lalu melepas satu anak panah.
-      if (dr) { dr.order = 1; sched(g, 1.9, () => { if (drills.get(g) === dr) dr.order = 0; }); }
+      // Formasi Hujan Panah: pasukan berhenti, membidik serempak, DUA salvo panah (salvo ke-2 membidik posisi terbaru).
+      if (dr) { dr.order = 1; sched(g, 2.6, () => { if (drills.get(g) === dr) dr.order = 0; }); }
       g.banner = { text: "Sun Tzu: \"Pemanah — bidik... LEPAS!\"", t: 1.6 };
-      for (const o of g.enemies) if (!o.dead && o.kind !== 2 && o.zone === 2) { o.wind = 0.9; const self = o; sched(g, 0.25, () => { if (!self.dead) chinaArrow(g, self, 0.45, 0.85); }); }
-      wind = 2.2;
-    } else if (skill === 1) {
-      // Serbuan Sayap Bangau: dua baris depan menyerbu pemain bersamaan, sisanya menahan barisan.
-      if (dr) { dr.order = 2; sched(g, 2.8, () => { if (drills.get(g) === dr) dr.order = 0; }); }
-      g.banner = { text: "Sun Tzu: \"Formasi Sayap Bangau — SERBU!\"", t: 1.6 };
-      addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, 6, 0, 4);
+      for (let v = 0; v < 2; v++) sched(g, v * 1.1, () => {
+        if (!alive()) return;
+        for (const o of troops()) { o.wind = 0.9; const self = o; sched(g, 0.25, () => { if (!self.dead) chinaArrow(g, self, o.kind === 5 ? 0.5 : 0.38, 0.8); }); }
+        sfx(g, "tele");
+      });
       wind = 2.6;
+    } else if (skill === 1) {
+      // Serbuan Serentak: SELURUH pasukan menyerbu pemain bersamaan dari formasinya, lalu kembali berbaris.
+      if (dr) { dr.order = 2; sched(g, 3.2, () => { if (drills.get(g) === dr) dr.order = 0; }); }
+      g.banner = { text: "Sun Tzu: \"Seluruh pasukan — SERBU BERSAMA!\"", t: 1.6 };
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, 6, 0, 1);
+      wind = 3.0;
     } else if (skill === 2) {
-      // Strategi Serangan Api (Bab XII Seni Perang): tiga jalur api merambat dari sisi formasi menuju pemain.
-      const { ux, uz } = face();
-      for (let k = -1; k <= 1; k++) {
-        const ox = e.x + uz * k * 6, oz = e.z - ux * k * 6, tx = p.x - ox, tz = p.z - oz, l = Math.hypot(tx, tz) || 1;
-        for (let i = 1; i <= 7; i++) {
-          const f = (i * 3.2) / l, sx = ox + tx * Math.min(1.3, f), sz = oz + tz * Math.min(1.3, f);
-          W(0, sx, sz, 2.2, 1.0 + i * 0.12, 0.7, 0, 0);
-          sched(g, 1.0 + i * 0.12, () => { if (alive()) addFx(g, FX.RING, sx, 0.1, sz, 0.5, 2.4, 0, 1); });
-        }
+      // Pengepungan Delapan Gerbang: pasukan mengepung pemain dalam lingkaran, lalu menebas SERENTAK dari segala arah.
+      if (dr) {
+        dr.order = 3; dr.cx = p.x; dr.cz = p.z;
+        sched(g, 1.9, () => {
+          if (drills.get(g) !== dr) return;
+          W(2, dr.cx, dr.cz, 5.2, 0.7, 0, 0.35, 0);
+          for (const o of troops()) { o.wind = 0.7; o.attack = 7; }
+          g.banner = { text: "Sun Tzu: \"Tutup gerbang — TEBAS!\"", t: 1.2 };
+        });
+        sched(g, 2.9, () => { if (drills.get(g) === dr) dr.order = 0; });
       }
-      wind = 2.4;
+      g.banner = { text: "Sun Tzu: \"Formasi Delapan Gerbang — KEPUNG!\"", t: 1.6 };
+      wind = 3.1;
     } else {
-      // Genderang Perang: memanggil bala bantuan bila pasukan menipis; kalau masih banyak, gelombang kejut pengusir.
-      const n = g.enemies.filter((o) => !o.dead && o.kind !== 2).length;
-      if (n < 7) {
+      // Genderang Perang: bala bantuan bila pasukan menipis + semangat pasukan (gerak & serangan lebih cepat).
+      const n = troops().length;
+      if (n < 10) {
         const w = waveSpec(g.wave);
-        for (let i = 0; i < 4; i++) spawnEnemy(g, ([1, 0, 5, 1] as const)[i]!, w.hpMul * 0.6, w.atkMul, { x: e.x + (i - 1.5) * 3, z: e.z - 3 });
-        g.banner = { text: "Sun Tzu: \"Bala bantuan, maju!\"", t: 1.5 };
-      } else W(0, e.x, e.z, 6, 0.9, 0.8, 0, 0);
-      addFx(g, FX.RING, e.x, 0.1, e.z, 1, 9, 0, 4); g.shake = Math.max(g.shake, 0.3);
-      wind = 2.0;
+        for (let i = 0; i < 5; i++) spawnEnemy(g, ([1, 0, 5, 1, 4] as const)[i]!, w.hpMul * 0.7, w.atkMul, { x: e.x + (i - 2) * 3, z: e.z - 3 });
+        g.banner = { text: "Sun Tzu: \"Bala bantuan, MAJU!\"", t: 1.5 };
+      } else g.banner = { text: "Sun Tzu: \"Tabuh genderang — semangat pasukan!\"", t: 1.5 };
+      for (const o of troops()) { o.atkCd = Math.min(o.atkCd, 0.3); o.slowT = 0; o.speed = Math.min(o.speed * 1.08, 7); }
+      addFx(g, FX.RING, e.x, 0.1, e.z, 1, 9, 0, 1); g.shake = Math.max(g.shake, 0.25);
+      wind = 2.2;
     }
   } else if (id === 14) {
     // ───── GUAN YU: berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit ─────
@@ -4603,8 +4602,8 @@ function chinaMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn,
       sfx(g, "wing");
       sched(g, 1.5, () => {
         if (!alive()) return;
-        addFx(g, FX.QUAKE, tx, 0.05, tz, 1.2, 9, e.yaw, 4); addFx(g, FX.CRACKS, tx, 0.05, tz, 1.4, 10, e.yaw, 4);
-        bfx(g, BFX.SPEAR, tx, 12, tz, 1.0, { x2: tx, z2: tz, d: 0.05, r: 1.6, c: 4 });
+        addFx(g, FX.QUAKE, tx, 0.05, tz, 1.2, 9, e.yaw, 5); addFx(g, FX.RING, tx, 0.1, tz, 0.8, 12, 0, 5);
+        addFx(g, FX.SLASH, tx, 1.6, tz, 0.45, 6, e.yaw, 5, 0);
         g.shake = Math.max(g.shake, 1);
       });
       e.wind = 2.6; e.atkCd = 1.0 + rnd() * 0.6;
@@ -4630,48 +4629,59 @@ function chinaMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn,
       return;
     }
   } else {
-    // ───── LU BU: dewa perang — halberd Fangtian Huaji, serbuan brutal ─────
+    // ───── LU BU (REVISI v4): dewa perang ala Record of Ragnarok — halberd Sky Eater, jurus jelas tanpa lompatan ─────
     const rage = e.hp < e.maxHp * 0.5 ? 1 : 0;
+    if (rage && !luBuRoar.has(e)) {
+      // Sekali saat HP < 50%: RAUNGAN DEWA PERANG — gelombang kejut + mengamuk (jurus lebih cepat & beruntun)
+      luBuRoar.add(e);
+      W(0, e.x, e.z, 7, 0.8, 0.9, 0, 2);
+      addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 4, 0, 4);
+      g.banner = { text: "LU BU: \"AKU TAK PERNAH KALAH!\" — MENGAMUK", t: 2 };
+      e.attack = 9; e.wind = 1.4; e.atkCd = 0.6; sfx(g, "boss");
+      return;
+    }
     if (skill === 0) {
-      // Sapuan Fangtian Huaji: sapuan setengah lingkaran ke kanan lalu ke kiri, makin lebar.
-      W(1, e.x, e.z, 8, 0.75, 1.15, 1.35);
-      sched(g, 0.75, () => { if (alive()) { addFx(g, FX.SLASH, e.x, 1.4, e.z, 0.45, 8, e.yaw, 4, 0); g.shake = Math.max(g.shake, 0.4); } });
-      sched(g, 0.95, () => { if (!alive()) return; face(); W(1, e.x, e.z, 10, 0.6, 1.25, 1.5); });
-      sched(g, 1.55, () => { if (alive()) addFx(g, FX.SLASH, e.x, 1.4, e.z, 0.45, 10, e.yaw, 4, 1); });
-      wind = 2.2;
+      // TENKU — PEMAKAN LANGIT: ancang-ancang memutar, sapuan halberd raksasa + gelombang sabit merah menjalar jauh.
+      const swings = 1 + rage;
+      for (let i = 0; i < swings; i++) sched(g, i * 1.2, () => {
+        if (!alive()) return;
+        face();
+        W(1, e.x, e.z, 11, 1.0, 1.35, 1.45);
+        sched(g, 1.0, () => {
+          if (!alive()) return;
+          addFx(g, FX.SLASH, e.x, 1.6, e.z, 0.45, 11, e.yaw, 4, i % 2);
+          for (const k of [-0.7, 0, 0.7]) addFx(g, FX.CRESCENT, e.x, 1.4, e.z, 0.7, 3.2, e.yaw + k, 4, 18);
+          g.shake = Math.max(g.shake, 0.6); sfx(g, "obs_slash");
+        });
+      });
+      wind = 1.4 + rage * 1.2;
     } else if (skill === 1) {
-      // Serbuan Kuda Merah (Red Hare): 2 (3 saat mengamuk) serbuan lurus menembus arena.
+      // Serbuan Kuda Merah: 2 (3 saat mengamuk) serbuan lurus berlajur jelas, halberd di depan.
       for (let i = 0; i < 2 + rage; i++) sched(g, i * 1.25, () => {
         if (!alive()) return;
         face();
         const end = chargeLane(g, e, p.x, p.z, 24, 0.8, 0.45, 4, 1.25, 2);
-        sched(g, 0.8, () => { if (alive()) bossMove(g, e, 0.45, end.x, end.z, 0, 0.03); });
+        sched(g, 0.8, () => { if (alive()) { bossMove(g, e, 0.45, end.x, end.z, 0, 0.03); addFx(g, FX.THRUST, e.x, 1.4, e.z, 0.45, 8, e.yaw, 4, 3); } });
         sfx(g, "wing");
       });
       e.wind = 2.7 + rage * 1.25; e.atkCd = 1.0 + rnd() * 0.8;
       return;
     } else if (skill === 2) {
-      // Amukan Dewa Perang: 5 hantaman beruntun yang terus mengejar pemain; aura merah membara.
-      addFx(g, FX.DOME, e.x, 0, e.z, 2.6, 3.4, 0, 4);
-      for (let i = 0; i < 5; i++) sched(g, i * 0.45, () => {
+      // Tusukan Penembus Langit: 3 (4) tusukan lurus beruntun, tiap tusukan membidik ulang posisi pemain.
+      for (let i = 0; i < 3 + rage; i++) sched(g, i * 0.55, () => {
         if (!alive()) return;
-        const { ux, uz } = face();
-        bossMove(g, e, 0.3, e.x + ux * 2.4, e.z + uz * 2.4, 0.5);
-        W(0, p.x, p.z, 3.6, 0.55, 0.9, 0, 2);
+        face();
+        W(1, e.x, e.z, 16, 0.5, 0.9, 0.11);
+        sched(g, 0.5, () => { if (alive()) { addFx(g, FX.THRUST, e.x, 1.5, e.z, 0.4, 16, e.yaw, 4, 3); sfx(g, "dash"); } });
       });
-      wind = 2.8;
+      wind = 0.6 + (3 + rage) * 0.55;
     } else {
-      // Hantaman Pembelah Bumi: melompat lalu membelah bumi — retakan meledak memanjang ke depan.
+      // Hantaman Dewa Perang: halberd diangkat lalu dihantamkan DI TEMPAT — gelombang gempa merambat lurus ke depan.
       const { ux, uz } = face();
-      W(0, e.x + ux * 3, e.z + uz * 3, 4.5, 0.9, 1.3, 0, 2);
-      bossMove(g, e, 0.85, e.x + ux * 3, e.z + uz * 3, 5);
-      for (let i = 1; i <= 7; i++) {
-        const sx = e.x + ux * (3 + i * 2.6), sz = e.z + uz * (3 + i * 2.6);
-        W(0, sx, sz, 2.6, 0.95 + i * 0.09, 1.1, 0, 2);
-      }
-      sched(g, 0.85, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.2, 10, e.yaw, 4); addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.4, 20, e.yaw, 4); g.shake = Math.max(g.shake, 0.9); } });
-      e.wind = 2.6; e.atkCd = 1.2 + rnd() * 0.8;
-      return;
+      W(0, e.x + ux * 2.6, e.z + uz * 2.6, 4.2, 0.9, 1.35, 0, 2);
+      for (let i = 1; i <= 7; i++) W(0, e.x + ux * (2.6 + i * 2.5), e.z + uz * (2.6 + i * 2.5), 2.5, 0.95 + i * 0.08, 1.0, 0, 2);
+      sched(g, 0.9, () => { if (alive()) { addFx(g, FX.QUAKE, e.x + ux * 2.6, 0.05, e.z + uz * 2.6, 1.2, 9, e.yaw, 4); g.shake = Math.max(g.shake, 0.9); } });
+      wind = 2.0;
     }
   }
   e.wind = wind;
@@ -4679,7 +4689,8 @@ function chinaMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn,
   sfx(g, "tele");
 }
 // ───── REVISI v3: komando Sun Tzu — prajurit berbaris rapi dalam formasi dan bergerak serempak ─────
-interface Drill { cmdId: number; order: 0 | 1 | 2; ids: number[]; frame: number }
+interface Drill { cmdId: number; order: 0 | 1 | 2 | 3; ids: number[]; frame: number; cx: number; cz: number }
+const luBuRoar = new WeakSet<Enemy>();
 const drills = new WeakMap<Game, Drill>();
 /** Satu anak panah biasa (garis sempit bertelegraf) dari prajurit ke arah pemain. */
 function chinaArrow(g: Game, e: Enemy, mul: number, dur = 0.65) {
@@ -4687,7 +4698,7 @@ function chinaArrow(g: Game, e: Enemy, mul: number, dur = 0.65) {
   const a = Math.atan2(g.p.x - e.x, g.p.z - e.z);
   e.yaw = a;
   g.tele.push({ shape: 1, x: e.x, z: e.z, yaw: a, r: 16, ang: 0.04, t: 0, dur, dmg: e.atk * mul, c: 1, owner: e.id });
-  bfx(g, BFX.SPEAR, e.x + Math.sin(a) * 0.6, 1.3, e.z + Math.cos(a) * 0.6, dur + 0.25, { x2: e.x + Math.sin(a) * 16, z2: e.z + Math.cos(a) * 16, d: dur, r: 0.3, c: 1 });
+  bfx(g, BFX.ARROW, e.x + Math.sin(a) * 0.6, 1.3, e.z + Math.cos(a) * 0.6, dur + 0.6, { x2: e.x + Math.sin(a) * 16, z2: e.z + Math.cos(a) * 16, d: dur, r: 1, c: 1 });
 }
 /** Prajurit yang dikomandoi Sun Tzu: true = AI formasi yang menangani gerakannya frame ini. */
 function drill(g: Game, e: Enemy, d: number, dt: number, sm: number): boolean {
@@ -4705,27 +4716,39 @@ function drill(g: Game, e: Enemy, d: number, dt: number, sm: number): boolean {
   if (e.wind > 0) {
     e.wind -= dt * sm;
     e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
-    if (e.wind <= 0 && s.order === 2 && d < e.r + 1.8) { addFx(g, FX.SLASH, e.x + Math.sin(e.yaw) * 0.9, 1.1, e.z + Math.cos(e.yaw) * 0.9, 0.3, 1.8, e.yaw, 4, e.id % 2); hurt(g, e.atk * 0.8, true); e.atkCd = 1.4; }
+    if (e.wind <= 0 && e.attack === 7) {
+      // tebasan serentak atas perintah Sun Tzu (serbuan / pengepungan)
+      e.attack = -1;
+      addFx(g, FX.SLASH, e.x + Math.sin(e.yaw) * 0.9, 1.1, e.z + Math.cos(e.yaw) * 0.9, 0.3, 2.2, e.yaw, 1, e.id % 2);
+      if (d < e.r + 2.6) hurt(g, e.atk * 0.85, true);
+      e.atkCd = 1.2;
+    }
     e.y = 0;
     return true;
   }
-  const charge = s.order === 2 && row <= 1;
+  const charge = s.order === 2;
+  const ring = s.order === 3;
   let tx: number, tz: number;
   if (charge) { tx = p.x; tz = p.z; }
+  else if (ring) {
+    // Pengepungan Delapan Gerbang: tiap prajurit mengambil satu "gerbang" di lingkaran sekeliling pemain
+    const a = (idx / Math.max(1, s.ids.length)) * TAU;
+    tx = p.x + Math.cos(a) * 3.6; tz = p.z + Math.sin(a) * 3.6;
+  }
   else {
     // barisan berlapis menghadap pemain, berjarak 2.4 m; baris depan berdiri 7 m dari pemain
     const back = 7 + row * 2.4;
     tx = p.x - ux * back - uz * col * 2.4; tz = p.z - uz * back + ux * col * 2.4;
   }
   const b = constrainTerrain(g.wave, tx, tz), mx = b.x - e.x, mz = b.z - e.z, md = Math.hypot(mx, mz);
-  const stop = charge ? e.r + 1.1 : 0.35;
+  const stop = charge ? e.r + 1.1 : ring ? 0.25 : 0.35;
   if (md > stop && s.order !== 1) {
-    const sp = e.speed * sm * (charge ? 1.6 : md > 4 ? 1.25 : 0.9);
+    const sp = e.speed * sm * (charge || ring ? 1.7 : md > 4 ? 1.25 : 0.9);
     e.x += (mx / md) * Math.min(md, sp * dt); e.z += (mz / md) * Math.min(md, sp * dt);
-    e.yaw = md > 2.5 && !charge ? Math.atan2(mx, mz) : Math.atan2(p.x - e.x, p.z - e.z);
-    e.anim = g.time * (charge ? 1.25 : 0.95);     // langkah SERAGAM — seluruh pasukan berbaris dengan irama sama
+    e.yaw = md > 2.5 && !charge && !ring ? Math.atan2(mx, mz) : Math.atan2(p.x - e.x, p.z - e.z);
+    e.anim = g.time * (charge || ring ? 1.25 : 0.95);     // langkah SERAGAM — seluruh pasukan berbaris dengan irama sama
   } else e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
-  if (charge && d < e.r + 1.3 && e.atkCd <= 0) e.wind = 0.45;
+  if (charge && d < e.r + 1.3 && e.atkCd <= 0) { e.wind = 0.45; e.attack = 7; }
   e.y = 0;
   return true;
 }
@@ -4736,7 +4759,7 @@ function sunTzuRetreat(g: Game, e: Enemy, d: number, dt: number) {
   e.tacticT = 2.6 + rnd() * 1.2;
   const p = g.p, a = Math.atan2(e.x - p.x, e.z - p.z) + (rnd() - 0.5) * 0.8;
   puff(g, 4, e.x, 0.6, e.z, 10, 4);
-  bossMove(g, e, 0.5, e.x + Math.sin(a) * 7, e.z + Math.cos(a) * 7, 1.2);
+  bossMove(g, e, 0.5, e.x + Math.sin(a) * 7, e.z + Math.cos(a) * 7, 0, 0.05);   // mundur ke balik barisan (tanpa melompat)
   return true;
 }
 /** Ming sangat lincah: kalau pemain terlalu dekat, dia salto menghindar ke samping (menyebalkan, sesuai permintaan). */
@@ -4751,85 +4774,136 @@ function mingEvade(g: Game, e: Enemy, d: number, dt: number) {
   return true;
 }
 
-// ───────────────────────────── QIN SHI HUANG ─────────────────────────────
-export interface QinBullet { x: number; z: number; vx: number; vz: number; life: number; r: number; kind: 0 | 1; hit: boolean }
+// ───────────────────────────── QIN SHI HUANG (REVISI v4) ─────────────────────────────
+// Desain mengikuti Record of Ragnarok (vs Hades): Fase 1 Chi You bertahan & membalas (mata tertutup),
+// Fase 2 penutup mata dilepas — Star Eyes agresif, Fase 3 pelindung jari menyatu jadi PEDANG GOUJIAN.
+// Tanpa lompatan acak: hanya 2 lompatan bertelegraf jelas (Halberd Form & Sky-Rend). Semua jurus anti-udara
+// kecuali gelombang cincin tanah. Efek visual khusus Qin ada di bossFx.ts (pedang jian emas, gelembung angin,
+// gelombang vertikal) — TIDAK lagi memakai retakan Enuma Elish / suara gerbang milik Gilgamesh.
+/** Penanda telegraf yang hanya visual: tidak memicu efek ledakan generik saat selesai (biar tidak menumpuk). */
+export const TELE_SILENT = 99;
+export interface QinBullet { x: number; y: number; z: number; vx: number; vz: number; life: number; r: number; kind: 0 | 1; hit: boolean }
 export interface QinState {
-  /** Sisa durasi kuda-kuda parry (Heavenly Hand / Goujian's Parry). */
+  /** Sisa durasi kuda-kuda (Heavenly Hand / Goujian Riposte). */
   parryT: number;
-  /** 1 = Heavenly Hand (bantingan + knockback), 3 = Goujian's Riposte (5 tebasan + bleed). */
+  /** 1 = Heavenly Hand (gelombang kejut + stun), 3 = Goujian Riposte (5 tebasan + bleed). */
   parryKind: 1 | 3;
+  /** Jeda sebelum kuda-kuda boleh dipakai lagi. */
+  parryCd: number;
   weakT: number; slowT: number; breakT: number; bleedT: number;
+  /** Pemain dipaksa turun ke tanah (Tortoise Ripple) — hero terbang tidak bisa melayang. */
+  groundT: number;
+  /** Pemain terkena stun (balasan Heavenly Hand). */
+  stunT: number;
+  /** Weakness Window: boss kelelahan, damage pemain +25%. */
+  tiredT: number;
+  /** Weakness Window menunggu jurus besar selesai. */
+  tiredNext: boolean;
+  /** Transisi fase (kebal). */
+  transT: number;
   kb: { vx: number; vz: number; t: number } | null;
   bullets: QinBullet[];
   bag: number[];
   bleedTick: number;
 }
-const qinState = (g: Game): QinState => (g.qin ??= { parryT: 0, parryKind: 1, weakT: 0, slowT: 0, breakT: 0, bleedT: 0, kb: null, bullets: [], bag: [], bleedTick: 0 });
-/** Damage Qin ke pemain dalam % Max HP. pierce = abaikan defense (berkat boss & perisai Ali). */
+const qinState = (g: Game): QinState => (g.qin ??= { parryT: 0, parryKind: 1, parryCd: 6, weakT: 0, slowT: 0, breakT: 0, bleedT: 0, groundT: 0, stunT: 0, tiredT: 0, tiredNext: false, transT: 0, kb: null, bullets: [], bag: [], bleedTick: 0 });
+const qinReact = (g: Game, text: string, c: number, t = 1.6) => { g.reactions.push({ text, c, t }); if (g.reactions.length > 3) g.reactions.shift(); };
+/** Qin kebal selama transisi fase. */
+function qinInvuln(g: Game) { return (g.qin?.transT ?? 0) > 0; }
+/** Pengali damage pemain ke Qin (Weakness Window). */
+function qinDamageMul(g: Game, e: Enemy) { return e.boss === 5 && e.kind === 2 && (g.qin?.tiredT ?? 0) > 0 ? 1 + QIN.tired.bonus : 1; }
+/** Damage Qin ke pemain dalam % Max HP. ground = hanya kena di tanah; pierce = abaikan defense. Default: kena juga di udara. */
 function qinHurt(g: Game, frac: number, o: { ground?: boolean; pierce?: boolean } = {}) {
   const p = g.p;
   if (p.iframe > 0 || g.phase !== "playing") return false;
   if (o.ground && p.y > 0.8) return false;
   const q = qinState(g);
   const amt = g.maxHp * frac * (q.breakT > 0 ? 1.3 : 1);
+  const y = p.y; p.y = 0;                                   // anti-udara: hurt() tidak lagi melewatkan hero yang melayang
   if (o.pierce) {
     const sh = g.shield; g.shield = 0;
     hurt(g, amt / (1 - BOSS_BLESSING.reduction), false);
     g.shield = sh;
   } else hurt(g, amt, false);
+  p.y = y;
   return true;
 }
-function qinKnock(g: Game, e: Enemy, power: number) {
-  const p = g.p, dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1;
+function qinKnock(g: Game, x: number, z: number, power: number) {
+  const p = g.p, dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1;
   qinState(g).kb = { vx: (dx / l) * power, vz: (dz / l) * power, t: 0.35 };
 }
-/** Dipanggil dari damage(): true = serangan diparry (Qin kebal) dan langsung dibalas. */
+/** Dipanggil dari damage(): true = serangan ditahan kuda-kuda (Qin kebal) dan langsung dibalas. */
 function qinParry(g: Game, e: Enemy) {
   const q = g.qin;
   if (!q || q.parryT <= 0 || e.boss !== 5) return false;
   q.parryT = 0;
   const p = g.p;
   e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
-  e.wind = 0;
-  g.reactions.push({ text: q.parryKind === 3 ? "GOUJIAN'S PARRY!" : "HEAVENLY HAND — PARRY!", c: q.parryKind === 3 ? 4 : 1, t: 1.4 });
-  if (g.reactions.length > 3) g.reactions.shift();
-  addFx(g, FX.RING, e.x, 0.1, e.z, 0.4, 3, 0, 1);
-  sfx(g, "break");
+  qinReact(g, q.parryKind === 3 ? "GOUJIAN RIPOSTE!" : "HEAVENLY HAND — PARRY!", q.parryKind === 3 ? 4 : 1, 1.4);
+  addFx(g, FX.RING, e.x, 1.2, e.z, 0.3, 2.2, 0, 1);
+  puff(g, 1, e.x + Math.sin(e.yaw) * 0.8, 1.4, e.z + Math.cos(e.yaw) * 0.8, 26, 9);   // percikan logam
+  sfx(g, "break"); sfx(g, "impact");
+  g.shake = Math.max(g.shake, 0.5);
   const alive = () => !e.dead && g.phase === "playing";
   if (q.parryKind === 1) {
-    // Bantingan area kecil + knockback
-    e.attack = 0;
-    e.wind = 0.9;
-    sched(g, 0.18, () => {
+    // Balasan Heavenly Hand: telapak terbuka → gelombang kejut emas (knockback + stun 1 dtk)
+    e.attack = 11; e.wind = 0.9;
+    sched(g, 0.15, () => {
       if (!alive()) return;
-      addFx(g, FX.QUAKE, e.x, 0.05, e.z, 0.8, QIN.parry.slamR * 1.3, 0, 1);
       addFx(g, FX.DOME, e.x, 0, e.z, 0.5, QIN.parry.slamR, 0, 1);
-      puff(g, 1, e.x, 0.5, e.z, 40, 10);
-      g.shake = Math.max(g.shake, 0.7);
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.55, QIN.parry.slamR * 1.4, 0, 1);
+      addFx(g, FX.RING, e.x, 1.4, e.z, 0.45, QIN.parry.slamR, 0, 6);
+      puff(g, 1, e.x, 1, e.z, 40, 12);
+      g.shake = Math.max(g.shake, 0.8);
       sfx(g, "boom");
-      if (Math.hypot(g.p.x - e.x, g.p.z - e.z) <= QIN.parry.slamR && qinHurt(g, QIN.parry.slamDmg)) qinKnock(g, e, QIN.parry.push * 2.2);
+      if (Math.hypot(g.p.x - e.x, g.p.z - e.z) <= QIN.parry.slamR && qinHurt(g, QIN.parry.slamDmg)) {
+        qinKnock(g, e.x, e.z, QIN.parry.push * 2);
+        qinState(g).stunT = QIN.parry.stun;
+        qinReact(g, "TERPENTAL — STUN!", 1, 1.2);
+      }
     });
   } else {
-    // Riposte: 5 tebasan Goujian beruntun (true damage ringan) + bleed
-    e.attack = 7;
-    e.wind = QIN.riposte.slashes * QIN.riposte.gap + 0.6;
-    for (let i = 0; i < QIN.riposte.slashes; i++) sched(g, 0.1 + i * QIN.riposte.gap, () => {
+    // Goujian Riposte: 5 tebasan kilat (true damage) + bleed
+    e.attack = 7; e.wind = QIN.riposte.slashes * QIN.riposte.gap + 0.5;
+    for (let i = 0; i < QIN.riposte.slashes; i++) sched(g, 0.08 + i * QIN.riposte.gap, () => {
       if (!alive()) return;
       e.yaw = Math.atan2(g.p.x - e.x, g.p.z - e.z);
       const d = Math.hypot(g.p.x - e.x, g.p.z - e.z);
-      if (d > 2.4) bossMove(g, e, 0.1, g.p.x - Math.sin(e.yaw) * 1.8, g.p.z - Math.cos(e.yaw) * 1.8, 0);
-      addFx(g, FX.SLASH, e.x, 1.3, e.z, 0.3, 4.2, e.yaw + (i % 2 ? -0.6 : 0.6), 4, i % 2);
+      if (d > 2.6 && d < 9) { e.x = g.p.x - Math.sin(e.yaw) * 2; e.z = g.p.z - Math.cos(e.yaw) * 2; const b = constrainTerrain(g.wave, e.x, e.z); e.x = b.x; e.z = b.z; }
+      addFx(g, FX.SLASH, e.x, 1.3 + (i % 2) * 0.4, e.z, 0.25, 3.6, e.yaw + (i % 2 ? -0.7 : 0.7), 1, i % 2);
       sfx(g, "obs_slash");
-      if (d <= 6.5) {
-        // true damage: tidak dikurangi apa pun, tidak menunggu i-frame
-        if (g.p.dashT <= 0) g.p.iframe = 0;
-        if (qinHurt(g, QIN.riposte.dmg, { pierce: true })) { const qq = qinState(g); qq.bleedT = QIN.riposte.bleed; }
+      if (Math.hypot(g.p.x - e.x, g.p.z - e.z) <= 4.2) {
+        if (g.p.dashT <= 0) g.p.iframe = 0;               // true damage: tidak menunggu i-frame (kecuali sedang dash)
+        if (qinHurt(g, QIN.riposte.dmg, { pierce: true })) qinState(g).bleedT = QIN.riposte.bleed;
       }
     });
   }
+  e.atkCd = Math.max(e.atkCd, 0.8);
   return true;
 }
-/** Status Qin per frame: knockback, debuff pemain, peluru angin, gelombang energi. Dipanggil sekali per step. */
+/** Transisi fase: animasi melepas penutup mata (Fase 2) / cakar menyatu jadi Pedang Goujian (Fase 3). */
+function qinPhaseShift(g: Game, e: Enemy) {
+  const q = qinState(g), T = QIN.trans;
+  q.parryT = 0; q.bag = []; q.bullets = []; q.tiredT = 0; q.tiredNext = false; q.transT = T.dur;
+  g.tele = g.tele.filter((t) => t.owner !== e.id);
+  e.mv = null; e.y = 0; e.spawnT = 0;
+  e.attack = 9; e.wind = T.dur; e.atkCd = 0.6;
+  const p3 = e.phase === 3;
+  g.banner = { text: p3 ? "QIN SHI HUANG — FASE III · PEDANG GOUJIAN: EMPEROR'S WRATH" : "QIN SHI HUANG — FASE II · BLINDFOLD OFF: STAR EYES", t: 3.2 };
+  addFx(g, FX.SIGIL, e.x, 0.1, e.z, T.blast, 4.5, 0, 1);
+  sfx(g, "tele");
+  sched(g, T.blast, () => {
+    if (e.dead || g.phase !== "playing") return;
+    addFx(g, FX.DOME, e.x, 0, e.z, 0.9, T.r, 0, p3 ? 4 : 1);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 0.9, T.r * 1.5, 0, 1);
+    addFx(g, FX.RING, e.x, 1.6, e.z, 0.7, T.r, 0, p3 ? 4 : 1);
+    addFx(g, FX.BEAM, e.x, 0, e.z, 0.9, 1.6, 0, 1);
+    puff(g, 1, e.x, 2, e.z, 70, 13); puff(g, 4, e.x, 1.5, e.z, 40, 10);
+    g.shake = 1.1; sfx(g, "boss"); sfx(g, "holy_boom");
+    if (Math.hypot(g.p.x - e.x, g.p.z - e.z) <= T.r) { qinHurt(g, T.dmg); qinKnock(g, e.x, e.z, T.push * 2); }
+  });
+}
+/** Status Qin per frame: knockback, debuff pemain, peluru angin & gelombang vertikal. Dipanggil sekali per step. */
 function updateQin(g: Game, dt: number) {
   const q = g.qin;
   if (!q) return;
@@ -4837,9 +4911,16 @@ function updateQin(g: Game, dt: number) {
   if (!boss) { g.qin = null; return; }
   const p = g.p;
   q.weakT = max0(q.weakT - dt); q.slowT = max0(q.slowT - dt); q.breakT = max0(q.breakT - dt);
+  q.groundT = max0(q.groundT - dt); q.stunT = max0(q.stunT - dt); q.parryCd = max0(q.parryCd - dt);
+  q.transT = max0(q.transT - dt);
+  if (q.tiredT > 0) {
+    q.tiredT = max0(q.tiredT - dt);
+    if (rnd() < dt * 10) puff(g, 4, boss.x, 2.3 * QIN.modelScale / 1.38 + 0.2, boss.z, 2, 1.5);  // partikel merah dari mata (recoil Star Eyes)
+  }
   if (q.parryT > 0) {
     q.parryT = max0(q.parryT - dt);
-    if (rnd() < dt * 20) puff(g, q.parryKind === 3 ? 4 : 1, boss.x + (rnd() - 0.5) * 2, 0.4 + rnd() * 2.6, boss.z + (rnd() - 0.5) * 2, 2, 2);
+    if (q.parryT <= 0) { boss.wind = Math.min(boss.wind, 0.35); }
+    if (rnd() < dt * 18) puff(g, q.parryKind === 3 ? 4 : 1, boss.x + (rnd() - 0.5) * 2, 0.4 + rnd() * 2.4, boss.z + (rnd() - 0.5) * 2, 2, 2);
   }
   if (q.bleedT > 0) {
     q.bleedT = max0(q.bleedT - dt);
@@ -4857,189 +4938,227 @@ function updateQin(g: Game, dt: number) {
     if (q.kb.t <= 0) q.kb = null;
   }
   for (const b of q.bullets) {
+    if (b.kind === 0 && !b.hit) {
+      // gelembung angin mengejar pemain — termasuk ketinggian hero yang terbang
+      const want = Math.atan2(p.x - b.x, p.z - b.z), cur = Math.atan2(b.vx, b.vz), sp = Math.hypot(b.vx, b.vz);
+      const turn = Math.max(-QIN.ripple.turn * dt, Math.min(QIN.ripple.turn * dt, angDiff(want, cur)));
+      b.vx = Math.sin(cur + turn) * sp; b.vz = Math.cos(cur + turn) * sp;
+      b.y += (p.y + 1.1 - b.y) * (1 - Math.exp(-4 * dt));
+    }
     b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
     if (b.hit) continue;
-    if (Math.hypot(p.x - b.x, p.z - b.z) <= b.r + 0.5) {
-      if (b.kind === 0) {
-        if (qinHurt(g, QIN.ripple.dmg)) {
-          b.hit = true; b.life = Math.min(b.life, 0.05);
-          q.weakT = QIN.ripple.weak; q.slowT = QIN.ripple.weak;
-          g.reactions.push({ text: "TORTOISE RIPPLE — SERANGAN MELEMAH", c: 6, t: 1.6 });
-          if (g.reactions.length > 3) g.reactions.shift();
-        }
-      } else if (p.y < 0.8 && qinHurt(g, QIN.tiger.dmg)) b.hit = true;
+    const hd = Math.hypot(p.x - b.x, p.z - b.z);
+    if (b.kind === 0) {
+      if (hd <= b.r + 0.5 && Math.abs(p.y + 1 - b.y) < 1.8 && qinHurt(g, QIN.ripple.dmg)) {
+        b.hit = true; b.life = Math.min(b.life, 0.12);
+        q.weakT = QIN.ripple.weak; q.slowT = QIN.ripple.weak; q.groundT = QIN.ripple.ground;
+        addFx(g, FX.RING, b.x, Math.max(0.3, b.y), b.z, 0.35, 2.2, 0, 6);
+        puff(g, 6, p.x, p.y + 1, p.z, 18, 6);
+        qinReact(g, p.y > 0.8 ? "TORTOISE RIPPLE — JATUH! ATK −30%" : "TORTOISE RIPPLE — ATK −30%", 6, 1.6);
+      }
+    } else {
+      // gelombang angin vertikal White Tiger: tinggi 9 m, menebas hero yang melayang
+      const along = Math.abs((p.x - b.x) * b.vz - (p.z - b.z) * b.vx) / (Math.hypot(b.vx, b.vz) || 1);
+      if (hd <= b.r + 0.9 && along <= b.r && p.y < QIN.tiger.h && qinHurt(g, QIN.tiger.dmg)) b.hit = true;
     }
   }
   if (q.bullets.some((b) => b.life <= 0)) q.bullets = q.bullets.filter((b) => b.life > 0);
 }
 function qinFire(g: Game, e: Enemy, yaw: number, kind: 0 | 1) {
   const q = qinState(g);
-  const sp = kind === 0 ? QIN.ripple.speed : QIN.tiger.speed, len = kind === 0 ? QIN.ripple.range : QIN.tiger.len;
+  const sp = kind === 0 ? QIN.ripple.speed : QIN.tiger.speed;
   const sx = e.x + Math.sin(yaw) * 1.2, sz = e.z + Math.cos(yaw) * 1.2;
-  q.bullets.push({ x: sx, z: sz, vx: Math.sin(yaw) * sp, vz: Math.cos(yaw) * sp, life: len / sp, r: kind === 0 ? QIN.ripple.r : QIN.tiger.w / 2, kind, hit: false });
-  if (kind === 0) bfx(g, BFX.WISP, sx, 1.4, sz, len / sp + 0.15, { x2: sx + Math.sin(yaw) * len, z2: sz + Math.cos(yaw) * len, d: 0.05, r: 1.2, c: 6 });
-  else addFx(g, FX.CRESCENT, sx, 1.6, sz, len / sp, 3.4, yaw, 1, len);
+  const life = kind === 0 ? QIN.ripple.life : QIN.tiger.len / sp;
+  q.bullets.push({ x: sx, y: 1.4, z: sz, vx: Math.sin(yaw) * sp, vz: Math.cos(yaw) * sp, life, r: kind === 0 ? QIN.ripple.r : QIN.tiger.w / 2, kind, hit: false });
 }
-/** Kecerdasan Qin Shi Huang: Fase 1 Chi You (bertahan & membalas), Fase 2 Blindfold Off, Fase 3 Goujian Sword. */
+/** Kecerdasan Qin Shi Huang: Fase 1 Chi You (bertahan & membalas), Fase 2 Star Eyes, Fase 3 Goujian Sword. */
 function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const p = g.p, q = qinState(g);
   if (updateBossMove(g, e, dt)) return;
-  if (q.parryT > 0) { e.wind = Math.max(e.wind, 0.1); return; }      // kuda-kuda: diam, membaca gerakan pemain
-  if (e.wind > 0) { e.wind -= dt * sm; return; }
-  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  if (q.parryT > 0) { e.wind = Math.max(e.wind, 0.1); e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return; }   // kuda-kuda: diam, membaca gerakan
   const ph = Math.max(1, Math.min(3, e.phase));
-  const pace = ph === 1 ? 0.75 : ph === 2 ? 1.45 : 1.3;
-  if (d > 4) {
+  const pace = QIN.pace[ph - 1]!;
+  if (e.wind > 0) {
+    e.wind -= dt * sm * (e.attack === 9 || e.attack === 10 ? 1 : pace);
+    if (e.wind <= 0 && q.tiredNext) {
+      // WEAKNESS WINDOW — kelelahan 2 dtk, mata Star Eyes recoil (partikel merah)
+      q.tiredNext = false; q.tiredT = QIN.tired.dur;
+      e.attack = 10; e.wind = QIN.tired.dur; e.atkCd = 0.5;
+      qinReact(g, "CELAH! QIN KELELAHAN — DAMAGE +25%", 5, 1.8);
+    }
+    return;
+  }
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  if (d > 3.4) {
     e.x += Math.sin(e.yaw) * e.speed * pace * sm * dt;
     e.z += Math.cos(e.yaw) * e.speed * pace * sm * dt;
     e.anim += dt * sm * pace;
   }
-  e.atkCd -= dt * sm * (ph === 1 ? 1 : ph === 2 ? 1.35 : 1.5);
+  e.atkCd -= dt * sm * pace;
   if (e.atkCd > 0) return;
-  const set = ph === 1 ? [0, 1, 2] : ph === 2 ? [3, 4, 5] : [6, 7, 8];
-  if (!q.bag.length || !set.includes(q.bag[0]!)) {
-    q.bag = [...set];
-    for (let i = q.bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [q.bag[i], q.bag[j]] = [q.bag[j]!, q.bag[i]!]; }
-    if (q.bag[q.bag.length - 1] === e.attack) q.bag.reverse();
-  }
-  // Fase 2/3 kadang menyisipkan jurus fase sebelumnya agar tidak mudah ditebak
-  let pat = q.bag.pop()!;
-  if (ph >= 2 && rnd() < 0.18) pat = ph === 2 ? 1 : 3;
-  e.attack = pat;
   const alive = () => !e.dead && g.phase === "playing";
-  const V = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, c: number, ang = 0, yaw = e.yaw) => g.tele.push({ shape, x, z, yaw, r, ang, t: 0, dur, dmg: 0, c, owner: e.id });
-  const inCone = (ox: number, oz: number, yaw: number, r: number, ang: number) => { const dd = Math.hypot(p.x - ox, p.z - oz); return dd <= r && (dd < 1 || Math.abs(angDiff(Math.atan2(p.x - ox, p.z - oz), yaw)) <= ang); };
-  let wind = 1.6;
-  e.atkCd = (ph === 1 ? 1.6 : ph === 2 ? 1.1 : 1.0) + rnd() * 0.8;
+  const V = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, c: number, ang = 0, yaw = e.yaw) => g.tele.push({ shape, x, z, yaw, r, ang, t: 0, dur, dmg: 0, c, v: TELE_SILENT, owner: e.id });
+  const inCone = (ox: number, oz: number, yaw: number, r: number, ang: number) => { const dd = Math.hypot(p.x - ox, p.z - oz); return dd <= r && (dd < 1.2 || Math.abs(angDiff(Math.atan2(p.x - ox, p.z - oz), yaw)) <= ang); };
+  // Pilih jurus: kuda-kuda hanya bila jedanya habis (tidak lagi counter terus-terusan)
+  const parryPat = ph === 1 ? 0 : ph === 3 ? 7 : -1;
+  let pat: number;
+  if (parryPat >= 0 && q.parryCd <= 0 && rnd() < QIN.parry.chance && e.attack !== parryPat) pat = parryPat;
+  else {
+    const set = ph === 1 ? [1, 2, 1, 2] : ph === 2 ? [3, 4, 5, 3, 4] : [6, 8, 8, 4];
+    if (!q.bag.length || !set.includes(q.bag[q.bag.length - 1]!)) {
+      q.bag = [...set];
+      for (let i = q.bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [q.bag[i], q.bag[j]] = [q.bag[j]!, q.bag[i]!]; }
+      if (q.bag[q.bag.length - 1] === e.attack) q.bag.reverse();
+    }
+    pat = q.bag.pop()!;
+    if (ph >= 2 && rnd() < 0.15) pat = 1;                                         // sesekali Tortoise Ripple (anti-udara)
+  }
+  e.attack = pat;
+  let wind = 1.4;
+  e.atkCd = (ph === 1 ? 1.5 : ph === 2 ? 1.0 : 0.95) + rnd() * 0.6;
 
   if (pat === 0 || pat === 7) {
-    // Heavenly Hand of Defense / Goujian's Parry: kuda-kuda 2 detik — JANGAN dipukul!
-    q.parryT = QIN.parry.dur; q.parryKind = pat === 7 ? 3 : 1;
-    addFx(g, FX.DOME, e.x, 0, e.z, QIN.parry.dur, 2.6, 0, pat === 7 ? 4 : 1);
-    addFx(g, FX.SIGIL, e.x, 0.1, e.z, QIN.parry.dur, 4, 0, pat === 7 ? 4 : 1);
-    g.reactions.push({ text: pat === 7 ? "GOUJIAN — JANGAN MENYERANG!" : "KUDA-KUDA BERTAHAN — JANGAN MENYERANG!", c: pat === 7 ? 4 : 1, t: 1.8 });
-    if (g.reactions.length > 3) g.reactions.shift();
-    wind = QIN.parry.dur + 0.2;
-    e.atkCd = 0.6;
-    sfx(g, "gil_gate");
+    // HEAVENLY HAND OF DEFENSE (Fase 1) / GOUJIAN RIPOSTE (Fase 3): kubah aura — JANGAN dipukul!
+    const dur = pat === 7 ? QIN.riposte.dur : QIN.parry.dur;
+    q.parryT = dur; q.parryKind = pat === 7 ? 3 : 1; q.parryCd = QIN.parry.cd;
+    addFx(g, FX.DOME, e.x, 0, e.z, dur, 2.6, 0, pat === 7 ? 4 : 1);
+    V(0, e.x, e.z, 2.8, dur, pat === 7 ? 4 : 1);
+    qinReact(g, pat === 7 ? "GOUJIAN RIPOSTE — JANGAN MENYERANG!" : "HEAVENLY HAND — JANGAN MENYERANG!", pat === 7 ? 4 : 1, 1.8);
+    wind = dur + 0.3;
+    e.atkCd = 0.5;
   } else if (pat === 1) {
-    // Tortoise Ripple: 1 peluru angin (fase 1) atau 3 peluru menyebar (fase lanjut)
-    const n = ph === 1 ? 1 : 3;
+    // TORTOISE RIPPLE: 3 gelembung angin cepat pengejar — juga menjatuhkan hero yang terbang
+    const n = QIN.ripple.n;
     for (let i = 0; i < n; i++) {
-      const a = e.yaw + (i - (n - 1) / 2) * 0.32;
-      V(1, e.x, e.z, QIN.ripple.range, 0.55, 6, 0.05, a);
-      sched(g, 0.55, () => { if (alive()) qinFire(g, e, a, 0); });
+      const a = e.yaw + (i - (n - 1) / 2) * 0.38;
+      V(1, e.x, e.z, 12, 0.6 + i * 0.18, 6, 0.05, a);
+      sched(g, 0.6 + i * 0.18, () => { if (alive()) { qinFire(g, e, a, 0); addFx(g, FX.RING, e.x + Math.sin(a) * 1.2, 1.4, e.z + Math.cos(a) * 1.2, 0.3, 1.4, 0, 6); sfx(g, "wing"); } });
     }
-    sched(g, 0.55, () => { if (alive()) { addFx(g, FX.RING, e.x + Math.sin(e.yaw) * 1.2, 1.4, e.z + Math.cos(e.yaw) * 1.2, 0.35, 1.6, 0, 6); sfx(g, "wing"); } });
-    wind = 1.2;
+    wind = 1.3;
   } else if (pat === 2) {
-    // Mount Tai Dragon Claw: 3 cakaran cepat, yang ke-3 = ARMOR BREAK
-    for (let i = 0; i < QIN.claw.hits; i++) sched(g, i * QIN.claw.gap, () => {
+    // MOUNT TAI DRAGON CLAW: 3 dash cakaran pendek beruntun, cakaran ke-3 = ARMOR BREAK
+    for (let i = 0; i < QIN.claw.hits; i++) sched(g, 0.25 + i * QIN.claw.gap, () => {
       if (!alive()) return;
       e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
       const ux = Math.sin(e.yaw), uz = Math.cos(e.yaw), last = i === QIN.claw.hits - 1;
-      bossMove(g, e, 0.16, e.x + ux * 2.2, e.z + uz * 2.2, 0);
-      V(1, e.x + ux * 2.2, e.z + uz * 2.2, QIN.claw.reach, 0.2, last ? 4 : 1, QIN.claw.ang);
-      sched(g, 0.2, () => {
+      const dist = Math.min(QIN.claw.dash, Math.max(0, Math.hypot(p.x - e.x, p.z - e.z) - 1.6));
+      V(1, e.x, e.z, dist + QIN.claw.reach, 0.22, last ? 4 : 1, QIN.claw.ang * 0.7);
+      sched(g, 0.12, () => { if (alive()) bossMove(g, e, 0.14, e.x + ux * dist, e.z + uz * dist, 0, 0.03); });
+      sched(g, 0.26, () => {
         if (!alive()) return;
-        addFx(g, FX.SLASH, e.x, 1.3, e.z, 0.35, QIN.claw.reach, e.yaw + (i % 2 ? -0.5 : 0.5), last ? 4 : 1, i % 2);
+        for (let k = -1; k <= 1; k++) addFx(g, FX.SLASH, e.x + Math.cos(e.yaw) * k * 0.25, 1.1 + k * 0.18, e.z - Math.sin(e.yaw) * k * 0.25, 0.3, QIN.claw.reach, e.yaw + (i % 2 ? -0.5 : 0.5), 1, i % 2);
         sfx(g, "obs_slash");
-        if (inCone(e.x, e.z, e.yaw, QIN.claw.reach, QIN.claw.ang) && qinHurt(g, last ? QIN.claw.breakDmg : QIN.claw.dmg)) {
-          if (last) {
-            qinState(g).breakT = 5; g.shield = 0;
-            g.reactions.push({ text: "ARMOR BREAK", c: 4, t: 1.5 });
-            if (g.reactions.length > 3) g.reactions.shift();
-          }
+        if (inCone(e.x, e.z, e.yaw, QIN.claw.reach, QIN.claw.ang) && qinHurt(g, last ? QIN.claw.breakDmg : QIN.claw.dmg) && last) {
+          qinState(g).breakT = QIN.claw.breakT; g.shield = 0;
+          qinReact(g, "ARMOR BREAK", 4, 1.5);
         }
       });
     });
-    wind = QIN.claw.hits * QIN.claw.gap + 0.5;
+    wind = 0.25 + QIN.claw.hits * QIN.claw.gap + 0.4;
   } else if (pat === 3) {
-    // White Tiger Crescent Moon: tendangan sabit berputar → gelombang energi vertikal melaju jauh (dodge ke samping!)
-    const fan = ph === 2 ? [0] : [0, -0.4, 0.4];
-    addFx(g, FX.CYCLONE, e.x, 0, e.z, 0.7, 1.6, 0, 1);
+    // WHITE TIGER CRESCENT MOON: tendangan sabit berputar → gelombang angin vertikal setinggi 9 m (dash ke samping!)
+    const fan = ph === 2 ? [0, -0.45, 0.45] : [0];
     fan.forEach((o, i) => {
-      const a = e.yaw + o, t0 = 0.65 + i * 0.25;
-      V(1, e.x, e.z, QIN.tiger.len, t0, 1, 0.055, a);
-      sched(g, t0, () => { if (alive()) { qinFire(g, e, a, 1); addFx(g, FX.SLASH, e.x, 1.6, e.z, 0.35, 3.2, a, 1, 3); sfx(g, "obs_slash"); } });
+      const a = e.yaw + o, t0 = 0.7 + i * 0.22;
+      V(1, e.x, e.z, QIN.tiger.len, t0, 1, Math.atan2(QIN.tiger.w * 0.5, QIN.tiger.len), a);
+      sched(g, t0, () => { if (alive()) { qinFire(g, e, a, 1); addFx(g, FX.SLASH, e.x, 1.8, e.z, 0.3, 3.4, a, 1, 3); sfx(g, "obs_slash"); } });
     });
-    wind = 1.3 + fan.length * 0.25;
+    wind = 1.2 + fan.length * 0.22;
   } else if (pat === 4) {
-    // Crossbow Form: melesat menembus posisi pemain dengan tusukan jari yang MENGABAIKAN defense
+    // CROSSBOW FORM: garis merah tipis 1 dtk → tusukan cakar emas menembus arena (abaikan defense)
     const ux = Math.sin(e.yaw), uz = Math.cos(e.yaw);
     const end = constrainTerrain(g.wave, e.x + ux * QIN.crossbow.len, e.z + uz * QIN.crossbow.len);
     const len = Math.hypot(end.x - e.x, end.z - e.z), sx = e.x, sz = e.z, yaw = e.yaw;
-    V(1, sx, sz, len, 0.6, 4, Math.atan2(QIN.crossbow.w, len), yaw);
-    sched(g, 0.6, () => {
+    V(1, sx, sz, len, QIN.crossbow.tele, 4, Math.atan2(QIN.crossbow.w * 0.5, len), yaw);
+    sched(g, QIN.crossbow.tele, () => {
       if (!alive()) return;
       bossMove(g, e, 0.2, end.x, end.z, 0, 0.02);
-      addFx(g, FX.THRUST, sx, 1.4, sz, 0.45, len, yaw, 4, 3);
-      sfx(g, "dash");
-      // titik terdekat pemain terhadap lintasan
+      addFx(g, FX.THRUST, sx, 1.4, sz, 0.45, len, yaw, 1, 3);
+      bfx(g, BFX.WAVE, sx, 0, sz, 0.35, { x2: end.x, z2: end.z, d: 0, r: 1.6, y2: 2.2, c: 1 });
+      sfx(g, "dash"); sfx(g, "obs_slash");
       const t = Math.max(0, Math.min(len, (p.x - sx) * ux + (p.z - sz) * uz));
       if (Math.hypot(p.x - (sx + ux * t), p.z - (sz + uz * t)) <= QIN.crossbow.w) sched(g, 0.2 * (t / (len || 1)), () => { if (alive()) qinHurt(g, QIN.crossbow.dmg, { pierce: true }); });
     });
-    wind = 1.1;
+    wind = QIN.crossbow.tele + 0.6;
   } else if (pat === 5) {
-    // Chi You: Halberd Form: banting tanah → 3 gelombang kejut melingkar — lompat atau keluar dari lingkaran merah
-    bossMove(g, e, 0.55, e.x, e.z, 2.5);
-    for (let i = 0; i < QIN.halberd.rings; i++) {
-      const inner = 1.5 + i * 5, outer = inner + QIN.halberd.band + 1, t0 = 0.55 + i * QIN.halberd.gap, cx = e.x, cz = e.z;
-      V(2, cx, cz, outer, t0, 4, inner / outer);
-      sched(g, t0, () => {
-        if (!alive()) return;
-        addFx(g, FX.RING, cx, 0.1, cz, 0.5, outer, 0, 4);
-        addFx(g, FX.QUAKE, cx, 0.05, cz, 0.6, outer, 0, 4);
-        g.shake = Math.max(g.shake, 0.6);
-        const dd = Math.hypot(p.x - cx, p.z - cz);
-        if (dd >= inner && dd <= outer) qinHurt(g, QIN.halberd.dmg, { ground: true });
+    // CHI YOU: HALBERD FORM — SATU lompatan jelas ke tengah arena, hantam → 2 gelombang cincin melebar ke seluruh arena
+    const H = QIN.halberd;
+    V(0, 0, 0, 3.5, H.rise, 4);
+    bossMove(g, e, H.rise, 0, 0, 6);
+    qinReact(g, "HALBERD FORM — DASH MENEMBUS GELOMBANG!", 4, 1.6);
+    const bands = [[1.5, 7], [7, 13], [13, 19], [19, 27]] as const;
+    for (let w = 0; w < H.waves; w++) {
+      const t0 = H.rise + w * H.gap;
+      bands.forEach(([inner, outer], k) => {
+        const tk = t0 + 0.25 + k * H.step;
+        V(2, 0, 0, outer, tk, 4, inner / outer);
+        sched(g, tk, () => {
+          if (!alive()) return;
+          addFx(g, FX.RING, 0, 0.1, 0, 0.35, outer, 0, w ? 4 : 1);
+          if (k === 0) { addFx(g, FX.QUAKE, 0, 0.05, 0, 0.8, 8, 0, 1); addFx(g, FX.DOME, 0, 0, 0, 0.5, 6, 0, 4); g.shake = Math.max(g.shake, 0.9); sfx(g, "boom"); }
+          const dd = Math.hypot(p.x, p.z);
+          if (dd >= inner && dd <= outer) qinHurt(g, H.dmg, { ground: true });
+        });
       });
     }
-    wind = 0.55 + QIN.halberd.rings * QIN.halberd.gap + 0.4;
+    wind = H.rise + H.waves * H.gap + 0.5;
+    q.tiredNext = true;
   } else if (pat === 6) {
-    // Shi Huang Yan-Cut: isi energi 3 detik (garis lintasan merah), lalu tebasan fatal ke seluruh area depan — LARI KE PUNGGUNG!
-    const yaw = e.yaw, sx = e.x, sz = e.z;
-    V(1, sx, sz, QIN.yan.r, QIN.yan.charge, 4, QIN.yan.ang, yaw);
-    for (let k = -2; k <= 2; k++) V(1, sx, sz, QIN.yan.r, QIN.yan.charge, 4, 0.02, yaw + k * 0.5);
-    addFx(g, FX.DOME, sx, 0, sz, QIN.yan.charge, 2.4, 0, 4);
-    addFx(g, FX.SIGIL, sx, 0.1, sz, QIN.yan.charge, 5, 0, 4);
-    g.reactions.push({ text: "SHI HUANG YAN-CUT — LARI KE BELAKANG PUNGGUNG!", c: 4, t: 2.4 });
-    if (g.reactions.length > 3) g.reactions.shift();
-    sfx(g, "gil_gate");
-    sched(g, QIN.yan.charge, () => {
+    // SHI HUANG YAN-CUT — tebasan Kaisar Pertama: isi energi 3 dtk (kipas EMAS raksasa), tebas seluruh area depan
+    const Y = QIN.yan, yaw = e.yaw, sx = e.x, sz = e.z;
+    V(1, sx, sz, Y.r, Y.charge, 1, Y.ang, yaw);
+    addFx(g, FX.SIGIL, sx, 0.1, sz, Y.charge, 4.5, 0, 1);
+    addFx(g, FX.DOME, sx, 0, sz, Y.charge, 2.2, 0, 1);
+    qinReact(g, "SHI HUANG YAN-CUT — LARI KE PUNGGUNG QIN!", 1, 2.4);
+    sfx(g, "tele");
+    sched(g, Y.charge, () => {
       if (!alive()) return;
-      addFx(g, FX.SLASH, sx, 1.4, sz, 0.6, QIN.yan.r * 0.6, yaw, 4, 0);
-      addFx(g, FX.CRESCENT, sx, 1.4, sz, 0.55, 9, yaw, 4, QIN.yan.r * 0.8);
-      addFx(g, FX.CRACKS, sx, 0.05, sz, 1.6, QIN.yan.r * 0.6, yaw, 4);
-      g.shake = 1.2; sfx(g, "holy_boom");
-      if (inCone(sx, sz, yaw, QIN.yan.r, QIN.yan.ang)) qinHurt(g, QIN.yan.dmg, { pierce: true });
+      addFx(g, FX.SLASH, sx, 1.4, sz, 0.55, 14, yaw, 1, 0);
+      for (let k = -2; k <= 2; k++) {
+        const a = yaw + k * (Y.ang / 2.5);
+        addFx(g, FX.CRESCENT, sx, 1.2, sz, 0.7, 4.5, a, 1, Y.r * 0.9);
+        bfx(g, BFX.WAVE, sx, 0, sz, 0.75, { x2: sx + Math.sin(a) * Y.r, z2: sz + Math.cos(a) * Y.r, d: 0, r: 5, y2: 6, c: 1 });
+      }
+      addFx(g, FX.BEAM, sx, 0, sz, 0.6, 1.4, 0, 1);
+      puff(g, 1, sx, 1.5, sz, 60, 14);
+      g.shake = 1.3; sfx(g, "holy_boom"); sfx(g, "obs_slash");
+      if (inCone(sx, sz, yaw, Y.r, Y.ang)) qinHurt(g, Y.dmg, { pierce: true });
     });
-    wind = QIN.yan.charge + 0.7;
-    e.atkCd = 1.2;
+    wind = Y.charge + 0.7;
+    e.atkCd = 1.0;
+    q.tiredNext = true;
   } else {
-    // Sovereign's Judgment: 3 dash acak mengitari pemain → melayang → hujaman pedang ke TENGAH arena (ledakan merah)
-    const J = QIN.judgment;
-    for (let i = 0; i < J.dashes; i++) sched(g, i * (J.dashT + 0.08), () => {
+    // SOVEREIGN'S SKY-REND: SATU lompatan mengejar pemain (juga yang terbang), 3 tebasan di udara, hujam + pilar energi
+    const S = QIN.skyrend, tx = p.x, tz = p.z;
+    V(0, tx, tz, S.plungeR, S.air, 4);
+    bossMove(g, e, S.air, tx, tz, 5.5);
+    sfx(g, "wing");
+    for (let i = 0; i < S.slashes; i++) sched(g, 0.4 + i * 0.27, () => {
       if (!alive()) return;
-      const a = rnd() * TAU;
-      puff(g, 4, e.x, 1, e.z, 14, 6);
-      bossMove(g, e, J.dashT, p.x + Math.cos(a) * 5.5, p.z + Math.sin(a) * 5.5, 0, 0.02);
-      addFx(g, FX.SLASH, p.x, 1.2, p.z, 0.3, 3.6, a, 4, i % 2);
-      sfx(g, "dash");
+      const a = Math.atan2(p.x - e.x, p.z - e.z);
+      addFx(g, FX.SLASH, e.x, Math.max(1.2, e.y + 1.2), e.z, 0.28, S.slashR, a + (i % 2 ? -0.6 : 0.6), 1, i % 2);
+      sfx(g, "obs_slash");
+      if (Math.hypot(p.x - e.x, p.z - e.z) <= S.slashR) qinHurt(g, S.dmg);     // anti-udara: tidak ada cek ketinggian
     });
-    const t1 = J.dashes * (J.dashT + 0.08);
-    V(0, 0, 0, J.r, t1 + J.rise + 0.45, 4);
-    sched(g, t1, () => { if (alive()) bossMove(g, e, J.rise, 0, 0, 9); });
-    sched(g, t1 + J.rise + 0.45, () => {
+    for (let k = 0; k < S.pillars; k++) {
+      const a = (k / S.pillars) * TAU, px = tx + Math.cos(a) * S.pillarDist * 0.6, pz = tz + Math.sin(a) * S.pillarDist * 0.6;
+      V(0, px, pz, S.pillarR, S.air + 0.35, 4);
+      sched(g, S.air + 0.35, () => {
+        if (!alive()) return;
+        addFx(g, FX.BEAM, px, 0, pz, 0.6, 1.1, 0, 4);
+        addFx(g, FX.DOME, px, 0, pz, 0.45, S.pillarR, 0, 4);
+        if (Math.hypot(p.x - px, p.z - pz) <= S.pillarR) qinHurt(g, S.dmg);
+      });
+    }
+    sched(g, S.air, () => {
       if (!alive()) return;
-      bfx(g, BFX.SWORD, 0, 0, 0, 1.6, { d: 0.05, r: 4, yaw: e.yaw, c: 4 });
-      addFx(g, FX.ERUPTION, 0, 0, 0, 0.9, J.r, 0, 4);
-      addFx(g, FX.DOME, 0, 0, 0, 0.8, J.r, 0, 4);
-      addFx(g, FX.RING, 0, 0.1, 0, 0.9, J.r * 1.4, 0, 4);
+      bfx(g, BFX.JIAN, e.x, 0, e.z, 1.6, { d: 0.05, r: 4, yaw: e.yaw, c: 1 });
+      addFx(g, FX.DOME, e.x, 0, e.z, 0.6, S.plungeR, 0, 4);
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, S.plungeR * 1.4, 0, 1);
       g.shake = 1.1; sfx(g, "holy_boom");
-      if (Math.hypot(p.x, p.z) <= J.r) qinHurt(g, J.dmg);
+      if (Math.hypot(p.x - e.x, p.z - e.z) <= S.plungeR) qinHurt(g, S.plungeDmg);
     });
-    wind = t1 + J.rise + 1.0;
+    wind = S.air + 0.9;
   }
   e.wind = wind;
   sfx(g, "tele");
@@ -5148,7 +5267,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   }
   const h = g.heroes[g.active];
   if (!h) return;
-  const flying = (g.active === 0 || g.active === 2) && h.eT > 0;
+  const qinGround = (g.qin?.groundT ?? 0) > 0;   // REVISI Qin: Tortoise Ripple menjatuhkan hero yang terbang
+  const flying = (g.active === 0 || g.active === 2) && h.eT > 0 && !qinGround;
   if (g.anaSky && g.anaSky > 0) g.anaSky = Math.max(0, g.anaSky - dt);
   if (g.anaLunge && g.anaLunge.t > 0) {
     const ld = Math.min(dt, g.anaLunge.t);
@@ -5157,7 +5277,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     if (g.anaLunge.t <= 0) g.anaLunge = null;
   }
   const anaUp = g.active === 0 && (g.anaSky ?? 0) > 0;
-  const flyY = anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gate ? GIL_E.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
+  const flyY = qinGround ? 0 : anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gate ? GIL_E.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
   if (!g.plunge && !g.ea) p.y += (flyY - p.y) * (1 - Math.exp(-6 * dt));
   if (!flying && !g.ea && p.y < 0.02) p.y = 0;
   // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
@@ -5189,7 +5309,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const fZ = -Math.cos(inp.camYaw);
   const wx = fX * my - fZ * mx;
   const wz = fZ * my + fX * mx;
-  const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0;
+  const qinStun = (g.qin?.stunT ?? 0) > 0;
+  const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0 || qinStun;
   p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted;
   const arthurE = g.active === 5 && h.eT > 0;
   if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked && !bound && !aliPlanted) {
@@ -5219,7 +5340,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
 
     // Firman: ganti senjata kapan saja (termasuk saat dash / menyerang)
   if (g.active === FIRMAN_HERO && skill2 && h.rCd <= 0) firmanSwap(g, h);
-  if (p.dashT <= 0 && !g.ea && !arthurLocked) {
+  if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun) {
     if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && g.active === 5 && h.qCd <= 0 && (g.arthurSeals ?? 0) < ARTHUR_SEAL.need) {
@@ -5628,6 +5749,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
         if (owner) owner.hp = Math.min(owner.maxHp, owner.hp + owner.maxHp * 0.05);
       }
     }
+    if (t.v === TELE_SILENT) continue;   // telegraf visual saja (Qin): efeknya digambar sendiri oleh skill
     const colour = t.c ?? 4;
     addFx(g, FX.RING, t.x, 0.1, t.z, 0.5, t.r, 0, colour);
     if (t.v === CELESTIAL_IMPACT.sword || t.v === CELESTIAL_IMPACT.spear) {
