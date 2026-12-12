@@ -93,6 +93,8 @@ describe("boss battle upgrades", () => {
     expect(constrainTerrain(100,40,0).x).toBeCloseTo(organicArenaRadius(100,0));
     expect(constrainTerrain(100,0,40).z).toBeCloseTo(organicArenaRadius(100,Math.PI/2));
     expect(organicArenaRadius(100,0)).toBeCloseTo(27);
-    expect(Math.hypot(...Object.values(constrainTerrain(1,20,20)))).toBeCloseTo(20);
+    // REVISI: lantai 1-24 memakai arena hutan salju yang lebih luas (radius 27); lantai biasa lain tetap 20
+    expect(Math.hypot(...Object.values(constrainTerrain(1,30,30)))).toBeCloseTo(27);
+    expect(Math.hypot(...Object.values(constrainTerrain(30,20,20)))).toBeCloseTo(20);
   });
 });
