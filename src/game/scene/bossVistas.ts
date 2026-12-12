@@ -1,6 +1,6 @@
 // REVISI World Boss 25 & 50: arena terbuka TANPA pembatas + pemandangan luas di sekelilingnya.
 //  - 25: pegunungan bersalju yang seram (puncak bergerigi, hutan pohon mati, kerangka raksasa beku, badai salju).
-//  - 50: kawah gunung berapi (dinding kawah, danau lava, fumarol uap, kristal obsidian ungu, belerang kuning,
+//  - 50: kawah gunung berapi (REVISI v3: gunung berapi bergerigi raksasa, taring batu, gunung tengkorak, petir vulkanik; dinding kawah, danau lava, fumarol uap, kristal obsidian ungu, belerang kuning,
 //        gunung erupsi di kejauhan) — warnanya bervariasi supaya tidak monoton merah.
 import * as THREE from "three";
 import { PB, box, cone, crystal, cyl, glowSprite, sph, type V3 } from "./builders";
@@ -274,8 +274,9 @@ export function createCraterVista(R0: number) {
     const u = Math.max(0, d - R0 - 4);
     // REVISI 50: alur SUNGAI LAVA di pinggir arena (tanah turun membentuk palung)
     const dip = Math.exp(-Math.pow((d - riverC(a)) / 2.8, 2)) * 1.25;
-    const rim = Math.exp(-Math.pow((d - RIM) / 26, 2)) * (34 + n(a * 5, 1) * 22);
-    const outside = d > RIM ? Math.max(0, 1 - (d - RIM) / 120) * 34 : 0;
+    // REVISI v3: bibir kawah lebih rendah agar gunung berapi raksasa & gunung tengkorak di belakangnya terlihat
+    const rim = Math.exp(-Math.pow((d - RIM) / 22, 2)) * (13 + n(a * 5, 1) * 10);
+    const outside = d > RIM ? Math.max(0, 1 - (d - RIM) / 120) * 12 : 0;
     return -0.05 - dip + Math.min(u, 30) * 0.06 + (d < RIM ? rim : outside + rim * 0.2) + n(a * 12, d * 0.07) * Math.min(u, 14) * 0.14;
   };
   const basalt = new THREE.Color(0x2a2426), ash = new THREE.Color(0x6e6862), sulfur = new THREE.Color(0xc8b040), rust = new THREE.Color(0x6a3a26), hot = new THREE.Color(0x9a2a10);
@@ -284,7 +285,7 @@ export function createCraterVista(R0: number) {
     c.copy(basalt).lerp(ash, Math.min(1, Math.max(0, (d - R0 - 10) / 50)) * (0.5 + n(a * 8, d * 0.04) * 0.6));
     const sn = n(a * 20 + 3, d * 0.09);
     if (sn > 0.72 && d < RIM - 10) c.lerp(sulfur, (sn - 0.72) * 2.6);
-    if (h > 18) c.lerp(rust, 0.35);
+    if (h > 9) c.lerp(rust, 0.35);
     if (d < R0 + 4) c.lerp(hot, 0.35 * (1 - (d - R0 + 3) / 7));
   });
   group.add(new THREE.Mesh(gnd, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
@@ -367,22 +368,93 @@ export function createCraterVista(R0: number) {
   group.add(new THREE.Mesh(pb.geometry("lit")!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const glowG = pb.geometry("glow"); if (glowG) group.add(new THREE.Mesh(glowG, new THREE.MeshBasicMaterial({ vertexColors: true })));
 
-  // gunung berapi erupsi di luar bibir kawah dengan aliran lava & tiang asap
-  const rock = new THREE.MeshLambertMaterial({ color: 0x241c1e, flatShading: true });
+  // REVISI v3 Lantai 50: PEGUNUNGAN SERAM — gunung berapi raksasa bergerigi dengan kaldera menganga, urat lava menyala
+  // di lerengnya, cincin taring batu hitam mengelilingi kawah, gunung-tengkorak dengan mata membara, dan petir vulkanik
+  // menyambar di dalam tiang abu. (Dulu: kerucut polos & bidang datar sebagai aliran lava — tidak seram.)
+  const rockV = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const lavaFlowMat = new THREE.MeshBasicMaterial({ color: 0xff5a14 });
   const plumes: THREE.Sprite[] = [];
-  const volc = [[1.1, 230, 120], [3.4, 250, 95], [4.9, 220, 80]] as const;
-  for (const [a, d, h] of volc) {
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const m = new THREE.Mesh(peakGeo(r, h * 0.75, h, 11), rock); m.position.set(x, -4, z); group.add(m);
-    const top = glowSprite(0xff6a1a, h * 0.5, 0.75); top.position.set(x, h - 4, z); group.add(top);
-    for (let k = 0; k < 3; k++) {
-      const fa = r() * TAU, fl = new THREE.Mesh(new THREE.PlaneGeometry(3, h * 0.8), new THREE.MeshBasicMaterial({ color: 0xff5010, side: THREE.DoubleSide }));
-      fl.position.set(x + Math.cos(fa) * h * 0.32, h * 0.55 - 4, z + Math.sin(fa) * h * 0.32);
-      fl.lookAt(x, h * 0.55, z); fl.rotateX(-0.55);
-      group.add(fl);
+  const bolts: { m: THREE.Line; t: number; x: number; y: number; z: number; h: number }[] = [];
+  const boltMat = new THREE.LineBasicMaterial({ color: 0xd8c8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const veinPb = new PB();
+  /** Gunung berapi bergerigi berwarna verteks: kaki basalt hitam, lereng karat, bibir kaldera membara. */
+  const volcanoGeo = (rad: number, h: number, seed: number) => {
+    const rr = rng(seed), nn = vnoise(seed);
+    const g = new THREE.CylinderGeometry(rad * 0.16, rad, h, 48, 22, true);
+    const p = g.getAttribute("position"), col: number[] = [], c = new THREE.Color();
+    const base = new THREE.Color(0x120c0e), mid = new THREE.Color(0x2c1e1c), rustC = new THREE.Color(0x4a2418), ember = new THREE.Color(0xa02a0c);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = (y + h / 2) / h, ang = Math.atan2(z, x);
+      // punggungan tajam: noise berfrekuensi tinggi + "rusuk" radial yang membentuk jurang dalam
+      const ridge = Math.pow(Math.abs(Math.sin(ang * 7 + nn(ang * 2, 3) * 4)), 3) * 0.22;
+      const jag = 1 + (nn(ang * 6, k * 8) - 0.5) * 0.45 - ridge * (1 - k) + Math.pow(1 - k, 4) * 0.3;
+      p.setXYZ(i, x * jag, y + (nn(ang * 9, k * 5) - 0.5) * h * 0.05 * (1 - k), z * jag);
+      c.copy(base).lerp(mid, nn(ang * 5 + 2, k * 6) * 0.8 + k * 0.2);
+      if (k > 0.55) c.lerp(rustC, (k - 0.55) * 1.4);
+      if (k > 0.9) c.lerp(ember, (k - 0.9) * 8);
+      col.push(c.r, c.g, c.b);
     }
-    for (let k = 0; k < 6; k++) { const s = glowSprite(k < 2 ? 0x3a2a2a : 0x4a3e44, h * (0.5 + k * 0.18), 0.55); s.position.set(x, h + k * h * 0.22, z); group.add(s); plumes.push(s); }
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.translate(0, h / 2, 0); g.computeVertexNormals();
+    void rr;
+    return g;
+  };
+  const volc = [[1.0, 245, 190, 11], [2.2, 270, 140, 12], [3.3, 250, 175, 13], [4.45, 275, 130, 14], [5.5, 255, 160, 15]] as const;
+  for (const [a, d, h, seed] of volc) {
+    const x = Math.cos(a) * d, z = Math.sin(a) * d, rad = h * 0.42;
+    const m = new THREE.Mesh(volcanoGeo(rad, h, seed), rockV); m.position.set(x, -6, z); group.add(m);
+    // kaldera: kolam lava di mulut kawah + cahaya merah menyala dari dalam
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(rad * 0.15, 24), lavaFlowMat); pool.rotation.x = -PI / 2; pool.position.set(x, h - 6 - h * 0.03, z); group.add(pool);
+    const top = glowSprite(0xff4a10, h * 0.55, 0.8); top.position.set(x, h - 2, z); group.add(top);
+    // urat lava mengalir menuruni lereng (mengikuti permukaan kerucut, berkelok)
+    for (let k = 0; k < 5; k++) {
+      const fa = a + PI + (k - 2) * 0.32 + (r() - 0.5) * 0.2, pts: V3[] = [];
+      for (let j = 0; j <= 8; j++) {
+        const u = j / 8, yy = h * (0.97 - u * 0.75), rr = rad * (0.16 + (1 - yy / h) * 0.84) * 1.02, wob = Math.sin(u * 9 + k) * 0.08;
+        pts.push([x + Math.cos(fa + wob) * rr, yy - 6, z + Math.sin(fa + wob) * rr]);
+      }
+      veinPb.add(taper(pts, 1.6, 0.5, 24, 5), k % 2 ? 0xff6a18 : 0xff3a0a, Z, Z, 1, "glow");
+    }
+    // tiang abu raksasa
+    for (let k = 0; k < 7; k++) { const sp = glowSprite(k < 3 ? 0x1e1416 : 0x3a2e34, h * (0.5 + k * 0.22), 0.62); sp.position.set(x + Math.sin(k) * 4, h + k * h * 0.2, z); group.add(sp); plumes.push(sp); }
+    // petir vulkanik di dalam asap
+    for (let k = 0; k < 2; k++) {
+      const pts: THREE.Vector3[] = [];
+      let bx = 0, by = 0, bz = 0;
+      for (let j = 0; j < 9; j++) { pts.push(new THREE.Vector3(bx, by, bz)); bx += (r() - 0.5) * 10; by -= h * 0.06 + r() * 4; bz += (r() - 0.5) * 10; }
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), boltMat.clone());
+      ln.frustumCulled = false; group.add(ln);
+      bolts.push({ m: ln, t: r() * 4, x, y: h * 1.6, z, h });
+    }
   }
+  // cincin TARING batu hitam bergerigi di bibir kawah — siluet seperti rahang raksasa yang mengatup
+  const fangPb = new PB();
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * TAU + (r() - 0.5) * 0.05, d = RIM + 8 + r() * 14, x = Math.cos(a) * d, z = Math.sin(a) * d, y = H(d, a) - 2;
+    const tall = 14 + r() * 26 + (i % 5 === 0 ? 18 : 0);
+    fangPb.aim(crystal(2.2 + r() * 2.5, tall, 5, 0.12, 0.7), r() < 0.5 ? 0x140e10 : 0x221618, [x, y, z], [-Math.cos(a) * 0.35, 1, -Math.sin(a) * 0.35]);
+    if (i % 3 === 0) fangPb.aim(crystal(1.2, tall * 0.55, 5, 0.12, 0.7), 0x1a1214, [x + Math.sin(a) * 3, y, z - Math.cos(a) * 3], [-Math.cos(a) * 0.5, 1, -Math.sin(a) * 0.5]);
+  }
+  group.add(new THREE.Mesh(fangPb.geometry("lit")!, rockV));
+  // GUNUNG TENGKORAK di kejauhan: tebing raksasa berbentuk tengkorak dengan rongga mata membara & lava mengalir dari mulut
+  {
+    const a = 0.0, d = 255, x = Math.cos(a) * d, z = Math.sin(a) * d, sk = new PB(), S = 34;
+    const fx = -Math.cos(a), fz = -Math.sin(a);           // menghadap ke arena
+    const yaw = Math.atan2(fx, fz);
+    const o = new THREE.Group(); o.position.set(x, -4, z); o.rotation.y = yaw; group.add(o);
+    sk.add(sph(S, 28, 22), 0x2a2224, [0, S * 1.5, 0], Z, [1.05, 1.0, 0.95])
+      .add(sph(S * 0.75, 24, 18), 0x241c1e, [0, S * 0.85, S * 0.35], Z, [1.05, 0.7, 0.85])
+      .add(sph(S * 0.24, 16, 12), 0x080506, [-S * 0.38, S * 1.42, S * 0.82], Z, [1, 0.9, 0.5])
+      .add(sph(S * 0.24, 16, 12), 0x080506, [S * 0.38, S * 1.42, S * 0.82], Z, [1, 0.9, 0.5])
+      .add(cone(S * 0.12, S * 0.3, 3), 0x080506, [0, S * 1.12, S * 0.9], [PI, 0, 0], [1, 1, 0.5]);
+    for (let i = 0; i < 8; i++) sk.add(box(S * 0.11, S * 0.2, S * 0.1), 0x3a3230, [(i - 3.5) * S * 0.13, S * 0.72, S * 0.92]);
+    sk.add(new THREE.CylinderGeometry(S * 1.6, S * 2.4, S * 1.2, 16, 1, true), 0x140e10, [0, S * 0.3, 0]);
+    o.add(new THREE.Mesh(sk.geometry("lit")!, rockV));
+    for (const s of [-1, 1]) { const e = glowSprite(0xff2a08, S * 0.9, 0.9); e.position.set(s * S * 0.38, S * 1.42, S * 0.9); o.add(e); plumes.push(e); }
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(S * 0.5, S * 0.9), lavaFlowMat); fall.position.set(0, S * 0.3, S * 1.0); o.add(fall);
+  }
+  const veinG = veinPb.geometry("glow");
+  if (veinG) group.add(new THREE.Mesh(veinG, new THREE.MeshBasicMaterial({ vertexColors: true })));
   // uap putih dari fumarol (kontras dengan merah)
   const steams: { s: THREE.Sprite; v: (typeof vents)[number]; ph: number }[] = [];
   for (const v of vents) for (let k = 0; k < 3; k++) { const s = glowSprite(0xf0ece8, 4, 0.3); group.add(s); steams.push({ s, v, ph: r() * 4 }); }
@@ -402,6 +474,12 @@ export function createCraterVista(R0: number) {
       riverGlows.forEach((g, i) => { (g.material as THREE.SpriteMaterial).opacity = 0.3 + Math.sin(t * 1.7 + i * 0.9) * 0.08; });
       lavaGlows.forEach((g, i) => { (g.material as THREE.SpriteMaterial).opacity = 0.4 + Math.sin(t * 2 + i) * 0.08; });
       plumes.forEach((s, i) => { s.position.y += Math.sin(t * 0.3 + i) * 0.02; (s.material as THREE.SpriteMaterial).rotation = t * 0.05 * (i % 2 ? 1 : -1); });
+      lavaFlowMat.color.setRGB(1, 0.3 + Math.sin(t * 1.7) * 0.06, 0.06);
+      for (const b of bolts) {
+        b.t -= dt;
+        if (b.t <= 0) { b.t = 2.5 + Math.random() * 5; b.m.position.set(b.x + (Math.random() - 0.5) * b.h * 0.4, b.y + Math.random() * b.h * 0.3, b.z + (Math.random() - 0.5) * b.h * 0.4); b.m.rotation.y = Math.random() * TAU; }
+        (b.m.material as THREE.LineBasicMaterial).opacity = b.t < 0.18 ? (Math.sin(b.t * 90) > 0 ? 1 : 0.3) : 0;
+      }
       for (const st of steams) {
         const k = ((t * 0.35 + st.ph) % 1);
         st.s.position.set(st.v.x + Math.sin(t + st.ph) * 0.6, st.v.y + 1.4 + k * 9, st.v.z);
