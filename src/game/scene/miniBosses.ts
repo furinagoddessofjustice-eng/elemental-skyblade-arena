@@ -5,6 +5,7 @@ import type { Enemy } from "../engine";
 import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, shard, sph, tor, tube, type V3 } from "./builders";
 import type { BossRig } from "./bosses";
 import { reaperHD, wendigoHD, snowWraithHD } from "./miniBossesHD";
+import { qalupalikHD, wendigoFrostHD, yetiHD, yukiOnnaHD } from "./frostBosses";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -929,6 +930,7 @@ function cavalier(): BossRig {
 /** Urutan sama dengan MINI_BOSSES di rules.ts. */
 export function buildMiniBosses(): BossRig[] {
   // Hantu Salju, Malaikat Maut & Wendigo memakai model HD baru (miniBossesHD.ts); model lama disimpan sebagai cadangan.
-  void snowWraith; void reaper; void wendigo;
-  return [yeti(), snowWraithHD(), demon(), bull(), reaperHD(), wendigoHD(), holyKnight(), cavalier()];
+  // REVISI Lantai 1-25: Yeti, Yuki-Onna, Qalupalik & Wendigo memakai model HD baru (frostBosses.ts).
+  void snowWraith; void reaper; void wendigo; void yeti; void snowWraithHD;
+  return [yetiHD(), yukiOnnaHD(), demon(), bull(), reaperHD(), wendigoHD(), holyKnight(), cavalier(), qalupalikHD(), wendigoFrostHD()];
 }
