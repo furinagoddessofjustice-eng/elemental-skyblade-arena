@@ -17,6 +17,7 @@ import { goldAuraMaterial, treasureGeometries } from "./treasury";
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
 const HALOS = 32;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
 const ease = (k: number) => 1 - (1 - k) * (1 - k);
@@ -2130,6 +2131,16 @@ export function createEntities() {
     g.add(new THREE.Mesh(cyl1, mk(0xffffff, 0.95)));      // inti putih
     g.add(new THREE.Mesh(wing, mk(0xffe9a0, 0.5)));        // bilah cahaya mendatar
     g.add(new THREE.Mesh(tip, mk(0xffffff, 0.9)));         // kepala cahaya
+    // REVISI: selubung cahaya lembar luar, dua pita spiral emas yang memilin sepanjang pancaran, cincin cahaya melaju
+    g.add(new THREE.Mesh(cyl1, mk(0xffb830, 0.22)));
+    const helix = (ph: number) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 120; i++) { const u = i / 120, a = u * 26 + ph; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), u)); }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.07, 5, false);
+    };
+    g.add(new THREE.Mesh(helix(0), mk(0xfff0b0, 0.8)), new THREE.Mesh(helix(PI), mk(0xffd050, 0.8)));
+    const ringG2 = new THREE.TorusGeometry(1, 0.06, 6, 40);
+    for (let i = 0; i < 5; i++) g.add(new THREE.Mesh(ringG2, mk(i % 2 ? 0xffffff : 0xffe08a, 0.8)));
     return g;
   }, (ob, f, k, t) => {
     const len = Math.max(1, Math.hypot(f.x2 - f.x, f.z2 - f.z));
@@ -2140,12 +2151,20 @@ export function createEntities() {
     const L = len * ee;
     ob.position.set(f.x, f.y, f.z);
     ob.rotation.set(0, f.yaw, 0);
-    const [shell, core, wingM, tipM] = ob.children as THREE.Mesh[];
+    const [shell, core, wingM, tipM, bloom, hx1, hx2, ...rgs] = ob.children as THREE.Mesh[];
     const R = f.r * (0.7 + 0.5 * Math.sin(Math.min(1, f.t / 0.35) * PI * 0.5)) * (1 + out * 0.4);
     shell!.scale.set(R, R, L); core!.scale.set(R * 0.35 * (1 - out * 0.6), R * 0.35 * (1 - out * 0.6), L);
     wingM!.scale.set(R * 3.2, 1, L);
     tipM!.position.set(0, 0, L); tipM!.scale.setScalar(R * (1.2 + Math.sin(t * 40) * 0.08) * fade);
     matOf(shell!).opacity = 0.55 * fade; matOf(core!).opacity = 0.95 * fade; matOf(wingM!).opacity = 0.45 * fade; matOf(tipM!).opacity = 0.9 * fade;
+    bloom!.scale.set(R * 2.1, R * 2.1, L); matOf(bloom!).opacity = 0.22 * fade;
+    for (const [i, hx] of [hx1!, hx2!].entries()) { hx.scale.set(R * 0.85, R * 0.85, L); hx.rotation.z = t * (i ? -9 : 9); matOf(hx).opacity = 0.85 * fade; }
+    rgs.forEach((rg, i) => {
+      const u = ((t * 1.6 + i / rgs.length) % 1) * ee;
+      rg.position.set(0, 0, L * u);
+      rg.scale.setScalar(R * (1.1 + Math.sin(u * PI) * 0.9));
+      matOf(rg).opacity = 0.8 * fade * Math.sin(u * PI);
+    });
     const hx = f.x + Math.sin(f.yaw) * L, hz = f.z + Math.cos(f.yaw) * L;
     halo(hx, f.y, hz, R * 5 * fade, 1, 0.95);
     halo(f.x + Math.sin(f.yaw) * L * 0.5, f.y, f.z + Math.cos(f.yaw) * L * 0.5, R * 4 * fade, 1, 0.4);
@@ -2173,12 +2192,23 @@ export function createEntities() {
     for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(rayG, mk(i % 2 ? 0xffffff : 0xffe08a, 0.8)); m.rotation.set(0, (i / 12) * TAU, PI / 2 - 0.35 - (i % 3) * 0.22); rays.add(m); }
     const flare = new THREE.Group();
     for (let i = 0; i < 2; i++) { const sp = glowSprite(0xffffff, 1, 0.9); (sp.material as THREE.SpriteMaterial).rotation = i * PI / 2; (sp.material as THREE.SpriteMaterial).fog = false; flare.add(sp); }
-    g.add(ball, ball2, pillar, pillar2, ...rings, rays, flare);
+    // REVISI: mahkota 10 tombak cahaya yang menjulang di sekeliling ledakan, piringan cahaya emas di tanah,
+    //         kilau bintang 4 sudut kedua, dan kelopak cahaya yang melayang naik perlahan
+    const spearG = new THREE.ConeGeometry(0.5, 1, 6, 1, true); spearG.translate(0, 0.5, 0);
+    const spears = new THREE.Group();
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(spearG, mk(i % 2 ? 0xffffff : 0xffd866, 0.8)); spears.add(m); }
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mk(0xffc850, 0.55)); disc.rotation.x = -PI / 2;
+    const flare2 = new THREE.Group();
+    for (let i = 0; i < 2; i++) { const sp = glowSprite(0xfff2c0, 1, 0.8); (sp.material as THREE.SpriteMaterial).rotation = PI / 4 + i * PI / 2; (sp.material as THREE.SpriteMaterial).fog = false; flare2.add(sp); }
+    const petalG = new THREE.PlaneGeometry(0.5, 1.2);
+    const petals = new THREE.Group();
+    for (let i = 0; i < 24; i++) petals.add(new THREE.Mesh(petalG, mk(i % 3 ? 0xffe08a : 0xffffff, 0.8)));
+    g.add(ball, ball2, pillar, pillar2, ...rings, rays, flare, spears, disc, flare2, petals);
     return g;
   }, (ob, f, k, t) => {
     ob.position.set(f.x, 0, f.z);
     const R = f.r;
-    const [ball, ball2, pillar, pillar2, r1, r2, r3, rays, flare] = ob.children as THREE.Mesh[];
+    const [ball, ball2, pillar, pillar2, r1, r2, r3, rays, flare, spears, disc, flare2, petals] = ob.children as THREE.Mesh[];
     const boom = Math.min(1, k / 0.22), e1 = 1 - (1 - boom) ** 3;
     const fade = k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5);
     ball!.position.y = ball2!.position.y = R * 0.15;
@@ -2202,6 +2232,26 @@ export function createEntities() {
     flare!.position.set(0, R * 0.25, 0);
     const fl = R * 4.5 * e1 * (1 - k) * (1 + Math.sin(t * 30) * 0.05);
     flare!.children.forEach((c) => { c.scale.set(Math.max(0.01, fl), Math.max(0.01, fl * 0.07), 1); ((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.9 * (1 - k); });
+    spears!.children.forEach((sp, i) => {
+      const a = (i / 10) * TAU + 0.3, kk = clamp01((k - 0.05 - (i % 5) * 0.03) / 0.25);
+      const h = R * (1.6 + (i % 3) * 0.5) * (1 - (1 - kk) ** 3);
+      sp.position.set(Math.cos(a) * R * 0.62, 0, Math.sin(a) * R * 0.62);
+      sp.scale.set(R * 0.07, Math.max(0.01, h), R * 0.07);
+      matOf(sp).opacity = 0.85 * fade * (kk > 0 ? 1 : 0);
+    });
+    disc!.position.y = 0.12;
+    disc!.scale.setScalar(R * (0.4 + 0.8 * e1));
+    matOf(disc!).opacity = 0.5 * fade;
+    flare2!.position.set(0, R * 0.25, 0);
+    const fl2 = R * 2.6 * e1 * (1 - k) * (1 + Math.sin(t * 24) * 0.06);
+    flare2!.children.forEach((c) => { c.scale.set(Math.max(0.01, fl2), Math.max(0.01, fl2 * 0.06), 1); ((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.75 * (1 - k); });
+    petals!.children.forEach((pt, i) => {
+      const a = (i / 24) * TAU + i * 0.37, rr = R * (0.25 + (i % 5) * 0.15) * (0.4 + e1);
+      pt.position.set(Math.cos(a + k * 1.5) * rr, R * 0.1 + k * R * (0.6 + (i % 4) * 0.25), Math.sin(a + k * 1.5) * rr);
+      pt.rotation.set(t * 2 + i, a + t, i);
+      pt.scale.setScalar(0.6 + (i % 3) * 0.3);
+      matOf(pt).opacity = 0.85 * fade * Math.min(1, k * 6);
+    });
     halo(f.x, R * 0.2, f.z, R * 3.2 * fade, 1, 0.9);
     halo(f.x, R * 0.2, f.z, R * 1.6 * fade, 6, 1);
     const n = Math.round(6 * fade);
