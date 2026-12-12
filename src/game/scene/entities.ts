@@ -11,6 +11,7 @@ import { buildBosses, type BossRig } from "./bosses";
 import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
+import { buildChinaMobParts, poseChinaPart, CHINA_PARENTS, CHINA_SCALE } from "./chinaMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
@@ -624,9 +625,22 @@ export function createEntities() {
     }));
   }
   const volN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  // REVISI Lantai 51-75: mob kroco prajurit kerajaan Tiongkok HD bersendi (chinaMobs.ts).
+  const chinaKinds = buildChinaMobParts();
+  const chinaIM: typeof frostIM = {};
+  for (const k of [0, 1, 3, 4, 5] as const) {
+    chinaIM[k] = chinaKinds[k].map((pt, i) => ({
+      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
+      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
+      pivot: pt.pivot,
+      parent: CHINA_PARENTS[k][i] ?? -1,
+    }));
+  }
+  const chinaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
   const HD_ZONES = [
     { im: frostIM, n: frostN, pose: poseFrostPart, scale: FROST_SCALE },
     { im: volIM, n: volN, pose: poseVolcanoPart, scale: VOLCANO_SCALE },
+    { im: chinaIM, n: chinaN, pose: poseChinaPart, scale: CHINA_SCALE },
   ];
   const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = [0, 1, 2, 3, 4, 5].map(() => new THREE.Matrix4());
   const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
@@ -2733,7 +2747,7 @@ let ni = 0, nshield = 0, nelite = 0;
       o.position.set(e.x, e.y, e.z);
       const z = Math.max(0, Math.min(3, e.zone));
       // ---- REVISI: mob HD bersendi untuk zona Es (lantai 1-25)
-      const hz = z <= 1 ? HD_ZONES[z]! : undefined;
+      const hz = z <= 2 ? HD_ZONES[z]! : undefined;
       const fset = hz ? hz.im[e.kind] : undefined;
       if (hz && fset && (hz.n[e.kind] ?? 0) < (FROST_CAP[e.kind] ?? 0)) {
         const k = e.kind, idx = hz.n[k]!++;
@@ -2741,9 +2755,9 @@ let ni = 0, nshield = 0, nelite = 0;
         let bob = 0;
         if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
         else if (k === 4) bob = Math.abs(Math.sin(e.anim * 5.5 + e.id)) * 0.08 * moving;
-        else if (k === 5) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving;
+        else if (k === 5 && z !== 2) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
         o.position.set(e.x, e.y + bob, e.z);
-        o.rotation.set(0, e.yaw, k === 3 ? Math.sin(t * 3 + e.id) * 0.15 * moving : 0);
+        o.rotation.set(0, e.yaw, k === 3 && z !== 2 ? Math.sin(t * 3 + e.id) * 0.15 * moving : 0);
         if (k === 0) {
           const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
           o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
