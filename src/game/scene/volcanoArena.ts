@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { VOLCANO_ARENA_R } from "../rules";
 import { PB, box, cone, crystal, cyl, glowSprite, mats, sph, type V3 } from "./builders";
 import { taper } from "./heroKit";
+import { lavaGroundTextures } from "./natureTex";
 
 const PI = Math.PI, TAU = PI * 2;
 let R = VOLCANO_ARENA_R;
@@ -60,8 +61,96 @@ function crackGeo(rnd: () => number) {
   return pb.geometry("glow")!;
 }
 /** Dataran di luar arena: kerak hitam yang naik menjadi pegunungan vulkanik bergerigi, dengan lembah lava. */
+/** REVISI: sungai lava berkelok yang mengalir dari parit arena keluar menembus lembah pegunungan. */
+const RIVERS = [0.55, 2.2, 3.75, 5.15];
+function riverAngle(k: number, d: number) { return RIVERS[k]! + Math.sin(d * 0.055 + k * 1.7) * 0.16 + Math.sin(d * 0.13 + k) * 0.05; }
+/** 0 di tengah sungai, 1 jauh dari sungai (untuk membelah lembah di pegunungan). */
+function riverMask(d: number, ang: number) {
+  if (d < R + 5) return 1;
+  let m = 1;
+  for (let k = 0; k < RIVERS.length; k++) {
+    let da = Math.abs(ang - riverAngle(k, d)) % TAU; if (da > PI) da = TAU - da;
+    const w = da * d;
+    m = Math.min(m, Math.max(0, Math.min(1, (w - 2.6) / 7)));
+  }
+  return m;
+}
+function riverGeo(k: number) {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const N = 90, d0 = R + 5.5, d1 = 215;
+  for (let i = 0; i <= N; i++) {
+    const d = d0 + (d1 - d0) * (i / N), a = riverAngle(k, d), a2 = riverAngle(k, d + 1);
+    const cx = Math.cos(a) * d, cz = Math.sin(a) * d, nx = Math.cos(a2) * (d + 1) - cx, nz = Math.sin(a2) * (d + 1) - cz;
+    const l = Math.hypot(nx, nz) || 1, px = -nz / l, pz = nx / l, w = 2.1 + Math.sin(i * 0.4 + k) * 0.5;
+    pos.push(cx + px * w, 0, cz + pz * w, cx - px * w, 0, cz - pz * w);
+    uv.push(0, i * 0.35, 1, i * 0.35);
+    if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+/** REVISI: tengkorak manusia UTUH (tempurung, rongga mata, lubang hidung, deret gigi, rahang). */
+function skullGeo(pb: PB, p: V3, s: number, ry: number, col = 0xe2d8be) {
+  const D = 0x0a0606, T = 0xf0e8d4;
+  const c = Math.cos(ry), si = Math.sin(ry);
+  const at = (x: number, y: number, z: number): V3 => [p[0] + (x * c + z * si) * s, p[1] + y * s, p[2] + (-x * si + z * c) * s];
+  pb.add(sph(0.5, 14, 10), col, at(0, 0.55, -0.05), [0, ry, 0], [s * 0.92, s * 0.95, s * 1.1])
+    .add(sph(0.36, 12, 8), col, at(0, 0.28, 0.18), [0, ry, 0], [s, s * 0.8, s * 0.9])
+    .add(box(0.5, 0.18, 0.3), col, at(0, 0.1, 0.22), [0, ry, 0], [s, s, s])
+    .add(sph(0.13, 8, 6), D, at(0.17, 0.42, 0.38), [0, ry, 0], [s * 1.1, s, s * 0.6]).add(sph(0.13, 8, 6), D, at(-0.17, 0.42, 0.38), [0, ry, 0], [s * 1.1, s, s * 0.6])
+    .add(cone(0.06, 0.14, 3), D, at(0, 0.25, 0.44), [PI, ry, 0], [s, s, s]);
+  for (let i = 0; i < 6; i++) pb.add(box(0.055, 0.08, 0.04), T, at(-0.14 + i * 0.056, 0.06, 0.37), [0, ry, 0], [s, s, s]);
+  pb.add(box(0.44, 0.08, 0.26), col, at(0, -0.04, 0.2), [0.1, ry, 0], [s, s, s]);
+}
+/** Gundukan tengkorak bertumpuk. */
+function skullPile(n: number, seed: number) {
+  const r = rng(seed), pb = new PB();
+  for (let i = 0; i < n; i++) {
+    const layer = i < n * 0.5 ? 0 : i < n * 0.8 ? 1 : 2, rad = (2 - layer) * 0.75 + 0.2;
+    const a = r() * TAU, d = r() * rad;
+    skullGeo(pb, [Math.cos(a) * d, layer * 0.55 - 0.05, Math.sin(a) * d], 0.75 + r() * 0.35, r() * TAU, r() < 0.3 ? 0xc8bc9e : 0xe2d8be);
+  }
+  return pb;
+}
+/** Pancang berkepala tengkorak dengan noda darah menetes. */
+function skullPike() {
+  const pb = new PB().add(cyl(0.07, 0.1, 3.4, 6), 0x2a1e18, [0, 1.7, 0]).add(cone(0.07, 0.35, 6), 0x2a1e18, [0, 3.55, 0]);
+  skullGeo(pb, [0, 2.95, 0], 0.62, 0);
+  for (let i = 0; i < 4; i++) pb.add(box(0.035, 0.35 + i * 0.12, 0.02), 0x6a0808, [-0.1 + i * 0.07, 2.7 - i * 0.06, 0.2]);
+  pb.add(box(0.12, 0.6, 0.12), 0x5a0606, [0, 2.4, 0.05]);
+  return pb;
+}
+/** Patung tengkorak raksasa dari batu (monumen menyeramkan). */
+function skullStatue() {
+  const pb = new PB().add(box(4.4, 1.4, 4.0), 0x2a2224, [0, 0.7, 0]).add(box(3.8, 0.4, 3.4), 0x3a3032, [0, 1.6, 0]);
+  skullGeo(pb, [0, 1.6, 0], 5.2, 0, 0xcfc3a6);
+  pb.add(sph(0.35, 10, 8), 0xff3a10, [0.86, 3.85, 1.85], Z, [1.2, 1, 0.6], "glow").add(sph(0.35, 10, 8), 0xff3a10, [-0.86, 3.85, 1.85], Z, [1.2, 1, 0.6], "glow");
+  for (let i = 0; i < 5; i++) pb.add(box(0.12, 1.2 + i * 0.3, 0.06), 0x6a0808, [-0.9 + i * 0.45, 3.0 - i * 0.1, 2.0], [0.2, 0, 0]);
+  return pb;
+}
+/** Burung pemakan bangkai bertengger (gagak hitam). */
+function crowGeo() {
+  return new PB().add(sph(0.16, 8, 6), 0x0c0c10, [0, 0.2, 0], Z, [0.8, 0.9, 1.5]).add(sph(0.09, 8, 6), 0x101016, [0, 0.36, 0.2])
+    .add(cone(0.035, 0.14, 4), 0x2a2a2a, [0, 0.35, 0.33], [PI / 2, 0, 0]).add(box(0.12, 0.03, 0.25), 0x08080c, [0, 0.18, -0.26], [0.3, 0, 0])
+    .add(sph(0.018, 6, 4), 0xff3a10, [0.05, 0.38, 0.27], Z, 1, "glow").add(sph(0.018, 6, 4), 0xff3a10, [-0.05, 0.38, 0.27], Z, 1, "glow");
+}
+let bloodTex: THREE.CanvasTexture | null = null;
+function bloodTexture() {
+  if (bloodTex) return bloodTex;
+  const S = 256, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const c = cv.getContext("2d")!, r = rng(66);
+  const blob = (x: number, y: number, rad: number, a: number) => { const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(120,6,6,${a})`); g.addColorStop(0.7, `rgba(90,4,4,${a * 0.9})`); g.addColorStop(1, "rgba(60,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill(); };
+  blob(128, 128, 60, 0.95);
+  for (let i = 0; i < 14; i++) { const a = r() * TAU, d = 40 + r() * 70; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 6 + r() * 16, 0.9); }
+  for (let i = 0; i < 40; i++) { const a = r() * TAU, d = 60 + r() * 60; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 1.5 + r() * 4, 0.9); }
+  bloodTex = new THREE.CanvasTexture(cv); bloodTex.colorSpace = THREE.SRGBColorSpace;
+  return bloodTex;
+}
 function outerGround(rnd: () => number) {
-  const g = new THREE.RingGeometry(R + 1.2, 220, 110, 28);
+  const g = new THREE.RingGeometry(R + 1.2, 220, 140, 34);
   const pos = g.getAttribute("position");
   const cols: number[] = [];
   const c = new THREE.Color(), a = new THREE.Color(0x2a2220), b = new THREE.Color(0x120e0e), red = new THREE.Color(0x5a1a0c);
@@ -71,9 +160,11 @@ function outerGround(rnd: () => number) {
     const u = Math.max(0, d - R - 6);
     const ridge = Math.abs(Math.sin(ang * 7 + ph)) * Math.abs(Math.sin(ang * 3.3 - ph));
     const h = Math.pow(u / 45, 1.7) * 14 * (0.5 + ridge) + Math.sin(ang * 11 + x * 0.04) * Math.min(u, 25) * 0.08 - 0.6 * Math.max(0, 1 - Math.abs(d - R - 4) / 3);
-    pos.setZ(i, h);
+    const rm = riverMask(d, -ang);
+    pos.setZ(i, h * rm - (1 - rm) * 0.5);
     c.copy(a).lerp(b, Math.min(1, u / 80) * 0.8);
     if (d < R + 8) c.lerp(red, 0.5 * (1 - (d - R) / 8));
+    if (rm < 1) c.lerp(red, (1 - rm) * 0.7);
     cols.push(c.r, c.g, c.b);
   }
   g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
@@ -156,10 +247,15 @@ export function createVolcanoArena(radius = VOLCANO_ARENA_R, withFloor = true) {
   const m = mats();
   const rnd = rng(20261212);
   const lit = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: m.grad });
-  const floor = new THREE.Mesh(basaltFloor(rnd), lit);
+  // REVISI: lantai basalt RETAK-RETAK ALAMI dengan lava menyala di celahnya (tekstur, tanpa garis/cincin rune)
+  void basaltFloor;
+  const lava = lavaGroundTextures(3.4);
+  const floorMat = new THREE.MeshLambertMaterial({ map: lava.map, emissive: 0xffffff, emissiveMap: lava.glow, emissiveIntensity: 1.25 });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.6, 110), floorMat);
+  floor.rotation.x = -PI / 2;
   floor.position.y = 0.002;
   const cracks = new THREE.Mesh(crackGeo(rnd), m.glow);
-  if (withFloor) group.add(floor, cracks);
+  if (withFloor) group.add(floor);
   const outer = new THREE.Mesh(outerGround(rnd), lit);
   group.add(outer);
   // parit lava yang mengelilingi arena (danau lava menyala tepat di luar tepi)
@@ -171,9 +267,15 @@ export function createVolcanoArena(radius = VOLCANO_ARENA_R, withFloor = true) {
   moatHot.rotation.x = -PI / 2; moatHot.position.y = -0.3;
   group.add(moatHot);
   // bibir arena: cincin basalt tebal
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(R + 1.4, 0.65, 6, 110), new THREE.MeshToonMaterial({ color: 0x2a2220, gradientMap: m.grad }));
-  lip.rotation.x = PI / 2; lip.scale.set(1, 1, 0.55); lip.position.y = 0.05;
-  group.add(lip);
+  {
+    // REVISI: bibir arena dari bongkahan basalt tidak beraturan (bukan cincin garis)
+    const pb = new PB();
+    for (let i = 0; i < 70; i++) {
+      const a = (i / 70) * TAU + rnd() * 0.06, d = R + 1.3 + rnd() * 0.8, s2 = 0.6 + rnd() * 0.8;
+      pb.add(new THREE.DodecahedronGeometry(1, 0), rnd() < 0.5 ? 0x2a2220 : 0x1c1616, [Math.cos(a) * d, -0.1, Math.sin(a) * d], [rnd() * 3, rnd() * 3, rnd() * 3], [s2 * 1.3, s2 * 0.55, s2]);
+    }
+    group.add(new THREE.Mesh(pb.geometry("lit")!, lit));
+  }
 
   const o = new THREE.Object3D();
   const place = (geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; z: number; y?: number; s: number; ry: number; tilt?: number }[]) => {
@@ -247,6 +349,40 @@ export function createVolcanoArena(radius = VOLCANO_ARENA_R, withFloor = true) {
   const eGeo = new THREE.BufferGeometry(); eGeo.setAttribute("position", new THREE.BufferAttribute(ePos, 3));
   const embers = new THREE.Points(eGeo, new THREE.PointsMaterial({ color: 0xff8a30, size: 0.22, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
   embers.frustumCulled = false; group.add(embers);
+  // REVISI: sungai lava berkelok mengalir keluar menembus lembah pegunungan
+  const riverMat = new THREE.MeshBasicMaterial({ color: 0xff4a10 });
+  const flowTex = lavaGroundTextures(1).glow; flowTex.repeat.set(1, 1);
+  const flowMat = new THREE.MeshBasicMaterial({ map: flowTex, color: 0xffd080, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let k = 0; k < RIVERS.length; k++) {
+    const rg = riverGeo(k);
+    const base = new THREE.Mesh(rg, riverMat); base.position.y = -0.42;
+    const flow = new THREE.Mesh(rg, flowMat); flow.position.y = -0.38;
+    group.add(base, flow);
+  }
+  // REVISI: tengkorak utuh dipajang di mana-mana — gundukan tengkorak, pancang tengkorak berdarah, patung tengkorak raksasa
+  const pilePos: { x: number; z: number; s: number; ry: number; y?: number }[] = [];
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.2 + rnd() * 0.2, d = R + 3.2 + rnd() * 1.5; pilePos.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.8 + rnd() * 0.5, ry: rnd() * TAU }); }
+  placePB(skullPile(14, 3), pilePos.filter((_, i) => i % 2 === 0));
+  placePB(skullPile(9, 8), pilePos.filter((_, i) => i % 2 === 1));
+  { const list = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + 0.1, d = R + 2.3 + (i % 2) * 0.8; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.95 + rnd() * 0.25, ry: -a - PI / 2, tilt: (rnd() - 0.5) * 0.2 }); } placePB(skullPike(), list); }
+  { const list = []; for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; const d = R + 17; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: -0.3, s: 1.3, ry: -a - PI / 2 }); } placePB(skullStatue(), list); }
+  // bercak darah di tanah sekitar tengkorak & di tepi arena
+  const bloodMat = new THREE.MeshBasicMaterial({ map: bloodTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const bloodGeo = new THREE.PlaneGeometry(1, 1); bloodGeo.rotateX(-PI / 2);
+  const bloods: { x: number; z: number; s: number; ry: number; y?: number }[] = [];
+  for (const p of pilePos) bloods.push({ x: p.x, z: p.z, y: 0.03, s: 3 + rnd() * 2, ry: rnd() * TAU });
+  for (let i = 0; i < 14; i++) { const a = rnd() * TAU, d = R - 2 - rnd() * 5; bloods.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: 0.03, s: 1.4 + rnd() * 1.8, ry: rnd() * TAU }); }
+  place(bloodGeo, bloodMat, bloods);
+  // gagak hitam bermata merah bertengger di atas gundukan tengkorak
+  { const list = []; for (const p of pilePos) for (let k = 0; k < 2; k++) list.push({ x: p.x + (rnd() - 0.5) * 1.2, z: p.z + (rnd() - 0.5) * 1.2, y: 1.0 + rnd() * 0.3, s: 1.3, ry: rnd() * TAU }); placePB(crowGeo(), list); }
+  // burung bangkai & gagak berputar-putar di langit (meluncur, sesekali mengepak)
+  const birdBody = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 8, 6).scale(0.7, 0.6, 1.6), new THREE.MeshLambertMaterial({ color: 0x18120f }), 26);
+  const wingG = new THREE.BoxGeometry(1.6, 0.04, 0.55); wingG.translate(0.8, 0, 0);
+  const wingMat = new THREE.MeshLambertMaterial({ color: 0x120e0c });
+  const wingL = new THREE.InstancedMesh(wingG, wingMat, 26), wingR = new THREE.InstancedMesh(wingG, wingMat, 26);
+  for (const im of [birdBody, wingL, wingR]) { im.frustumCulled = false; group.add(im); }
+  const birds = Array.from({ length: 26 }, (_, i) => ({ cx: (rnd() - 0.5) * 50, cz: (rnd() - 0.5) * 50, rad: 10 + rnd() * 22, h: 16 + rnd() * 18, sp: (0.12 + rnd() * 0.15) * (i % 2 ? 1 : -1), ph: rnd() * TAU, sc: i < 10 ? 1.5 : 0.8 }));
+  const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), be = new THREE.Euler(), bv = new THREE.Vector3(), bs = new THREE.Vector3();
   // cahaya merah dari lava (menerangi model dari bawah)
   const lavaLight = new THREE.PointLight(0xff5a20, 1.0, R * 2.6, 1.4); lavaLight.position.set(0, 4, 0); group.add(lavaLight);
   void cone;
@@ -290,6 +426,21 @@ export function createVolcanoArena(radius = VOLCANO_ARENA_R, withFloor = true) {
       }
       p.needsUpdate = true;
       void tmpM;
+      flowTex.offset.y = -t * 0.12;
+      riverMat.color.setRGB(1, 0.28 + Math.sin(t * 1.1) * 0.04, 0.05);
+      birds.forEach((bd, i) => {
+        const a = bd.ph + t * bd.sp, x = bd.cx + Math.cos(a) * bd.rad, z = bd.cz + Math.sin(a) * bd.rad, y = bd.h + Math.sin(t * 0.5 + i) * 1.2;
+        const yaw = Math.atan2(-Math.sin(a) * Math.sign(bd.sp), Math.cos(a) * Math.sign(bd.sp));
+        const bank = -Math.sign(bd.sp) * 0.35;
+        const flapOn = Math.sin(t * 0.4 + i * 1.3) > 0.55;
+        const flap = flapOn ? Math.sin(t * 9 + i) * 0.55 : 0.08 + Math.sin(t * 1.5 + i) * 0.04;
+        bs.setScalar(bd.sc);
+        be.set(0, yaw, bank, "YXZ"); bq.setFromEuler(be); bv.set(x, y, z);
+        bm.compose(bv, bq, bs); birdBody.setMatrixAt(i, bm);
+        be.set(0, yaw, bank + flap, "YXZ"); bq.setFromEuler(be); bm.compose(bv, bq, bs); wingL.setMatrixAt(i, bm);
+        be.set(0, yaw + PI, -bank + flap, "YXZ"); bq.setFromEuler(be); bm.compose(bv, bq, bs); wingR.setMatrixAt(i, bm);
+      });
+      birdBody.instanceMatrix.needsUpdate = wingL.instanceMatrix.needsUpdate = wingR.instanceMatrix.needsUpdate = true;
     },
   };
 }
