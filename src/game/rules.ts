@@ -514,9 +514,10 @@ export const MINI_BOSSES = [
   { name: "Kuyang", hp: 6600, atk: 235, r: 1.8, speed: 5.0, c: 4, skills: ["Tawa Melengking", "Usus Penjerat", "Hisapan Darah Kuyang", "Hujan Darah"] },
   // REVISI Lantai 55: Ming — kesatria wanita tingkat tinggi, sangat lincah, 7 pedang terbang mengikutinya.
   { name: "Ming", hp: 6800, atk: 230, r: 1.2, speed: 6.2, c: 0, skills: ["Tujuh Pedang Bintang Biduk", "Tarian Bayangan Walet", "Hujan Pedang Langit", "Penjara Tujuh Pedang"] },
-  // REVISI Lantai 60: Xiao (tombak) & Ming (pedang) — saudara kembar, muncul bersamaan.
-  { name: "Xiao", hp: 5200, atk: 230, r: 1.3, speed: 5.4, c: 4, skills: ["Tusukan Naga Menembus Awan", "Pusaran Tombak Badai", "Lompatan Naga Jatuh"] },
-  { name: "Ming", hp: 4800, atk: 220, r: 1.2, speed: 6.0, c: 0, skills: ["Tujuh Pedang Bintang Biduk", "Tarian Bayangan Walet", "Hujan Pedang Langit"] },
+  // REVISI v3 Lantai 60: Sun Tzu — ahli strategi; saat muncul ia mengambil alih komando SEMUA prajurit (formasi berbaris).
+  { name: "Sun Tzu", hp: 6200, atk: 200, r: 1.2, speed: 4.2, c: 4, skills: ["Formasi Hujan Panah", "Serbuan Sayap Bangau", "Strategi Serangan Api", "Genderang Perang"] },
+  // REVISI v3 Lantai 70: Guan Yu — Dewa Perang berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit.
+  { name: "Guan Yu", hp: 9800, atk: 225, r: 1.9, speed: 5.6, c: 4, skills: ["Serbuan Kelinci Merah", "Lompatan Naga Hijau ke Langit", "Sapuan Bulan Sabit Naga Hijau", "Tebasan Lima Gerbang"] },
   // REVISI Lantai 65: Lu Bu — jenderal perang terkuat, halberd Fangtian Huaji.
   { name: "Lu Bu", hp: 9000, atk: 255, r: 1.7, speed: 4.6, c: 4, skills: ["Sapuan Fangtian Huaji", "Serbuan Kuda Merah", "Amukan Dewa Perang", "Hantaman Pembelah Bumi"] },
 ] as const;
@@ -526,12 +527,16 @@ export function miniBossIndex(wave: number) {
   if (mobZone(wave) === 0) return ([0, 1, 8, 9] as const)[Math.max(0, Math.min(3, Math.floor((Math.max(1, wave) - 1) / BOSS_EVERY)))]!;
   // Lantai 26-50: 30 Iblis Neraka, 35 Banteng Neraka, 40 Banaspati, 45 Kuyang.
   if (mobZone(wave) === 1) return ([2, 3, 10, 11] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
-  // REVISI Lantai 51-75: 55 Ming, 60 Xiao (+ kembarannya Ming, lihat TWIN_MINI), 65 Lu Bu, 70 tetap Wendigo.
-  if (mobZone(wave) === 2) return ([12, 13, 15, 5] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
+  // REVISI v3 Lantai 51-75: 55 Ming, 60 Sun Tzu, 65 Lu Bu, 70 Guan Yu.
+  if (mobZone(wave) === 2) return ([12, 13, 15, 14] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
   return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave)));
 }
-/** Lantai 60: Xiao (indeks 13) selalu ditemani kembarannya Ming (indeks 14). */
-export const TWIN_MINI = { lead: 13, twin: 14 } as const;
+/** REVISI v3: duo Xiao & Ming di Lantai 60 diganti Sun Tzu — tidak ada lagi boss kembar (-1 = nonaktif). */
+export const TWIN_MINI: { lead: number; twin: number } = { lead: -1, twin: -1 };
+/** Indeks MINI_BOSSES Sun Tzu (Lantai 60) — mengomandoi prajurit dalam formasi. */
+export const SUN_TZU_MINI = 13;
+/** Pengali serangan prajurit kroco Lantai 51-74 (REVISI v3: tidak terlalu sakit). */
+export const CHINA_MOB_ATK = 0.68;
 /** Qin Shi Huang (Lantai 75): angka mekanik 3 fase. dmg = % Max HP pemain (adil di ascension berapa pun). */
 export const QIN = {
   lives: 3,
@@ -551,7 +556,6 @@ export const QIN = {
 export const WORLD_PHASE_SKILLS = [[0, 1], [2, 3, 4]] as const;
 export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
-  if (miniBossIndex(wave) === TWIN_MINI.lead) return "Xiao & Ming";
   return MINI_BOSSES[miniBossIndex(wave)]?.name ?? ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
 }
 export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Tahta Surgawi di Atas Awan", "Uruk · Senja Babylonia"] as const;
