@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { FROST_ARENA_R } from "../rules";
 import { PB, box, cone, crystal, cyl, glowSprite, mats, sph, type V3 } from "./builders";
 import { taper } from "./heroKit";
+import { snowGroundTexture } from "./natureTex";
 
 const PI = Math.PI, TAU = PI * 2;
 const R = FROST_ARENA_R;
@@ -89,6 +90,46 @@ function deadTreeGeo(seed: number) {
   }
   return pb.geometry("lit")!;
 }
+/** REVISI: cemara tinggi ramping (spruce) — siluet lancip, dahan menjuntai berat salju. */
+function spruceGeo() {
+  const pb = new PB();
+  const T = 0x2a1e16, N1 = 0x0c1a18, N2 = 0x142824, S = 0xf0f5fa;
+  pb.add(cyl(0.1, 0.24, 4, 7), T, [0, 2, 0]);
+  for (let i = 0; i < 9; i++) {
+    const y = 1.6 + i * 0.95, r = 1.6 - i * 0.16;
+    pb.add(cone(r, 1.5, 8), i % 2 ? N1 : N2, [0, y + 0.7, 0], [0.04, i * 0.7, 0])
+      .add(cone(r * 0.7, 0.45, 8), S, [0, y + 1.05, 0], [0, i * 0.7 + 0.4, 0]);
+  }
+  pb.add(cone(0.2, 1.2, 6), N2, [0, 10.6, 0]);
+  return pb.geometry("lit")!;
+}
+/** REVISI: birch musim dingin — batang putih bergaris hitam, cabang tipis gundul berselimut salju. */
+function birchGeo(seed: number) {
+  const r = rng(seed), pb = new PB(), W = 0xe8e4dc, K = 0x1c1a18, S = 0xf4f8fc;
+  const trunk: V3[] = [[0, 0, 0], [0.05, 2, 0.04], [-0.06, 4, 0.08], [0.04, 6.2, 0]];
+  pb.add(taper(trunk, 0.2, 0.05, 14, 8), W);
+  for (let i = 0; i < 9; i++) pb.add(box(0.2 + r() * 0.1, 0.04, 0.05), K, [0, 0.5 + i * 0.6, 0.17 - i * 0.01], [0, r() * 6, 0]);
+  for (let i = 0; i < 7; i++) {
+    const y = 3 + i * 0.45, a = r() * TAU, l = 1 + r() * 1.2;
+    const p1: V3 = [Math.cos(a) * l * 0.5, y + 0.5, Math.sin(a) * l * 0.5], p2: V3 = [Math.cos(a) * l, y + 1.1, Math.sin(a) * l];
+    pb.add(taper([[0, y, 0], p1, p2], 0.06, 0.01, 8, 5), i % 2 ? W : 0xcac4ba);
+    pb.add(box(0.35, 0.05, 0.12), S, [p1[0], p1[1] + 0.06, p1[2]], [0, -a, 0]);
+  }
+  return pb.geometry("lit")!;
+}
+/** REVISI: semak beku berselimut salju & batang kayu tumbang. */
+function shrubGeo(seed: number) {
+  const r = rng(seed), pb = new PB();
+  for (let i = 0; i < 5; i++) pb.add(sph(0.5 + r() * 0.35, 9, 7), i % 2 ? 0x1a2c26 : 0x22362e, [(r() - 0.5) * 1.1, 0.35 + r() * 0.25, (r() - 0.5) * 1.1], Z3, [1, 0.8, 1]);
+  for (let i = 0; i < 4; i++) pb.add(sph(0.45 + r() * 0.2, 9, 6), 0xf0f5fa, [(r() - 0.5) * 0.9, 0.7 + r() * 0.2, (r() - 0.5) * 0.9], Z3, [1.1, 0.45, 1.1]);
+  return pb.geometry("lit")!;
+}
+function logGeo() {
+  const pb = new PB();
+  pb.add(cyl(0.35, 0.4, 5, 10), 0x3a2a1e, [0, 0.35, 0], [0, 0, PI / 2]).add(cyl(0.3, 0.3, 0.04, 10), 0x8a6a48, [2.5, 0.35, 0], [0, 0, PI / 2])
+    .add(sph(0.42, 10, 6), 0xf0f5fa, [0, 0.62, 0], Z3, [6, 0.35, 0.9]).add(taper([[0.8, 0.5, 0], [1.1, 1.2, 0.3], [1.0, 1.7, 0.2]], 0.08, 0.02, 6, 4), 0x2e2218);
+  return pb.geometry("lit")!;
+}
 function rockGeo(seed: number) {
   const r = rng(seed), pb = new PB();
   for (let i = 0; i < 4; i++) pb.add(new THREE.DodecahedronGeometry(0.6 + r() * 0.6, 0), 0x4e5868, [(r() - 0.5) * 1.2, 0.3 + r() * 0.3, (r() - 0.5) * 1.2], [r() * 3, r() * 3, r() * 3], [1, 0.7 + r() * 0.4, 1]);
@@ -128,15 +169,18 @@ function totemGeo() {
   }
   return pb.geometry("lit")!;
 }
-/** Obor besi berapi biru dingin. */
+/** REVISI: obor kayu berbalut kain dengan mangkuk besi — api ORANYE sungguhan (cahaya arena murni dari api). */
 function torchGeo() {
   const pb = new PB();
-  pb.add(cyl(0.06, 0.08, 2.4, 6), 0x2e3440, [0, 1.2, 0]).add(cyl(0.22, 0.12, 0.3, 8), 0x3a404c, [0, 2.5, 0]);
+  pb.add(cyl(0.07, 0.1, 2.5, 7), 0x3a2a1c, [0, 1.25, 0]).add(cyl(0.12, 0.12, 0.35, 8), 0x5a4030, [0, 2.3, 0])
+    .add(cyl(0.26, 0.13, 0.32, 9), 0x2a2622, [0, 2.6, 0]).add(new THREE.TorusGeometry(0.25, 0.03, 5, 14), 0x4a423a, [0, 2.76, 0], [PI / 2, 0, 0])
+    .add(sph(0.16, 8, 6), 0xf0f5fa, [0.05, 0.08, 0], Z3, [2.2, 0.6, 2.2]);
   return pb.geometry("lit")!;
 }
 function flameGeo() {
   const pb = new PB();
-  pb.aim(crystal(0.16, 0.7, 6, 0.3), 0x7ff0ff, [0, 2.6, 0], [0, 1, 0], 1, "glow").aim(crystal(0.09, 0.45, 5, 0.3), 0xe8ffff, [0, 2.6, 0], [0, 1, 0], 1, "glow");
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; pb.aim(cone(0.12, 0.55 + (i % 2) * 0.2, 6), i % 2 ? 0xff5a14 : 0xff8a24, [Math.cos(a) * 0.1, 2.75, Math.sin(a) * 0.1], [Math.cos(a) * 0.25, 1, Math.sin(a) * 0.25], 1, "glow"); }
+  pb.aim(cone(0.14, 0.95, 6), 0xffb040, [0, 2.75, 0], [0, 1, 0], 1, "glow").aim(cone(0.08, 0.55, 6), 0xfff0b0, [0, 2.75, 0], [0, 1, 0], 1, "glow");
   return pb.geometry("glow")!;
 }
 /** Kerangka makhluk raksasa setengah terkubur salju (rusuk melengkung + tengkorak bertanduk). */
@@ -160,16 +204,24 @@ export function createFrostForest() {
   const m = mats();
   const rnd = rng(20251212);
   const lit = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: m.grad });
-  const floor = new THREE.Mesh(snowFloor(rnd), lit);
+  // REVISI: lantai salju ALAMI bertekstur (gundukan, bayangan biru, jejak kaki, kilau es) — tanpa garis/pola radial
+  void snowFloor;
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.6, 96), new THREE.MeshLambertMaterial({ map: snowGroundTexture(3.2) }));
+  floor.rotation.x = -PI / 2;
   floor.position.y = 0.002;
   group.add(floor);
   const ph = rnd() * 10;
-  const outer = new THREE.Mesh(outerGround(rnd), lit);
+  const outer = new THREE.Mesh(outerGround(rnd), new THREE.MeshLambertMaterial({ vertexColors: true, map: snowGroundTexture(16) }));
   group.add(outer);
-  // sisi lantai: bibir salju tebal yang menandai batas arena
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(R + 1.3, 0.5, 6, 96), new THREE.MeshToonMaterial({ color: 0xd4e0ec, gradientMap: m.grad }));
-  lip.rotation.x = PI / 2; lip.scale.set(1, 1, 0.5); lip.position.y = 0.05;
-  group.add(lip);
+  // tepi arena: gundukan salju tidak beraturan (menyatu alami dengan tanah hutan, bukan cincin garis)
+  {
+    const pb = new PB();
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * TAU + rnd() * 0.08, d = R + 1.1 + rnd() * 1.2, s2 = 0.9 + rnd() * 1.1;
+      pb.add(sph(1, 10, 6), 0xeef3f8, [Math.cos(a) * d, -0.15, Math.sin(a) * d], [0, -a, 0], [s2 * 1.6, 0.35 + rnd() * 0.3, s2]);
+    }
+    group.add(new THREE.Mesh(pb.geometry("lit")!, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  }
 
   const o = new THREE.Object3D();
   const place = (geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; z: number; y?: number; s: number; ry: number; tilt?: number }[]) => {
@@ -189,16 +241,21 @@ export function createFrostForest() {
   // hutan cemara lebat (makin jauh makin rapat & tinggi) — dua varian salju
   for (const v of [0, 1]) {
     const list = [];
-    for (let i = 0; i < 150; i++) {
-      const a = rnd() * TAU, d = R + 6 + Math.pow(rnd(), 0.7) * 95;
+    for (let i = 0; i < 230; i++) {
+      const a = rnd() * TAU, d = R + 5 + Math.pow(rnd(), 0.7) * 100;
       list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.2, s: 0.9 + rnd() * 0.9 + (d > 60 ? 0.4 : 0), ry: rnd() * TAU, tilt: (rnd() - 0.5) * 0.08 });
     }
     place(pineGeo(v), lit, list);
   }
+  // REVISI: ragam pohon — cemara tinggi ramping, birch putih gundul, semak beku & kayu tumbang
+  { const list = []; for (let i = 0; i < 140; i++) { const a = rnd() * TAU, d = R + 7 + Math.pow(rnd(), 0.8) * 90; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.2, s: 0.85 + rnd() * 0.7, ry: rnd() * TAU, tilt: (rnd() - 0.5) * 0.06 }); } place(spruceGeo(), lit, list); }
+  for (let v = 0; v < 2; v++) { const list = []; for (let i = 0; i < 34; i++) { const a = rnd() * TAU, d = R + 5 + rnd() * 40; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.1, s: 0.9 + rnd() * 0.5, ry: rnd() * TAU, tilt: (rnd() - 0.5) * 0.1 }); } place(birchGeo(41 + v * 13), lit, list); }
+  for (let v = 0; v < 2; v++) { const list = []; for (let i = 0; i < 50; i++) { const a = rnd() * TAU, d = R + 3 + rnd() * 35; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.1, s: 0.7 + rnd() * 0.9, ry: rnd() * TAU }); } place(shrubGeo(7 + v * 5), lit, list); }
+  { const list = []; for (let i = 0; i < 14; i++) { const a = rnd() * TAU, d = R + 5 + rnd() * 25; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.15, s: 0.8 + rnd() * 0.5, ry: rnd() * TAU }); } place(logGeo(), lit, list); }
   // pohon mati meliuk di barisan terdepan hutan (paling dekat ke pemain = paling menyeramkan)
   for (let v = 0; v < 3; v++) {
     const list = [];
-    for (let i = 0; i < 14; i++) { const a = rnd() * TAU, d = R + 3.5 + rnd() * 12; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.1, s: 0.9 + rnd() * 0.6, ry: rnd() * TAU, tilt: (rnd() - 0.5) * 0.25 }); }
+    for (let i = 0; i < 20; i++) { const a = rnd() * TAU, d = R + 3.5 + rnd() * 12; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a) - 0.1, s: 0.9 + rnd() * 0.6, ry: rnd() * TAU, tilt: (rnd() - 0.5) * 0.25 }); }
     place(deadTreeGeo(17 + v * 31), lit, list);
   }
   // bebatuan bersalju
@@ -215,12 +272,14 @@ export function createFrostForest() {
     place(pillarGeo(), lit, pil);
     place(stakeGeo(), lit, stk);
   }
-  // obor api biru di antara pagar
+  // REVISI: obor api ORANYE mengelilingi tepi arena — satu-satunya sumber cahaya hangat di hutan malam
   const torches: { x: number; z: number; s: number; ry: number }[] = [];
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + PI / 8; torches.push({ x: Math.cos(a) * (R + 2.6), z: Math.sin(a) * (R + 2.6), s: 1, ry: 0 }); }
+  const NT = 16;
+  for (let i = 0; i < NT; i++) { const a = (i / NT) * TAU + PI / NT; torches.push({ x: Math.cos(a) * (R + 1.0), z: Math.sin(a) * (R + 1.0), s: 1, ry: rnd() * TAU }); }
   place(torchGeo(), lit, torches);
   const flames = place(flameGeo(), m.glow, torches);
-  const torchGlows = torches.map((tc) => { const s = glowSprite(0x7fe8ff, 3.2, 0.45); s.position.set(tc.x, 2.9, tc.z); group.add(s); return s; });
+  const torchGlows = torches.map((tc) => { const s = glowSprite(0xff8a30, 3.6, 0.6); s.position.set(tc.x, 3.05, tc.z); group.add(s); return s; });
+  const torchLights = torches.filter((_, i) => i % 2 === 0).map((tc) => { const l = new THREE.PointLight(0xff8a3c, 2.6, 26, 1.3); l.position.set(tc.x * 0.96, 3.2, tc.z * 0.96); group.add(l); return l; });
   // totem tengkorak rusa di empat penjuru
   { const list = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; const d = R + 5 + rnd() * 2; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: onGround(d, a), s: 1.1, ry: -a - PI / 2 }); } place(totemGeo(), lit, list); }
   // kerangka raksasa di luar arena
@@ -240,14 +299,15 @@ export function createFrostForest() {
   }
   // mata-mata menyala yang mengintip dari hutan (berkedip, sebagian merah, sebagian biru pucat)
   const eyes: { l: THREE.Sprite; r: THREE.Sprite; ph: number; sp: number }[] = [];
-  for (let i = 0; i < 18; i++) {
-    const a = rnd() * TAU, d = R + 12 + rnd() * 30, y = onGround(d, a) + 0.8 + rnd() * 2.2, red = rnd() < 0.6;
-    const col = red ? 0xff2a1a : 0x8ff6ff, gap = 0.22 + rnd() * 0.12;
+  // REVISI: BANYAK mata merah yang melirik ke kanan-kiri dari kegelapan hutan
+  const eyeData: { cx: number; cz: number; y: number; tx: number; tz: number; gap: number }[] = [];
+  for (let i = 0; i < 46; i++) {
+    const a = rnd() * TAU, d = R + 7 + rnd() * 34, y = onGround(d, a) + 0.7 + rnd() * 2.4;
+    const gap = 0.2 + rnd() * 0.12;
     const tx = -Math.sin(a), tz = Math.cos(a);
-    const l = glowSprite(col, 0.55, 0.95), r = glowSprite(col, 0.55, 0.95);
-    l.position.set(Math.cos(a) * d + tx * gap, y, Math.sin(a) * d + tz * gap);
-    r.position.set(Math.cos(a) * d - tx * gap, y, Math.sin(a) * d - tz * gap);
+    const l = glowSprite(rnd() < 0.85 ? 0xff1a10 : 0xff4a20, 0.55, 0.95), r = glowSprite(0xff1a10, 0.55, 0.95);
     group.add(l, r);
+    eyeData.push({ cx: Math.cos(a) * d, cz: Math.sin(a) * d, y, tx, tz, gap });
     eyes.push({ l, r, ph: rnd() * 40, sp: 0.15 + rnd() * 0.25 });
   }
   void cone; void box;
@@ -255,11 +315,18 @@ export function createFrostForest() {
     group,
     update(t: number) {
       // nyala obor berkedip
-      torchGlows.forEach((s, i) => { const f = 0.75 + Math.sin(t * 11 + i * 2.1) * 0.12 + Math.sin(t * 23 + i) * 0.08; s.scale.setScalar(3.2 * f); });
+      torchGlows.forEach((s, i) => { const f = 0.8 + Math.sin(t * 11 + i * 2.1) * 0.12 + Math.sin(t * 23 + i) * 0.08; s.scale.setScalar(3.6 * f); });
+      torchLights.forEach((l, i) => { l.intensity = 2.4 + Math.sin(t * 9 + i * 1.7) * 0.35 + Math.sin(t * 21 + i) * 0.2; });
       flames.scale.y = 1;
       // kabut berputar pelan
       mists.forEach((s, i) => { const a = (s.userData["a"] as number) + t * 0.01 * (i % 2 ? 1 : -1), d = s.userData["d"] as number; s.position.x = Math.cos(a) * d; s.position.z = Math.sin(a) * d; });
       // mata berkedip, kadang menghilang lalu muncul lagi di tempat yang sama
+      eyes.forEach((e, i) => {
+        const q = eyeData[i]!, look = Math.sin(t * 0.6 + e.ph) * 0.9 + Math.sin(t * 1.7 + e.ph * 2) * 0.25;   // melirik
+        const ox = q.tx * look * 0.35, oz = q.tz * look * 0.35;
+        e.l.position.set(q.cx + q.tx * q.gap + ox, q.y, q.cz + q.tz * q.gap + oz);
+        e.r.position.set(q.cx - q.tx * q.gap + ox, q.y, q.cz - q.tz * q.gap + oz);
+      });
       for (const e of eyes) {
         const cyc = (t * e.sp + e.ph) % 6;
         const vis = cyc < 4.2 ? (Math.sin(t * 0.7 + e.ph) > -0.2 ? 1 : 0) : 0;
@@ -273,8 +340,8 @@ export function createFrostForest() {
 
 /** Tema langit/cahaya malam hutan salju (dibaca oleh world.ts). */
 export const FROST_FOREST_THEME = {
-  skyBot: 0x4a5a74, skyMid: 0x1e2a40, skyTop: 0x070b18, cloud: 0x34405a, sun: 0xc6dcff, fog: 0x26334a,
-  hemiSky: 0xb4cae8, hemiGnd: 0x3a4458, hemiInt: 1.3, dlCol: 0xd2e2ff, dlInt: 1.5,
+  skyBot: 0x2e3448, skyMid: 0x141a2a, skyTop: 0x05070f, cloud: 0x262c3c, sun: 0xffb070, fog: 0x1a1e2a,
+  hemiSky: 0xfff0e2, hemiGnd: 0x4a4656, hemiInt: 1.65, dlCol: 0xffd6ae, dlInt: 1.5,
   floor: 0xffffff, stone: 0x4a5466, ruin: 0x5a6476, rune1: 0x7fe8ff, rune2: 0xd8f8ff, cry: 0x9fe0ff, cryEm: 0x1c4a6a,
   mote1: 0xffffff, mote2: 0xd6e8ff, fall: -1.3, stars: 0.3, eclipse: 0, voidHole: 0, grass: false,
 } as const;
