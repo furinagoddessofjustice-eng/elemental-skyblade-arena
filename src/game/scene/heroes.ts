@@ -1873,7 +1873,8 @@ function arthur(): HeroView {
  *  Senjata berganti kapan saja (g.firmanW): 0 pedang, 1 busur emas, 2 tombak emas, 3 kapak emas. */
 function firman(): HeroView {
   const r = makeRig(1.13); // disamakan dengan patokan pria (Gilgamesh 1.18 / Arthur 1.08)
-  r.head.position.y = 0.685; // REVISI 3: leher terlihat jelas (kepala tidak menempel ke kerah)
+  r.head.position.y = 0.662; // REVISI 4: leher tetap terlihat, kepala tidak melayang
+  r.head.scale.setScalar(0.85); // REVISI 4: kepala dikecilkan — proporsi petualang dewasa, tidak kebesaran
   const SKIN = 0xf6d3b5, HAIR = 0x111219, HAIR2 = 0x262a3a, EYE = 0x2f6fe0, COAT = 0xf4f5fa, COAT2 = 0xd6d9e6;
   const NAVY = 0x2c3192, NAVY2 = 0x1c1f62, BLACK = 0x17181f, BLACK2 = 0x2a2c36, GOLD = 0xe6b54c, GOLD2 = 0xa9782a;
   const BELT = 0x5b3a22, GEM = 0x5aa8ff, STEEL = 0xeaf0fa, STEEL2 = 0xb7c2d6;
@@ -1930,31 +1931,38 @@ function firman(): HeroView {
     .build(leg);
   // ---- kepala: rambut hitam jabrik bervolume (helai melengkung), poni menutupi dahi, satu antena
   const hd = animeSkull(new PB(), SKIN);
-  // REVISI 3: rambut hitam jabrik rapi — gumpalan helai mengikuti bentuk kepala (bukan duri), poni runcing,
-  // cambang sampai pipi, jambul belakang mencuat, satu antena + kilau biru tipis
-  hd.add(sph(0.17, 28, 20), HAIR, [0, 0.07, -0.045], Z, [1.03, 0.9, 1.0])
-    .add(sph(0.165, 26, 18), HAIR, [0, -0.005, -0.055], Z, [1.04, 0.98, 0.97]);
-  const clump = (a: number, th0: number, th1: number, rr: number, out: number, c: number, bend = 0) => {
+  // REVISI 4: rambut hitam jabrik MENCUAT KE ATAS (tidak ada helai yang jatuh ke bawah) — tutup kepala rapat,
+  // duri-duri tebal melengkung naik ke atas & ke belakang, poni pendek runcing yang juga terangkat, kilau biru tipis.
+  hd.add(sph(0.158, 28, 20), HAIR, [0, 0.055, -0.03], Z, [1.0, 0.86, 1.0])
+    .add(sph(0.15, 26, 18), HAIR, [0, 0.02, -0.05], Z, [1.0, 0.9, 0.96]);
+  /** Duri rambut: berakar di permukaan kepala (sudut a mengelilingi kepala, th dari puncak), lalu melengkung KE ATAS. */
+  const spike = (a: number, th: number, len: number, rr: number, up: number, back: number, c: number) => {
+    const sx = Math.sin(th) * Math.sin(a), sy = Math.cos(th), sz = Math.sin(th) * Math.cos(a);
+    const base: V3 = [sx * 0.15, 0.05 + sy * 0.14, sz * 0.15 - 0.03];
     const pts: V3[] = [];
     for (let j = 0; j < 5; j++) {
-      const u = j / 4, th = th0 + (th1 - th0) * u, rad = 0.168 + out * u * u + 0.012 * Math.sin(u * PI), aa = a + bend * u;
-      pts.push([Math.sin(th) * Math.sin(aa) * rad * 1.03, 0.045 + Math.cos(th) * rad * 0.95, Math.sin(th) * Math.cos(aa) * rad * 1.05 - 0.025]);
+      const u = j / 4, rise = up * 0.45 * u * u;
+      pts.push([base[0] + sx * len * u * 0.6, base[1] + len * 0.7 * u * (0.25 + sy * 0.25) + rise, base[2] + sz * len * u * 0.5 - back * 1.6 * u * u]);
     }
-    hd.add(taper(pts, rr, 0.003, 18, 10), c);
+    hd.add(taper(pts, rr, 0.002, 16, 8), c);
   };
-  // poni depan: ujung runcing berbeda panjang, berhenti di atas mata
-  [[-0.8, 1.35, 0.25], [-0.55, 1.2, -0.1], [-0.32, 1.47, 0.18], [-0.1, 1.28, -0.08], [0.1, 1.5, 0.1], [0.33, 1.25, -0.12], [0.56, 1.45, -0.2], [0.8, 1.3, 0.22]].forEach(([a, th, b], i) => clump(a!, 0.2, th!, 0.042, 0.022, i % 2 ? HAIR2 : HAIR, b!));
-  // cambang samping sampai pipi
-  for (const sd of [-1, 1]) { clump(sd * 1.15, 0.5, 1.92, 0.05, 0.02, HAIR, sd * 0.12); clump(sd * 1.45, 0.6, 1.98, 0.048, 0.03, HAIR2, sd * 0.1); }
-  // jambul belakang & samping mencuat (jabrik)
-  for (let i = 0; i < 9; i++) { const a = 1.75 + (i / 8) * (TAU - 3.5); clump(a, 0.45, 1.85 + (i % 3) * 0.17, 0.062, 0.09 + (i % 2) * 0.03, i % 3 ? HAIR : HAIR2, (i % 2 ? 0.25 : -0.25)); }
-  // volume ubun-ubun: helai pendek mencuat ke atas-belakang
-  for (let i = 0; i < 7; i++) { const a = -1.2 + (i / 6) * 2.4 + PI; clump(a, 0.0, 0.95, 0.06, 0.07, i % 2 ? HAIR2 : HAIR, 0.2); }
-  for (let i = 0; i < 5; i++) { const a = -1.0 + (i / 4) * 2.0; clump(a, 0.05, 0.85, 0.058, 0.05, i % 2 ? HAIR : HAIR2, 0); }
-  // antena
-  hd.add(taper([[0.0, 0.2, 0.02], [0.03, 0.27, 0.03], [0.08, 0.3, -0.01]], 0.018, 0.002, 14, 8), HAIR);
+  // mahkota: duri besar ke atas-belakang
+  for (let i = 0; i < 9; i++) {
+    const a = PI + (i - 4) * 0.36;
+    spike(a, 0.55 + (i % 2) * 0.18, 0.16 + (i % 3) * 0.03, 0.05, 0.1 + (i % 2) * 0.04, 0.07, i % 3 ? HAIR : HAIR2);
+  }
+  // sisi atas: duri mencuat ke atas-samping
+  for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) spike(sd * (1.0 + i * 0.4), 0.7 + i * 0.12, 0.13, 0.045, 0.09, 0.03, i % 2 ? HAIR2 : HAIR);
+  // ubun-ubun: duri tegak paling tinggi
+  for (let i = 0; i < 5; i++) spike((i - 2) * 0.55 + PI * 0.1, 0.18 + (i % 2) * 0.12, 0.14 + (i % 2) * 0.03, 0.05, 0.12, 0.05, i % 2 ? HAIR2 : HAIR);
+  // poni depan pendek, ujungnya terangkat (berhenti jauh di atas mata)
+  [[-0.55, 0.95], [-0.25, 0.9], [0.05, 0.98], [0.32, 0.9], [0.6, 0.95]].forEach(([a, th], i) => spike(a!, th!, 0.09, 0.038, 0.07, -0.01, i % 2 ? HAIR2 : HAIR));
+  // cambang pendek rapi (tidak turun melewati telinga)
+  for (const sd of [-1, 1]) hd.add(sph(0.05, 14, 10), HAIR, [sd * 0.14, 0.03, -0.01], Z, [0.45, 1.0, 0.85]);
+  // antena kecil ke atas
+  hd.add(taper([[0.0, 0.19, 0.03], [0.03, 0.27, 0.04], [0.07, 0.31, 0.0]], 0.016, 0.002, 14, 8), HAIR);
   // kilau rambut biru-hitam
-  for (let i = 0; i < 4; i++) { const u = (i - 1.5) / 1.5; hd.add(taper([[u * 0.06, 0.18, 0.085], [u * 0.075, 0.14, 0.13]], 0.006, 0.002, 8, 4), 0x4a5a8a); }
+  for (let i = 0; i < 4; i++) { const u = (i - 1.5) / 1.5; hd.add(taper([[u * 0.06, 0.17, 0.08], [u * 0.075, 0.2, 0.11]], 0.006, 0.002, 8, 4), 0x4a5a8a); }
   hd.build(r.head);
   buildFace(animeFace(new PB(), { eye: EYE, eye2: 0x8cc4ff, lash: 0x14141c, brow: HAIR, sharp: 0.35, lip: 0xb06a55 }), r.head);
 
