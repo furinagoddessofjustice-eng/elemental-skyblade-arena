@@ -642,7 +642,7 @@ export function createEntities() {
     { im: volIM, n: volN, pose: poseVolcanoPart, scale: VOLCANO_SCALE },
     { im: chinaIM, n: chinaN, pose: poseChinaPart, scale: CHINA_SCALE },
   ];
-  const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = [0, 1, 2, 3, 4, 5].map(() => new THREE.Matrix4());
+    const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = Array.from({ length: 16 }, () => new THREE.Matrix4());
   const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
   const arrows = inst(new PB().aim(cyl(0.02, 0.02, 1.1, 4), 0xe8f6ff, [0, 0, -0.3], [0, 0, 1], 1, "glow").aim(shard(0.09, 0.5, 0.5), 0xffffff, [0, 0, 0.2], [0, 0, 1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, 0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, -0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0.6, 0, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [-0.6, 0, -1], 1, "glow").geometry("glow")!, m.glow, 48);
   const bigGeo = new PB().aim(cone(0.42, 2.6, 6), 0xf2faff, [0, 0, 0.6], [0, 0, 1], 1, "glow").aim(cyl(0.05, 0.05, 2, 5), 0xcfeeff, [0, 0, -1.4], [0, 0, 1], 1, "glow").add(tor(0.75, 0.04, TAU, 20), 0xbfe6ff, [0, 0, -0.6], Z, 1, "glow").add(tor(0.5, 0.03, TAU, 16), 0xffffff, [0, 0, -1.3], Z, 1, "glow");
