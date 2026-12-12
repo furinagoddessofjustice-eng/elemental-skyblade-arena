@@ -1,6 +1,7 @@
 // World Boss HD v3 — rombak total desain: siluet besar & jelas, detail rapat, warna kontras, pose terbang/jalan terpisah.
 //  25  Cerberus Glasial        — anjing neraka raksasa berkepala tiga: tengkorak tulang es, rahang menganga, surai salju, rantai putus.
-//  50  Titan Obsidian Neraka    — iblis raksasa bertanduk, retakan magma menyala, PEDANG BESAR iblis digenggam benar (gagang di kepalan).
+//  50  Agni Penjaga Kaldera     — REVISI: raksasa gunung berapi; punggungnya KAWAH yang terus erupsi, topeng tengkorak basalt
+//                                 bertanduk, janggut lava, jantung magma terbuka, PEDANG BESAR obsidian digenggam dua tangan.
 //  75  Naga Supernova          — naga galaksi: jalan 4 kaki dengan sayap terlipat, terbang dengan sayap nebula terbentang (Fase 2 terbang penuh).
 //  100 Hakim Surgawi Bertudung  — dewa hakim bertudung tanpa wajah: jubah berlapis, timbangan keadilan emas & pedang vonis.
 import * as THREE from "three";
@@ -57,6 +58,7 @@ function chain(pb: PB, pts: readonly V3[], links: number, r: number, col: number
     pb.add(hring(r, r * 0.3, TAU, 12), col, [p.x, p.y, p.z], [rot.x, rot.y + (i % 2 ? PI / 2 : 0), rot.z], [1, 1.5, 1]);
   }
 }
+function vein(pb: PB, pts: V3[], r: number, col: number) { pb.add(taper(pts, r, r * 0.35, 12, 5), col, Z, Z, 1, "glow"); }
 /** Gumpalan bulu: kerucut melengkung berlapis yang mengarah ke `dir`. */
 function tuft(pb: PB, p: V3, dir: V3, len: number, r: number, col: number, kind: "lit" | "glow" | "ice" = "lit") {
   pb.aim(cone(r, len, 7), col, p, dir, 1, kind);
@@ -296,29 +298,49 @@ function golem(): BossRig {
   for (let i = 0; i < 5; i++) tb.add(plate([[-0.08, 0], [0.08, 0], [0, -0.3]], 0.02, 0.005), CLOTH, [-0.33 + i * 0.165, -1.4, 0.68], [0.12, 0, 0]);
   tb.build(torso);
   const core = at(glowSprite(LAVA, 3.0, 0.6), 0, 1.3, 0.9); torso.add(core);
-  // ---- kepala iblis: tengkorak obsidian, tanduk domba melingkar + tanduk depan, mahkota api
-  const head = grp(torso, 0, 2.15, 0.35);
+  // ---- REVISI: KAWAH GUNUNG BERAPI di punggung & bahu — kerucut basalt bergerigi yang terus memuntahkan lava & asap
+  const volc = grp(torso, 0, 1.75, -0.75);
+  const vp = new PB()
+    .add(lathe([[1.05, 0], [0.95, 0.35], [0.72, 0.85], [0.5, 1.25], [0.42, 1.38], [0.48, 1.42], [0.36, 1.36]], 28), OB, Z, [-0.35, 0, 0])
+    .add(new THREE.CircleGeometry(0.4, 20), LAVA, [0, 1.3, -0.42], [-PI / 2 - 0.35, 0, 0], 1, "glow");
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; vp.aim(crystal(0.12, 0.45 + (i % 3) * 0.2, 5, 0.2), i % 3 ? OB3 : EDGE, [Math.cos(a) * 0.45, 1.42 - 0.04, Math.sin(a) * 0.45 - 0.45], [Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6 - 0.3]); }
+  // lava meleleh dari bibir kawah menuruni punggung & bahu
+  for (let i = 0; i < 6; i++) { const a = PI * 0.15 + (i / 5) * PI * 0.7 + PI; const sx = Math.cos(a), sz = Math.sin(a);
+    vp.add(taper([[sx * 0.42, 1.38, sz * 0.42 - 0.45], [sx * 0.65, 0.9, sz * 0.6 - 0.25], [sx * 0.9, 0.35, sz * 0.8 - 0.05], [sx * 1.0, 0.0, sz * 0.9]], 0.09, 0.04, 16, 6), i % 2 ? LAVA : HOT, Z, [-0.35, 0, 0], 1, "glow"); }
+  vp.build(volc);
+  const craterGlow = at(glowSprite(LAVA, 3.4, 0.75), 0, 1.55, -0.95); volc.add(craterGlow);
+  const smoke = Array.from({ length: 6 }, (_, i) => { const sp = glowSprite(0x1a1210, 2.4, 0.7); (sp.material as THREE.SpriteMaterial).blending = THREE.NormalBlending; volc.add(sp); return { sp, ph: i / 6 }; });
+  const spits = Array.from({ length: 5 }, (_, i) => { const sp = glowSprite(i % 2 ? HOT : LAVA, 0.6, 0.95); volc.add(sp); return { sp, ph: i / 5, a: i * 1.3 }; });
+  // ---- REVISI: kepala = TOPENG TENGKORAK BASALT bertanduk, mata berkobar, mahkota duri lava, JANGGUT LAVA mengalir
+  const head = grp(torso, 0, 2.15, 0.38);
   const hp = new PB()
-    .add(sph(0.42, 24, 18), OB, [0, 0.08, 0], Z, [0.95, 1.0, 1.0])
-    .add(box(0.5, 0.26, 0.3), OB2, [0, -0.1, 0.25], [0.1, 0, 0])
-    .add(plate([[-0.42, 0], [0.42, 0], [0.32, 0.2], [0, 0.1], [-0.32, 0.2]], 0.18, 0.03), OB3, [0, 0.14, 0.34], [-0.12, 0, 0]);
-  for (const s of [1, -1]) {
-    hp.add(sph(0.075, 12, 10), 0x0a0608, [s * 0.15, 0.06, 0.4], Z, [1.3, 0.8, 0.5])
-      .add(box(0.18, 0.055, 0.05), LAVA, [s * 0.15, 0.07, 0.42], [0, 0, s * -0.35], 1, "glow")
-      .add(sph(0.045, 8, 6), HOT, [s * 0.15, 0.07, 0.45], Z, 1, "glow");
-    // tanduk domba melingkar besar
-    hp.add(taper([[s * 0.3, 0.25, -0.05], [s * 0.7, 0.55, -0.2], [s * 0.95, 0.3, -0.55], [s * 0.85, -0.12, -0.5], [s * 0.7, -0.05, -0.15], [s * 0.85, 0.15, 0.1]], 0.16, 0.025, 30, 12), EDGE);
-    for (let k = 0; k < 5; k++) hp.add(hring(0.15 - k * 0.018, 0.022, TAU, 12), OB3, [s * (0.45 + k * 0.12), 0.45 - k * 0.04, -0.12 - k * 0.1], [0.6, s * 0.8, 0]);
-    // tanduk depan mencuat ke atas-depan
-    hp.add(taper([[s * 0.2, 0.38, 0.1], [s * 0.32, 0.75, 0.2], [s * 0.3, 1.1, 0.42]], 0.09, 0.012, 16, 8), BONE);
+    .add(sph(0.44, 26, 20), OB, [0, 0.08, -0.04], Z, [0.98, 1.05, 1.0])
+    .add(plate([[-0.46, 0], [0.46, 0], [0.4, 0.3], [0.16, 0.4], [0, 0.32], [-0.16, 0.4], [-0.4, 0.3]], 0.16, 0.03), OB3, [0, 0.1, 0.36], [-0.1, 0, 0])   // dahi topeng
+    .add(box(0.12, 0.3, 0.12), OB2, [0, -0.05, 0.42], [0.15, 0, 0])                        // tulang hidung
+    .add(sph(0.06, 8, 6), 0x050202, [0.05, -0.15, 0.48]).add(sph(0.06, 8, 6), 0x050202, [-0.05, -0.15, 0.48]);
+  for (const s2 of [1, -1]) {
+    hp.add(sph(0.12, 14, 10), 0x050202, [s2 * 0.17, 0.04, 0.38], Z, [1.25, 0.85, 0.5])        // rongga mata dalam
+      .add(sph(0.065, 10, 8), HOT, [s2 * 0.17, 0.04, 0.42], Z, [1.3, 0.8, 0.6], "glow")
+      .add(box(0.24, 0.06, 0.08), OB3, [s2 * 0.18, 0.17, 0.42], [0, 0, s2 * -0.38])            // alis batu menukik
+      .add(box(0.12, 0.3, 0.08), OB2, [s2 * 0.32, -0.12, 0.3], [0, s2 * 0.4, 0])               // tulang pipi
+      // tanduk domba melingkar besar + tanduk depan
+      .add(taper([[s2 * 0.32, 0.28, -0.05], [s2 * 0.75, 0.6, -0.2], [s2 * 1.0, 0.32, -0.58], [s2 * 0.9, -0.12, -0.52], [s2 * 0.72, -0.05, -0.15], [s2 * 0.88, 0.16, 0.12]], 0.17, 0.025, 30, 12), EDGE)
+      .add(taper([[s2 * 0.2, 0.42, 0.1], [s2 * 0.34, 0.82, 0.2], [s2 * 0.3, 1.2, 0.45]], 0.1, 0.012, 16, 8), BONE);
+    for (let k = 0; k < 5; k++) hp.add(hring(0.16 - k * 0.018, 0.024, TAU, 12), OB3, [s2 * (0.47 + k * 0.12), 0.48 - k * 0.04, -0.12 - k * 0.1], [0.6, s2 * 0.8, 0]);
+    vein(hp, [[s2 * 0.17, 0.0, 0.43], [s2 * 0.2, -0.15, 0.42], [s2 * 0.24, -0.32, 0.36]], 0.018, LAVA);    // air mata lava
   }
-  for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; hp.aim(cone(0.07, 0.5 + (i === 3 ? 0.4 : 0), 6), i % 2 ? HOT : LAVA, [Math.sin(a) * 0.3, 0.45, Math.cos(a) * 0.1 - 0.12], [Math.sin(a) * 0.45, 1, -0.25], 1, "glow"); }
+  for (let k = 0; k < 7; k++) hp.aim(cone(0.024, k === 1 || k === 5 ? 0.14 : 0.08, 5), BONE, [(k - 3) * 0.06, -0.24, 0.42], [0, -1, 0.1]);
+  for (let i = 0; i < 9; i++) { const a = -1.05 + i * 0.26; hp.aim(crystal(0.06, 0.55 + (i === 4 ? 0.5 : (i % 2) * 0.2), 5, 0.2), i % 2 ? OB3 : LAVA, [Math.sin(a) * 0.34, 0.45, Math.cos(a) * 0.12 - 0.12], [Math.sin(a) * 0.45, 1, -0.25], 1, i % 2 ? "lit" : "glow"); }
   hp.build(head);
-  const headGlow = at(glowSprite(HOT, 1.5, 0.55), 0, 0.7, -0.05); head.add(headGlow);
-  const jaw = grp(head, 0, -0.2, 0.1);
-  const jp = new PB().add(box(0.5, 0.15, 0.4), OB2, [0, -0.05, 0.18]).add(box(0.36, 0.04, 0.3), LAVA, [0, 0.03, 0.2], Z, 1, "glow");
-  fangs(jp, 4, 0.17, 0.04, 0.36, 0.12, 0.15, 1, BONE);
+  const headGlow = at(glowSprite(HOT, 1.6, 0.55), 0, 0.75, -0.05); head.add(headGlow);
+  const eyeFire = at(glowSprite(HOT, 1.1, 0.85), 0, 0.04, 0.5); head.add(eyeFire);
+  const jaw = grp(head, 0, -0.24, 0.12);
+  const jp = new PB().add(box(0.55, 0.16, 0.42), OB2, [0, -0.06, 0.18]).add(box(0.4, 0.05, 0.32), LAVA, [0, 0.03, 0.2], Z, 1, "glow");
+  fangs(jp, 4, 0.19, 0.04, 0.38, 0.12, 0.16, 1, BONE);
+  // janggut lava menetes dari rahang
+  for (let i = 0; i < 6; i++) jp.add(taper([[(i - 2.5) * 0.08, -0.12, 0.3], [(i - 2.5) * 0.09, -0.4, 0.32], [(i - 2.5) * 0.07, -0.65 - (i % 2) * 0.15, 0.25]], 0.05, 0.015, 12, 6), i % 2 ? HOT : LAVA, Z, Z, 1, "glow");
   jp.build(jaw);
+  const mouthGlow = at(glowSprite(LAVA, 1.4, 0), 0, -0.05, 0.4); jaw.add(mouthGlow);
   // ---- lengan: bahu → siku → kepalan. Tangan kanan MENGGENGGAM gagang pedang.
   const arms = [1, -1].map((s) => {
     const sh = grp(torso, s * 1.45, 1.62, 0);
@@ -381,9 +403,17 @@ function golem(): BossRig {
   outline(root, 400);
   const st = rigState();
   return {
-    root, scale: 2.4,
+    root, scale: 2.7,
     update(e, t, dt) {
       const m = st.tick(e, dt), { w, castT, air } = st.s, busy = w > 0.2, a = e.attack, ph = e.anim * 4.2;
+      // REVISI: kawah punggung terus erupsi — asap tebal naik, gumpalan lava menyembur, makin ganas saat skill & Fase 2
+      const rage = (e.phase === 2 ? 1.5 : 1) + (busy ? 0.6 : 0);
+      sop(craterGlow, 0.6 + Math.sin(t * 3.1) * 0.15 + (rage - 1) * 0.3);
+      smoke.forEach(({ sp, ph: p0 }, i) => { const u = (t * 0.22 * rage + p0) % 1; sp.position.set(Math.sin(i * 2.1 + t * 0.3) * 0.4 * u, 1.6 + u * 4.5, -0.9 - u * 1.2); sp.scale.setScalar(1.6 + u * 4.5); sop(sp, 0.75 * (1 - u)); });
+      spits.forEach(({ sp, ph: p0, a: a0 }) => { const u = (t * 0.7 * rage + p0) % 1; sp.position.set(Math.cos(a0) * u * 1.4, 1.5 + u * 3.2 - u * u * 3.6, -0.95 + Math.sin(a0) * u * 1.4); sp.scale.setScalar(0.6 * (1 - u * 0.5)); sop(sp, u < 0.95 ? 0.95 : 0); });
+      eyeFire.scale.setScalar(1.1 + Math.sin(t * 13) * 0.12 + (busy ? 0.5 : 0));
+      sop(mouthGlow, busy ? 0.9 : 0.25 + Math.max(0, Math.sin(t * 2)) * 0.2);
+      volc.rotation.x = Math.sin(t * 1.4) * 0.02;
       root.position.y = e.y + (e.staggerT > 0 ? -0.4 : 0);
       hipsG.position.y = 2.05 + Math.abs(Math.sin(ph)) * 0.12 * m - (busy && a === 4 ? 0.3 : 0);
       const slam = busy && a === 0 ? (castT < 1.0 ? -0.2 : 0.5) : 0;
