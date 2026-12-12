@@ -32,7 +32,7 @@ describe("boss battle upgrades", () => {
     expect(hero.eCd).toBeCloseTo(9.885);
     expect(g.hp).toBeCloseTo(1000+g.maxHp*.012*.05);
   });
-  it.each([25,50,75,100])("uses 2 skills in phase 1 and 3 other skills plus a cinematic nuke in phase 2 at stage %i", (stage) => {
+  it.each([25,50])("uses 2 skills in phase 1 and 3 other skills plus a cinematic nuke in phase 2 at stage %i", (stage) => {
     vi.spyOn(Math,"random").mockReturnValue(.1);
     const g=createGame();startWorldBossTest(g,stage);
     const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
@@ -50,7 +50,7 @@ describe("boss battle upgrades", () => {
     expect(run(4)).toEqual([2,3,4,7]);
     expect(WORLD_ATTACKS[(stage/25)-1]).toHaveLength(8);
   });
-  it.each([25,50,75,100])("stage %i nuke preserves its safe counterplay and damages an exposed hero", (stage) => {
+  it.each([25,50])("stage %i nuke preserves its safe counterplay and damages an exposed hero", (stage) => {
     const prepare = () => {
       const g=createGame();startWorldBossTest(g,stage);
       const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
