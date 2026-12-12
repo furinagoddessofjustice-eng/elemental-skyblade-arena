@@ -1,10 +1,10 @@
 // REVISI Lantai 51-75 — BOSS HUMANOID HD TIONGKOK
-//  55 Ming (kesatria wanita, 7 pedang terbang) · 60 Xiao (tombak) & Ming (pedang), saudara kembar · 65 Lu Bu (jenderal perang)
+//  55 Ming (kesatria wanita, 7 pedang terbang) · 60 Sun Tzu (ahli strategi) · 65 Lu Bu (jenderal perang) · 70 Guan Yu (berkuda)
 //  75 WORLD BOSS Qin Shi Huang (Kaisar Pertama) — 3 fase: penutup mata (Chi You) → Star Eyes → Pedang Goujian.
 // Semua dirakit di atas tubuh anime HD (heroKit) yang sama dengan hero, dengan sendi bahu/pinggul/kepala yang bergerak hidup.
 import * as THREE from "three";
 import type { Enemy } from "../engine";
-import { PB, box, cone, cyl, glowSprite, outline, sph, type V3 } from "./builders";
+import { PB, box, cone, cyl, glowSprite, outline, sheet, sph, type V3 } from "./builders";
 import { animeBody, animeFace, animeSkull, cloth, lathe, plate, ring as hring, taper } from "./heroKit";
 import type { BossRig } from "./bosses";
 
@@ -283,7 +283,7 @@ export function luBuHD(): BossRig {
   outline(r.root, 150);
   const cast = caster(), move = mover();
   return {
-    root: r.root, scale: 2.2,
+    root: r.root, scale: 1.95,
     update(e, t, dt) {
       const m = move(e, dt), ct = cast(e, dt), b = busy(e), a = e.attack, ph = e.anim * 6.5;
       const rage = e.hp < e.maxHp * 0.5;
@@ -419,6 +419,247 @@ export function qinShiHuangHD(): BossRig {
       cape.rotation.x = 0.1 + m * 0.55 + Math.sin(t * 1.8) * 0.05 + (spin ? 0.6 : 0);
       tails.forEach(({ g, s }) => { g.rotation.x = 0.5 + m * 0.6 + Math.sin(t * 2.6 + s) * 0.2; g.rotation.z = s * (0.25 + Math.sin(t * 1.9 + s) * 0.12); });
       hair.forEach((g, i) => { g.rotation.x = 0.2 + m * 0.4 + Math.sin(t * 1.8 + i * 0.7) * 0.06; g.rotation.z = Math.sin(t * 1.2 + i) * 0.05; });
+    },
+  };
+}
+// =====================================================================================
+/** SUN TZU (Lantai 60) — ahli strategi: jubah cendekia biru tinta berlapis hitam dengan sulaman emas, topi guan pernis
+ *  hitam, janggut panjang tersisir, gulungan bambu "Seni Perang" di tangan kiri dan PANJI KOMANDO merah di tangan kanan.
+ *  Animasi: mengangkat panji (perintah panah), menunjuk ke depan (serbu), mengibas panji (serangan api), memukul genderang. */
+export function sunTzuHD(): BossRig {
+  const SKIN = 0xe6bc98, HAIR = 0x1a1612, GREY = 0x8a8680, INK = 0x1c2a44, INK2 = 0x2e4468, BLACK = 0x15131a, GOLD = 0xd8aa48, GOLD2 = 0xf6d47a,
+    RED = 0xb4201c, BAMBOO = 0xc8a868, BAMBOO2 = 0x8a6a3a, JADE = 0x6ad8b0;
+  const r = human({ skin: SKIN, top: INK, arm: INK, hand: SKIN, leg: BLACK, boot: BLACK, w: 1.0 });
+  // jubah luar cendekia: kerah silang lebar, sabuk kain + liontin giok, bordir awan emas
+  const tp = new PB()
+    .add(lathe([[0.13, 0.02], [0.142, 0.2], [0.15, 0.36], [0.12, 0.46]], 28), INK2, Z, Z, [1, 1, 0.82])
+    .add(plate([[0, 0], [0.04, 0], [0.12, -0.3], [0.08, -0.3]], 0.014, 0.004), BLACK, [-0.06, 0.47, 0.1], [0.06, 0, 0])
+    .add(plate([[0, 0], [-0.04, 0], [-0.12, -0.3], [-0.08, -0.3]], 0.014, 0.004), BLACK, [0.06, 0.47, 0.105], [0.06, 0, 0])
+    .add(lathe([[0.138, 0.04], [0.142, 0.12]], 28), BLACK, Z, Z, [1, 1, 0.84])
+    .add(box(0.05, 0.05, 0.02), GOLD, [0, 0.08, 0.125]);
+  for (let i = 0; i < 6; i++) { const a = -0.9 + i * 0.36; tp.add(sph(0.022, 8, 6), GOLD, [Math.sin(a) * 0.15, 0.3 + (i % 2) * 0.05, Math.cos(a) * 0.125], Z, [1.6, 0.6, 0.4]); }
+  tp.add(taper([[0.06, 0.05, 0.12], [0.07, -0.08, 0.13], [0.07, -0.2, 0.13]], 0.006, 0.005, 8, 4), RED).add(sph(0.028, 10, 8), JADE, [0.07, -0.22, 0.13], Z, [1, 1.3, 0.5], "glow");
+  tp.build(r.torso);
+  // rok jubah panjang hingga mata kaki (tidak berbelah: tenang & berwibawa) + panel depan
+  new PB()
+    .add(lathe([[0.135, 0.06], [0.16, -0.12], [0.22, -0.45], [0.28, -0.82], [0.3, -0.9]], 32), INK, Z, Z, [1, 1, 0.92])
+    .add(lathe([[0.285, -0.84], [0.305, -0.91]], 32), GOLD, Z, Z, [1, 1, 0.92])
+    .add(plate([[-0.08, 0], [0.08, 0], [0.11, -0.8], [-0.11, -0.8]], 0.012, 0.004), BLACK, [0, 0.0, 0.16], [0.12, 0, 0])
+    .add(plate([[-0.012, 0], [0.012, 0], [0.012, -0.78], [-0.012, -0.78]], 0.004, 0.002), GOLD, [0, 0.0, 0.172], [0.12, 0, 0])
+    .build(r.hips);
+  // lengan baju cendekia sangat lebar
+  for (const arm of [r.armL, r.armR]) new PB().add(lathe([[0.05, 0.03], [0.08, -0.1], [0.13, -0.32], [0.16, -0.48]], 18), INK2, Z, Z, [1, 1, 0.9]).add(lathe([[0.155, -0.46], [0.165, -0.5]], 18), GOLD).build(arm);
+  // kepala: tenang & bijak, sanggul + topi guan pernis hitam, kumis & janggut panjang
+  const hd = animeSkull(new PB(), SKIN, false, 1.05);
+  hd.add(sph(0.162, 24, 18), HAIR, [0, 0.04, -0.04], Z, [1.02, 1, 1.02])
+    .add(sph(0.06, 14, 10), HAIR, [0, 0.19, -0.04])
+    .add(box(0.16, 0.12, 0.18), BLACK, [0, 0.22, -0.04]).add(box(0.18, 0.02, 0.2), BLACK, [0, 0.165, -0.04])
+    .add(cyl(0.006, 0.006, 0.34, 6), GOLD, [0, 0.22, -0.04], [0, 0, PI / 2]).add(sph(0.02, 8, 6), JADE, [0, 0.24, 0.06], Z, 1, "glow");
+  for (const s of [-1, 1]) {
+    hd.add(taper([[s * 0.02, -0.06, 0.15], [s * 0.06, -0.08, 0.145], [s * 0.08, -0.14, 0.13]], 0.008, 0.003, 8, 4), GREY);
+    hd.add(plate([[-0.015, 0], [0.015, 0], [0.01, -0.22], [-0.01, -0.2]], 0.012, 0.004), HAIR, [s * 0.12, 0.02, 0.07], [0, s * 0.3, 0]);
+  }
+  hd.add(plate([[-0.035, 0], [0.035, 0], [0.025, -0.16], [0, -0.26], [-0.025, -0.16]], 0.02, 0.006), GREY, [0, -0.12, 0.125], [0.2, 0, 0]);
+  hd.build(r.head);
+  animeFace(new PB(), { eye: 0x2a2018, eye2: 0x8a6a40, lash: 0x0c0a0a, brow: GREY, sharp: 0.7, lip: 0x9a6a5a }).build(r.head);
+  // panji komando merah (tangan kanan) & gulungan bambu (tangan kiri)
+  const flag = grp(r.handR);
+  const cloth1 = grp(flag, 0, 0, 1.25);
+  {
+    new PB().add(cyl(0.016, 0.016, 1.5, 8), 0x3a2014, [0, 0, 0.55], [PI / 2, 0, 0]).aim(cone(0.03, 0.12, 6), GOLD, [0, 0, 1.33], [0, 0, 1])
+      .add(sph(0.03, 8, 6), GOLD, [0, 0, -0.2]).build(flag);
+    new PB().add(sheet([[0, 0, 0], [0, 0.05, -0.5], [0, -0.5, -0.5], [0, -0.55, 0]]), RED).add(sheet([[0.003, -0.08, -0.12], [0.003, -0.08, -0.38], [0.003, -0.4, -0.38], [0.003, -0.4, -0.12]]), GOLD2, Z, Z, 1, "glow").build(cloth1);
+  }
+  const scroll = grp(r.handL, 0, -0.02, 0.05);
+  {
+    const pb = new PB();
+    for (let i = 0; i < 9; i++) pb.add(box(0.026, 0.3, 0.008), i % 2 ? BAMBOO : BAMBOO2, [(i - 4) * 0.028, 0, 0.06 + Math.abs(i - 4) * 0.004]);
+    pb.add(cyl(0.004, 0.004, 0.28, 4), RED, [0, 0.1, 0.07], [0, 0, PI / 2]).add(cyl(0.004, 0.004, 0.28, 4), RED, [0, -0.1, 0.07], [0, 0, PI / 2]);
+    pb.build(scroll);
+  }
+  const aura = at(glowSprite(0x6ab0ff, 2.6, 0), 0, 1.2, 0); r.root.add(aura);
+  outline(r.root, 150);
+  const cast = caster(), move = mover();
+  return {
+    root: r.root, scale: 1.85,
+    update(e, t, dt) {
+      const m = move(e, dt), ct = cast(e, dt), b = busy(e), a = e.attack, ph = e.anim * 7;
+      r.root.position.y = e.y;
+      walk(r, m, ph, dt, 0);
+      r.torso.rotation.x = ease(r.torso.rotation.x, 0.02 + 0.08 * m - (b && a === 3 ? 0.1 : 0), 8, dt);
+      r.torso.rotation.y = ease(r.torso.rotation.y, b && a === 2 ? Math.sin(ct * 5) * 0.5 : Math.sin(t * 0.4) * 0.08, 7, dt);
+      r.head.rotation.set(b ? -0.12 : -0.02 + Math.sin(t * 0.9) * 0.03, b ? 0 : Math.sin(t * 0.5) * 0.25, 0);
+      // istirahat: panji tegak di samping, gulungan dibaca di depan dada
+      let rx = -0.25 - Math.sin(ph) * 0.12 * m, rz = 0.12, lx = -1.1, lz = -0.15, fx = -1.3;
+      if (b && a === 0) { rx = ct < 0.6 ? -2.9 : -1.6; rz = 0.05; fx = ct < 0.6 ? -0.2 : -1.0; }          // angkat panji → tebas ke depan: LEPAS!
+      else if (b && a === 1) { rx = -1.55; rz = -0.1; fx = -0.1; lx = -0.5; }                            // panji menunjuk ke musuh: SERBU!
+      else if (b && a === 2) { rx = -1.8 + Math.sin(ct * 9) * 0.7; rz = 0.4 + Math.sin(ct * 9) * 0.4; fx = -0.6; } // mengibas panji
+      else if (b && a === 3) { const u = Math.abs(Math.sin(ct * 7)); rx = -2.4 + u * 1.2; lx = -2.4 + u * 1.2; lz = -0.2; fx = -0.9; } // genderang perang
+      r.armR.rotation.x = ease(r.armR.rotation.x, rx, 10, dt); r.armR.rotation.z = ease(r.armR.rotation.z, rz, 10, dt);
+      r.armL.rotation.x = ease(r.armL.rotation.x, lx, 10, dt); r.armL.rotation.z = ease(r.armL.rotation.z, lz, 10, dt);
+      flag.rotation.x = ease(flag.rotation.x, fx + 1.3, 10, dt);
+      cloth1.rotation.y = Math.sin(t * 3.2) * 0.25 + m * 0.3;
+      scroll.visible = !(b && a === 3);
+      (aura.material as THREE.SpriteMaterial).opacity = b ? 0.25 + Math.sin(t * 6) * 0.08 : 0.08;
+    },
+  };
+}
+
+// =====================================================================================
+/** GUAN YU (Lantai 70) — Dewa Perang: wajah merah, JANGGUT PANJANG indah hingga dada, ikat kepala & jubah hijau di atas
+ *  zirah emas-hijau, menunggang KELINCI MERAH (kuda merah darah) dan memegang GOLOK NAGA HIJAU BULAN SABIT.
+ *  Kuda bersendi penuh (paha-betis-kuku), berderap, berdiri dua kaki sebelum melompat ke langit. */
+export function guanYuHD(): BossRig {
+  const SKIN = 0xc8664a, HAIR = 0x120e0c, GREEN = 0x1f6a3a, GREEN2 = 0x2f8a4e, DGREEN = 0x123e24, GOLD = 0xdcae44, GOLD2 = 0xffd870, STEEL = 0xd2dae2,
+    HORSE = 0x9a2a16, HORSE2 = 0x6e1a0c, MANE = 0x2a0a06, HOOF = 0x1a1210, RED = 0xb8221c, LEATHER = 0x3a2416;
+  const root = new THREE.Group();
+  const rearPivot = grp(root, 0, 0.95, -0.75);                 // poros kaki belakang untuk berdiri dua kaki
+  const horse = grp(rearPivot, 0, -0.95, 0.75);
+  // ── badan kuda (lathe & elipsoid halus) ──
+  const hb = new PB()
+    .add(sph(0.42, 28, 20), HORSE, [0, 1.18, 0], Z, [0.86, 0.95, 2.1])
+    .add(sph(0.4, 24, 18), HORSE, [0, 1.24, 0.68], Z, [0.9, 1.05, 1.0])
+    .add(sph(0.42, 24, 18), HORSE, [0, 1.24, -0.7], Z, [1.0, 1.0, 1.05])
+    .add(sph(0.3, 18, 14), HORSE2, [0, 0.96, 0.1], Z, [0.9, 0.6, 1.9])
+    // pelana kulit, alas pelana hijau berpinggiran emas, sanggurdi
+    .add(lathe([[0.38, 0], [0.4, 0.06], [0.36, 0.12]], 26, 0, TAU), LEATHER, [0, 1.52, -0.05], Z, [0.95, 1, 1.25])
+    .add(box(0.3, 0.12, 0.08), LEATHER, [0, 1.66, 0.36]).add(box(0.34, 0.1, 0.06), LEATHER, [0, 1.62, -0.48])
+    .add(cloth(0.95, 1.05, 0.55, 0.03, 0.05), GREEN, [0, 1.56, -0.05], [0, PI / 2, 0])
+    .add(cloth(0.95, 1.05, 0.55, 0.03, 0.05), GREEN, [0, 1.56, -0.05], [0, -PI / 2, 0]);
+  for (const s of [1, -1]) {
+    hb.add(box(0.012, 0.06, 1.0), GOLD, [s * 0.39, 1.03, -0.05]).add(taper([[s * 0.36, 1.5, 0], [s * 0.4, 1.1, 0.02], [s * 0.4, 0.82, 0.02]], 0.008, 0.008, 6, 4), LEATHER)
+      .add(lathe([[0.05, 0], [0.055, 0.02], [0.05, 0.05]], 10), GOLD, [s * 0.4, 0.78, 0.02], [0, 0, PI / 2]);
+    for (let k = 0; k < 4; k++) hb.add(sph(0.03, 8, 6), GOLD2, [s * 0.38, 1.38 - k * 0.1, 0.62 + k * 0.03], Z, [0.4, 1, 1]);
+  }
+  // tali dada dengan lonceng & rumbai merah
+  hb.add(lathe([[0.36, 0], [0.37, 0.05]], 24, -1.2, 2.4), RED, [0, 1.22, 0.78], [0.5, 0, 0], [1, 1, 0.7]).add(sph(0.06, 12, 10), GOLD, [0, 1.06, 1.06]);
+  hb.build(horse);
+  // leher & kepala
+  const neck = grp(horse, 0, 1.4, 0.85);
+  const np = new PB().add(taper([[0, -0.05, -0.05], [0, 0.25, 0.15], [0, 0.55, 0.38]], 0.27, 0.15, 14, 12), HORSE);
+  for (let i = 0; i < 11; i++) { const u = i / 10; np.add(plate([[-0.03, 0], [0.03, 0], [0.02, -0.26], [-0.01, -0.3]], 0.03, 0.006), i % 2 ? MANE : 0x3a120a, [(i % 2 ? 0.04 : -0.04), 0.1 + u * 0.48, -0.1 + u * 0.3], [0.9, i % 2 ? 0.4 : -0.4, 0]); }
+  np.build(neck);
+  const head = grp(neck, 0, 0.6, 0.42);
+  {
+    const h = new PB().add(sph(0.16, 20, 16), HORSE, [0, 0, 0], Z, [0.82, 1.0, 1.1])
+      .add(taper([[0, -0.02, 0.05], [0, -0.14, 0.26], [0, -0.24, 0.44]], 0.13, 0.085, 10, 12), HORSE)
+      .add(sph(0.09, 14, 10), HORSE2, [0, -0.25, 0.46], Z, [1, 0.8, 0.9])
+      // tali kekang emas-hijau, pelindung dahi
+      .add(lathe([[0.13, 0], [0.135, 0.03]], 18), GOLD, [0, -0.1, 0.2], [1.25, 0, 0], [0.85, 1, 1])
+      .add(plate([[-0.06, 0], [0.06, 0], [0.03, -0.2], [-0.03, -0.2]], 0.014, 0.004), GOLD, [0, 0.08, 0.16], [-0.9, 0, 0])
+      .add(sph(0.025, 8, 6), 0x40e090, [0, 0.03, 0.2], Z, 1, "glow");
+    for (const s of [1, -1]) h.aim(cone(0.045, 0.16, 8), HORSE, [s * 0.07, 0.15, -0.04], [s * 0.25, 1, -0.2])
+      .add(sph(0.026, 10, 8), 0x140806, [s * 0.11, 0.02, 0.1]).add(sph(0.009, 6, 5), 0xffffff, [s * 0.125, 0.03, 0.115], Z, 1, "glow")
+      .add(sph(0.018, 8, 6), 0x1a0606, [s * 0.04, -0.28, 0.54]);
+    for (let i = 0; i < 5; i++) h.add(plate([[-0.02, 0], [0.02, 0], [0.015, -0.16], [0, -0.2]], 0.02, 0.005), MANE, [(i - 2) * 0.02, 0.15, 0.02], [-0.6 - i * 0.1, 0, (i - 2) * 0.2]);
+    h.build(head);
+  }
+  // kaki bersendi: paha → betis → kuku
+  const legs = ([[1, true], [-1, true], [1, false], [-1, false]] as const).map(([s, front]) => {
+    const hip = grp(horse, s * 0.22, 1.08, front ? 0.72 : -0.74);
+    const up = new PB().add(sph(front ? 0.17 : 0.22, 14, 10), HORSE, [0, -0.05, front ? 0 : -0.04], Z, [0.85, 1.4, 1.1])
+      .add(taper([[0, -0.1, 0], [0, -0.3, front ? 0.02 : -0.06], [0, -0.5, front ? 0.0 : -0.1]], front ? 0.13 : 0.15, 0.075, 10, 10), HORSE);
+    up.build(hip);
+    const knee = grp(hip, 0, -0.5, front ? 0 : -0.1);
+    const kp = new PB().add(sph(0.075, 10, 8), HORSE2).add(taper([[0, 0, 0], [0, -0.2, 0.01], [0, -0.4, 0.03]], 0.06, 0.05, 8, 8), HORSE2)
+      .add(sph(0.06, 8, 6), MANE, [0, -0.4, 0.03], Z, [1.2, 0.9, 1.3])
+      .add(cyl(0.065, 0.075, 0.09, 12), HOOF, [0, -0.47, 0.04]);
+    kp.build(knee);
+    return { hip, knee, s, front };
+  });
+  const tail = grp(horse, 0, 1.36, -1.08);
+  {
+    const tp = new PB().add(sph(0.06, 10, 8), HORSE2);
+    for (let i = 0; i < 7; i++) { const sx = (i - 3) * 0.022; tp.add(taper([[sx, 0, 0], [sx * 2, -0.25, -0.22], [sx * 3, -0.65, -0.3], [sx * 3.5, -0.95, -0.22]], 0.035, 0.008, 12, 6), i % 2 ? MANE : 0x3a120a); }
+    tp.build(tail);
+  }
+  // ── penunggang: tubuh anime HD yang sama dengan hero ──
+  const r = human({ skin: SKIN, top: GREEN, arm: DGREEN, hand: SKIN, leg: DGREEN, boot: 0x1a1a14, w: 1.22 }, 0.19);
+  r.root.position.set(0, 0.72, -0.05);
+  horse.add(r.root);
+  const tpb = new PB().add(lathe([[0.13, 0.02], [0.15, 0.18], [0.18, 0.32], [0.185, 0.42], [0.13, 0.47]], 28), GOLD, Z, Z, [1, 1, 0.8]);
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 14; i++) { const aa = (i / 14) * TAU + row * 0.22; tpb.add(box(0.052, 0.048, 0.014), row % 2 ? GREEN2 : GOLD, [Math.sin(aa) * 0.17, 0.12 + row * 0.058, Math.cos(aa) * 0.136], [0.08, aa, 0]); }
+  tpb.add(lathe([[0.155, 0.0], [0.16, 0.08]], 28), DGREEN, Z, Z, [1, 1, 0.82]).add(sph(0.07, 14, 12), GOLD2, [0, 0.04, 0.135], Z, [1.2, 1, 0.5]);
+  for (const s of [1, -1]) {
+    tpb.add(sph(0.1, 16, 12), GOLD, [s * 0.23, 0.42, 0], Z, [1.1, 0.7, 1.1]);
+    for (let k = 0; k < 3; k++) tpb.add(plate([[-0.085, 0], [0.085, 0], [0.095, -0.07], [-0.095, -0.07]], 0.014, 0.004), k % 2 ? GREEN2 : GOLD, [s * (0.24 + k * 0.012), 0.36 - k * 0.05, 0], [0, s * PI / 2, s * (0.45 + k * 0.1)]);
+  }
+  tpb.build(r.torso);
+  new PB().add(lathe([[0.15, 0.03], [0.2, -0.16], [0.27, -0.5]], 28, 0.5, TAU - 1.0), GREEN, Z, Z, [1, 1, 0.9]).add(lathe([[0.265, -0.47], [0.275, -0.52]], 28, 0.5, TAU - 1.0), GOLD).build(r.hips);
+  const cape = grp(r.torso, 0, 0.45, -0.15);
+  new PB().add(cloth(0.42, 0.66, 1.3, -0.06, -0.14), GREEN2, Z, [0.1, PI, 0]).add(cloth(0.42, 0.66, 0.05, -0.06, -0.14), GOLD, [0, -1.27, 0.02], [0.1, PI, 0]).build(cape);
+  const hd = animeSkull(new PB(), SKIN, false, 1.1);
+  hd.add(sph(0.162, 24, 18), HAIR, [0, 0.04, -0.045], Z, [1.03, 1, 1.03])
+    // ikat kepala/tutup kepala hijau (futou) dengan simpul & ekor kain
+    .add(sph(0.168, 24, 16), GREEN, [0, 0.07, -0.04], Z, [1.04, 0.85, 1.04])
+    .add(lathe([[0.17, 0.0], [0.172, 0.04]], 24), GOLD, [0, 0.02, -0.04])
+    .add(sph(0.03, 10, 8), 0x40e090, [0, 0.07, 0.125], Z, 1, "glow");
+  // janggut panjang terkenal (meimei gong): beberapa helai panjang sampai dada + kumis
+  for (let i = 0; i < 7; i++) { const sx = (i - 3) * 0.02; hd.add(taper([[sx, -0.1, 0.11], [sx * 1.2, -0.25, 0.14], [sx * 0.9, -0.45, 0.14], [sx * 0.4, -0.62, 0.11]], 0.022, 0.006, 12, 6), HAIR); }
+  for (const s of [-1, 1]) hd.add(taper([[s * 0.01, -0.06, 0.15], [s * 0.06, -0.075, 0.145], [s * 0.1, -0.13, 0.12]], 0.01, 0.003, 8, 4), HAIR);
+  hd.build(r.head);
+  animeFace(new PB(), { eye: 0x1a120e, eye2: 0x6a3a1a, lash: 0x0c0a0a, brow: HAIR, sharp: 1, lip: 0x8a3a2a }).build(r.head);
+  const scarf = grp(r.head, 0, 0.1, -0.16);
+  new PB().add(cloth(0.06, 0.08, 0.5, 0.01, 0), GREEN, [0.04, 0, 0], [0.2, PI, 0.1]).add(cloth(0.06, 0.08, 0.45, 0.01, 0), GREEN2, [-0.04, 0, 0], [0.2, PI, -0.1]).build(scarf);
+  // Golok Naga Hijau Bulan Sabit (Qinglong Yanyue Dao)
+  const glaive = grp(r.handR);
+  {
+    const pb = new PB();
+    pb.add(cyl(0.028, 0.028, 2.7, 10), 0x3a1a10, [0, 0, 0.45], [PI / 2, 0, 0])
+      .add(cyl(0.042, 0.042, 0.12, 12), GOLD, [0, 0, 1.78], [PI / 2, 0, 0])
+      .add(plate([[0, 0], [0.12, 0.05], [0.24, 0.3], [0.28, 0.62], [0.2, 0.95], [0.05, 1.12], [0.02, 0.8], [0.0, 0.3]], 0.022, 0.006), STEEL, [0, 0, 1.82], [PI / 2, 0, PI / 2])
+      .add(taper([[0, -0.06, 1.9], [0, -0.15, 2.2], [0, -0.16, 2.5], [0, -0.08, 2.75]], 0.016, 0.006, 12, 5), 0x40e090, Z, Z, 1, "glow")
+      .add(plate([[0, 0], [0.06, 0.04], [0.04, 0.16], [-0.02, 0.1]], 0.02, 0.005), GOLD, [0, 0.03, 1.84], [PI / 2, 0, -PI / 2]);
+    for (let i = 0; i < 6; i++) { const aa = (i / 6) * TAU; pb.aim(cone(0.022, 0.24, 4), RED, [Math.cos(aa) * 0.03, Math.sin(aa) * 0.03, 1.72], [Math.cos(aa) * 0.4, Math.sin(aa) * 0.4 - 0.8, -0.4]); }
+    pb.aim(cone(0.04, 0.18, 6), GOLD, [0, 0, -0.92], [0, 0, -1]);
+    pb.build(glaive);
+  }
+  const aura = at(glowSprite(0x40e090, 4.2, 0), 0, 1.8, 0); root.add(aura);
+  outline(root, 150);
+  const cast = caster(), move = mover();
+  let rear = 0, gaitPh = 0;
+  return {
+    root, scale: 1.85,
+    update(e, t, dt) {
+      const m = move(e, dt), ct = cast(e, dt), b = busy(e), a = e.attack;
+      const charging = !!e.mv && e.mv.h === 0, airborne = e.y > 0.4;
+      const gallop = airborne ? 0 : Math.max(Math.min(1.4, m), charging ? 1.6 : 0);
+      gaitPh += dt * (3 + gallop * 6.5);
+      const ph = gaitPh;
+      rear = ease(rear, b && a === 1 && !airborne && ct < 0.35 ? 1 : 0, 7, dt);
+      root.position.y = e.y;
+      rearPivot.rotation.x = -rear * 0.6 + (airborne ? -0.25 : 0);
+      horse.position.y = -0.95 + Math.max(0, Math.sin(ph * 2)) * 0.12 * gallop + Math.sin(t * 1.6) * 0.01;
+      horse.rotation.x = Math.sin(ph * 2 + 0.6) * 0.05 * gallop;
+      neck.rotation.x = 0.1 + (charging ? 0.35 : 0) + Math.sin(ph * 2) * 0.12 * gallop - rear * 0.35 + Math.sin(t * 1.3) * 0.03;
+      head.rotation.x = 0.55 + Math.sin(t * 1.7) * 0.05 + (charging ? 0.2 : 0);
+      tail.rotation.x = -0.15 - gallop * 0.45 + Math.sin(t * 3 + 1) * 0.12;
+      tail.rotation.y = Math.sin(t * 2.2) * 0.2;
+      for (const { hip, knee, s, front } of legs) {
+        if (airborne) { hip.rotation.x = front ? -0.9 : 0.8; knee.rotation.x = front ? 1.5 : -0.6; continue; }   // kaki terlipat saat melayang
+        if (front && rear > 0.05) { hip.rotation.x = -1.2 * rear + Math.sin(t * 10 + s) * 0.3 * rear; knee.rotation.x = 1.4 * rear; continue; }
+        const off = (front ? 0 : PI * 0.9) + (s > 0 ? 0 : 0.5), sw = Math.sin(ph + off);
+        const idle = gallop < 0.05 ? Math.sin(t * 0.8 + off) * 0.03 : 0;
+        hip.rotation.x = sw * 0.55 * gallop + idle + (front ? 0 : rear * 0.5);
+        knee.rotation.x = front ? Math.max(0, -Math.cos(ph + off)) * 1.1 * gallop : -Math.max(0, Math.cos(ph + off)) * 0.8 * gallop;
+      }
+      // penunggang duduk: paha mengapit pelana, tubuh mengikuti irama derap
+      r.legL.rotation.set(-0.55, 0, 0.5); r.legR.rotation.set(-0.55, 0, -0.5);
+      r.hips.position.y = 0.92 + Math.max(0, Math.sin(ph * 2 + 1)) * 0.05 * gallop;
+      r.torso.rotation.x = ease(r.torso.rotation.x, 0.05 + gallop * 0.12 + (charging ? 0.25 : 0) - rear * 0.25, 9, dt);
+      r.torso.rotation.y = ease(r.torso.rotation.y, b && a === 2 ? (ct < 0.8 ? -1.0 : ct < 1.0 ? 1.0 : ct < 1.6 ? -1.0 : 0.3) : b && a === 3 ? Math.sin(ct * 12) * 0.9 : 0, 10, dt);
+      r.head.rotation.set(-0.05, Math.sin(t * 0.5) * 0.12, 0);
+      let rx = -0.6 - Math.sin(ph) * 0.08 * gallop, rz = 0.2, lx = -0.9, lz = -0.25, gx = 0;
+      if (charging) { rx = -1.3; rz = 0.05; lx = -1.2; gx = 0.35; }                                          // golok diturunkan, menerjang
+      else if (b && a === 1) { rx = airborne ? -3.0 : -2.6; lx = -2.4; rz = 0.1; lz = -0.1; }                 // golok diangkat ke langit
+      else if (b && a === 2) { rx = -1.4; rz = 1.0; lx = -1.3; lz = -0.6; }                                   // sapuan bulan sabit
+      else if (b && a === 3) { const u = (ct % 0.5) / 0.5; rx = -2.6 + u * 2.2; lx = -2.4 + u * 2.0; rz = 0.2; }
+      r.armR.rotation.x = ease(r.armR.rotation.x, rx, 12, dt); r.armR.rotation.z = ease(r.armR.rotation.z, rz, 12, dt);
+      r.armL.rotation.x = ease(r.armL.rotation.x, lx, 12, dt); r.armL.rotation.z = ease(r.armL.rotation.z, lz, 12, dt);
+      glaive.rotation.x = ease(glaive.rotation.x, gx, 10, dt);
+      cape.rotation.x = 0.15 + gallop * 0.55 + (airborne ? 0.6 : 0) + Math.sin(t * 2.5) * 0.06;
+      scarf.rotation.x = 0.3 + gallop * 0.5 + Math.sin(t * 4) * 0.1;
+      (aura.material as THREE.SpriteMaterial).opacity = (b && a === 1) || airborne ? 0.4 + Math.sin(t * 9) * 0.1 : e.hp < e.maxHp * 0.5 ? 0.18 : 0;
     },
   };
 }
