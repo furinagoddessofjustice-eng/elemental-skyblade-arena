@@ -33,7 +33,8 @@ export const WORLD_ATTACKS = [
   // World Boss 25/50/75/100: indeks 0-1 = skill Fase 1, indeks 2-4 = skill Fase 2, indeks 7 = ultimate (Fase 2).
   ["Napas Tri-Glasial", "Hujan Icicle", "Terjangan Gorgon", "Hutan Kristal", "Cincin Nol Mutlak", "", "", "NUKE: Badai Salju Abadi"],
   ["Tebasan Pedang Magma", "Palu Meteor", "Sungai Lava", "Lompatan Kaldera", "Rantai Geiser Magma", "", "", "NUKE: Meteor Lava Raksasa"],
-  ["Napas Api Bintang", "Hujan Komet Gelap", "Pusaran Singularitas", "Tukikan Bintang Mati", "Sabit Bintang Mati", "", "", "NUKE: Supernova Galaksi"],
+  // REVISI Lantai 75: Qin Shi Huang — indeks dipakai langsung oleh qinAI (engine.ts), 3 skill per fase.
+  ["Heavenly Hand of Defense", "Tortoise Ripple", "Mount Tai Dragon Claw", "White Tiger Crescent Moon", "Crossbow Form", "Chi You: Halberd Form", "Shi Huang Yan-Cut", "Goujian's Parry & Riposte", "Sovereign's Judgment"],
   ["Vonis Pedang Salib", "Timbangan Dosa", "Rantai Hukuman", "Palu Vonis", "Mata Pengadilan", "", "", "NUKE: Putusan Akhir"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
 ] as const;
@@ -157,7 +158,8 @@ export function organicArenaRadius(stage: number, angle: number) {
   if (stage === 25) return k * (26 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1);
   // REVISI: kawah World Boss 50 diperluas lagi (24 → 29) — kawah terbuka tanpa pembatas
   if (stage === 50) return k * (29 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
-  if (stage === 75) return k * (17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9);
+  // REVISI Lantai 75: Colosseum Kekaisaran Qin — lantai batu bundar sempurna yang luas
+  if (stage === 75) return k * QIN_ARENA_R;
   if (stage === 100) {
     const c = Math.cos(angle), s = Math.sin(angle);
     return k / Math.sqrt((c * c) / (20 * 20) + (s * s) / (22 * 22));
@@ -177,7 +179,12 @@ export function isFrostStage(stage: number) { return stage >= 1 && stage <= 24; 
 /** REVISI Lantai 26-49: arena kawah gunung berapi aktif, lebih luas lagi. */
 export const VOLCANO_ARENA_R = 30;
 export function isVolcanoStage(stage: number) { return stage >= 26 && stage <= 49; }
-export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : isVolcanoStage(stage) ? VOLCANO_ARENA_R : ARENA_R; }
+/** REVISI Lantai 51-74: plaza istana di pegunungan Tiongkok, seluas arena kawah. */
+export const CHINA_ARENA_R = 30;
+export function isChinaStage(stage: number) { return stage >= 51 && stage <= 74; }
+/** Jari-jari lantai Colosseum Qin (sebelum dikali WORLD_ARENA_SCALE). */
+export const QIN_ARENA_R = 24;
+export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : isVolcanoStage(stage) ? VOLCANO_ARENA_R : isChinaStage(stage) ? CHINA_ARENA_R : ARENA_R; }
 export function constrainTerrain(stage: number, x: number, z: number) {
   if (stage === 25 || stage === 50 || stage === 75 || stage === 100 || stage === SECRET_STAGE) {
     const length = Math.hypot(x, z);
@@ -410,7 +417,8 @@ export const BOSSES = [
 export const WORLD_BOSSES = [
   { name: "Cerberus Glasial", title: "Anjing Penjaga Neraka Beku", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
   { name: "Agni Penjaga Kaldera", title: "Raksasa Gunung Berapi", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
-  { name: "Naga Bintang Mati", title: "Abyssal Star Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
+  // REVISI Lantai 75: Qin Shi Huang — 3 bar nyawa (3 fase). HP per bar sedikit lebih kecil karena ada 3 bar.
+  { name: "Qin Shi Huang", title: "Kaisar Pertama Tiongkok", hp: 22000, atk: 330, r: 1.5, speed: 4.2 },
   { name: "Hakim Surgawi", title: "Sang Penimbang Dosa", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
   { name: "Gilgamesh", title: "King of Heroes", hp: 50000, atk: 420, r: 1.6, speed: 3.4 },
 ] as const;
@@ -504,6 +512,13 @@ export const MINI_BOSSES = [
   // Lantai 45: Kuyang — kepala wanita bermata merah yang terbang bersama organ dalamnya (jantung, paru, usus) dari Kalimantan;
   // tertawa melengking, menghisap darah, usus terjulur menjerat korban.
   { name: "Kuyang", hp: 6600, atk: 235, r: 1.8, speed: 5.0, c: 4, skills: ["Tawa Melengking", "Usus Penjerat", "Hisapan Darah Kuyang", "Hujan Darah"] },
+  // REVISI Lantai 55: Ming — kesatria wanita tingkat tinggi, sangat lincah, 7 pedang terbang mengikutinya.
+  { name: "Ming", hp: 6800, atk: 230, r: 1.2, speed: 6.2, c: 0, skills: ["Tujuh Pedang Bintang Biduk", "Tarian Bayangan Walet", "Hujan Pedang Langit", "Penjara Tujuh Pedang"] },
+  // REVISI Lantai 60: Xiao (tombak) & Ming (pedang) — saudara kembar, muncul bersamaan.
+  { name: "Xiao", hp: 5200, atk: 230, r: 1.3, speed: 5.4, c: 4, skills: ["Tusukan Naga Menembus Awan", "Pusaran Tombak Badai", "Lompatan Naga Jatuh"] },
+  { name: "Ming", hp: 4800, atk: 220, r: 1.2, speed: 6.0, c: 0, skills: ["Tujuh Pedang Bintang Biduk", "Tarian Bayangan Walet", "Hujan Pedang Langit"] },
+  // REVISI Lantai 65: Lu Bu — jenderal perang terkuat, halberd Fangtian Huaji.
+  { name: "Lu Bu", hp: 9000, atk: 255, r: 1.7, speed: 4.6, c: 4, skills: ["Sapuan Fangtian Huaji", "Serbuan Kuda Merah", "Amukan Dewa Perang", "Hantaman Pembelah Bumi"] },
 ] as const;
 /** Indeks MINI_BOSSES untuk stage boss biasa: zona × 2 + varian. */
 export function miniBossIndex(wave: number) {
@@ -511,15 +526,35 @@ export function miniBossIndex(wave: number) {
   if (mobZone(wave) === 0) return ([0, 1, 8, 9] as const)[Math.max(0, Math.min(3, Math.floor((Math.max(1, wave) - 1) / BOSS_EVERY)))]!;
   // Lantai 26-50: 30 Iblis Neraka, 35 Banteng Neraka, 40 Banaspati, 45 Kuyang.
   if (mobZone(wave) === 1) return ([2, 3, 10, 11] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
+  // REVISI Lantai 51-75: 55 Ming, 60 Xiao (+ kembarannya Ming, lihat TWIN_MINI), 65 Lu Bu, 70 tetap Wendigo.
+  if (mobZone(wave) === 2) return ([12, 13, 15, 5] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
   return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave)));
 }
+/** Lantai 60: Xiao (indeks 13) selalu ditemani kembarannya Ming (indeks 14). */
+export const TWIN_MINI = { lead: 13, twin: 14 } as const;
+/** Qin Shi Huang (Lantai 75): angka mekanik 3 fase. dmg = % Max HP pemain (adil di ascension berapa pun). */
+export const QIN = {
+  lives: 3,
+  modelScale: 1.55,
+  parry: { dur: 2, slamR: 5.5, slamDmg: 0.12, push: 9 },
+  ripple: { speed: 16, r: 1.4, range: 30, weak: 4, weakMul: 0.35, slow: 0.55, dmg: 0.07 },
+  claw: { hits: 3, gap: 0.42, reach: 5.2, ang: 0.8, dmg: 0.09, breakDmg: 0.16 },
+  tiger: { len: 34, w: 3.2, speed: 26, dmg: 0.2 },
+  crossbow: { len: 22, w: 2.2, dmg: 0.22 },
+  halberd: { rings: 3, gap: 0.55, band: 3, dmg: 0.16 },
+  yan: { charge: 3, r: 46, ang: 1.45, dmg: 0.92 },
+  riposte: { slashes: 5, gap: 0.16, dmg: 0.045, bleed: 6, bleedDps: 0.012 },
+  judgment: { dashes: 3, dashT: 0.32, rise: 0.7, r: 13, dmg: 0.4 },
+  critRecoil: 0.18,
+} as const;
 /** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
 export const WORLD_PHASE_SKILLS = [[0, 1], [2, 3, 4]] as const;
 export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
+  if (miniBossIndex(wave) === TWIN_MINI.lead) return "Xiao & Ming";
   return MINI_BOSSES[miniBossIndex(wave)]?.name ?? ZONE_BOSS_NAMES[mobZone(wave)]![miniBossVariant(wave)]!;
 }
-export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Rift Galaksi Bintang Mati", "Tahta Surgawi di Atas Awan", "Uruk · Senja Babylonia"] as const;
+export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Tahta Surgawi di Atas Awan", "Uruk · Senja Babylonia"] as const;
 export const WEATHER_NAMES = ["Hutan Salju Mencekam", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {
