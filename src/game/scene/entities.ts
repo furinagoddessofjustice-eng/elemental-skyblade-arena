@@ -10,6 +10,7 @@ import { ALI_HERO, KING, KING_BOSS } from "../rules";
 import { buildBosses, type BossRig } from "./bosses";
 import { flyerGeo, heavyGeo, casterGeo } from "./mobs";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
+import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
@@ -610,6 +611,22 @@ export function createEntities() {
     }));
   }
   const frostN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  // REVISI Lantai 26-50: mob kroco zona Kawah Gunung Berapi juga HD bersendi (volcanoMobs.ts).
+  const volKinds = buildVolcanoMobParts();
+  const volIM: typeof frostIM = {};
+  for (const k of [0, 1, 3, 4, 5] as const) {
+    volIM[k] = volKinds[k].map((pt, i) => ({
+      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
+      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
+      pivot: pt.pivot,
+      parent: VOLCANO_PARENTS[k][i] ?? -1,
+    }));
+  }
+  const volN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  const HD_ZONES = [
+    { im: frostIM, n: frostN, pose: poseFrostPart, scale: FROST_SCALE },
+    { im: volIM, n: volN, pose: poseVolcanoPart, scale: VOLCANO_SCALE },
+  ];
   const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = [0, 1, 2, 3, 4, 5].map(() => new THREE.Matrix4());
   const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
   const arrows = inst(new PB().aim(cyl(0.02, 0.02, 1.1, 4), 0xe8f6ff, [0, 0, -0.3], [0, 0, 1], 1, "glow").aim(shard(0.09, 0.5, 0.5), 0xffffff, [0, 0, 0.2], [0, 0, 1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, 0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0, -0.6, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [0.6, 0, -1], 1, "glow").aim(shard(0.07, 0.3), 0x9fd4ff, [0, 0, -0.75], [-0.6, 0, -1], 1, "glow").geometry("glow")!, m.glow, 48);
@@ -2100,6 +2117,100 @@ export function createEntities() {
     }
   });
 
+  // ---- REVISI FX.EXCALIBEAM: pancaran cahaya emas LURUS dari pedang Arthur ke target.
+  //      Inti putih menyilaukan + selubung emas + dua sayap cahaya, ujungnya melaju cepat ke depan lalu memudar.
+  pool(FX.EXCALIBEAM, 3, () => {
+    const g = new THREE.Group();
+    g.rotation.order = "YXZ";
+    const mk = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+    const cyl1 = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); cyl1.translate(0, 0.5, 0); cyl1.rotateX(PI / 2);
+    const tip = new THREE.SphereGeometry(1, 20, 14);
+    const wing = new THREE.PlaneGeometry(1, 1); wing.translate(0, 0, 0.5); wing.rotateX(-PI / 2);
+    g.add(new THREE.Mesh(cyl1, mk(0xffd866, 0.55)));      // selubung emas
+    g.add(new THREE.Mesh(cyl1, mk(0xffffff, 0.95)));      // inti putih
+    g.add(new THREE.Mesh(wing, mk(0xffe9a0, 0.5)));        // bilah cahaya mendatar
+    g.add(new THREE.Mesh(tip, mk(0xffffff, 0.9)));         // kepala cahaya
+    return g;
+  }, (ob, f, k, t) => {
+    const len = Math.max(1, Math.hypot(f.x2 - f.x, f.z2 - f.z));
+    const travel = Math.min(1, f.t / Math.max(0.05, f.v || 0.3));
+    const ee = 1 - (1 - travel) * (1 - travel);
+    const out = f.t > (f.v || 0.3) ? (f.t - (f.v || 0.3)) / Math.max(0.05, f.dur - (f.v || 0.3)) : 0;
+    const fade = Math.max(0, 1 - out);
+    const L = len * ee;
+    ob.position.set(f.x, f.y, f.z);
+    ob.rotation.set(0, f.yaw, 0);
+    const [shell, core, wingM, tipM] = ob.children as THREE.Mesh[];
+    const R = f.r * (0.7 + 0.5 * Math.sin(Math.min(1, f.t / 0.35) * PI * 0.5)) * (1 + out * 0.4);
+    shell!.scale.set(R, R, L); core!.scale.set(R * 0.35 * (1 - out * 0.6), R * 0.35 * (1 - out * 0.6), L);
+    wingM!.scale.set(R * 3.2, 1, L);
+    tipM!.position.set(0, 0, L); tipM!.scale.setScalar(R * (1.2 + Math.sin(t * 40) * 0.08) * fade);
+    matOf(shell!).opacity = 0.55 * fade; matOf(core!).opacity = 0.95 * fade; matOf(wingM!).opacity = 0.45 * fade; matOf(tipM!).opacity = 0.9 * fade;
+    const hx = f.x + Math.sin(f.yaw) * L, hz = f.z + Math.cos(f.yaw) * L;
+    halo(hx, f.y, hz, R * 5 * fade, 1, 0.95);
+    halo(f.x + Math.sin(f.yaw) * L * 0.5, f.y, f.z + Math.cos(f.yaw) * L * 0.5, R * 4 * fade, 1, 0.4);
+    halo(f.x, f.y, f.z, R * 3.5 * fade, 6, 0.8);
+    for (let i = 0; i < 3; i++) if (Math.random() < fade) {
+      const along = Math.random() * L, a = Math.random() * TAU, rr = R * (0.4 + Math.random() * 0.9);
+      emit(1, f.x + Math.sin(f.yaw) * along + Math.cos(f.yaw) * Math.cos(a) * rr, Math.max(0.1, f.y + Math.sin(a) * rr), f.z + Math.cos(f.yaw) * along - Math.sin(f.yaw) * Math.cos(a) * rr, 1, 3.2, 1.5, 0.5, 0.22);
+    }
+  });
+  // ---- REVISI FX.EXBLAST: ledakan cahaya Excalibur yang megah.
+  //      Bola cahaya putih→emas mengembang, pilar cahaya menembus langit, tiga gelombang kejut, 12 sinar bintang memancar,
+  //      kilau salib (lens flare) dan hujan percikan emas.
+  pool(FX.EXBLAST, 3, () => {
+    const g = new THREE.Group();
+    const mk = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mk(0xfff4c8, 0.9));
+    const ball2 = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mk(0xffc040, 0.5));
+    const pg = new THREE.CylinderGeometry(1, 1.4, 1, 28, 1, true); pg.translate(0, 0.5, 0);
+    const pillar = new THREE.Mesh(pg, mk(0xffffff, 0.85));
+    const pillar2 = new THREE.Mesh(pg, mk(0xffd866, 0.5));
+    const ringG = new THREE.RingGeometry(0.86, 1, 64); ringG.rotateX(-PI / 2);
+    const rings = [0, 1, 2].map((i) => new THREE.Mesh(ringG, mk(i === 1 ? 0xffffff : 0xffd866, 0.8)));
+    const rayG = new THREE.ConeGeometry(0.12, 1, 6, 1, true); rayG.translate(0, 0.5, 0);
+    const rays = new THREE.Group();
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(rayG, mk(i % 2 ? 0xffffff : 0xffe08a, 0.8)); m.rotation.set(0, (i / 12) * TAU, PI / 2 - 0.35 - (i % 3) * 0.22); rays.add(m); }
+    const flare = new THREE.Group();
+    for (let i = 0; i < 2; i++) { const sp = glowSprite(0xffffff, 1, 0.9); (sp.material as THREE.SpriteMaterial).rotation = i * PI / 2; (sp.material as THREE.SpriteMaterial).fog = false; flare.add(sp); }
+    g.add(ball, ball2, pillar, pillar2, ...rings, rays, flare);
+    return g;
+  }, (ob, f, k, t) => {
+    ob.position.set(f.x, 0, f.z);
+    const R = f.r;
+    const [ball, ball2, pillar, pillar2, r1, r2, r3, rays, flare] = ob.children as THREE.Mesh[];
+    const boom = Math.min(1, k / 0.22), e1 = 1 - (1 - boom) ** 3;
+    const fade = k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5);
+    ball!.position.y = ball2!.position.y = R * 0.15;
+    ball!.scale.setScalar(R * (0.25 + 0.55 * e1) * (1 - Math.max(0, k - 0.4) * 0.8));
+    ball2!.scale.setScalar(R * (0.35 + 0.75 * e1));
+    matOf(ball!).opacity = 0.95 * fade; matOf(ball2!).opacity = 0.5 * fade;
+    const ph = Math.min(1, k / 0.12);
+    pillar!.scale.set(R * 0.22 * (1 - k * 0.6), 60 * ph, R * 0.22 * (1 - k * 0.6));
+    pillar2!.scale.set(R * 0.42 * (1 + k * 0.3), 60 * ph, R * 0.42 * (1 + k * 0.3));
+    matOf(pillar!).opacity = 0.9 * fade; matOf(pillar2!).opacity = 0.45 * fade;
+    [r1, r2, r3].forEach((r, i) => {
+      const kk = Math.max(0, Math.min(1, (k - i * 0.1) / 0.6));
+      r!.position.y = 0.15 + i * 0.05;
+      r!.scale.setScalar(R * (0.2 + 1.35 * (1 - (1 - kk) ** 2)) * (1 + i * 0.12));
+      matOf(r!).opacity = 0.85 * (1 - kk) * (kk > 0 ? 1 : 0);
+    });
+    rays!.position.y = R * 0.15;
+    rays!.rotation.y = t * 0.6;
+    rays!.scale.setScalar(R * 1.4 * e1 * fade);
+    rays!.children.forEach((c) => { matOf(c).opacity = 0.75 * fade; });
+    flare!.position.set(0, R * 0.25, 0);
+    const fl = R * 4.5 * e1 * (1 - k) * (1 + Math.sin(t * 30) * 0.05);
+    flare!.children.forEach((c) => { c.scale.set(Math.max(0.01, fl), Math.max(0.01, fl * 0.07), 1); ((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.9 * (1 - k); });
+    halo(f.x, R * 0.2, f.z, R * 3.2 * fade, 1, 0.9);
+    halo(f.x, R * 0.2, f.z, R * 1.6 * fade, 6, 1);
+    const n = Math.round(6 * fade);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, r = Math.random() * R * 1.1;
+      emit(1, f.x + Math.cos(a) * r, 0.3 + Math.random() * R * 0.6, f.z + Math.sin(a) * r, 1, 4, 3, 1.0, 0.3);
+    }
+  });
+
   // ---- FX.SANDWAVE: dinding pasir gurun melengkung yang menyapu ke depan (Ali)
   const duneGeo = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 28, 3, true, -0.55, 1.1); g.translate(0, 0.5, 0); return g; })();
   pool(FX.SANDWAVE, 12, () => {
@@ -2572,9 +2683,10 @@ let ni = 0, nshield = 0, nelite = 0;
       o.position.set(e.x, e.y, e.z);
       const z = Math.max(0, Math.min(3, e.zone));
       // ---- REVISI: mob HD bersendi untuk zona Es (lantai 1-25)
-      const fset = z === 0 ? frostIM[e.kind] : undefined;
-      if (fset && (frostN[e.kind] ?? 0) < (FROST_CAP[e.kind] ?? 0)) {
-        const k = e.kind, idx = frostN[k]!++;
+      const hz = z <= 1 ? HD_ZONES[z]! : undefined;
+      const fset = hz ? hz.im[e.kind] : undefined;
+      if (hz && fset && (hz.n[e.kind] ?? 0) < (FROST_CAP[e.kind] ?? 0)) {
+        const k = e.kind, idx = hz.n[k]!++;
         const moving = e.freezeT > 0 ? 0 : 1;
         let bob = 0;
         if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
@@ -2585,7 +2697,7 @@ let ni = 0, nshield = 0, nelite = 0;
         if (k === 0) {
           const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
           o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
-        } else o.scale.setScalar(sc * (FROST_SCALE[k] ?? 1) * (hit ? 1.1 : 1));
+        } else o.scale.setScalar(sc * (hz.scale[k] ?? 1) * (hit ? 1.1 : 1));
         o.updateMatrix();
         fBase.copy(o.matrix);
         if (e.freezeT > 0) fCol.setRGB(0.65, 0.95, 1.5);
@@ -2594,7 +2706,7 @@ let ni = 0, nshield = 0, nelite = 0;
         else fCol.setRGB(1, 1, 1);
         for (let pi = 0; pi < fset.length; pi++) {
           const pt = fset[pi]!;
-          poseFrostPart(k, pi, e, t, fEuler);
+          hz.pose(k, pi, e, t, fEuler);
           const pp = pt.parent >= 0 ? fset[pt.parent]!.pivot : null;
           fV.set(pt.pivot[0] - (pp ? pp[0] : 0), pt.pivot[1] - (pp ? pp[1] : 0), pt.pivot[2] - (pp ? pp[2] : 0));
           fLocal.compose(fV, fQ.setFromEuler(fEuler), fS);
@@ -2650,14 +2762,14 @@ let ni = 0, nshield = 0, nelite = 0;
     shieldBubbles.instanceMatrix.needsUpdate = eliteRings.instanceMatrix.needsUpdate = true;
     if (shieldBubbles.instanceColor) shieldBubbles.instanceColor.needsUpdate = true;
     if (eliteRings.instanceColor) eliteRings.instanceColor.needsUpdate = true;
-    for (const k of [0, 1, 3, 4, 5]) {
-      for (const pt of frostIM[k]!) for (const im of [pt.lit, pt.glow]) {
+    for (const hz of HD_ZONES) for (const k of [0, 1, 3, 4, 5]) {
+      for (const pt of hz.im[k]!) for (const im of [pt.lit, pt.glow]) {
         if (!im) continue;
-        im.count = frostN[k] ?? 0;
+        im.count = hz.n[k] ?? 0;
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
       }
-      frostN[k] = 0;
+      hz.n[k] = 0;
     }
     for (let i = 0; i < 4; i++) {
       bats[i]!.count = nbat[i] ?? 0;
