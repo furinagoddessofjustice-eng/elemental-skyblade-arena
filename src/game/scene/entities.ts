@@ -2753,12 +2753,13 @@ let ni = 0, nshield = 0, nelite = 0;
         const k = e.kind, idx = hz.n[k]!++;
         const moving = e.freezeT > 0 ? 0 : 1;
         let bob = 0;
-        if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
+        if (z === 2) bob = Math.abs(Math.sin(e.anim * (k === 3 ? 11 : k === 4 ? 6 : 8.5) + e.id * 1.37)) * (k === 4 ? 0.09 : 0.07) * moving - (e.wind > 0 ? 0.06 : 0); // REVISI v3: langkah prajurit naik-turun + kuda-kuda merendah saat menyerang
+        else if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
         else if (k === 4) bob = Math.abs(Math.sin(e.anim * 5.5 + e.id)) * 0.08 * moving;
         else if (k === 5 && z !== 2) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
         o.position.set(e.x, e.y + bob, e.z);
-        o.rotation.set(0, e.yaw, k === 3 && z !== 2 ? Math.sin(t * 3 + e.id) * 0.15 * moving : 0);
-        if (k === 0) {
+        o.rotation.set(0, e.yaw, k === 3 && z !== 2 ? Math.sin(t * 3 + e.id) * 0.15 * moving : z === 2 ? Math.sin(e.anim * (k === 4 ? 6 : 8.5) + e.id * 1.37) * 0.035 * moving : 0);
+        if (k === 0 && z !== 2) {
           const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
           o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
         } else o.scale.setScalar(sc * (hz.scale[k] ?? 1) * (hit ? 1.1 : 1));
