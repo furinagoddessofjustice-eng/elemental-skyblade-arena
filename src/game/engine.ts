@@ -545,18 +545,6 @@ export function startWorldBossTest(g: Game, stage: number) {
   return true;
 }
 
-
-  // 2. Spawn Kroco & Slime sesuai zona agar langsung bisa dilihat dan dites
-  const w = waveSpec(stage);
-  for (let i = 0; i < 3; i++) spawnEnemy(g, 0, w.hpMul * 0.65, w.atkMul * 0.75); // Slime zona
-  for (let i = 0; i < 3; i++) spawnEnemy(g, 1, w.hpMul * 0.65, w.atkMul * 0.75); // Minion/Goblin zona
-  spawnEnemy(g, 4, w.hpMul * 0.65, w.atkMul * 0.75); // Brute
-  spawnEnemy(g, 5, w.hpMul * 0.65, w.atkMul * 0.75); // Shaman
-
-  g.banner = { text: `Stage ${stage} — TES WORLD BOSS`, t: 2.5 };
-  return true;
-}
-
 // Resolve Math.random at call time so deterministic rule tests can mock it.
 const rnd = () => Math.random();
 const TAU = Math.PI * 2;
