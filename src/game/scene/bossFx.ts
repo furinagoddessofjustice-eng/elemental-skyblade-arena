@@ -1,8 +1,10 @@
 // Visual skill boss biasa & World Boss: bongkah es, meteor, semburan napas, tangan tengkorak, arwah,
 // sabit roh, pusaran salju, duri kristal/tanduk dan sinar. Semua memakai pool terbatas (tanpa alokasi per frame).
+// REVISI v4 (Lantai 51-75): pedang JIAN Tiongkok (hujan pedang Ming / Pedang Goujian Qin), pedang terbang, anak panah
+// prajurit, gelombang energi vertikal, dan gelembung angin Tortoise Ripple — menggantikan pedang suci & tombak cahaya Eropa.
 import * as THREE from "three";
 import { BFX, type BFx, type Game } from "../engine";
-import { PB, box, crystal, cyl, mats } from "./builders";
+import { PB, box, cone, crystal, cyl, mats, sph } from "./builders";
 import { plate } from "./heroKit";
 
 const PI = Math.PI;
@@ -133,6 +135,40 @@ export function createBossFx() {
   const geyser = inst(new THREE.CylinderGeometry(0.6, 1, 1, 18, 1, true).translate(0, 0.5, 0), add(0.75), 48);
   const geyserCore = inst(new THREE.CylinderGeometry(0.3, 0.55, 1, 12, 1, true).translate(0, 0.5, 0), add(0.95), 48);
   const geyserBlob = inst(new THREE.IcosahedronGeometry(0.5, 1), add(0.9), 48 * 6);
+
+  // ---------- REVISI v4: JIAN Tiongkok (ujung di bawah, gagang di atas). Bilah putih → diwarnai per karakter lewat warna instance;
+  //            gagang (pelindung bersayap emas, gagang terlilit, pommel cincin, rumbai merah) memakai warna aslinya.
+  const JL = 5.2;
+  const jianBladePB = new PB()
+    .add(plate([[-0.2, 0], [0.2, 0], [0.18, -JL * 0.86], [0, -JL], [-0.18, -JL * 0.86]], 0.07, 0.025), 0xffffff)
+    .add(plate([[-0.03, -0.1], [0.03, -0.1], [0.025, -JL * 0.84], [0, -JL * 0.93], [-0.025, -JL * 0.84]], 0.1, 0.01), 0xdddddd);
+  const jianBlade = inst(jianBladePB.geometry("lit")!, toon(), 60);
+  const jianHiltPB = new PB()
+    .add(plate([[-0.62, 0.05], [-0.2, -0.12], [0, -0.2], [0.2, -0.12], [0.62, 0.05], [0.5, 0.2], [0.18, 0.12], [0, 0.22], [-0.18, 0.12], [-0.5, 0.2]], 0.2, 0.03), 0xe8b440)
+    .add(sph(0.11, 10, 8), 0x3ad8c0, [0, 0.02, 0.1])
+    .add(cyl(0.085, 0.095, 1.0, 10), 0x2a1810, [0, 0.66, 0])
+    .add(cyl(0.1, 0.1, 0.06, 10), 0xe8b440, [0, 0.3, 0]).add(cyl(0.1, 0.1, 0.06, 10), 0xe8b440, [0, 1.0, 0])
+    .add(new THREE.TorusGeometry(0.16, 0.045, 8, 16), 0xe8b440, [0, 1.3, 0])
+    .add(cone(0.12, 0.9, 8), 0xc81e1e, [0.0, 1.0, 0.0], [PI, 0, 0.35]);
+  const jianHilt = inst(jianHiltPB.geometry("lit")!, toon(), 60);
+  const jianGlow = inst(new THREE.CylinderGeometry(0.5, 0.5, 1, 16, 1, true).translate(0, 0.5, 0), add(0.5), 60);
+  // ---------- REVISI v4: anak panah prajurit (batang kayu, mata baja, bulu merah) — panjang 1.6, ujung di +Z
+  const arrowPB = new PB()
+    .add(cyl(0.025, 0.025, 1.4, 6), 0x7a5230, [0, 0, -0.1], [PI / 2, 0, 0])
+    .add(cone(0.06, 0.24, 4), 0xd8e0e8, [0, 0, 0.72], [PI / 2, 0, 0]);
+  for (let i = 0; i < 3; i++) arrowPB.add(plate([[0, 0], [0.09, -0.05], [0.07, -0.3], [0, -0.26]], 0.01, 0), 0xc8302a, [0, 0, -0.62], [PI / 2, (i / 3) * TAU, 0]);
+  const arrow = inst(arrowPB.geometry("lit")!, toon(), 80);
+  const arrowTrail = inst(new THREE.ConeGeometry(0.08, 1, 6, 1, true).rotateX(-PI / 2).translate(0, 0, -0.5), add(0.5), 80);
+  // ---------- REVISI v4: gelombang energi vertikal (bulan sabit berdiri) — White Tiger, Yan-Cut, Crossbow Form
+  const waveShape = new THREE.Shape();
+  waveShape.moveTo(-1, 0); waveShape.quadraticCurveTo(-0.9, 0.8, 0, 1); waveShape.quadraticCurveTo(0.9, 0.8, 1, 0);
+  waveShape.quadraticCurveTo(0.6, 0.45, 0, 0.55); waveShape.quadraticCurveTo(-0.6, 0.45, -1, 0);
+  const waveGeo = new THREE.ShapeGeometry(waveShape, 14);
+  const wave = inst(waveGeo, add(0.75), 40);
+  const waveCore = inst(waveGeo.clone().scale(0.7, 0.85, 1), add(0.95), 40);
+  // ---------- REVISI v4: gelembung angin Tortoise Ripple (bola bening + cincin pusaran)
+  const bubble = inst(new THREE.SphereGeometry(1, 18, 12), add(0.28), 12);
+  const bubbleRing = inst(new THREE.TorusGeometry(1.05, 0.06, 6, 28), add(0.8), 24);
 
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
 
@@ -331,6 +367,50 @@ export function createBossFx() {
             o.position.set(b.x + Math.cos(i * 2.4 + seed) * b.r * 0.6 * ff, h * (0.4 + ff * 0.8) - ff * ff * 3, b.z + Math.sin(i * 2.4 + seed) * b.r * 0.6 * ff);
             o.scale.setScalar(b.r * 0.35 * (1 - ff)); put(geyserBlob, i % 2 ? c : hot, 1 - u);
           }
+        } else if (b.k === BFX.JIAN) {
+          // Jian jatuh dari langit & menancap (Ming: biru-perak, Qin: emas). r ≥ 3 = Pedang Goujian raksasa + pilar cahaya.
+          if (jianBlade.count >= 60) continue;
+          const fallT = 0.35, k0 = (b.t - (b.d - fallT)) / fallT, sink = clamp01((b.t - (b.dur - 0.35)) / 0.35);
+          o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0);
+          o.scale.setScalar(b.r * (b.t < b.d ? 0.5 + 0.5 * clamp01(b.t / Math.max(0.1, b.d)) : 1.1));
+          put(swordMark, c, (b.t < b.d ? 0.45 + Math.sin(time * 16) * 0.3 : 1 - sink));
+          if (k0 > 0) {
+            const u = clamp01(k0), sc = b.r * 0.42, tip = JL * sc * 0.35;
+            const y = tip + (1 - u * u) * 20 - sink * JL * sc;
+            o.position.set(b.x, y, b.z); o.rotation.set(Math.sin(seed) * 0.08, b.yaw, Math.cos(seed) * 0.08); o.scale.setScalar(sc);
+            put(jianBlade, b.c === 0 ? 0xcfe8ff : 0xffd870);
+            put(jianHilt, 0xffffff);
+            if (u < 1) { o.rotation.set(0, 0, 0); o.scale.set(0.35 * sc, 10, 0.35 * sc); put(jianGlow, hot, 0.6); }
+            else if (b.r >= 3) { o.position.set(b.x, 0, b.z); o.rotation.set(0, time, 0); o.scale.set(b.r * 0.55, 14 * (1 - sink), b.r * 0.55); put(jianGlow, b.c === 1 ? 0xffc040 : c, 0.55 * (1 - sink)); }
+          }
+        } else if (b.k === BFX.FLYSWORD) {
+          // Pedang terbang: melayang & membidik, melesat lurus di detik d, lalu menancap miring di ujung jalur.
+          if (jianBlade.count >= 60) continue;
+          const len = Math.hypot(b.x2 - b.x, b.z2 - b.z) || 1, yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
+          const u = b.t < b.d ? 0 : clamp01((b.t - b.d) / 0.22), fade = 1 - clamp01((b.t - (b.dur - 0.25)) / 0.25);
+          o.position.set(b.x + (b.x2 - b.x) * u, b.y * (1 - u) + 0.9 * u + (b.t < b.d ? Math.sin(time * 9 + seed) * 0.08 : 0), b.z + (b.z2 - b.z) * u);
+          o.rotation.set(-PI / 2 + (u >= 1 ? 0.5 : 0), yaw, 0, "YXZ"); o.scale.setScalar(0.22 * b.r * fade);
+          put(jianBlade, b.c === 0 ? 0xcfe8ff : 0xffd870); put(jianHilt, 0xffffff);
+          o.rotation.set(0, 0, 0, "XYZ");
+          if (u > 0 && u < 1) { o.position.set(b.x + (b.x2 - b.x) * u, b.y * (1 - u) + 0.9 * u, b.z + (b.z2 - b.z) * u); o.rotation.set(0, yaw, 0); o.scale.set(0.3, 0.3, Math.min(6, len * u)); put(arrowTrail, hot, 0.9); }
+          o.rotation.set(0, 0, 0, "XYZ");
+        } else if (b.k === BFX.ARROW) {
+          // Anak panah prajurit: terbang di 0.3 dtk terakhir sebelum d, lalu menancap di ujung jalur.
+          if (arrow.count >= 80 || b.t < b.d - 0.3) continue;
+          const u = clamp01((b.t - (b.d - 0.3)) / 0.3), stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.25)) / 0.25);
+          const yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
+          o.position.set(b.x + (b.x2 - b.x) * u, b.y * (1 - u) + 0.35 * u + Math.sin(u * PI) * 0.8 - sink * 0.5, b.z + (b.z2 - b.z) * u);
+          o.rotation.set(stuck ? 0.6 : (u - 0.5) * 0.4, yaw, 0, "YXZ"); o.scale.setScalar(1.2 * b.r);
+          put(arrow, 0xffffff);
+          o.rotation.order = "XYZ";
+          if (!stuck) { o.rotation.set(0, yaw, 0); o.scale.set(1, 1, 3); put(arrowTrail, hot, 0.7); }
+        } else if (b.k === BFX.WAVE) {
+          // Gelombang energi vertikal melaju dari (x,z) ke (x2,z2): lebar r, tinggi y2.
+          if (wave.count >= 40 || b.t < b.d) continue;
+          const u = flash(b), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), fade = Math.min(1, (1 - u) * 3) * Math.min(1, (b.t - b.d) * 10);
+          o.position.set(b.x + (b.x2 - b.x) * u, 0.05, b.z + (b.z2 - b.z) * u);
+          o.rotation.set(0, yaw, 0); o.scale.set(b.r, b.y2 || 4, 1);
+          put(wave, c, fade); put(waveCore, hot, fade);
         } else if (b.k === BFX.RAY) {
           if (b.t < b.d || rayFloor.count >= 40) continue;
           const u = flash(b), k = (1 - u) * Math.min(1, (b.t - b.d) * 10);
@@ -340,6 +420,21 @@ export function createBossFx() {
           o.position.set(b.x, 0.05, b.z);
           o.scale.set(1, 4.5 * k + 0.5, b.r);
           put(rayWall, hot, k * 0.8);
+        }
+      }
+      // REVISI v4: peluru Qin Shi Huang digambar tepat di posisi hitbox-nya (gelembung pengejar & gelombang White Tiger)
+      for (const qb of g.qin?.bullets ?? []) {
+        const yaw = Math.atan2(qb.vx, qb.vz);
+        if (qb.kind === 0) {
+          if (bubble.count >= 12) continue;
+          const pop = qb.hit ? 1.6 : 1;
+          o.position.set(qb.x, qb.y, qb.z); o.rotation.set(0, 0, 0); o.scale.setScalar(qb.r * pop);
+          put(bubble, 0xcff4ff, qb.hit ? 0.5 : 1);
+          for (let k = 0; k < 2; k++) { o.rotation.set(time * (k ? 5 : -4), yaw + k * 1.2, time * 3); o.scale.setScalar(qb.r * (0.75 + k * 0.2) * pop); put(bubbleRing, k ? 0xffffff : 0x9fe6ff, 0.9); }
+        } else {
+          if (wave.count >= 40) continue;
+          o.position.set(qb.x, 0.05, qb.z); o.rotation.set(0, yaw, 0); o.scale.set(qb.r * 1.2, 9, 1);
+          put(wave, 0xffd866, qb.hit ? 0.5 : 1); put(waveCore, 0xfff4c8, qb.hit ? 0.5 : 1);
         }
       }
       for (const m of pools) {
