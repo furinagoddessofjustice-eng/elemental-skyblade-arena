@@ -153,9 +153,10 @@ export const WORLD_NUKES = [
 export const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
   const k = WORLD_ARENA_SCALE;
-  if (stage === 25) return k * (18.8 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1);
-  // REVISI: kaldera World Boss 50 diperluas (20 → 24) agar Agni Penjaga Kaldera leluasa bergerak
-  if (stage === 50) return k * (24 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
+  // REVISI: World Boss 25 diperluas (18.8 → 26) — padang salju terbuka tanpa pembatas
+  if (stage === 25) return k * (26 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1);
+  // REVISI: kawah World Boss 50 diperluas lagi (24 → 29) — kawah terbuka tanpa pembatas
+  if (stage === 50) return k * (29 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
   if (stage === 75) return k * (17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9);
   if (stage === 100) {
     const c = Math.cos(angle), s = Math.sin(angle);
