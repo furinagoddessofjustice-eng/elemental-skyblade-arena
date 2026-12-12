@@ -6,12 +6,14 @@ const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: fals
 
 describe("boss biasa per zona", () => {
   it("maps four frost bosses on floors 1-25 and two bosses per later zone", () => {
-    const names = [5, 10, 15, 20, 30, 35, 55, 60, 80, 85].map((w) => MINI_BOSSES[miniBossIndex(w)]?.name);
-    expect(names).toEqual(["Yeti Raksasa", "Yuki-Onna", "Qalupalik", "Wendigo", "Iblis Bara", "Banteng Raksasa", "Malaikat Maut", "Wendigo", "Kesatria Surgawi", "Kesatria Berkuda"]);
+    const names = [5, 10, 15, 20, 30, 35, 40, 45, 55, 60, 80, 85].map((w) => MINI_BOSSES[miniBossIndex(w)]?.name);
+    expect(names).toEqual(["Yeti Raksasa", "Yuki-Onna", "Qalupalik", "Wendigo", "Iblis Neraka", "Banteng Neraka", "Banaspati", "Kuyang", "Malaikat Maut", "Wendigo", "Kesatria Surgawi", "Kesatria Berkuda"]);
     for (const w of [5, 10, 15, 20]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(3);
-    for (const w of [30, 35, 55, 60, 80, 85]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(2);
+    for (const w of [30, 35]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(3);
+    for (const w of [40, 45]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(4);
+    for (const w of [55, 60, 80, 85]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(2);
   });
-  it.each([5, 10, 15, 20, 30, 35, 55, 60, 80, 85])("stage %i boss uses all its skills and can hurt the hero", (stage) => {
+  it.each([5, 10, 15, 20, 30, 35, 40, 45, 55, 60, 80, 85])("stage %i boss uses all its skills and can hurt the hero", (stage) => {
     const g = createGame(); startGame(g);
     g.wave = stage; g.waveT = 0.01; g.enemies = [];
     step(g, idle(), 0.02);
