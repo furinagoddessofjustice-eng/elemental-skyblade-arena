@@ -203,7 +203,8 @@ export function yukiOnnaHD(): BossRig {
   const hips = grp(body, 0, 0.92, 0);
   const torso = grp(hips);
   const head = grp(torso, 0, 0.62, 0);
-  const armL = grp(torso, 0.19, 0.44, 0), armR = grp(torso, -0.19, 0.44, 0);
+  // REVISI: sendi bahu diturunkan sedikit agar bahu tidak ketinggian (siluet feminin & anggun)
+  const armL = grp(torso, 0.17, 0.41, 0), armR = grp(torso, -0.17, 0.41, 0);
   const legL = grp(hips, 0.08, 0, 0), legR = grp(hips, -0.08, 0, 0);
   animeBody({ torso, armL, armR, legL, legR }, { skin: SKIN, top: KIMONO, arm: KIMONO, hand: SKIN, leg: KIMONO2, boot: SILVER, female: true });
   // kimono: kerah silang (kiri di atas kanan), obi lebar, rok panjang menyapu tanah dengan ekor di belakang
@@ -220,7 +221,7 @@ export function yukiOnnaHD(): BossRig {
     .add(plate([[0, 0], [-0.16, 0.08], [-0.18, -0.06], [-0.02, -0.03]], 0.03, 0.01), OBI, [-0.02, 0.14, -0.12], [0, -0.2, -0.15])
     .add(plate([[-0.04, 0], [0.04, 0], [0.05, -0.32], [-0.05, -0.32]], 0.02, 0.006), OBI2, [0, 0.1, -0.13], [0.1, 0, 0])
     // REVISI: bahu kimono bulat & SIMETRIS kiri-kanan (garis bahu rata, anggun)
-    .add(sph(0.075, 18, 14), KIMONO, [0.17, 0.43, 0], Z, [1.15, 0.7, 1.0]).add(sph(0.075, 18, 14), KIMONO, [-0.17, 0.43, 0], Z, [1.15, 0.7, 1.0])
+    .add(sph(0.07, 18, 14), KIMONO, [0.155, 0.405, 0], [0, 0, -0.35], [1.15, 0.5, 0.95]).add(sph(0.07, 18, 14), KIMONO, [-0.155, 0.405, 0], [0, 0, 0.35], [1.15, 0.5, 0.95])
     .add(lathe([[0.06, 0.47], [0.075, 0.5], [0.06, 0.53]], 24), KIMONO2, Z, Z, [1, 1, 0.85])   // kerah leher tinggi
     .build(torso);
   new PB()
@@ -239,7 +240,7 @@ export function yukiOnnaHD(): BossRig {
   const sleeves = [armL, armR].map((arm, i) => {
     const sv = grp(arm, 0, -0.3, 0);
     new PB()
-      .add(lathe([[0.05, 0.2], [0.07, 0.05], [0.1, -0.15], [0.115, -0.24]], 18, 0, TAU), KIMONO, Z, Z, [1, 1, 0.9])
+      .add(lathe([[0.05, 0.03], [0.065, -0.03], [0.095, -0.17], [0.112, -0.26]], 18, 0, TAU), KIMONO, Z, Z, [1, 1, 0.9])
       .build(arm);
     // kain lengan furisode menjuntai ke bawah (selalu menggantung mengikuti gravitasi)
     new PB()
@@ -269,11 +270,20 @@ export function yukiOnnaHD(): BossRig {
   animeFace(new PB(), { eye: 0x7fd4ff, eye2: 0xd8f6ff, lash: 0x12141c, brow: HAIR, female: true, lip: 0x7a9fd6, shade: 0xd8e2f0 }).build(head);
   const eyeGlow = at(glowSprite(GLOW, 0.22, 0.0), 0, 0, 0.17); head.add(eyeGlow);
   // rambut panjang lurus sampai lutut (beberapa lembar yang melambai)
-  const hair = Array.from({ length: 5 }, (_, i) => {
-    const g = grp(head, (i - 2) * 0.06, 0.03, -0.12);
-    new PB().add(strip(0.05, 1.05 + (i % 2) * 0.12), i % 2 ? HAIR2 : HAIR).build(g);
+  // REVISI: rambut hitam panjang lebih lebat (tirai rambut sampai lutut) yang melambai lembut
+  const hair = Array.from({ length: 9 }, (_, i) => {
+    const g = grp(head, (i - 4) * 0.033, 0.04, -0.12 - Math.abs(i - 4) * -0.004);
+    new PB().add(strip(0.045, 1.15 + (i % 3) * 0.1), i % 2 ? HAIR2 : HAIR).build(g);
     return { g, i };
   });
+  // REVISI: KERUDUNG putih tipis transparan dari atas kepala menjuntai panjang & berkibar (seperti referensi)
+  const veilGeo = new THREE.PlaneGeometry(0.62, 1.5, 8, 16);
+  veilGeo.translate(0, -0.75, 0);
+  const veilBase = Float32Array.from(veilGeo.getAttribute("position").array as Float32Array);
+  const veil = new THREE.Mesh(veilGeo, new THREE.MeshLambertMaterial({ color: 0xf4f8ff, emissive: 0x2a3440, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+  veil.position.set(0, 0.17, -0.06);
+  veil.rotation.x = 0.12;
+  new PB().add(hring(0.155, 0.008, TAU, 28), SILVER, [0, 0.15, -0.01], [PI / 2 - 0.35, 0, 0]).build(head);   // tiara perak penahan kerudung
   // kabut salju di kaki & kepingan kristal mengorbit
   const mist = grp(root, 0, 0.25, 0);
   for (let i = 0; i < 6; i++) mist.add(at(glowSprite(0xe6f6ff, 1.4, 0.3), Math.cos(i * 1.05) * 0.45, 0, Math.sin(i * 1.05) * 0.45));
@@ -283,6 +293,7 @@ export function yukiOnnaHD(): BossRig {
   op.build(orbit);
   root.add(at(glowSprite(GLOW, 2.2, 0.18), 0, 1.4, 0));
   outline(root, 150);
+  head.add(veil);   // ditambahkan setelah outline agar kerudung transparan tidak bergaris hitam
   const cast = caster(), move = mover();
   return {
     root, scale: 1.85,
@@ -293,15 +304,28 @@ export function yukiOnnaHD(): BossRig {
       lift.position.y = 0.18 + Math.sin(t * 1.6) * 0.06;
       spin.rotation.y = dance ? spin.rotation.y + dt * 9 : ease(((spin.rotation.y + PI) % TAU) - PI, 0, 8, dt);
       body.rotation.x = ease(body.rotation.x, breath ? 0.25 : embrace ? 0.15 : 0.05 * m, 8, dt);
-      torso.rotation.z = Math.sin(t * 1.1) * 0.012; // REVISI: bahu tetap rata (tak miring)
-      head.rotation.set(ease(head.rotation.x, breath ? 0.15 : embrace ? -0.1 : 0.05, 8, dt), Math.sin(t * 0.7) * 0.12, Math.sin(t * 0.9) * 0.03);
+      // REVISI: gerak lebih luwes — pinggul berayun lembut, tubuh melengkung S, kepala sedikit memiring menggoda
+      hips.rotation.z = Math.sin(t * 0.9) * 0.05;
+      hips.rotation.y = Math.sin(t * 0.6) * 0.08;
+      torso.rotation.z = -Math.sin(t * 0.9) * 0.035;
+      head.rotation.set(ease(head.rotation.x, breath ? 0.15 : embrace ? -0.1 : 0.08, 8, dt), Math.sin(t * 0.7) * 0.18, 0.1 + Math.sin(t * 0.9) * 0.06);
+      {
+        const vp = veilGeo.getAttribute("position") as THREE.BufferAttribute;
+        for (let i = 0; i < vp.count; i++) {
+          const bx = veilBase[i * 3]!, by = veilBase[i * 3 + 1]!, k = -by / 1.5;
+          vp.setX(i, bx * (1 + k * 0.6));
+          vp.setZ(i, -k * k * (0.25 + (dance ? 0.4 : m * 0.3)) + Math.sin(t * 2.2 + by * 4 + bx * 6) * 0.05 * k);
+        }
+        vp.needsUpdate = true;
+        veilGeo.computeVertexNormals();
+      }
       (eyeGlow.material as THREE.SpriteMaterial).opacity = b ? 0.55 + Math.sin(t * 14) * 0.2 : 0.12;
       const arm = (g: THREE.Object3D, s: number) => {
         let rx: number, rz: number;
         if (breath) { rx = s > 0 ? -1.9 : -0.3; rz = s > 0 ? -0.6 : s * 0.3; }
         else if (dance) { rx = -0.3 + Math.sin(t * 6 + s) * 0.2; rz = s * 1.45; }
         else if (embrace) { rx = -1.45 + Math.sin(ct * 3) * 0.08; rz = s * 0.55; }
-        else { rx = -0.36 + Math.sin(t * 1.2) * 0.04; rz = -s * 0.16; } // tangan terlipat anggun & simetris di depan obi
+        else { rx = -0.42 + Math.sin(t * 1.1 + s) * 0.1; rz = -s * 0.12 + Math.sin(t * 0.8 + s * 0.6) * 0.07; } // tangan anggun, bergerak lembut
         g.rotation.x = ease(g.rotation.x, rx, 10, dt); g.rotation.z = ease(g.rotation.z, rz, 10, dt);
       };
       arm(armL, 1); arm(armR, -1);
@@ -451,8 +475,9 @@ export function qalupalikHD(): BossRig {
  *  berujung es, mulut bernoda darah, lengan sangat panjang bercakar, kaki rusa berkuku belah, mantel bulu busuk. */
 export function wendigoFrostHD(): BossRig {
   const root = new THREE.Group();
-  const SKIN = 0x8e8a80, SKIN2 = 0x5e5a52, SKIN3 = 0x3a3731, BONE = 0xece4d0, BONE2 = 0xc8bea6, ANT = 0x241c16, ANT2 = 0x3e3228,
-    FUR = 0x16120f, FUR2 = 0x2a221c, CLAW = 0x0e0c0a, BLOOD = 0x4a0c0c, EYE = 0xff1a14, FROST = 0xe6f4ff;
+  // REVISI: kamuflase salju — kulit biru beku gelap, tulang & tanduk putih pucat, mata BIRU ES menyala, cakar merah darah
+  const SKIN = 0x2e4466, SKIN2 = 0x1f3150, SKIN3 = 0x121d33, BONE = 0xeef4fa, BONE2 = 0xc4d2e2, ANT = 0xdde6ee, ANT2 = 0xb8c6d6,
+    FUR = 0x0a0f1a, FUR2 = 0x18243a, CLAW = 0x8a0c0c, BLOOD = 0x6a0a0a, EYE = 0x5ff4ff, FROST = 0xe6f4ff;
   const hips = grp(root, 0, 2.3, -0.1);
   const torso = grp(hips);
   const tb = new PB()
@@ -460,13 +485,18 @@ export function wendigoFrostHD(): BossRig {
     .add(sph(0.38, 18, 14), SKIN, [0, 1.25, 0.45], Z, [1.4, 0.75, 0.8])
     .add(taper([[0, 0.1, 0.1], [0, 0.55, 0.22]], 0.13, 0.19, 8, 10), SKIN3);    // perut sangat cekung
   // rusuk menonjol (busur tulang di dada) + tulang belakang bergerigi
-  for (let i = 0; i < 7; i++) for (const s of [1, -1]) tb.add(hring(0.26 - Math.abs(i - 2) * 0.02, 0.024, 1.6, 18), i % 2 ? BONE2 : SKIN2, [s * 0.01, 1.12 - i * 0.12, 0.42 - i * 0.035], [PI / 2 + 0.45, 0, s > 0 ? -0.1 : PI + 0.1]);
+  for (let i = 0; i < 7; i++) for (const s of [1, -1]) tb.add(hring(0.27 - Math.abs(i - 2) * 0.02, 0.03, 1.7, 18), i % 2 ? BONE2 : BONE, [s * 0.01, 1.12 - i * 0.12, 0.42 - i * 0.035], [PI / 2 + 0.45, 0, s > 0 ? -0.1 : PI + 0.1]);
   for (let i = 0; i < 12; i++) tb.aim(cone(0.055, 0.2, 5), BONE, [0, 0.08 + i * 0.12, -0.14 + i * 0.06], [0, 0.4, -1]);
   // mantel bulu busuk compang-camping di bahu & punggung + embun beku
   for (let r = 0; r < 2; r++) for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU; if (Math.cos(a) > 0.6) continue; tuft(tb, [Math.sin(a) * (0.55 + r * 0.08), 1.4 - r * 0.25, 0.4 + Math.cos(a) * 0.38], [Math.sin(a) * 0.5, -1, Math.cos(a) * 0.3 - 0.2], 0.8 + (i % 3) * 0.2, 0.12, r ? FUR2 : FUR); }
   for (let i = 0; i < 8; i++) tb.add(sph(0.06, 6, 5), FROST, [Math.sin(i * 1.7) * 0.35, 1.45, 0.35 + Math.cos(i * 1.7) * 0.25], Z, [1.6, 0.4, 1], "ice");
   // noda darah menetes di dada
   for (let i = 0; i < 4; i++) tb.add(box(0.035, 0.3 + i * 0.06, 0.02), BLOOD, [-0.1 + i * 0.07, 1.05, 0.62], [0.35, 0, 0]);
+  // REVISI: sobekan kain/kulit hitam compang-camping yang menjuntai panjang dari bahu, pinggang & punggung (siluet seram)
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; if (Math.cos(a) > 0.75) continue; tb.add(strip(0.05 + (i % 3) * 0.015, 1.1 + (i % 4) * 0.35), i % 2 ? FUR : FUR2, [Math.sin(a) * 0.4, 1.35, 0.38 + Math.cos(a) * 0.32], [0.08, a, (i % 2 ? 1 : -1) * 0.06]); }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; tb.add(strip(0.05, 0.9 + (i % 3) * 0.3), i % 2 ? FUR2 : FUR, [Math.sin(a) * 0.26, 0.05, 0.08 + Math.cos(a) * 0.22], [0.05, a, 0]); }
+  // kerak salju & es di bahu (kamuflase)
+  for (let i = 0; i < 10; i++) tb.add(sph(0.09, 7, 5), 0xf2f7fc, [Math.sin(i * 2.2) * 0.45, 1.42 + Math.sin(i) * 0.05, 0.4 + Math.cos(i * 2.2) * 0.3], Z, [1.5, 0.45, 1.1]);
   tb.build(torso);
   const neck = grp(torso, 0, 1.35, 0.62);
   new PB().add(taper([[0, 0, 0], [0, 0.18, 0.2], [0, 0.26, 0.42]], 0.13, 0.1, 10, 8), SKIN2)
@@ -493,6 +523,13 @@ export function wendigoFrostHD(): BossRig {
       .add(taper([[s * 0.45, 0.85, -0.18], [s * 0.4, 1.25, -0.5], [s * 0.28, 1.55, -0.85]], 0.032, 0.008, 10, 6), ANT2)
       .add(taper([[s * 0.7, 1.3, -0.25], [s * 0.6, 1.7, -0.7], [s * 0.52, 2.0, -1.0]], 0.028, 0.007, 10, 6), ANT);
     for (const tip of [[s * 1.05, 0.98, 0.2], [s * 1.25, 1.55, 0.12], [s * 1.3, 2.15, -0.35], [s * 0.78, 2.15, -0.55], [s * 0.28, 1.55, -0.85]] as V3[]) hp.add(sph(0.03, 6, 5), FROST, tip, Z, 1, "ice");
+    // REVISI: tanduk lebih besar & lebih banyak cabang (seperti referensi), tulang pipi tajam, es menetes dari rahang
+    hp.add(taper([[s * 0.78, 2.15, -0.55], [s * 0.9, 2.6, -0.5], [s * 1.1, 2.95, -0.6]], 0.03, 0.006, 10, 6), ANT)
+      .add(taper([[s * 0.8, 1.9, -0.45], [s * 1.25, 2.3, -0.6], [s * 1.55, 2.5, -0.5]], 0.028, 0.006, 10, 6), ANT2)
+      .add(taper([[s * 1.25, 1.55, 0.12], [s * 1.6, 1.85, 0.3], [s * 1.75, 2.2, 0.25]], 0.026, 0.006, 10, 6), ANT)
+      .add(taper([[s * 0.6, 1.2, -0.2], [s * 0.95, 1.5, 0.35], [s * 1.0, 1.85, 0.55]], 0.026, 0.006, 10, 6), ANT2)
+      .add(taper([[s * 1.15, 1.8, -0.2], [s * 1.5, 2.1, -0.05], [s * 1.6, 2.55, -0.1]], 0.024, 0.005, 10, 6), ANT);
+    for (let k = 0; k < 3; k++) hp.aim(crystal(0.015, 0.12 + k * 0.04, 4, 0.3), FROST, [s * 0.06, -0.14, 0.3 + k * 0.12], [0, -1, 0], 1, "ice");
   }
   hp.build(head);
   const eyeGlow = at(glowSprite(EYE, 0.55, 0.8), 0, 0.08, 0.24); head.add(eyeGlow);
@@ -508,6 +545,8 @@ export function wendigoFrostHD(): BossRig {
       .add(box(0.14, 0.18, 0.06), SKIN3, [0, -1.24, 0.14]);
     for (let f = 0; f < 4; f++) lo.add(taper([[(f - 1.5) * 0.04, -1.3, 0.15], [(f - 1.5) * 0.065, -1.7, 0.26], [(f - 1.5) * 0.075, -2.1, 0.55]], 0.026, 0.004, 12, 6), f % 2 ? CLAW : 0x241e18);
     lo.add(box(0.14, 0.06, 0.05), BLOOD, [0, -1.3, 0.16]);
+    // sobekan kain hitam menjuntai dari lengan bawah
+    for (let k = 0; k < 4; k++) lo.add(strip(0.04, 0.5 + k * 0.15), k % 2 ? FUR : FUR2, [s * 0.05 * (k - 1.5), -0.3 - k * 0.15, -0.05], [0, PI / 2 * s, 0]);
     lo.build(el);
     return { sh, el, s };
   });
@@ -523,7 +562,7 @@ export function wendigoFrostHD(): BossRig {
     return { hip, knee, s };
   });
   const mist = grp(root, 0, 0.45, 0);
-  for (let i = 0; i < 6; i++) mist.add(at(glowSprite(0x4a3a44, 2.6, 0.2), Math.cos(i * 1.1) * 1.0, 0, Math.sin(i * 1.1) * 1.0));
+  for (let i = 0; i < 6; i++) mist.add(at(glowSprite(0x9fd4ff, 2.6, 0.22), Math.cos(i * 1.1) * 1.0, 0, Math.sin(i * 1.1) * 1.0));
   outline(root, 150);
   const cast = caster(), move = mover();
   let air = 0;
