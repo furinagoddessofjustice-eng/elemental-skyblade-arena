@@ -144,6 +144,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const pierroCam = useRef(0);
   const pierroLook = useMemo(() => new THREE.Vector3(), []);
   const cineLook = useMemo(() => new THREE.Vector3(), []);
+  const exCam = useRef(0);
+  const exLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
   const dark = useRef(0);
@@ -289,7 +291,32 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       );
       c.lookAt(cineLook);
     }
-    const wantFov = 55 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8 + pierroCam.current * (1 - cine.current) * 20;
+    // 4e. Excalibur Arthur: kamera mundur & naik agar pancaran cahaya dan ledakan di ujungnya terlihat utuh
+    // (ledakan selalu jauh di depan, jadi tidak menutupi pandangan). Arah kamera tetap dikendalikan pemain.
+    let exF: (typeof game.fx)[number] | undefined, exB: (typeof game.fx)[number] | undefined;
+    for (const f of game.fx) { if (f.kind === FX.EXCALIBEAM) exF = f; else if (f.kind === FX.EXBLAST && f.t < f.dur * 0.7) exB = f; }
+    const exCast = game.active === 5 && (game.heroes[5]?.qT ?? 0) > 0;
+    if (exB) exLook.set(exB.x, 3, exB.z);
+    else if (exF) exLook.set(exF.x2, 2, exF.z2);
+    else if (exCast) exLook.set(p.x + Math.sin(p.yaw) * 18, 2, p.z + Math.cos(p.yaw) * 18);
+    exCam.current += ((exCast || exF || exB ? 1 : 0) - exCam.current) * (1 - Math.exp(-(exCast || exF || exB ? 3.2 : 1.4) * dt));
+    if (exCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5 && pierroCam.current < 0.5) {
+      const r0 = exCam.current, w = r0 * r0 * (3 - 2 * r0);
+      const far = dist * (1 + 0.75 * w), pitch = cam.pitch + 0.18 * w, cpp = Math.cos(pitch);
+      const sh4 = game.shake * 0.3;
+      c.position.set(
+        tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh4,
+        Math.max(tgt.current.y + Math.sin(pitch) * far + 2.5 * w + (Math.random() - 0.5) * sh4, 0.4),
+        tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh4,
+      );
+      cineLook.set(
+        tgt.current.x + (exLook.x - tgt.current.x) * 0.45 * w,
+        tgt.current.y + (exLook.y - tgt.current.y) * 0.5 * w,
+        tgt.current.z + (exLook.z - tgt.current.z) * 0.45 * w,
+      );
+      c.lookAt(cineLook);
+    }
+    const wantFov = 55 + exCam.current * (1 - cine.current) * 8 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8 + pierroCam.current * (1 - cine.current) * 20;
     if (Math.abs(c.fov - wantFov) > 0.01) { c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); }
 
     // 5. scene
