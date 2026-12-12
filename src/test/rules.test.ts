@@ -146,7 +146,7 @@ describe("game rules", () => {
     expect(worldArena(10)).toBe(-1);
     expect([25, 50, 75, 100].map((w) => bossDef(bossType(w)).name)).toEqual([
       "Cerberus Glasial",
-      "Titan Obsidian",
+      "Agni Penjaga Kaldera",
       "Naga Bintang Mati",
       "Hakim Surgawi",
     ]);
