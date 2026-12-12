@@ -514,12 +514,12 @@ export const MINI_BOSSES = [
   { name: "Kuyang", hp: 6600, atk: 235, r: 1.8, speed: 5.0, c: 4, skills: ["Tawa Melengking", "Usus Penjerat", "Hisapan Darah Kuyang", "Hujan Darah"] },
   // REVISI Lantai 55: Ming — kesatria wanita tingkat tinggi, sangat lincah, 7 pedang terbang mengikutinya.
   { name: "Ming", hp: 6800, atk: 230, r: 1.2, speed: 6.2, c: 0, skills: ["Tujuh Pedang Bintang Biduk", "Tarian Bayangan Walet", "Hujan Pedang Langit", "Penjara Tujuh Pedang"] },
-  // REVISI v3 Lantai 60: Sun Tzu — ahli strategi; saat muncul ia mengambil alih komando SEMUA prajurit (formasi berbaris).
-  { name: "Sun Tzu", hp: 6200, atk: 200, r: 1.2, speed: 4.2, c: 4, skills: ["Formasi Hujan Panah", "Serbuan Sayap Bangau", "Strategi Serangan Api", "Genderang Perang"] },
+  // REVISI v4 Lantai 60: Sun Tzu — ahli strategi; TIDAK menyerang sendiri, hanya memerintah pasukan menyerang serentak.
+  { name: "Sun Tzu", hp: 7200, atk: 215, r: 1.2, speed: 4.2, c: 1, skills: ["Formasi Hujan Panah", "Serbuan Serentak", "Pengepungan Delapan Gerbang", "Genderang Perang"] },
   // REVISI v3 Lantai 70: Guan Yu — Dewa Perang berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit.
   { name: "Guan Yu", hp: 9800, atk: 225, r: 1.9, speed: 5.6, c: 4, skills: ["Serbuan Kelinci Merah", "Lompatan Naga Hijau ke Langit", "Sapuan Bulan Sabit Naga Hijau", "Tebasan Lima Gerbang"] },
-  // REVISI Lantai 65: Lu Bu — jenderal perang terkuat, halberd Fangtian Huaji.
-  { name: "Lu Bu", hp: 9000, atk: 255, r: 1.7, speed: 4.6, c: 4, skills: ["Sapuan Fangtian Huaji", "Serbuan Kuda Merah", "Amukan Dewa Perang", "Hantaman Pembelah Bumi"] },
+  // REVISI v4 Lantai 65: Lu Bu — dewa perang (gaya Record of Ragnarok), halberd Sky Eater.
+  { name: "Lu Bu", hp: 9400, atk: 260, r: 1.7, speed: 4.8, c: 4, skills: ["Tenku: Pemakan Langit", "Serbuan Kuda Merah", "Tusukan Penembus Langit", "Hantaman Dewa Perang"] },
 ] as const;
 /** Indeks MINI_BOSSES untuk stage boss biasa: zona × 2 + varian. */
 export function miniBossIndex(wave: number) {
@@ -539,18 +539,36 @@ export const SUN_TZU_MINI = 13;
 export const CHINA_MOB_ATK = 0.68;
 /** Qin Shi Huang (Lantai 75): angka mekanik 3 fase. dmg = % Max HP pemain (adil di ascension berapa pun). */
 export const QIN = {
-  lives: 3,
-  modelScale: 1.55,
-  parry: { dur: 2, slamR: 5.5, slamDmg: 0.12, push: 9 },
-  ripple: { speed: 16, r: 1.4, range: 30, weak: 4, weakMul: 0.35, slow: 0.55, dmg: 0.07 },
-  claw: { hits: 3, gap: 0.42, reach: 5.2, ang: 0.8, dmg: 0.09, breakDmg: 0.16 },
-  tiger: { len: 34, w: 3.2, speed: 26, dmg: 0.2 },
-  crossbow: { len: 22, w: 2.2, dmg: 0.22 },
-  halberd: { rings: 3, gap: 0.55, band: 3, dmg: 0.16 },
-  yan: { charge: 3, r: 46, ang: 1.45, dmg: 0.92 },
-  riposte: { slashes: 5, gap: 0.16, dmg: 0.045, bleed: 6, bleedDps: 0.012 },
-  judgment: { dashes: 3, dashT: 0.32, rise: 0.7, r: 13, dmg: 0.4 },
-  critRecoil: 0.18,
+  /** REVISI v4: satu bar HP, fase ditentukan persentase HP (Fase 2 ≤ 70%, Fase 3 ≤ 35%). */
+  lives: 1,
+  phaseAt: [0.7, 0.35] as const,
+  /** REVISI: ukuran humanoid seperti hero playable (hero pria 1.13–1.22), sedikit lebih tinggi & agresif. */
+  modelScale: 1.38,
+  /** Tempo gerak & serangan per fase (Fase 2 = +25% sesuai desain). */
+  pace: [0.95, 1.25, 1.32] as const,
+  /** Fase 1 Heavenly Hand of Defense — kubah emas 2.5 dtk; dipukul = kebal + dentingan logam + gelombang kejut (knockback + stun 1 dtk).
+   *  cd = jeda minimal antar kuda-kuda (REVISI: tidak lagi counter terus-terusan). */
+  parry: { dur: 2.5, cd: 12, chance: 0.4, slamR: 6.5, slamDmg: 0.1, push: 11, stun: 1 },
+  /** Tortoise Ripple — 3 peluru gelembung angin pengejar (anti-udara). Kena: jatuh ke tanah 4 dtk & Attack −30% 4 dtk. */
+  ripple: { n: 3, speed: 15, turn: 2.4, r: 1.25, life: 2.8, weak: 4, weakMul: 0.7, slow: 0.8, ground: 4, dmg: 0.06 },
+  /** Mount Tai Dragon Claw — 3 dash cakaran beruntun, cakaran ke-3 = armor break. */
+  claw: { hits: 3, gap: 0.5, dash: 3.4, reach: 4.6, ang: 0.8, dmg: 0.08, breakDmg: 0.13, breakT: 5 },
+  /** Fase 2 White Tiger Crescent Moon — gelombang angin VERTIKAL setinggi 9 m (menebas hero terbang). Hindari ke samping. */
+  tiger: { len: 34, w: 3.0, h: 9, speed: 24, dmg: 0.16 },
+  /** Crossbow Form — garis merah tipis 1 dtk lalu tusukan cakar menembus arena, mengabaikan defense. */
+  crossbow: { tele: 1.0, len: 26, w: 1.8, dmg: 0.2 },
+  /** Chi You: Halberd Form — 1 lompatan JELAS ke tengah arena, lalu 2 gelombang cincin melebar ke seluruh arena. */
+  halberd: { rise: 0.85, waves: 2, gap: 0.75, step: 0.12, band: 6.5, dmg: 0.15 },
+  /** Fase 3 Shi Huang Yan-Cut — isi energi 3 dtk, kipas emas raksasa di depan. Lari ke PUNGGUNG boss. */
+  yan: { charge: 3, r: 40, ang: 1.25, dmg: 0.85 },
+  /** Sovereign's Sky-Rend — 1 lompatan mengejar pemain (juga yang terbang), 3 tebasan di udara, hujaman + pilar. */
+  skyrend: { air: 1.4, slashes: 3, slashR: 5, dmg: 0.09, plungeR: 6.5, plungeDmg: 0.28, pillars: 6, pillarR: 2.6, pillarDist: 9 },
+  /** Goujian Riposte — kuda-kuda 1.5 dtk; dipukul = 5 tebasan kilat true damage + bleed. */
+  riposte: { dur: 1.5, slashes: 5, gap: 0.14, dmg: 0.05, bleed: 5, bleedDps: 0.012 },
+  /** Weakness Window — setelah Halberd Form / Yan-Cut boss kelelahan 2 dtk: damage pemain +25%. */
+  tired: { dur: 2, bonus: 0.25 },
+  /** Transisi fase (lepas penutup mata / pedang Goujian): kebal, ledakan aura + knockback. */
+  trans: { dur: 1.8, blast: 0.9, r: 9, push: 13, dmg: 0.05 },
 } as const;
 /** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
 export const WORLD_PHASE_SKILLS = [[0, 1], [2, 3, 4]] as const;
