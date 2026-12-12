@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
 import { createSanctums } from "./sanctum";
+import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
 import { createArenaHD } from "./arenaHD";
 import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
@@ -56,9 +57,11 @@ const WEATHERS: readonly Theme[] = [
 // 4 World Boss thematic arenas (Stage 25 / 50 / 75 / 100) matching the visual reference
 const ARENAS: readonly Theme[] = [
   // Stage 25: Glacial Frozen Citadel (es kristal glasial, badai salju lebat, rune es biru)
-  { skyBot: 0xa8dcff, skyMid: 0x4a82bd, skyTop: 0x132b54, cloud: 0xd6f0ff, sun: 0xd9f7ff, fog: 0x78b0dc, hemiSky: 0xc4ecff, hemiGnd: 0x3b638f, hemiInt: 1.45, dlCol: 0xdcf4ff, dlInt: 2.0, floor: 0x9cd8ff, stone: 0x355c85, ruin: 0x75b8e3, rune1: 0x38d4ff, rune2: 0xd9fbff, cry: 0x8ce8ff, cryEm: 0x1c79a8, mote1: 0xffffff, mote2: 0xa6e8ff, fall: -1.8, stars: 0.25, eclipse: 0, voidHole: 0, grass: false },
+  // REVISI: langit badai kelabu-biru yang suram untuk pegunungan salju seram
+  { skyBot: 0x8a9ab4, skyMid: 0x3a4a68, skyTop: 0x0e1424, cloud: 0x7a8aa4, sun: 0xd0dcf0, fog: 0x7a8aa6, hemiSky: 0xd0def0, hemiGnd: 0x3a4660, hemiInt: 1.4, dlCol: 0xe0eaff, dlInt: 1.8, floor: 0x9cd8ff, stone: 0x355c85, ruin: 0x75b8e3, rune1: 0x38d4ff, rune2: 0xd9fbff, cry: 0x8ce8ff, cryEm: 0x1c79a8, mote1: 0xffffff, mote2: 0xa6e8ff, fall: -1.8, stars: 0.25, eclipse: 0, voidHole: 0, grass: false },
   // Stage 50: Volcanic Caldera / Obsidian Rift (obsidian hitam dengan retakan lava, hujan abu bara api)
-  { skyBot: 0xff5a1f, skyMid: 0x8f2214, skyTop: 0x1a0808, cloud: 0x4a1e19, sun: 0xff822e, fog: 0x5c1c12, hemiSky: 0xff8c52, hemiGnd: 0x2e110d, hemiInt: 1.25, dlCol: 0xff9b4a, dlInt: 1.9, floor: 0x332b2d, stone: 0x1f191c, ruin: 0x332528, rune1: 0xff3b0a, rune2: 0xffb833, cry: 0xff6b26, cryEm: 0x9e2508, mote1: 0xff5e1a, mote2: 0xffc84a, fall: 1.3, stars: 0.1, eclipse: 0, voidHole: 0, grass: false },
+  // REVISI: senja ungu-jingga berasap (tidak monoton merah)
+  { skyBot: 0xff9a5a, skyMid: 0x5a3a6a, skyTop: 0x120a24, cloud: 0x5e4c60, sun: 0xffb070, fog: 0x4e3e52, hemiSky: 0xffc8a0, hemiGnd: 0x2a2030, hemiInt: 1.35, dlCol: 0xffc898, dlInt: 1.9, floor: 0x332b2d, stone: 0x1f191c, ruin: 0x332528, rune1: 0xff3b0a, rune2: 0xffb833, cry: 0xff6b26, cryEm: 0x9e2508, mote1: 0xff5e1a, mote2: 0xffc84a, fall: 1.3, stars: 0.1, eclipse: 0, voidHole: 0, grass: false },
   // Stage 75: Galaksi Bintang Mati (nebula biru-magenta, galaksi spiral, planet bercincin, lantai lebih terang)
   { skyBot: 0x2b4a9a, skyMid: 0x141c5a, skyTop: 0x02030f, cloud: 0x2a3a78, sun: 0x9fe8ff, fog: 0x141c48, hemiSky: 0xa8d8ff, hemiGnd: 0x2a2450, hemiInt: 1.55, dlCol: 0xd8ecff, dlInt: 2.0, floor: 0xe6e2ff, stone: 0x2a3150, ruin: 0x4a5688, rune1: 0x5ff0ff, rune2: 0xffffff, cry: 0x7fe8ff, cryEm: 0x1d6a9e, mote1: 0x8ff0ff, mote2: 0xffb8e8, fall: 0.2, stars: 1.2, eclipse: 0, voidHole: 1, grass: false },
   // Stage 100: Pengadilan Surgawi (langit senja emas-hitam, marmer hitam berukir emas, patung hakim raksasa)
@@ -119,7 +122,12 @@ export function createWorld() {
   sanctums[2]?.add(arenaHD.arena75);
   sanctums[3]?.add(arenaHD.arena100);
   // REVISI World Boss 50: pemandangan Kaldera — parit lava, gunung berapi erupsi, patung iblis, anglo api & bara naik
-  const caldera = createVolcanoArena(WORLD_ARENA_SCALE * 24 + 2.6, false);
+  // REVISI World Boss 25 & 50: arena terbuka tanpa pembatas — dinding/cincin lama dibuang, diganti pemandangan luas
+  sanctums[0]?.clear();
+  sanctums[1]?.clear();
+  const snowVista = createSnowPeaksVista(WORLD_ARENA_SCALE * 28.6);
+  sanctums[0]?.add(snowVista.group);
+  const caldera = createCraterVista(WORLD_ARENA_SCALE * 31.2);
   sanctums[1]?.add(caldera.group);
   const uruk = createUruk();
   // REVISI Lantai 1-24: arena hutan salju seram yang lebih luas
@@ -512,7 +520,8 @@ export function createWorld() {
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
       arenaHD.update(t, arenaIdx);
-      if (arenaIdx === 1) caldera.update(t);
+      if (arenaIdx === 1) caldera.update(t, dt);
+      if (arenaIdx === 0) snowVista.update(t, dt);
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
       clouds.visible = (arenaIdx < 0 && !inForest) || arenaIdx === 3;
