@@ -237,29 +237,34 @@ export function poseChinaPart(kind: number, part: number, e: MobLike, t: number,
   const wk = Math.min(1, Math.max(0, e.wind) * 2.2);            // 1 = baru mulai ancang-ancang, 0 = saat memukul
   const breathe = Math.sin(t * 2.1 + e.id) * 0.03;
   const look = Math.sin(t * 0.7 + e.id * 2.1) * 0.25;
+  // REVISI v3: pose lebih hidup — ayunan lengan berlawanan dengan kaki, pinggang berputar mengikuti langkah,
+  // ancang-ancang ditarik jauh ke belakang lalu dilepas cepat (kurva ease), dan tubuh tersentak mundur saat terkena pukulan.
+  const strike = 1 - wk, snap = strike * strike * (3 - 2 * strike);       // 0 → 1 dengan percepatan di akhir (tebasan tajam)
+  const flinch = e.hitT > 0 ? Math.min(1, e.hitT * 6) : 0;
+  const run = Math.min(1, Math.abs(s) + 0.4);
   switch (part) {
-    case 0: // badan: condong ke depan saat berlari, memutar saat menebas
-      out.x = 0.08 + Math.abs(s) * 0.05 + breathe + w * (kind === 4 ? -0.25 + (1 - wk) * 0.55 : 0.15);
-      out.y = w ? (kind === 1 || kind === 5 ? 0 : (wk - 0.5) * 0.9) : s * 0.12;
-      out.z = s * 0.04;
+    case 0: // badan: condong ke depan saat berlari, pinggang memutar, memuntir penuh saat menebas
+      out.x = 0.1 + Math.abs(s) * 0.06 + breathe - flinch * 0.35 + w * (kind === 4 ? -0.3 + snap * 0.65 : kind === 5 ? 0.02 : -0.1 + snap * 0.35);
+      out.y = w ? (kind === 1 || kind === 5 ? -0.25 * wk : (wk - 0.5) * 1.3) : s * 0.18;
+      out.z = s * 0.05;
       return;
-    case 1: // kepala: menatap waspada, sedikit menoleh
-      out.x = -0.05 - w * 0.1; out.y = w ? 0 : look; return;
+    case 1: // kepala: menatap waspada, sedikit menoleh, mengunci sasaran saat menyerang
+      out.x = -0.05 - w * 0.12 + flinch * 0.3 - Math.abs(s) * 0.03; out.y = w ? 0 : look - s * 0.12; return;
     case 2: // lengan kanan (senjata utama)
-      if (kind === 0) { out.x = w ? -2.3 + (1 - wk) * 2.6 : -0.35 + s * 0.35; out.z = w ? 0.3 : 0.1; }
-      else if (kind === 1) { out.x = w ? -0.2 - wk * 0.5 + (1 - wk) * 0.4 : -0.25 + s * 0.12; out.y = 0.1; }
-      else if (kind === 3) { out.x = w ? -1.9 + (1 - wk) * 2.4 : -0.6 + s * 0.5; out.z = w ? 0.6 * (1 - wk) : 0.25; out.y = w ? -0.5 : 0; }
-      else if (kind === 4) { out.x = w ? -2.6 + (1 - wk) * 2.9 : -0.25 + s * 0.15; out.z = w ? 0.4 : 0.12; }
-      else { out.x = -1.35 + (w ? -0.08 + Math.sin(t * 22) * 0.04 : Math.sin(t * 1.4 + e.id) * 0.05); out.y = 0.2; }
+      if (kind === 0) { out.x = w ? -2.6 * wk + snap * 1.4 - 0.2 : -0.45 + s * 0.45 * run; out.z = w ? 0.25 + snap * 0.35 : 0.12; out.y = w ? -snap * 0.6 : 0; }
+      else if (kind === 1) { out.x = w ? -0.9 - wk * 0.3 + snap * 0.5 : -0.35 + s * 0.15; out.y = 0.1; out.z = w ? 0.05 : 0.1; }
+      else if (kind === 3) { out.x = w ? -2.3 * wk + snap * 1.3 - 0.3 : -0.7 + s * 0.6; out.z = w ? 0.9 * snap : 0.3; out.y = w ? -0.7 * snap : 0; }
+      else if (kind === 4) { out.x = w ? -2.9 * wk + snap * 1.6 - 0.2 : -0.3 + s * 0.2; out.z = w ? 0.35 : 0.14; }
+      else { out.x = -1.35 + (w ? -0.1 + Math.sin(t * 22) * 0.03 * wk : Math.sin(t * 1.4 + e.id) * 0.06 + s * 0.08); out.y = 0.2; }
       return;
     case 3: // lengan kiri (perisai / tangan penopang)
-      if (kind === 0) { out.x = -0.9 - w * 0.35; out.z = -0.35; out.y = -0.4; }
-      else if (kind === 1) { out.x = -0.9 - w * 0.2; out.z = -0.25; out.y = -0.55; }
-      else if (kind === 3) { out.x = w ? -1.2 * wk - 0.4 : -0.55 - s * 0.5; out.z = w ? -0.7 * (1 - wk) : -0.25; out.y = w ? 0.5 : 0; }
-      else if (kind === 4) { out.x = w ? -1.9 + (1 - wk) * 1.6 : -0.6; out.z = -0.25; out.y = -0.4; }
+      if (kind === 0) { out.x = -0.95 - w * 0.4 - flinch * 0.3; out.z = -0.35; out.y = -0.45; }
+      else if (kind === 1) { out.x = w ? -1.0 - snap * 0.4 : -0.85 - s * 0.1; out.z = -0.25; out.y = -0.55; }
+      else if (kind === 3) { out.x = w ? -1.6 * wk + snap * 0.6 - 0.4 : -0.6 - s * 0.6; out.z = w ? -0.9 * snap : -0.3; out.y = w ? 0.6 * snap : 0; }
+      else if (kind === 4) { out.x = w ? -2.4 * wk + snap * 1.4 - 0.2 : -0.6 - s * 0.12; out.z = -0.25; out.y = -0.4; }
       else { out.x = -1.25; out.y = -0.5; out.z = -0.2; }
       return;
-    case 4: out.x = -s * (kind === 4 ? 0.45 : 0.6) - (w ? 0.25 : 0); return;   // kaki kiri
-    case 5: out.x = s * (kind === 4 ? 0.45 : 0.6) + (w ? 0.2 : 0); return;     // kaki kanan
+    case 4: out.x = -s * (kind === 4 ? 0.5 : 0.7) - (w ? 0.35 * (1 - snap * 0.5) : 0); out.z = w ? 0.12 : 0.02; return;   // kaki kiri: melangkah maju saat menebas
+    case 5: out.x = s * (kind === 4 ? 0.5 : 0.7) + (w ? 0.3 : 0); out.z = w ? -0.12 : -0.02; return;                     // kaki kanan: kuda-kuda
   }
 }
