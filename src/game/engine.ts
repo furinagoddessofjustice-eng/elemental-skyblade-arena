@@ -2126,11 +2126,10 @@ function aliSkill(g: Game, h: Game["heroes"][number]) {
   p.castT = 0.35;
   aliShield(g, c.shield, c.dur);
   areaDamage(g, p.x, p.z, c.r, c.dmg, { ...ALI_HIT, slow: c.slow });
-  addFx(g, FX.EARTHWALL, p.x, 0, p.z, 0.9, 2.2, p.yaw, 7);
+  // REVISI 3: tanpa lempeng batu & tornado — 4 perisai Arab emas muncul mengorbit tim (lihat entities.ts)
   // badai pasir melingkar: 4 gelombang pasir menyebar ke segala arah
   for (let i = 0; i < 4; i++) addFx(g, FX.SANDWAVE, p.x, 0, p.z, 0.7, 2.2, p.yaw + (i * TAU) / 4, 7, c.r);
   addFx(g, FX.QUAKE, p.x, 0.05, p.z, 0.8, c.r, p.yaw, 7);
-  addFx(g, FX.CYCLONE, p.x, 0, p.z, 0.9, 1.4, 0, 7);
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; addFx(g, FX.ERUPTION, p.x + Math.sin(a) * c.r * 0.75, 0, p.z + Math.cos(a) * c.r * 0.75, 0.7, 1.1, 0, 7); }
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.r, 0, 7);
   puff(g, 7, p.x, 0.6, p.z, 36, 7);
@@ -2149,8 +2148,8 @@ function aliBurst(g: Game, h: Game["heroes"][number]) {
   g.taunt = { x: p.x, z: p.z, t: c.dur, iframe: 0, cd: 0, yaw: p.yaw, age: 0, swapped: false };
   const sx = p.x + Math.sin(p.yaw) * 0.9, sz = p.z + Math.cos(p.yaw) * 0.9;
   sched(g, c.plant * 0.6, () => {
-    addFx(g, FX.SANDSTORM, sx, 0, sz, c.dur - c.plant * 0.6, c.pullR * 0.55, 0, 7);
-    addFx(g, FX.CYCLONE, sx, 0, sz, c.dur - c.plant * 0.6, 1.5, 0, 7);
+    // REVISI 3: pusaran pasir cukup dari bawah (tanpa corong angin tinggi) dan jauh lebih luas
+    addFx(g, FX.SANDSTORM, sx, 0, sz, c.dur - c.plant * 0.6, c.pullR * 0.85, 0, 7);
     addFx(g, FX.QUAKE, sx, 0.05, sz, 1.0, 5, p.yaw, 7);
     addFx(g, FX.RING, sx, 0.1, sz, 0.8, 6, 0, 7);
     // gurun bangkit: 6 gelombang pasir menyebar dari Zulfikar
