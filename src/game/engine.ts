@@ -39,6 +39,7 @@ import {
   bossTestBuffs,
   BOSS_BLESSING,
   constrainTerrain,
+  isFrostStage,
   capitanoLifeSteal,
   isWorldBossWave,
   shieldDamage,
@@ -2219,7 +2220,7 @@ function aliUpdate(g: Game, dt: number) {
 
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
   const a = rnd() * TAU;
-  const r = kind === 2 ? 12 : 12 + rnd() * 7;
+  const r = kind === 2 ? 12 : 12 + rnd() * (isFrostStage(g.wave) ? 12 : 7);
   const boss = kind === 2 ? bossType(g.wave) : 0;
   const mini = kind === 2 && boss < 3 ? miniBossIndex(g.wave) : -1;
   const base = mini >= 0 ? MINI_BOSSES[mini] : kind === 2 ? bossDef(boss) : ENEMY_STATS[kind];
@@ -2415,16 +2416,19 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const id = e.mini ?? 0;
   const def = MINI_BOSSES[id] ?? MINI_BOSSES[0];
   e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
-  const keep = id === 4 || id === 6 ? 5.5 : id === 1 ? 7 : 4.5;
+  const keep = id === 4 || id === 6 ? 5.5 : id === 1 ? 7 : id === 8 ? 6 : id === 9 ? 2.6 : id === 0 ? 3.4 : 4.5;
   if (d > keep) {
-    e.x += Math.sin(e.yaw) * e.speed * sm * dt;
-    e.z += Math.cos(e.yaw) * e.speed * sm * dt;
-    e.anim += dt * sm;
+    // Wendigo berlari SANGAT cepat saat mengejar dari jauh; Yeti menerjang lebih cepat saat mengamuk.
+    const sprint = id === 9 ? (d > 6 ? 1.65 : 1.15) : id === 0 && e.hp < e.maxHp * 0.5 ? 1.2 : 1;
+    e.x += Math.sin(e.yaw) * e.speed * sprint * sm * dt;
+    e.z += Math.cos(e.yaw) * e.speed * sprint * sm * dt;
+    e.anim += dt * sm * sprint;
   }
   e.atkCd -= dt * sm;
   if (e.atkCd > 0) return;
-  // Bergantian, sesekali mengulang agar tidak mudah ditebak.
-  const skill = e.attack < 0 ? Math.floor(rnd() * 2) : rnd() < 0.72 ? 1 - e.attack : e.attack;
+  // Bergantian, sesekali mengulang agar tidak mudah ditebak (mendukung 2 atau 3 skill).
+  const nSk = def.skills.length;
+  const skill = e.attack < 0 ? Math.floor(rnd() * nSk) : rnd() < 0.8 ? (e.attack + 1 + Math.floor(rnd() * (nSk - 1))) % nSk : e.attack;
   e.attack = skill;
   const c = def.c;
   const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, c, ang, v, yaw);
@@ -2434,47 +2438,91 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
 
   if (id === 0) {
     if (skill === 0) {
-      // Bongkah Es Raksasa: tiga bongkah dilempar melengkung ke posisi pemain berturut-turut.
-      for (let i = 0; i < 3; i++) sched(g, i * 0.42, () => {
+      // Bongkah Es Raksasa (REVISI: lebih buas) — empat bongkah dilempar beruntun lebih cepat, bongkah terakhir raksasa.
+      for (let i = 0; i < 4; i++) sched(g, i * 0.34, () => {
         if (!alive()) return;
-        const tx = p.x + (i === 0 ? 0 : (rnd() - 0.5) * 3), tz = p.z + (i === 0 ? 0 : (rnd() - 0.5) * 3);
-        W(0, tx, tz, 3.3, 1.15, 1.05, 0, 1);
-        bfx(g, BFX.BOULDER, e.x + sy * 1.2, 4.2, e.z + cy * 1.2, 1.15, { x2: tx, z2: tz, y2: 7, r: 1.3, c: 0 });
+        const big = i === 3;
+        const tx = p.x + (i === 0 || big ? 0 : (rnd() - 0.5) * 3.4), tz = p.z + (i === 0 || big ? 0 : (rnd() - 0.5) * 3.4);
+        W(0, tx, tz, big ? 4.6 : 3.2, 1.0, big ? 1.35 : 1.0, 0, 1);
+        bfx(g, BFX.BOULDER, e.x + sy * 1.2, 4.4, e.z + cy * 1.2, 1.0, { x2: tx, z2: tz, y2: 7, r: big ? 2.0 : 1.3, c: 0 });
         sfx(g, "obs_slash");
       });
-      wind = 2.3;
+      wind = 2.1;
+    } else if (skill === 1) {
+      // Hentakan Longsor (REVISI): DUA lompatan beruntun mengejar pemain, tiap pendaratan memicu gelombang longsor.
+      const slam = (delay: number, big: boolean) => sched(g, delay, () => {
+        if (!alive()) return;
+        const tx = p.x, tz = p.z;
+        W(0, tx, tz, big ? 6 : 4.6, 0.85, big ? 1.45 : 1.15, 0, 1);
+        if (big) W(2, tx, tz, 12, 1.5, 1.0, 0.5, 1);
+        bossMove(g, e, 0.85, tx, tz, big ? 7 : 4.5);
+        sched(g, 0.85, () => { if (alive()) { addFx(g, FX.SPIKES, tx, 0, tz, 1.4, big ? 3.4 : 2.4, 0, 0); addFx(g, FX.QUAKE, tx, 0.05, tz, 1.0, big ? 9 : 6, e.yaw, 0); puff(g, 0, tx, 0.5, tz, 60, 12); g.shake = Math.max(g.shake, big ? 0.8 : 0.5); } });
+      });
+      slam(0, false); slam(1.15, true);
+      e.wind = 2.9; e.atkCd = 1.0 + rnd() * 0.8;
+      sfx(g, "tele");
+      return;
     } else {
-      // Hentakan Longsor: melompat tinggi ke pemain, gelombang longsor menyebar setelah mendarat.
-      const tx = p.x, tz = p.z;
-      W(0, tx, tz, 5.5, 1.0, 1.4, 0, 1);
-      W(2, tx, tz, 12, 1.65, 1.0, 0.5, 1);
-      bossMove(g, e, 1.0, tx, tz, 6.5);
-      sched(g, 1.0, () => { if (alive()) { addFx(g, FX.SPIKES, tx, 0, tz, 1.4, 3.2, 0, 0); puff(g, 0, tx, 0.5, tz, 60, 12); } });
-      wind = 1.3;
+      // Amukan Cakar Buas: Yeti menerjang dengan tiga cakaran brutal kiri-kanan-kiri, ditutup raungan memukul dada.
+      for (let i = 0; i < 3; i++) sched(g, i * 0.5, () => {
+        if (!alive()) return;
+        e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+        const ux = Math.sin(e.yaw), uz = Math.cos(e.yaw);
+        bossMove(g, e, 0.32, e.x + ux * 3.2, e.z + uz * 3.2, 0.6);
+        sched(g, 0.3, () => {
+          if (!alive()) return;
+          W(1, e.x, e.z, 6.5, 0.32, 1.1, 0.75, 0, e.yaw);
+          addFx(g, FX.SLASH, e.x + ux * 1.5, 1.6, e.z + uz * 1.5, 0.4, 5, e.yaw + (i % 2 ? -0.5 : 0.5), 0, i % 2);
+        });
+      });
+      sched(g, 1.75, () => {
+        if (!alive()) return;
+        W(0, e.x, e.z, 7.5, 0.8, 1.2, 0, 1);
+        addFx(g, FX.RING, e.x, 0.1, e.z, 0.9, 9, 0, 0);
+        sfx(g, "obs_boom");
+      });
+      e.wind = 2.9; e.atkCd = 1.0 + rnd() * 0.8;
+      sfx(g, "wing");
+      return;
     }
   } else if (id === 1) {
     if (skill === 0) {
-      // Badai Arwah Salju: pusaran salju beruntun mengejar pemain.
-      for (let i = 0; i < 5; i++) sched(g, i * 0.45, () => {
-        if (!alive()) return;
-        W(0, p.x, p.z, 3.6, 1.05, 0.9, 0, 1);
-        bfx(g, BFX.BLIZZARD, p.x, 0, p.z, 1.7, { r: 3.6, c: 0 });
+      // Napas Maut Beku: Yuki-Onna menghembuskan napas beku berbentuk kipas — tengah, lalu menyapu kiri dan kanan.
+      [0, -0.55, 0.55].forEach((o, i) => {
+        const dur = 0.95 + i * 0.5;
+        W(1, e.x, e.z, 14, dur, 1.1, 0.34, 1, e.yaw + o);
+        bfx(g, BFX.FLAME, e.x + sy * 0.8, 2.0, e.z + cy * 0.8, dur + 0.5, { d: dur - 0.3, r: 14, yaw: e.yaw + o, c: 0 });
       });
-      wind = 2.6;
+      sfx(g, "ice_e");
+      wind = 2.4;
+    } else if (skill === 1) {
+      // Tarian Badai Salju: berputar anggun, enam pusaran salju mengejar pemain lalu badai melingkar di sekelilingnya.
+      for (let i = 0; i < 6; i++) sched(g, i * 0.38, () => {
+        if (!alive()) return;
+        W(0, p.x, p.z, 3.4, 1.0, 0.85, 0, 1);
+        bfx(g, BFX.BLIZZARD, p.x, 0, p.z, 1.6, { r: 3.4, c: 0 });
+      });
+      sched(g, 2.4, () => {
+        if (!alive()) return;
+        W(2, e.x, e.z, 11, 1.0, 1.1, 0.4, 1);
+        for (let k = 0; k < 8; k++) { const a = k * TAU / 8; bfx(g, BFX.WISP, e.x, 1.4, e.z, 1.6, { x2: e.x + Math.sin(a) * 11, z2: e.z + Math.cos(a) * 11, d: 0.9, c: 0 }); }
+      });
+      wind = 3.4;
     } else {
-      // Jerit Beku: menghilang ke belakang pemain, menjerit, lalu enam arwah melesat ke segala arah.
+      // Pelukan Kekasih Salju: lenyap menjadi salju, muncul di belakang pemain, memeluk dengan es lalu duri es mekar melingkar.
       puff(g, 0, e.x, 1.6, e.z, 40, 8);
-      const spot = constrainTerrain(g.wave, p.x - Math.sin(p.yaw) * 5, p.z - Math.cos(p.yaw) * 5);
+      const spot = constrainTerrain(g.wave, p.x - Math.sin(p.yaw) * 4, p.z - Math.cos(p.yaw) * 4);
       e.x = spot.x; e.z = spot.z; e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
       puff(g, 0, e.x, 1.6, e.z, 40, 8);
-      W(0, e.x, e.z, 6.5, 1.0, 1.25, 0, 1);
-      for (let i = 0; i < 6; i++) {
-        const a = e.yaw + i * TAU / 6 + TAU / 12;
-        W(1, e.x, e.z, 17, 1.55, 0.95, 0.13, 0, a);
-        bfx(g, BFX.WISP, e.x, 1.6, e.z, 2.0, { x2: e.x + Math.sin(a) * 17, z2: e.z + Math.cos(a) * 17, d: 1.35, c: 0 });
+      const cx = p.x, cz = p.z;
+      W(0, cx, cz, 4.2, 1.0, 1.35, 0, 1);
+      for (let k = 0; k < 10; k++) {
+        const a = k * TAU / 10;
+        bfx(g, BFX.SPIKE, cx + Math.cos(a) * 3.2, 0, cz + Math.sin(a) * 3.2, 1.9, { d: 1.0, r: 1.4, yaw: a, c: 0 });
       }
+      W(2, cx, cz, 9, 1.6, 0.9, 0.45, 1);
       sfx(g, "ice_e");
-      wind = 2.2;
+      wind = 2.3;
     }
   } else if (id === 2) {
     if (skill === 0) {
@@ -2571,6 +2619,95 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       });
       sfx(g, "wing");
       wind = 2.6;
+    }
+  } else if (id === 8) {
+    if (skill === 0) {
+      // Senandung Dasar Laut: dengungan seram Qalupalik — tiga gelombang cincin air beku memancar dari tubuhnya.
+      const cx = e.x, cz = e.z;
+      W(0, cx, cz, 4.5, 0.9, 1.1, 0, 1);
+      W(2, cx, cz, 9, 1.4, 1.0, 0.5, 1);
+      W(2, cx, cz, 14, 1.9, 0.95, 0.64, 1);
+      W(2, cx, cz, 19, 2.4, 0.9, 0.74, 1);
+      for (let k = 0; k < 4; k++) sched(g, 0.9 + k * 0.5, () => { if (alive()) addFx(g, FX.RING, cx, 0.1, cz, 0.7, 4.5 + k * 5, 0, 0); });
+      sfx(g, "wing");
+      wind = 3.0;
+    } else if (skill === 1) {
+      // Cengkeraman Amautik: menyelam ke bawah es, tangan berkuku panjang menyambar dari bawah es mengejar korban,
+      // lalu muncul tepat di bawah pemain dan menyeret ke dasar.
+      puff(g, 0, e.x, 0.6, e.z, 50, 8);
+      for (let i = 0; i < 4; i++) sched(g, i * 0.4, () => {
+        if (!alive()) return;
+        W(0, p.x, p.z, 2.9, 0.95, 0.95, 0, 1);
+        bfx(g, BFX.HAND, p.x, 0, p.z, 1.7, { r: 1.5, yaw: rnd() * TAU, c: 0 });
+      });
+      sched(g, 1.8, () => {
+        if (!alive()) return;
+        const tx = p.x, tz = p.z;
+        W(0, tx, tz, 4.6, 1.0, 1.45, 0, 1);
+        bossMove(g, e, 1.0, tx, tz, 0, 1);
+        for (let i = 0; i < 5; i++) bfx(g, BFX.HAND, tx + Math.cos(i * TAU / 5) * 2.8, 0, tz + Math.sin(i * TAU / 5) * 2.8, 1.8, { r: 2.0, yaw: -i * TAU / 5 - Math.PI / 2, c: 0 });
+      });
+      wind = 3.4;
+    } else {
+      // Retakan Es Laut: es pecah menjalar ke lima arah menuju pemain, air laut membeku menyembur jadi duri.
+      const base = Math.atan2(p.x - e.x, p.z - e.z);
+      for (let k = -2; k <= 2; k++) {
+        const a = base + k * 0.42;
+        for (let i = 1; i <= 6; i++) {
+          const x = e.x + Math.sin(a) * i * 2.6, z = e.z + Math.cos(a) * i * 2.6, at = 0.8 + i * 0.12;
+          W(0, x, z, 1.7, at, 0.9, 0, 1);
+        }
+      }
+      addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.4, 12, base, 0);
+      sfx(g, "obs_boom");
+      wind = 2.4;
+    }
+  } else if (id === 9) {
+    if (skill === 0) {
+      // Kejaran Kelaparan: empat terkaman SANGAT cepat beruntun, tiap pendaratan mencabik — sakit dan sulit dihindari.
+      for (let i = 0; i < 4; i++) sched(g, i * 0.62, () => {
+        if (!alive()) return;
+        const tx = p.x, tz = p.z;
+        W(0, tx, tz, 3.3, 0.55, 1.15, 0, 6);
+        sched(g, 0.12, () => { if (alive()) bossMove(g, e, 0.4, tx, tz, 2.6); });
+        sched(g, 0.55, () => { if (alive()) { addFx(g, FX.SLASH, tx, 1.3, tz, 0.4, 4, e.yaw, 3, 0); addFx(g, FX.SLASH, tx, 1.0, tz, 0.4, 4, e.yaw + 0.7, 4, 1); } });
+      });
+      e.wind = 2.7; e.atkCd = 0.9 + rnd() * 0.7;
+      sfx(g, "tele");
+      return;
+    } else if (skill === 1) {
+      // Cakar Rakus: dua sabetan cakar panjang menyilang di depan — damage besar dari jarak dekat.
+      W(1, e.x, e.z, 7.5, 0.6, 1.5, 0.85, 6, e.yaw);
+      sched(g, 0.6, () => { if (alive()) addFx(g, FX.SLASH, e.x + sy * 2, 1.8, e.z + cy * 2, 0.45, 6.5, e.yaw + 0.5, 3, 0); });
+      sched(g, 0.75, () => {
+        if (!alive()) return;
+        e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+        W(1, e.x, e.z, 8.5, 0.55, 1.6, 0.7, 6, e.yaw);
+        sched(g, 0.55, () => { if (alive()) addFx(g, FX.SLASH, e.x + Math.sin(e.yaw) * 2, 1.4, e.z + Math.cos(e.yaw) * 2, 0.45, 7.5, e.yaw - 0.5, 3, 1); });
+      });
+      wind = 1.8;
+    } else {
+      // Jeritan Hutan Mati: menjerit memanggil roh kelaparan — duri tanduk tulang menyembur melingkar,
+      // lalu menghilang ke kabut dan menerkam dari sisi pemain.
+      const cx = e.x, cz = e.z;
+      W(0, cx, cz, 5, 0.9, 1.15, 0, 6);
+      W(2, cx, cz, 11, 1.4, 1.0, 0.45, 6);
+      [[3, 8, 0.9], [8, 14, 1.4]].forEach(([rad, n, at]) => {
+        for (let i = 0; i < n!; i++) { const a = i * TAU / n! + rad!; bfx(g, BFX.SPIKE, cx + Math.cos(a) * rad!, 0, cz + Math.sin(a) * rad!, at! + 0.9, { d: at! - 0.05, r: 1.5, yaw: a, c: 3 }); }
+      });
+      sched(g, 1.6, () => {
+        if (!alive()) return;
+        puff(g, 3, e.x, 1.6, e.z, 40, 8);
+        const side = rnd() < 0.5 ? 1 : -1;
+        const spot = constrainTerrain(g.wave, p.x + Math.cos(p.yaw) * 6 * side, p.z - Math.sin(p.yaw) * 6 * side);
+        e.x = spot.x; e.z = spot.z; e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+        puff(g, 3, e.x, 1.6, e.z, 40, 8);
+        const tx = p.x, tz = p.z;
+        W(0, tx, tz, 4, 0.6, 1.6, 0, 6);
+        sched(g, 0.15, () => { if (alive()) bossMove(g, e, 0.45, tx, tz, 3); });
+      });
+      sfx(g, "wing");
+      wind = 2.8;
     }
   } else if (id === 6) {
     if (skill === 0) {
