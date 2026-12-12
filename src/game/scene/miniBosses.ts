@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { Enemy } from "../engine";
 import { PB, box, cone, crystal, cyl, gem, glowSprite, outline, sheet, shard, sph, tor, tube, type V3 } from "./builders";
+import { mingHD, xiaoHD, luBuHD } from "./chinaBosses";
 import type { BossRig } from "./bosses";
 import { reaperHD, wendigoHD, snowWraithHD } from "./miniBossesHD";
 import { qalupalikHD, wendigoFrostHD, yetiHD, yukiOnnaHD } from "./frostBosses";
@@ -934,5 +935,7 @@ export function buildMiniBosses(): BossRig[] {
   // REVISI Lantai 1-25: Yeti, Yuki-Onna, Qalupalik & Wendigo memakai model HD baru (frostBosses.ts).
   // REVISI Lantai 26-50: Iblis Neraka (30), Banteng Neraka (35), Banaspati (40) & Kuyang (45) memakai model HD baru (volcanoBosses.ts).
   void snowWraith; void reaper; void wendigo; void yeti; void snowWraithHD; void demon; void bull;
-  return [yetiHD(), yukiOnnaHD(), hellDemonHD(), hellBullHD(), reaperHD(), wendigoHD(), holyKnight(), cavalier(), qalupalikHD(), wendigoFrostHD(), banaspatiHD(), kuyangHD()];
+  return [yetiHD(), yukiOnnaHD(), hellDemonHD(), hellBullHD(), reaperHD(), wendigoHD(), holyKnight(), cavalier(), qalupalikHD(), wendigoFrostHD(), banaspatiHD(), kuyangHD(),
+    // REVISI Lantai 51-75: 12 Ming (55) · 13 Xiao & 14 Ming kembar (60) · 15 Lu Bu (65)
+    mingHD(), xiaoHD(), mingHD(true), luBuHD()];
 }
