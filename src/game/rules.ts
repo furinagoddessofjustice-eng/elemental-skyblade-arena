@@ -212,7 +212,7 @@ export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 2
 /** Pierro's Ulti (REVISI): 5 Pilar Mata Fatui dijatuhkan dari portal sihir di langit. 4 pilar besar, lalu pilar ke-5
  *  SUPER RAKSASA dari portal yang lebih besar. Sebelum jatuh ada laser tipis ungu ke bawah (penanda arah jatuh),
  *  bekasnya retakan listrik ungu di tanah. warn = lama laser penanda, fall = lama jatuh, scale = skala pilar. */
-export const PIERRO_Q = { count: 5, gap: 0.95, warn: 0.6, warnLast: 1.1, fall: 0.22, crack: 2.4, scale: 1, scaleLast: 2.6, dmg: 380, r: 5.5, dmgLast: 1300, rLast: 12 };
+export const PIERRO_Q = { count: 5, gap: 1.15, warn: 1.0, warnLast: 1.7, fall: 0.22, crack: 2.4, scale: 1, scaleLast: 2.6, dmg: 380, r: 5.5, dmgLast: 1300, rLast: 12 };
 /** Holy covenant survives hero switching; all heroes share its healing and critical bonuses. */
 export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage: 0.60, laser: 140, laserFinish: 210, range: 26, width: 1.1 };
 export const ANA_Q = { nuke: 1450, radius: 11 };
