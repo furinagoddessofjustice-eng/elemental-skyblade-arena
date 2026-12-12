@@ -1,12 +1,13 @@
 // Floating stone arena above a bright anime sky.
 import * as THREE from "three";
-import { ARENA_R } from "../rules";
+import { ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
 import { createSanctums } from "./sanctum";
 import { createArenaHD } from "./arenaHD";
 import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
 import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
+import { createVolcanoArena, VOLCANO_THEME } from "./volcanoArena";
 
 const FLOOR_R = ARENA_R + 1.6;
 const NOISE = `
@@ -117,10 +118,16 @@ export function createWorld() {
   const arenaHD = createArenaHD();
   sanctums[2]?.add(arenaHD.arena75);
   sanctums[3]?.add(arenaHD.arena100);
+  // REVISI World Boss 50: pemandangan Kaldera — parit lava, gunung berapi erupsi, patung iblis, anglo api & bara naik
+  const caldera = createVolcanoArena(WORLD_ARENA_SCALE * 24 + 2.6, false);
+  sanctums[1]?.add(caldera.group);
   const uruk = createUruk();
   // REVISI Lantai 1-24: arena hutan salju seram yang lebih luas
   const forest = createFrostForest();
   root.add(forest.group);
+  // REVISI Lantai 26-49: arena kawah gunung berapi aktif
+  const volcano = createVolcanoArena();
+  root.add(volcano.group);
   const terrains = [...createBossTerrain(), uruk.terrain];
   root.add(...terrains);
   root.add(...sanctums);
@@ -494,14 +501,18 @@ export function createWorld() {
     root,
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false) {
       time.value = t;
-      const inForest = frost && arenaIdx < 0;
-      forest.group.visible = inForest;
-      if (inForest) forest.update(t);
+      const inVolc = volcanoZone && arenaIdx < 0;
+      const inForest = (frost && arenaIdx < 0) || inVolc;   // "inForest" = arena tematik khusus (sembunyikan pulau default)
+      forest.group.visible = frost && arenaIdx < 0;
+      if (forest.group.visible) forest.update(t);
+      volcano.group.visible = inVolc;
+      if (inVolc) volcano.update(t);
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
       arenaHD.update(t, arenaIdx);
+      if (arenaIdx === 1) caldera.update(t);
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
       clouds.visible = (arenaIdx < 0 && !inForest) || arenaIdx === 3;
@@ -513,7 +524,7 @@ export function createWorld() {
       // Lantai 101: Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 senja merah seperti sebelumnya
       const uruk4 = arenaIdx === 4;
       const th = uruk4 ? (kingPhase >= 3 ? ARENAS[4]! : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
-        : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+        : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 && kingPhase < 3 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
@@ -544,8 +555,8 @@ export function createWorld() {
       uVoidHole.value += (th.voidHole - uVoidHole.value) * k;
       grass.visible = th.grass && !inForest;
       // hutan: kabut lebih dekat & pekat agar pepohonan memudar ke kegelapan
-      fog.near += ((inForest ? 22 : 60) - fog.near) * k;
-      fog.far += ((inForest ? 110 : 330) - fog.far) * k;
+      fog.near += ((inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
+      fog.far += ((inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
       if (th.eclipse > 0.5) {
         lightningT -= dt;
         if (lightningT <= 0) {
