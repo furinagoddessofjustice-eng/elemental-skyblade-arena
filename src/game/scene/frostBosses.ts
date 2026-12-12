@@ -62,6 +62,20 @@ export function yetiHD(): BossRig {
     const a = (i - 4) * 0.32, h = 0.6 + (4 - Math.abs(i - 4)) * 0.22;
     tb.aim(crystal(0.16, h, 6, 0.2), i % 2 ? ICE : HORN, [Math.sin(a) * 0.7, 1.75 - Math.abs(i - 4) * 0.08, -0.55 + Math.cos(a) * 0.1], [Math.sin(a) * 0.6, 1, -0.7], 1, i % 2 ? "glow" : "ice");
   }
+  // REVISI: pembeda dari mob kroco — kalung tengkorak & tulang mangsa, pelindung bahu es bergerigi, noda darah beku
+  for (let i = 0; i < 7; i++) {
+    const a = (i - 3) * 0.28, px = Math.sin(a) * 0.95, pz = 1.02 + Math.cos(a) * 0.18 - 0.18, py = 1.42 - Math.cos(a) * 0.22 + 0.22 - Math.abs(i - 3) * 0.02;
+    if (i % 2 === 0) {
+      tb.add(sph(0.12, 12, 10), 0xe8e0c8, [px, py - 0.05, pz + 0.05], Z, [1, 1.1, 0.9])               // tengkorak
+        .add(sph(0.032, 8, 6), 0x080404, [px - 0.04, py - 0.03, pz + 0.15]).add(sph(0.032, 8, 6), 0x080404, [px + 0.04, py - 0.03, pz + 0.15])
+        .add(sph(0.022, 8, 6), 0xff2a1a, [px - 0.04, py - 0.03, pz + 0.16], Z, 1, "glow").add(sph(0.022, 8, 6), 0xff2a1a, [px + 0.04, py - 0.03, pz + 0.16], Z, 1, "glow");
+    } else tb.aim(cone(0.035, 0.26, 6), 0xd8d0b8, [px, py, pz + 0.05], [0, -1, 0.2]);                // taring/tulang
+  }
+  tb.add(taper([[-0.95, 1.5, 0.75], [-0.5, 1.28, 1.05], [0, 1.2, 1.15], [0.5, 1.28, 1.05], [0.95, 1.5, 0.75]], 0.025, 0.025, 20, 6), 0x5a3a2a); // tali kalung
+  for (const s of [1, -1]) {
+    for (let k = 0; k < 5; k++) tb.aim(crystal(0.12, 0.5 + k * 0.08, 5, 0.2), k % 2 ? ICE : HORN, [s * (1.0 + k * 0.05), 1.55 - k * 0.04, 0.35 - k * 0.12], [s * 0.9, 0.7, -0.2], 1, k % 2 ? "glow" : "ice");
+  }
+  for (let i = 0; i < 5; i++) tb.add(sph(0.09 + (i % 2) * 0.05, 10, 8), 0x7a1020, [-0.3 + i * 0.15, 0.7 - (i % 3) * 0.12, 1.12], Z, [1.3, 0.8, 0.3]); // darah beku di dada
   tb.build(torso);
   // kepala menunduk di depan bahu
   const head = grp(torso, 0, 1.5, 0.95);
@@ -77,7 +91,7 @@ export function yetiHD(): BossRig {
   for (let k = 0; k < 6; k++) hp.aim(cone(0.018, 0.07, 5), TOOTH, [(k - 2.5) * 0.045, -0.18, 0.5], [0, -1, 0.05]);  // gigi atas
   for (const s of [1, -1]) {
     hp.add(sph(0.075, 12, 10), 0x06080c, [s * 0.15, 0.1, 0.42], Z, [1.2, 0.7, 0.6])    // rongga mata dalam
-      .add(sph(0.038, 10, 8), GLOW, [s * 0.15, 0.1, 0.47], Z, [1.3, 0.7, 0.6], "glow")  // mata kecil menyala
+      .add(sph(0.042, 10, 8), 0xff3020, [s * 0.15, 0.1, 0.47], Z, [1.3, 0.7, 0.6], "glow")  // REVISI: mata merah darah menyala (beda dari mob)
       .add(box(0.2, 0.04, 0.05), FUR2, [s * 0.16, 0.25, 0.45], [0, 0, s * -0.35])      // alis bulu menukik (marah)
       // tanduk es melengkung ke depan (seperti domba buas)
       .add(taper([[s * 0.32, 0.32, -0.05], [s * 0.6, 0.55, -0.15], [s * 0.78, 0.45, 0.15], [s * 0.7, 0.15, 0.4], [s * 0.55, 0.05, 0.55]], 0.12, 0.02, 18, 10), HORN, Z, Z, 1, "ice")
@@ -88,8 +102,10 @@ export function yetiHD(): BossRig {
   for (let k = 0; k < 7; k++) tuft(hp, [(k - 3) * 0.1, 0.48, -0.1], [(k - 3) * 0.2, 0.6, -1], 0.45, 0.1, k % 2 ? FUR : FUR2);
   // taring atas besar
   for (const s of [1, -1]) hp.aim(cone(0.045, 0.26, 8), TOOTH, [s * 0.15, -0.18, 0.48], [s * 0.05, -1, 0.1]);
+  // darah menetes dari moncong & taring
+  for (let k = 0; k < 5; k++) hp.add(sph(0.03, 8, 6), 0x8a0c1c, [(k - 2) * 0.07, -0.27 - (k % 2) * 0.05, 0.5], Z, [1, 1.8, 1]);
   hp.build(head);
-  const eyeGlow = at(glowSprite(GLOW, 0.75, 0.75), 0, 0.1, 0.5); head.add(eyeGlow);
+  const eyeGlow = at(glowSprite(0xff3a20, 0.75, 0.75), 0, 0.1, 0.5); head.add(eyeGlow);
   const jaw = grp(head, 0, -0.22, 0.25);
   const jp = new PB().add(sph(0.24, 16, 12), SKIN2, [0, -0.06, 0.15], Z, [1.1, 0.55, 1.1]).add(box(0.32, 0.04, 0.3), GUM, [0, 0.02, 0.18]);
   for (const s of [1, -1]) jp.aim(cone(0.04, 0.2, 8), TOOTH, [s * 0.13, 0.0, 0.26], [0, 1, 0.1]);
@@ -106,7 +122,8 @@ export function yetiHD(): BossRig {
     const lo = new PB().add(taper([[0, 0, 0], [0, -0.45, 0.04], [0, -0.85, 0.08]], 0.3, 0.26, 12, 12), FUR)
       .add(sph(0.36, 18, 14), SKIN, [0, -1.02, 0.12], Z, [1.05, 0.85, 1.0])     // kepalan raksasa
       .add(hring(0.28, 0.05, TAU, 20), ICE, [0, -0.7, 0.07], [PI / 2, 0, 0], 1, "ice"); // gelang es
-    for (let f = 0; f < 4; f++) lo.aim(cone(0.05, 0.24, 6), CLAW, [(f - 1.5) * 0.14, -1.12, 0.4], [0, -0.3, 1]);
+    for (let f = 0; f < 4; f++) lo.aim(cone(0.06, 0.42, 6), 0xd8e6f0, [(f - 1.5) * 0.14, -1.12, 0.4], [0, -0.45, 1], 1, "ice"); // REVISI: cakar es panjang
+    for (let f = 0; f < 3; f++) lo.add(sph(0.05, 8, 6), 0x7a1020, [(f - 1) * 0.15, -0.98, 0.4], Z, [1, 0.6, 0.5]);
     for (let k = 0; k < 6; k++) tuft(lo, [s * 0.24, -0.15 - k * 0.1, -0.08], [s * 0.5, -1, -0.3], 0.36, 0.09, k % 2 ? FUR2 : FUR);
     for (let k = 0; k < 3; k++) lo.aim(crystal(0.07, 0.35, 5, 0.2), ICE, [s * 0.22, -0.3 - k * 0.2, -0.12], [s * 0.6, 0.2, -1], 1, "glow");
     lo.build(el);
@@ -130,7 +147,7 @@ export function yetiHD(): BossRig {
   const cast = caster(), move = mover();
   let air = 0;
   return {
-    root, scale: 1.75,
+    root, scale: 2.15,
     update(e, t, dt) {
       const m = move(e, dt), ph = e.anim * 4.6, ct = cast(e, dt), b = busy(e), a = e.attack;
       air = ease(air, e.y > 0.3 ? 1 : 0, 12, dt);
@@ -202,6 +219,9 @@ export function yukiOnnaHD(): BossRig {
     .add(plate([[0, 0], [0.16, 0.08], [0.18, -0.06], [0.02, -0.03]], 0.03, 0.01), OBI, [0.02, 0.14, -0.12], [0, 0.2, 0.15])
     .add(plate([[0, 0], [-0.16, 0.08], [-0.18, -0.06], [-0.02, -0.03]], 0.03, 0.01), OBI, [-0.02, 0.14, -0.12], [0, -0.2, -0.15])
     .add(plate([[-0.04, 0], [0.04, 0], [0.05, -0.32], [-0.05, -0.32]], 0.02, 0.006), OBI2, [0, 0.1, -0.13], [0.1, 0, 0])
+    // REVISI: bahu kimono bulat & SIMETRIS kiri-kanan (garis bahu rata, anggun)
+    .add(sph(0.075, 18, 14), KIMONO, [0.17, 0.43, 0], Z, [1.15, 0.7, 1.0]).add(sph(0.075, 18, 14), KIMONO, [-0.17, 0.43, 0], Z, [1.15, 0.7, 1.0])
+    .add(lathe([[0.06, 0.47], [0.075, 0.5], [0.06, 0.53]], 24), KIMONO2, Z, Z, [1, 1, 0.85])   // kerah leher tinggi
     .build(torso);
   new PB()
     .add(lathe([[0.125, 0.06], [0.15, -0.1], [0.19, -0.4], [0.25, -0.7], [0.34, -0.9], [0.37, -0.93]], 36), KIMONO, Z, Z, [1, 1, 0.88])
@@ -238,6 +258,13 @@ export function yukiOnnaHD(): BossRig {
   hd.add(crystal(0.02, 0.18, 6, 0.25), ICE, [0.12, 0.13, -0.06], [0, 0, -1.1], 1, "glow").add(oct6(), GLOW, [0.1, 0.14, -0.05], Z, 0.05, "glow");
   for (let k = 0; k < 3; k++) hd.add(sph(0.012, 8, 6), ICE, [0.17 + k * 0.012, 0.08 - k * 0.04, -0.05], Z, 1, "glow");
   hd.add(lathe([[0.03, 0.17], [0.09, 0.16], [0.1, 0.12]], 20), SILVER, [0, 0.03, -0.1], [-0.6, 0, 0]);
+  // REVISI: wajah lebih cantik — rona pipi biru-merah muda, bunga salju di rambut, helai pembingkai wajah simetris
+  for (const s of [-1, 1]) {
+    hd.add(sph(0.022, 10, 8), 0xffc6dc, [s * 0.075, -0.035, 0.125], Z, [1.4, 0.6, 0.4]);
+    hd.add(plate([[-0.018, 0], [0.018, 0], [0.012, -0.24], [0, -0.27], [-0.012, -0.24]], 0.015, 0.005), HAIR2, [s * 0.11, 0.06, 0.1], [0.05, s * 0.2, s * -0.05]);
+  }
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; hd.add(sph(0.022, 8, 6), 0xffffff, [-0.12 + Math.cos(a) * 0.025, 0.13 + Math.sin(a) * 0.025, -0.04], Z, [1, 1, 0.5]); }
+  hd.add(sph(0.014, 8, 6), ICE, [-0.12, 0.13, -0.035], Z, 1, "glow");
   hd.build(head);
   animeFace(new PB(), { eye: 0x7fd4ff, eye2: 0xd8f6ff, lash: 0x12141c, brow: HAIR, female: true, lip: 0x7a9fd6, shade: 0xd8e2f0 }).build(head);
   const eyeGlow = at(glowSprite(GLOW, 0.22, 0.0), 0, 0, 0.17); head.add(eyeGlow);
@@ -266,15 +293,15 @@ export function yukiOnnaHD(): BossRig {
       lift.position.y = 0.18 + Math.sin(t * 1.6) * 0.06;
       spin.rotation.y = dance ? spin.rotation.y + dt * 9 : ease(((spin.rotation.y + PI) % TAU) - PI, 0, 8, dt);
       body.rotation.x = ease(body.rotation.x, breath ? 0.25 : embrace ? 0.15 : 0.05 * m, 8, dt);
-      torso.rotation.z = Math.sin(t * 1.1) * 0.03;
-      head.rotation.set(ease(head.rotation.x, breath ? 0.15 : embrace ? -0.1 : 0.05, 8, dt), Math.sin(t * 0.7) * 0.15, Math.sin(t * 0.9) * 0.06 + 0.06);
+      torso.rotation.z = Math.sin(t * 1.1) * 0.012; // REVISI: bahu tetap rata (tak miring)
+      head.rotation.set(ease(head.rotation.x, breath ? 0.15 : embrace ? -0.1 : 0.05, 8, dt), Math.sin(t * 0.7) * 0.12, Math.sin(t * 0.9) * 0.03);
       (eyeGlow.material as THREE.SpriteMaterial).opacity = b ? 0.55 + Math.sin(t * 14) * 0.2 : 0.12;
       const arm = (g: THREE.Object3D, s: number) => {
         let rx: number, rz: number;
         if (breath) { rx = s > 0 ? -1.9 : -0.3; rz = s > 0 ? -0.6 : s * 0.3; }
         else if (dance) { rx = -0.3 + Math.sin(t * 6 + s) * 0.2; rz = s * 1.45; }
         else if (embrace) { rx = -1.45 + Math.sin(ct * 3) * 0.08; rz = s * 0.55; }
-        else { rx = -0.32 + Math.sin(t * 1.2) * 0.04; rz = -s * 0.12; } // tangan turun anggun di depan obi
+        else { rx = -0.36 + Math.sin(t * 1.2) * 0.04; rz = -s * 0.16; } // tangan terlipat anggun & simetris di depan obi
         g.rotation.x = ease(g.rotation.x, rx, 10, dt); g.rotation.z = ease(g.rotation.z, rz, 10, dt);
       };
       arm(armL, 1); arm(armR, -1);
