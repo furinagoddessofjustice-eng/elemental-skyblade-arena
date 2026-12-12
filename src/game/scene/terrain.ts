@@ -1,6 +1,7 @@
 // Lantai World Boss (Stage 25/50/75/100): bentuk organik mengikuti organicArenaRadius,
 // permukaan alami sesuai tema arena (bukan petak/kotak).
 import * as THREE from "three";
+import { lavaGroundTextures, snowGroundTexture } from "./natureTex";
 import { organicArenaRadius } from "../rules";
 import { PB, box, cone, crystal, cyl, sph, tor, type V3 } from "./builders";
 
@@ -191,12 +192,18 @@ export function createBossTerrain() {
     }
     const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(points), { depth: 2.2, bevelEnabled: false, steps: 1 });
     const uv = geometry.getAttribute("uv");
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + SPAN / 2) / SPAN, (uv.getY(i) + SPAN / 2) / SPAN);
-    const { map, glow } = surface(index);
-    const floor = new THREE.Mesh(
-      geometry,
-      new THREE.MeshToonMaterial({ map, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: index === 0 ? 0.35 : 1 }),
-    );
+    // REVISI 25 & 50: arena lebih luas → tekstur alami yang berulang mulus (salju sungguhan / basalt retak lava)
+    const natural = index === 0 || index === 1;
+    const NSPAN = 26;
+    for (let i = 0; i < uv.count; i++) {
+      if (natural) uv.setXY(i, uv.getX(i) / NSPAN, uv.getY(i) / NSPAN);
+      else uv.setXY(i, (uv.getX(i) + SPAN / 2) / SPAN, (uv.getY(i) + SPAN / 2) / SPAN);
+    }
+    let floorMat: THREE.Material;
+    if (index === 0) floorMat = new THREE.MeshLambertMaterial({ map: snowGroundTexture(1) });
+    else if (index === 1) { const lv = lavaGroundTextures(1); floorMat = new THREE.MeshLambertMaterial({ map: lv.map, emissive: 0xffffff, emissiveMap: lv.glow, emissiveIntensity: 1.2 }); }
+    else { const { map, glow } = surface(index); floorMat = new THREE.MeshToonMaterial({ map, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 1 }); }
+    const floor = new THREE.Mesh(geometry, floorMat);
     floor.rotation.x = -PI / 2;
     floor.position.y = -2.2;
     root.add(floor);
@@ -211,7 +218,9 @@ export function createBossTerrain() {
       }
     };
 
-    if (index === 0) {
+    if (index === 0 || index === 1) {
+      // REVISI: 25 & 50 tanpa pembatas di tepi arena — pemandangan luas ada di bossVistas.ts
+    } else if (index === -100) {
       // Antartika: tumpukan salju, tebing es & kristal gletser
       ring(30, 1.2, (x, z, a, i) => {
         pb.add(sph(2.2 + rr() * 1.4, 7, 5), 0xf4f9fc, [x, -0.9, z], [0, a, 0], [1.4, 0.55, 1]);
@@ -221,7 +230,7 @@ export function createBossTerrain() {
         pb.add(box(6 + rr() * 5, 5 + (i % 3) * 3, 5), 0xcfe3ef, [x, 1.5, z], [0, a + rr() * 0.4, 0]);
         pb.add(box(6.2, 0.8, 5.2), 0xffffff, [x, 4.2 + (i % 3) * 1.5, z], [0, a, 0]);
       });
-    } else if (index === 1) {
+    } else if (index === -101) {
       // Kawah luas: dinding basalt bergerigi, ventilasi lahar menyala
       ring(34, 1.4, (x, z, a, i) => {
         pb.add(cone(1.8 + rr(), 3 + (i % 4) * 1.3, 6), theme.rock, [x, 0.6, z], [0.1, a, 0.1]);
