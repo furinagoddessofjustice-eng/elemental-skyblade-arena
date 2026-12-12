@@ -1,6 +1,6 @@
 // Floating stone arena above a bright anime sky.
 import * as THREE from "three";
-import { ARENA_R, WORLD_ARENA_SCALE } from "../rules";
+import { ARENA_R, CHINA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
 import { createSanctums } from "./sanctum";
 import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
@@ -9,6 +9,7 @@ import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
 import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
 import { createVolcanoArena, VOLCANO_THEME } from "./volcanoArena";
+import { createChinaArena, CHINA_THEME, QIN_THEME } from "./chinaArena";
 
 const FLOOR_R = ARENA_R + 1.6;
 const NOISE = `
@@ -119,7 +120,11 @@ export function createWorld() {
   const root = new THREE.Group();
   const sanctums: THREE.Object3D[] = createSanctums();
   const arenaHD = createArenaHD();
-  sanctums[2]?.add(arenaHD.arena75);
+  // REVISI Lantai 75: arena kosmik lama diganti Colosseum Kekaisaran Qin di pegunungan Tiongkok (penonton penuh)
+  const qinArena = createChinaArena(WORLD_ARENA_SCALE * QIN_ARENA_R, "colosseum");
+  sanctums[2]?.clear();
+  sanctums[2]?.add(qinArena.group);
+  void arenaHD.arena75;
   sanctums[3]?.add(arenaHD.arena100);
   // REVISI World Boss 50: pemandangan Kaldera — parit lava, gunung berapi erupsi, patung iblis, anglo api & bara naik
   // REVISI World Boss 25 & 50: arena terbuka tanpa pembatas — dinding/cincin lama dibuang, diganti pemandangan luas
@@ -136,6 +141,10 @@ export function createWorld() {
   // REVISI Lantai 26-49: arena kawah gunung berapi aktif
   const volcano = createVolcanoArena();
   root.add(volcano.group);
+  // REVISI Lantai 51-74: pelataran istana megah di pegunungan Tiongkok
+  const china = createChinaArena(CHINA_ARENA_R, "plaza");
+  china.group.visible = false;
+  root.add(china.group);
   const terrains = [...createBossTerrain(), uruk.terrain];
   root.add(...terrains);
   root.add(...sanctums);
@@ -509,20 +518,24 @@ export function createWorld() {
     root,
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false, chinaZone = false) {
       time.value = t;
       const inVolc = volcanoZone && arenaIdx < 0;
-      const inForest = (frost && arenaIdx < 0) || inVolc;   // "inForest" = arena tematik khusus (sembunyikan pulau default)
+      const inChina = chinaZone && arenaIdx < 0;
+      const inForest = (frost && arenaIdx < 0) || inVolc || inChina;   // "inForest" = arena tematik khusus (sembunyikan pulau default)
       forest.group.visible = frost && arenaIdx < 0;
       if (forest.group.visible) forest.update(t);
       volcano.group.visible = inVolc;
       if (inVolc) volcano.update(t);
+      china.group.visible = inChina;
+      if (inChina) china.update(t, dt);
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
-      arenaHD.update(t, arenaIdx);
+      arenaHD.update(t, arenaIdx === 2 ? -1 : arenaIdx);
+      if (arenaIdx === 2) qinArena.update(t, dt);
       if (arenaIdx === 1) caldera.update(t, dt);
       if (arenaIdx === 0) snowVista.update(t, dt);
-      terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
+      terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2; });   // Lantai 75 memakai lantai colosseum sendiri
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
       clouds.visible = (arenaIdx < 0 && !inForest) || arenaIdx === 3;
       isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0 && !inForest;
@@ -533,7 +546,7 @@ export function createWorld() {
       // Lantai 101: Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 senja merah seperti sebelumnya
       const uruk4 = arenaIdx === 4;
       const th = uruk4 ? (kingPhase >= 3 ? ARENAS[4]! : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
-        : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+        : arenaIdx === 2 ? QIN_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 && kingPhase < 3 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
