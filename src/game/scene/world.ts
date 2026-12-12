@@ -6,6 +6,7 @@ import { createSanctums } from "./sanctum";
 import { createArenaHD } from "./arenaHD";
 import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
+import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
 
 const FLOOR_R = ARENA_R + 1.6;
 const NOISE = `
@@ -117,6 +118,9 @@ export function createWorld() {
   sanctums[2]?.add(arenaHD.arena75);
   sanctums[3]?.add(arenaHD.arena100);
   const uruk = createUruk();
+  // REVISI Lantai 1-24: arena hutan salju seram yang lebih luas
+  const forest = createFrostForest();
+  root.add(forest.group);
   const terrains = [...createBossTerrain(), uruk.terrain];
   root.add(...terrains);
   root.add(...sanctums);
@@ -490,15 +494,18 @@ export function createWorld() {
     root,
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false) {
       time.value = t;
+      const inForest = frost && arenaIdx < 0;
+      forest.group.visible = inForest;
+      if (inForest) forest.update(t);
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
       arenaHD.update(t, arenaIdx);
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx; });
-      floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0;
-      clouds.visible = arenaIdx < 0 || arenaIdx === 3;
-      isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0;
+      floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
+      clouds.visible = (arenaIdx < 0 && !inForest) || arenaIdx === 3;
+      isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0 && !inForest;
       dark.value = dk;
       uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
       uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
@@ -506,7 +513,7 @@ export function createWorld() {
       // Lantai 101: Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 senja merah seperti sebelumnya
       const uruk4 = arenaIdx === 4;
       const th = uruk4 ? (kingPhase >= 3 ? ARENAS[4]! : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
-        : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+        : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 && kingPhase < 3 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
@@ -535,7 +542,10 @@ export function createWorld() {
       uStars.value += (th.stars - uStars.value) * k;
       uEclipse.value += (th.eclipse - uEclipse.value) * k;
       uVoidHole.value += (th.voidHole - uVoidHole.value) * k;
-      grass.visible = th.grass;
+      grass.visible = th.grass && !inForest;
+      // hutan: kabut lebih dekat & pekat agar pepohonan memudar ke kegelapan
+      fog.near += ((inForest ? 22 : 60) - fog.near) * k;
+      fog.far += ((inForest ? 110 : 330) - fog.far) * k;
       if (th.eclipse > 0.5) {
         lightningT -= dt;
         if (lightningT <= 0) {
