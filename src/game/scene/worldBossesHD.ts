@@ -66,135 +66,158 @@ function tuft(pb: PB, p: V3, dir: V3, len: number, r: number, col: number, kind:
 //  25 — CERBERUS GLASIAL (anjing neraka es berkepala tiga)
 // =====================================================================================================
 function cerberus(): BossRig {
+  // REVISI HD: CERBERUS PENJAGA ANTARTIKA — anjing neraka beku berkepala tiga yang menyeramkan:
+  // bulu hitam-biru kusut berlapis embun beku, otot kurus berurat, tulang punggung & rusuk beku menembus kulit,
+  // zirah gletser (bongkah es raksasa) tumbuh di bahu, rantai belenggu putus, tiga kepala serigala bertengkorak
+  // dengan bibir tertarik memperlihatkan gusi & barisan taring, liur membeku jadi es, mata cekung kecil menyala tajam.
   const root = new THREE.Group();
   const body = grp(root, 0, 0, 0);
-  const FUR = 0x2a3650, FUR2 = 0x3a4a68, FURD = 0x161d2e, FROST = 0xf0f8ff, FROST2 = 0xc6dcef, ICE = 0x8fe2ff, GLOW = 0x6ff4ff,
-    BONE = 0xe8eef4, BONE2 = 0xb8c6d4, IRON = 0x3b4554, GUM = 0x5c1424, TONGUE = 0xa8304a, DARK = 0x080b12;
-  // ---- badan: bahu tinggi membungkuk (siluet hyena raksasa), pinggang ramping, pinggul berotot
+  const FUR = 0x1a2132, FUR2 = 0x283247, FURD = 0x0d111c, FROST = 0xeef7ff, FROST2 = 0xb9cfe4, ICE = 0x8fe2ff, GLOW = 0x86f6ff,
+    BONE = 0xe6ecf2, BONE2 = 0xaab8c8, IRON = 0x2e3644, GUM = 0x6e1626, GUM2 = 0x3c0a14, TONGUE = 0x8e2638, DARK = 0x020306, FLESH = 0x47273a;
+  // ---- badan: bahu tinggi membungkuk, pinggang kurus berurat, pinggul berotot
   const b = new PB()
-    .add(taper([[0, 2.05, 1.0], [0, 2.15, 0.25], [0, 1.9, -0.55], [0, 1.72, -1.15]], 0.86, 0.52, 28, 20), FUR)
-    .add(sph(0.95, 30, 22), FUR, [0, 2.0, 0.78], Z, [1.12, 1.08, 1.0])             // dada raksasa
-    .add(sph(0.7, 26, 18), FUR2, [0, 1.48, 1.02], Z, [1.0, 0.95, 0.82])           // dada bawah
-    .add(sph(0.6, 24, 18), FUR, [0, 1.72, -1.05], Z, [1.08, 1.0, 1.12])           // pinggul
-    .add(sph(0.62, 22, 16), FUR2, [0, 2.55, 0.55], Z, [1.25, 0.6, 1.1])           // punuk bahu
-    .add(taper([[0, 1.35, 0.6], [0, 1.25, -0.2], [0, 1.38, -0.85]], 0.42, 0.34, 16, 14), FURD); // perut
-  // otot bahu & paha
-  for (const s of [1, -1]) b.add(sph(0.5, 20, 16), FUR2, [s * 0.68, 2.1, 0.72], Z, [0.8, 1.05, 1.1]).add(sph(0.46, 20, 16), FUR2, [s * 0.5, 1.75, -1.0], Z, [0.75, 1.05, 1.15]);
-  // ---- sangkar rusuk tulang es di sisi tubuh (zirah kerangka)
-  for (const s of [1, -1]) for (let i = 0; i < 5; i++) {
-    b.add(hring(0.72 - i * 0.03, 0.045, 1.5, 20), i % 2 ? BONE2 : BONE, [s * 0.18, 1.85 - i * 0.03, 0.55 - i * 0.28], [0, s > 0 ? PI / 2 : -PI / 2, -0.5], [1, 1.12, 1]);
+    .add(taper([[0, 2.05, 1.0], [0, 2.18, 0.25], [0, 1.92, -0.55], [0, 1.74, -1.15]], 0.84, 0.48, 28, 20), FUR)
+    .add(sph(0.95, 30, 22), FUR, [0, 2.02, 0.8], Z, [1.1, 1.08, 1.0])
+    .add(sph(0.68, 26, 18), FUR2, [0, 1.48, 1.02], Z, [1.0, 0.95, 0.8])
+    .add(sph(0.58, 24, 18), FUR, [0, 1.74, -1.05], Z, [1.06, 1.0, 1.1])
+    .add(taper([[0, 1.3, 0.55], [0, 1.24, -0.2], [0, 1.4, -0.85]], 0.36, 0.3, 16, 14), FURD);   // perut cekung kurus
+  for (const s of [1, -1]) b.add(sph(0.5, 20, 16), FUR2, [s * 0.68, 2.1, 0.72], Z, [0.8, 1.05, 1.1]).add(sph(0.46, 20, 16), FUR2, [s * 0.5, 1.76, -1.0], Z, [0.75, 1.05, 1.15]);
+  // ---- luka robek: kulit terkoyak memperlihatkan rusuk beku yang menembus keluar (bukan cincin hiasan)
+  for (const s of [1, -1]) {
+    b.add(sph(0.42, 16, 12), FLESH, [s * 0.62, 1.78, 0.05], Z, [0.25, 0.75, 1.3]);
+    for (let i = 0; i < 5; i++) {
+      const z = 0.45 - i * 0.2;
+      b.add(taper([[s * 0.55, 2.15, z], [s * 0.78, 1.85, z - 0.04], [s * 0.72, 1.45, z - 0.08], [s * 0.5, 1.28, z - 0.06]], 0.045, 0.03, 14, 8), i % 2 ? BONE2 : BONE);
+    }
   }
-  // ---- pelat tulang punggung bertumpuk & duri es besar (hanya di bahu → pinggang agar siluet rapi)
-  for (let i = 0; i < 8; i++) {
-    const z = 0.95 - i * 0.27, y = 2.6 - Math.abs(i - 1.5) * 0.06 - i * 0.03;
-    b.add(plate([[-0.36, 0], [0.36, 0], [0.22, 0.28], [0, 0.36], [-0.22, 0.28]], 0.05, 0.02), i % 2 ? BONE2 : BONE, [0, y, z], [-PI / 2 + 0.25, 0, 0]);
-    const h = 0.55 + Math.max(0, 3 - Math.abs(i - 2)) * 0.32;
-    b.aim(crystal(0.17, h, 6, 0.2), i % 2 ? ICE : FROST, [0, y + 0.08, z - 0.05], [0, 1, -0.5], 1, i % 2 ? "glow" : "ice");
+  // ---- tulang punggung menembus kulit + duri es
+  for (let i = 0; i < 10; i++) {
+    const z = 1.05 - i * 0.24, y = 2.62 - Math.abs(i - 2) * 0.05 - i * 0.03;
+    b.add(sph(0.11, 10, 8), BONE, [0, y, z], Z, [1.3, 0.8, 1.0]).aim(cone(0.07, 0.3, 6), BONE2, [0, y + 0.05, z], [0, 1, -0.4]);
   }
-  // ---- surai salju tebal mengelilingi pangkal leher (lapisan bulu putih panjang menyapu ke belakang)
+  // ---- zirah GLETSER: bongkah es raksasa bersudut tumbuh dari bahu & punggung (siluet penjaga Antartika)
+  for (const s of [1, -1]) for (let i = 0; i < 7; i++) {
+    const h = 0.9 + (i % 3) * 0.45, a = i * 0.9;
+    b.aim(crystal(0.24 - (i % 2) * 0.06, h, 6, 0.22), i % 2 ? ICE : FROST, [s * (0.75 + Math.cos(a) * 0.12), 2.45 + Math.sin(a) * 0.1, 0.95 - i * 0.16], [s * (0.6 + (i % 2) * 0.3), 1, -0.25 - i * 0.05], 1, i % 3 === 0 ? "glow" : "ice");
+  }
+  for (let i = 0; i < 5; i++) b.aim(crystal(0.2, 1.0 + (2 - Math.abs(i - 2)) * 0.5, 6, 0.2), i % 2 ? FROST : ICE, [(i - 2) * 0.18, 2.55, 0.0 - i * 0.12], [(i - 2) * 0.3, 1, -0.6], 1, "ice");
+  // ---- surai kusut tebal berembun beku, menyapu ke belakang
   for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) {
     const a = (i / 22) * TAU, rr = 1.05 + r * 0.12;
     if (Math.sin(a) < -0.6) continue;
-    const x = Math.cos(a) * rr, y = 2.35 + Math.sin(a) * rr * 0.75;
-    tuft(b, [x, y, 1.45 - r * 0.38], [Math.cos(a) * 0.7, Math.sin(a) * 0.5 + 0.15, -0.9], 1.15 - r * 0.2, 0.17, r === 0 ? FROST : r === 1 ? FROST2 : 0x8ea4c0);
+    tuft(b, [Math.cos(a) * rr, 2.35 + Math.sin(a) * rr * 0.75, 1.45 - r * 0.38], [Math.cos(a) * 0.7, Math.sin(a) * 0.5 + 0.1, -0.9], 1.2 - r * 0.2, 0.16, r === 0 ? FUR2 : r === 1 ? FROST2 : FUR);
   }
-  // jumbai bulu di dada bawah
-  for (let i = 0; i < 9; i++) tuft(b, [(i - 4) * 0.14, 1.25 - Math.abs(i - 4) * 0.03, 1.4], [0, -1, 0.35], 0.5, 0.1, i % 2 ? FROST : FROST2);
-  // jantung beku bercahaya di dada, dikunci pelat tulang
-  b.add(gem(0.26, 0.66, 0.5), GLOW, [0, 1.62, 1.72], [0.3, 0, 0], 1, "glow")
-    .add(hring(0.32, 0.05, TAU, 24), BONE, [0, 1.62, 1.66], [0.3, 0, 0]);
-  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; b.aim(crystal(0.06, 0.4, 5, 0.2), ICE, [Math.cos(a) * 0.3, 1.62 + Math.sin(a) * 0.3, 1.7], [Math.cos(a), Math.sin(a), 0.3], 1, "glow"); }
+  for (let i = 0; i < 12; i++) tuft(b, [Math.sin(i * 2.1) * 0.6, 1.55 + Math.cos(i * 1.3) * 0.25, -0.2 - i * 0.08], [Math.sin(i * 2.1), -1, -0.3], 0.55, 0.1, i % 3 ? FUR2 : FROST2); // bulu kusut menjuntai
+  for (let i = 0; i < 9; i++) tuft(b, [(i - 4) * 0.14, 1.22 - Math.abs(i - 4) * 0.03, 1.38], [0, -1, 0.35], 0.55, 0.09, i % 2 ? FROST2 : FUR2);
+  // ---- jantung gletser bercahaya di dada, terkunci gembok rantai
+  b.add(gem(0.24, 0.62, 0.5), GLOW, [0, 1.62, 1.7], [0.3, 0, 0], 1, "glow")
+    .add(hring(0.3, 0.05, TAU, 24), IRON, [0, 1.62, 1.64], [0.3, 0, 0]);
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; b.aim(crystal(0.06, 0.42, 5, 0.2), ICE, [Math.cos(a) * 0.3, 1.62 + Math.sin(a) * 0.3, 1.68], [Math.cos(a), Math.sin(a), 0.3], 1, "glow"); }
   b.build(body);
-  const heart = at(glowSprite(GLOW, 1.8, 0.6), 0, 1.62, 1.85); body.add(heart);
-  // ---- leher tebal + kerah besi berduri + rantai putus
+  const heart = at(glowSprite(GLOW, 1.6, 0.55), 0, 1.62, 1.85); body.add(heart);
+  // ---- leher berotot + belenggu besi berduri & rantai putus menjuntai
   const headBase: V3[] = [[-1.05, 2.55, 1.75], [0, 2.95, 2.05], [1.05, 2.55, 1.75]];
   const nk = new PB();
   headBase.forEach((h, i) => {
     const mid: V3 = [h[0] * 0.7, (2.1 + h[1]) / 2 + 0.15, (1.15 + h[2]) / 2 + 0.05];
-    nk.add(taper([[h[0] * 0.3, 2.05, 1.05], mid, [h[0], h[1] - 0.1, h[2] - 0.15]], 0.5, 0.36, 16, 16), i === 1 ? FUR : FUR2);
-    for (let k = 0; k < 6; k++) tuft(nk, [h[0] * (0.35 + k * 0.12), 2.3 + k * 0.12 + (i === 1 ? k * 0.05 : 0), 1.15 + k * 0.12], [h[0] * 0.3, 0.75, -1], 0.5, 0.11, k % 2 ? FROST : FROST2);
+    nk.add(taper([[h[0] * 0.3, 2.05, 1.05], mid, [h[0], h[1] - 0.1, h[2] - 0.15]], 0.48, 0.34, 16, 16), i === 1 ? FUR : FUR2);
+    for (let k = 0; k < 7; k++) tuft(nk, [h[0] * (0.35 + k * 0.1), 2.3 + k * 0.11 + (i === 1 ? k * 0.05 : 0), 1.15 + k * 0.11], [h[0] * 0.3, 0.7, -1], 0.55, 0.11, k % 2 ? FUR2 : FROST2);
     const cx = mid[0], cy = mid[1], cz = mid[2];
-    nk.add(hring(0.47, 0.08, TAU, 28), IRON, [cx, cy, cz], [0.9, h[0] * 0.45, 0]);
-    for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; nk.aim(cone(0.06, 0.28, 6), 0xc6d0dc, [cx + Math.cos(a) * 0.49, cy + Math.sin(a) * 0.36, cz + Math.sin(a) * 0.12], [Math.cos(a), Math.sin(a), 0.2]); }
-    chain(nk, [[cx, cy - 0.42, cz + 0.05], [cx + h[0] * 0.2 + 0.05, cy - 0.95, cz - 0.1], [cx + h[0] * 0.3 + 0.1, cy - 1.3, cz]], 8, 0.08, IRON);
+    nk.add(hring(0.46, 0.09, TAU, 28), IRON, [cx, cy, cz], [0.9, h[0] * 0.45, 0]);
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; nk.aim(cone(0.06, 0.32, 6), 0xb8c4d2, [cx + Math.cos(a) * 0.48, cy + Math.sin(a) * 0.35, cz + Math.sin(a) * 0.12], [Math.cos(a), Math.sin(a), 0.2]); }
+    chain(nk, [[cx, cy - 0.42, cz + 0.05], [cx + h[0] * 0.2 + 0.05, cy - 0.95, cz - 0.1], [cx + h[0] * 0.3 + 0.1, cy - 1.35, cz]], 9, 0.08, IRON);
   });
   nk.build(body);
-  // ---- tiga kepala serigala neraka: helm tengkorak tulang es, alis menukik, moncong panjang, rahang menganga
+  // ---- tiga kepala serigala neraka bertengkorak
   const heads = headBase.map((h, i) => {
     const head = grp(body, h[0], h[1], h[2]);
     head.rotation.y = (i - 1) * 0.38;
-    const S = i === 1 ? 1.3 : 1.15;
+    const S = i === 1 ? 1.32 : 1.15;
     head.scale.setScalar(S);
     const hp = new PB()
-      .add(sph(0.44, 26, 20), FUR, [0, 0.02, 0], Z, [0.92, 0.8, 1.15])
-      .add(taper([[0, -0.02, 0.22], [0, -0.07, 0.68], [0, -0.12, 1.08]], 0.27, 0.14, 16, 14), FUR2)       // moncong panjang
-      .add(sph(0.14, 14, 12), FUR2, [0, -0.12, 1.08], Z, [1, 0.9, 0.8])                                     // ujung moncong (tutup)
-      .add(sph(0.055, 14, 10), 0x1a1f2a, [0, -0.05, 1.19], Z, [1.4, 0.8, 0.9])                                  // hidung
-      .add(sph(0.17, 16, 12), FUR2, [0.15, -0.16, 0.66], Z, [0.6, 0.55, 1.6]).add(sph(0.17, 16, 12), FUR2, [-0.15, -0.16, 0.66], Z, [0.6, 0.55, 1.6]) // bibir atas tertarik
-      // helm tengkorak tulang: pelat dahi runcing + pelat batang hidung
-      .add(plate([[-0.34, 0], [0.34, 0], [0.24, 0.4], [0, 0.78], [-0.24, 0.4]], 0.06, 0.02), BONE, [0, 0.2, 0.3], [-1.3, 0, 0])
-      .add(plate([[-0.1, 0], [0.1, 0], [0.06, 0.5], [-0.06, 0.5]], 0.05, 0.015), BONE2, [0, 0.07, 0.66], [-1.45, 0, 0]);
+      .add(sph(0.42, 26, 20), FUR, [0, 0.03, -0.02], Z, [0.9, 0.78, 1.12])
+      .add(taper([[0, -0.02, 0.2], [0, -0.06, 0.62], [0, -0.1, 1.05]], 0.25, 0.12, 16, 14), FUR2)       // moncong panjang meruncing
+      .add(sph(0.12, 14, 12), FUR2, [0, -0.1, 1.05], Z, [1, 0.85, 0.8])
+      .add(sph(0.06, 14, 10), 0x0a0c12, [0, -0.03, 1.16], Z, [1.5, 0.75, 0.9])                                // hidung
+      // bibir atas TERTARIK ke belakang memperlihatkan gusi merah tua
+      .add(box(0.3, 0.07, 0.62), GUM, [0, -0.17, 0.72])
+      .add(box(0.26, 0.05, 0.5), GUM2, [0, -0.13, 0.74])
+      // tonjolan alis tulang berat yang menukik (wajah marah)
+      .add(plate([[-0.3, 0], [0.3, 0], [0.2, 0.13], [0, 0.18], [-0.2, 0.13]], 0.07, 0.02), BONE2, [0, 0.25, 0.34], [-0.35, 0, 0]);
     for (const s of [1, -1]) {
-      hp.add(plate([[0, 0], [0.34, 0.06], [0.3, 0.2], [0.02, 0.14]], 0.04, 0.01), BONE, [s * 0.26, -0.02, 0.32], [0, s * 1.2, s * -0.15])  // tulang pipi
-        .add(plate([[0, 0], [0.3, -0.1], [0.32, -0.04], [0.04, 0.06]], 0.035, 0.01), BONE2, [s * 0.04, 0.3, 0.44], [-0.5, s > 0 ? 0 : PI, -0.1]) // alis tulang menukik (V marah)
-        .add(sph(0.08, 12, 10), DARK, [s * 0.17, 0.2, 0.4], Z, [1.3, 0.75, 0.5])                                     // rongga mata gelap
-        .add(box(0.2, 0.06, 0.05), GLOW, [s * 0.17, 0.2, 0.44], [0, s * 0.3, s * -0.42], 1, "glow")                  // mata celah menyala
-        .add(sph(0.045, 10, 8), 0xffffff, [s * 0.17, 0.2, 0.47], Z, 1, "glow");
-      for (let k = 0; k < 3; k++) hp.add(box(0.14, 0.02, 0.02), DARK, [s * 0.12, 0.03 - k * 0.035, 0.76 + k * 0.07], [0.3, s * 0.4, 0]); // kerut moncong menggeram
-      hp.aim(cone(0.14, 0.6, 8), FUR, [s * 0.22, 0.3, -0.12], [s * 0.3, 0.8, -0.75])
-        .add(taper([[s * 0.2, 0.28, 0.12], [s * 0.42, 0.55, -0.15], [s * 0.5, 0.72, -0.55], [s * 0.4, 0.8, -0.9]], 0.085, 0.012, 16, 8), ICE, Z, Z, 1, "ice")
-        .add(taper([[s * 0.2, 0.28, 0.12], [s * 0.42, 0.55, -0.15], [s * 0.5, 0.72, -0.55], [s * 0.4, 0.8, -0.9]], 0.05, 0.008, 16, 8), FROST, Z, Z, 1, "glow");
-      for (let k = 0; k < 4; k++) tuft(hp, [s * 0.34, -0.12 + k * 0.08, 0.05 - k * 0.08], [s * 0.8, -0.2, -0.6], 0.42, 0.08, k % 2 ? FROST : FROST2);
+      hp.add(plate([[0, 0], [0.34, 0.06], [0.3, 0.2], [0.02, 0.14]], 0.04, 0.01), FUR2, [s * 0.25, -0.02, 0.32], [0, s * 1.2, s * -0.15])
+        .add(box(0.3, 0.06, 0.07), FURD, [s * 0.15, 0.25, 0.42], [0, s * 0.25, s * -0.5])                       // alis gelap menukik tajam
+        // MATA: rongga cekung dalam, iris kecil menyala, pupil celah vertikal (tidak lagi "bola" aneh)
+        .add(sph(0.085, 14, 10), DARK, [s * 0.16, 0.16, 0.4], [0, s * 0.35, s * -0.35], [1.35, 0.62, 0.55])
+        .add(sph(0.04, 12, 10), GLOW, [s * 0.16, 0.16, 0.44], [0, s * 0.35, s * -0.35], [1.25, 0.8, 0.4], "glow")
+        .add(box(0.012, 0.055, 0.02), DARK, [s * 0.16, 0.16, 0.465], [0, s * 0.35, 0]);
+      for (let k = 0; k < 4; k++) hp.add(box(0.16, 0.02, 0.025), DARK, [s * 0.11, 0.05 - k * 0.03, 0.72 + k * 0.08], [0.4, s * 0.45, 0]); // kerut moncong menggeram dalam
+      // telinga runcing rebah ke belakang + sobek
+      hp.aim(cone(0.13, 0.62, 6), FUR, [s * 0.22, 0.28, -0.14], [s * 0.35, 0.55, -0.9]).aim(cone(0.06, 0.36, 5), FLESH, [s * 0.22, 0.29, -0.11], [s * 0.35, 0.55, -0.9]);
+      for (let k = 0; k < 5; k++) tuft(hp, [s * 0.32, -0.15 + k * 0.08, 0.05 - k * 0.08], [s * 0.8, -0.3, -0.6], 0.48, 0.08, k % 2 ? FROST2 : FUR2);
+      // liur membeku: es runcing menggantung dari rahang atas
+      for (let k = 0; k < 2; k++) hp.aim(crystal(0.02, 0.14 + k * 0.06, 5, 0.25), ICE, [s * (0.13 - k * 0.04), -0.24, 0.5 + k * 0.22], [0, -1, 0], 1, "ice");
     }
-    fangs(hp, 5, 0.13, -0.2, 1.0, 0.42, 0.18, -1);
-    for (let c = 0; c < 5; c++) hp.aim(crystal(0.07, 0.45 + (c % 2) * 0.25, 5, 0.2), c % 2 ? ICE : FROST, [(c - 2) * 0.12, 0.3, -0.25], [(c - 2) * 0.25, 0.75, -1], 1, c % 2 ? "glow" : "ice");
+    // tengkorak terbuka (setengah wajah busuk membeku) pada kepala tengah; kepala samping penuh bekas cakar
+    if (i === 1) {
+      hp.add(plate([[-0.1, 0], [0.1, 0], [0.06, 0.5], [-0.06, 0.5]], 0.05, 0.015), BONE, [0, 0.08, 0.62], [-1.45, 0, 0]); // batang hidung tengkorak
+      // mahkota es penjaga: tujuh tombak es menjulang dari tengkorak
+      for (let c = 0; c < 7; c++) hp.aim(crystal(0.07, 0.5 + (3 - Math.abs(c - 3)) * 0.22, 6, 0.2), c % 2 ? ICE : FROST, [(c - 3) * 0.1, 0.32, -0.05 - Math.abs(c - 3) * 0.04], [(c - 3) * 0.22, 1, -0.35], 1, c % 2 ? "glow" : "ice");
+    } else {
+      for (let k = 0; k < 3; k++) hp.add(box(0.035, 0.42, 0.02), FLESH, [h[0] > 0 ? 0.2 - k * 0.07 : -0.2 + k * 0.07, 0.12, 0.4], [-0.9, 0, h[0] > 0 ? 0.5 : -0.5]);
+      for (let c = 0; c < 4; c++) hp.aim(crystal(0.06, 0.4 + (c % 2) * 0.2, 5, 0.2), c % 2 ? ICE : FROST, [(c - 1.5) * 0.12, 0.3, -0.22], [(c - 1.5) * 0.25, 0.75, -1], 1, "ice");
+    }
+    // barisan taring atas (taring ke-2 sangat panjang)
+    fangs(hp, 6, 0.13, -0.2, 1.0, 0.36, 0.17, -1);
     hp.build(head);
     const jaw = grp(head, 0, -0.2, 0.16);
-    const jp = new PB().add(taper([[0, 0, 0], [0, -0.04, 0.45], [0, -0.06, 0.78]], 0.22, 0.12, 14, 12), FUR2)
-      .add(sph(0.12, 12, 10), FUR2, [0, -0.06, 0.78], Z, [1, 0.8, 0.8])
-      .add(box(0.24, 0.05, 0.62), GUM, [0, 0.07, 0.35])
-      .add(taper([[0, 0.09, 0.1], [0, 0.11, 0.45], [0, 0.06, 0.8]], 0.08, 0.05, 10, 8), TONGUE, Z, [0, 0, 0], [1.4, 0.5, 1])
-      .add(plate([[-0.1, 0], [0.1, 0], [0.06, 0.4], [-0.06, 0.4]], 0.04, 0.01), BONE, [0, -0.1, 0.4], [1.5, 0, 0]);
-    fangs(jp, 5, 0.12, 0.07, 0.72, 0.22, 0.16, 1);
+    const jp = new PB().add(taper([[0, 0, 0], [0, -0.04, 0.45], [0, -0.06, 0.78]], 0.2, 0.11, 14, 12), FUR2)
+      .add(sph(0.11, 12, 10), FUR2, [0, -0.06, 0.78], Z, [1, 0.8, 0.8])
+      .add(box(0.24, 0.06, 0.66), GUM, [0, 0.06, 0.36])
+      .add(taper([[0, 0.08, 0.1], [0, 0.1, 0.45], [0, 0.04, 0.82]], 0.08, 0.045, 10, 8), TONGUE, Z, [0, 0, 0], [1.4, 0.5, 1]);
+    for (const s of [1, -1]) jp.aim(crystal(0.02, 0.22, 5, 0.25), ICE, [s * 0.1, -0.12, 0.6], [0, -1, 0], 1, "ice"); // liur beku menetes
+    fangs(jp, 6, 0.12, 0.08, 0.74, 0.18, 0.15, 1);
     jp.build(jaw);
-    const eye = at(glowSprite(GLOW, 1.1, 0.8), 0, 0.2, 0.5); head.add(eye);
+    const eye = at(glowSprite(GLOW, 0.55, 0.85), 0, 0.16, 0.48); head.add(eye);
     const breath = at(glowSprite(0xd6faff, 1.2, 0), 0, -0.18, 1.25); head.add(breath);
     return { head, jaw, i, breath };
   });
-  // ---- kaki digitigrade tebal dengan cakar es besar
+  // ---- kaki tebal berotot dengan cakar es panjang & belenggu
   const legs = ([[1, true], [-1, true], [1, false], [-1, false]] as const).map(([s, front]) => {
     const hip = grp(body, s * 0.62, 1.65, front ? 0.85 : -1.0);
     const kneeY = front ? -0.85 : -0.66, kneeZ = front ? 0.05 : -0.28;
     const up = new PB();
     if (front) up.add(taper([[0, 0.25, 0], [s * 0.05, -0.4, 0.06], [0, kneeY, kneeZ]], 0.4, 0.2, 14, 14), FUR);
     else up.add(taper([[0, 0.3, 0.2], [0, -0.24, 0.0], [0, kneeY, kneeZ]], 0.48, 0.21, 14, 14), FUR);
-    up.add(plate([[-0.2, 0], [0.2, 0], [0.14, 0.4], [-0.14, 0.4]], 0.05, 0.015), BONE, [s * 0.3, -0.08, 0.06], [0, s * 1.3, 0])
-      .aim(crystal(0.09, 0.5, 5, 0.2), ICE, [s * 0.33, 0.05, -0.05], [s, 0.6, -0.4], 1, "ice");
-    for (let k = 0; k < 3; k++) tuft(up, [s * 0.2, -0.2 - k * 0.15, -0.15], [s * 0.3, -0.6, -1], 0.35, 0.08, FROST2);
+    up.aim(crystal(0.12, 0.65, 6, 0.2), ICE, [s * 0.33, 0.05, -0.05], [s, 0.7, -0.4], 1, "ice")
+      .aim(crystal(0.08, 0.45, 5, 0.2), FROST, [s * 0.3, -0.15, 0.1], [s, 0.4, 0.2], 1, "ice");
+    for (let k = 0; k < 4; k++) tuft(up, [s * 0.2, -0.15 - k * 0.14, -0.15], [s * 0.3, -0.6, -1], 0.4, 0.08, k % 2 ? FROST2 : FUR2);
     up.build(hip);
     const knee = grp(hip, 0, kneeY, kneeZ);
     const kp = new PB();
     if (front) kp.add(taper([[0, 0, 0], [0, -0.36, 0.03], [0, -0.66, 0.06]], 0.2, 0.13, 12, 12), FUR2);
     else kp.add(taper([[0, 0, 0], [0, -0.42, 0.28], [0, -0.86, 0.24]], 0.21, 0.13, 12, 12), FUR2);
     const py = front ? -0.72 : -0.9, pz = front ? 0.17 : 0.34;
-    kp.add(sph(0.25, 16, 12), FUR, [0, py, pz], Z, [1.15, 0.55, 1.4]);
-    for (let c = 0; c < 4; c++) kp.aim(crystal(0.055, 0.42, 6, 0.2), 0xf4fbff, [(c - 1.5) * 0.11, py - 0.02, pz + 0.28], [0, -0.45, 1], 1, "lit");
-    for (let k = 0; k < 2; k++) tuft(kp, [0, py + 0.2 + k * 0.1, pz - 0.15], [0, -0.3, -1], 0.3, 0.07, FROST);
+    kp.add(hring(0.17, 0.05, TAU, 18), IRON, [0, py + 0.3, pz - 0.12], [PI / 2, 0, 0])               // belenggu kaki
+      .add(sph(0.25, 16, 12), FURD, [0, py, pz], Z, [1.15, 0.55, 1.4]);
+    for (let c = 0; c < 4; c++) kp.aim(crystal(0.06, 0.5, 6, 0.2), 0xf4fbff, [(c - 1.5) * 0.11, py - 0.02, pz + 0.28], [0, -0.5, 1], 1, "lit");
+    for (let k = 0; k < 2; k++) tuft(kp, [0, py + 0.2 + k * 0.1, pz - 0.15], [0, -0.3, -1], 0.3, 0.07, FROST2);
     kp.build(knee);
     return { hip, knee, s, front };
   });
-  // ---- ekor: cambuk tulang belakang es berujung gugus kristal
+  // ---- ekor: tulang belakang terbuka berujung gugus kristal gletser
   const tail = grp(body, 0, 1.85, -1.5);
-  const tp = new PB().add(taper([[0, 0, 0], [0, 0.45, -0.6], [0, 0.35, -1.3], [0, 0.7, -1.9]], 0.24, 0.07, 20, 12), FUR);
-  for (let i = 0; i < 6; i++) tp.aim(crystal(0.09, 0.4 + (i % 2) * 0.18, 5, 0.25), i % 2 ? ICE : FROST, [0, 0.36 + (i % 2) * 0.1, -0.3 - i * 0.26], [0, 1, -0.6], 1, i % 2 ? "glow" : "ice");
-  for (let i = 0; i < 5; i++) { const a = i * TAU / 5; tp.aim(crystal(0.1, 0.7, 6, 0.25), i % 2 ? GLOW : FROST, [0, 0.7, -1.9], [Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5, -1], 1, i % 2 ? "glow" : "ice"); }
+  const tp = new PB().add(taper([[0, 0, 0], [0, 0.45, -0.6], [0, 0.35, -1.3], [0, 0.7, -1.9]], 0.22, 0.07, 20, 12), FUR);
+  for (let i = 0; i < 7; i++) tp.add(sph(0.07, 8, 6), BONE, [0, 0.3 + Math.sin(i * 0.5) * 0.12 + 0.12, -0.2 - i * 0.24]);
+  for (let i = 0; i < 5; i++) { const a = i * TAU / 5; tp.aim(crystal(0.1, 0.75, 6, 0.25), i % 2 ? GLOW : FROST, [0, 0.7, -1.9], [Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5, -1], 1, i % 2 ? "glow" : "ice"); }
   tp.build(tail);
-  // ---- kepingan salju mengorbit + kabut dingin
+  // ---- kepingan salju mengorbit + kabut beku pekat di kaki
   const aura = grp(root, 0, 2.4, 0);
   const ap = new PB();
   for (let i = 0; i < 12; i++) ap.aim(crystal(0.09, 0.55, 5, 0.3), i % 2 ? GLOW : FROST, [Math.cos((i * TAU) / 12) * 3.1, Math.sin(i * 1.7) * 0.6, Math.sin((i * TAU) / 12) * 3.1], [0, 1, 0], 1, "glow");
   ap.build(aura);
   root.add(at(glowSprite(0xbfefff, 6, 0.28), 0, 0.4, 0));
+  for (let i = 0; i < 6; i++) root.add(at(glowSprite(0x9fb8d0, 3.2, 0.22), Math.cos(i * 1.05) * 2.2, 0.3, Math.sin(i * 1.05) * 2.2));
   outline(root, 400);
   const st = rigState();
   return {
