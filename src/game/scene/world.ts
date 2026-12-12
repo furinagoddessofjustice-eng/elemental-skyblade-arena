@@ -577,8 +577,11 @@ export function createWorld() {
       uVoidHole.value += (th.voidHole - uVoidHole.value) * k;
       grass.visible = th.grass && !inForest;
       // hutan: kabut lebih dekat & pekat agar pepohonan memudar ke kegelapan
-      fog.near += ((inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
-      fog.far += ((inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
+      // REVISI v3 Tiongkok (51-75): kabut jauh & tipis agar pegunungan, kuil tebing & lautan awan terlihat jelas
+      const chinaView = inChina || arenaIdx === 2;
+      // REVISI v3 Lantai 50: kabut sedikit lebih jauh agar siluet gunung berapi & gunung tengkorak tampak mengancam
+      fog.near += ((chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
+      fog.far += ((chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
       if (th.eclipse > 0.5) {
         lightningT -= dt;
         if (lightningT <= 0) {
