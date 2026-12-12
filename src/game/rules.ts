@@ -154,7 +154,8 @@ export const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
   const k = WORLD_ARENA_SCALE;
   if (stage === 25) return k * (18.8 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1);
-  if (stage === 50) return k * (20 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
+  // REVISI: kaldera World Boss 50 diperluas (20 → 24) agar Agni Penjaga Kaldera leluasa bergerak
+  if (stage === 50) return k * (24 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
   if (stage === 75) return k * (17.8 + Math.sin(angle * 4 - 0.7) * 1.8 + Math.cos(angle * 7) * 0.9);
   if (stage === 100) {
     const c = Math.cos(angle), s = Math.sin(angle);
@@ -172,7 +173,10 @@ export function terrainHalfWidth(stage: number, z: number) {
 /** REVISI: Lantai 1-24 memakai arena hutan salju yang lebih luas; lantai lain tetap ARENA_R. */
 export const FROST_ARENA_R = 27;
 export function isFrostStage(stage: number) { return stage >= 1 && stage <= 24; }
-export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : ARENA_R; }
+/** REVISI Lantai 26-49: arena kawah gunung berapi aktif, lebih luas lagi. */
+export const VOLCANO_ARENA_R = 30;
+export function isVolcanoStage(stage: number) { return stage >= 26 && stage <= 49; }
+export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : isVolcanoStage(stage) ? VOLCANO_ARENA_R : ARENA_R; }
 export function constrainTerrain(stage: number, x: number, z: number) {
   if (stage === 25 || stage === 50 || stage === 75 || stage === 100 || stage === SECRET_STAGE) {
     const length = Math.hypot(x, z);
@@ -275,7 +279,8 @@ export const ARTHUR_R = { cd: 4, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5
 /** Seal Thirteen (lore Proto Arthur): Excalibur terkunci sampai 13 segel disetujui para ksatria Meja Bundar.
  *  Tiap dash Seal Thirteen (R) = 1 segel. Segel habis dipakai saat Excalibur dilepaskan. */
 export const ARTHUR_SEAL = { need: 13, knights: ["Bedivere", "Gareth", "Lamorak", "Gawain", "Kay", "Palamedes", "Agravain", "Tristan", "Mordred", "Lancelot", "Galahad", "Percival", "Arthur"] as const };
-export const ARTHUR_Q = { cd: 12, nuke: 25000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8 };
+/** REVISI: Excalibur dinerf (25000 → 16000) tapi ledakannya jauh lebih luas (radius 15). */
+export const ARTHUR_Q = { cd: 12, nuke: 16000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8, blast: 15 };
 
 export const CRIT = { rate: 0.05, damage: 0.50 };
 export function criticalStats(buffed: boolean) {
@@ -403,7 +408,7 @@ export const BOSSES = [
 ] as const;
 export const WORLD_BOSSES = [
   { name: "Cerberus Glasial", title: "Anjing Penjaga Neraka Beku", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
-  { name: "Titan Obsidian", title: "Raja Iblis Kaldera", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
+  { name: "Agni Penjaga Kaldera", title: "Raksasa Gunung Berapi", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
   { name: "Naga Bintang Mati", title: "Abyssal Star Dragon", hp: 30000, atk: 330, r: 3.7, speed: 3.4 },
   { name: "Hakim Surgawi", title: "Sang Penimbang Dosa", hp: 46000, atk: 390, r: 3.5, speed: 3.2 },
   { name: "Gilgamesh", title: "King of Heroes", hp: 50000, atk: 420, r: 1.6, speed: 3.4 },
@@ -468,7 +473,7 @@ export function capitanoLifeSteal(chilled: boolean) {
 /** Regular mini-boss look and name evolve per zone; two guardians alternate inside each zone. */
 export const ZONE_BOSS_NAMES = [
   ["Yeti Raksasa", "Yuki-Onna"],
-  ["Iblis Bara", "Banteng Raksasa"],
+  ["Iblis Neraka", "Banteng Neraka"],
   ["Malaikat Maut", "Wendigo"],
   ["Kesatria Surgawi", "Kesatria Berkuda"],
 ] as const;
@@ -479,8 +484,10 @@ export const MINI_BOSSES = [
   { name: "Yeti Raksasa", hp: 4800, atk: 185, r: 2.3, speed: 4.0, c: 0, skills: ["Bongkah Es Raksasa", "Hentakan Longsor", "Amukan Cakar Buas"] },
   // Lantai 10: Yuki-Onna — wanita salju berkimono putih, cantik namun mematikan
   { name: "Yuki-Onna", hp: 4300, atk: 190, r: 1.6, speed: 4.0, c: 0, skills: ["Napas Maut Beku", "Tarian Badai Salju", "Pelukan Kekasih Salju"] },
-  { name: "Iblis Bara", hp: 4800, atk: 190, r: 2.4, speed: 3, c: 4, skills: ["Hujan Meteor Neraka", "Napas Api Jurang"] },
-  { name: "Banteng Raksasa", hp: 5400, atk: 200, r: 2.5, speed: 3.4, c: 4, skills: ["Serudukan Banteng", "Hentak Gempa Magma"] },
+  // REVISI Lantai 30: Iblis Neraka — kerangka iblis berdaging lava, rambut bayangan liar, cakar panjang, mata merah.
+  { name: "Iblis Neraka", hp: 5600, atk: 200, r: 2.4, speed: 3.6, c: 4, skills: ["Hujan Meteor Neraka", "Napas Api Jurang", "Cakar Bayangan Neraka"] },
+  // REVISI Lantai 35: Banteng Neraka — banteng raksasa berzirah obsidian, urat magma, tanduk berapi, rantai neraka.
+  { name: "Banteng Neraka", hp: 6200, atk: 210, r: 2.6, speed: 3.6, c: 4, skills: ["Serudukan Banteng", "Hentak Gempa Magma", "Amukan Tanduk Api"] },
   { name: "Malaikat Maut", hp: 4400, atk: 215, r: 2.1, speed: 3.8, c: 3, skills: ["Sabit Penuai Jiwa", "Tangan Kematian"] },
   { name: "Wendigo", hp: 4700, atk: 210, r: 2.2, speed: 4.4, c: 3, skills: ["Terkaman Lapar", "Lolongan Tanduk Kutukan"] },
   { name: "Kesatria Surgawi", hp: 5600, atk: 225, r: 2.2, speed: 3.4, c: 1, skills: ["Pedang Penghakiman", "Salib Cahaya Suci"] },
@@ -490,11 +497,19 @@ export const MINI_BOSSES = [
   { name: "Qalupalik", hp: 5000, atk: 200, r: 1.9, speed: 3.6, c: 0, skills: ["Senandung Dasar Laut", "Cengkeraman Amautik", "Retakan Es Laut"] },
   // Lantai 20: Wendigo — roh kelaparan bertengkorak rusa, tinggi kurus, mata merah; mengejar SANGAT cepat.
   { name: "Wendigo", hp: 5200, atk: 230, r: 2.0, speed: 6.4, c: 0, skills: ["Kejaran Kelaparan", "Cakar Rakus", "Jeritan Hutan Mati"] },
+  // Lantai 40: Banaspati — hantu api Jawa yang berjalan dengan TANGAN, kepala terbalik di antara kaki, tubuh berkobar;
+  // bisa berubah jadi bola api terbang dan menghisap darah korbannya.
+  { name: "Banaspati", hp: 6400, atk: 225, r: 2.0, speed: 4.6, c: 4, skills: ["Bola Api Gentayangan", "Jalan Tangan Neraka", "Hisapan Darah", "Kobaran Banaspati"] },
+  // Lantai 45: Kuyang — kepala wanita bermata merah yang terbang bersama organ dalamnya (jantung, paru, usus) dari Kalimantan;
+  // tertawa melengking, menghisap darah, usus terjulur menjerat korban.
+  { name: "Kuyang", hp: 6600, atk: 235, r: 1.8, speed: 5.0, c: 4, skills: ["Tawa Melengking", "Usus Penjerat", "Hisapan Darah Kuyang", "Hujan Darah"] },
 ] as const;
 /** Indeks MINI_BOSSES untuk stage boss biasa: zona × 2 + varian. */
 export function miniBossIndex(wave: number) {
   // Lantai 1-25: empat boss berbeda — 5 Yeti, 10 Yuki-Onna, 15 Qalupalik, 20 Wendigo.
   if (mobZone(wave) === 0) return ([0, 1, 8, 9] as const)[Math.max(0, Math.min(3, Math.floor((Math.max(1, wave) - 1) / BOSS_EVERY)))]!;
+  // Lantai 26-50: 30 Iblis Neraka, 35 Banteng Neraka, 40 Banaspati, 45 Kuyang.
+  if (mobZone(wave) === 1) return ([2, 3, 10, 11] as const)[Math.max(0, Math.min(3, Math.floor(((Math.max(1, wave) - 1) % 25) / BOSS_EVERY)))]!;
   return Math.max(0, Math.min(7, mobZone(wave) * 2 + miniBossVariant(wave)));
 }
 /** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
