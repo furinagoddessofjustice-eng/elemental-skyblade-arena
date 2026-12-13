@@ -6,7 +6,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("Qin Shi Huang counter (REVISI v7)", () => {
   const setup = () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const g = createGame(); startWorldBossTest(g, 30);
+    const g = createGame(); startWorldBossTest(g, 50);
     const e = g.enemies[0]!; e.spawnT = 0;
     step(g, idle(), 1 / 60);
     const q = g.qin!; q.parryT = 3; q.parryKind = 1; q.prepT = 0;
