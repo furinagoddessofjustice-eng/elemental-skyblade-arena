@@ -7,6 +7,7 @@ import * as THREE from "three";
 import type { Game } from "../engine";
 import { PB, crystal, glowSprite, mats } from "./builders";
 import { plate, ring as hring, lathe } from "./heroKit";
+import { createFlamePool, tickFlames } from "./fireFx";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -243,6 +244,9 @@ export function createUltimates() {
   tongues.frustumCulled = false; holy.add(tongues);
   const tongueHot = new THREE.InstancedMesh(new THREE.ConeGeometry(0.25, 1.8, 6, 1, true).translate(0, 0.9, 0), material(PALE, 0.9), TONGUES);
   tongueHot.frustumCulled = false; holy.add(tongueHot);
+  // REVISI v6: lidah api kerucut kaku diganti API REALISTIS (billboard shader noise) — kerucut lama disembunyikan.
+  tongues.visible = false; tongueHot.visible = false;
+  const fire = createFlamePool(420); holy.add(fire.mesh);
   // dinding api melingkar yang menyapu arena saat ledakan
   const fireWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0), material(EMBER, 0));
   const fireWall2 = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0), material(PALE, 0));
@@ -295,6 +299,9 @@ export function createUltimates() {
   function update(g: Game, time: number) {
     const n = g.bossNuke;
     bases.forEach((b) => { b.root.visible = false; });
+    tickFlames(time);
+    fire.begin();
+    if (!n || n.boss !== 6) fire.end();
     if (!n) return;
     const index = n.boss - 3;
     const base = bases[index];
@@ -412,18 +419,21 @@ export function createUltimates() {
       farHalo2.scale.setScalar(6 + rise * 6); (farHalo2.material as THREE.SpriteMaterial).opacity = (0.5 + rise * 0.5) * fade;
       dark.scale.set(R * 1.6, 30, R * 1.6); (dark.material as THREE.MeshBasicMaterial).opacity = Math.min(0.42, rise * 0.45) * fade;
       const bw = R * 0.35 * b + 0.01;
-      beam.scale.set(bw, 1, bw); op(beam, n.done ? (1 - after) * 0.6 : 0);
-      beamCore.scale.set(bw, 1, bw); op(beamCore, n.done ? (1 - after) * 0.9 : 0);
+      beam.scale.set(bw, 1, bw); op(beam, n.done ? (1 - after) * 0.22 : 0);
+      beamCore.scale.set(bw * 0.6, 1, bw * 0.6); op(beamCore, n.done ? (1 - after) * 0.35 : 0);
       sanct.forEach((s, i) => {
         const z = n.safe[i];
         s.gp.visible = !!z;
         if (!z) return;
         s.gp.position.set(z.x - n.x, 0, z.z - n.z);
         s.gp.scale.set(z.r, 1, z.r);
-        op(s.col, (0.18 + rise * 0.18 + Math.sin(time * 5 + i) * 0.05) * fade); op(s.core, (0.35 + Math.sin(time * 9 + i) * 0.15) * fade);
+        // REVISI v6: tiang cahaya putih raksasa diredam (dulu menutupi layar) — zona aman ditandai cincin + api altar asli
+        op(s.col, (0.05 + rise * 0.05) * fade); op(s.core, (0.06 + Math.sin(time * 9 + i) * 0.03) * fade);
         s.rune.rotation.z = time * 1.5;
-        s.flames.rotation.y = time * 2.2;
-        s.flames.children.forEach((f, k) => { f.scale.y = (k === 0 ? 1.5 : 1) * (0.7 + Math.abs(Math.sin(time * 8 + k * 1.3)) * 0.7); });
+        s.flames.visible = false;
+        const ax = z.x - n.x, az = z.z - n.z, sc = z.r / 4.2;
+        fire.put(ax, 1.7 * sc, az, 1.5 * sc, (2.6 + Math.sin(time * 7 + i) * 0.3) * sc, 1.1 * fade);
+        for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + time * 0.8; fire.put(ax + Math.cos(a) * 0.3 * sc, 1.65 * sc, az + Math.sin(a) * 0.3 * sc, 0.9 * sc, (1.6 + Math.sin(time * 9 + k) * 0.3) * sc, 0.8 * fade); }
       });
       // lidah api merayap ke dalam (tidak masuk ke altar) — makin rapat & tinggi seiring charge
       for (let i = 0; i < TONGUES; i++) {
@@ -431,6 +441,13 @@ export function createUltimates() {
         const hgt = (0.5 + rise * 1.4) * (0.7 + Math.abs(Math.sin(time * 6 + i * 1.7)) * 0.6) * (n.done ? 1 - after : 1);
         o.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr); o.rotation.set(0, a, 0); o.scale.set(1, Math.max(0.01, hgt), 1);
         o.updateMatrix(); tongues.setMatrixAt(i, o.matrix); tongueHot.setMatrixAt(i, o.matrix);
+      }
+      // REVISI v6: cincin API ASLI merayap dari tepi ke tengah (2 lapis, berselang-seling, tinggi berdenyut)
+      for (let i = 0; i < 96; i++) {
+        const lay = i % 3, a = (i / 96) * TAU + lay * 0.07 + Math.sin(i * 3.7) * 0.03;
+        const rr = R * (1 - rise * 0.45) - lay * 1.4 + Math.sin(time * 1.3 + i) * 0.3;
+        const hgt = (1.4 + rise * 3.6) * (0.75 + Math.abs(Math.sin(time * 2.1 + i * 1.7)) * 0.45) * (lay === 2 ? 0.65 : 1) * (n.done ? 1 - after : 1);
+        fire.put(Math.cos(a) * rr, -0.1, Math.sin(a) * rr, hgt * 0.8, hgt, (0.32 + rise * 0.3) * fade);
       }
       tongues.instanceMatrix.needsUpdate = true; tongueHot.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < EMBERS; i++) {
@@ -445,9 +462,23 @@ export function createUltimates() {
       spokes.children.forEach((c) => op(c as THREE.Mesh, (0.35 + charge * 0.5) * fade));
       // ledakan: dinding api melingkar menyapu dari tengah ke tepi
       const sweep = n.done ? sm(0, 0.55, after) : 0;
-      fireWall.scale.set(R * sweep + 0.01, 5 * (1 - after * 0.6), R * sweep + 0.01); op(fireWall, n.done ? (1 - after) * 0.7 : 0);
-      fireWall2.scale.set(R * sweep * 0.96 + 0.01, 3 * (1 - after * 0.6), R * sweep * 0.96 + 0.01); op(fireWall2, n.done ? (1 - after) * 0.8 : 0);
-      holyFlash.scale.set(R * b + 0.01, R * 0.6 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.5 : 0);
+      fireWall.scale.set(R * sweep + 0.01, 5 * (1 - after * 0.6), R * sweep + 0.01); op(fireWall, n.done ? (1 - after) * 0.25 : 0);
+      fireWall2.scale.set(R * sweep * 0.96 + 0.01, 3 * (1 - after * 0.6), R * sweep * 0.96 + 0.01); op(fireWall2, n.done ? (1 - after) * 0.2 : 0);
+      if (n.done) {
+        // REVISI v6: gelombang API ASLI menyapu dari tengah ke tepi + lautan api tersisa di belakangnya
+        const wr = R * sweep, fk = 1 - after;
+        for (let i = 0; i < 80; i++) {
+          const a = (i / 80) * TAU + Math.sin(i * 2.3) * 0.02, hh = (5.5 + Math.abs(Math.sin(time * 3 + i)) * 2.5) * (1 - after * 0.5);
+          fire.put(Math.cos(a) * wr, -0.1, Math.sin(a) * wr, hh * 0.75, hh, 0.6 * fk);
+        }
+        for (let i = 0; i < 90; i++) {
+          const a = i * 2.39996, rr = Math.sqrt(((i * 0.618) % 1)) * wr * 0.95, hh = (1.6 + ((i * 0.37) % 1) * 2.2) * fk;
+          if (n.safe.some((zz) => Math.hypot(Math.cos(a) * rr - (zz.x - n.x), Math.sin(a) * rr - (zz.z - n.z)) < zz.r)) continue;
+          fire.put(Math.cos(a) * rr, -0.1, Math.sin(a) * rr, hh * 0.8, hh, 0.45 * fk);
+        }
+      }
+      fire.end();
+      holyFlash.scale.set(R * b + 0.01, R * 0.6 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.14 : 0);
       // --- Matahari Ahura: turun & membesar di atas Faravahar, sinar berputar
       sun.position.set(0, 34 - rise * 6, -2);
       sun.scale.setScalar((1.2 + rise * 3.2) * (1 + b * 0.6) * (n.done ? 1 - sm(0.5, 1, after) : 1) + 0.001);
@@ -459,8 +490,11 @@ export function createUltimates() {
       towers.forEach((tw, i) => {
         const on = sm(i / 12 * 0.8, i / 12 * 0.8 + 0.15, charge) * fade, h = (6 + rise * 10 + b * 8) * (0.85 + Math.abs(Math.sin(time * 7 + i)) * 0.3);
         tw.gp.position.set(Math.cos(tw.a) * R * 0.97, 0, Math.sin(tw.a) * R * 0.97);
-        tw.col.scale.set(1 + b, Math.max(0.01, h * on), 1 + b); tw.hot.scale.set(1, Math.max(0.01, h * on * 0.9), 1);
-        op(tw.col, 0.55 * on); op(tw.hot, 0.85 * on);
+        tw.col.visible = false; tw.hot.visible = false;
+        const fx = Math.cos(tw.a) * R * 0.97, fz = Math.sin(tw.a) * R * 0.97;
+        fire.put(fx, 0, fz, h * on * 0.45, h * on, 1.0 * on);
+        fire.put(fx + Math.cos(tw.a + 1.6) * 0.8, 0, fz + Math.sin(tw.a + 1.6) * 0.8, h * on * 0.3, h * on * 0.7, 0.8 * on);
+        fire.put(fx - Math.cos(tw.a + 1.6) * 0.8, 0, fz - Math.sin(tw.a + 1.6) * 0.8, h * on * 0.3, h * on * 0.65, 0.8 * on);
         tw.gl.position.y = h * on; tw.gl.scale.setScalar(4 + on * 6); (tw.gl.material as THREE.SpriteMaterial).opacity = 0.7 * on;
       });
       // --- pusaran api berputar naik dari tepi arena
