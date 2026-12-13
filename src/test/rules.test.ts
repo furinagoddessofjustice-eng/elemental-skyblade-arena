@@ -141,20 +141,22 @@ describe("game rules", () => {
     expect(HEROES[2]!.eCd).toBeLessThan(11);
     expect(HEROES[2]!.qCd).toBeLessThan(20);
   });
-  it("World Bosses appear at stages 10/20/30/40 with matching arenas and weather shifts", () => {
-    expect([10, 20, 30, 40, 41].map(worldArena)).toEqual([0, 1, 2, 3, 4]);
+  it("World Bosses appear at stages 10/20/30/40/50/60 with matching arenas and weather shifts", () => {
+    expect([10, 20, 30, 40, 50, 60, 61].map(worldArena)).toEqual([0, 1, 5, 6, 2, 3, 4]);
     expect(worldArena(5)).toBe(-1);
-    expect([10, 20, 30, 40].map((w) => bossDef(bossType(w)).name)).toEqual([
+    expect([10, 20, 30, 40, 50, 60].map((w) => bossDef(bossType(w)).name)).toEqual([
       "Cerberus Glasial",
       "Agni Penjaga Kaldera",
+      "Mahapatih Gajah Mada",
+      "Oda Nobunaga",
       "Qin Shi Huang",
       "Cyrus the Great",
     ]);
     expect([0, 1, 2, 3, 4, 9].map(weatherIndex)).toEqual([0, 1, 2, 3, 4, 4]);
   });
   it("three different bosses take turns, and later waves mix several monster kinds", () => {
-    // REVISI PEMADATAN: 1 mini-boss resmi per zona (5/15/25/35), semuanya berbeda
-    expect(new Set([5, 15, 25, 35].map(miniBossIndex)).size).toBe(4);
+    // 1 mini-boss resmi per region (5/15/25/35/45/55), semuanya berbeda
+    expect(new Set([5, 15, 25, 35, 45, 55].map(miniBossIndex)).size).toBe(6);
     expect(BOSSES).toHaveLength(3);
     const w = waveSpec(4);
     expect([w.slimes, w.goblins, w.bats, w.brutes, w.shamans].filter((n) => n > 0).length).toBeGreaterThanOrEqual(4);
