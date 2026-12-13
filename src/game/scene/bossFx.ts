@@ -299,7 +299,7 @@ export function createBossFx() {
   // REVISI v6 — CYRUS THE GREAT: model skill baru (kereta perang bersabit, Lamassu, Silinder Koresh, pilar Persepolis,
   // kapak sagaris ayun, sinar Mata Persepolis) + API REALISTIS untuk Dekret Empat Penjuru.
   // =====================================================================================================
-  const fire = createFlamePool(260); root.add(fire.mesh);
+  const fire = createFlamePool(900); root.add(fire.mesh);  // REVISI v8: lebih banyak lidah api asli (1 draw call)
   // ---------- SAGARIS ayun (bilah menghadap arah ayunan): pivot di gagang bawah, kepala di +Y·4 → diputar sumbu X
   const sagChop = inst(sgPB.geometry("lit")!.rotateY(-PI / 2), vtoon(), 12);
   const chopTrail = inst(new THREE.RingGeometry(0.7, 1.08, 28, 1, 0, 1.5).rotateY(-PI / 2), add(0.7), 24);
@@ -348,6 +348,31 @@ export function createBossFx() {
   const SAND = 0xe8c890;
 
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
+  /** REVISI v8: warna api asli → pakai lidah api shader (bukan tabung silinder). */
+  const isFire = (c: number) => c === 4 || c === 7;
+  /** Pilar api alami: lidah api bertumpuk yang bergoyang + bara beterbangan. h = tinggi, r = jari-jari dasar. */
+  const fireColumn = (x: number, z: number, r: number, h: number, k: number, seed: number, time: number) => {
+    if (k <= 0.01 || h <= 0.05) return;
+    // dasar: cincin lidah api lebar
+    const nb = 7 + Math.min(6, Math.round(r * 1.5));
+    for (let i = 0; i < nb; i++) {
+      const a = (i / nb) * TAU + seed, rr = r * (0.35 + hash(i + seed) * 0.55);
+      fire.put(x + Math.cos(a) * rr, -0.05, z + Math.sin(a) * rr, r * 0.9, h * (0.28 + hash(i * 2.3 + seed) * 0.22), k * 0.75);
+    }
+    // batang: lidah api bertingkat, menyempit ke atas dan meliuk
+    const lv = 6;
+    for (let j = 0; j < lv; j++) {
+      const f = j / lv, sway = Math.sin(time * 5 + j * 1.3 + seed) * r * 0.18 * f;
+      const w = r * (1.25 - f * 0.75), yy = h * f * 0.78;
+      fire.put(x + sway, yy, z + Math.cos(time * 4 + j + seed) * r * 0.12 * f, w, h * (0.42 - f * 0.12), k * (0.95 - f * 0.35));
+      fire.put(x - sway * 0.6, yy + h * 0.05, z, w * 0.55, h * 0.3, k * 0.9, 0xfff2c8);   // inti panas putih-kuning
+    }
+    // bara terbang
+    for (let i = 0; i < 6; i++) {
+      const ff = (time * 0.9 + hash(i * 3.7 + seed)) % 1, a = i * 2.4 + seed;
+      fire.put(x + Math.cos(a) * r * 0.6 * ff, h * (0.6 + ff * 0.7), z + Math.sin(a) * r * 0.6 * ff, 0.35 * (1 - ff), 0.7 * (1 - ff), k * (1 - ff));
+    }
+  };
 
   return {
     root,
@@ -383,12 +408,32 @@ export function createBossFx() {
           put(core, b.c === 0 ? c : hot, 0.9);
           o.quaternion.setFromUnitVectors(UP, v);
           o.scale.set(b.r * 1.1, 7 + b.r * 3, b.r * 1.1);
-          put(trail, c, 0.85);
+          put(trail, c, isFire(b.c) ? 0.45 : 0.85);
           o.quaternion.identity();
+          if (isFire(b.c)) {
+            // REVISI v8: meteor diselimuti api asli + ekor lidah api
+            const mx = o.position.x, my = o.position.y, mz = o.position.z;
+            for (let i = 0; i < 5; i++) {
+              const back = i * 0.9 * b.r;
+              fire.put(mx - v.x * back, my - v.y * back - b.r * 0.9, mz - v.z * back, b.r * (2.4 - i * 0.35), b.r * (3.2 - i * 0.4), 1 - i * 0.16);
+            }
+            if (u > 0.97) fireColumn(b.x2, b.z2, b.r * 1.6, b.r * 4, 1, seed, time);
+          }
         } else if (b.k === BFX.FLAME) {
           if (b.t < b.d) continue;
           const u = flash(b), fade = Math.min(1, (b.t - b.d) * 6) * Math.min(1, (1 - u) * 4);
           const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), px = cy, pz = -sy;
+          if (isFire(b.c)) {
+            // REVISI v8: napas api asli — lidah api billboard yang membesar sepanjang semburan
+            for (let i = 0; i < 26; i++) {
+              const h = hash(i + seed), f = (time * 1.7 + i / 26 + h * 0.3) % 1;
+              const dist = f * b.r, side = (hash(i * 3.1 + seed) - 0.5) * 2 * (0.3 + f * 0.4) * dist * 0.6;
+              const yy = b.y + (0.2 - b.y) * Math.min(1, f * 1.3);
+              const w = 0.8 + f * 3.2;
+              fire.put(b.x + sy * dist + px * side, yy - w * 0.35, b.z + cy * dist + pz * side, w, w * 1.5, fade * (1.05 - f * 0.5), f < 0.2 ? 0xfff0c0 : 0xffffff);
+            }
+            continue;
+          }
           for (let i = 0; i < FLAME_N; i++) {
             if (flame.count >= 16 * FLAME_N) break;
             const h = hash(i + seed), f = (time * 1.9 + i / FLAME_N + h * 0.3) % 1;
@@ -538,6 +583,17 @@ export function createBossFx() {
           o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0);
           if (b.t < b.d) { o.scale.setScalar(b.r * clamp01(b.t / Math.max(0.1, b.d)) * 0.6); put(swordMark, c, 0.5 + Math.sin(time * 18) * 0.3); continue; }
           const k = b.t - b.d, u = flash(b), h = Math.min(1, k / 0.15) * (1 - u * u) * 9 * b.r / 2.5;
+          if (isFire(b.c)) {
+            // REVISI v8: semburan API ASLI (Cyrus, Agni, mini boss api) — bukan tabung
+            fireColumn(b.x, b.z, b.r * 0.75, Math.max(0.1, h * 1.1), (1 - u) * Math.min(1, k * 8), seed, time);
+            o.position.set(b.x, 0.07, b.z); o.rotation.set(0, time, 0); o.scale.setScalar(b.r * (1 + u * 0.4)); put(swordMark, c, 0.7 * (1 - u));
+            for (let i = 0; i < 6; i++) {
+              const hh = hash(i + seed), ff = (k * 1.6 + hh) % 1;
+              o.position.set(b.x + Math.cos(i * 2.4 + seed) * b.r * 0.8 * ff, h * (0.3 + ff * 0.9) - ff * ff * 3, b.z + Math.sin(i * 2.4 + seed) * b.r * 0.8 * ff);
+              o.scale.setScalar(b.r * 0.14 * (1 - ff)); put(geyserBlob, i % 2 ? c : hot, 1 - u);
+            }
+            continue;
+          }
           o.position.set(b.x, 0, b.z); o.rotation.set(0, time * 3, 0); o.scale.set(b.r * 0.9, Math.max(0.01, h), b.r * 0.9);
           put(geyser, c, 1 - u); o.scale.set(b.r * 0.6, Math.max(0.01, h * 1.1), b.r * 0.6); put(geyserCore, hot, 1 - u);
           for (let i = 0; i < 6; i++) {
@@ -749,8 +805,17 @@ export function createBossFx() {
           o.scale.set(1.6 + (1 - u) * 1.2, 1, b.r);
           put(rayFloor, c, k);
           o.position.set(b.x, 0.05, b.z);
-          o.scale.set(1, 4.5 * k + 0.5, b.r);
-          put(rayWall, hot, k * 0.8);
+          o.scale.set(1, (isFire(b.c) ? 1.2 : 4.5) * k + 0.5, b.r);
+          put(rayWall, hot, k * (isFire(b.c) ? 0.35 : 0.8));
+          if (isFire(b.c)) {
+            // REVISI v8: sungai lava menyala dengan dinding lidah api asli sepanjang jalur
+            const n = Math.min(18, Math.round(b.r / 2));
+            for (let i = 0; i < n; i++) {
+              const along = ((i + 0.5) / n) * b.r, jit = (hash(i + seed) - 0.5) * 1.4;
+              const hh = 1.6 + hash(i * 1.9 + seed) * 2.2 + Math.sin(time * 6 + i) * 0.3;
+              fire.put(b.x + Math.sin(b.yaw) * along + Math.cos(b.yaw) * jit, -0.05, b.z + Math.cos(b.yaw) * along - Math.sin(b.yaw) * jit, 1.8, hh * k, k * 0.8);
+            }
+          }
         }
       }
       // REVISI v4: peluru Qin Shi Huang digambar tepat di posisi hitbox-nya (gelembung pengejar & gelombang White Tiger)
