@@ -23,6 +23,8 @@ import {
   Swords,
   Shield,
   BookOpen,
+  Flame,
+  Landmark,
   CheckCircle2,
   ChevronLeft,
   Settings2,
@@ -30,11 +32,11 @@ import {
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
 import { useSettings, type Quality } from "./settings";
-import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, CHAPTERS, chapterOf, type Chapter } from "./rules";
+import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
-import { initAudio } from "./audio";
+import { initAudio, isLobbyMusicPlaying, startLobbyMusic, stopLobbyMusic } from "./audio";
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
@@ -92,14 +94,32 @@ const RECORD_KEY = "skyfrost_offline_save_v1";
 interface OfflineData {
   highestWave: number;
   lastWave: number;
+  /** REVISI PEMADATAN: 10 = data sudah memakai susunan 10 lantai per zona (1-41). */
+  layout?: number;
+}
+const FLOOR_LAYOUT = 10;
+
+/** Lantai susunan lama (1-101, 25 per zona) → lantai susunan baru (1-41, 10 per zona). */
+function fromLegacyWave(w: number) {
+  if (!Number.isFinite(w) || w < 1) return 1;
+  if (w >= 101) return SECRET_STAGE;
+  const zone = Math.min(3, Math.floor((w - 1) / 25));
+  const pos = ((w - 1) % 25) + 1;
+  return Math.min(40, zone * 10 + Math.max(1, Math.round(1 + ((pos - 1) * 9) / 24)));
 }
 
 function getOfflineData(): OfflineData {
   try {
     const raw = localStorage.getItem(RECORD_KEY);
-    return raw ? JSON.parse(raw) : { highestWave: 1, lastWave: 1 };
+    if (!raw) return { highestWave: 1, lastWave: 1, layout: FLOOR_LAYOUT };
+    const d = JSON.parse(raw) as Partial<OfflineData>;
+    const hi = Number(d.highestWave) || 1, last = Number(d.lastWave) || 1;
+    // Simpanan lama (sebelum pemadatan lantai) dikonversi otomatis tanpa menghapus progres
+    if (d.layout !== FLOOR_LAYOUT) return { highestWave: fromLegacyWave(hi), lastWave: fromLegacyWave(last), layout: FLOOR_LAYOUT };
+    const clamp = (w: number) => Math.max(1, Math.min(SECRET_STAGE, Math.floor(w)));
+    return { highestWave: clamp(hi), lastWave: clamp(last), layout: FLOOR_LAYOUT };
   } catch {
-    return { highestWave: 1, lastWave: 1 };
+    return { highestWave: 1, lastWave: 1, layout: FLOOR_LAYOUT };
   }
 }
 
@@ -124,10 +144,20 @@ function chapterUnlocked(c: Chapter, cleared: number[], highest: number) {
   return c.id === 1 || cleared.includes(c.id - 1) || highest >= c.from;
 }
 
+/** Kartu "PILIH CHAPTER / WILAYAH": nama wilayah & ikon budaya/elemen untuk 5 babak peradaban. */
+const CHAPTER_CARDS: Record<number, { title: string; label: string; icon: LucideIcon; tint: string }> = {
+  1: { title: "Chapter I", label: "Gletser Neraka", icon: Snowflake, tint: "from-sky-400/30 to-cyan-200/5 border-sky-300/50 text-sky-200" },
+  2: { title: "Chapter II", label: "Kaldera Api Agni", icon: Flame, tint: "from-orange-500/30 to-red-400/5 border-orange-400/50 text-orange-200" },
+  3: { title: "Chapter III", label: "Dinasti Qin & Karst Karang", icon: Landmark, tint: "from-emerald-500/30 to-teal-300/5 border-emerald-400/50 text-emerald-200" },
+  4: { title: "Chapter IV", label: "Kemegahan Persia Cyrus", icon: Sun, tint: "from-amber-400/30 to-yellow-200/5 border-amber-300/50 text-amber-200" },
+  5: { title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
+};
+
 /** Layar loading singkat: arena chapter dibangun di belakang layar ini (bukan saat lobby dibuka). */
 let showLoading: ((text: string) => void) | null = null;
 export function startChapterAt(c: Chapter, wave: number) {
   initAudio();
+  stopLobbyMusic(0.8); // musik lobby memudar halus agar pertempuran tidak bising
   saveOfflineWave(wave);
   const go = () => begin(wave, c.to);
   if (!showLoading) return go();
@@ -473,7 +503,7 @@ function PartyPicker() {
               {locked ? <Lock className="size-3.5 text-holy" /> : <L.icon className={`size-3.5 ${L.text}`} />}
               <span className="w-full truncate text-center text-[9px] font-bold">{locked ? "???" : h.name}</span>
               <span className={`text-[8px] font-bold ${inParty ? "text-holy" : "text-primary-foreground/50"}`}>
-                {locked ? "Lantai 101" : inParty ? "DI PARTY" : "MASUK"}
+                {locked ? `Lantai ${SECRET_STAGE}` : inParty ? "DI PARTY" : "MASUK"}
               </span>
             </button>
           );
@@ -538,7 +568,23 @@ function MainMenu() {
   const [panel, setPanel] = useState<MenuPanel>("home");
   const party = useHud((st) => st.party);
   const partyNames = party.map((i) => HEROES[i]?.name).filter(Boolean).join(" · ") || "Belum ada hero";
-  const title = panel === "chapter" ? "PILIH CHAPTER" : panel === "party" ? "KARAKTER & PARTY" : panel === "settings" ? "PENGATURAN" : "";
+  // MUSIK LOBBY: putar saat Main Menu tampil (termasuk kembali dari pause/tamat). Bila browser menahan
+  // AudioContext (autoplay policy), musik dinyalakan pada klik/sentuhan/tombol pertama di lobby.
+  useEffect(() => {
+    startLobbyMusic();
+    const kick = () => { if (!isLobbyMusicPlaying()) startLobbyMusic(); };
+    window.addEventListener("pointerdown", kick);
+    window.addEventListener("keydown", kick);
+    window.addEventListener("touchstart", kick);
+    return () => {
+      window.removeEventListener("pointerdown", kick);
+      window.removeEventListener("keydown", kick);
+      window.removeEventListener("touchstart", kick);
+      // meninggalkan lobby (MULAI / LANJUT / TES WORLD BOSS) → fade-out 0.8 detik
+      stopLobbyMusic(0.8);
+    };
+  }, []);
+  const title = panel === "chapter" ? "PILIH CHAPTER / WILAYAH" : panel === "party" ? "KARAKTER & PARTY" : panel === "settings" ? "PENGATURAN" : "";
   const item = (id: MenuPanel, icon: ReactNode, label: string, sub?: string) => (
     <button type="button" onClick={() => { initAudio(); setPanel(panel === id ? "home" : id); }}
       className={`lobby-item group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left active:scale-[0.98] ${panel === id ? "border-holy bg-holy/20" : "border-primary-foreground/15 bg-ink/55 hover:border-holy/50"}`}>
@@ -599,34 +645,51 @@ function MainMenu() {
             {panel === "settings" && <SettingsPanel />}
             {panel === "chapter" && (
               <>
-          <div className="lobby-chapters grid w-full gap-2">
+          <div className="lobby-chapters lobby-chapter-row w-full gap-2.5">
                   {CHAPTERS.map((c) => {
                     const open = chapterUnlocked(c, cleared, data.highestWave);
                     const done = cleared.includes(c.id);
                     const last = data.lastWave >= c.from && data.lastWave <= c.to && data.lastWave > c.from ? data.lastWave : 0;
-                    const range = c.from === c.to ? `Lantai ${c.from}` : `Lantai ${c.from}–${c.to}`;
+                    const range = c.from === c.to ? `Lantai ${c.from}+` : `Lantai ${c.from}–${c.to}`;
+                    const card = CHAPTER_CARDS[c.id] ?? CHAPTER_CARDS[1]!;
+                    const Icon = card.icon;
                     return (
-                      <div key={c.id} className={`flex items-center gap-3 rounded-xl border p-3 text-left ${open ? "border-holy/40 bg-ink/90" : "border-primary-foreground/15 bg-ink/60 opacity-60"}`}>
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-holy/40 font-display text-lg font-black text-holy">
-                          {open ? c.id : <Lock className="size-4" />}
+                      <div key={c.id}
+                        role={open ? "button" : undefined}
+                        tabIndex={open ? 0 : -1}
+                        aria-disabled={!open}
+                        onClick={open ? () => startChapterAt(c, c.from) : undefined}
+                        onKeyDown={open ? (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); startChapterAt(c, c.from); } } : undefined}
+                        className={`chapter-card relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-linear-to-br p-3 text-left transition ${card.tint} ${open ? "cursor-pointer shadow-[0_0_18px_rgba(251,191,36,0.18)] hover:brightness-110 active:scale-[0.98]" : "cursor-not-allowed opacity-55 grayscale"}`}>
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-current/40 bg-ink/70">
+                            {open ? <Icon className="size-5" /> : <Lock className="size-4 text-primary-foreground/70" />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[9px] font-bold tracking-[0.28em] uppercase opacity-90">{card.title}</p>
+                            <p className="flex items-center gap-1 font-display text-sm leading-tight font-black text-primary-foreground">
+                              {card.label} {done && <CheckCircle2 className="size-3.5 shrink-0 text-holy" />}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="flex items-center gap-1 font-display text-sm font-bold">
-                            {c.name} {done && <CheckCircle2 className="size-3.5 text-holy" />}
-                          </p>
-                          <p className="text-[10px] text-primary-foreground/65">{range} · Boss: {c.boss}{done ? " · TAMAT" : ""}</p>
-                        </div>
-                        {open && (
-                          <div className="flex shrink-0 flex-col gap-1">
+                        <p className="text-[10px] text-primary-foreground/70">{range} · Boss: {c.boss}{done ? " · TAMAT" : ""}</p>
+                        {open ? (
+                          <div className="mt-auto flex flex-col gap-1">
+                            <button type="button" onClick={(ev) => { ev.stopPropagation(); startChapterAt(c, c.from); }}
+                              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-holy bg-holy px-3 py-2 font-display text-[10px] font-black tracking-[0.15em] text-ink active:scale-95">
+                              <Swords className="size-3.5" /> MASUK MEDAN PERANG
+                            </button>
                             {last > 0 && (
-                              <button type="button" onClick={() => startChapterAt(c, last)} className="rounded-lg border border-holy bg-holy px-3 py-1.5 font-display text-[10px] font-black text-ink active:scale-95">
-                                LANJUT {last}
+                              <button type="button" onClick={(ev) => { ev.stopPropagation(); startChapterAt(c, last); }}
+                                className="w-full rounded-lg border border-primary-foreground/30 bg-ink/60 px-3 py-1.5 font-display text-[10px] font-black text-primary-foreground active:scale-95">
+                                LANJUTKAN · LANTAI {last}
                               </button>
                             )}
-                            <button type="button" onClick={() => startChapterAt(c, c.from)} className={`rounded-lg px-3 py-1.5 font-display text-[10px] font-black active:scale-95 ${last > 0 ? "border border-primary-foreground/30 text-primary-foreground" : "border border-holy bg-holy text-ink"}`}>
-                              {done ? "ULANG" : "MULAI"}
-                            </button>
                           </div>
+                        ) : (
+                          <p className="mt-auto rounded-lg border border-primary-foreground/20 bg-ink/60 px-2 py-2 text-center font-display text-[9px] font-black tracking-wider text-primary-foreground/75">
+                            TERKUNCI (Selesaikan Chapter Sebelumnya)
+                          </p>
                         )}
                       </div>
                     );
@@ -728,6 +791,7 @@ export function Hud() {
 
   const handleExitToMenu = () => {
     initAudio();
+    startLobbyMusic(); // kembali ke lobby → musik lobby menyala lagi
     setIsPaused(false);
     game.phase = "menu";
     useHud.setState({ phase: "menu", paused: false });
