@@ -1,6 +1,12 @@
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** 0..1 dari slider Volume (Pengaturan). 0.8 ≈ volume lama (0.5). */
+let masterVol = 0.8;
+export function setMasterVolume(v: number) {
+  masterVol = Math.min(1, Math.max(0, v));
+  if (master && ctx) master.gain.setTargetAtTime(0.62 * masterVol, ctx.currentTime, 0.05);
+}
 let noiseBuf: AudioBuffer | null = null;
 const last: Record<string, number> = {};
 
@@ -13,7 +19,7 @@ export function initAudio() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = 0.62 * masterVol;
   const comp = ctx.createDynamicsCompressor();
   master.connect(comp).connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
