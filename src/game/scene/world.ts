@@ -1,6 +1,6 @@
 // Floating stone arena above a bright anime sky.
 import * as THREE from "three";
-import { ARENA_R, CHINA_ARENA_R, CYRUS_ARENA_R, PERSIA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
+import { ARENA_R, CHINA_ARENA_R, CYRUS_ARENA_R, GAJAH_ARENA_R, JAPAN_ARENA_R, NUSA_ARENA_R, ODA_ARENA_R, PERSIA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
 import { exposureOf, sceneDetail, useSettings } from "../settings";
 import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
@@ -10,6 +10,7 @@ import { createUruk } from "./uruk";
 import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
 import { createVolcanoArena, VOLCANO_THEME } from "./volcanoArena";
 import { createChinaArena, CHINA_THEME, QIN_THEME } from "./chinaArena";
+import { createRegionArena, NUSA_THEME, MAJAPAHIT_THEME, SAKURA_THEME, BLOODMOON_THEME } from "./regionArena";
 
 const FLOOR_R = ARENA_R + 1.6;
 const NOISE = `
@@ -197,7 +198,15 @@ export function createWorld() {
   const china = lazy(() => createChinaArena(CHINA_ARENA_R, "plaza"), root);
   const persia = lazy(() => createPersiaArena(PERSIA_ARENA_R, "desert"), root);
   // arena per chapter: 0 salju (1-25), 1 kawah (26-50), 2 Tiongkok (51-75), 3 Persia (76-100), 4 Uruk (101)
-  const chapterSets = [[forest, snowVista], [volcano, caldera], [china, qinArena], [persia, persepolis], [uruk]] as const;
+  // REGION BARU: Nusantara (21-30) & Jepang (31-40) — arena biasa + arena World Boss (sanctum 5 & 6)
+  const sanctumNusa = new THREE.Group(); sanctumNusa.name = "sanctum-5"; sanctumNusa.visible = false;
+  const sanctumJapan = new THREE.Group(); sanctumJapan.name = "sanctum-6"; sanctumJapan.visible = false;
+  const nusa = lazy(() => createRegionArena(NUSA_ARENA_R, "temple"), root);
+  const japan = lazy(() => createRegionArena(JAPAN_ARENA_R, "coast"), root);
+  const majapahit = lazy(() => createRegionArena(WORLD_ARENA_SCALE * GAJAH_ARENA_R, "palace"), sanctumNusa);
+  const azuchi = lazy(() => createRegionArena(WORLD_ARENA_SCALE * ODA_ARENA_R, "castle"), sanctumJapan);
+  // indeks = indeks arena World Boss: 0 salju, 1 kawah, 2 Tiongkok, 3 Persia, 4 Uruk, 5 Nusantara, 6 Jepang
+  const chapterSets = [[forest, snowVista], [volcano, caldera], [china, qinArena], [persia, persepolis], [uruk], [nusa, majapahit], [japan, azuchi]] as const;
   let chapterNow = -1;
   let pendingCompile: THREE.Object3D[] | null = null;
   const terrains: THREE.Object3D[] = [...createBossTerrain(), terrainUruk];
@@ -205,6 +214,8 @@ export function createWorld() {
   root.add(...sanctums);
   sanctums.push(urukHolder);
   root.add(urukHolder);
+  sanctums.push(sanctumNusa, sanctumJapan);
+  root.add(sanctumNusa, sanctumJapan);
   const m = mats();
   const time = { value: 0 };
   const dark = { value: 0 };
@@ -575,14 +586,15 @@ export function createWorld() {
     takeCompile(): THREE.Object3D[] | null { const c = pendingCompile; pendingCompile = null; return c; },
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false, chinaZone = false, persiaZone = false) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false, chinaZone = false, persiaZone = false, nusaZone = false, japanZone = false) {
       time.value = t;
       const inVolc = volcanoZone && arenaIdx < 0;
       const inChina = chinaZone && arenaIdx < 0;
       const inPersia = persiaZone && arenaIdx < 0;
-      const inForest = (frost && arenaIdx < 0) || inVolc || inChina || inPersia;   // "inForest" = arena tematik khusus (sembunyikan pulau default)
+      const inNusa = nusaZone && arenaIdx < 0, inJapan = japanZone && arenaIdx < 0;
+      const inForest = (frost && arenaIdx < 0) || inVolc || inChina || inPersia || inNusa || inJapan;   // "inForest" = arena tematik khusus (sembunyikan pulau default)
       // arena yang tidak dipakai disembunyikan; arena yang dipakai dibuat saat pertama kali dibutuhkan
-      const ch = arenaIdx >= 0 ? arenaIdx : chinaZone ? 2 : persiaZone ? 3 : volcanoZone ? 1 : 0;
+      const ch = arenaIdx >= 0 ? arenaIdx : nusaZone ? 5 : japanZone ? 6 : chinaZone ? 2 : persiaZone ? 3 : volcanoZone ? 1 : 0;
       if (ch !== chapterNow) {
         // pindah chapter → arena chapter lain dilepas dari memori (HP tidak menumpuk 5 arena sekaligus)
         chapterNow = ch;
@@ -601,6 +613,12 @@ export function createWorld() {
       if (china.peek()) china.peek()!.group.visible = inChina;
       if (inPersia) persia.get().update(t, dt);
       if (persia.peek()) persia.peek()!.group.visible = inPersia;
+      if (inNusa) nusa.get().update(t, dt);
+      if (nusa.peek()) nusa.peek()!.group.visible = inNusa;
+      if (inJapan) japan.get().update(t, dt);
+      if (japan.peek()) japan.peek()!.group.visible = inJapan;
+      if (arenaIdx === 5) majapahit.get().update(t, dt);
+      if (arenaIdx === 6) azuchi.get().update(t, dt);
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
       if (arenaIdx === 3) persepolis.get().update(t, dt);
@@ -616,10 +634,10 @@ export function createWorld() {
       uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
       uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
       if (arenaIdx === 4) uruk.get().update(t, uRift.value);
-      // REVISI v7: Lantai 41 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
+      // REVISI v7: Lantai 61 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
       const uruk4 = arenaIdx === 4;
       const th = uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
-        : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+        : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx === 5 ? MAJAPAHIT_THEME : arenaIdx === 6 ? BLOODMOON_THEME : inNusa ? NUSA_THEME : inJapan ? SAKURA_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
@@ -654,8 +672,9 @@ export function createWorld() {
       const chinaView = inChina || arenaIdx === 2;
       // REVISI v3 Lantai 50: kabut sedikit lebih jauh agar siluet gunung berapi & gunung tengkorak tampak mengancam
       const persiaView = inPersia || arenaIdx === 3;
-      fog.near += ((persiaView ? 90 : chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
-      fog.far += ((persiaView ? 560 : chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
+      const regionView = inNusa || inJapan || arenaIdx === 5 || arenaIdx === 6;
+      fog.near += ((regionView ? 100 : persiaView ? 90 : chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
+      fog.far += ((regionView ? (inJapan ? 760 : 600) : persiaView ? 560 : chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
       if (th.eclipse > 0.5) {
         lightningT -= dt;
         if (lightningT <= 0) {
