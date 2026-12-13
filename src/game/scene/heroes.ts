@@ -1866,7 +1866,7 @@ function arthur(): HeroView {
   };
 }
 
-// ================================================================ Firman (hero pemula, tanpa elemen)
+// ================================================================ Ghost (dulu Firman; hero pemula, tanpa elemen)
 /** Firman "The Adventurer" sesuai concept sheet: rambut hitam jabrik, mata biru, mantel putih kerah tinggi,
  *  jubah biru tua berlapis putih dengan tepi & lambang bintang emas, baju dalam hitam, pelindung bahu/lutut emas
  *  ber-permata biru, sabuk kulit, sarung tangan hitam berpelindung emas.
@@ -2041,11 +2041,71 @@ function firman(): HeroView {
     mark.getWorldPosition(_mk); r.torso.worldToLocal(_mk);
     reach(r.armL, _mk.x, _mk.y, _mk.z);
   };
+  // ===== REVISI v8: FIRMAN → GHOST. Wujud manusia disembunyikan, diganti hantu berselimut kain (sesuai doodle referensi):
+  // kepala bulat, kain menjuntai bergelombang di bawah, mata oval hitam, tangan kecil dari kain yang "memegang"
+  // senjata sambil melayang. Aura hantu ungu-pucat; saat ulti Kutukan Darah mata menyala MERAH.
+  const keep = new Set<THREE.Object3D>([...weapons, arrow, ...spirits]);
+  r.root.traverse((o) => {
+    if (!(o as THREE.Mesh).isMesh && !(o as THREE.Sprite).isSprite) return;
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (keep.has(p)) return;
+    o.visible = false;
+  });
+  const SHEET = 0xf3ecdc, SHEET2 = 0xd9cfbd;
+  const sheetGeo = (() => {
+    const pts = [[0.001, 0.8], [0.1, 0.785], [0.18, 0.74], [0.235, 0.66], [0.262, 0.55], [0.27, 0.42], [0.272, 0.26], [0.29, 0.06], [0.325, -0.18], [0.37, -0.42], [0.41, -0.6], [0.43, -0.7]]
+      .map(([x, y]) => new THREE.Vector2(x, y));
+    const gg = new THREE.LatheGeometry(pts, 56);
+    const pos = gg.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (y < -0.3) {                       // ujung kain bergelombang (scallop) seperti hantu kartun
+        const a = Math.atan2(z, x), k = (-0.3 - y) / 0.4;
+        pos.setY(i, y + Math.abs(Math.sin(a * 3.5)) * 0.11 * k);
+      }
+    }
+    gg.computeVertexNormals();
+    return gg;
+  })();
+  const ghost = new THREE.Group(); r.torso.add(ghost);
+  ghost.position.y = -0.12;
+  new PB().add(sheetGeo, SHEET).add(sph(0.06, 12, 8), SHEET2, [0, -0.66, 0], Z, [3.6, 0.3, 3.6]).build(ghost);
+  // mata oval + mulut kecil (material sendiri supaya bisa berubah merah saat ulti)
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x15121a });
+  const eyeGeo = new THREE.SphereGeometry(1, 14, 10);
+  const eyes = [-1, 1].map((sd) => {
+    const m = new THREE.Mesh(eyeGeo, eyeMat);
+    m.position.set(sd * 0.085, 0.53, 0.248); m.scale.set(0.034, 0.056, 0.02); m.rotation.y = sd * 0.3;
+    ghost.add(m); return m;
+  });
+  const mouth = new THREE.Mesh(eyeGeo, eyeMat); mouth.position.set(0, 0.43, 0.262); mouth.scale.set(0.022, 0.016, 0.01); ghost.add(mouth);
+  const eyeGlow = [-1, 1].map((sd) => { const gl = glowSprite(0xff1a1a, 0.32, 0); gl.position.set(sd * 0.085, 0.53, 0.29); ghost.add(gl); return gl; });
+  // tangan kain kecil di ujung lengan (senjata tampak dipegang tangan hantu yang melayang)
+  const mitts = [r.armL, r.armR].map((arm) => {
+    const pb = new PB().add(sph(0.075, 12, 9), SHEET, [0, -0.56, 0], Z, [1, 1.25, 1]).add(cone(0.06, 0.16, 10), SHEET, [0, -0.44, 0], [PI, 0, 0]);
+    return pb.build(arm);
+  });
+  // aura hantu: cangkang tembus pandang + cahaya ungu pucat
+  const auraMat = new THREE.MeshBasicMaterial({ color: 0xbfa8ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, fog: false });
+  const aura = new THREE.Mesh(sheetGeo, auraMat); aura.scale.setScalar(1.14); ghost.add(aura);
+  const auraGlow = glowSprite(0xa58bff, 2.6, 0.35); auraGlow.position.y = 0.2; ghost.add(auraGlow);
+  void mitts;
   return {
     root: r.root,
     update(g, a, emit) {
       walkPose(r, a, 0.6, 0.45);
       const w = g.firmanW ?? 0;
+      // Ghost melayang: tubuh naik-turun pelan, kain berayun, mata merah saat Kutukan Darah
+      const curse = (g.ghostCurse ?? 0) > 0;
+      eyeMat.color.setHex(curse ? 0xff1010 : 0x15121a);
+      for (const gl of eyeGlow) (gl.material as THREE.SpriteMaterial).opacity = curse ? 0.85 + Math.sin(a.t * 14) * 0.15 : 0;
+      for (const e of eyes) e.scale.y = curse ? 0.046 : 0.056;
+      auraMat.color.setHex(curse ? 0xff2a3a : 0xbfa8ff);
+      auraMat.opacity = (curse ? 0.26 : 0.14) + Math.sin(a.t * 3) * 0.04;
+      (auraGlow.material as THREE.SpriteMaterial).color.setHex(curse ? 0xff2030 : 0xa58bff);
+      ghost.rotation.set(-a.mv * 0.18 + Math.sin(a.t * 2.2) * 0.03, 0, Math.sin(a.t * 1.7) * 0.05);
+      ghost.scale.set(1 + Math.sin(a.t * 3.1) * 0.02, 1 - Math.sin(a.t * 3.1) * 0.02, 1 + Math.sin(a.t * 3.1) * 0.02);
+      if (Math.random() < 0.25) emit(curse ? 4 : 3, g.p.x + (Math.random() - 0.5) * 0.8, g.p.y + 0.4 + Math.random() * 0.6, g.p.z + (Math.random() - 0.5) * 0.8, 1, 0.5, 0.4, 0.7, 0.1);
+      if (curse && Math.random() < 0.2) emit(4, g.p.x + (Math.random() - 0.5) * 0.6, g.p.y + 1.2, g.p.z + (Math.random() - 0.5) * 0.6, 1, 0.3, -1.5, 0.5, 0.08);
       weapons.forEach((m, i) => (m.visible = i === w));
       arrow.visible = w === 1;
       sword.rotation.set(PI / 2 + 0.55, 0, 0); spear.rotation.set(PI / 2 - 0.35, 0, 0); axe.rotation.set(PI / 2 - 0.15, 0, 0); bow.rotation.set(PI / 2, 0, 0);
@@ -2077,7 +2137,7 @@ function firman(): HeroView {
           r.torso.rotation.set(0.45 * e, 0, 0); r.legL.rotation.x = -1.05 * e; r.legR.rotation.x = 0.8 * e; sword.rotation.set(PI, 0, 0);
         }
         spirits.forEach((sp, i) => {
-          const on = tq > 0.1 && tq < (SPIRIT_AT[i] ?? 1);
+          const on = false && tq > 0.1 && tq < (SPIRIT_AT[i] ?? 1); // REVISI v8: ulti Ghost tanpa senjata roh
           sp.visible = on;
           if (!on) return;
           const ang = a.t * 2.6 + (i / 4) * TAU, rad = 1.6;
@@ -2130,7 +2190,9 @@ function firman(): HeroView {
           else { const e = sm(0.25, 0.55, k); r.armR.rotation.set(mix(-3.0, -0.4, e), 0, 0); axe.rotation.set(PI / 2 + 0.6, 0, 0); r.torso.rotation.set(mix(-0.3, 0.55, e), 0, 0); r.body.position.y += Math.sin(Math.min(1, k * 1.8) * PI) * 0.4 - 0.15 * e; r.legL.rotation.x = -0.8 * e; r.legR.rotation.x = 0.6 * e; }
         }
       }
-      r.body.position.y += lift;
+      r.body.position.y += lift + 0.32 + Math.sin(a.t * 2.4) * 0.07; // Ghost selalu melayang
+      // kaki disembunyikan (kain), jadi ayunan kaki dinolkan supaya kain tidak ikut "melangkah"
+      r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0);
       if (two && (w === 2 ? spear : axe).visible) leftGrip(w === 2 ? spearMark : axeMark);
       if (Math.random() < a.mv * 0.08) emit(6, g.p.x + (Math.random() - 0.5) * 0.5, g.p.y + 0.05, g.p.z + (Math.random() - 0.5) * 0.5, 1, 0.4, 0, 0.4, 0.1);
     },
