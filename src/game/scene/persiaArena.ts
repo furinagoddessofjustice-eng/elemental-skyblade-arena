@@ -72,11 +72,11 @@ function floorTextures(palace: boolean) {
     for (let i = 0; i < n; i++) { const t = (i / n) * TAU; starPath(c, C + Math.cos(t) * rad, C + Math.sin(t) * rad, 4, w * 0.48, w * 0.2, t); c.fillStyle = b; c.fill(); if (glowCol) { starPath(g, C + Math.cos(t) * rad, C + Math.sin(t) * rad, 4, w * 0.45, w * 0.18, t); g.fillStyle = glowCol; g.fill(); } }
   };
   band(C * 0.9, 48, palace ? "#1e3a8a" : "#2a4a9a", palace ? "#e8c050" : "#e0b040", palace ? "#3a6aff" : null);
-  band(C * 0.62, 30, palace ? "#2aa8a8" : "#c8a060", palace ? "#f0d070" : "#2a4a9a", palace ? "#40e0d0" : null);
+  band(C * 0.62, 30, palace ? "#2aa8a8" : "#c8a060", palace ? "#f0d070" : "#3a8a9a", palace ? "#40e0d0" : null);
   // Shamseh pusat: matahari 16 sinar + bintang 8 bertumpuk biru-emas
-  c.fillStyle = palace ? "#132a6a" : "#24438e"; c.beginPath(); c.arc(C, C, C * 0.46, 0, TAU); c.fill();
+  c.fillStyle = palace ? "#132a6a" : "#c8b088"; c.beginPath(); c.arc(C, C, C * 0.46, 0, TAU); c.fill();
   starPath(c, C, C, 16, C * 0.44, C * 0.3); c.fillStyle = palace ? "#e8c050" : "#d8a838"; c.fill();
-  starPath(c, C, C, 8, C * 0.33, C * 0.17, PI / 8); c.fillStyle = palace ? "#2aa8a8" : "#2a5ab0"; c.fill();
+  starPath(c, C, C, 8, C * 0.33, C * 0.17, PI / 8); c.fillStyle = palace ? "#2aa8a8" : "#5aa0a8"; c.fill();
   starPath(c, C, C, 8, C * 0.25, C * 0.12); c.fillStyle = palace ? "#f4e2a0" : "#f0d070"; c.fill();
   c.fillStyle = palace ? "#1e3a8a" : "#1e3a8a"; c.beginPath(); c.arc(C, C, C * 0.08, 0, TAU); c.fill();
   c.lineWidth = 6; c.strokeStyle = "#f0d070"; for (const rr of [0.46, 0.335, 0.08]) { c.beginPath(); c.arc(C, C, C * rr, 0, TAU); c.stroke(); }
@@ -94,7 +94,12 @@ function floorTextures(palace: boolean) {
   if (!palace) for (let i = 0; i < 40; i++) { let x = r() * S, y = r() * S; c.strokeStyle = "rgba(90,64,36,0.45)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 60; y += (r() - 0.5) * 60; c.lineTo(x, y); } c.stroke(); }
   if (!palace) for (let i = 0; i < 22; i++) { const x = r() * S, y = r() * S, rr = 40 + r() * 120; const gr = c.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, "rgba(240,210,150,0.45)"); gr.addColorStop(1, "rgba(240,210,150,0)"); c.fillStyle = gr; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
   const tex = (cv: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  return { map: tex(col), glow: tex(glow) };
+  // REVISI HD: bintik mineral + bump map (relief nat & ukiran) agar setara arena Tiongkok
+  for (let i = 0; i < 22000; i++) { const v = r() < 0.5 ? 70 + r() * 40 : 200 + r() * 40; c.fillStyle = `rgba(${v},${v * 0.95},${v * 0.85},${0.12 + r() * 0.2})`; c.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }
+  const bump = document.createElement("canvas"); bump.width = bump.height = S;
+  const bc = bump.getContext("2d")!; bc.filter = "grayscale(1) contrast(1.8) blur(1px)"; bc.drawImage(col, 0, 0); bc.filter = "none";
+  const bt = new THREE.CanvasTexture(bump); bt.anisotropy = 8;
+  return { map: tex(col), glow: tex(glow), bump: bt };
 }
 function flameTexture(core: string, edge: string) {
   const cv = document.createElement("canvas"); cv.width = 64; cv.height = 128;
@@ -245,13 +250,13 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
 
   // ---------- lantai arena (Shamseh)
   const ft = floorTextures(palace);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.2, 128), new THREE.MeshLambertMaterial({ map: ft.map, emissive: 0xffffff, emissiveMap: ft.glow, emissiveIntensity: palace ? 0.9 : 0 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.2, 128), new THREE.MeshPhongMaterial({ map: ft.map, bumpMap: ft.bump, bumpScale: 1.6, shininess: palace ? 40 : 6, specular: new THREE.Color(palace ? 0x2a2a3a : 0x111111), emissive: 0xffffff, emissiveMap: ft.glow, emissiveIntensity: palace ? 0.9 : 0 }));
   floor.rotation.x = -PI / 2; floor.position.y = 0.003; group.add(floor);
   put(L, new THREE.LatheGeometry([new THREE.Vector2(R + 1.15, 0), new THREE.Vector2(R + 1.2, 0.3), new THREE.Vector2(R + 1.7, 0.36), new THREE.Vector2(R + 2.6, 0.3), new THREE.Vector2(R + 2.7, -0.6)], 128), palace ? 0xd8ccb4 : LIME2, Z);
   if (palace) {
     const ringG = new THREE.Mesh(new THREE.RingGeometry(R + 1.25, R + 1.55, 128), new THREE.MeshBasicMaterial({ color: 0x4a7aff, transparent: true, opacity: 0.85 }));
     ringG.rotation.x = -PI / 2; ringG.position.y = 0.37; group.add(ringG);
-    anim.push((t) => { (ringG.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 1.4) * 0.25; (floor.material as THREE.MeshLambertMaterial).emissiveIntensity = 0.75 + Math.sin(t * 1.1) * 0.2; });
+    anim.push((t) => { (ringG.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 1.4) * 0.25; (floor.material as THREE.MeshPhongMaterial).emissiveIntensity = 0.75 + Math.sin(t * 1.1) * 0.2; });
   }
   // tangga 4 penjuru turun ke halaman luar
   for (let k = 0; k < 4; k++) {
@@ -576,10 +581,10 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
 
 /** REVISI: Malam gurun diterangi bulan purnama (Lantai 76-99) — langit biru tua berbintang, cakrawala hangat tipis. */
 export const PERSIA_THEME = {
-  skyBot: 0x4a4670, skyMid: 0x1c2250, skyTop: 0x070b22, cloud: 0x4a4a78, sun: 0xeef2ff, fog: 0x2c2e56,
-  hemiSky: 0x9aaaf0, hemiGnd: 0x5a4430, hemiInt: 0.82, dlCol: 0xbccaff, dlInt: 1.1,
+  skyBot: 0xffe6b8, skyMid: 0xa8ccec, skyTop: 0x3a78d0, cloud: 0xfff4e0, sun: 0xfff2cc, fog: 0xe8d4ac,
+  hemiSky: 0xfff0d4, hemiGnd: 0xa07a48, hemiInt: 1.45, dlCol: 0xffe8c0, dlInt: 2.25,
   floor: 0xffffff, stone: 0xa89a80, ruin: 0xd0c4a8, rune1: 0xe0b040, rune2: 0x2a5ab0, cry: 0xe0b040, cryEm: 0x6a4a10,
-  mote1: 0xffd8a0, mote2: 0xbcd0ff, fall: 0, stars: 1, eclipse: 0, voidHole: 0, grass: false,
+  mote1: 0xffd8a0, mote2: 0xfff0d0, fall: 0, stars: 0, eclipse: 0, voidHole: 0, grass: false,
 } as const;
 /** Malam biru-ungu pekat berbintang (Lantai 100 — Istana Persepolis). */
 export const PERSEPOLIS_THEME = {
