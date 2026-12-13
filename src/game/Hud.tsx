@@ -22,10 +22,13 @@ import {
   Users,
   Swords,
   Shield,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
-import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL } from "./rules";
+import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, CHAPTERS, chapterOf, type Chapter } from "./rules";
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
@@ -107,6 +110,52 @@ function saveOfflineWave(wave: number) {
   } catch {}
 }
 
+/** REVISI: chapter yang sudah TAMAT (World Boss-nya dikalahkan). */
+const CHAPTER_KEY = "tob_chapters_cleared_v1";
+function getClearedChapters(): number[] {
+  try { const v = JSON.parse(localStorage.getItem(CHAPTER_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((n) => Number.isInteger(n)) : []; } catch { return []; }
+}
+function markChapterCleared(id: number) {
+  try { const c = new Set(getClearedChapters()); c.add(id); localStorage.setItem(CHAPTER_KEY, JSON.stringify([...c])); } catch {}
+}
+function chapterUnlocked(c: Chapter, cleared: number[], highest: number) {
+  return c.id === 1 || cleared.includes(c.id - 1) || highest >= c.from;
+}
+
+/** Layar loading singkat: arena chapter dibangun di belakang layar ini (bukan saat lobby dibuka). */
+let showLoading: ((text: string) => void) | null = null;
+export function startChapterAt(c: Chapter, wave: number) {
+  initAudio();
+  saveOfflineWave(wave);
+  const go = () => begin(wave, c.to);
+  if (!showLoading) return go();
+  showLoading(`Chapter ${c.id} · ${c.name}`);
+  // 2 frame: overlay tampil dulu, baru game (dan arena) dimuat
+  requestAnimationFrame(() => requestAnimationFrame(go));
+}
+function LoadingCover() {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    showLoading = (t) => setText(t);
+    return () => { showLoading = null; };
+  }, []);
+  useEffect(() => {
+    if (!text) return undefined;
+    const id = setTimeout(() => setText(""), 1400);
+    return () => clearTimeout(id);
+  }, [text]);
+  if (!text) return null;
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-ink text-primary-foreground">
+      <p className="text-[10px] font-bold tracking-[0.35em] text-holy uppercase">Memuat</p>
+      <h2 className="font-display text-2xl font-black tracking-wider text-holy">{text}</h2>
+      <div className="h-1 w-48 overflow-hidden rounded-full bg-primary-foreground/15">
+        <div className="h-full w-1/2 animate-pulse rounded-full bg-holy" />
+      </div>
+    </div>
+  );
+}
+
 export function triggerLandscapeFullscreen() {
   const elem = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void>;
@@ -133,21 +182,25 @@ function LandscapePrompt() {
       setIsPortraitMobile(isMobile && isPortrait);
     };
 
+    // REVISI PERFORMA: cek orientasi di-debounce (resize di HP terpanggil puluhan kali per detik)
+    let tid = 0;
+    const onResize = () => { window.clearTimeout(tid); tid = window.setTimeout(checkOrientation, 150); };
     checkOrientation();
-    window.addEventListener("resize", checkOrientation);
-    window.addEventListener("orientationchange", checkOrientation);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
     return () => {
-      window.removeEventListener("resize", checkOrientation);
-      window.removeEventListener("orientationchange", checkOrientation);
+      window.clearTimeout(tid);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
     };
   }, []);
 
   if (!isPortraitMobile || dismissed) return null;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/90 px-6 text-center text-primary-foreground backdrop-blur-md animate-in fade-in duration-200 select-none">
+    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink px-6 text-center text-primary-foreground select-none">
       <div className="flex size-20 items-center justify-center rounded-2xl border-2 border-holy/60 bg-holy/10 shadow-[0_0_25px_rgba(255,215,0,0.25)]">
-        <RotateCcw className="size-10 text-holy animate-pulse" />
+        <RotateCcw className="size-10 text-holy" />
       </div>
       <h2 className="mt-5 font-display text-2xl font-bold tracking-wide text-holy">
         Miringkan HP ke Landscape
@@ -318,11 +371,13 @@ function Overlay({
   title,
   sub,
   cta,
+  onCta,
   children,
 }: {
   title: string;
   sub: string;
   cta: string;
+  onCta?: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -334,7 +389,7 @@ function Overlay({
         <Button
           variant="ghost"
           type="button"
-          onClick={() => begin()}
+          onClick={() => (onCta ? onCta() : begin())}
           className="overlay-cta mt-1 rounded-full border-2 border-holy bg-holy/90 px-10 py-3 font-display text-lg font-bold tracking-widest text-ink shadow-xl transition-transform hover:scale-105 active:scale-95"
         >
           {cta}
@@ -358,7 +413,7 @@ function PartyPicker() {
     commit(members.length >= PARTY_SIZE ? [...members.slice(0, PARTY_SIZE - 1), i] : [...members, i]);
   };
   return (
-    <div className="w-full rounded-2xl border border-holy/30 bg-ink/70 p-3 text-left shadow-xl backdrop-blur-md">
+    <div className="w-full rounded-2xl border border-holy/30 bg-ink/90 p-3 text-left shadow-xl">
       <div className="mb-2 flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-display text-xs font-black tracking-[0.2em] text-holy">
           <Users className="size-3.5" /> PARTY ({members.length}/{PARTY_SIZE})
@@ -426,74 +481,154 @@ function PartyPicker() {
   );
 }
 
+type MenuPanel = "home" | "chapter" | "party";
+
+/** REVISI LOBBY: ringkas — 3 tombol (MAIN/Chapter · PARTY · BOSS); party & chapter dibuka di panel sendiri. */
 function MainMenu() {
   const [data] = useState<OfflineData>(() => getOfflineData());
+  const [cleared] = useState<number[]>(() => getClearedChapters());
+  const [panel, setPanel] = useState<MenuPanel>("home");
+  const party = useHud((st) => st.party);
+  const shell = "pointer-events-auto absolute inset-0 overflow-y-auto overscroll-contain bg-linear-to-b from-ink/60 via-ink/85 to-ink text-center text-primary-foreground";
+  const back = (
+    <button type="button" onClick={() => setPanel("home")} className="flex items-center gap-1 self-start rounded-full border border-primary-foreground/25 bg-ink/80 px-3 py-1 text-xs font-bold active:scale-95">
+      <ChevronLeft className="size-4" /> KEMBALI
+    </button>
+  );
 
-  const handleStart = (wave: number) => {
-    initAudio();
-    saveOfflineWave(wave);
-    begin(wave);
-  };
+  if (panel === "party")
+    return (
+      <div className={shell}>
+        <div className="menu-shell mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-4 py-5">
+          {back}
+          <PartyPicker />
+        </div>
+      </div>
+    );
 
-  return (
-    <div className="pointer-events-auto absolute inset-0 overflow-y-auto overscroll-contain bg-linear-to-b from-ink/40 via-ink/75 to-ink/95 text-center text-primary-foreground">
-      <div className="menu-shell mx-auto flex w-full max-w-4xl flex-col items-center justify-center gap-4 px-4 py-5">
-        <div className="flex w-full flex-col items-center gap-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-3 py-0.5 text-[10px] font-bold tracking-[0.3em] text-holy uppercase shadow-lg backdrop-blur-md">
-            <Sparkles className="size-3 text-holy" />
-            <span>Petualangan Langit Uruk</span>
-            <Sparkles className="size-3 text-holy" />
+  if (panel === "chapter")
+    return (
+      <div className={shell}>
+        <div className="menu-shell mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-4 py-5">
+          {back}
+          <h2 className="font-display text-xl font-black tracking-widest text-holy">PILIH CHAPTER</h2>
+          <div className="grid w-full gap-2">
+            {CHAPTERS.map((c) => {
+              const open = chapterUnlocked(c, cleared, data.highestWave);
+              const done = cleared.includes(c.id);
+              const last = data.lastWave >= c.from && data.lastWave <= c.to && data.lastWave > c.from ? data.lastWave : 0;
+              const range = c.from === c.to ? `Lantai ${c.from}` : `Lantai ${c.from}–${c.to}`;
+              return (
+                <div key={c.id} className={`flex items-center gap-3 rounded-xl border p-3 text-left ${open ? "border-holy/40 bg-ink/90" : "border-primary-foreground/15 bg-ink/60 opacity-60"}`}>
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-holy/40 font-display text-lg font-black text-holy">
+                    {open ? c.id : <Lock className="size-4" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1 font-display text-sm font-bold">
+                      {c.name} {done && <CheckCircle2 className="size-3.5 text-holy" />}
+                    </p>
+                    <p className="text-[10px] text-primary-foreground/65">{range} · Boss: {c.boss}{done ? " · TAMAT" : ""}</p>
+                  </div>
+                  {open && (
+                    <div className="flex shrink-0 flex-col gap-1">
+                      {last > 0 && (
+                        <button type="button" onClick={() => startChapterAt(c, last)} className="rounded-lg border border-holy bg-holy px-3 py-1.5 font-display text-[10px] font-black text-ink active:scale-95">
+                          LANJUT {last}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => startChapterAt(c, c.from)} className={`rounded-lg px-3 py-1.5 font-display text-[10px] font-black active:scale-95 ${last > 0 ? "border border-primary-foreground/30 text-primary-foreground" : "border border-holy bg-holy text-ink"}`}>
+                        {done ? "ULANG" : "MULAI"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <h1 className="menu-title font-display text-4xl font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-gradient-to-b from-primary-foreground via-holy to-amber-300 sm:text-6xl">
-            TALES OF BABYLONIA
-          </h1>
-          <p className="max-w-md text-[11px] font-medium tracking-wide text-primary-foreground/80 sm:text-xs">
-            Bentuk party 3 pahlawan dan taklukkan World Boss hingga Sang Raja Pahlawan, Gilgamesh.
-          </p>
-          {data.highestWave > 1 && (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/60 px-3 py-1 text-[11px] text-holy/90">
-              <Trophy className="size-3.5 text-holy" />
-              <span>Rekor Tertinggi: <strong>Stage {data.highestWave}</strong></span>
-            </div>
+          {!chapterUnlocked(CHAPTERS[4], cleared, data.highestWave) && (
+            <p className="text-[10px] text-primary-foreground/60">Tamatkan chapter sebelumnya untuk membuka chapter berikutnya.</p>
           )}
-          <div className="flex w-full max-w-sm flex-col gap-2">
-            {data.highestWave > 1 && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => handleStart(data.lastWave || data.highestWave)}
-                className="group flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-5 font-display text-base font-black tracking-widest text-ink shadow-[0_0_20px_rgba(251,191,36,0.35)] transition-all hover:scale-103 active:scale-97"
-              >
-                <Play className="size-5 fill-ink text-ink" />
-                <span>LANJUTKAN (STAGE {data.lastWave || data.highestWave})</span>
-              </Button>
-            )}
+        </div>
+      </div>
+    );
+
+  const partyNames = party.map((i) => HEROES[i]?.name).filter(Boolean).join(" · ") || "Belum ada hero";
+  return (
+    <div className={shell}>
+      <div className="menu-shell mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-3 px-4 py-5">
+        <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-3 py-0.5 text-[10px] font-bold tracking-[0.3em] text-holy uppercase">
+          <Sparkles className="size-3 text-holy" />
+          <span>Petualangan Langit Uruk</span>
+          <Sparkles className="size-3 text-holy" />
+        </div>
+        <h1 className="menu-title font-display text-4xl font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-gradient-to-b from-primary-foreground via-holy to-amber-300 sm:text-6xl">
+          TALES OF BABYLONIA
+        </h1>
+        {data.highestWave > 1 && (
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-[11px] text-holy/90">
+            <Trophy className="size-3.5 text-holy" />
+            <span>Rekor: <strong>Lantai {data.highestWave}</strong> · Chapter tamat: <strong>{cleared.length}/{CHAPTERS.length}</strong></span>
+          </div>
+        )}
+        <div className="flex w-full flex-col gap-2">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => { initAudio(); setPanel("chapter"); }}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-5 font-display text-base font-black tracking-widest text-ink shadow-[0_0_20px_rgba(251,191,36,0.35)] active:scale-97"
+          >
+            <BookOpen className="size-5" />
+            <span>MAIN · PILIH CHAPTER</span>
+          </Button>
+          <div className="grid grid-cols-2 gap-2">
             <Button
               variant="ghost"
               type="button"
-              onClick={() => handleStart(1)}
-              className={`flex w-full items-center justify-center gap-2 rounded-2xl border font-display font-bold tracking-widest transition-all ${
-                data.highestWave > 1
-                  ? "border-primary-foreground/30 bg-ink/70 py-4 text-xs text-primary-foreground hover:border-primary-foreground/60 hover:bg-ink/90"
-                  : "border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-5 text-base font-black text-ink shadow-[0_0_20px_rgba(251,191,36,0.35)] hover:scale-103 active:scale-97"
-              }`}
+              onClick={() => setPanel("party")}
+              className="flex h-auto flex-col items-center gap-0.5 rounded-2xl border border-primary-foreground/30 bg-ink/80 py-3 font-display text-xs font-bold tracking-widest text-primary-foreground"
             >
-              <Sparkles className="size-4" />
-              <span>{data.highestWave > 1 ? "PETUALANGAN BARU (STAGE 1)" : "MULAI PERMAINAN"}</span>
+              <span className="flex items-center gap-1.5"><Users className="size-4" /> PARTY</span>
+              <span className="w-full truncate px-1 text-[9px] font-normal tracking-normal text-primary-foreground/60">{partyNames}</span>
             </Button>
-            <div className="flex justify-center"><BossTestMenu /></div>
+            <div className="flex items-stretch justify-center [&>button]:h-full [&>button]:w-full [&>button]:rounded-2xl">
+              <BossTestMenu />
+            </div>
           </div>
         </div>
+        <p className="hidden text-[10px] text-primary-foreground/70 pointer-fine:block">
+          WASD gerak · Klik serang · E skill · R rantai / ganti senjata · Q burst · Spasi dash · 1–3 ganti hero · Mouse putar kamera
+        </p>
+        <p className="text-[10px] text-primary-foreground/70 pointer-fine:hidden">
+          Kiri bawah = joystick · Tombol kanan = serang & skill · Geser layar = kamera
+        </p>
+      </div>
+    </div>
+  );
+}
 
-        <div className="flex w-full max-w-xl flex-col items-center gap-2">
-          <PartyPicker />
-          <p className="hidden text-[10px] text-primary-foreground/70 pointer-fine:block">
-            WASD gerak · Klik serang · E skill · R rantai / ganti senjata · Q burst · Spasi dash · 1–3 ganti hero party · Mouse putar kamera
-          </p>
-          <p className="text-[10px] text-primary-foreground/70 pointer-fine:hidden">
-            Sentuh kiri bawah = joystick · Tombol kanan = serang & skill · Geser layar = kamera
-          </p>
-        </div>
+/** REVISI: layar TAMAT setelah World Boss chapter dikalahkan. */
+function ChapterClear({ wave, onLobby }: { wave: number; onLobby: () => void }) {
+  const c = chapterOf(wave);
+  const next = CHAPTERS.find((x) => x.id === c.id + 1);
+  useEffect(() => { markChapterCleared(c.id); }, [c.id]);
+  return (
+    <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-ink/90 px-6 py-5 text-center text-primary-foreground">
+      <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">Chapter {c.id} · {c.name}</p>
+      <h1 className="font-display text-5xl font-black tracking-[0.2em] text-holy drop-shadow-lg sm:text-6xl">TAMAT</h1>
+      <p className="max-w-sm text-sm text-primary-foreground/85">{c.boss} telah ditaklukkan.</p>
+      <div className="flex w-full max-w-xs flex-col gap-2">
+        {next && (
+          <Button
+            type="button"
+            onClick={() => startChapterAt(next, next.from)}
+            className="rounded-xl border border-holy bg-holy py-5 font-display text-sm font-black tracking-wider text-ink active:scale-95"
+          >
+            LANJUT CHAPTER {next.id} · LANTAI {next.from}
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={onLobby} className="rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-bold text-primary-foreground">
+          <Home className="size-4" /> KEMBALI KE LOBBY
+        </Button>
       </div>
     </div>
   );
@@ -548,7 +683,7 @@ export function Hud() {
   const handleRestartWave = () => {
     initAudio();
     setIsPaused(false);
-    begin(game.wave);
+    begin(game.wave, game.chapterEnd);
   };
 
   const handleExitToMenu = () => {
@@ -563,9 +698,18 @@ export function Hud() {
       <div className="absolute inset-0">
         <LandscapePrompt />
         <MainMenu />
+        <LoadingCover />
       </div>
     );
   }
+
+  if (s.phase === "chapter")
+    return (
+      <div className="absolute inset-0">
+        <ChapterClear wave={s.wave} onLobby={handleExitToMenu} />
+        <LoadingCover />
+      </div>
+    );
 
   if (isPaused) {
     return (
@@ -634,8 +778,15 @@ export function Hud() {
 
   if (s.phase === "dead")
     return (
-      <Overlay title="Kamu Gugur" sub={`Wave ${s.wave} · ${s.kills} musuh dikalahkan`} cta="MAIN LAGI">
+      <Overlay
+        title="Kamu Gugur"
+        sub={`Lantai ${s.wave} · ${s.kills} musuh dikalahkan`}
+        cta={`ULANGI LANTAI ${s.wave}`}
+        onCta={() => (s.bossTest ? begin() : startChapterAt(chapterOf(s.wave), s.wave))}
+      >
         {s.stacks > 0 && <p className="text-sm text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
+        <button type="button" onClick={handleExitToMenu} className="text-xs text-primary-foreground/70 underline">Kembali ke Lobby</button>
+        <LoadingCover />
       </Overlay>
     );
 
@@ -644,9 +795,10 @@ export function Hud() {
       <Overlay
         title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat"}
         sub={`Stage ${s.wave} Selesai · ${s.kills} musuh dikalahkan`}
-        cta="MAIN LAGI"
+        cta="KEMBALI KE LOBBY"
+        onCta={() => { if (s.kingWin) markChapterCleared(5); handleExitToMenu(); }}
       >
-        <BossTestMenu />
+        {!s.kingWin && <BossTestMenu />}
         <p className="max-w-sm text-sm text-primary-foreground/90">
           {s.kingWin
             ? <><span className="block font-display text-base italic text-holy">“{KING.text.win}”</span><span className="mt-2 block">Gilgamesh (Sovereign) kini terbuka permanen di tim-mu.</span></>
