@@ -19,7 +19,7 @@ describe("chapter & World Boss", () => {
     run(g, 0.1);
     expect(g.phase).toBe("chapter");
     expect(chapterOf(25).id).toBe(3);
-    expect(CHAPTERS.map((c) => c.to)).toEqual([10, 20, 30, 40, 41]);
+    expect(CHAPTERS.map((c) => c.to)).toEqual([10, 20, 30, 40, 50, 60, 61]);
   });
   it("lantai biasa dibuka 4 musuh melee, bala bantuan + 1 elit datang saat sisa ≤ 2", () => {
     const g = createGame(); startGame(g); g.wave = 7; g.waveT = 0.01; g.enemies = [];
