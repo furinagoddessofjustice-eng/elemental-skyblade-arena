@@ -184,7 +184,7 @@ export interface Enemy {
 /** Gerakan boss yang dikendalikan simulasi; scene hanya membaca e.x / e.y / e.z. */
 export interface BossMove { t: number; dur: number; x0: number; z0: number; x1: number; z1: number; h: number; dust: number; }
 /** Jenis visual skill boss (dibaca scene/bossFx.ts). */
-export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17 } as const;
+export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17, QINWAVE: 18 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -399,8 +399,10 @@ export interface Game {
   /** Party aktif (maks 3 indeks HEROES). Hanya hero di party yang bisa dipakai; kosong = tanpa batasan (tes). */
   party: number[];
   slowmo: number;
-  phase: "menu" | "playing" | "dead" | "victory";
+  phase: "menu" | "playing" | "dead" | "victory" | "chapter";
   bossTest: boolean;
+  /** REVISI: lantai terakhir chapter yang sedang dimainkan (0 = tanpa batas). Setelah lantai ini bersih → "chapter" (TAMAT). */
+  chapterEnd: number;
   time: number;
   p: Player;
   hp: number;
@@ -476,6 +478,7 @@ export function createGame(): Game {
     gate: null, blades: [], chains: null, ea: null, king: null, heroLocked: HEROES.map(() => false), unlockHero: -1, party: [], slowmo: 0,
     phase: "menu",
     bossTest: false,
+    chapterEnd: 0,
     time: 0,
     p: { x: 0, z: 0, y: 0, yaw: 0, moving: false, dashT: 0, dashCd: 0, dx: 0, dz: 1, iframe: 0, atkT: 0, atkDur: 0.4, atkStep: 0, comboT: 0, hurtT: 0, castT: 0 },
         hp: BASE_HP,
@@ -664,9 +667,11 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     d = Math.max(0, absorbed - before);
     shown = Math.min(before, absorbed);
     if (before > 0 && e.shield === 0) {
-      addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, e.r * 2.4, 0, e.shieldEl);
-      addFx(g, FX.DOME, e.x, 0, e.z, 0.45, e.r * 1.8, 0, e.shieldEl);
-      puff(g, e.shieldEl, e.x, e.r, e.z, 22, 8);
+      // REVISI: perisai Qin tetap elemen Electro (mekanik sama), tapi tampil EMAS — tidak ada ungu di Qin
+      const shCol = e.kind === 2 && e.boss === 5 ? 1 : e.shieldEl;
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, e.r * 2.4, 0, shCol);
+      addFx(g, FX.DOME, e.x, 0, e.z, 0.45, e.r * 1.8, 0, shCol);
+      puff(g, shCol, e.x, e.r, e.z, 22, 8);
       sfx(g, "ice_hit");
     }
   }
@@ -733,9 +738,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     e.speed *= 1.15;
     const def = bossDef(e.boss);
     g.banner = { text: `${def.name} — FASE II`, t: 3 };
-    addFx(g, FX.DOME, e.x, 0, e.z, 1, e.r * 3, 0, e.boss === 4 ? 4 : e.boss === 5 ? 3 : e.boss === 6 ? 1 : 0);
-    addFx(g, FX.RING, e.x, 0.1, e.z, 1, e.r * 4, 0, e.boss === 5 ? 3 : e.boss === 4 ? 4 : e.boss === 6 ? 1 : 0);
-    puff(g, e.boss === 5 ? 3 : e.boss === 4 ? 4 : e.boss === 6 ? 1 : 0, e.x, e.r, e.z, 70, 12);
+    addFx(g, FX.DOME, e.x, 0, e.z, 1, e.r * 3, 0, e.boss === 4 ? 4 : e.boss === 5 ? 1 : e.boss === 6 ? 1 : 0);
+    addFx(g, FX.RING, e.x, 0.1, e.z, 1, e.r * 4, 0, e.boss === 5 ? 1 : e.boss === 4 ? 4 : e.boss === 6 ? 1 : 0);
+    puff(g, e.boss === 5 ? 1 : e.boss === 4 ? 4 : e.boss === 6 ? 1 : 0, e.x, e.r, e.z, 70, 12);
     g.shake = 1;
     sfx(g, "boss");
   }
@@ -751,7 +756,7 @@ function kill(g: Game, e: Enemy) {
   if (g.bossNuke?.boss === e.boss) g.bossNuke = null;
   g.kills++;
   sfx(g, "kill");
-  puff(g, e.kind !== 2 ? ZONE_COLORS[e.zone] ?? 0 : e.boss >= 3 ? [0, 4, 3, 1][e.boss - 3] ?? 1 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
+  puff(g, e.kind !== 2 ? ZONE_COLORS[e.zone] ?? 0 : e.boss >= 3 ? [0, 4, 1, 1][e.boss - 3] ?? 1 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
   if (e.kind !== 2 && e.zone === 1) {
     g.tele.push({ shape:0,x:e.x,z:e.z,yaw:0,r:3.5,ang:0,t:0,dur:1,dmg:e.atk*.8,c:4,v:2 });
   }
@@ -766,7 +771,7 @@ function kill(g: Game, e: Enemy) {
     g.shake = 1;
     sfx(g, "ascend");
     addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 1, 8, 0, 1);
-    if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, [0, 4, 3, 1][e.boss - 3] ?? 1);
+    if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, [0, 4, 1, 1][e.boss - 3] ?? 1);
     if (g.wave === FINAL_STAGE && e.boss === 6 && !g.bossTest) {
       // Bukan akhir: gerbang emas menuju Lantai 101 terbuka
       g.banner = { text: "GERBANG EMAS TERBUKA… LANTAI 101", t: 4 };
@@ -2363,9 +2368,9 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const shield = kind === 2 ? (boss >= 4 && !king ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
   const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 ? 4 : boss === 5 ? 2 : 1) : barrier;
   g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, lives: king ? KING.lives : kind === 2 && boss === 5 ? QIN.lives : kind === 2 && boss === 6 ? 1 : kind === 2 && boss >= 3 ? 2 : 1, maxLives: king ? KING.lives : kind === 2 && boss === 5 ? QIN.lives : kind === 2 && boss === 6 ? 1 : kind === 2 && boss >= 3 ? 2 : 1, stagger: hp * .12, maxStagger: hp * .12, staggerT: 0, staggerRecovery: 0, aura: -1, auraT: 0, reactionCd: 0, shredT: 0, zone: mobZone(g.wave), tacticT: 3 + rnd() * 3, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul * atkScale * (kind !== 2 && mobZone(g.wave) === 2 ? CHINA_MOB_ATK : kind !== 2 && mobZone(g.wave) === 3 ? PERSIA_MOB_ATK : 1), r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false, mini: mini >= 0 ? mini : undefined, mv: null });
-  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 3, 1][boss - 3] ?? 1 : 4);
+  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 1, 1][boss - 3] ?? 1 : 4);
   if (kind === 2 && boss >= 3) {
-    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 3, 1][boss - 3] ?? 1);
+    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 1, 1][boss - 3] ?? 1);
     g.shake = 0.7;
   }
   if (king) {
@@ -2380,11 +2385,14 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
 }
 function spawnWave(g: Game) {
   const w = waveSpec(g.wave);
-  for (let i = 0; i < w.slimes; i++) spawnEnemy(g, 0, w.hpMul, w.atkMul);
-  for (let i = 0; i < w.goblins; i++) spawnEnemy(g, 1, w.hpMul, w.atkMul);
-  for (let i = 0; i < w.bats; i++) spawnEnemy(g, 3, w.hpMul, w.atkMul);
-  for (let i = 0; i < w.brutes; i++) spawnEnemy(g, 4, w.hpMul, w.atkMul);
-  for (let i = 0; i < w.shamans; i++) spawnEnemy(g, 5, w.hpMul, w.atkMul);
+  // REVISI: World Boss (25/50/75/100/101) tampil SENDIRIAN — tanpa kroco, biar pertarungan lebih ringan & fokus.
+  if (!w.world) {
+    for (let i = 0; i < w.slimes; i++) spawnEnemy(g, 0, w.hpMul, w.atkMul);
+    for (let i = 0; i < w.goblins; i++) spawnEnemy(g, 1, w.hpMul, w.atkMul);
+    for (let i = 0; i < w.bats; i++) spawnEnemy(g, 3, w.hpMul, w.atkMul);
+    for (let i = 0; i < w.brutes; i++) spawnEnemy(g, 4, w.hpMul, w.atkMul);
+    for (let i = 0; i < w.shamans; i++) spawnEnemy(g, 5, w.hpMul, w.atkMul);
+  }
   if (w.boss) {
     spawnEnemy(g, 2, w.bossHpMul, w.atkMul);
     // REVISI Lantai 60: Xiao datang bersama saudari kembarnya, Ming.
@@ -2430,7 +2438,7 @@ function beginWorldNuke(g: Game, e: Enemy) {
   const safe = index === 0
     ? [{ x: -7, z: 5, r: cfg.safeR }, { x: 7, z: 5, r: cfg.safeR }, { x: 0, z: -8, r: cfg.safeR }]
     : index === 3
-      // Gerhana Persepolis: 3 pilar api biru di posisi acak (berjarak sama) — lari ke salah satunya!
+      // Dekret Api Suci: 3 altar api suci di posisi acak (berjarak sama) — lari ke salah satunya!
       ? [0, 1, 2].map((i) => { const a = rot + (i * TAU) / 3, r = 10 + rnd() * 6; return { x: Math.cos(a) * r, z: Math.sin(a) * r, r: cfg.safeR }; })
       : [];
   g.bossNuke = { boss: e.boss, x: 0, z: 0, t: 0, dur: cfg.dur, radius: cfg.radius, safe, tick: 0.15, done: false };
@@ -2471,7 +2479,7 @@ function updateWorldNuke(g: Game, dt: number) {
       } else if (n.boss === 6) {
         // Sanctuaries stay safe during the charge, not merely on the final frame.
         if (!n.safe.some(zone => Math.hypot(p.x-zone.x,p.z-zone.z) < zone.r+3)) {
-          // pedang matahari menghujam pemain yang belum berlindung di pilar api biru
+          // tombak api suci menghujam pemain yang belum berlindung di altar
           g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.6, ang: 0, t: 0, dur: 0.9, dmg: e.atk * 0.6, c: 1, v: 0, owner: e.id });
           bfx(g, BFX.SWORD, p.x, 0, p.z, 1.6, { d: 0.9, r: 2.4, c: 1 });
         }
@@ -2482,7 +2490,7 @@ function updateWorldNuke(g: Game, dt: number) {
       const distance = Math.hypot(p.x - n.x, p.z - n.z);
       const sheltered = n.safe.some((zone) => Math.hypot(p.x - zone.x, p.z - zone.z) <= zone.r);
       const escaped = n.safe.length === 0 && distance > n.radius;
-      // Cyrus: gerhana total MEMATIKAN (9999) di luar pilar api biru.
+      // Koresh: Dekret Api Suci MEMATIKAN (9999) di luar altar api suci.
       if (!sheltered && !escaped) hurt(g, n.boss === 6 ? 9999 : e.atk * cfg.damage, false);
       if (n.boss === 6) {
         // setelah gerhana Cyrus KELELAHAN 4 dtk: berlutut, DEF -50% — celah burst
@@ -2490,11 +2498,10 @@ function updateWorldNuke(g: Game, dt: number) {
         g.tele = g.tele.filter((t) => t.owner !== e.id);
         sched(g, 1.3, () => { if (!e.dead && g.phase === "playing") g.banner = { text: CYRUS.text.tired, t: 2.6 }; });
       }
-      const colour = [0, 4, 3, 1][e.boss - 3] ?? 1;
-      if(n.boss===6) {
-        addFx(g,FX.ECLIPSE,n.x,0,n.z,1.2,18,0,1);
-        for(let i=0;i<6;i++)addFx(g,FX.JUDGMENT_SWORD,Math.cos(i*TAU/6)*13,0,Math.sin(i*TAU/6)*13,1.1,2.4,i*TAU/6,1);
-      } else addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
+      const colour = [0, 4, 1, 1][e.boss - 3] ?? 1;
+      // REVISI Koresh: sisa efek boss lama (gerhana hitam + pedang penghakiman) dihapus — cukup ledakan api suci emas
+      addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
+      if (n.boss === 6) addFx(g, FX.BEAM, n.x, 0, n.z, 1.0, 3.2, 0, 1);
       addFx(g, FX.RING, n.x, 0.1, n.z, 1.2, Math.min(n.radius, 22), 0, colour);
       puff(g, colour, n.x, 1, n.z, 90, 16);
       g.shake = 1;
@@ -2515,7 +2522,7 @@ function bfx(g: Game, k: number, x: number, y: number, z: number, dur: number, o
 /** Warna efek pendaratan sesuai tema boss (mini boss / World Boss). */
 function bossTint(e: Enemy) {
   if (e.mini !== undefined) return MINI_BOSSES[e.mini]?.c ?? 2;
-  return [0, 4, 3, 1][e.boss - 3] ?? 2;
+  return [0, 4, 1, 1][e.boss - 3] ?? 2;
 }
 function bossMove(g: Game, e: Enemy, dur: number, x1: number, z1: number, h: number, dust = 0) {
   const end = constrainTerrain(g.wave, x1, z1);
@@ -3018,7 +3025,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     else pat = list[Math.floor(rnd() * list.length)]!;
   } else pat = e.attack === 0 ? 1 : e.attack === 1 ? 0 : Math.floor(rnd() * 2);
   e.attack = pat;
-  const colour = [0, 4, 3, 1][e.boss - 3] ?? 1;
+  const colour = [0, 4, 1, 1][e.boss - 3] ?? 1;
   if (pat === 7) { beginWorldNuke(g, e); return; }
   const T = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, colour, ang, v, yaw);
   const sy = Math.sin(e.yaw), cy = Math.cos(e.yaw);
@@ -4391,7 +4398,7 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       if (!alive()) return;
       const { ux, uz } = face();
       W(1, e.x, e.z, k.len, 0.45, k.dmg, 0.13);
-      bfx(g, BFX.WAVE, e.x + ux, 0, e.z + uz, 1.15, { x2: e.x + ux * k.len, z2: e.z + uz * k.len, d: 0.45, r: k.w, y2: 3.6, c: 1 });
+      bfx(g, BFX.QINWAVE, e.x + ux, 0, e.z + uz, 1.15, { x2: e.x + ux * k.len, z2: e.z + uz * k.len, d: 0.45, r: k.w, y2: 3.6, c: 1 });
       sched(g, 0.45, () => { if (alive()) { addFx(g, FX.SLASH, e.x, 1.6, e.z, 0.4, 6, e.yaw, 1, i % 2); sfx(g, "obs_slash"); } });
     });
     wind = 0.6 + k.slashes * k.gap;
@@ -4450,7 +4457,7 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         const f = j / lanes, x = sx0 + ux * k.len * f, z = sz0 + uz * k.len * f;
         W(0, x, z, k.w * 0.8, k.warn + k.run * f, k.dmg, 0, 5);
       }
-      bfx(g, BFX.WAVE, sx0, 0, sz0, k.warn + k.run + 0.4, { x2: sx0 + ux * k.len, z2: sz0 + uz * k.len, d: k.warn, r: k.w, y2: 2.2, c: 1 });
+      bfx(g, BFX.QINWAVE, sx0, 0, sz0, k.warn + k.run + 0.4, { x2: sx0 + ux * k.len, z2: sz0 + uz * k.len, d: k.warn, r: k.w, y2: 2.2, c: 1 });
       bfx(g, BFX.WHEEL, sx0 + ux * k.len * 0.5, 0, sz0 + uz * k.len * 0.5, k.warn + k.run, { d: k.warn, r: 1.8, c: 1 });
       sched(g, k.warn, () => { if (alive()) sfx(g, "dash"); });
     });
@@ -4997,7 +5004,7 @@ function qinParry(g: Game, e: Enemy) {
       if (!alive()) return;
       addFx(g, FX.DOME, e.x, 0, e.z, 0.5, QIN.parry.slamR, 0, 1);
       addFx(g, FX.RING, e.x, 0.1, e.z, 0.55, QIN.parry.slamR * 1.4, 0, 1);
-      addFx(g, FX.RING, e.x, 1.4, e.z, 0.45, QIN.parry.slamR, 0, 6);
+      addFx(g, FX.RING, e.x, 1.4, e.z, 0.45, QIN.parry.slamR, 0, 1);
       puff(g, 1, e.x, 1, e.z, 40, 12);
       g.shake = Math.max(g.shake, 0.8);
       sfx(g, "boom");
@@ -5039,9 +5046,9 @@ function qinPhaseShift(g: Game, e: Enemy) {
   sfx(g, "tele");
   sched(g, T.blast, () => {
     if (e.dead || g.phase !== "playing") return;
-    addFx(g, FX.DOME, e.x, 0, e.z, 0.9, T.r, 0, p3 ? 4 : 1);
+    addFx(g, FX.DOME, e.x, 0, e.z, 0.9, T.r, 0, 1);
     addFx(g, FX.RING, e.x, 0.1, e.z, 0.9, T.r * 1.5, 0, 1);
-    addFx(g, FX.RING, e.x, 1.6, e.z, 0.7, T.r, 0, p3 ? 4 : 1);
+    addFx(g, FX.RING, e.x, 1.6, e.z, 0.7, T.r, 0, 1);
     addFx(g, FX.BEAM, e.x, 0, e.z, 0.9, 1.6, 0, 1);
     puff(g, 1, e.x, 2, e.z, 70, 13); puff(g, 4, e.x, 1.5, e.z, 40, 10);
     g.shake = 1.1; sfx(g, "boss"); sfx(g, "holy_boom");
@@ -5065,14 +5072,14 @@ function updateQin(g: Game, dt: number) {
   if (q.parryT > 0) {
     q.parryT = max0(q.parryT - dt);
     if (q.parryT <= 0) { boss.wind = Math.min(boss.wind, 0.35); }
-    if (rnd() < dt * 18) puff(g, q.parryKind === 3 ? 4 : 1, boss.x + (rnd() - 0.5) * 2, 0.4 + rnd() * 2.4, boss.z + (rnd() - 0.5) * 2, 2, 2);
+    if (rnd() < dt * 18) puff(g, 1, boss.x + (rnd() - 0.5) * 2, 0.4 + rnd() * 2.4, boss.z + (rnd() - 0.5) * 2, 2, 2);
   }
   if (q.bleedT > 0) {
     q.bleedT = max0(q.bleedT - dt);
     q.bleedTick -= dt;
     if (q.bleedTick <= 0) {
       q.bleedTick = 0.5;
-      if (g.phase === "playing") { g.hp = Math.max(1, g.hp - g.maxHp * QIN.riposte.bleedDps * 0.5); puff(g, 4, p.x, 1, p.z, 6, 3); }
+      if (g.phase === "playing") { g.hp = Math.max(1, g.hp - g.maxHp * QIN.riposte.bleedDps * 0.5); puff(g, 1, p.x, 1, p.z, 6, 3); }
     }
   }
   if (q.kb) {
@@ -5097,8 +5104,8 @@ function updateQin(g: Game, dt: number) {
       if (hd <= b.r + 0.5 && Math.abs(p.y + 1 - b.y) < 1.8 && qinHurt(g, QIN.ripple.dmg)) {
         b.hit = true; b.life = Math.min(b.life, 0.12);
         q.weakT = QIN.ripple.weak; q.slowT = QIN.ripple.weak; q.groundT = QIN.ripple.ground;
-        addFx(g, FX.RING, b.x, Math.max(0.3, b.y), b.z, 0.35, 2.2, 0, 6);
-        puff(g, 6, p.x, p.y + 1, p.z, 18, 6);
+        addFx(g, FX.RING, b.x, Math.max(0.3, b.y), b.z, 0.35, 2.2, 0, 1);
+        puff(g, 1, p.x, p.y + 1, p.z, 18, 6);
         qinReact(g, p.y > 0.8 ? "TORTOISE RIPPLE — JATUH! ATK −30%" : "TORTOISE RIPPLE — ATK −30%", 6, 1.6);
       }
     } else {
@@ -5166,7 +5173,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     // HEAVENLY HAND OF DEFENSE (Fase 1) / GOUJIAN RIPOSTE (Fase 3): kubah aura — JANGAN dipukul!
     const dur = pat === 7 ? QIN.riposte.dur : QIN.parry.dur;
     q.parryT = dur; q.parryKind = pat === 7 ? 3 : 1; q.parryCd = QIN.parry.cd;
-    addFx(g, FX.DOME, e.x, 0, e.z, dur, 2.6, 0, pat === 7 ? 4 : 1);
+    addFx(g, FX.DOME, e.x, 0, e.z, dur, 2.6, 0, 1);
     V(0, e.x, e.z, 2.8, dur, pat === 7 ? 4 : 1);
     qinReact(g, pat === 7 ? "GOUJIAN RIPOSTE — JANGAN MENYERANG!" : "HEAVENLY HAND — JANGAN MENYERANG!", pat === 7 ? 4 : 1, 1.8);
     wind = dur + 0.3;
@@ -5177,7 +5184,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     for (let i = 0; i < n; i++) {
       const a = e.yaw + (i - (n - 1) / 2) * 0.38;
       V(1, e.x, e.z, 12, 0.6 + i * 0.18, 6, 0.05, a);
-      sched(g, 0.6 + i * 0.18, () => { if (alive()) { qinFire(g, e, a, 0); addFx(g, FX.RING, e.x + Math.sin(a) * 1.2, 1.4, e.z + Math.cos(a) * 1.2, 0.3, 1.4, 0, 6); sfx(g, "wing"); } });
+      sched(g, 0.6 + i * 0.18, () => { if (alive()) { qinFire(g, e, a, 0); addFx(g, FX.RING, e.x + Math.sin(a) * 1.2, 1.4, e.z + Math.cos(a) * 1.2, 0.3, 1.4, 0, 1); sfx(g, "wing"); } });
     }
     wind = 1.3;
   } else if (pat === 2) {
@@ -5219,7 +5226,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       if (!alive()) return;
       bossMove(g, e, 0.2, end.x, end.z, 0, 0.02);
       addFx(g, FX.THRUST, sx, 1.4, sz, 0.45, len, yaw, 1, 3);
-      bfx(g, BFX.WAVE, sx, 0, sz, 0.35, { x2: end.x, z2: end.z, d: 0, r: 1.6, y2: 2.2, c: 1 });
+      bfx(g, BFX.QINWAVE, sx, 0, sz, 0.35, { x2: end.x, z2: end.z, d: 0, r: 1.6, y2: 2.2, c: 1 });
       sfx(g, "dash"); sfx(g, "obs_slash");
       const t = Math.max(0, Math.min(len, (p.x - sx) * ux + (p.z - sz) * uz));
       if (Math.hypot(p.x - (sx + ux * t), p.z - (sz + uz * t)) <= QIN.crossbow.w) sched(g, 0.2 * (t / (len || 1)), () => { if (alive()) qinHurt(g, QIN.crossbow.dmg, { pierce: true }); });
@@ -5239,8 +5246,8 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         V(2, 0, 0, outer, tk, 4, inner / outer);
         sched(g, tk, () => {
           if (!alive()) return;
-          addFx(g, FX.RING, 0, 0.1, 0, 0.35, outer, 0, w ? 4 : 1);
-          if (k === 0) { addFx(g, FX.QUAKE, 0, 0.05, 0, 0.8, 8, 0, 1); addFx(g, FX.DOME, 0, 0, 0, 0.5, 6, 0, 4); g.shake = Math.max(g.shake, 0.9); sfx(g, "boom"); }
+          addFx(g, FX.RING, 0, 0.1, 0, 0.35, outer, 0, 1);
+          if (k === 0) { addFx(g, FX.QUAKE, 0, 0.05, 0, 0.8, 8, 0, 1); addFx(g, FX.DOME, 0, 0, 0, 0.5, 6, 0, 1); g.shake = Math.max(g.shake, 0.9); sfx(g, "boom"); }
           const dd = Math.hypot(p.x, p.z);
           if (dd >= inner && dd <= outer) qinHurt(g, H.dmg, { ground: true });
         });
@@ -5262,7 +5269,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       for (let k = -2; k <= 2; k++) {
         const a = yaw + k * (Y.ang / 2.5);
         addFx(g, FX.CRESCENT, sx, 1.2, sz, 0.7, 4.5, a, 1, Y.r * 0.9);
-        bfx(g, BFX.WAVE, sx, 0, sz, 0.75, { x2: sx + Math.sin(a) * Y.r, z2: sz + Math.cos(a) * Y.r, d: 0, r: 5, y2: 6, c: 1 });
+        bfx(g, BFX.QINWAVE, sx, 0, sz, 0.75, { x2: sx + Math.sin(a) * Y.r, z2: sz + Math.cos(a) * Y.r, d: 0, r: 5, y2: 6, c: 1 });
       }
       addFx(g, FX.BEAM, sx, 0, sz, 0.6, 1.4, 0, 1);
       puff(g, 1, sx, 1.5, sz, 60, 14);
@@ -5290,15 +5297,15 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       V(0, px, pz, S.pillarR, S.air + 0.35, 4);
       sched(g, S.air + 0.35, () => {
         if (!alive()) return;
-        addFx(g, FX.BEAM, px, 0, pz, 0.6, 1.1, 0, 4);
-        addFx(g, FX.DOME, px, 0, pz, 0.45, S.pillarR, 0, 4);
+        addFx(g, FX.BEAM, px, 0, pz, 0.6, 1.1, 0, 1);
+        addFx(g, FX.DOME, px, 0, pz, 0.45, S.pillarR, 0, 1);
         if (Math.hypot(p.x - px, p.z - pz) <= S.pillarR) qinHurt(g, S.dmg);
       });
     }
     sched(g, S.air, () => {
       if (!alive()) return;
       bfx(g, BFX.JIAN, e.x, 0, e.z, 1.6, { d: 0.05, r: 4, yaw: e.yaw, c: 1 });
-      addFx(g, FX.DOME, e.x, 0, e.z, 0.6, S.plungeR, 0, 4);
+      addFx(g, FX.DOME, e.x, 0, e.z, 0.6, S.plungeR, 0, 1);
       addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, S.plungeR * 1.4, 0, 1);
       g.shake = 1.1; sfx(g, "holy_boom");
       if (Math.hypot(p.x - e.x, p.z - e.z) <= S.plungeR) qinHurt(g, S.plungeDmg);
@@ -5905,7 +5912,6 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     } else if(t.v===CELESTIAL_IMPACT.chain) {
       addFx(g,FX.JUDGMENT_CHAIN,t.x,0,t.z,1.1,t.r,t.yaw,1);
     } else if(t.v===CELESTIAL_IMPACT.eclipse) {
-      addFx(g,FX.ECLIPSE,t.x,0,t.z,1.1,t.r,t.yaw,1,t.shape===2?t.ang:0);
       addFx(g,FX.ERUPTION,t.x,0,t.z,.6,t.r,t.yaw,2);
     } else if(t.v===CELESTIAL_IMPACT.feathers) {
       addFx(g,FX.FEATHERS,t.x,1.2,t.z,.85,t.r,t.yaw,1,1);
@@ -5981,6 +5987,11 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   if (g.waveT > 0) {
     g.waveT -= dt;
     if (g.waveT <= 0) spawnWave(g);
+  } else if (g.enemies.length === 0 && g.chapterEnd > 0 && g.wave >= g.chapterEnd) {
+    // REVISI: World Boss chapter tumbang → CHAPTER TAMAT (lobby pilih chapter berikutnya, arena lama dilepas dari memori)
+    g.tele = []; g.bfx = []; g.bossNuke = null; g.timed = [];
+    g.phase = "chapter";
+    sfx(g, "ascend");
   } else if (g.enemies.length === 0 && g.wave < SECRET_STAGE) {
     // Bersihkan sisa skill musuh/boss dari lantai sebelumnya (tidak ada efek nyasar di lantai baru)
     g.tele = []; g.bfx = []; g.bossNuke = null;
