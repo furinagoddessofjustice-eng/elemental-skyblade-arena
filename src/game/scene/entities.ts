@@ -7,7 +7,7 @@ import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } fr
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { ALI_HERO, KING, KING_BOSS } from "../rules";
-import { buildBosses, type BossRig } from "./bosses";
+import { createBossRigs, type BossRig } from "./bosses";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
 import { buildChinaMobParts, poseChinaPart, CHINA_PARENTS, CHINA_SCALE } from "./chinaMobs";
@@ -542,11 +542,9 @@ export function createEntities() {
   const eliteRings = inst(eliteGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), 64);
   const shieldCol = new THREE.Color();
 
-  const bosses = buildBosses();
-  for (const b of new Set(bosses)) {
-    b.root.visible = false;
-    root.add(b.root);
-  }
+  // REVISI PERFORMA: model boss dibangun saat boss itu pertama kali muncul (bukan semuanya di lobby)
+  const bossRigs = createBossRigs();
+  const addRig = (b: BossRig) => { b.root.visible = false; root.add(b.root); };
   const peg = buildPegasus();
   peg.root.visible = false;
   peg.root.rotation.order = "YXZ";
@@ -2296,20 +2294,6 @@ export function createEntities() {
     const grow=Math.min(1,f.t*6),fade=Math.max(0,(1-k)/.25);
     ob.position.set(f.x,0,f.z);ob.rotation.set(0,f.yaw,0);ob.scale.set(f.r*.7,grow*Math.min(1,fade),f.r*.7);
   });
-  pool(FX.ECLIPSE,6,()=>{
-    const group=new THREE.Group();
-    const dark=new THREE.Mesh(new THREE.RingGeometry(0,1,64),fxMat(0x131019,.85));dark.rotation.x=-PI/2;group.add(dark);
-    const edge=new THREE.Mesh(new THREE.RingGeometry(.95,1,64),fxMat(0xc49a3c,.9));edge.rotation.x=-PI/2;group.add(edge);
-    return group;
-  },(ob,f,k)=>{
-    ob.position.set(f.x,.1,f.z);ob.scale.set(f.r,1,f.r);
-    const dark=ob.children[0];if(dark instanceof THREE.Mesh){
-      // Shader disc keeps the exact hollow centre of the marked ring.
-      dark.visible=f.v===0;matOf(dark).opacity=.8*Math.min(1,(1-k)*4);
-    }
-    const edge=ob.children[1];if(edge)matOf(edge).opacity=Math.min(1,(1-k)*4);
-  });
-
   // ---- boss telegraphs
   // All danger zones share one draw, with the exact simulation cone angle.
   const WARNING_SLOTS = 96;
@@ -2600,10 +2584,10 @@ let ni = 0, nshield = 0, nelite = 0;
         o.scale.setScalar(e.r * (1.65 + Math.sin(t * 6 + e.id) * 0.15));
         o.updateMatrix();
         eliteRings.setMatrixAt(nelite, o.matrix);
-        eliteRings.setColorAt(nelite++, shieldCol.set(e.kind === 2 ? PALETTE[e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff : [0xffffff, 0xff5a4a, 0xffd866, 0xb46cff][e.elite] ?? 0xffffff));
+        eliteRings.setColorAt(nelite++, shieldCol.set(e.kind === 2 ? PALETTE[e.boss === 5 ? 1 : e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff : [0xffffff, 0xff5a4a, 0xffd866, 0xb46cff][e.elite] ?? 0xffffff));
       }
       if (e.kind === 2) {
-        const rig = (e.boss < 3 && e.mini !== undefined ? bosses[8 + e.mini] : bosses[e.boss]) ?? bosses[0]!;
+        const rig = bossRigs.get(e.boss < 3 && e.mini !== undefined ? 8 + e.mini : e.boss, addRig);
         bossSeen = rig;
         rig.root.visible = true;
         rig.root.position.x = e.x;
@@ -2659,7 +2643,7 @@ let ni = 0, nshield = 0, nelite = 0;
         continue;
       }
     }
-    for (const b of bosses) if (b !== bossSeen) b.root.visible = false;
+    for (const b of bossRigs.made) if (b !== bossSeen) b.root.visible = false;
     shieldBubbles.count = nshield;
     eliteRings.count = nelite;
     shieldBubbles.instanceMatrix.needsUpdate = eliteRings.instanceMatrix.needsUpdate = true;
