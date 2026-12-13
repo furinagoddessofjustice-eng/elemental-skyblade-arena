@@ -161,6 +161,14 @@ export class PB {
     _e.order = "XYZ";
     return this.put(geo, color, p, 1, kind);
   }
+  /** Bangun sub-model di bingkainya sendiri (muka +Z, atas +Y, pusat di origin), lalu tempatkan utuh dengan posisi + rotasi Euler. */
+  group(fn: (pb: PB) => void, p: V3, r: V3 = Z, s = 1) {
+    const sub = new PB();
+    fn(sub);
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(p[0], p[1], p[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2])), new THREE.Vector3(s, s, s));
+    (["lit", "glow", "ice"] as const).forEach((k) => { for (const g of sub.g[k]) { g.applyMatrix4(m); this.g[k].push(g); } });
+    return this;
+  }
   geometry(kind: Kind) {
     const list = this.g[kind];
     return list.length ? mergeGeometries(list) : null;
