@@ -8,6 +8,8 @@ const TAU = PI * 2;
 const R = organicArenaRadius(SECRET_STAGE, 0);
 const GOLD = 0xe7b844, GOLD2 = 0xb98a2a, OBS = 0x24428f, STONE = 0x9c7a55, SAND = 0xc9a774, MUD = 0xa47a50, RED = 0x8f1219, LAPIS = 0x23479a, PALM = 0x3f7a3a, TRUNK = 0x6b4a2e;
 /** Pseudo-random stabil agar kota selalu sama. */
+const Z0: [number, number, number] = [0, 0, 0];
+const TILE = 0x1d3f8f, TILE2 = 0x2c5cc0, CREAM = 0xe8d2a2, CEDAR = 0x5a3a22;
 const rr = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /** Lantai bata batu kapur hangat ala Uruk: alur bata melingkar, sabuk lapis lazuli dengan roset emas (gaya Gerbang Ishtar),
@@ -183,7 +185,8 @@ export function createUruk() {
   // ================================================================ pemandangan luar (kota Uruk & gurun)
   const city = new THREE.Group();
   city.name = "uruk-city";
-  city.visible = false;
+  // PERBAIKAN: kota dulu dibuat visible=false dan tidak pernah diaktifkan → pemandangan Uruk "hilang".
+  city.visible = true;
   // padang pasir bergelombang
   const dune = new THREE.PlaneGeometry(900, 900, 90, 90);
   dune.rotateX(-PI / 2);
@@ -261,6 +264,83 @@ export function createUruk() {
     const x = Math.cos(a) * r, z = Math.sin(a) * r, h = 7 + rr(i) * 4;
     cp.aim(cyl(0.25, 0.4, h, 5), TRUNK, [x, -12 + h / 2, z], [rr(i + 1) * 0.3 - 0.15, 1, 0]);
     for (let l = 0; l < 6; l++) { const la = (l / 6) * TAU; cp.aim(cone(0.5, 3.5, 3), PALM, [x + Math.cos(la) * 1.4, -12 + h, z + Math.sin(la) * 1.4], [Math.cos(la), -0.35, Math.sin(la)]); }
+  }
+  // ================================================================ REVISI HD: Istana Kerajaan Uruk di belakang singgasana
+  // Teras istana bertingkat + gerbang lapis (gaya Ishtar) + kolonade emas + taman gantung + lamassu penjaga.
+  {
+    const PZ = -(R + 34);                         // tepi depan teras istana (tepat di balik singgasana)
+    // tiga teras raksasa naik ke belakang
+    for (let i = 0; i < 3; i++) {
+      const w = 120 - i * 26, d = 34 - i * 4, y0 = -12 + i * 9, z = PZ - 14 - i * 18;
+      cp.add(box(w, 9, d), i % 2 ? SAND : CREAM, [0, y0 + 4.5, z]);
+      cp.add(box(w + 1.2, 0.8, d + 1.2), GOLD2, [0, y0 + 9.2, z]);
+      cp.add(box(w + 0.4, 1.4, 0.5), TILE, [0, y0 + 6.6, z + d / 2 + 0.05]);                     // pita ubin lapis
+      for (let k = 0; k < Math.floor(w / 6); k++) cp.add(box(1.6, 0.9, 0.2), GOLD, [-w / 2 + 3 + k * 6, y0 + 6.6, z + d / 2 + 0.3], Z0, 1, "glow");   // relief singa/banteng emas
+      // tanaman taman gantung menjuntai di tepi teras
+      for (let k = 0; k < Math.floor(w / 4); k++) cp.add(box(2.6 + rr(i * 50 + k) * 1.4, 1.2 + rr(k + i) * 2.4, 1.2), PALM, [-w / 2 + 2 + k * 4, y0 + 8.6 - rr(k * 3 + i) * 1.4, z + d / 2 + 0.5]);
+    }
+    // tangga agung di tengah menuju gerbang
+    for (let k = 0; k < 18; k++) cp.add(box(22 - k * 0.3, 1.2, 2.2), k % 2 ? CREAM : SAND, [0, -12 + k * 1.5 + 0.6, PZ + 6 - k * 1.9]);
+    // Gerbang lapis agung (dua menara bergerigi + lengkung)
+    const gz = PZ - 30, gy = 6;
+    for (const sx of [-1, 1]) {
+      cp.add(box(10, 34, 10), TILE, [sx * 11, gy + 17 - 9, gz]);
+      cp.add(box(10.6, 1.2, 10.6), GOLD2, [sx * 11, gy + 25, gz]);
+      for (let c = 0; c < 4; c++) cp.add(box(2, 2.4, 2), TILE2, [sx * 11 - 3.6 + c * 2.4, gy + 26.8, gz + 4.6]);   // gerigi
+      for (let r2 = 0; r2 < 4; r2++) for (let c = 0; c < 2; c++) cp.add(box(2.2, 1.6, 0.3), r2 % 2 ? GOLD : CREAM, [sx * 11 - 2 + c * 4, gy + 2 + r2 * 5, gz + 5.1], Z0, 1, r2 % 2 ? "glow" : undefined);   // relief hewan suci
+      lamp(sx * 11, gy + 30, gz + 5, 9);
+    }
+    cp.add(box(12, 20, 9), TILE2, [0, gy + 1, gz]);
+    cp.add(tor(6, 1.1, PI, 20), GOLD, [0, gy + 11, gz + 4.7]);                                       // lengkung emas
+    cp.add(box(7.4, 11, 0.4), 0x120c08, [0, gy + 5.4, gz + 4.6]);                                   // lorong gerbang (gelap)
+    cp.add(box(9, 0.4, 0.4), GOLD, [0, gy + 18, gz + 4.8], Z0, 1, "glow");
+    // lamassu (banteng bersayap) penjaga gerbang
+    for (const sx of [-1, 1]) {
+      const lx = sx * 5.2, lz = gz + 8;
+      cp.add(box(2.4, 3.4, 6), CREAM, [lx, gy + 1.7, lz]);
+      for (const fz of [-2.2, 2.2]) for (const fx of [-0.8, 0.8]) cp.add(cyl(0.45, 0.5, 2.4, 6), CREAM, [lx + fx, gy - 0.4, lz + fz]);
+      cp.add(box(1.8, 2.2, 1.8), CREAM, [lx, gy + 4.2, lz + 3]);
+      cp.add(cyl(1, 0.8, 1.6, 8), GOLD2, [lx, gy + 5.9, lz + 3]);                                    // mahkota bertanduk
+      cp.add(box(1.4, 1.6, 1), 0x2a1a10, [lx, gy + 3.2, lz + 3.8]);                                  // janggut
+      cp.add(box(0.4, 4.2, 6.2), GOLD2, [lx + sx * 1.3, gy + 3.6, lz - 0.4], [0.35, 0, 0]);          // sayap
+    }
+    // Aula istana bertiang di teras teratas + atap kayu aras berlapis emas
+    const hz = PZ - 62, hy = 15;
+    cp.add(box(70, 1.4, 30), CREAM, [0, hy + 0.7, hz]);
+    for (let k = 0; k < 13; k++) for (const rz of [-11, 11]) {
+      const x = -30 + k * 5;
+      cp.add(cyl(0.9, 1.05, 14, 10), CREAM, [x, hy + 8.4, hz + rz]);
+      cp.add(box(2.6, 1, 2.6), GOLD2, [x, hy + 15.9, hz + rz]);
+      cp.add(box(2.4, 0.8, 2.4), GOLD2, [x, hy + 1.8, hz + rz]);
+    }
+    cp.add(box(66, 4, 26), TILE, [0, hy + 2.4 + 14, hz - 1]);
+    cp.add(box(72, 1.2, 32), GOLD, [0, hy + 19, hz]);
+    cp.add(box(70, 1.2, 0.6), GOLD, [0, hy + 17.4, hz + 13.2], Z0, 1, "glow");
+    cp.add(box(30, 6, 18), CEDAR, [0, hy + 22.6, hz]);
+    cp.add(box(31, 0.8, 19), GOLD2, [0, hy + 25.9, hz]);
+    for (let k = 0; k < 9; k++) lamp(-28 + k * 7, hy + 9, hz + 13, 6);
+    // taman gantung bertingkat di kiri-kanan istana (pohon kurma + air terjun kecil berkilau)
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const w = 26 - i * 5, x = sx * (56 + i * 2), z = PZ - 30 - i * 3, y = -12 + i * 8;
+        cp.add(box(w, 8, w * 0.9), i % 2 ? CREAM : SAND, [x, y + 4, z]);
+        cp.add(box(w + 1.6, 1.4, w * 0.9 + 1.6), PALM, [x, y + 8.4, z]);
+        for (let k = 0; k < 4; k++) { const px = x - w / 2 + 3 + k * (w - 6) / 3, pz = z + w * 0.4, h = 5 + rr(k + i * 9) * 3; cp.add(cyl(0.2, 0.32, h, 5), TRUNK, [px, y + 8.6 + h / 2, pz]); for (let l = 0; l < 5; l++) { const la = (l / 5) * TAU; cp.aim(cone(0.45, 3, 3), PALM, [px + Math.cos(la) * 1.2, y + 8.6 + h, pz + Math.sin(la) * 1.2], [Math.cos(la), -0.35, Math.sin(la)]); } }
+      }
+      cp.add(box(2.4, 30, 0.4), 0x9fd8ff, [sx * 50, 3, PZ - 18], Z0, 1, "glow");                     // air terjun taman
+    }
+  }
+  // Sungai Efrat melintasi kota (timur) dengan perahu layar
+  {
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(26, 520, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2f6f9a, roughness: 0.25, metalness: 0.3, emissive: 0x0a2236, emissiveIntensity: 0.6 }));
+    water.rotation.x = -PI / 2; water.rotation.z = 0.35; water.position.set(150, -11.6, 0);
+    city.add(water);
+    for (let i = 0; i < 9; i++) {
+      const k = (i / 8 - 0.5) * 420, x = 150 + Math.sin(0.35) * k + (i % 2 ? 4 : -4), z = Math.cos(0.35) * k;
+      cp.add(box(2.2, 0.8, 7), CEDAR, [x, -11.2, z], [0, 0.35, 0]);
+      cp.add(cyl(0.1, 0.1, 6, 4), CEDAR, [x, -8.2, z]);
+      cp.add(box(0.12, 4, 3.6), CREAM, [x + 0.2, -7.8, z], [0, 0.35 + PI / 2, 0]);
+    }
   }
   cp.build(city);
   // jembatan cahaya astral membentang di kejauhan
