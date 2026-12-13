@@ -321,9 +321,11 @@ export function createUruk() {
       for (let k = 0; k < Math.floor(w / 4); k++) cp.add(box(2.6 + rr(i * 50 + k) * 1.4, 1.2 + rr(k + i) * 2.4, 1.2), PALM, [-w / 2 + 2 + k * 4, y0 + 8.6 - rr(k * 3 + i) * 1.4, z + d / 2 + 0.5]);
     }
     // tangga agung di tengah menuju gerbang
-    for (let k = 0; k < 18; k++) cp.add(box(22 - k * 0.3, 1.2, 2.2), k % 2 ? CREAM : SAND, [0, -12 + k * 1.5 + 0.6, PZ + 6 - k * 1.9]);
+    // REVISI v6: tiap anak tangga kini PEJAL sampai tanah (dulu lempengan 1.2 m melayang → celah hitam di bawahnya)
+    for (let k = 0; k < 18; k++) { const hgt = k * 1.5 + 1.2; cp.add(box(22 - k * 0.3, hgt, 2.25), k % 2 ? CREAM : SAND, [0, -12 + hgt / 2, PZ + 6 - k * 1.9]); }
     // Gerbang lapis agung (dua menara bergerigi + lengkung)
-    const gz = PZ - 30, gy = 6;
+    // REVISI v6: gerbang dinaikkan agar ambang pintunya tepat di puncak tangga (dulu tangga menembus pintu → glitch hitam)
+    const gz = PZ - 30, gy = 14.8;
     for (const sx of [-1, 1]) {
       cp.add(box(10, 34, 10), TILE, [sx * 11, gy + 17 - 9, gz]);
       cp.add(box(10.6, 1.2, 10.6), GOLD2, [sx * 11, gy + 25, gz]);
@@ -333,16 +335,18 @@ export function createUruk() {
     }
     cp.add(box(12, 20, 9), TILE2, [0, gy + 1, gz]);
     cp.add(tor(6, 1.1, PI, 20), GOLD, [0, gy + 11, gz + 4.7]);                                       // lengkung emas
-    cp.add(box(7.4, 11, 0.4), 0x120c08, [0, gy + 5.4, gz + 4.6]);                                   // lorong gerbang (gelap)
+    cp.add(box(7.4, 11, 0.4), 0xc8782a, [0, gy + 5.4, gz + 4.62], Z0, 1, "glow");                   // lorong gerbang diterangi obor (bukan hitam)
+    cp.add(box(5.6, 9.4, 0.2), 0xffc86a, [0, gy + 4.8, gz + 4.84], Z0, 1, "glow");
     cp.add(box(9, 0.4, 0.4), GOLD, [0, gy + 18, gz + 4.8], Z0, 1, "glow");
     // lamassu (banteng bersayap) penjaga gerbang
     for (const sx of [-1, 1]) {
-      const lx = sx * 5.2, lz = gz + 8;
+      // REVISI v6: lamassu dipindah ke teras di sisi tangga (dulu terkubur di anak tangga → hanya janggut hitam yang menyembul)
+      const lx = sx * 11.5, lz = gz + 9, gy = 8.2;
       cp.add(box(2.4, 3.4, 6), CREAM, [lx, gy + 1.7, lz]);
       for (const fz of [-2.2, 2.2]) for (const fx of [-0.8, 0.8]) cp.add(cyl(0.45, 0.5, 2.4, 6), CREAM, [lx + fx, gy - 0.4, lz + fz]);
       cp.add(box(1.8, 2.2, 1.8), CREAM, [lx, gy + 4.2, lz + 3]);
       cp.add(cyl(1, 0.8, 1.6, 8), GOLD2, [lx, gy + 5.9, lz + 3]);                                    // mahkota bertanduk
-      cp.add(box(1.4, 1.6, 1), 0x2a1a10, [lx, gy + 3.2, lz + 3.8]);                                  // janggut
+      cp.add(box(1.4, 1.6, 1), 0x4a3c6a, [lx, gy + 3.2, lz + 3.8]);                                  // janggut lapis
       cp.add(box(0.4, 4.2, 6.2), GOLD2, [lx + sx * 1.3, gy + 3.6, lz - 0.4], [0.35, 0, 0]);          // sayap
     }
     // Aula istana bertiang di teras teratas + atap kayu aras berlapis emas
