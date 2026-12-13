@@ -92,14 +92,15 @@ describe("boss battle upgrades", () => {
     expect(Math.hypot(caldera.x,caldera.z)).toBeCloseTo(organicArenaRadius(20,Math.atan2(28,40)));
     expect(constrainTerrain(30,40,0).x).toBeCloseTo(organicArenaRadius(30,0));
     expect(constrainTerrain(40,40,0).x).toBeCloseTo(organicArenaRadius(40,0));
-    expect(constrainTerrain(40,0,40).z).toBeCloseTo(organicArenaRadius(40,Math.PI/2));
-    // Arena Persia (Cyrus) aktual: WORLD_ARENA_SCALE 1.35 × CYRUS_ARENA_R 24 = 32.4
-    expect(organicArenaRadius(40,0)).toBeCloseTo(32.4);
+    expect(constrainTerrain(60,0,40).z).toBeCloseTo(organicArenaRadius(60,Math.PI/2));
+    // Arena Persia (Cyrus, Lantai 60) aktual: WORLD_ARENA_SCALE 1.35 × CYRUS_ARENA_R 24 = 32.4
+    expect(organicArenaRadius(60,0)).toBeCloseTo(32.4);
     // Lantai 1-9 memakai arena hutan salju yang lebih luas (radius 27)
     expect(Math.hypot(...Object.values(constrainTerrain(1,30,30)))).toBeCloseTo(27);
     // Lantai 11-19 memakai arena kawah gunung berapi (radius 30)
     expect(Math.hypot(...Object.values(constrainTerrain(15,30,30)))).toBeCloseTo(30);
-    // Lantai 21-29 memakai arena Dinasti Qin (CHINA_ARENA_R = 30)
+    // Lantai 41-49 memakai arena Dinasti Qin (CHINA_ARENA_R = 30); 21-29 Nusantara (30)
+    expect(Math.hypot(...Object.values(constrainTerrain(45,30,30)))).toBeCloseTo(30);
     expect(Math.hypot(...Object.values(constrainTerrain(25,30,30)))).toBeCloseTo(30);
   });
 });
