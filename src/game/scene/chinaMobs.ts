@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PB, box, cone, cyl, sph, type V3 } from "./builders";
+import { PB, box, cone, cyl, sph, tor, type V3 } from "./builders";
 import { cloth, lathe, plate, taper } from "./heroKit";
 
 /**
@@ -168,13 +168,19 @@ function swordShieldParts(): ChinaPart[] {
     foreR: (pb) => { foreArm(pb, -1); sword(pb, 0.82, [-0.012, -0.62, 0.17], [0, -0.15, 1]); },
     foreL: (pb) => {
       foreArm(pb, 1);
-      // perisai kayu oval berlapis kulit merah, motif taotie emas di tengah, paku emas di tepi
-      pb.add(sph(0.3, 20, 14), WOOD, [0.09, -0.48, 0.16], [0, 0, 0], [0.75, 1.0, 0.18])
-        .add(sph(0.28, 20, 14), MAROON, [0.095, -0.48, 0.175], Z, [0.72, 0.96, 0.16])
-        .add(sph(0.075, 12, 10), GOLD, [0.1, -0.48, 0.225], Z, [1, 1, 0.4])
-        .add(sph(0.02, 6, 5), JADE, [0.1, -0.48, 0.25], Z, 1, "glow");
-      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; pb.add(sph(0.012, 6, 5), GOLD2, [0.1 + Math.cos(a) * 0.19, -0.48 + Math.sin(a) * 0.25, 0.21]); }
-      for (const sx of [-1, 1]) pb.add(taper([[0.1 + sx * 0.03, -0.42, 0.225], [0.1 + sx * 0.11, -0.36, 0.215], [0.1 + sx * 0.13, -0.46, 0.21]], 0.008, 0.005, 8, 4), GOLD);
+      // perisai kayu oval berlapis kulit merah, motif taotie emas di tengah, paku emas di tepi.
+      // REVISI: dipegang tegak di kepalan — muka perisai searah lengan bawah (menghadap musuh), tidak lagi rebah menghadap ke atas.
+      pb.group((q) => {
+        q.add(sph(0.3, 22, 16), WOOD, [0, 0, 0], Z, [0.75, 1.0, 0.16])
+          .add(sph(0.28, 22, 16), MAROON, [0, 0, 0.012], Z, [0.72, 0.96, 0.15])
+          .add(tor(0.27, 0.012, TAU, 36), GOLD, [0, 0, 0.02], Z, [0.74, 0.98, 1])
+          .add(sph(0.075, 12, 10), GOLD, [0, 0, 0.045], Z, [1, 1, 0.45])
+          .add(sph(0.02, 6, 5), JADE, [0, 0, 0.075], Z, 1, "glow");
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; q.add(sph(0.012, 6, 5), GOLD2, [Math.cos(a) * 0.19, Math.sin(a) * 0.25, 0.04]); }
+        for (const sx of [-1, 1]) q.add(taper([[sx * 0.03, 0.06, 0.05], [sx * 0.11, 0.12, 0.045], [sx * 0.13, 0.02, 0.04]], 0.008, 0.005, 8, 4), GOLD)
+          .add(sph(0.016, 6, 5), GOLD2, [sx * 0.045, 0.03, 0.06]);
+        q.add(box(0.03, 0.12, 0.02), 0x3a2414, [0, 0, -0.05]);
+      }, [0.014, -0.67, 0.15], [1.22, 0, 0]);
     },
   });
 }
@@ -305,7 +311,7 @@ export function poseChinaPart(kind: number, part: number, e: MobLike, t: number,
       else { out.x = -1.35 + (w ? -0.1 + Math.sin(t * 22) * 0.03 * wk : Math.sin(t * 1.4 + e.id) * 0.06 + s * 0.08); out.y = 0.2; }
       return;
     case 3: // lengan kiri (perisai / tangan penopang)
-      if (kind === 0) { out.x = -0.95 - w * 0.4 - flinch * 0.3; out.z = -0.35; out.y = -0.45; }
+      if (kind === 0) { out.x = (w ? -0.65 : -0.5) - flinch * 0.3; out.z = -0.15; }
       else if (kind === 1) { out.x = w ? -1.0 - snap * 0.4 : -0.85 - s * 0.1; out.z = -0.25; out.y = -0.55; }
       else if (kind === 3) { out.x = w ? -1.6 * wk + snap * 0.6 - 0.4 : -0.6 - s * 0.6; out.z = w ? -0.9 * snap : -0.3; out.y = w ? 0.6 * snap : 0; }
       else if (kind === 4) { out.x = w ? -2.4 * wk + snap * 1.4 - 0.2 : -0.6 - s * 0.12; out.z = -0.25; out.y = -0.4; }
@@ -318,7 +324,7 @@ export function poseChinaPart(kind: number, part: number, e: MobLike, t: number,
       if (kind === 1) { out.x = w ? -0.9 * wk - 0.05 : -0.55 - s * 0.1; return; }
       out.x = w ? -1.5 * wk - 0.08 : -0.35 - Math.max(0, -s) * 0.6 * run - breathe; return;
     case 7: // siku kiri
-      if (kind === 0) { out.x = -0.95 - flinch * 0.3; return; }
+      if (kind === 0) { out.x = w ? -0.6 : -0.75; return; }
       if (kind === 5) { out.x = -0.9; return; }
       if (kind === 1) { out.x = w ? -0.5 : -0.75; return; }
       out.x = w ? -1.3 * wk - 0.1 : -0.35 - Math.max(0, s) * 0.6 * run - breathe; return;
