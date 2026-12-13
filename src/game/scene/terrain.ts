@@ -1,12 +1,13 @@
-// Lantai World Boss (Stage 25/50/75/100): bentuk organik mengikuti organicArenaRadius,
+// Lantai World Boss (Stage 10/20/30/40): bentuk organik mengikuti organicArenaRadius,
 // permukaan alami (salju / basalt lahar). Lantai 75 & 100 memakai lantai dari chinaArena.ts / persiaArena.ts.
 import * as THREE from "three";
 import { lavaGroundTextures, snowGroundTexture } from "./natureTex";
-import { organicArenaRadius } from "../rules";
+import { organicArenaRadius, WORLD_BOSS_STAGES } from "../rules";
 
 const PI = Math.PI;
 const TAU = PI * 2;
-const STAGES = [25, 50, 75, 100] as const;
+// REVISI PEMADATAN: World Boss kini Lantai 10/20/30/40 (urutan arena tetap sama)
+const STAGES = WORLD_BOSS_STAGES.slice(0, 4);
 const SPAN = 64; // satuan dunia yang ditutup satu tekstur
 
 /** Satu entri per World Boss (25/50/75/100) agar indeks tetap sama dengan arena. */
