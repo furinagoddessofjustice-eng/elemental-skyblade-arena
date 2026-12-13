@@ -12,10 +12,12 @@ export interface Settings {
   volume: number;
   /** tampilkan penghitung FPS */
   showFps: boolean;
+  /** REVISI v8: musik latar (lobby, stage, World Boss) nyala/mati — efek suara tetap */
+  music: boolean;
 }
 
 const KEY = "skyblade-settings-v1";
-const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false };
+const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true };
 
 function load(): Settings {
   try {
@@ -25,7 +27,7 @@ function load(): Settings {
     const v = JSON.parse(raw) as Partial<Settings>;
     const q = v.quality === 0 || v.quality === 1 || v.quality === 2 ? v.quality : DEFAULTS.quality;
     const clamp = (n: unknown, d: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
-    return { quality: q, brightness: clamp(v.brightness, DEFAULTS.brightness), volume: clamp(v.volume, DEFAULTS.volume), showFps: !!v.showFps };
+    return { quality: q, brightness: clamp(v.brightness, DEFAULTS.brightness), volume: clamp(v.volume, DEFAULTS.volume), showFps: !!v.showFps, music: v.music !== false };
   } catch {
     return DEFAULTS;
   }
@@ -35,8 +37,8 @@ export const useSettings = create<Settings & { set: (p: Partial<Settings>) => vo
   ...load(),
   set: (p) => {
     setState(p);
-    const { quality, brightness, volume, showFps } = get();
-    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps })); } catch { /* storage penuh/diblokir */ }
+    const { quality, brightness, volume, showFps, music } = get();
+    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music })); } catch { /* storage penuh/diblokir */ }
   },
 }));
 
