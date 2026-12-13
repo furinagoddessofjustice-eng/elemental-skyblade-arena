@@ -13,7 +13,7 @@ describe("boss battle upgrades", () => {
   it("provides additional boss damage and defensive buffs", () => {
     expect(BOSS_BLESSING.damage).toBe(1.35);
     expect(BOSS_BLESSING.reduction).toBe(.25);
-    const g=createGame(); startWorldBossTest(g,25);
+    const g=createGame(); startWorldBossTest(g,10);
     const boss=g.enemies[0]; if (!boss) throw new Error("Missing boss");
     boss.freezeT=100; boss.spawnT=0;
     g.hp=2000;
@@ -22,7 +22,7 @@ describe("boss battle upgrades", () => {
     expect(g.hp).toBeCloseTo(2000+g.maxHp*.012*.02-300);
   });
   it("recharges skills faster and regenerates health only while a boss is alive", () => {
-    const g=createGame(); startWorldBossTest(g,50);
+    const g=createGame(); startWorldBossTest(g,20);
     const hero=g.heroes[0]; if(!hero) throw new Error("Missing hero");
     hero.eCd=hero.qCd=10; g.hp=1000;
     step(g,idle(),.05);
@@ -32,7 +32,7 @@ describe("boss battle upgrades", () => {
     expect(hero.eCd).toBeCloseTo(9.885);
     expect(g.hp).toBeCloseTo(1000+g.maxHp*.012*.05);
   });
-  it.each([25,50])("uses 2 skills in phase 1 and 3 other skills plus a cinematic nuke in phase 2 at stage %i", (stage) => {
+  it.each([10,20])("uses 2 skills in phase 1 and 3 other skills plus a cinematic nuke in phase 2 at stage %i", (stage) => {
     vi.spyOn(Math,"random").mockReturnValue(.1);
     const g=createGame();startWorldBossTest(g,stage);
     const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
@@ -48,9 +48,9 @@ describe("boss battle upgrades", () => {
     expect(new Set(p1)).toEqual(new Set([0,1]));
     boss.phase=2;boss.attack=7;
     expect(run(4)).toEqual([2,3,4,7]);
-    expect(WORLD_ATTACKS[(stage/25)-1]).toHaveLength(8);
+    expect(WORLD_ATTACKS[(stage/10)-1]).toHaveLength(8);
   });
-  it.each([25,50])("stage %i nuke preserves its safe counterplay and damages an exposed hero", (stage) => {
+  it.each([10,20])("stage %i nuke preserves its safe counterplay and damages an exposed hero", (stage) => {
     const prepare = () => {
       const g=createGame();startWorldBossTest(g,stage);
       const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
@@ -72,10 +72,10 @@ describe("boss battle upgrades", () => {
     const exposedHp=exposed.g.hp;
     step(exposed.g,idle(),.02);
     expect(exposed.g.hp).toBeLessThan(exposedHp);
-    expect(WORLD_NUKES[(stage/25)-1]?.dur).toBeGreaterThanOrEqual(4);
+    expect(WORLD_NUKES[(stage/10)-1]?.dur).toBeGreaterThanOrEqual(4);
   });
   it("ring attacks spare their inner safe zone but hit the marked band", () => {
-    const g=createGame();startWorldBossTest(g,50);
+    const g=createGame();startWorldBossTest(g,20);
     const boss=g.enemies[0];if(!boss) throw new Error("Missing boss");
     boss.freezeT=99;boss.spawnT=0;
     g.p.x=0;g.p.z=0;g.p.iframe=0;
@@ -86,17 +86,20 @@ describe("boss battle upgrades", () => {
     step(g,idle(),.02);expect(g.hp).toBeLessThan(hp);
   });
   it("matches organic ice/cosmic/celestial floors and clips the basalt banks", () => {
-    expect(constrainTerrain(25,40,0).x).toBeCloseTo(organicArenaRadius(25,0));
-    const caldera = constrainTerrain(50,40,28);
-    expect(Math.hypot(caldera.x,caldera.z)).toBeCloseTo(organicArenaRadius(50,Math.atan2(28,40)));
-    expect(constrainTerrain(75,40,0).x).toBeCloseTo(organicArenaRadius(75,0));
-    expect(constrainTerrain(100,40,0).x).toBeCloseTo(organicArenaRadius(100,0));
-    expect(constrainTerrain(100,0,40).z).toBeCloseTo(organicArenaRadius(100,Math.PI/2));
-    expect(organicArenaRadius(100,0)).toBeCloseTo(27);
-    // REVISI: lantai 1-24 memakai arena hutan salju yang lebih luas (radius 27); lantai biasa lain tetap 20
+    // REVISI PEMADATAN: World Boss kini di Lantai 10/20/30/40
+    expect(constrainTerrain(10,40,0).x).toBeCloseTo(organicArenaRadius(10,0));
+    const caldera = constrainTerrain(20,40,28);
+    expect(Math.hypot(caldera.x,caldera.z)).toBeCloseTo(organicArenaRadius(20,Math.atan2(28,40)));
+    expect(constrainTerrain(30,40,0).x).toBeCloseTo(organicArenaRadius(30,0));
+    expect(constrainTerrain(40,40,0).x).toBeCloseTo(organicArenaRadius(40,0));
+    expect(constrainTerrain(40,0,40).z).toBeCloseTo(organicArenaRadius(40,Math.PI/2));
+    // Arena Persia (Cyrus) aktual: WORLD_ARENA_SCALE 1.35 × CYRUS_ARENA_R 24 = 32.4
+    expect(organicArenaRadius(40,0)).toBeCloseTo(32.4);
+    // Lantai 1-9 memakai arena hutan salju yang lebih luas (radius 27)
     expect(Math.hypot(...Object.values(constrainTerrain(1,30,30)))).toBeCloseTo(27);
-    // REVISI: lantai 26-49 memakai arena kawah gunung berapi yang lebih luas (radius 30)
-    expect(Math.hypot(...Object.values(constrainTerrain(30,30,30)))).toBeCloseTo(30);
-    expect(Math.hypot(...Object.values(constrainTerrain(55,20,20)))).toBeCloseTo(20);
+    // Lantai 11-19 memakai arena kawah gunung berapi (radius 30)
+    expect(Math.hypot(...Object.values(constrainTerrain(15,30,30)))).toBeCloseTo(30);
+    // Lantai 21-29 memakai arena Dinasti Qin (CHINA_ARENA_R = 30)
+    expect(Math.hypot(...Object.values(constrainTerrain(25,30,30)))).toBeCloseTo(30);
   });
 });
