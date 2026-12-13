@@ -101,7 +101,7 @@ export function glowSprite(color: number, size: number, opacity = 0.7) {
     gr.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = gr;
     x.fillRect(0, 0, 64, 64);
-    _glowTex = new THREE.CanvasTexture(c);
+    _glowTex = new THREE.CanvasTexture(c); _glowTex.userData["shared"] = true;
   }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _glowTex, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   sp.scale.setScalar(size);
