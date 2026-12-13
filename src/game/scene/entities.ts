@@ -2770,6 +2770,7 @@ let ni = 0, nshield = 0, nelite = 0;
     let warningCount = 0;
     for (const tl of g.tele) {
       if (warningCount >= WARNING_SLOTS) break;
+      if (tl.v === 98) continue;   // REVISI v6: TELE_HIDDEN — hitbox tanpa gambar
       o.position.set(tl.x, 0.07, tl.z);
       o.rotation.set(0, tl.yaw, 0);
       o.scale.setScalar(tl.r);
