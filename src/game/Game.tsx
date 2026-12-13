@@ -109,8 +109,8 @@ export function begin(targetWave = 1, chapterEnd = 0) {
   if (targetWave > 1) {
     game.wave = targetWave;
     // Lanjut dari lantai tersimpan: cuaca ikut jumlah World Boss yang sudah dilewati
-    // (mis. lantai 51-75 = Malam Aurora), tidak kembali ke siang.
-    game.worldKills = Math.max(game.worldKills, Math.floor((targetWave - 1) / 25));
+    // (mis. lantai 21-30 = Malam Aurora), tidak kembali ke siang.
+    game.worldKills = Math.max(game.worldKills, Math.floor((Math.min(targetWave, 41) - 1) / 10));
     // REVISI chapter: Ascension sama seperti bila semua boss sebelumnya sudah dikalahkan
     game.bossKills = Math.max(game.bossKills, bossesBefore(targetWave));
     game.maxHp = BASE_HP * ascension(game.bossKills).maxHpMul;
@@ -149,7 +149,7 @@ function syncHud() {
     heroes: g.heroes.map((h) => ({ rCd: h.rCd, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     dashCd: g.p.dashCd,
-    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: boss.boss === KING_BOSS ? KING.title : bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
+    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: boss.boss === KING_BOSS ? KING.title : boss.eliteMini ? `ELIT · ${MINI_BOSSES[boss.mini ?? 0]?.name ?? ""}` : bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
     stacks: g.bossKills,
     banner: g.banner.t > 0 ? g.banner.text : "",
     covenant: g.orbsT,
