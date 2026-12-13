@@ -1,6 +1,6 @@
 // FILE: src/game/Game.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Game.tsx)
 // Canvas, single stepper, camera rig and input wiring. The simulation lives in ./engine.
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { createGame, startGame, startWorldBossTest, step, FX } from "./engine";
@@ -11,7 +11,7 @@ import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { Hud } from "./Hud";
-import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage } from "./rules";
+import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage, bossesBefore, ascension, BASE_HP } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
@@ -57,18 +57,63 @@ const NUM_COLORS = [
   "#0b0b0f",
 ];
 const _proj = new THREE.Vector3();
+/** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
+const MOBILE = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+/** Error per lapisan dicatat sekali saja (tidak membanjiri konsol) — game tetap berjalan. */
+const guardSeen = new Set<string>();
+function guard(name: string, fn: () => void) {
+  try { fn(); } catch (err) {
+    if (!guardSeen.has(name)) { guardSeen.add(name); console.error(`[game] ${name} error — frame dilewati`, err); }
+  }
+}
 
-import { saveProgress } from "./auth-save";
+/** Bila terjadi error React/Three yang tak terduga, tampilkan layar pemulihan, bukan layar putih kosong. */
+class CrashGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  override componentDidCatch(err: unknown) { console.error("[game] crash", err); }
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return <RecoverScreen text="Terjadi gangguan grafis." />;
+  }
+}
+function IdleTicker({ on }: { on: boolean }) {
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    if (!on) return undefined;
+    const id = window.setInterval(() => invalidate(), 66);
+    return () => window.clearInterval(id);
+  }, [on, invalidate]);
+  return null;
+}
+function RecoverScreen({ text }: { text: string }) {
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink/95 p-6 text-center text-foreground">
+      <p className="font-display text-lg">{text}</p>
+      <p className="text-sm opacity-75">Chapter yang sudah TAMAT tetap tersimpan. Tekan tombol di bawah untuk memuat ulang game.</p>
+      <button type="button" className="rounded-full border border-white/30 bg-white/10 px-6 py-2 font-display" onClick={() => window.location.reload()}>
+        Muat Ulang
+      </button>
+    </div>
+  );
+}
 
-export function begin(targetWave = 1) {
+
+/** Mulai dari lantai `targetWave`. REVISI: `chapterEnd` > 0 = mode chapter (berhenti "TAMAT" setelah lantai itu). */
+export function begin(targetWave = 1, chapterEnd = 0) {
   initAudio();
   startGame(game);
   applyLocks();
+  game.chapterEnd = chapterEnd;
   if (targetWave > 1) {
     game.wave = targetWave;
     // Lanjut dari lantai tersimpan: cuaca ikut jumlah World Boss yang sudah dilewati
     // (mis. lantai 51-75 = Malam Aurora), tidak kembali ke siang.
     game.worldKills = Math.max(game.worldKills, Math.floor((targetWave - 1) / 25));
+    // REVISI chapter: Ascension sama seperti bila semua boss sebelumnya sudah dikalahkan
+    game.bossKills = Math.max(game.bossKills, bossesBefore(targetWave));
+    game.maxHp = BASE_HP * ascension(game.bossKills).maxHpMul;
+    game.hp = game.maxHp;
   }
   cam.yaw = 0;
   cam.pitch = 0.38;
@@ -189,7 +234,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
 
     // 2. simulation
     const was = game.phase;
-    step(game, input, dt);
+    guard("step", () => step(game, input, dt));
 
     // 3. audio
     for (const s of game.sfx) play(s);
@@ -324,10 +369,12 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const anaIce = game.phase === "playing" && game.active === 0 && (game.heroes[0]?.eT ?? 0) > 0;
     const dkTarget = game.dark > 0 ? 1 : anaIce ? DUSK_ICE_FORM : 0;
     dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
-    world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave));
-    ents.update(game, dt, t, pxScale);
-    kingFx.update(game, t, c);
-    bossFx.update(game, t);
+    // REVISI ANTI-CRASH: tiap lapisan grafis dijaga sendiri — bila satu efek error, frame itu dilewati
+    // (game tetap jalan) alih-alih seluruh layar jadi putih.
+    guard("world", () => world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave)));
+    guard("entities", () => ents.update(game, dt, t, pxScale));
+    guard("kingFx", () => kingFx.update(game, t, c));
+    guard("bossFx", () => bossFx.update(game, t));
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -384,6 +431,10 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
 export default function GameScreen() {
   const wrap = useRef<HTMLDivElement>(null);
   const nums = useRef<HTMLDivElement>(null);
+  const [glLost, setGlLost] = useState(false);
+  // REVISI PERFORMA LOBBY: saat di lobby / layar TAMAT, 3D cukup digambar ~15x per detik (bukan 60) — HP tidak panas & notif tidak patah-patah
+  const hudPhase = useHud((st) => st.phase);
+  const idle = hudPhase === "menu" || hudPhase === "chapter";
 
   useEffect(() => {
     const el = wrap.current;
@@ -414,7 +465,7 @@ export default function GameScreen() {
         const slot = Number(c.slice(5)) - 1, hero = game.party[slot];
         if (hero !== undefined) input.switchTo = hero;
       }
-      else if (c === "Enter" && game.phase !== "playing") begin();
+      else if (c === "Enter" && game.phase === "dead") begin(game.wave, game.chapterEnd);
       if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => {
@@ -485,9 +536,25 @@ export default function GameScreen() {
   return (
     <div className="fixed inset-0 touch-none overflow-hidden bg-ink select-none">
       <div ref={wrap} className="absolute inset-0">
-        <Canvas flat dpr={1} camera={{ fov: 55, near: 0.1, far: 1200, position: [0, 5, 10] }} gl={{ antialias: true, powerPreference: "high-performance" }}>
-          <Scene numsEl={nums} onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")} />
-        </Canvas>
+        <CrashGuard>
+          <Canvas
+            frameloop={idle ? "demand" : "always"}
+            flat
+            dpr={1}
+            camera={{ fov: 55, near: 0.1, far: 1200, position: [0, 5, 10] }}
+            gl={{ antialias: !MOBILE, powerPreference: "high-performance" }}
+            onCreated={({ gl }) => {
+              // REVISI ANTI-CRASH: bila GPU HP kehabisan memori, WebGL "hilang" → tampilkan layar pemulihan, bukan layar putih
+              const cv = gl.domElement;
+              cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setGlLost(true); });
+              cv.addEventListener("webglcontextrestored", () => setGlLost(false));
+            }}
+          >
+            <IdleTicker on={idle} />
+            <Scene numsEl={nums} onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")} />
+          </Canvas>
+        </CrashGuard>
+        {glLost && <RecoverScreen text="Memori grafis HP penuh." />}
       </div>
       <div ref={nums} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         {Array.from({ length: NUM_SLOTS }, (_, i) => (
