@@ -650,7 +650,7 @@ export const QIN = {
   nukeEvery: [0, 0, 5] as const,
   /** Fase 1 Heavenly Hand of Defense — kubah emas 2.5 dtk; dipukul = kebal + dentingan logam + gelombang kejut (knockback + stun 1 dtk).
    *  cd = jeda minimal antar kuda-kuda (REVISI: tidak lagi counter terus-terusan). */
-  parry: { dur: 2.2, cd: 5, chance: 0.7, slamR: 9, slamDmg: 0.16, push: 11, stun: 1.2 },
+  parry: { dur: 3.4, prep: 1.1, cd: 4.5, chance: 0.8, slamR: 9, slamDmg: 0.16, push: 11, stun: 1.2, absorb: 0.9, reflectMul: 2, reflectCap: 0.75 },
   /** Tortoise Ripple — 3 peluru gelembung angin pengejar (anti-udara). Kena: jatuh ke tanah 4 dtk & Attack −30% 4 dtk. */
   ripple: { n: 3, speed: 15, turn: 2.4, r: 1.25, life: 2.8, weak: 4, weakMul: 0.7, slow: 0.8, ground: 4, dmg: 0.06 },
   /** Mount Tai Dragon Claw — 3 dash cakaran beruntun, cakaran ke-3 = armor break. */
@@ -666,7 +666,9 @@ export const QIN = {
   /** Sovereign's Sky-Rend — 1 lompatan mengejar pemain (juga yang terbang), 3 tebasan di udara, hujaman + pilar. */
   skyrend: { air: 1.4, slashes: 3, slashR: 5, dmg: 0.09, plungeR: 6.5, plungeDmg: 0.28, pillars: 6, pillarR: 2.6, pillarDist: 9 },
   /** Goujian Riposte — kuda-kuda 1.5 dtk; dipukul = 5 tebasan kilat true damage + bleed. */
-  riposte: { dur: 1.5, slashes: 5, gap: 0.14, dmg: 0.05, bleed: 5, bleedDps: 0.012 },
+  /** REVISI v7 "Seribu Bayangan Goujian": Qin berpindah ke belakang pemain, 6 tebasan bayangan mengelilingi pemain,
+   *  lalu tebasan silang X raksasa (bisa dihindari dengan Dash tepat waktu). */
+  riposte: { dur: 3.0, slashes: 6, gap: 0.16, dmg: 0.045, finalWarn: 0.55, finalR: 7, finalDmg: 0.2, bleed: 5, bleedDps: 0.012 },
   /** Weakness Window — setelah Halberd Form / Yan-Cut boss kelelahan 2 dtk: damage pemain +25%. */
   tired: { dur: 2, bonus: 0.25 },
   /** Transisi fase (lepas penutup mata / pedang Goujian): kebal, ledakan aura + knockback. */
@@ -693,7 +695,8 @@ export const CYRUS = {
   chariot: { warn: 1.3, run: 0.9, len: 70, w: 3.6, dmg: 1.15 },
   barrage: { circles: 16, r: 2.8, dmg: 0.8 },
   /** REVISI v6 — jurus baru */
-  lamassu: { n: 2, warn: 1.2, run: 1.1, len: 52, w: 2.4, dmg: 1.1 },
+  /** REVISI v7: Atar — Nafas Api Suci (mengganti Lamassu Stampede / serbuan hewan). */
+  atar: { waves: 2, gap: 1.1, cones: 4, warn: 1.1, len: 18, ang: 0.32, dmg: 1.0, geysers: 4, geyserGap: 0.55, geyserWarn: 0.9, geyserR: 2.6, geyserDmg: 0.9 },
   cylinder: { warn: 1.2, run: 1.6, len: 40, spacing: 7, L: 6, r: 1.7, dmg: 1.0 },
   column: { n: 5, warn: 1.3, h: 11, w: 1.7, dmg: 1.2 },
   corners: { rounds: 2, warn: 1.5, burn: 1.1, gap: 2.0, dmg: 1.3 },
@@ -711,7 +714,7 @@ export const CYRUS = {
     chariot: "SCYTHED CHARIOT BLITZ — MENJAUH DARI JALUR MERAH!",
     barrage: "ROYAL ARROW BARRAGE — HINDARI LINGKARAN MERAH!",
     phalanx: "IMMORTAL PHALANX — PASUKAN ABADI MAJU!",
-    lamassu: "LAMASSU STAMPEDE — BANTENG BERSAYAP MENYERBU!",
+    atar: "ATAR — NAFAS API SUCI! HINDARI SEMBURAN & GEYSER API!",
     cylinder: "CYRUS CYLINDER DECREE — CARI CELAH DI ANTARA SILINDER!",
     column: "PERSEPOLIS COLLAPSE — PILAR APADANA ROBOH!",
     corners: "DEKRET EMPAT PENJURU — LARI KE JURING TANPA API!",
@@ -724,7 +727,7 @@ export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return MINI_BOSSES[miniBossIndex(wave)]?.name ?? ZONE_BOSS_NAMES[Math.min(3, mobZone(wave))]![miniBossVariant(wave)]!;
 }
-export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Istana Megah Persepolis", "Uruk · Senja Babylonia"] as const;
+export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Istana Megah Persepolis", "Uruk · Malam Babylonia"] as const;
 export const WEATHER_NAMES = ["Hutan Salju Mencekam", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {
