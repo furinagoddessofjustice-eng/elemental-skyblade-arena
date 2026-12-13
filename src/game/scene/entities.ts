@@ -678,6 +678,37 @@ export function createEntities() {
   })();
 
       // FX.CRACKS: Retakan pola merah + lingkaran pusat kecil + petir tipis merambat dari tengah
+  // ---- REVISI v8 Ghost: cipratan darah di tanah (decal, blending normal, memudar)
+  const bloodTex = (() => {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    const x = cv.getContext("2d")!;
+    let sd = 7;
+    const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const blob = (cx: number, cy: number, rad: number, a: number) => {
+      const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      gr.addColorStop(0, `rgba(120,0,6,${a})`); gr.addColorStop(0.7, `rgba(150,4,10,${a * 0.95})`); gr.addColorStop(1, "rgba(90,0,4,0)");
+      x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rad, 0, TAU); x.fill();
+    };
+    blob(128, 128, 70, 0.95);
+    for (let i = 0; i < 14; i++) { const a = r() * TAU, d = 30 + r() * 50; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 14 + r() * 26, 0.9); }
+    for (let i = 0; i < 40; i++) { const a = r() * TAU, d = 60 + r() * 62; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 2 + r() * 7, 0.95); }
+    for (let i = 0; i < 10; i++) {                       // garis cipratan memanjang
+      const a = r() * TAU; x.strokeStyle = "rgba(130,0,8,0.85)"; x.lineWidth = 3 + r() * 4; x.lineCap = "round";
+      x.beginPath(); x.moveTo(128 + Math.cos(a) * 50, 128 + Math.sin(a) * 50); x.lineTo(128 + Math.cos(a) * (95 + r() * 30), 128 + Math.sin(a) * (95 + r() * 30)); x.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const bloodGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
+  pool(FX.BLOOD, 48, () => {
+    const m = new THREE.Mesh(bloodGeo, new THREE.MeshBasicMaterial({ map: bloodTex, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.renderOrder = 1; return m;
+  }, (ob, f, k) => {
+    const grow = Math.min(1, f.t / 0.18);
+    ob.position.set(f.x, 0.05 + (f.v % 7) * 0.003, f.z);
+    ob.rotation.set(0, f.yaw, 0);
+    ob.scale.setScalar(f.r * (0.55 + 0.45 * grow));
+    matOf(ob).opacity = Math.min(1, (1 - k) * 4) * 0.95;
+  });
   pool(FX.CRACKS, 1, () => {
     const g = new THREE.Group();
     // 1. Pola retakan tanah merah membara
