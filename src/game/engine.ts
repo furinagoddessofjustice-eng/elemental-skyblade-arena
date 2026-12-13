@@ -185,7 +185,7 @@ export interface Enemy {
 /** Gerakan boss yang dikendalikan simulasi; scene hanya membaca e.x / e.y / e.z. */
 export interface BossMove { t: number; dur: number; x0: number; z0: number; x1: number; z1: number; h: number; dust: number; }
 /** Jenis visual skill boss (dibaca scene/bossFx.ts). */
-export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17, QINWAVE: 18, AKINAKES: 19, SAGARIS: 20, SUNSPEAR: 21, SUNDISC: 22, GOUJIAN: 23 } as const;
+export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17, QINWAVE: 18, AKINAKES: 19, SAGARIS: 20, SUNSPEAR: 21, SUNDISC: 22, GOUJIAN: 23, CHARIOT: 24, LAMASSU: 25, CYLINDER: 26, COLUMN: 27, FIREFIELD: 28, SUNRAY: 29 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -564,6 +564,10 @@ function angDiff(a: number, b: number) {
   return d;
 }
 
+/** REVISI v6: World Boss KEBAL selama transisi bar HP (semua World Boss + Gilgamesh) — damage tidak "tembus" ke bar berikutnya. */
+const bossLocks = new WeakMap<Enemy, number>();
+function lockBoss(g: Game, e: Enemy, dur: number) { bossLocks.set(e, g.time + dur); }
+function bossLocked(g: Game, e: Enemy) { return (bossLocks.get(e) ?? -1) > g.time; }
 function sched(g: Game, t: number, fn: () => void) {
   // Serangan susulan yang dijadwalkan musuh/boss selama taunt Ali tetap mengincar Ali, bukan hero yang sedang dimainkan.
   g.timed.push(g.tauntOn ? { t: g.time + t, fn, foe: true } : { t: g.time + t, fn });
@@ -611,6 +615,10 @@ interface HitOpt {
 }
 export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (e.dead || e.spawnT > 0) return;
+  if (e.kind === 2 && bossLocked(g, e)) {
+    if (g.impactCd <= 0) { g.impactCd = 0.35; g.nums.push({ id: g.nextId++, x: e.x, y: e.y + e.r * 2 + 0.5, z: e.z, v: 0, c: 1, t: 0, big: false, crit: false }); if (g.nums.length > 40) g.nums.shift(); }
+    return;
+  }
   // REVISI Qin Shi Huang: kuda-kuda Heavenly Hand / Goujian's Parry — kebal & langsung membalas.
   if (e.boss === 5 && e.kind === 2 && (qinInvuln(g) || qinParry(g, e))) return;
   const asc = ascension(g.bossKills);
@@ -703,6 +711,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (e.kind === 2 && e.boss === KING_BOSS && e.hp <= 0 && e.lives > 1) {
     // Gilgamesh punya 3 bar nyawa: tiap bar habis, bar berikutnya terisi penuh
     e.lives--; e.hp = e.maxHp;
+    lockBoss(g, e, 2.2);
     e.spawnT = 1; e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
     e.atkCd = 1.6; e.wind = 0;
     kingCancel(g);
@@ -719,6 +728,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     e.lives--; e.hp = e.maxHp;
     e.phase = Math.min(3, e.phase + 1);
     e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
+    lockBoss(g, e, QIN.trans.dur + 0.3);
     qinPhaseShift(g, e);
   }
   if (e.kind === 2 && e.boss === 6 && e.hp <= 0 && e.lives > 1) {
@@ -731,6 +741,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   }
   if (e.kind === 2 && e.boss >= 3 && e.boss !== KING_BOSS && e.boss !== 5 && e.boss !== 6 && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
     e.lives = 1; e.hp = e.maxHp;
+    lockBoss(g, e, 2.0);
     e.phase = 2; e.spawnT = 1.2;
     e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
     g.tele = g.tele.filter(t => t.owner !== e.id);
@@ -4354,18 +4365,39 @@ function updateKing(g: Game, dt: number) {
 // ======================================================================================================
 type WarnFn = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang?: number, v?: number, yaw?: number) => void;
 /** Skill mini boss Tiongkok. Dipanggil dari miniBossAI setelah skill dipilih dari "kantong skill". */
-// ---------------------------------------------------------------- CYRUS THE GREAT (Lantai 100)
+// ---------------------------------------------------------------- CYRUS THE GREAT (Lantai 100) — REVISI v6
 const cyrusBags = new WeakMap<Enemy, { bag: number[]; n: number }>();
-/** Transisi fase Cyrus: ledakan matahari di tempat (dorong pemain) + banner fase. Fase 3 langsung memanggil Gerhana. */
+/** Sinar Mata Persepolis yang sedang berputar: yaw dihitung per frame, hitbox = posisi visual yang sama persis. */
+const cyrusEyes = new WeakMap<Enemy, { a0: number; dir: number; t: number; warn: number; dur: number; rays: BFx[]; hitCd: number }>();
+function updateCyrusEye(g: Game, e: Enemy, dt: number) {
+  const s = cyrusEyes.get(e);
+  if (!s) return;
+  const k = CYRUS.eye, p = g.p;
+  s.t += dt; s.hitCd = max0(s.hitCd - dt);
+  if (s.t >= s.warn + s.dur || e.dead || bossLocked(g, e)) { cyrusEyes.delete(e); for (const r of s.rays) r.dur = Math.min(r.dur, r.t + 0.2); return; }
+  const spin = s.t > s.warn ? (s.t - s.warn) * k.spin * s.dir : 0;
+  s.rays.forEach((r, i) => { r.x = e.x; r.z = e.z; r.yaw = s.a0 + (i / k.beams) * TAU + spin; });
+  if (s.t <= s.warn || s.hitCd > 0) return;
+  const dx = p.x - e.x, dz = p.z - e.z, dd = Math.hypot(dx, dz);
+  if (dd > k.len || dd < 0.6) return;
+  for (const r of s.rays) {
+    const ux = Math.sin(r.yaw), uz = Math.cos(r.yaw), along = dx * ux + dz * uz, side = Math.abs(dx * uz - dz * ux);
+    if (along > 0 && side <= k.w * 0.5 + 0.35) { hurt(g, e.atk * k.dmg, false); s.hitCd = 0.5; puff(g, 1, p.x, 1, p.z, 10, 4); break; }
+  }
+}
+/** Transisi fase Cyrus: kebal + serangan lama dibatalkan, ledakan matahari di tempat (dorong pemain) + banner fase. */
 function cyrusPhaseShift(g: Game, e: Enemy) {
   const T = CYRUS.trans, st = cyrusBags.get(e) ?? { bag: [], n: 0 };
   st.bag = []; st.n = 0; cyrusBags.set(e, st);
   g.tele = g.tele.filter((t) => t.owner !== e.id);
+  cyrusEyes.delete(e);
+  lockBoss(g, e, T.dur + 0.4);
   e.mv = null; e.y = 0; e.vulnT = 0;
   e.wind = T.dur; e.atkCd = e.phase === 3 ? 0.2 : 0.8;
   e.attack = e.phase === 3 ? 5 : 2;
   g.banner = { text: e.phase === 3 ? CYRUS.text.phase3 : CYRUS.text.phase2, t: 3.2 };
   addFx(g, FX.SIGIL, e.x, 0.1, e.z, 1.2, 5, 0, 1);
+  addFx(g, FX.DOME, e.x, 0, e.z, T.dur, 2.6, 0, 1);
   sfx(g, "tele");
   sched(g, 1.2, () => {
     if (e.dead || g.phase !== "playing") return;
@@ -4380,6 +4412,7 @@ function cyrusPhaseShift(g: Game, e: Enemy) {
 }
 function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const p = g.p, C = CYRUS;
+  updateCyrusEye(g, e, dt);
   if (g.bossNuke?.boss === e.boss) { e.wind = Math.max(e.wind, 0.2); return; }
   if (updateBossMove(g, e, dt)) return;
   const rage = nukeRage.get(e) ?? 0;
@@ -4395,12 +4428,12 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   if (e.atkCd > 0) return;
   const st = cyrusBags.get(e) ?? { bag: [], n: 0 };
   cyrusBags.set(e, st);
-  // Fase 1: 0-2 · Fase 2: 3-5 · Fase 3: Gerhana (6) di awal & tiap 4 jurus, sisanya Wrath (7) + jurus fase 2.
+  // REVISI v6: 12 jurus + nuke (Qin 9 + nuke). Fase 1: 0,1,2,8,9 · Fase 2: 3,4,5,10,11,8 · Fase 3: Dekret (6) tiap 4 jurus + 7,12,4,10,11,3
   let pat: number;
   if (ph === 3 && st.n % 4 === 0) pat = 6;
   else {
     if (!st.bag.length) {
-      st.bag = ph === 1 ? [0, 1, 2] : ph === 2 ? [3, 4, 5, 0] : [7, 4, 5, 3];
+      st.bag = ph === 1 ? [0, 1, 2, 8, 9] : ph === 2 ? [3, 4, 5, 10, 11, 8] : [7, 12, 4, 10, 11, 3];
       for (let i = st.bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [st.bag[i], st.bag[j]] = [st.bag[j]!, st.bag[i]!]; }
       if (st.bag[st.bag.length - 1] === e.attack) st.bag.reverse();
     }
@@ -4410,32 +4443,40 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.attack = pat;
   if (pat === 6) { beginWorldNuke(g, e); g.banner = { text: C.text.eclipse, t: WORLD_NUKES[3]!.dur }; return; }
   const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 1, ang, v, yaw);
-  const alive = () => !e.dead && g.phase === "playing";
+  // alive(): serangan susulan batal bila Cyrus mati / sedang transisi fase (tidak ada damage "nyasar" saat ganti bar HP)
+  const alive = () => !e.dead && g.phase === "playing" && !bossLocked(g, e);
   const face = () => { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return { ux: Math.sin(e.yaw), uz: Math.cos(e.yaw) }; };
+  /** Jalur kena TEPAT saat objek melintas: lingkaran merah berurutan dari (x0,z0) ke (x1,z1). */
+  const lane = (x0: number, z0: number, x1: number, z1: number, w: number, t0: number, run: number, mul: number, hidden = false) => {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / (w * 1.3)));
+    for (let j = 0; j <= n; j++) { const f = j / n; W(0, x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, w, t0 + run * f, mul, 0, hidden ? TELE_HIDDEN : TELE_SILENT); }
+  };
+  const AR = 30;
   let wind = 2;
   if (pat === 0) {
-    // SOLAR AKINAKES COMBO: 3 tebasan pedang emas beruntun, tiap tebasan melepas gelombang matahari lurus.
+    // SOLAR AKINAKES COMBO: 3 tebasan, tiap tebasan melepas cakram matahari bergulir — damage mengikuti posisi cakram.
     const k = C.combo;
     for (let i = 0; i < k.slashes; i++) sched(g, i * k.gap, () => {
       if (!alive()) return;
       const { ux, uz } = face();
-      W(1, e.x, e.z, k.len, 0.45, k.dmg, 0.13);
-      // REVISI v5: akinakes emas raksasa menyapu + cakram matahari bergulir (beda dari sword-qi Qin)
+      const sx = e.x + ux, sz = e.z + uz, ex = e.x + ux * k.len, ez = e.z + uz * k.len;
+      lane(sx, sz, ex, ez, k.w * 0.8, 0.45, 0.8, k.dmg);
       bfx(g, BFX.AKINAKES, e.x, 0, e.z, 1.0, { d: 0.42, r: 3.2, yaw: e.yaw + (i % 2 ? -1.1 : 1.1), y2: i % 2 ? -1 : 1, c: 7 });
-      bfx(g, BFX.SUNDISC, e.x + ux, 0, e.z + uz, 1.25, { x2: e.x + ux * k.len, z2: e.z + uz * k.len, d: 0.45, r: k.w * 0.75, c: 7 });
-      sched(g, 0.45, () => { if (alive()) { sfx(g, "obs_slash"); } });
+      bfx(g, BFX.SUNDISC, sx, 0, sz, 1.25, { x2: ex, z2: ez, d: 0.45, r: k.w * 0.75, c: 7 });
+      sched(g, 0.45, () => { if (alive()) sfx(g, "obs_slash"); });
     });
     wind = 0.6 + k.slashes * k.gap;
   } else if (pat === 1) {
-    // IMMORTAL PHALANX: 4 hantu Pasukan Abadi berbaris maju lurus ke arah pemain, lalu hujan panah di belakang mereka.
+    // IMMORTAL PHALANX: 4 tombak Pasukan Abadi dilempar lurus — damage mengikuti tombak, lalu hujan panah.
     const k = C.phalanx;
     g.banner = { text: C.text.phalanx, t: 1.8 };
     const base = Math.atan2(p.x - e.x, p.z - e.z), sx = -Math.cos(base), sz = Math.sin(base);
     for (let i = 0; i < k.soldiers; i++) {
       const off = (i - (k.soldiers - 1) / 2) * 3.4, ox = e.x + sx * off, oz = e.z + sz * off;
+      const tx = ox + Math.sin(base) * k.len, tz = oz + Math.cos(base) * k.len;
       puff(g, 7, ox, 1, oz, 12, 5);
-      W(1, ox, oz, k.len, k.march, k.dmg, 0.06, 0, base);
-      bfx(g, BFX.SUNSPEAR, ox, 1.4, oz, k.march + 0.4, { x2: ox + Math.sin(base) * k.len, z2: oz + Math.cos(base) * k.len, d: k.march, r: 1.3, c: 7 });
+      lane(ox, oz, tx, tz, 1.6, k.march - 0.4, 0.4, k.dmg);
+      bfx(g, BFX.SUNSPEAR, ox, 1.4, oz, k.march + 0.4, { x2: tx, z2: tz, d: k.march, r: 1.3, c: 7 });
     }
     for (let i = 0; i < k.arrows; i++) sched(g, k.march * 0.5 + i * 0.1, () => {
       if (!alive()) return;
@@ -4445,32 +4486,27 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     });
     wind = k.march + 0.9;
   } else if (pat === 2) {
-    // SANDSTORM BLINK: lenyap dalam badai pasir, muncul di samping pemain & menghantamkan pedang (AoE).
-    const k = C.blink;
+    // SANDSTORM BLINK + SAGARIS CLEAVE: lenyap dalam pasir, muncul di samping pemain, kapak spektral DIAYUN dari atas kepala.
+    const k = C.blink, reach = 3.2;
     puff(g, 7, e.x, 1.2, e.z, 40, 10);
-    const a = rnd() * TAU, end = constrainTerrain(g.wave, p.x + Math.cos(a) * 3, p.z + Math.sin(a) * 3);
-    W(0, end.x, end.z, k.r, k.warn + 0.35, k.dmg, 0, 0);
-    sched(g, 0.35, () => { if (!alive()) return; e.x = end.x; e.z = end.z; face(); puff(g, 7, e.x, 1.2, e.z, 40, 10); sfx(g, "dash"); });
-    // REVISI v5: kapak SAGARIS raksasa dari pasir menghantam titik muncul
-    bfx(g, BFX.SAGARIS, end.x, 0, end.z, k.warn + 1.3, { d: k.warn + 0.35, r: k.r * 0.7, yaw: rnd() * TAU, c: 7 });
-    sched(g, k.warn + 0.35, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1, k.r * 1.6, 0, 7); addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, k.r * 1.3, 0, 7); g.shake = Math.max(g.shake, 0.8); } });
-    wind = 1.5;
+    const a = rnd() * TAU, end = constrainTerrain(g.wave, p.x + Math.cos(a) * reach, p.z + Math.sin(a) * reach);
+    const yaw = Math.atan2(p.x - end.x, p.z - end.z), hit = constrainTerrain(g.wave, end.x + Math.sin(yaw) * reach, end.z + Math.cos(yaw) * reach);
+    W(0, hit.x, hit.z, k.r, k.warn + 0.35, k.dmg, 0, TELE_SILENT);
+    sched(g, 0.35, () => { if (!alive()) return; e.x = end.x; e.z = end.z; e.yaw = yaw; puff(g, 7, e.x, 1.2, e.z, 40, 10); sfx(g, "dash"); });
+    bfx(g, BFX.SAGARIS, hit.x, 0, hit.z, k.warn + 1.4, { d: k.warn + 0.35, r: k.r * 0.75, yaw, y2: reach, c: 7 });
+    sched(g, k.warn + 0.35, () => { if (alive()) { addFx(g, FX.QUAKE, hit.x, 0.05, hit.z, 1, k.r * 1.6, 0, 7); addFx(g, FX.RING, hit.x, 0.1, hit.z, 0.6, k.r * 1.3, 0, 7); puff(g, 7, hit.x, 0.6, hit.z, 30, 9); g.shake = Math.max(g.shake, 0.9); sfx(g, "boom"); } });
+    wind = 1.6;
   } else if (pat === 3) {
-    // EYE OF PERSEPOLIS: 6 sinar matahari dari tubuh Cyrus berputar perlahan — lari mengikuti celah putaran.
-    const k = C.eye, dir = rnd() < 0.5 ? 1 : -1, a0 = rnd() * TAU, stepT = k.dur / k.steps;
+    // EYE OF PERSEPOLIS: 6 sinar matahari dari tubuh Cyrus berputar MULUS — hitbox = sinar yang terlihat (dicek tiap frame).
+    const k = C.eye, warn = 0.9;
     g.banner = { text: C.text.eye, t: 2 };
-    addFx(g, FX.SIGIL, e.x, 0.1, e.z, k.dur + 0.6, 4, 0, 1);
-    for (let s2 = 0; s2 < k.steps; s2++) sched(g, 0.6 + s2 * stepT, () => {
-      if (!alive()) return;
-      for (let i = 0; i < k.beams; i++) {
-        const a = a0 + (i / k.beams) * TAU + dir * s2 * stepT * k.spin;
-        W(1, e.x, e.z, k.len, s2 === 0 ? 0.6 : stepT, s2 === 0 ? 0 : k.dmg, 0.05, 0, a);
-        bfx(g, BFX.RAY, e.x, 0, e.z, stepT + 0.2, { d: 0, r: k.len, yaw: a, c: 1 });
-      }
-    });
-    wind = 0.8 + k.dur;
+    addFx(g, FX.SIGIL, e.x, 0.1, e.z, k.dur + warn, 4, 0, 1);
+    const a0 = rnd() * TAU, rays: BFx[] = [];
+    for (let i = 0; i < k.beams; i++) rays.push(bfx(g, BFX.SUNRAY, e.x, 0, e.z, warn + k.dur + 0.3, { d: warn, r: k.len, yaw: a0 + (i / k.beams) * TAU, y2: k.w, c: 7 }));
+    cyrusEyes.set(e, { a0, dir: rnd() < 0.5 ? 1 : -1, t: 0, warn, dur: k.dur, rays, hitCd: 0 });
+    wind = warn + k.dur + 0.3;
   } else if (pat === 4) {
-    // SCYTHED CHARIOT BLITZ: 3 kereta perang bersabit melintasi arena dari tepi — jalur merah, menjauh!
+    // SCYTHED CHARIOT BLITZ: 3 kereta perang bersabit (2 kuda) melintasi arena — jalur kena tepat saat kereta lewat.
     const k = C.chariot;
     g.banner = { text: C.text.chariot, t: 1.8 };
     for (let i = 0; i < 3; i++) sched(g, i * 0.55, () => {
@@ -4478,18 +4514,13 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       const a = rnd() * TAU, off = (rnd() - 0.5) * 4;
       const ux = Math.cos(a), uz = Math.sin(a), nx = -uz, nz = ux;
       const sx0 = p.x - ux * k.len * 0.5 + nx * off, sz0 = p.z - uz * k.len * 0.5 + nz * off;
-      const lanes = Math.round(k.len / 3);
-      for (let j = 0; j <= lanes; j++) {
-        const f = j / lanes, x = sx0 + ux * k.len * f, z = sz0 + uz * k.len * f;
-        W(0, x, z, k.w * 0.8, k.warn + k.run * f, k.dmg, 0, 5);
-      }
-      bfx(g, BFX.SUNDISC, sx0, 0, sz0, k.warn + k.run + 0.4, { x2: sx0 + ux * k.len, z2: sz0 + uz * k.len, d: k.warn, r: k.w * 0.7, c: 4 });
-      bfx(g, BFX.WHEEL, sx0 + ux * k.len * 0.5, 0, sz0 + uz * k.len * 0.5, k.warn + k.run, { d: k.warn, r: 1.8, c: 1 });
+      lane(sx0, sz0, sx0 + ux * k.len, sz0 + uz * k.len, k.w * 0.8, k.warn, k.run, k.dmg);
+      bfx(g, BFX.CHARIOT, sx0, 0, sz0, k.warn + k.run, { x2: sx0 + ux * k.len, z2: sz0 + uz * k.len, d: k.warn, r: 1.35, c: 7 });
       sched(g, k.warn, () => { if (alive()) sfx(g, "dash"); });
     });
     wind = 1.1 + k.warn + k.run;
   } else if (pat === 5) {
-    // ROYAL ARROW BARRAGE: 16 lingkaran merah dari pasukan pemanah kerajaan, 2 gelombang.
+    // ROYAL ARROW BARRAGE: lingkaran merah dari pasukan pemanah kerajaan, 2 gelombang.
     const k = C.barrage;
     g.banner = { text: C.text.barrage, t: 1.8 };
     for (let w = 0; w < 2; w++) sched(g, w * 0.7, () => {
@@ -4501,8 +4532,8 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       }
     });
     wind = 2.2;
-  } else {
-    // SHAHANSHAH — WRATH OF THE SUN (Fase 3): Cyrus melayang, 10 tombak matahari menghujam + gelombang cincin dari tubuhnya.
+  } else if (pat === 7) {
+    // SHAHANSHAH — WRATH OF THE SUN (Fase 3): 10 tombak matahari menghujam + ledakan di tubuh Cyrus.
     for (let i = 0; i < 10; i++) sched(g, 0.3 + i * 0.12, () => {
       if (!alive()) return;
       const a = rnd() * TAU, r = i < 2 ? 0 : 2 + rnd() * 6, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
@@ -4512,6 +4543,85 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     W(0, e.x, e.z, 7, 1.6, 1.1, 0, 0);
     sched(g, 1.6, () => { if (alive()) { addFx(g, FX.DOME, e.x, 0, e.z, 0.8, 7, 0, 1); addFx(g, FX.RING, e.x, 0.1, e.z, 0.9, 12, 0, 1); g.shake = 1; } });
     wind = 2.6;
+  } else if (pat === 8) {
+    // LAMASSU STAMPEDE: 2 Lamassu (banteng bersayap penjaga Persepolis) menyerbu dari tepi arena menyilang posisi pemain.
+    const k = C.lamassu;
+    g.banner = { text: C.text.lamassu, t: 1.8 };
+    const base = rnd() * TAU;
+    for (let i = 0; i < k.n; i++) {
+      const a = base + i * (Math.PI / k.n) + (rnd() - 0.5) * 0.3, ux = Math.cos(a), uz = Math.sin(a);
+      const x0 = p.x - ux * k.len * 0.5, z0 = p.z - uz * k.len * 0.5, x1 = p.x + ux * k.len * 0.5, z1 = p.z + uz * k.len * 0.5;
+      const t0 = k.warn + i * 0.35;
+      lane(x0, z0, x1, z1, k.w, t0, k.run, k.dmg);
+      bfx(g, BFX.LAMASSU, x0, 0, z0, t0 + k.run, { x2: x1, z2: z1, d: t0, r: 1.25, c: 7 });
+      sched(g, t0, () => { if (alive()) { sfx(g, "boss"); g.shake = Math.max(g.shake, 0.5); } });
+    }
+    wind = k.warn + k.n * 0.35 + 0.6;
+  } else if (pat === 9) {
+    // CYRUS CYLINDER DECREE: 3 Silinder Koresh raksasa menggelinding berjajar — cari CELAH di antara jalurnya.
+    const k = C.cylinder;
+    g.banner = { text: C.text.cylinder, t: 1.8 };
+    const a = Math.atan2(p.x - e.x, p.z - e.z), ux = Math.sin(a), uz = Math.cos(a), nx = uz, nz = -ux;
+    const gap = Math.floor(rnd() * 4);
+    for (let i = 0, lanes = 0; i < 4; i++) {
+      if (i === gap) continue;
+      const off = (i - 1.5) * k.spacing, cx = e.x + nx * off - ux * 4, cz = e.z + nz * off - uz * 4;
+      const ex = cx + ux * k.len, ez = cz + uz * k.len, t0 = k.warn + lanes++ * 0.15;
+      lane(cx, cz, ex, ez, k.L * 0.5, t0, k.run, k.dmg);
+      bfx(g, BFX.CYLINDER, cx, 0, cz, t0 + k.run, { x2: ex, z2: ez, d: t0, r: k.r, y2: k.L, c: 7 });
+    }
+    sched(g, k.warn, () => { if (alive()) { sfx(g, "obs_boom"); g.shake = Math.max(g.shake, 0.6); } });
+    wind = k.warn + 1.2;
+  } else if (pat === 10) {
+    // PERSEPOLIS COLLAPSE: 5 pilar Apadana muncul mengepung lalu ROBOH ke arah pemain — garis jatuh ditandai.
+    const k = C.column;
+    g.banner = { text: C.text.column, t: 1.8 };
+    for (let i = 0; i < k.n; i++) {
+      const a = (i / k.n) * TAU + rnd() * 0.5, bx0 = p.x + Math.cos(a) * k.h * 0.75, bz0 = p.z + Math.sin(a) * k.h * 0.75;
+      const b0 = constrainTerrain(g.wave, bx0, bz0), yaw = Math.atan2(p.x - b0.x, p.z - b0.z), t0 = k.warn + i * 0.12;
+      const ex = b0.x + Math.sin(yaw) * k.h, ez = b0.z + Math.cos(yaw) * k.h;
+      lane(b0.x + Math.sin(yaw) * 1.5, b0.z + Math.cos(yaw) * 1.5, ex, ez, k.w, t0, 0.05, k.dmg);
+      bfx(g, BFX.COLUMN, b0.x, 0, b0.z, t0 + 1.6, { d: t0, r: k.h, yaw, c: 7 });
+      sched(g, t0, () => { if (alive()) { addFx(g, FX.QUAKE, (b0.x + ex) / 2, 0.05, (b0.z + ez) / 2, 0.8, 4, yaw, 7); g.shake = Math.max(g.shake, 0.7); sfx(g, "boom"); } });
+    }
+    wind = k.warn + k.n * 0.12 + 0.8;
+  } else if (pat === 11) {
+    // DECREE OF THE FOUR CORNERS ("Raja Empat Penjuru Dunia"): 3 dari 4 juring arena terbakar API SUCI, 2 putaran —
+    // juring aman pindah. Lari ke juring tanpa api!
+    const k = C.corners;
+    g.banner = { text: C.text.corners, t: 2.2 };
+    const rot = rnd() * TAU;
+    let safe = Math.floor(rnd() * 4);
+    for (let w = 0; w < k.rounds; w++) {
+      const t0 = w * k.gap, sf = safe;
+      sched(g, t0, () => {
+        if (!alive()) return;
+        for (let q = 0; q < 4; q++) {
+          if (q === sf) continue;
+          const yaw = rot + q * (Math.PI / 2);
+          W(1, 0, 0, AR, k.warn, k.dmg, Math.PI / 4, TELE_SILENT, yaw);
+          bfx(g, BFX.FIREFIELD, 0, 0, 0, k.warn + k.burn, { d: k.warn, r: AR * 0.85, yaw, y2: Math.PI / 4, c: 4 });
+        }
+        sched(g, k.warn, () => { if (alive()) { g.shake = Math.max(g.shake, 0.7); sfx(g, "obs_boom"); } });
+      });
+      safe = (safe + 1 + Math.floor(rnd() * 3)) % 4;
+    }
+    wind = (k.rounds - 1) * k.gap + k.warn + 0.6;
+  } else {
+    // SOLAR CHAKRAM STORM (Fase 3): 8 cakram matahari dilempar memancar lalu KEMBALI ke Cyrus (bumerang).
+    const k = C.chakram;
+    g.banner = { text: C.text.chakram, t: 1.8 };
+    const a0 = Math.atan2(p.x - e.x, p.z - e.z) + Math.PI / k.n, cx = e.x, cz = e.z;
+    for (let i = 0; i < k.n; i++) {
+      const a = a0 + (i / k.n) * TAU, ex = cx + Math.sin(a) * k.len, ez = cz + Math.cos(a) * k.len, end = constrainTerrain(g.wave, ex, ez);
+      W(1, cx, cz, Math.hypot(end.x - cx, end.z - cz), k.warn, 0, 0.05, TELE_SILENT, a);
+      lane(cx, cz, end.x, end.z, 1.7, k.warn, k.run, k.dmg, true);
+      lane(end.x, end.z, cx, cz, 1.7, k.warn + k.run + 0.25, k.run, k.dmg, true);
+      bfx(g, BFX.SUNDISC, cx, 0, cz, k.warn + k.run + 0.1, { x2: end.x, z2: end.z, d: k.warn, r: 1.3, c: 7 });
+      bfx(g, BFX.SUNDISC, end.x, 0, end.z, k.warn + k.run * 2 + 0.35, { x2: cx, z2: cz, d: k.warn + k.run + 0.25, r: 1.3, c: 7 });
+    }
+    sched(g, k.warn, () => { if (alive()) sfx(g, "obs_slash"); });
+    wind = k.warn + k.run * 2 + 0.5;
   }
   e.wind = wind;
   e.atkCd = ((ph === 1 ? 1.4 : ph === 2 ? 1.05 : 0.9) + rnd() * 0.6) * (1 - rage * C.rage.cd);
@@ -4960,6 +5070,8 @@ function mingEvade(g: Game, e: Enemy, d: number, dt: number) {
 // gelombang vertikal) — TIDAK lagi memakai retakan Enuma Elish / suara gerbang milik Gilgamesh.
 /** Penanda telegraf yang hanya visual: tidak memicu efek ledakan generik saat selesai (biar tidak menumpuk). */
 export const TELE_SILENT = 99;
+/** REVISI v6: hitbox tanpa gambar lantai (jalur bumerang Cyrus — garis tipisnya sudah digambar terpisah). */
+export const TELE_HIDDEN = 98;
 export interface QinBullet { x: number; y: number; z: number; vx: number; vz: number; life: number; r: number; kind: 0 | 1; hit: boolean }
 export interface QinState {
   /** Sisa durasi kuda-kuda (Heavenly Hand / Goujian Riposte). */
@@ -5191,7 +5303,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const inCone = (ox: number, oz: number, yaw: number, r: number, ang: number) => { const dd = Math.hypot(p.x - ox, p.z - oz); return dd <= r && (dd < 1.2 || Math.abs(angDiff(Math.atan2(p.x - ox, p.z - oz), yaw)) <= ang); };
   // REVISI v5: NUKE "Penghakiman Kaisar" tiap N jurus di Fase 2/3 (mematikan) — setelahnya Qin makin marah
   const nn = (qinNukeN.get(e) ?? 0) + 1; qinNukeN.set(e, nn);
-  if (ph >= 2 && nn % QIN.nukeEvery[ph - 1]! === 0 && !g.bossNuke) {
+  if (ph === 3 && nn % QIN.nukeEvery[2]! === 0 && !g.bossNuke) {
     q.parryT = 0; q.tiredNext = false;
     beginWorldNuke(g, e); e.attack = 6;
     addFx(g, FX.SIGIL, 0, 0.1, 0, WORLD_NUKES[2]!.dur, 6, 0, 1);
@@ -5202,7 +5314,8 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   let pat: number;
   if (parryPat >= 0 && q.parryCd <= 0 && rnd() < QIN.parry.chance && e.attack !== parryPat) pat = parryPat;
   else {
-    const set = ph === 1 ? [1, 2, 1, 2] : ph === 2 ? [3, 4, 5, 3, 4] : [6, 8, 8, 4];
+    // REVISI v6: Shi Huang Yan-Cut (tebasan setengah arena) mulai Fase 2 & lebih sering; nuke hanya Fase 3
+    const set = ph === 1 ? [1, 2, 1, 2] : ph === 2 ? [3, 6, 4, 5, 6, 3] : [6, 8, 6, 4, 8, 6];
     if (!q.bag.length || !set.includes(q.bag[q.bag.length - 1]!)) {
       q.bag = [...set];
       for (let i = q.bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [q.bag[i], q.bag[j]] = [q.bag[j]!, q.bag[i]!]; }
@@ -6053,7 +6166,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
         if (owner) owner.hp = Math.min(owner.maxHp, owner.hp + owner.maxHp * 0.05);
       }
     }
-    if (t.v === TELE_SILENT) continue;   // telegraf visual saja (Qin): efeknya digambar sendiri oleh skill
+    if (t.v === TELE_SILENT || t.v === TELE_HIDDEN) continue;   // telegraf visual saja (Qin): efeknya digambar sendiri oleh skill
     const colour = t.c ?? 4;
     addFx(g, FX.RING, t.x, 0.1, t.z, 0.5, t.r, 0, colour);
     if (t.v === CELESTIAL_IMPACT.sword || t.v === CELESTIAL_IMPACT.spear) {
