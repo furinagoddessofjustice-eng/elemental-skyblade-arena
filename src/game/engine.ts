@@ -1220,7 +1220,7 @@ function doSkill(g: Game) {
     addFx(g, FX.BEAM, p.x, 0, p.z, 0.6, 1.2, 0, 1);
     addFx(g, FX.SIGIL, p.x, 0, p.z, RIN_E.dur, 3.2, 0, 1, 3);
     puff(g, 1, p.x, 1.2, p.z, 40, 7);
-    sfx(g, "holy_e");
+    sfx(g, "holy_e"); sfx(g, "wind_slash");
   } else if (g.active === 2) {
     h.eT = CAP_E.dur;
     addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 6, 0, 2);
@@ -1831,6 +1831,7 @@ function arthurBurst(g: Game) {
 
     addFx(g, FX.SLASH, p.x, p.y + 1.3, p.z, 0.5, 10.0, p.yaw, 1);
     const fx = addFx(g, FX.EXCALIBEAM, p.x, 1.3, p.z, 1.1, ARTHUR_Q.width * 0.5, p.yaw, 1, EX_DRAG_T);
+    sfx(g, "wind_slash");
     fx.x2 = p.x + sin * (reach + 2); fx.z2 = p.z + cos * (reach + 2);
     addFx(g, FX.RING, p.x, 1.3, p.z, 0.6, 5, 0, 6);
     g.shake = Math.max(g.shake, 0.7);
@@ -2602,7 +2603,7 @@ function updateWorldNuke(g: Game, dt: number) {
       if (n.boss === 5 || n.boss === 6) {
         const R = n.boss === 5 ? QIN.rage : CYRUS.rage, lv = Math.min(R.max, (nukeRage.get(e) ?? 0) + 1);
         nukeRage.set(e, lv);
-        sched(g, 1.4, () => { if (!e.dead && g.phase === "playing") { g.banner = { text: `${n.boss === 5 ? "QIN SHI HUANG" : "CYRUS THE GREAT"} MENGAMUK! (AMARAH ${lv}/${R.max})`, t: 2.4 }; addFx(g, FX.DOME, e.x, 0, e.z, 0.8, 4, 0, 4); puff(g, 4, e.x, 2, e.z, 40, 10); sfx(g, "boss"); } });
+        sched(g, 1.4, () => { if (!e.dead && g.phase === "playing") { g.banner = { text: `${n.boss === 5 ? "QIN SHI HUANG" : "CYRUS THE GREAT"} MENGAMUK! (AMARAH ${lv}/${R.max})`, t: 2.4 }; addFx(g, FX.DOME, e.x, 0, e.z, 0.8, 4, 0, 4); puff(g, 4, e.x, 2, e.z, 40, 10); sfx(g, "boss"); if (n.boss === 6) sfx(g, "persia_horn"); } });
       }
       if (n.boss === 6) {
         // setelah gerhana Cyrus KELELAHAN 4 dtk: berlutut, DEF -50% — celah burst
@@ -4478,7 +4479,7 @@ function cyrusPhaseShift(g: Game, e: Enemy) {
   g.banner = { text: e.phase === 3 ? CYRUS.text.phase3 : CYRUS.text.phase2, t: 3.2 };
   addFx(g, FX.SIGIL, e.x, 0.1, e.z, 1.2, 5, 0, 1);
   addFx(g, FX.DOME, e.x, 0, e.z, T.dur, 2.6, 0, 1);
-  sfx(g, "tele");
+  sfx(g, "tele"); sfx(g, "persia_horn");
   sched(g, 1.2, () => {
     if (e.dead || g.phase !== "playing") return;
     addFx(g, FX.DOME, e.x, 0, e.z, 0.9, T.r, 0, 1);
@@ -4596,7 +4597,7 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       const sx0 = p.x - ux * k.len * 0.5 + nx * off, sz0 = p.z - uz * k.len * 0.5 + nz * off;
       lane(sx0, sz0, sx0 + ux * k.len, sz0 + uz * k.len, k.w * 0.8, k.warn, k.run, k.dmg);
       bfx(g, BFX.CHARIOT, sx0, 0, sz0, k.warn + k.run, { x2: sx0 + ux * k.len, z2: sz0 + uz * k.len, d: k.warn, r: 1.35, c: 7 });
-      sched(g, k.warn, () => { if (alive()) sfx(g, "dash"); });
+      sched(g, k.warn, () => { if (alive()) { sfx(g, "dash"); sfx(g, "chariot_roll"); } });
     });
     wind = 1.1 + k.warn + k.run;
   } else if (pat === 5) {
@@ -5415,6 +5416,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     addFx(g, FX.DOME, e.x, 0, e.z, dur, 2.6, 0, 1);
     V(0, e.x, e.z, 2.8, dur, pat === 7 ? 4 : 1);
     qinReact(g, pat === 7 ? "GOUJIAN RIPOSTE — JANGAN MENYERANG!" : "HEAVENLY HAND — JANGAN MENYERANG!", pat === 7 ? 4 : 1, 1.8);
+    sfx(g, "qin_gong");
     wind = dur + 0.3;
     e.atkCd = 0.5;
   } else if (pat === 1) {
@@ -5452,7 +5454,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     fan.forEach((o, i) => {
       const a = e.yaw + o, t0 = 0.7 + i * 0.22;
       V(1, e.x, e.z, QIN.tiger.len, t0, 1, Math.atan2(QIN.tiger.w * 0.5, QIN.tiger.len), a);
-      sched(g, t0, () => { if (alive()) { qinFire(g, e, a, 1); addFx(g, FX.SLASH, e.x, 1.8, e.z, 0.3, 3.4, a, 1, 3); sfx(g, "obs_slash"); } });
+      sched(g, t0, () => { if (alive()) { qinFire(g, e, a, 1); addFx(g, FX.SLASH, e.x, 1.8, e.z, 0.3, 3.4, a, 1, 3); sfx(g, "obs_slash"); sfx(g, "qin_sword"); } });
     });
     wind = 1.2 + fan.length * 0.22;
   } else if (pat === 4) {
@@ -5466,7 +5468,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       bossMove(g, e, 0.2, end.x, end.z, 0, 0.02);
       addFx(g, FX.THRUST, sx, 1.4, sz, 0.45, len, yaw, 1, 3);
       bfx(g, BFX.QINWAVE, sx, 0, sz, 0.35, { x2: end.x, z2: end.z, d: 0, r: 1.6, y2: 2.2, c: 1 });
-      sfx(g, "dash"); sfx(g, "obs_slash");
+      sfx(g, "dash"); sfx(g, "obs_slash"); sfx(g, "qin_sword");
       const t = Math.max(0, Math.min(len, (p.x - sx) * ux + (p.z - sz) * uz));
       if (Math.hypot(p.x - (sx + ux * t), p.z - (sz + uz * t)) <= QIN.crossbow.w) sched(g, 0.2 * (t / (len || 1)), () => { if (alive()) qinHurt(g, QIN.crossbow.dmg, { pierce: true }); });
     });
@@ -5501,7 +5503,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     addFx(g, FX.SIGIL, sx, 0.1, sz, Y.charge, 4.5, 0, 1);
     addFx(g, FX.DOME, sx, 0, sz, Y.charge, 2.2, 0, 1);
     qinReact(g, "SHI HUANG YAN-CUT — LARI KE PUNGGUNG QIN!", 1, 2.4);
-    sfx(g, "tele");
+    sfx(g, "tele"); sfx(g, "qin_gong");
     sched(g, Y.charge, () => {
       if (!alive()) return;
       addFx(g, FX.SLASH, sx, 1.4, sz, 0.55, 14, yaw, 1, 0);
@@ -5512,7 +5514,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       }
       addFx(g, FX.BEAM, sx, 0, sz, 0.6, 1.4, 0, 1);
       puff(g, 1, sx, 1.5, sz, 60, 14);
-      g.shake = 1.3; sfx(g, "holy_boom"); sfx(g, "obs_slash");
+      g.shake = 1.3; sfx(g, "holy_boom"); sfx(g, "obs_slash"); sfx(g, "qin_sword");
       if (inCone(sx, sz, yaw, Y.r, Y.ang)) qinHurt(g, Y.dmg, { pierce: true });
     });
     wind = Y.charge + 0.7;
@@ -5548,7 +5550,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       addFx(g, FX.SIGIL, e.x, 0.1, e.z, 1.4, S.plungeR, 0, 1);
       addFx(g, FX.DOME, e.x, 0, e.z, 0.6, S.plungeR, 0, 1);
       addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, S.plungeR * 1.4, 0, 1);
-      g.shake = 1.1; sfx(g, "holy_boom");
+      g.shake = 1.1; sfx(g, "holy_boom"); sfx(g, "qin_sword");
       if (Math.hypot(p.x - e.x, p.z - e.z) <= S.plungeR) qinHurt(g, S.plungeDmg);
     });
     wind = S.air + 0.9;
