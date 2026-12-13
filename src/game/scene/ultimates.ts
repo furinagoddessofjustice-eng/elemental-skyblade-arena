@@ -462,8 +462,8 @@ export function createUltimates() {
       spokes.children.forEach((c) => op(c as THREE.Mesh, (0.35 + charge * 0.5) * fade));
       // ledakan: dinding api melingkar menyapu dari tengah ke tepi
       const sweep = n.done ? sm(0, 0.55, after) : 0;
-      fireWall.scale.set(R * sweep + 0.01, 5 * (1 - after * 0.6), R * sweep + 0.01); op(fireWall, n.done ? (1 - after) * 0.25 : 0);
-      fireWall2.scale.set(R * sweep * 0.96 + 0.01, 3 * (1 - after * 0.6), R * sweep * 0.96 + 0.01); op(fireWall2, n.done ? (1 - after) * 0.2 : 0);
+      fireWall.scale.set(R * sweep + 0.01, 5 * (1 - after * 0.6), R * sweep + 0.01); op(fireWall, n.done ? (1 - after) * 0.07 : 0);
+      fireWall2.scale.set(R * sweep * 0.96 + 0.01, 3 * (1 - after * 0.6), R * sweep * 0.96 + 0.01); op(fireWall2, n.done ? (1 - after) * 0.06 : 0);
       if (n.done) {
         // REVISI v6: gelombang API ASLI menyapu dari tengah ke tepi + lautan api tersisa di belakangnya
         const wr = R * sweep, fk = 1 - after;
