@@ -34,7 +34,7 @@ function human(c: Parameters<typeof animeBody>[1], shoulder = 0.17) {
   const legL = grp(hips, 0.085, 0, 0), legR = grp(hips, -0.085, 0, 0);
   animeBody({ torso, armL, armR, legL, legR }, c);
   const handR = grp(armR, 0, -0.6, 0.02), handL = grp(armL, 0, -0.6, 0.02);
-  return { root, lift, hips, torso, head, armL, armR, legL, legR, handR, handL };
+  return { root, lift, hips, torso, head, armL, armR, legL, legR, handR, handL, st: { m: 0, ph: 0, t: 0 } };
 }
 type Rig = ReturnType<typeof human>;
 function walk(r: Rig, m: number, ph: number, dt: number, stance = 0) {
@@ -44,6 +44,13 @@ function walk(r: Rig, m: number, ph: number, dt: number, stance = 0) {
   r.legL.rotation.z = ease(r.legL.rotation.z, stance * 0.22, 10, dt);
   r.legR.rotation.z = ease(r.legR.rotation.z, -stance * 0.22, 10, dt);
   r.hips.position.y = 0.92 - stance * 0.1 + Math.abs(sw) * 0.04 * m;
+  // REVISI HD: bobot tubuh hidup — pinggul bergoyang, badan condong saat berlari, napas saat diam.
+  r.st.m = m; r.st.ph = ph; r.st.t += dt;
+  r.hips.rotation.y = ease(r.hips.rotation.y, sw * 0.14 * m, 10, dt);
+  r.hips.rotation.z = ease(r.hips.rotation.z, Math.cos(ph) * 0.05 * m, 10, dt);
+  r.torso.rotation.x = ease(r.torso.rotation.x, 0.1 * Math.min(1, m) + stance * 0.12, 8, dt);
+  const br = 1 + Math.sin(r.st.t * 1.7) * 0.012 * (1 - Math.min(1, m));
+  r.torso.scale.set(br, 1 + (br - 1) * 0.6, br);
 }
 function arms(r: Rig, dt: number, rx: number, rz: number, lx: number, lz: number, k = 10) {
   r.armR.rotation.x = ease(r.armR.rotation.x, rx, k, dt); r.armR.rotation.z = ease(r.armR.rotation.z, rz, k, dt);
@@ -80,16 +87,19 @@ function aura(root: THREE.Object3D, col: number, s: number, y = 1.2) { const a =
 /** Pose umum serangan untuk rig humanoid. */
 function genericAttack(r: Rig, e: Enemy, ct: number, dt: number, style: "slash" | "cast" | "thrust" | "smash") {
   const b = busy(e);
-  let rx = -0.3, rz = 0.15, lx = -0.3, lz = -0.15;
+  // REVISI HD: lengan berayun berlawanan kaki saat berjalan + gerak napas halus (dulu kaku diam).
+  const sw = Math.sin(r.st.ph) * Math.min(1.2, r.st.m), idle = Math.sin(r.st.t * 1.7) * 0.05;
+  let rx = -0.22 + sw * 0.6 + idle, rz = 0.14 + idle * 0.5, lx = -0.22 - sw * 0.6 + idle, lz = -0.14 - idle * 0.5;
   if (b) {
-    const swing = ct % 0.7 < 0.35;
+    // ancang-ancang lambat (0-60%) → hentakan cepat (60-80%) → follow-through, bukan kedip kotak.
+    const u = (ct % 0.7) / 0.7, swing = u < 0.6;
     if (style === "slash") { rx = swing ? -2.6 : -0.6; rz = swing ? 0.5 : -0.4; lx = -0.6; }
     else if (style === "cast") { rx = -2.2; lx = -2.2; rz = 0.4; lz = -0.4; }
     else if (style === "thrust") { rx = -1.55; rz = 0.05; lx = -1.2; lz = -0.3; }
     else { rx = swing ? -2.9 : -0.4; lx = swing ? -2.9 : -0.4; rz = 0.2; lz = -0.2; }
   }
-  arms(r, dt, rx, rz, lx, lz, 12);
-  r.torso.rotation.y = ease(r.torso.rotation.y, b && style === "slash" ? Math.sin(ct * 7) * 0.6 : 0, 9, dt);
+  arms(r, dt, rx, rz, lx, lz, b ? (ct % 0.7 < 0.42 ? 7 : 20) : 9);
+  r.torso.rotation.y = ease(r.torso.rotation.y, b && (style === "slash" || style === "smash") ? ((ct % 0.7) < 0.42 ? 0.55 : -0.45) : -sw * 0.12, b ? 11 : 7, dt);
 }
 
 // ══════════════════════════════ WORLD BOSS: MAHAPATIH GAJAH MADA ══════════════════════════════
@@ -125,7 +135,14 @@ export function gajahMadaHD(): BossRig {
   // keris di pinggang (warangka) + keris di tangan kiri (tampil saat skill 7)
   new PB().add(plate([[-0.05, 0], [0.12, 0.02], [0.12, -0.03], [-0.05, -0.02]], 0.03, 0.006), 0x6a4020, [0.16, 0.0, 0.08], [0, 0.3, -0.9]).build(r.hips);
   const kerisL = grp(r.handL); { const pb = new PB(); keris(pb, 0.52, 0xcfd4dc, 0xffcf60); pb.build(kerisL); }
-  const am = aura(r.root, 0xffb040, 3.6, 1.4);
+  const am = aura(r.root, 0xd89a40, 3.6, 1.4);
+  // REVISI: elemen TANAH — bongkah batu & debu emas mengorbit saat Gajah Mada mengeluarkan jurus.
+  const rocks = grp(r.root, 0, 1.1, 0);
+  { const pb = new PB();
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; pb.add(sph(0.09 + (i % 3) * 0.035, 6, 4), i % 2 ? 0x6e5236 : 0x8a6a44, [Math.cos(a) * 1.05, Math.sin(i * 1.7) * 0.35, Math.sin(a) * 1.05], [i, i * 2, 0], [1.2, 0.8, 1]); }
+    for (let i = 0; i < 7; i++) { const a = (i / 7 + 0.07) * TAU; pb.add(sph(0.035, 6, 4), 0xffc860, [Math.cos(a) * 1.2, Math.sin(i * 2.3) * 0.4, Math.sin(a) * 1.2], Z, 1, "glow"); }
+    pb.build(rocks); }
+  let rk = 0;
   outline(r.root, 150);
   const cast = caster(), move = mover();
   return {
@@ -134,12 +151,15 @@ export function gajahMadaHD(): BossRig {
       const m = move(e, dt), ct = cast(e, dt), b = busy(e), a = e.attack;
       r.root.position.y = e.y;
       walk(r, m, e.anim * 7, dt, b && (a === 1 || a === 3 || a === 8) ? 1 : 0);
-      genericAttack(r, e, ct, dt, a === 7 ? "thrust" : a === 2 || a === 5 || a === 8 ? "cast" : a === 3 || a === 4 ? "smash" : "slash");
-      if (b && a === 7) arms(r, dt, -0.4, 0.2, -1.6, -0.05, 16);
-      kerisL.visible = b && a === 7;
+      genericAttack(r, e, ct, dt, a === 7 || a === 13 ? "thrust" : a === 2 || a === 5 || a === 8 || a === 11 ? "cast" : a === 3 || a === 4 || a === 9 || a === 10 || a === 12 || a === 14 ? "smash" : "slash");
+      if (b && (a === 7 || a === 13)) arms(r, dt, -0.4, 0.2, -1.6, -0.05, 16);
+      kerisL.visible = b && (a === 7 || a === 13 || e.phase === 3);
       r.head.rotation.set(-0.03 + Math.sin(t * 0.8) * 0.03, Math.sin(t * 0.4) * 0.1, 0);
       flame.scale.setScalar(1 + Math.sin(t * 9) * 0.12 + (b ? 0.5 : 0));
       am.opacity = b ? (a === 8 ? 0.55 : 0.28) + Math.sin(t * 6) * 0.06 : 0.1;
+      rk = ease(rk, b || e.phase >= 2 ? 1 : 0, 4, dt);
+      rocks.visible = rk > 0.02; rocks.scale.setScalar(0.4 + rk * 0.6); rocks.rotation.y += dt * (0.8 + (b ? 1.6 : 0));
+      rocks.position.y = 1.1 + Math.sin(t * 1.3) * 0.12;
     },
   };
 }
@@ -165,13 +185,18 @@ export function odaNobunagaHD(): BossRig {
   // kusazuri (rok pelat) + hakama
   { const pb = new PB().add(lathe([[0.15, 0.04], [0.2, -0.2], [0.26, -0.7]], 30), BLACK, Z, Z, [1, 1, 0.9]);
     for (let i = 0; i < 8; i++) { const a = -PI * 0.8 + (i / 7) * PI * 1.6; for (let k = 0; k < 3; k++) pb.add(box(0.12, 0.09, 0.02), k % 2 ? RED : LACQ, [Math.sin(a) * (0.2 + k * 0.02), -0.06 - k * 0.1, Math.cos(a) * (0.17 + k * 0.02)], [0.12, a, 0]); }
+    pb.add(cyl(0.03, 0.026, 1.1, 10), 0x141014, [0.2, -0.15, 0.05], [1.2, 0, -0.25]).add(tor(0.032, 0.008, TAU, 12), GOLD, [0.2, -0.04, -0.15], [1.2 + PI / 2, 0, -0.25]);
+    for (let i = 0; i < 6; i++) pb.add(box(0.38, 0.008, 0.006), GOLD, [0, -0.08 - i * 0.1, 0.205 + i * 0.012], [0.12, 0, 0]);
     pb.build(r.hips); }
   for (const arm of [r.armL, r.armR]) new PB().add(lathe([[0.065, -0.2], [0.07, -0.5]], 16), LACQ, Z).add(tor(0.068, 0.012, TAU, 16), GOLD, [0, -0.5, 0], [PI / 2, 0, 0]).build(arm);
   head(r, SKIN, HAIR, 0x5a0a0a, { beard: true, sharp: 1 });
   // kabuto hitam + kuwagata (tanduk) emas besar + menpō
   const hb = new PB().add(sph(0.18, 22, 14), BLACK, [0, 0.08, -0.01], Z, [1.05, 0.85, 1.05]).add(lathe([[0.27, -0.02], [0.2, 0.06]], 30), BLACK, [0, 0.0, -0.02]);
   for (let k = 0; k < 3; k++) hb.add(lathe([[0.22 + k * 0.025, -0.04 - k * 0.05], [0.24 + k * 0.025, -0.09 - k * 0.05]], 30, -PI * 0.75, PI * 1.5), k % 2 ? RED : LACQ, [0, 0, -0.02]);
-  for (const s of [-1, 1]) hb.add(taper([[s * 0.05, 0.12, 0.15], [s * 0.18, 0.3, 0.17], [s * 0.24, 0.55, 0.1]], 0.025, 0.006, 12, 6), GOLD2);
+  // REVISI (referensi): maedate bulan sabit emas besar di depan kabuto + fukigaeshi berlis emas
+  hb.add(tor(0.3, 0.028, PI * 1.05, 40), GOLD2, [0, 0.42, 0.16], [0, 0, PI - PI * 0.025], [1, 1, 0.55]);
+  hb.add(tor(0.29, 0.012, PI * 1.0, 40), GOLD, [0, 0.42, 0.175], [0, 0, PI], [1, 1, 0.5]);
+  for (const s of [-1, 1]) hb.add(plate([[0, 0], [0.12, 0.03], [0.13, -0.08], [0.01, -0.07]], 0.014, 0.004), LACQ, [s * 0.2, 0.05, 0.08], [0, s * 1.1, 0]).add(box(0.12, 0.012, 0.012), GOLD, [s * 0.24, 0.07, 0.11], [0, s * 1.1, 0]);
   hb.add(sph(0.04, 12, 8), GOLD, [0, 0.15, 0.18], Z, [1, 1, 0.5]).add(box(0.17, 0.08, 0.04), BLACK, [0, -0.08, 0.14]);
   for (const s of [-1, 1]) hb.add(box(0.035, 0.012, 0.01), FIRE, [s * 0.05, 0.0, 0.16], Z, 1, "glow");
   hb.build(r.head);
@@ -185,9 +210,9 @@ export function odaNobunagaHD(): BossRig {
     update(e, t, dt) {
       const m = move(e, dt), ct = cast(e, dt), b = busy(e), a = e.attack;
       r.root.position.y = e.y;
-      const firing = b && (a === 3 || a === 4);
+      const firing = b && (a === 3 || a === 4 || a === 11);
       walk(r, m, e.anim * 8, dt, b && (a === 6 || a === 7 || a === 8) ? 1 : 0);
-      genericAttack(r, e, ct, dt, a === 1 ? "thrust" : a === 2 || a === 5 ? "cast" : "slash");
+      genericAttack(r, e, ct, dt, a === 1 ? "thrust" : a === 2 || a === 5 || a === 10 || a === 12 || a === 14 ? "cast" : "slash");
       if (firing) arms(r, dt, -0.5, 0.1, -1.55, 0.1, 16);
       if (b && a === 1) arms(r, dt, -1.4, 0.6, -0.4, -0.2, 18); // tangkisan
       if (b && a === 7) arms(r, dt, ct < 0.5 ? -0.3 : -1.7, ct < 0.5 ? -0.6 : 0.9, -0.4, -0.2, 22); // iaijutsu
