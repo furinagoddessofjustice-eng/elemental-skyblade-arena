@@ -355,6 +355,12 @@ export function cyrusHD(): BossRig {
       else if (b && a === 3) { rx = -1.6; lx = -2.9; lz = -0.2; }
       else if (b && a === 4) { rx = -1.4; lx = -1.4; rz = 0.4; lz = -0.4; }
       else if (b && (a === 6 || a === 7)) { rx = -3.0; lx = -3.0; rz = 0.15; lz = -0.15; }
+      // REVISI v6: pose jurus baru Cyrus
+      else if (b && a === 8) { rx = -2.6; lx = -2.6; rz = 0.7; lz = -0.7; }                    // memanggil Lamassu
+      else if (b && a === 9) { rx = -1.55; lx = -1.55; rz = 0.1; lz = -0.1; }                   // mendorong silinder
+      else if (b && a === 10) { rx = -3.0; rz = 0.3; lx = -0.4; lz = -0.9; }                    // mengangkat tangan: pilar roboh
+      else if (b && a === 11) { rx = -1.6; lx = -1.6; rz = 1.3; lz = -1.3; }                    // merentangkan: empat penjuru
+      else if (b && a === 12) { rx = ct % 0.5 < 0.25 ? -2.2 : -0.6; rz = 0.9; lx = -1.2; lz = -0.5; }   // melempar cakram
       arms(r, dt, rx, rz, lx, lz, 10);
       // sayap: terbuka saat fase 3 / jurus besar, mengepak pelan, terkulai saat lelah
       const open = tired ? -0.5 : e.phase >= 3 || (b && a >= 3) ? 1 : 0.35;
