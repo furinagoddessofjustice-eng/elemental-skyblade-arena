@@ -40,6 +40,7 @@ import { initAudio, isLobbyMusicPlaying, startLobbyMusic, stopLobbyMusic } from 
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
+import { useLoading, withLoading } from "./loading";
 
 const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: string }[] = [
   { icon: Snowflake, text: "text-cryo", ring: "border-cryo", bg: "bg-cryo", title: "Cryo Blade" },
@@ -153,37 +154,34 @@ const CHAPTER_CARDS: Record<number, { title: string; label: string; icon: Lucide
   5: { title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
 };
 
-/** Layar loading singkat: arena chapter dibangun di belakang layar ini (bukan saat lobby dibuka). */
-let showLoading: ((text: string) => void) | null = null;
+/** REVISI v7: layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
 export function startChapterAt(c: Chapter, wave: number) {
   initAudio();
   stopLobbyMusic(0.8); // musik lobby memudar halus agar pertempuran tidak bising
   saveOfflineWave(wave);
-  const go = () => begin(wave, c.to);
-  if (!showLoading) return go();
-  showLoading(`Chapter ${c.id} · ${c.name}`);
-  // 2 frame: overlay tampil dulu, baru game (dan arena) dimuat
-  requestAnimationFrame(() => requestAnimationFrame(go));
+  withLoading(`Chapter ${c.id} · ${c.name}`, `Lantai ${wave}`, () => begin(wave, c.to));
 }
-function LoadingCover() {
-  const [text, setText] = useState("");
-  useEffect(() => {
-    showLoading = (t) => setText(t);
-    return () => { showLoading = null; };
-  }, []);
-  useEffect(() => {
-    if (!text) return undefined;
-    const id = setTimeout(() => setText(""), 1400);
-    return () => clearTimeout(id);
-  }, [text]);
+const LOADING_TIPS = [
+  "Dash tepat waktu memberi i-frame — gunakan untuk lolos dari jurus besar.",
+  "Ganti hero (1–3) untuk memakai Shielder atau Healer saat HP kritis.",
+  "Saat Qin Shi Huang bersiap counter, BERHENTI menyerang — damage-mu akan dibalikkan 2x!",
+  "Lingkaran merah = area serangan. Lingkaran biru-emas = zona aman.",
+  "Boss yang kelelahan menerima damage lebih besar — simpan Burst untuk saat itu.",
+];
+export function LoadingCover() {
+  const { text, sub } = useLoading();
+  const [tip, setTip] = useState(0);
+  useEffect(() => { if (text) setTip(Math.floor(Math.random() * LOADING_TIPS.length)); }, [text]);
   if (!text) return null;
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-ink text-primary-foreground">
-      <p className="text-[10px] font-bold tracking-[0.35em] text-holy uppercase">Memuat</p>
+    <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-center gap-3 bg-ink px-6 text-center text-primary-foreground">
+      <p className="text-[10px] font-bold tracking-[0.35em] text-holy uppercase">Memuat Arena</p>
       <h2 className="font-display text-2xl font-black tracking-wider text-holy">{text}</h2>
+      {sub && <p className="text-xs text-primary-foreground/70">{sub}</p>}
       <div className="h-1 w-48 overflow-hidden rounded-full bg-primary-foreground/15">
         <div className="h-full w-1/2 animate-pulse rounded-full bg-holy" />
       </div>
+      <p className="mt-2 max-w-sm text-[11px] text-primary-foreground/55">{LOADING_TIPS[tip]}</p>
     </div>
   );
 }
@@ -802,7 +800,6 @@ export function Hud() {
       <div className="absolute inset-0">
         <LandscapePrompt />
         <MainMenu />
-        <LoadingCover />
       </div>
     );
   }
@@ -811,7 +808,6 @@ export function Hud() {
     return (
       <div className="absolute inset-0">
         <ChapterClear wave={s.wave} onLobby={handleExitToMenu} />
-        <LoadingCover />
       </div>
     );
 
@@ -890,7 +886,6 @@ export function Hud() {
       >
         {s.stacks > 0 && <p className="text-sm text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
         <button type="button" onClick={handleExitToMenu} className="text-xs text-primary-foreground/70 underline">Kembali ke Lobby</button>
-        <LoadingCover />
       </Overlay>
     );
 
