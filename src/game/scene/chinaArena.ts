@@ -8,6 +8,7 @@
 //   balkon kaisar, panji hitam-merah Qin, anglo api. Bangunan dekat kamera memudar (dither) agar tidak menghalangi pandangan.
 import * as THREE from "three";
 import { box, cone, cyl, glowSprite, mats, sph, tor, type V3 } from "./builders";
+import { sceneDetail } from "../settings";
 
 const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
@@ -452,11 +453,12 @@ function terracottaGeometry() {
   for (const s of [-1, 1]) { put(L, cyl(0.11, 0.1, 0.8, 7), CLAY2, [s * 0.14, 0.4, 0]); put(L, box(0.18, 0.1, 0.3), ARMR, [s * 0.14, 0.05, 0.04]); }
   put(L, cyl(0.3, 0.4, 0.6, 10), CLAY, [0, 0.9, 0]);
   put(L, cyl(0.26, 0.3, 0.62, 10), ARMR, [0, 1.42, 0]);
-  for (let i = 0; i < 5; i++) for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; put(L, box(0.1, 0.1, 0.02), 0x3a2a22, [Math.cos(a) * 0.29, 1.2 + i * 0.11, Math.sin(a) * 0.29], [0, -a + PI / 2, 0]); }
+  // REVISI PERFORMA: 40 keping lamellar (box) → 5 cincin zirah (hemat ±60% segitiga, tampilan sama dari jauh)
+  for (let i = 0; i < 5; i++) put(L, new THREE.CylinderGeometry(0.295 - i * 0.004, 0.3 - i * 0.004, 0.06, 10, 1, true), 0x3a2a22, [0, 1.2 + i * 0.11, 0]);
   for (const s of [-1, 1]) { put(L, sph(0.15, 8, 6), ARMR, [s * 0.32, 1.68, 0], Z, [1.2, 0.8, 1]); put(L, cyl(0.07, 0.06, 0.62, 6), CLAY, [s * 0.35, 1.36, 0.04]); put(L, sph(0.07, 6, 5), SKIN, [s * 0.35, 1.04, 0.08]); }
   put(L, cyl(0.08, 0.09, 0.12, 8), SKIN, [0, 1.8, 0]);
-  put(L, sph(0.16, 12, 10), SKIN, [0, 1.98, 0.01], Z, [0.92, 1.08, 0.96]);
-  put(L, sph(0.165, 12, 8), 0x3a2a22, [0, 2.04, -0.02], Z, [1, 0.6, 1]);
+  put(L, sph(0.16, 9, 7), SKIN, [0, 1.98, 0.01], Z, [0.92, 1.08, 0.96]);
+  put(L, sph(0.165, 9, 6), 0x3a2a22, [0, 2.04, -0.02], Z, [1, 0.6, 1]);
   put(L, sph(0.07, 8, 6), 0x3a2a22, [0.06, 2.18, -0.06]);
   put(L, box(0.14, 0.03, 0.02), 0x3a2a22, [0, 1.92, 0.15]);
   put(L, cyl(0.025, 0.025, 3.2, 6), WOOD, [0.38, 1.6, 0.1]);
@@ -577,8 +579,9 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
     const sm = nearFade(new THREE.MeshLambertMaterial({ vertexColors: false }), 10);
     const palette = [0x8a1a1a, 0x1a1a22, 0xc8a040, 0x2a4a6a, 0x5a3a2a, 0x7a6a50, 0x3a5a3a, 0xa83a2a, 0xe0d0b0];
     // REVISI PERFORMA: penonton dikurangi (150 → 76 per baris) + geometri lebih ringan — mencegah crash layar putih di HP.
-    const perRow = 76, total = rows * perRow;
+    const perRow = Math.round(76 * sceneDetail()), total = rows * perRow;
     const mesh = new THREE.InstancedMesh(spec, sm, total);
+    mesh.userData["noThin"] = true;   // jumlah sudah diatur lewat perRow (animasi sorak memakai indeks baris)
     const base: THREE.Matrix4[] = [], ph: number[] = [];
     const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3(), cc = new THREE.Color();
     let idx = 0;
@@ -615,7 +618,7 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
       const spotsA: [number, number, number][] = [];
       for (const a0 of [PI / 2, 0, PI, PI * 1.25, PI * 1.75, PI * 0.25, PI * 0.75]) {
         const fx = Math.cos(a0), fz = Math.sin(a0), rx = -fz, rz = fx, d0 = TopR + 9;
-        for (let row = 0; row < 7; row++) for (let col = -6; col <= 6; col++) {
+        for (let row = 0; row < 5; row++) for (let col = -5; col <= 5; col++) {
           const d = d0 + row * 2.0, o = col * 1.5;
           spotsA.push([fx * d + rx * o, fz * d + rz * o, Math.atan2(-fx, -fz) + PI]);
         }
