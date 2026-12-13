@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { CYRUS, MINI_BOSSES, WORLD_ATTACKS, WORLD_NUKES, eliteMiniIndex, isPersiaStage, miniBossIndex, mobZone } from "@/game/rules";
 
-describe("zona Persia lantai 31-40", () => {
-  it("lantai 31-39 adalah zona Persia, 40 adalah istana Cyrus", () => {
-    expect(isPersiaStage(31)).toBe(true);
-    expect(isPersiaStage(39)).toBe(true);
-    expect(isPersiaStage(41)).toBe(false);
-    expect(mobZone(35)).toBe(3);
+describe("zona Persia lantai 51-60", () => {
+  it("lantai 51-59 adalah zona Persia, 60 adalah istana Cyrus", () => {
+    expect(isPersiaStage(51)).toBe(true);
+    expect(isPersiaStage(59)).toBe(true);
+    expect(isPersiaStage(61)).toBe(false);
+    expect(isPersiaStage(35)).toBe(false);
+    expect(mobZone(55)).toBe(3);
   });
-  it("lantai 35 memanggil mini-boss resmi Hydarnes dengan 3 skill", () => {
-    const def = MINI_BOSSES[miniBossIndex(35)]!;
+  it("lantai 55 memanggil mini-boss resmi Hydarnes dengan 3 skill", () => {
+    const def = MINI_BOSSES[miniBossIndex(55)]!;
     expect(def.name).toBe("Hydarnes");
     expect(def.skills).toHaveLength(3);
   });
-  it.each([[34, "Artemisia I"], [37, "Mardonius"], [39, "Datis"]])("lantai %i memanggil musuh elit %s dengan 3 skill", (stage, name) => {
+  it.each([[54, "Artemisia I"], [57, "Mardonius"], [59, "Datis"]])("lantai %i memanggil musuh elit %s dengan 3 skill", (stage, name) => {
     const def = MINI_BOSSES[eliteMiniIndex(stage as number)]!;
     expect(def.name).toBe(name);
     expect(def.skills).toHaveLength(3);
