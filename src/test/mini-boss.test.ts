@@ -27,23 +27,23 @@ function exerciseSkills(g: Game, boss: Enemy, mini: number) {
 
 describe("mini-boss resmi & musuh elit per zona", () => {
   it("satu mini-boss resmi per zona di lantai berakhiran 5", () => {
-    const names = [5, 15, 25, 35].map((w) => MINI_BOSSES[miniBossIndex(w)]?.name);
-    expect(names).toEqual(["Yeti Raksasa", "Banteng Neraka", "Lu Bu", "Hydarnes"]);
-    expect(MINI_BOSSES[miniBossIndex(5)]!.skills).toHaveLength(3);
-    expect(MINI_BOSSES[miniBossIndex(15)]!.skills).toHaveLength(3);
-    expect(MINI_BOSSES[miniBossIndex(25)]!.skills).toHaveLength(4);
-    expect(MINI_BOSSES[miniBossIndex(35)]!.skills).toHaveLength(3);
+    const names = [5, 15, 25, 35, 45, 55].map((w) => MINI_BOSSES[miniBossIndex(w)]?.name);
+    expect(names).toEqual(["Yeti Raksasa", "Banteng Neraka", "Lembu Sura", "Yamata-no-Orochi", "Lu Bu", "Hydarnes"]);
+    for (const w of [5, 15, 25, 35, 55]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(3);
+    expect(MINI_BOSSES[miniBossIndex(45)]!.skills).toHaveLength(4);
   });
   it("mini-boss lain turun tier jadi musuh elit di lantainya", () => {
     const map = Object.fromEntries(Object.entries(ELITE_MINIS).map(([w, i]) => [w, MINI_BOSSES[i]!.name]));
     expect(map).toEqual({
       4: "Wendigo", 8: "Yuki-Onna", 9: "Qalupalik",
       14: "Kuyang", 16: "Iblis Neraka", 19: "Banaspati",
-      24: "Ming", 27: "Guan Yu", 29: "Sun Tzu",
-      34: "Artemisia I", 37: "Mardonius", 39: "Datis",
+      23: "Nyi Roro Kidul", 27: "Calon Arang", 29: "Gatotkaca",
+      33: "Tamamo-no-Mae", 37: "Ibaraki-Doji", 39: "Susanoo",
+      44: "Ming", 47: "Guan Yu", 49: "Sun Tzu",
+      54: "Artemisia I", 57: "Mardonius", 59: "Datis",
     });
   });
-  it.each([5, 15, 25, 35])("stage %i boss uses all its skills and can hurt the hero", (stage) => {
+  it.each([5, 15, 25, 35, 45, 55])("stage %i boss uses all its skills and can hurt the hero", (stage) => {
     const g = createGame(); startGame(g);
     g.wave = stage; g.waveT = 0.01; g.enemies = [];
     step(g, idle(), 0.02);
