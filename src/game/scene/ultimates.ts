@@ -260,6 +260,36 @@ export function createUltimates() {
     m.position.set(Math.cos(a) * 0.89, 0, Math.sin(a) * 0.89); m.rotation.y = -a; spokes.add(m);
   }
 
+  // ===== REVISI MEWAH 100: "MATAHARI AHURA" — matahari emas raksasa turun di atas Faravahar,
+  // 12 menara api suci menyala bergiliran di tepi arena, pusaran api berputar naik, lalu saat dekret jatuh:
+  // hujan tombak api emas + gelombang kejut cincin emas. Satu palet: putih · emas · jingga api (tanpa ungu/biru).
+  const sun = new THREE.Group(); holy.add(sun);
+  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), material(WHITE, 0)); sun.add(sunCore);
+  const sunShell = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 20), material(GOLD, 0)); sun.add(sunShell);
+  const sunCorona = glowSprite(EMBER, 30, 0); sun.add(sunCorona);
+  const sunCorona2 = glowSprite(PALE, 14, 0); sun.add(sunCorona2);
+  const rays = new THREE.Group(); sun.add(rays);
+  for (let i = 0; i < 16; i++) {
+    const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 1).translate(0, 0.5, 0), material(i % 2 ? GOLD : PALE, 0));
+    ray.rotation.z = (i / 16) * TAU; rays.add(ray);
+  }
+  const towers = Array.from({ length: 12 }, (_, i) => {
+    const gp = new THREE.Group(); holy.add(gp);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 1, 16, 1, true).translate(0, 0.5, 0), material(EMBER, 0)); gp.add(col);
+    const hot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 1, 12, 1, true).translate(0, 0.5, 0), material(PALE, 0)); gp.add(hot);
+    const gl = glowSprite(GOLD, 6, 0); gl.position.y = 1; gp.add(gl);
+    return { gp, col, hot, gl, a: (i / 12) * TAU };
+  });
+  const vtex = streakTex(); vtex.repeat.set(3, 1);
+  const vortex = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.55, 1, 48, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: EMBER, map: vtex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  holy.add(vortex);
+  const SPEARS = 70;
+  const spears = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 3.2, 5).translate(0, 1.6, 0).rotateX(PI), material(GOLD, 0.95), SPEARS);
+  spears.frustumCulled = false; holy.add(spears);
+  const spearSeed = Array.from({ length: SPEARS }, (_, i) => ({ a: i * 2.39996, r: Math.sqrt(((i * 0.618) % 1)), d: (i % 10) * 0.06 }));
+  const shock = new THREE.Mesh(flat(new THREE.RingGeometry(0.9, 1, 96)), material(PALE, 0)); shock.position.y = 0.2; holy.add(shock);
+  const shock2 = new THREE.Mesh(flat(new THREE.RingGeometry(0.8, 1, 96)), material(EMBER, 0)); shock2.position.y = 0.18; holy.add(shock2);
+
   function update(g: Game, time: number) {
     const n = g.bossNuke;
     bases.forEach((b) => { b.root.visible = false; });
@@ -416,6 +446,36 @@ export function createUltimates() {
       fireWall.scale.set(R * sweep + 0.01, 5 * (1 - after * 0.6), R * sweep + 0.01); op(fireWall, n.done ? (1 - after) * 0.7 : 0);
       fireWall2.scale.set(R * sweep * 0.96 + 0.01, 3 * (1 - after * 0.6), R * sweep * 0.96 + 0.01); op(fireWall2, n.done ? (1 - after) * 0.8 : 0);
       holyFlash.scale.set(R * b + 0.01, R * 0.6 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.5 : 0);
+      // --- Matahari Ahura: turun & membesar di atas Faravahar, sinar berputar
+      sun.position.set(0, 34 - rise * 6, -2);
+      sun.scale.setScalar((1.2 + rise * 3.2) * (1 + b * 0.6) * (n.done ? 1 - sm(0.5, 1, after) : 1) + 0.001);
+      rays.lookAt(0, 0, 60); rays.rotation.z = time * 0.35;
+      rays.children.forEach((c, i) => { (c as THREE.Mesh).scale.set(1, 2.4 + rise * 3 + Math.sin(time * 4 + i) * 0.5, 1); op(c as THREE.Mesh, (0.15 + rise * 0.45) * fade); });
+      op(sunCore, (0.3 + rise * 0.7) * fade); op(sunShell, (0.2 + rise * 0.35 + Math.sin(time * 6) * 0.05) * fade);
+      (sunCorona.material as THREE.SpriteMaterial).opacity = (0.3 + rise * 0.5) * fade; (sunCorona2.material as THREE.SpriteMaterial).opacity = (0.4 + rise * 0.5) * fade;
+      // --- 12 menara api menyala bergiliran (berputar searah jarum jam) sepanjang charge
+      towers.forEach((tw, i) => {
+        const on = sm(i / 12 * 0.8, i / 12 * 0.8 + 0.15, charge) * fade, h = (6 + rise * 10 + b * 8) * (0.85 + Math.abs(Math.sin(time * 7 + i)) * 0.3);
+        tw.gp.position.set(Math.cos(tw.a) * R * 0.97, 0, Math.sin(tw.a) * R * 0.97);
+        tw.col.scale.set(1 + b, Math.max(0.01, h * on), 1 + b); tw.hot.scale.set(1, Math.max(0.01, h * on * 0.9), 1);
+        op(tw.col, 0.55 * on); op(tw.hot, 0.85 * on);
+        tw.gl.position.y = h * on; tw.gl.scale.setScalar(4 + on * 6); (tw.gl.material as THREE.SpriteMaterial).opacity = 0.7 * on;
+      });
+      // --- pusaran api berputar naik dari tepi arena
+      vortex.scale.set(R * (1.02 - rise * 0.08), 12 + rise * 14, R * (1.02 - rise * 0.08));
+      vortex.rotation.y = -time * (0.6 + rise * 1.6); vtex.offset.y = -time * 0.8;
+      (vortex.material as THREE.MeshBasicMaterial).opacity = (0.08 + rise * 0.32) * fade;
+      // --- dekret jatuh: hujan tombak api emas menghujam seluruh arena (kecuali altar) + gelombang kejut
+      for (let i = 0; i < SPEARS; i++) {
+        const sd = spearSeed[i]!, k = n.done ? Math.min(1, Math.max(0, (after - sd.d) / 0.25)) : 0;
+        o.position.set(Math.cos(sd.a) * sd.r * R * 0.95, 26 * (1 - k), Math.sin(sd.a) * sd.r * R * 0.95);
+        o.rotation.set(0, sd.a, 0); o.scale.setScalar(n.done && after < 0.85 ? 1.2 : 0);
+        o.updateMatrix(); spears.setMatrixAt(i, o.matrix);
+      }
+      spears.instanceMatrix.needsUpdate = true;
+      const sw2 = n.done ? sm(0, 0.6, after) : 0;
+      shock.scale.setScalar(R * 1.15 * sw2 + 0.01); op(shock, n.done ? (1 - after) : 0);
+      shock2.scale.setScalar(R * 0.9 * sw2 + 0.01); op(shock2, n.done ? (1 - after) * 0.8 : 0);
     }
   }
   return { root, update };
