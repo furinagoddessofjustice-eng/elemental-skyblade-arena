@@ -1,4 +1,5 @@
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
+import { useSettings } from "./settings";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** 0..1 dari slider Volume (Pengaturan). 0.8 ≈ volume lama (0.5). */
@@ -9,6 +10,18 @@ export function setMasterVolume(v: number) {
 }
 let noiseBuf: AudioBuffer | null = null;
 const last: Record<string, number> = {};
+/** REVISI v8: musik bisa dimatikan dari Pengaturan (efek suara tetap jalan). */
+let musicEnabled = useSettings.getState().music;
+export function setMusicEnabled(on: boolean) {
+  musicEnabled = on;
+  if (!on) { stopMusic(0.4); stopLobbyMusic(0.4); }
+}
+export function isMusicEnabled() { return musicEnabled; }
+/** REVISI v8 (anti kresek): batasi jumlah efek suara yang dimulai per frame & suara yang aktif bersamaan. */
+let sfxFrame = 0;
+let sfxFrameT = -1;
+let liveVoices = 0;
+const MAX_VOICES = 28;
 
 export function initAudio() {
   if (ctx) {
@@ -17,11 +30,17 @@ export function initAudio() {
   }
   const AC = window.AudioContext;
   if (!AC) return;
-  ctx = new AC();
+  // REVISI v8: buffer audio "balanced" (lebih besar dari default "interactive") → tidak putus-putus/kresek
+  // saat frame game berat, terutama di HP. Delay tambahannya kecil (~beberapa puluh ms).
+  try { ctx = new AC({ latencyHint: "balanced" }); } catch { ctx = new AC(); }
   master = ctx.createGain();
   master.gain.value = 0.62 * masterVol;
+  // kompresor + limiter lembut supaya tumpukan musik & SFX tidak clipping (sumber bunyi "pecah")
   const comp = ctx.createDynamicsCompressor();
-  master.connect(comp).connect(ctx.destination);
+  comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.2;
+  const lim = ctx.createDynamicsCompressor();
+  lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+  master.connect(comp).connect(lim).connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -230,10 +249,16 @@ const SOUNDS: Record<string, () => void> = {
 };
 
 export function play(name: string) {
-  if (!ctx) return;
+  if (!ctx || ctx.state !== "running") return;
   const now = ctx.currentTime;
-  if (now - (last[name] ?? -1) < 0.05) return;
+  if (now - (last[name] ?? -1) < 0.06) return;
+  // REVISI v8: maksimal 6 SFX baru per frame audio & batas suara aktif → audio thread tidak kewalahan
+  if (now !== sfxFrameT) { sfxFrameT = now; sfxFrame = 0; }
+  if (sfxFrame >= 6 || liveVoices >= MAX_VOICES) return;
+  sfxFrame++;
   last[name] = now;
+  liveVoices++;
+  setTimeout(() => { liveVoices = Math.max(0, liveVoices - 1); }, 450);
   SOUNDS[name]?.();
 }
 
@@ -292,6 +317,7 @@ function lobbyScheduleBar(t: number, idx: number) {
 
 function lobbyTick() {
   if (!ctx || !lobbyOn) return;
+  if (ctx.state !== "running") return;
   while (lobbyNext < ctx.currentTime + LOBBY_BAR) {
     if (lobbyNext < ctx.currentTime) lobbyNext = ctx.currentTime + 0.05;
     lobbyScheduleBar(lobbyNext, lobbyBarIdx++);
@@ -301,7 +327,7 @@ function lobbyTick() {
 
 export function startLobbyMusic() {
   initAudio();
-  if (!ctx || !master) return;
+  if (!ctx || !master || !musicEnabled) return;
   if (ctx.state === "suspended") void ctx.resume();
   if (lobbyOn && lobbyBus) {
     lobbyBus.gain.cancelScheduledValues(ctx.currentTime);
@@ -320,7 +346,7 @@ export function startLobbyMusic() {
   lobbyBarIdx = 0;
   lobbyNext = ctx.currentTime + 0.1;
   lobbyTick();
-  lobbyTimer = setInterval(lobbyTick, 400);
+  lobbyTimer = setInterval(lobbyTick, 250);
 }
 
 export function stopLobbyMusic(fade = 0.8) {
@@ -521,10 +547,8 @@ function playInst(bus: AudioNode, inst: Inst, n: number, t: number, dur: number,
   } else if (inst === "pad" || inst === "choir") {
     const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = inst === "choir" ? 1100 : 1500; fl.Q.value = 0.7;
     env(g, t, vol, Math.min(0.4, dur * 0.3), dur * 0.85, 0.5); fl.connect(g).connect(bus);
-    for (const dt of inst === "choir" ? [-9, 0, 9] : [-6, 6]) {
-      const o = osc(fl, "sawtooth", f, t, t + dur + 0.6, dt);
-      if (inst === "choir") vibrato(o, t, t + dur + 0.6, 5, 7, 0.4);
-    }
+    // REVISI v8: 2 osilator saja (dulu 3 + LFO per suara) — suara tetap tebal, beban audio jauh lebih ringan
+    for (const dt of inst === "choir" ? [-8, 8] : [-6, 6]) osc(fl, inst === "choir" ? "triangle" : "sawtooth", f, t, t + dur + 0.6, dt);
   } else if (inst === "erhu") {
     const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = 1900; fl.Q.value = 1.5;
     env(g, t, vol, 0.07, dur * 0.9, 0.18); fl.connect(g).connect(bus);
@@ -535,12 +559,13 @@ function playInst(bus: AudioNode, inst: Inst, n: number, t: number, dur: number,
     const fl = ctx.createBiquadFilter(); fl.type = "lowpass";
     fl.frequency.setValueAtTime(500, t); fl.frequency.linearRampToValueAtTime(2400, t + 0.06); fl.frequency.exponentialRampToValueAtTime(1300, t + 0.3);
     env(g, t, vol, 0.035, dur * 0.9, 0.15); fl.connect(g).connect(bus);
-    osc(fl, "sawtooth", f, t, t + dur + 0.2, -5); osc(fl, "sawtooth", f, t, t + dur + 0.2, 5);
-    const o = osc(fl, "square", f / 2, t, t + dur + 0.2); o.detune.value = 0;
-    vibrato(osc(fl, "sawtooth", f, t, t + dur + 0.2), t, t + dur + 0.2, 5, 8, 0.3);
+    // REVISI v8: 3 osilator (dulu 4 + LFO) dengan vibrato hanya pada not panjang
+    const o1 = osc(fl, "sawtooth", f, t, t + dur + 0.2, -5); osc(fl, "sawtooth", f, t, t + dur + 0.2, 5);
+    osc(fl, "square", f / 2, t, t + dur + 0.2);
+    if (dur > 0.45) vibrato(o1, t, t + dur + 0.2, 5, 8, 0.3);
   } else if (inst === "flute") {
     env(g, t, vol, 0.06, dur * 0.9, 0.2); g.connect(bus);
-    const o = osc(g, "sine", f, t, t + dur + 0.25); vibrato(o, t, t + dur + 0.25, 5.2, 12, 0.25);
+    const o = osc(g, "sine", f, t, t + dur + 0.25); if (dur > 0.45) vibrato(o, t, t + dur + 0.25, 5.2, 12, 0.25);
     const g2 = ctx.createGain(); g2.gain.value = 0.25; g2.connect(g); osc(g2, "triangle", f * 2, t, t + dur + 0.25);
     if (noiseBuf) {
       const s = ctx.createBufferSource(); s.buffer = noiseBuf;
@@ -560,7 +585,6 @@ function playBass(bus: AudioNode, type: OscillatorType, n: number, t: number, du
   fl.type = "lowpass"; fl.frequency.setValueAtTime(type === "sawtooth" ? 1400 : 2000, t); fl.frequency.exponentialRampToValueAtTime(380, t + dur);
   env(g, t, vol, 0.008, dur * 0.7, 0.1); fl.connect(g).connect(bus);
   osc(fl, type, f, t, t + dur + 0.15);
-  const g2 = ctx.createGain(); g2.gain.value = 0.6; g2.connect(g); osc(g2, "sine", f, t, t + dur + 0.15);
 }
 function noiseHit(bus: AudioNode, t: number, type: BiquadFilterType, f: number, q: number, vol: number, dur: number, f2 = f) {
   if (!ctx || !noiseBuf) return;
@@ -588,7 +612,7 @@ function drum(bus: AudioNode, kind: string, t: number, acc: boolean) {
   else if (kind === "gong" && ctx) {
     for (const [fr, v] of [[110, 0.07], [163, 0.05], [231, 0.035], [347, 0.02]] as const) {
       const g = ctx.createGain(); env(g, t, v, 0.01, 0.05, 3.2); g.connect(bus);
-      const o = osc(g, "sine", fr, t, t + 3.3); vibrato(o, t, t + 3.3, 3, 9, 0.5);
+      osc(g, "sine", fr, t, t + 3.3);
     }
     noiseHit(bus, t, "bandpass", 1200, 0.8, 0.05, 0.5, 400);
   }
@@ -649,7 +673,7 @@ function scheduleStep(th: Theme, bus: GainNode, t: number, step: number) {
   }
 }
 function startMusic(th: Theme, key: string) {
-  if (!ctx || !master) return;
+  if (!ctx || !master || !musicEnabled) return;
   if (musicKey === key && musicBus) return;
   stopMusic(1.2);
   const bus = ctx.createGain();
@@ -658,15 +682,23 @@ function startMusic(th: Theme, key: string) {
   bus.connect(master);
   musicBus = bus; musicTheme = th; musicKey = key;
   melodyCache = th.melody.map(parseBar);
-  musicNext = ctx.currentTime + 0.15; musicStep = 0;
+  musicNext = ctx.currentTime + 0.2; musicStep = 0;
+  // REVISI v8 (anti patah-patah): lookahead 1.2 dtk & timer 100 ms → musik tetap mulus walau frame game tersendat.
+  // Langkah yang sudah lewat (tab/HP sempat macet) DILEWATI, tidak dimainkan sekaligus (dulu jadi bunyi "kresek" menumpuk).
   musicTimer = setInterval(() => {
-    if (!ctx || !musicBus || !musicTheme) return;
+    if (!ctx || !musicBus || !musicTheme || ctx.state !== "running") return;
     const sd = 60 / musicTheme.bpm / 2;
-    while (musicNext < ctx.currentTime + 0.6) {
-      scheduleStep(musicTheme, musicBus, musicNext, musicStep);
-      musicStep++; musicNext += sd;
+    const now = ctx.currentTime;
+    if (musicNext < now + 0.02) {
+      const skip = Math.ceil((now + 0.05 - musicNext) / sd);
+      musicStep += skip; musicNext += skip * sd;
     }
-  }, 150);
+    let n = 0;
+    while (musicNext < now + 1.2 && n < 16) {
+      scheduleStep(musicTheme, musicBus, musicNext, musicStep);
+      musicStep++; musicNext += sd; n++;
+    }
+  }, 100);
 }
 
 /** Indeks chapter 0..4 dari nomor lantai (1-10 Es, 11-20 Lava, 21-30 Qin, 31-40 Persia, 41+ Uruk). */
@@ -678,7 +710,7 @@ function chapterIdx(wave: number) { return wave <= 10 ? 0 : wave <= 20 ? 1 : wav
  */
 export function updateChapterBgm(wave: number, isBoss: boolean) {
   initAudio();
-  if (!ctx || !master) return;
+  if (!ctx || !master || !musicEnabled) return;
   if (ctx.state === "suspended") void ctx.resume();
   const ch = chapterIdx(wave);
   const key = isBoss ? `boss${ch}` : `ch${ch}`;
