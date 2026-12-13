@@ -31,7 +31,7 @@ const MAX_VOICES = IS_MOBILE ? 18 : 26;
 const SOUND_LEN: Record<string, number> = {
   ea_spin: 2.3, king_laser: 3.5, ea_boom: 2.9, pillar: 1.7, holy_q: 2.1, qin_gong: 2.7, persia_horn: 1.9, ice_boom: 0.8,
   boss: 1.6, king_portal: 1.2, king_chain: 0.8, gil_gate: 1.1, ascend: 1.4, over: 1.4, thunder: 1.0, chain: 0.8, obs_boom: 0.7,
-  ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6,
+  ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.5, taiko: 0.6,
 };
 
 export function initAudio() {
@@ -262,6 +262,28 @@ const SOUNDS: Record<string, () => void> = {
     tone(580, 0.18, "sine", 0.12, 1400);
     tone(1160, 0.14, "triangle", 0.06, 2600);
   },
+
+  // ---------------------------------------------------------------- REGION BARU: NUSANTARA & JEPANG
+  /** 6. gamelan_gong: gong ageng Jawa — dengung rendah panjang berdenyut (ombak) + bonang kecil di atas */
+  gamelan_gong: () => {
+    tone(82, 3.2, "sine", 0.22, 81); tone(84.5, 3.2, "sine", 0.14, 83.5);
+    tone(164, 2.2, "sine", 0.06, 163); tone(247, 1.4, "triangle", 0.035, 246);
+    [659, 784].forEach((f, i) => tone(f, 0.5, "triangle", 0.035, f, 0.05 + i * 0.12));
+    noise(0.12, 0.12, "lowpass", 700, 200, 1);
+  },
+  /** 7. keris_slash: desis keris berluk — dua nada logam berombak + desau pendek */
+  keris_slash: () => {
+    tone(1500, 0.25, "triangle", 0.09, 2300); tone(1720, 0.2, "sine", 0.06, 2600, 0.03);
+    noise(0.2, 0.18, "bandpass", 2600, 5200, 3);
+  },
+  /** 8. stone_fall: batu candi jatuh menghantam tanah */
+  stone_fall: () => { tone(55, 0.7, "sine", 0.35, 30); noise(0.5, 0.28, "lowpass", 600, 80, 1); noise(0.15, 0.12, "bandpass", 1200, 300, 2, 0.05); },
+  /** 9. teppo: letusan senapan matchlock Tanegashima — dentum pendek + asap mendesis */
+  teppo: () => { noise(0.09, 0.4, "highpass", 900, 300, 1); tone(140, 0.22, "square", 0.12, 50); noise(0.5, 0.08, "bandpass", 700, 300, 2, 0.06); },
+  /** 10. katana: tebasan katana — desing tipis bersih bernada tinggi */
+  katana: () => { noise(0.18, 0.22, "highpass", 3800, 9000, 1); tone(3200, 0.16, "sine", 0.06, 4200); tone(1600, 0.1, "triangle", 0.04, 2400); },
+  /** 11. taiko: dentum taiko perang */
+  taiko: () => { tone(70, 0.6, "sine", 0.4, 42); noise(0.12, 0.2, "lowpass", 400, 120, 1); tone(140, 0.2, "triangle", 0.08, 90); },
 };
 
 export function play(name: string) {
@@ -523,7 +545,7 @@ const BOSS_THEMES: Theme[] = [
     lead: "brass", leadVol: 0.06, pad: "choir", padVol: 0.02,
     drums: { t: "X.x.X.x.", k: "x...x..x", s: "....x...", h: ".x.x.x.x" }, fill: { t: "X.xxX.xx", s: "....x.xx" },
   },
-  // Lantai 30 · Qin Shi Huang — pentatonik kekaisaran, erhu, guzheng & gong
+  // Lantai 50 · Qin Shi Huang — pentatonik kekaisaran, erhu, guzheng & gong
   {
     bpm: 128, chords: [Am, Fq, Gq, Emq, Am, Fq, Gq, Eq], bass: "0..0..0.", bassType: "sawtooth", bassVol: 0.06,
     melody: ["A4 . C5 . D5 . E5 .", "G5 . . E5 D5 . C5 .", "D5 . E5 . G5 . A5 .", "E5 . . . . . - .",
@@ -531,7 +553,7 @@ const BOSS_THEMES: Theme[] = [
     lead: "erhu", leadVol: 0.055, arp: "02130213", arpInst: "pluck", arpVol: 0.026, pad: "pad", padVol: 0.016,
     drums: { t: "X..x..x.", k: "x.......", s: "....X...", h: "x.x.x.x." }, fill: { t: "X.x.xxxx" }, gongEvery: 4,
   },
-  // Lantai 40 · Cyrus the Great — hijaz megah, brass kerajaan, oud & darbuka cepat
+  // Lantai 60 · Cyrus the Great — hijaz megah, brass kerajaan, oud & darbuka cepat
   {
     bpm: 136, chords: [Dh, Ebh, Dh, Cmh, Bbh, Cmh, Ebh, Dh], bass: "0..0.0..", bassType: "sawtooth", bassVol: 0.06,
     melody: ["D5 . Eb5 F#5 G5 . A5 .", "Bb5 . A5 . G5 . F#5 .", "G5 . F#5 . Eb5 . D5 .", "C5 . Eb5 . D5 . . .",
@@ -539,7 +561,7 @@ const BOSS_THEMES: Theme[] = [
     lead: "brass", leadVol: 0.055, arp: "0-1-2-1-", arpInst: "oud", arpVol: 0.03, pad: "pad", padVol: 0.014,
     drums: { d: "D.TTD.T.", k: "x...x...", s: "....x..." }, fill: { d: "D.TTDTTT", t: "....x.xx" },
   },
-  // Lantai 41 · Gilgamesh — fanfare C minor, korus agung, timpani & lonceng emas
+  // Lantai 61 · Gilgamesh — fanfare C minor, korus agung, timpani & lonceng emas
   {
     bpm: 140, chords: [Cmu, Abu, Ebu, Bbu, Fmu, Abu, Gu, Gu], bass: "0.00.0.0", bassType: "sawtooth", bassVol: 0.06,
     melody: ["C5 . . G4 C5 . Eb5 .", "Eb5 . . D5 C5 . Ab4 .", "G4 . Bb4 . Eb5 . G5 .", "F5 . . . D5 . Bb4 .",
