@@ -247,7 +247,7 @@ export const ANA_COMBO = {
    *  menghujam KE BAWAH lalu LEDAKAN ES. rise = waktu naik, draw = tarik busur, fall = lama panah jatuh,
    *  sky = ketinggian terbang. Damage disesuaikan: hujaman tombak lebih terpusat (arrow/arrowR), ledakan sedikit
    *  lebih kecil mengikuti ukuran panah yang kini normal. */
-  bow: { rise: 0.32, draw: 0.5, fall: 0.2, sky: 7.5, len: 22, w: 1.6, arrow: 560, arrowR: 2.4, boom: 720, boomR: 5.8, freeze: 2.2, crack: 140, cracks: 6, crackLen: 8 },
+  bow: { rise: 0.36, draw: 0.5, fall: 0.24, sky: 12, len: 22, w: 1.6, arrow: 560, arrowR: 2.4, boom: 720, boomR: 5.8, freeze: 2.2, crack: 140, cracks: 6, crackLen: 8 },
 };
 /** Il Capitano: aerial combo damage while flying and the aimed recast plunge. */
 export const CAP_E = { dur: 10, air: [215, 190, 240, 380], plunge: 780, plungeR: 8, plungeTime: 0.6 };
@@ -274,7 +274,8 @@ export const GIL_Q = {
   rise: 0.9,
   spin: 1.1,
   strike: 0.45,
-  nuke: 25000,
+  /** REVISI v8: Enuma Elish playable dibuff (25000 → 34000). */
+  nuke: 34000,
   slow: 0.5,
   slowScale: 0.3,
   height: 14,
@@ -312,12 +313,14 @@ export const ARTHUR_E = { cd: 5, dur: 1.35, windup: 0.2, dash: 0.7, len: 28, w: 
   waveLen: 18, waveW: 3, waveDmg: 560, waveTime: 0.4,
   /** cooldown E selama Excalibur aktif (segel terbuka) → bisa di-spam */
   spamCd: 0.9 };
-export const ARTHUR_R = { cd: 4, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5 };
+/** REVISI v8: CD segel 3 dtk; tebasan dash ke-3 dinerf (x1.6 → x1.1). */
+export const ARTHUR_R = { cd: 3, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5, lastMul: 1.1 };
 /** Seal Thirteen (lore Proto Arthur): Excalibur terkunci sampai 13 segel disetujui para ksatria Meja Bundar.
  *  Tiap dash Seal Thirteen (R) = 1 segel. Segel habis dipakai saat Excalibur dilepaskan. */
-export const ARTHUR_SEAL = { need: 13, knights: ["Bedivere", "Gareth", "Lamorak", "Gawain", "Kay", "Palamedes", "Agravain", "Tristan", "Mordred", "Lancelot", "Galahad", "Percival", "Arthur"] as const };
-/** REVISI: Excalibur dinerf (25000 → 16000) tapi ledakannya jauh lebih luas (radius 15). */
-export const ARTHUR_Q = { cd: 12, nuke: 16000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8, blast: 15 };
+/** REVISI v8: skill E juga memberi 2 segel. */
+export const ARTHUR_SEAL = { need: 13, fromE: 2, knights: ["Bedivere", "Gareth", "Lamorak", "Gawain", "Kay", "Palamedes", "Agravain", "Tristan", "Mordred", "Lancelot", "Galahad", "Percival", "Arthur"] as const };
+/** REVISI v8: Excalibur dinerf lagi (16000 → 10000); ledakan tetap luas (radius 15). */
+export const ARTHUR_Q = { cd: 12, nuke: 10000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8, blast: 15 };
 
 export const CRIT = { rate: 0.05, damage: 0.50 };
 export function criticalStats(buffed: boolean) {
@@ -349,14 +352,14 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12 },
   { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
-  { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 4 },
-  { name: "Firman", element: "Netral", eName: "Teknik Senjata", qName: "Bintang Petualang", eCd: 7, qCd: 16, rName: "Ganti Senjata", rCd: 0.5 },
+  { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
+  { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
 ];
 /** Indeks hero baru di HEROES. */
 export const FIRMAN_HERO = 6;
 export const ALI_HERO = 7;
-/** Firman — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
+/** Ghost (dulu Firman) — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
  *  Tiap senjata punya serangan biasa sendiri + satu skill E. Angka damage dikali HERO_DAMAGE[6]. */
 export const FIRMAN = {
   weapons: ["Pedang", "Panah", "Tombak", "Kapak"] as const,
@@ -379,7 +382,8 @@ export const FIRMAN = {
   /** Buff khusus Kapak (E): +40% damage untuk SEMUA senjata, kapak lebih cepat, tiap hit kapak memulihkan HP. */
   rage: { dur: 10, dmg: 0.4, speed: 0.8, heal: 0.012 },
   /** Ulti "Bintang Petualang": 4 senjata roh bergantian lalu tukikan bintang. */
-  q: { dur: 2.1, r: 4.6, dmg: 150, fin: 380, finR: 7.5 },
+  /** REVISI v8 Ghost — Kutukan Darah: jeritan arwah (AoE) lalu 7 dtk mata merah, serangan berdarah & auto kritikal. CD 10 dtk. */
+  q: { dur: 1.1, scream: 0.45, r: 9, dmg: 420, curse: 7, bloodR: 18 },
 };
 /** Ali — shielder elemen Tanah dengan Zulfikar. Shield melindungi seluruh tim (HP tim dipakai bersama).
  *  Ultimate: taunt 9 detik (semua musuh/boss/world boss menyerang Ali, termasuk setelah kamu ganti hero),
@@ -650,7 +654,7 @@ export const QIN = {
   nukeEvery: [0, 0, 5] as const,
   /** Fase 1 Heavenly Hand of Defense — kubah emas 2.5 dtk; dipukul = kebal + dentingan logam + gelombang kejut (knockback + stun 1 dtk).
    *  cd = jeda minimal antar kuda-kuda (REVISI: tidak lagi counter terus-terusan). */
-  parry: { dur: 3.4, prep: 1.1, cd: 4.5, chance: 0.8, slamR: 9, slamDmg: 0.16, push: 11, stun: 1.2, absorb: 0.9, reflectMul: 2, reflectCap: 0.75 },
+  parry: { dur: 3.4, prep: 1.1, cd: 4.5, chance: 0.8, slamR: 9, slamDmg: 0.16, push: 11, stun: 2, absorb: 0.9, reflectMul: 2, reflectCap: 0.75 },
   /** Tortoise Ripple — 3 peluru gelembung angin pengejar (anti-udara). Kena: jatuh ke tanah 4 dtk & Attack −30% 4 dtk. */
   ripple: { n: 3, speed: 15, turn: 2.4, r: 1.25, life: 2.8, weak: 4, weakMul: 0.7, slow: 0.8, ground: 4, dmg: 0.06 },
   /** Mount Tai Dragon Claw — 3 dash cakaran beruntun, cakaran ke-3 = armor break. */
