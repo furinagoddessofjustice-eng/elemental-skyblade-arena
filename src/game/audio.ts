@@ -1,12 +1,15 @@
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
 import { useSettings } from "./settings";
+import { mobZone } from "./rules";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** 0..1 dari slider Volume (Pengaturan). 0.8 ≈ volume lama (0.5). */
 let masterVol = 0.8;
+/** REVISI v9: sedikit di bawah versi lama (0.62) agar limiter jarang bekerja keras (sumber distorsi "pecah"). */
+const MASTER_GAIN = 0.56;
 export function setMasterVolume(v: number) {
   masterVol = Math.min(1, Math.max(0, v));
-  if (master && ctx) master.gain.setTargetAtTime(0.62 * masterVol, ctx.currentTime, 0.05);
+  if (master && ctx) master.gain.setTargetAtTime(MASTER_GAIN * masterVol, ctx.currentTime, 0.05);
 }
 let noiseBuf: AudioBuffer | null = null;
 const last: Record<string, number> = {};
@@ -21,7 +24,15 @@ export function isMusicEnabled() { return musicEnabled; }
 let sfxFrame = 0;
 let sfxFrameT = -1;
 let liveVoices = 0;
-const MAX_VOICES = 28;
+/** REVISI v9 (anti kresek Sedang/Tinggi): HP punya batas suara lebih rendah karena GPU & audio berebut CPU yang sama. */
+const IS_MOBILE = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const MAX_VOICES = IS_MOBILE ? 18 : 26;
+/** REVISI v9: lama bunyi (detik) untuk SFX panjang — slot suara baru dibebaskan setelah bunyinya benar-benar selesai. */
+const SOUND_LEN: Record<string, number> = {
+  ea_spin: 2.3, king_laser: 3.5, ea_boom: 2.9, pillar: 1.7, holy_q: 2.1, qin_gong: 2.7, persia_horn: 1.9, ice_boom: 0.8,
+  boss: 1.6, king_portal: 1.2, king_chain: 0.8, gil_gate: 1.1, ascend: 1.4, over: 1.4, thunder: 1.0, chain: 0.8, obs_boom: 0.7,
+  ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6,
+};
 
 export function initAudio() {
   if (ctx) {
@@ -32,14 +43,17 @@ export function initAudio() {
   if (!AC) return;
   // REVISI v8: buffer audio "balanced" (lebih besar dari default "interactive") → tidak putus-putus/kresek
   // saat frame game berat, terutama di HP. Delay tambahannya kecil (~beberapa puluh ms).
-  try { ctx = new AC({ latencyHint: "balanced" }); } catch { ctx = new AC(); }
+  // REVISI v9: di HP pakai buffer "playback" (paling besar) — saat grafis Sedang/Tinggi membuat frame berat,
+  // audio thread tetap punya cadangan sampel sehingga tidak "kresek". Di PC tetap "balanced" (delay kecil).
+  try { ctx = new AC({ latencyHint: IS_MOBILE ? "playback" : "balanced" }); } catch { ctx = new AC(); }
   master = ctx.createGain();
-  master.gain.value = 0.62 * masterVol;
+  master.gain.value = MASTER_GAIN * masterVol;
   // kompresor + limiter lembut supaya tumpukan musik & SFX tidak clipping (sumber bunyi "pecah")
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.2;
+  comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.005; comp.release.value = 0.25;
   const lim = ctx.createDynamicsCompressor();
-  lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+  // REVISI v9: limiter lebih lembut (attack 3 ms, knee 2) — attack 1 ms dulu memotong gelombang terlalu tajam → bunyi kresek
+  lim.threshold.value = -2.5; lim.knee.value = 2; lim.ratio.value = 16; lim.attack.value = 0.003; lim.release.value = 0.12;
   master.connect(comp).connect(lim).connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -74,7 +88,9 @@ function noise(dur: number, vol: number, type: BiquadFilterType, freq: number, t
   f.frequency.setValueAtTime(freq, t);
   if (to !== freq) f.frequency.exponentialRampToValueAtTime(Math.max(to, 10), t + dur);
   const g = ctx.createGain();
-  g.gain.setValueAtTime(vol, t);
+  // REVISI v9: naik 4 ms (bukan langsung penuh) — lonjakan instan dari 0 ke volume penuh = bunyi "klik/kresek"
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + Math.min(0.004, dur * 0.3));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f).connect(g).connect(master);
   s.start(t, Math.random() * 0.5);
@@ -258,7 +274,7 @@ export function play(name: string) {
   sfxFrame++;
   last[name] = now;
   liveVoices++;
-  setTimeout(() => { liveVoices = Math.max(0, liveVoices - 1); }, 450);
+  setTimeout(() => { liveVoices = Math.max(0, liveVoices - 1); }, (SOUND_LEN[name] ?? 0.45) * 1000);
   SOUNDS[name]?.();
 }
 
@@ -374,7 +390,8 @@ export function isLobbyMusicPlaying() {
 // 5 tema chapter + 5 tema World Boss KHUSUS (melodi, akor, bass, ostinato & perkusi sendiri — bukan ambien + drum).
 // Semua nada di rentang yang terdengar di speaker HP (bass ≥ ~80 Hz + harmonik), volume musik di bawah efek suara.
 // ================================================================
-type Inst = "pad" | "choir" | "bell" | "pluck" | "oud" | "lead" | "erhu" | "brass" | "flute";
+/** REVISI v9: instrumen khas Nusantara (gamelan saron, bonang, suling) & Jepang (koto, shakuhachi). */
+type Inst = "pad" | "choir" | "bell" | "pluck" | "oud" | "lead" | "erhu" | "brass" | "flute" | "gamelan" | "bonang" | "suling" | "koto" | "shaku";
 interface Theme {
   bpm: number;
   /** Akor per birama: nada pertama = akar (dimainkan bass), sisanya untuk pad & ostinato. */
@@ -425,6 +442,9 @@ const Em = [52, 64, 67, 71], Fm7 = [53, 65, 69, 72], Dmaj = [50, 62, 66, 69], Cm
 const Am = [45, 60, 64, 69], Fq = [41, 60, 65, 69], Gq = [43, 62, 67, 71], Emq = [40, 59, 64, 67], Eq = [40, 59, 64, 68];
 const Dh = [50, 62, 66, 69], Ebh = [51, 63, 67, 70], Cmh = [48, 60, 63, 67], Bbh = [46, 62, 65, 70];
 const Cmu = [48, 60, 63, 67], Abu = [44, 60, 63, 68], Ebu = [51, 63, 67, 70], Bbu = [46, 62, 65, 70], Fmu = [41, 60, 65, 68], Gu = [43, 62, 67, 71];
+// REVISI v9: laras pelog (pendekatan E-F-G-B-C) untuk Nusantara & tangga nada "in" (D-Eb-G-A-Bb) untuk Jepang
+const Np1 = [52, 64, 67, 71], Np2 = [48, 64, 67, 72], Np3 = [45, 60, 64, 69], Np4 = [53, 65, 69, 72];
+const Jd = [50, 62, 65, 69], Jbb = [46, 62, 65, 70], Jg = [43, 62, 67, 70], Ja = [45, 60, 64, 69], Jeb = [51, 63, 67, 70];
 
 const CHAPTER_THEMES: Theme[] = [
   // I · Hutan Salju Abadi — D minor tenang, lonceng kristal & petikan harpa
@@ -466,6 +486,22 @@ const CHAPTER_THEMES: Theme[] = [
              "G5 . . . Ab5 . G5 .", "F5 . . . C5 . . .", "Eb5 . . . C5 . Ab4 .", "B4 . . . D5 . . ."],
     lead: "flute", leadVol: 0.045, arp: "0---2---", arpInst: "bell", arpVol: 0.03, pad: "choir", padVol: 0.02,
     drums: { timp: "x......." },
+  },
+  // VI · Nusantara (Lantai 21-30) — laras pelog: suling bambu, saron & bonang bersahutan (kotekan), kendang & gong ageng
+  {
+    bpm: 84, chords: [Np1, Np2, Np3, Np1, Np4, Np2, Np3, Np1], bass: "0...0.1.", bassType: "triangle", bassVol: 0.065,
+    melody: ["E5 . G5 . F5 E5 . .", "C5 . B4 . G4 . . .", "E5 F5 G5 . B5 . G5 .", "F5 . E5 . - . . .",
+             "B5 . C6 . B5 G5 . .", "F5 . G5 . E5 . . .", "C5 . E5 . F5 . G5 F5", "E5 . . . - . . ."],
+    lead: "suling", leadVol: 0.05, arp: "01210121", arpInst: "bonang", arpVol: 0.028, pad: "pad", padVol: 0.011,
+    drums: { d: "D..TD.T." }, fill: { d: "D.TTD.TT" }, gongEvery: 4,
+  },
+  // VII · Jepang (Lantai 31-40) — tangga nada "in": shakuhachi di atas petikan koto, taiko lembut di pesisir sakura
+  {
+    bpm: 76, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "0.......", bassType: "triangle", bassVol: 0.065,
+    melody: ["D5 . Eb5 . G5 . . .", "A5 . G5 . Eb5 D5 . .", "Bb4 . D5 . Eb5 . G5 .", "D5 . . . - . . .",
+             "A5 . Bb5 . A5 G5 . .", "Eb5 . G5 . D5 . . .", "Bb4 . A4 . D5 . Eb5 .", "D5 . . . - . . ."],
+    lead: "shaku", leadVol: 0.05, arp: "0-1-2-3-", arpInst: "koto", arpVol: 0.03, pad: "pad", padVol: 0.012,
+    drums: { t: "X.....x." },
   },
 ];
 
@@ -510,6 +546,22 @@ const BOSS_THEMES: Theme[] = [
              "C5 . . Eb5 F5 . Ab5 .", "G5 . F5 . Eb5 . C5 .", "D5 . . . G4 . B4 .", "D5 . . . G5 . . ."],
     lead: "brass", leadVol: 0.06, arp: "02123212", arpInst: "bell", arpVol: 0.02, pad: "choir", padVol: 0.022,
     drums: { timp: "X...x...", k: "x..x..x.", s: "....x...", h: "xxxxxxxx" }, fill: { s: "..x.xxxx", t: "x.x.x.xx" }, gongEvery: 8,
+  },
+  // Lantai 30 · Gajah Mada — gamelan perang: saron memimpin, bonang kotekan cepat, kendang & taiko, gong tiap 2 birama
+  {
+    bpm: 130, chords: [Np1, Np4, Np2, Np1, Np3, Np4, Np2, Np1], bass: "0.00.0.0", bassType: "sawtooth", bassVol: 0.058,
+    melody: ["E5 . E5 F5 G5 . B5 .", "C6 . B5 . G5 . F5 .", "E5 . G5 . F5 . E5 C5", "B4 . . . E5 . . .",
+             "G5 . F5 . E5 . C5 .", "F5 . E5 . C5 . B4 .", "C5 . E5 . F5 . G5 .", "E5 . . . - . . ."],
+    lead: "gamelan", leadVol: 0.06, arp: "01213121", arpInst: "bonang", arpVol: 0.03, pad: "choir", padVol: 0.014,
+    drums: { t: "X..x.x..", d: "D.TTD.T.", k: "x...x..." }, fill: { d: "D.TTDTTT", t: "X.x.xxxx" }, gongEvery: 2,
+  },
+  // Lantai 40 · Oda Nobunaga — shakuhachi mengerang di atas koto cepat & taiko perang, kesan Raja Iblis
+  {
+    bpm: 138, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "00.0.00.", bassType: "sawtooth", bassVol: 0.06,
+    melody: ["D5 . D5 Eb5 G5 . A5 .", "Bb5 . A5 . G5 . Eb5 .", "D5 . G5 . A5 . Bb5 A5", "G5 . . . Eb5 . D5 .",
+             "A5 . . G5 Eb5 . D5 .", "Bb4 . D5 . Eb5 . G5 .", "A5 . Bb5 . A5 . G5 .", "D5 . . . A4 . D5 ."],
+    lead: "shaku", leadVol: 0.06, arp: "01230123", arpInst: "koto", arpVol: 0.03, pad: "choir", padVol: 0.016,
+    drums: { t: "X.xX.x.x", k: "x...x...", s: "....x..." }, fill: { t: "XxXxX.xx", s: "....x.xx" },
   },
 ];
 
@@ -573,6 +625,38 @@ function playInst(bus: AudioNode, inst: Inst, n: number, t: number, dur: number,
       const ng = ctx.createGain(); env(ng, t, vol * 0.25, 0.04, 0.08, 0.15);
       s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.35);
     }
+  } else if (inst === "gamelan") {
+    // Saron/gender: bilah perunggu — nada dasar + dua parsial inharmonik + "ombak" (dua nada sedikit beda → berdenyut)
+    env(g, t, vol, 0.004, 0.01, 1.1); g.connect(bus);
+    osc(g, "sine", f, t, t + 1.2); osc(g, "sine", f * 1.0045, t, t + 1.2);
+    const g2 = ctx.createGain(); env(g2, t, vol * 0.28, 0.003, 0.01, 0.35); g2.connect(bus); osc(g2, "sine", f * 2.76, t, t + 0.4);
+  } else if (inst === "bonang") {
+    // Bonang: gong pencon kecil, dengung lebih pendek & bulat
+    env(g, t, vol, 0.004, 0.01, 0.65); g.connect(bus);
+    osc(g, "sine", f, t, t + 0.7);
+    const g2 = ctx.createGain(); env(g2, t, vol * 0.22, 0.003, 0.01, 0.25); g2.connect(bus); osc(g2, "triangle", f * 2.01, t, t + 0.3);
+  } else if (inst === "suling" || inst === "shaku") {
+    // Suling bambu (Nusantara) / shakuhachi (Jepang): nada "menyendok" naik di awal + desah napas; shakuhachi lebih berat & bernapas
+    const shaku = inst === "shaku";
+    env(g, t, vol, shaku ? 0.09 : 0.05, dur * 0.9, shaku ? 0.28 : 0.2); g.connect(bus);
+    const o = osc(g, "sine", f, t, t + dur + 0.3);
+    o.frequency.setValueAtTime(f * (shaku ? 0.94 : 0.97), t); o.frequency.exponentialRampToValueAtTime(f, t + (shaku ? 0.14 : 0.07));
+    if (dur > 0.4) vibrato(o, t, t + dur + 0.3, shaku ? 4.6 : 5.6, shaku ? 18 : 10, shaku ? 0.35 : 0.22);
+    const g2 = ctx.createGain(); g2.gain.value = shaku ? 0.18 : 0.3; g2.connect(g); osc(g2, "triangle", f * 2, t, t + dur + 0.3);
+    if (noiseBuf) {
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f * (shaku ? 1.5 : 2.2); bp.Q.value = shaku ? 1.6 : 3;
+      const ng = ctx.createGain(); env(ng, t, vol * (shaku ? 0.45 : 0.22), 0.05, shaku ? 0.18 : 0.08, 0.2);
+      s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + (shaku ? 0.5 : 0.35));
+    }
+  } else if (inst === "koto") {
+    // Koto: senar sutra dipetik — terang lalu cepat meredup, sedikit tekukan nada (oshide) setelah petikan
+    const fl = ctx.createBiquadFilter(); fl.type = "lowpass";
+    fl.frequency.setValueAtTime(5200, t); fl.frequency.exponentialRampToValueAtTime(900, t + 0.5);
+    env(g, t, vol, 0.003, 0.01, 0.9); fl.connect(g).connect(bus);
+    const o = osc(fl, "triangle", f, t, t + 1.0);
+    o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.012, t + 0.18); o.frequency.linearRampToValueAtTime(f, t + 0.4);
+    const g2 = ctx.createGain(); g2.gain.value = 0.25; g2.connect(fl); osc(g2, "sawtooth", f, t, t + 0.5);
   } else {
     const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = 2200;
     env(g, t, vol, 0.02, dur * 0.9, 0.15); fl.connect(g).connect(bus);
@@ -591,7 +675,8 @@ function noiseHit(bus: AudioNode, t: number, type: BiquadFilterType, f: number, 
   const s = ctx.createBufferSource(); s.buffer = noiseBuf;
   const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
   if (f2 !== f) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  // REVISI v9: serangan 3 ms untuk perkusi noise (anti klik)
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.003, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(fl).connect(g).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
 function thump(bus: AudioNode, t: number, f0: number, f1: number, vol: number, dur: number, type: OscillatorType = "sine") {
@@ -701,8 +786,8 @@ function startMusic(th: Theme, key: string) {
   }, 100);
 }
 
-/** Indeks chapter 0..4 dari nomor lantai (1-10 Es, 11-20 Lava, 21-30 Qin, 31-40 Persia, 41+ Uruk). */
-function chapterIdx(wave: number) { return wave <= 10 ? 0 : wave <= 20 ? 1 : wave <= 30 ? 2 : wave <= 40 ? 3 : 4; }
+/** Indeks tema dari zona lantai (rules.mobZone): 0 Es, 1 Lava, 2 Tiongkok, 3 Persia, 4 Uruk, 5 Nusantara, 6 Jepang. */
+function chapterIdx(wave: number) { const z = mobZone(wave); return z >= 0 && z < CHAPTER_THEMES.length ? z : 0; }
 
 /**
  * Musik gameplay: tema chapter di lantai biasa, tema World Boss khusus saat World Boss hidup.
