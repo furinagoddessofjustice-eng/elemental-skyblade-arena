@@ -85,18 +85,44 @@ function kerisR(pb: PB) {
   for (let i = 0; i < 7; i++) pb.add(box(0.03, 0.012, 0.06), 0xc8ccd2, [-0.012 + Math.sin(i * 1.4) * 0.012, -0.62, 0.2 + i * 0.055]);
   pb.add(cone(0.016, 0.06, 6), 0xd8dce2, [-0.012, -0.62, 0.6], [PI / 2, 0, 0]).add(box(0.08, 0.03, 0.04), N_GOLD, [-0.012, -0.62, 0.17]).add(cyl(0.018, 0.016, 0.1, 8), N_WOOD, [-0.012, -0.63, 0.1], [PI / 2, 0.4, 0]);
 }
+/** Tameng dipegang tegak di kepalan kiri: muka perisai menghadap searah lengan bawah (ke depan saat kuda-kuda jaga),
+ *  bukan rata menghadap ke langit. Dibangun di bingkai sendiri (muka +Z) lalu diputar ke sumbu lengan. */
+const SHIELD_AT: V3 = [0.014, -0.66, 0.15], SHIELD_ROT: V3 = [1.22, 0, 0];
 function nShield(pb: PB) {
-  // tameng kayu oval berukir surya emas
-  pb.add(cyl(0.24, 0.24, 0.035, 22), N_WOOD, [0.06, -0.5, 0.2], [PI / 2, 0, 0], [0.8, 1, 1.25]).add(sph(0.06, 12, 8), N_GOLD, [0.06, -0.5, 0.225], Z, [1, 1, 0.4]);
-  for (let i = 0; i < 8; i++) pb.add(box(0.012, 0.11, 0.008), N_GOLD2, [0.06, -0.5, 0.225], [0, 0, (i / 8) * TAU]);
+  // tameng kayu oval berukir surya Majapahit emas + bingkai rotan, tali genggam di belakang
+  pb.group((q) => {
+    q.add(cyl(0.24, 0.24, 0.035, 26), N_WOOD, [0, 0, 0.02], [PI / 2, 0, 0], [0.78, 1, 1.28])
+      .add(tor(0.24, 0.016, TAU, 32), N_BATIK2, [0, 0, 0.04], Z, [0.78, 1.28, 1])
+      .add(tor(0.15, 0.008, TAU, 28), N_GOLD, [0, 0, 0.042], Z, [0.78, 1.28, 1])
+      .add(sph(0.06, 14, 10), N_GOLD, [0, 0, 0.045], Z, [1, 1, 0.5])
+      .add(sph(0.022, 8, 6), N_RED, [0, 0, 0.075]);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; q.add(plate([[-0.016, 0], [0.016, 0], [0, 0.07]], 0.006, 0.002), N_GOLD2, [Math.sin(a) * 0.06, Math.cos(a) * 0.06, 0.045], [0, 0, -a]); }
+    for (const sy of [-1, 1]) q.add(plate([[-0.05, 0], [0.05, 0], [0, 0.07]], 0.006, 0.002), N_RED, [0, sy * 0.22, 0.04], [0, 0, sy > 0 ? 0 : PI]);
+    q.add(box(0.03, 0.12, 0.02), 0x3a2414, [0, 0, -0.01]);
+  }, SHIELD_AT, SHIELD_ROT);
 }
 function nSpear(pb: PB) {
   pb.add(cyl(0.018, 0.018, 2.3, 8), N_WOOD, [-0.012, -0.6, 0.45], [PI / 2 - 0.1, 0, 0]).add(plate([[0, 0], [0.04, 0.08], [0.025, 0.26], [0, 0.32], [-0.025, 0.26], [-0.04, 0.08]], 0.014, 0.004), 0xd0d4da, [-0.012, -0.48, 1.6], [PI / 2 - 0.1, 0, 0])
     .add(cyl(0.03, 0.03, 0.05, 8), N_GOLD, [-0.012, -0.5, 1.56], [PI / 2 - 0.1, 0, 0]).add(sph(0.04, 8, 6), N_RED, [-0.012, -0.52, 1.5]);
 }
-function nBow(pb: PB) {
-  pb.add(tor(0.55, 0.014, PI * 0.9, 24), N_WOOD, [0.04, -0.6, 0.1], [0, PI / 2, PI / 2 + PI * 0.05]).add(cyl(0.004, 0.004, 1.0, 4), 0xeeeeee, [0.04, -0.6, -0.05]);
+/**
+ * Busur dipegang tegak di kepalan kiri. Pose pemanah: lengan kiri lurus ke depan sehingga sumbu lokal −Y lengan = arah bidik
+ * dan +Z lokal = ke atas. Bilah busur melengkung ke arah sasaran (−Y), tali di sisi pemanah (+Y), anak panah terpasang di tali.
+ */
+function bowAt(pb: PB, len: number, low: number, wood: number, tipCol: number, str: number, arrow: number, asym = 0) {
+  const hx = 0.012, hy = -0.62, hz = 0.13;
+  const up = len * (1 + asym), dn = len * (1 - asym);
+  const limb = (dir: number, L: number) => pb.add(taper([[hx, hy, hz], [hx, hy - 0.05, hz + dir * L * 0.45], [hx, hy - 0.02, hz + dir * L * 0.82], [hx, hy + 0.06, hz + dir * L]], 0.02, 0.009, 12, 6), wood)
+    .add(cone(0.014, 0.05, 6), tipCol, [hx, hy + 0.07, hz + dir * (L + 0.02)], [dir > 0 ? 0 : PI, 0, 0]);
+  limb(1, up); limb(-1, dn);
+  pb.add(cyl(0.026, 0.026, 0.1, 10), low, [hx, hy - 0.005, hz]);
+  // tali busur lurus dari ujung ke ujung
+  pb.aim(cyl(0.004, 0.004, up + dn, 4), str, [hx, hy + 0.06, hz + (up - dn) / 2], [0, 0, 1]);
+  // anak panah terpasang: dari tali menembus pegangan ke depan
+  pb.aim(cyl(0.006, 0.006, 0.62, 5), arrow, [hx + 0.02, hy - 0.2, hz], [0, -1, 0]).aim(cone(0.016, 0.06, 4), 0xd8dce2, [hx + 0.02, hy - 0.53, hz], [0, -1, 0]);
+  for (const a of [0, 2.1, 4.2]) pb.add(box(0.002, 0.07, 0.03), 0xf2ece0, [hx + 0.02 + Math.sin(a) * 0.012, hy + 0.04, hz + Math.cos(a) * 0.012]);
 }
+function nBow(pb: PB) { bowAt(pb, 0.55, N_RED, N_WOOD, N_GOLD, 0xeeeeee, 0x8a6a40); }
 function archerTorso(pb: PB) {
   pb.add(lathe([[0.15, 0], [0.17, 0.2], [0.18, 0.42], [0.14, 0.55], [0.07, 0.6]], 20), N_SKIN, Z, Z, [1, 1, 0.78]);
   pb.add(cloth(0.2, 0.26, 0.4, 0.03, 0), N_GREEN, [0, 0.52, 0.0], Z);
@@ -175,8 +201,8 @@ function yariR(pb: PB) {
   pb.add(cyl(0.017, 0.017, 2.6, 8), J_LACQ, [-0.012, -0.6, 0.5], [PI / 2 - 0.08, 0, 0]).add(cone(0.022, 0.32, 4), J_STEEL, [-0.012, -0.48, 1.86], [PI / 2 - 0.08, 0, 0]);
 }
 function yumiL(pb: PB) {
-  // yumi asimetris panjang
-  pb.add(tor(0.8, 0.013, PI * 0.8, 28), J_LACQ, [0.04, -0.4, 0.08], [0, PI / 2, PI / 2 + 0.2]).add(cyl(0.004, 0.004, 1.5, 4), J_WHITE, [0.04, -0.45, -0.1]);
+  // yumi asimetris panjang: pegangan di sepertiga bawah, bilah atas jauh lebih panjang
+  bowAt(pb, 0.62, 0xb02020, J_LACQ, J_GOLD, J_WHITE, 0x9a8058, 0.42);
 }
 function ashigaruTorso(pb: PB) {
   doArmor(pb, J_LACQ, J_RED2);
@@ -232,27 +258,33 @@ export function poseRegionPart(kind: number, part: number, e: MobLike, t: number
   const ph = e.anim * (kind === 4 ? 5.5 : 8.5) + e.id * 1.37, s = Math.sin(ph), run = Math.min(1, Math.abs(s) + 0.4);
   const breathe = Math.sin(t * 2.1 + e.id) * 0.03;
   switch (part) {
-    case 0: out.x = 0.06 + Math.abs(s) * 0.04 + breathe - flinch * 0.3 + w * (kind === 4 ? -0.3 + snap * 0.7 : -0.08 + snap * 0.3); out.y = kind === 3 ? -0.6 : w ? (wk - 0.5) * 0.9 : s * 0.12; return;
+    case 0: out.x = 0.06 + Math.abs(s) * 0.04 + breathe - flinch * 0.3 + w * (kind === 4 ? -0.3 + snap * 0.7 : -0.08 + snap * 0.3); out.y = kind === 3 ? -0.6 + s * 0.04 : w ? (wk - 0.5) * 0.9 : s * 0.12; return;
     case 1: out.x = -0.04 + flinch * 0.3; out.y = kind === 3 ? 0.6 : Math.sin(t * 0.7 + e.id * 2.1) * 0.2; return;
     case 2:
-      if (kind === 3) { out.x = -1.5; out.y = 0.6; out.z = 0.3 + (w ? -wk * 0.5 : 0); }
+      // pemanah: siku kanan diangkat sejajar bahu, tangan menarik tali sampai ke dagu (makin jauh saat membidik)
+      if (kind === 3) { out.x = -1.57; out.z = -0.9; }
       else if (kind === 5) { out.x = w ? -2.6 * wk + snap * 1.2 - 0.4 : -0.8 + Math.sin(t * 2 + e.id) * 0.15; out.z = 0.2; }
       else if (kind === 1) { out.x = w ? -1.1 - wk * 0.3 + snap * 0.5 : -0.4 + s * 0.12; out.z = 0.08; }
       else { out.x = w ? -2.7 * wk + snap * 1.5 - 0.2 : -0.45 + s * 0.4 * run; out.z = w ? 0.25 + snap * 0.35 : 0.12; out.y = w ? -snap * 0.6 : 0; }
       return;
     case 3:
-      if (kind === 3) { out.x = -1.55; out.y = -0.2; }
+      // lengan busur lurus ke sasaran (badan menyamping −0.6 rad, lengan dikoreksi +0.6 rad agar busur tetap ke depan)
+      if (kind === 3) { out.x = -1.57 - flinch * 0.2; out.z = 0.6; }
+      // perisai: lengan atas maju, lengan bawah datar ke depan → muka tameng tegak menghadap musuh
+      else if (kind === 0) { out.x = w ? -0.7 - flinch * 0.2 : -0.5 - s * 0.06 - flinch * 0.3; out.z = -0.12; }
       else if (kind === 4) { out.x = w ? -2.7 * wk + snap * 2 - 0.3 : -0.2 - s * 0.3; out.z = -0.25; }
-      else if (kind === 0 && w) { out.x = -0.9; out.z = -0.3; }
       else { out.x = -0.5 - s * 0.3 * run - flinch * 0.3; out.z = -0.15; }
       return;
     case 4: out.x = -s * (kind === 4 ? 0.45 : 0.7) - (w ? 0.35 : 0); out.z = 0.04; return;
     case 5: out.x = s * (kind === 4 ? 0.45 : 0.7) + (w ? 0.25 : 0); out.z = -0.04; return;
     case 6:
-      if (kind === 3) { out.x = -1.2 - (w ? wk * 0.6 : 0.2); return; }
+      if (kind === 3) { out.z = 2.75 + (w ? wk * 0.25 : 0.05 * Math.sin(t * 2 + e.id)); return; }
       if (kind === 1) { out.x = w ? -0.8 * wk - 0.1 : -0.5 - s * 0.1; return; }
       out.x = w ? -1.3 * wk - 0.08 : -0.35 - Math.max(0, -s) * 0.6 * run - breathe; return;
-    case 7: out.x = kind === 3 ? -0.05 : -0.6 - Math.max(0, s) * 0.4 * run - flinch * 0.3; return;
+    case 7:
+      if (kind === 3) { out.x = 0; return; }
+      if (kind === 0) { out.x = w ? -0.55 : -0.75 + s * 0.06; return; }
+      out.x = -0.6 - Math.max(0, s) * 0.4 * run - flinch * 0.3; return;
     case 8: out.x = (w ? 0.35 : 0.08) + Math.max(0, Math.sin(ph + 1.1)) * 1.0 * run * (w ? 0.3 : 1); return;
     case 9: out.x = (w ? 0.25 : 0.08) + Math.max(0, Math.sin(ph + 1.1 + PI)) * 1.0 * run * (w ? 0.3 : 1); return;
   }
