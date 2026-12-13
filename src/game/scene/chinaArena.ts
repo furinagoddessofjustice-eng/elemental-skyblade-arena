@@ -3,7 +3,7 @@
 // - Di luar arena: halaman istana, tangga marmer bertingkat menuju istana megah beratap lengkung ganda, gapura pailou,
 //   prajurit penjaga berbaris, lentera, panji berkibar, singa batu, pohon pinus.
 // - Pemandangan: lautan awan di jurang, puncak karst menjulang berlumut & berpinus, kuil/pagoda tinggi di tebing,
-//   air terjun, bangau & burung layang-layang beterbangan, pegunungan biru berlapis di kejauhan.
+//   air terjun (REVISI v5: 16 air terjun bertingkat), bangau & burung layang-layang beterbangan, pegunungan biru berlapis di kejauhan.
 // - Colosseum Qin: tribun bertingkat TERBUKA (tidak ada tutup silinder yang menutupi lantai — bug lama), penonton bersorak,
 //   balkon kaisar, panji hitam-merah Qin, anglo api. Bangunan dekat kamera memudar (dither) agar tidak menghalangi pandangan.
 import * as THREE from "three";
@@ -791,7 +791,7 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
     for (const p of placed) { peakGeos.push(karstPeak(r, p, nP)); peaks.push(p); }
     // REVISI HD: titik air terjun diambil dari permukaan tebing ASLI (sampling vertex) agar air menempel ke tebing,
     // keluar dari mata air di teras batu — tidak lagi "melayang tiba-tiba" di pucuk tebing.
-    const nearIdx = placed.map((p, i) => ({ i, d: Math.hypot(p.x, p.z) })).sort((a, b) => a.d - b.d).slice(0, 6).map((o) => o.i);
+    const nearIdx = placed.map((p, i) => ({ i, d: Math.hypot(p.x, p.z) })).sort((a, b) => a.d - b.d).slice(0, 12).map((o) => o.i);
     const fallSpots: { p: Peak; a: number; ySrc: number; rSrc: number; yMid: number; rMid: number; yLow: number; rLow: number }[] = [];
     const surfR = (g: THREE.BufferGeometry, p: Peak, a: number, y0: number, y1: number) => {
       const pos = g.getAttribute("position") as THREE.BufferAttribute; let best = 0;
@@ -803,9 +803,12 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
       }
       return best || p.r;
     };
-    nearIdx.slice(0, 5).forEach((pi, k) => {
+    // REVISI v5: air terjun jauh lebih banyak — 11 tebing terdekat punya air terjun, 5 terdekat punya DUA (kembar kiri-kanan)
+    const wfList: [number, number][] = [];
+    nearIdx.slice(0, 11).forEach((pi, k) => { wfList.push([pi, k % 2 ? 0.45 : -0.45]); if (k < 5) wfList.push([pi, k % 2 ? -0.75 : 0.75]); });
+    wfList.forEach(([pi, side]) => {
       const p = placed[pi]!, g = peakGeos[pi]!;
-      const a = Math.atan2(-p.z, -p.x) + (k % 2 ? 0.45 : -0.45);       // menghadap arena (terlihat pemain)
+      const a = Math.atan2(-p.z, -p.x) + side;       // menghadap arena (terlihat pemain)
       const H = p.h - p.base, ySrc = p.base + H * 0.68, yMid = p.base + H * 0.42, yLow = -36;
       fallSpots.push({ p, a, ySrc, rSrc: surfR(g, p, a, ySrc - 3, ySrc + 3), yMid, rMid: surfR(g, p, a, yMid - 3, yMid + 3), yLow, rLow: surfR(g, p, a, yLow - 4, yLow + 4) });
     });
