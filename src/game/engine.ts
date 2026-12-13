@@ -62,6 +62,7 @@ import {
   legacyWave,
   bossStackGain,
   WORLD_BOSS_EVERY,
+  GAJAH_BOSS, ODA_BOSS, GAJAH, ODA, NUSA_MOB_ATK, JAPAN_MOB_ATK, isWideRegionStage,
 } from "./rules";
 
 export const FX = {
@@ -195,7 +196,9 @@ export interface Enemy {
 /** Gerakan boss yang dikendalikan simulasi; scene hanya membaca e.x / e.y / e.z. */
 export interface BossMove { t: number; dur: number; x0: number; z0: number; x1: number; z1: number; h: number; dust: number; }
 /** Jenis visual skill boss (dibaca scene/bossFx.ts). */
-export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17, QINWAVE: 18, AKINAKES: 19, SAGARIS: 20, SUNSPEAR: 21, SUNDISC: 22, GOUJIAN: 23, CHARIOT: 24, LAMASSU: 25, CYLINDER: 26, COLUMN: 27, FIREFIELD: 28, SUNRAY: 29 } as const;
+export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17, QINWAVE: 18, AKINAKES: 19, SAGARIS: 20, SUNSPEAR: 21, SUNDISC: 22, GOUJIAN: 23, CHARIOT: 24, LAMASSU: 25, CYLINDER: 26, COLUMN: 27, FIREFIELD: 28, SUNRAY: 29,
+  // REGION BARU Nusantara & Jepang — efek baru (tidak meniru World Boss lain), digambar oleh scene/regionFx.ts
+  RKERIS: 30, RSTONE: 31, RROOT: 32, RSTORM: 33, RSLASH: 34, RTROOP: 35, RBULLET: 36, RGUNNER: 37, RFLARE: 38, RFIRE: 39, RRING: 40, RSUN: 41, RWAVE: 42, RFOX: 43, RBOLT: 44, RHEAD: 45, RPETAL: 46, RCLUB: 47, RSMOKE: 48 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -634,6 +637,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   }
   // REVISI Qin Shi Huang: kuda-kuda Heavenly Hand / Goujian's Parry — kebal & langsung membalas.
   if (e.boss === 5 && e.kind === 2 && qinInvuln(g)) return;
+  // REGION BARU: Tangkisan Shogun (Oda) — serangan ditangkis lalu dibalas tusukan + terpental.
+  if (e.boss === ODA_BOSS && e.kind === 2 && odaParry(g, e)) return;
   const asc = ascension(g.bossKills);
   const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini) ? BOSS_BLESSING.damage : 1;
   const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
@@ -761,7 +766,14 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
     cyrusPhaseShift(g, e);
   }
-  if (e.kind === 2 && e.boss >= 3 && e.boss !== KING_BOSS && e.boss !== 5 && e.boss !== 6 && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
+  if (e.kind === 2 && (e.boss === GAJAH_BOSS || e.boss === ODA_BOSS) && e.hp <= 0 && e.lives > 1) {
+    // REGION BARU: Gajah Mada & Oda — 3 BAR NYAWA TERPISAH, tiap bar pecah = transisi fase.
+    e.lives--; e.hp = e.maxHp;
+    e.phase = Math.min(3, e.phase + 1);
+    e.stagger = e.maxStagger; e.staggerT = 0; e.staggerRecovery = 2;
+    regionPhaseShift(g, e);
+  }
+  if (e.kind === 2 && e.boss >= 3 && e.boss !== KING_BOSS && e.boss !== 5 && e.boss !== 6 && e.boss !== GAJAH_BOSS && e.boss !== ODA_BOSS && e.phase === 1 && e.hp <= 0 && e.lives === 2) {
     e.lives = 1; e.hp = e.maxHp;
     lockBoss(g, e, 2.0);
     e.phase = 2; e.spawnT = 1.2;
@@ -791,7 +803,7 @@ function kill(g: Game, e: Enemy) {
   if (g.bossNuke?.boss === e.boss) g.bossNuke = null;
   g.kills++;
   sfx(g, "kill");
-  puff(g, e.kind !== 2 ? ZONE_COLORS[e.zone] ?? 0 : e.boss >= 3 ? [0, 4, 1, 1][e.boss - 3] ?? 1 : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
+  puff(g, e.kind !== 2 ? ZONE_COLORS[e.zone] ?? 0 : e.boss >= 3 ? wbColour(e.boss) : 4, e.x, e.r, e.z, e.kind === 2 ? 80 : 14, e.kind === 2 ? 12 : 6);
   if (e.kind !== 2 && e.zone === 1) {
     g.tele.push({ shape:0,x:e.x,z:e.z,yaw:0,r:3.5,ang:0,t:0,dur:1,dmg:e.atk*.8,c:4,v:2 });
   }
@@ -811,7 +823,7 @@ function kill(g: Game, e: Enemy) {
     g.shake = 1;
     sfx(g, "ascend");
     addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 1, 8, 0, 1);
-    if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, [0, 4, 1, 1][e.boss - 3] ?? 1);
+    if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, wbColour(e.boss));
     if (g.wave === FINAL_STAGE && e.boss === 6 && !g.bossTest) {
       // Bukan akhir: gerbang emas menuju Lantai 101 terbuka
       g.banner = { text: `GERBANG EMAS TERBUKA… LANTAI ${SECRET_STAGE}`, t: 4 };
@@ -2373,7 +2385,7 @@ function aliUpdate(g: Game, dt: number) {
 
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
   const a = rnd() * TAU;
-  const r = kind === 2 ? 12 : 12 + rnd() * (isFrostStage(g.wave) || isVolcanoStage(g.wave) || isChinaStage(g.wave) || isPersiaStage(g.wave) ? 13 : 7);
+  const r = kind === 2 ? 12 : 12 + rnd() * (isWideRegionStage(g.wave) ? 13 : 7);
   const boss = kind === 2 ? bossType(g.wave) : 0;
   const mini = kind === 2 && boss < 3 ? miniBossIndex(g.wave) : -1;
   const base = mini >= 0 ? MINI_BOSSES[mini] : kind === 2 ? bossDef(boss) : ENEMY_STATS[kind];
@@ -2387,11 +2399,12 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const elite = kind !== 2 && legacyWave(g.wave) >= 30 && rnd() < Math.min(0.1 + (legacyWave(g.wave) - 30) * 0.004, HOSTILE_ATK.eliteCap) ? 1 + Math.floor(rnd() * 3) : 0;
   const atkScale = kind !== 2 || king ? 1 : boss >= 3 ? HOSTILE_ATK.world : HOSTILE_ATK.boss;
   const shield = kind === 2 ? (boss >= 4 && !king ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
-  const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 ? 4 : boss === 5 ? 2 : 1) : barrier;
-  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, lives: king ? KING.lives : kind === 2 && boss === 5 ? QIN.lives : kind === 2 && boss === 6 ? CYRUS.lives : kind === 2 && boss >= 3 ? 2 : 1, maxLives: king ? KING.lives : kind === 2 && boss === 5 ? QIN.lives : kind === 2 && boss === 6 ? CYRUS.lives : kind === 2 && boss >= 3 ? 2 : 1, stagger: hp * .12, maxStagger: hp * .12, staggerT: 0, staggerRecovery: 0, aura: -1, auraT: 0, reactionCd: 0, shredT: 0, zone: mobZone(g.wave), tacticT: 3 + rnd() * 3, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul * atkScale * (kind !== 2 && mobZone(g.wave) === 2 ? CHINA_MOB_ATK : kind !== 2 && mobZone(g.wave) === 3 ? PERSIA_MOB_ATK : 1), r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false, mini: mini >= 0 ? mini : undefined, mv: null });
-  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? [0, 4, 1, 1][boss - 3] ?? 1 : 4);
+  const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 || boss === ODA_BOSS ? 4 : boss === 5 ? 2 : 1) : barrier;
+  const lives3 = boss === 5 ? QIN.lives : boss === 6 ? CYRUS.lives : boss === GAJAH_BOSS ? GAJAH.lives : boss === ODA_BOSS ? ODA.lives : 2;
+  g.enemies.push({ id: g.nextId++, kind, boss, shield, maxShield: shield, shieldEl, elite, lives: king ? KING.lives : kind === 2 && boss >= 3 ? lives3 : 1, maxLives: king ? KING.lives : kind === 2 && boss >= 3 ? lives3 : 1, stagger: hp * .12, maxStagger: hp * .12, staggerT: 0, staggerRecovery: 0, aura: -1, auraT: 0, reactionCd: 0, shredT: 0, zone: mobZone(g.wave), tacticT: 3 + rnd() * 3, phase: 1, attack: -1, x, z, y: 0, yaw: 0, hp, maxHp: hp, atk: base.atk * atkMul * atkScale * (kind !== 2 ? [1, 1, CHINA_MOB_ATK, PERSIA_MOB_ATK, 1, NUSA_MOB_ATK, JAPAN_MOB_ATK][mobZone(g.wave)] ?? 1 : 1), r: base.r, speed: base.speed * (0.9 + rnd() * 0.2) * (elite === 2 ? 1.35 : 1), bindT: 0, vulnT: 0, slowT: 0, freezeT: 0, hitT: 0, wind: 0, atkCd: (1 + rnd()) * (elite === 2 ? 0.72 : 1), anim: rnd() * 6, spawnT: 0.7, dead: false, mini: mini >= 0 ? mini : undefined, mv: null });
+  addFx(g, FX.RING, x, 0.1, z, 0.7, base.r * 2.5, 0, kind === 2 && boss >= 3 ? wbColour(boss) : 4);
   if (kind === 2 && boss >= 3) {
-    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, [0, 4, 1, 1][boss - 3] ?? 1);
+    addFx(g, FX.DOME, x, 0, z, 1.2, base.r * 3, 0, wbColour(boss));
     g.shake = 0.7;
   }
   if (king) {
@@ -2608,7 +2621,7 @@ function updateWorldNuke(g: Game, dt: number) {
         g.tele = g.tele.filter((t) => t.owner !== e.id);
         sched(g, 1.3, () => { if (!e.dead && g.phase === "playing") g.banner = { text: CYRUS.text.tired, t: 2.6 }; });
       }
-      const colour = [0, 4, 1, 1][e.boss - 3] ?? 1;
+      const colour = wbColour(e.boss);
       // REVISI Koresh: sisa efek boss lama (gerhana hitam + pedang penghakiman) dihapus — cukup ledakan api suci emas
       addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
       if (n.boss === 6) addFx(g, FX.BEAM, n.x, 0, n.z, 1.0, 3.2, 0, 1);
@@ -2623,6 +2636,8 @@ function updateWorldNuke(g: Game, dt: number) {
 }
 
 // ---------------------------------------------------------------- Boss skill helpers (boss biasa & World Boss)
+/** Warna tema World Boss (palette): Cerberus es, Agni merah, Qin/Cyrus/Gilgamesh/Gajah Mada emas, Oda merah. */
+function wbColour(boss: number) { return boss === 3 ? 0 : boss === 4 || boss === ODA_BOSS ? 4 : 1; }
 function bfx(g: Game, k: number, x: number, y: number, z: number, dur: number, o: Partial<Pick<BFx, "x2" | "y2" | "z2" | "d" | "r" | "yaw" | "c">> = {}) {
   const b: BFx = { k, x, y, z, x2: o.x2 ?? x, y2: o.y2 ?? 0, z2: o.z2 ?? z, t: 0, d: o.d ?? 0, dur, r: o.r ?? 1, yaw: o.yaw ?? 0, c: o.c ?? 0 };
   if (g.bfx.length < 260) g.bfx.push(b);
@@ -2632,7 +2647,7 @@ function bfx(g: Game, k: number, x: number, y: number, z: number, dur: number, o
 /** Warna efek pendaratan sesuai tema boss (mini boss / World Boss). */
 function bossTint(e: Enemy) {
   if (e.mini !== undefined) return MINI_BOSSES[e.mini]?.c ?? 2;
-  return [0, 4, 1, 1][e.boss - 3] ?? 2;
+  return wbColour(e.boss);
 }
 function bossMove(g: Game, e: Enemy, dur: number, x1: number, z1: number, h: number, dust = 0) {
   const end = constrainTerrain(g.wave, x1, z1);
@@ -2732,6 +2747,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   let wind = 1.8;
   if (id >= 12 && id <= 15) { chinaMiniSkill(g, e, id, skill, W, alive); return; }
   if (id >= 4 && id <= 7) { persiaMiniSkill(g, e, id, skill, W, alive); return; }
+  if (id >= 16 && id <= 23) { regionMiniSkill(g, e, id, skill, W, alive); return; }
 
   if (id === 0) {
     if (skill === 0) {
@@ -3108,6 +3124,8 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
 function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   if (e.boss === 5) { qinAI(g, e, d, dt, sm); return; }
   if (e.boss === 6) { cyrusAI(g, e, d, dt, sm); return; }
+  if (e.boss === GAJAH_BOSS) { gajahAI(g, e, d, dt, sm); return; }
+  if (e.boss === ODA_BOSS) { odaAI(g, e, d, dt, sm); return; }
   const p = g.p;
   if (g.bossNuke?.boss === e.boss) { e.wind = Math.max(e.wind, 0.2); return; }
   if (updateBossMove(g, e, dt)) return;
@@ -3135,7 +3153,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     else pat = list[Math.floor(rnd() * list.length)]!;
   } else pat = e.attack === 0 ? 1 : e.attack === 1 ? 0 : Math.floor(rnd() * 2);
   e.attack = pat;
-  const colour = [0, 4, 1, 1][e.boss - 3] ?? 1;
+  const colour = wbColour(e.boss);
   if (pat === 7) { beginWorldNuke(g, e); return; }
   const T = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, v = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, colour, ang, v, yaw);
   const sy = Math.sin(e.yaw), cy = Math.cos(e.yaw);
@@ -5817,7 +5835,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   if (g.phase === "playing" && g.hitstop > 0) { g.hitstop = max0(g.hitstop - real); return; }
   const dt = real * (g.phase === "playing" && g.slowmo > 0 ? GIL_Q.slowScale : 1);
   // REVISI v8: stun counter Qin (2 dtk) — hero tak bisa menyerang/skill/ulti/dash selama terpental & pusing
-  const stunnedByQin = g.phase === "playing" && (g.qin?.stunT ?? 0) > 0;
+  const stunnedByQin = g.phase === "playing" && ((g.qin?.stunT ?? 0) > 0 || regionStunned(g));
   const skill = inp.skill && !stunnedByQin;
   const burst = inp.burst && !stunnedByQin;
   const skill2 = inp.skill2 && !stunnedByQin;
@@ -5948,7 +5966,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const fZ = -Math.cos(inp.camYaw);
   const wx = fX * my - fZ * mx;
   const wz = fZ * my + fX * mx;
-  const qinStun = (g.qin?.stunT ?? 0) > 0;
+  const qinStun = (g.qin?.stunT ?? 0) > 0 || regionStunned(g) || regionRooted(g);
   const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0 || qinStun;
   p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted;
   const arthurE = g.active === 5 && h.eT > 0;
@@ -6265,7 +6283,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     if (e.kind === 2) bossAI(g, e, d, dt, sm);
     else if (e.zone === 2 && drill(g, e, d, dt, sm)) { /* dikomandoi Sun Tzu */ }
     else if (e.zone === 3 && persiaMob(g, e, d, dt, sm)) { /* REVISI v5: AI mob Persia baru */ }
-    else if (e.kind === 5 || (e.zone === 3 && e.kind !== 0 && e.kind !== 4)) {
+    else if (e.kind === 5 || (e.zone === 3 && e.kind !== 0 && e.kind !== 4) || (e.zone >= 5 && e.kind === 3)) {
       // Shaman / Acolyte: Menjaga jarak dan memanggil sihir bioma di posisi pemain
       e.yaw = Math.atan2(dx, dz);
       e.atkCd -= dt * sm;
@@ -6279,12 +6297,15 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       if (e.atkCd <= 0 && d < 16 && g.tele.length < 12) {
         const v = 0;
         const rad = e.zone === 1 ? 3.4 : e.zone === 2 ? 3.0 : 2.6;
-        if (e.zone === 2) {
+        if (e.zone === 2 || (e.zone >= 5 && e.kind === 3)) {
           // REVISI v3: Pemanah — satu anak panah biasa per tembakan (garis sempit, mudah dihindari ke samping).
           chinaArrow(g, e, 0.5);
+        } else if (e.zone >= 5) {
+          // REGION BARU: Dukun Teluh (asap teluh hijau) / Onna-Onmyoji (3 jimat ofuda ungu kecil)
+          regionCaster(g, e);
         } else
         g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: rad, ang: 0, t: 0, dur: 1.05, dmg: e.atk * 1.1, c: e.zone === 3 ? 7 : ZONE_COLORS[e.zone] ?? 4, v, owner: e.id });
-        e.atkCd = e.zone === 2 ? 3.2 + rnd() * 1.4 : 2.8 + rnd() * 1.2;
+        e.atkCd = e.zone === 2 || e.zone >= 5 ? 3.2 + rnd() * 1.4 : 2.8 + rnd() * 1.2;
         e.wind = 0.6;
         sfx(g, "tele");
       }
@@ -6296,7 +6317,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       // Skill Khusus per Jenis Mob & Zona saat cooldown selesai:
       // Kind 1: Goblin / Stalker Phase-Dash di Zona Void (Teleportasi ke belakangmu)
       // REVISI: Prajurit Tombak (zona 2) — tusukan menerjang lurus bertelegraf, bukan teleport.
-      if (e.kind === 1 && e.zone === 2 && e.atkCd <= 0 && d > 3 && d < 8 && rnd() < 0.3 && g.tele.length < 12) {
+      if (e.kind === 1 && (e.zone === 2 || e.zone >= 5) && e.atkCd <= 0 && d > 3 && d < 8 && rnd() < 0.3 && g.tele.length < 12) {
         g.tele.push({ shape: 1, x: e.x, z: e.z, yaw: e.yaw, r: 6.5, ang: 0.14, t: 0, dur: 0.8, dmg: e.atk * 0.8, c: 4, elite: e.elite, owner: e.id });
         const ux = Math.sin(e.yaw), uz = Math.cos(e.yaw), self = e;
         sched(g, 0.75, () => { if (self.dead) return; const b = constrainTerrain(g.wave, self.x + ux * 4.5, self.z + uz * 4.5); self.x = b.x; self.z = b.z; puff(g, 4, self.x, 0.4, self.z, 10, 5); });
@@ -6321,7 +6342,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       }
 
       // Kind 0: Slime Leap Telegraf (Lompatan Menimpa)
-      if (e.kind === 0 && e.zone !== 2 && e.atkCd <= 0 && d < 5.5 && rnd() < 0.35 && g.tele.length < 12) {
+      if (e.kind === 0 && e.zone !== 2 && e.zone < 5 && e.atkCd <= 0 && d < 5.5 && rnd() < 0.35 && g.tele.length < 12) {
         g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.8, ang: 0, t: 0, dur: 0.85, dmg: e.atk * 0.9, c: ZONE_COLORS[e.zone] ?? 0, owner: e.id });
         e.wind = 0.5;
         e.atkCd = 3.0 + rnd();
@@ -6330,10 +6351,10 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       if (e.wind > 0) {
         e.wind -= dt * sm;
         if (e.wind <= 0) {
-          if (e.zone === 2) addFx(g, FX.SLASH, e.x + Math.sin(e.yaw) * 0.9, 1.1, e.z + Math.cos(e.yaw) * 0.9, 0.3, 1.8, e.yaw, 4, e.id % 2);
+          if (e.zone === 2 || e.zone >= 5) addFx(g, FX.SLASH, e.x + Math.sin(e.yaw) * 0.9, 1.1, e.z + Math.cos(e.yaw) * 0.9, 0.3, 1.8, e.yaw, 4, e.id % 2);
           if (d < reach + 0.8) {
             const before = g.hp;
-            hurt(g, e.zone === 2 && e.kind !== 4 ? e.atk * 0.85 : e.atk, e.kind !== 3);
+            hurt(g, (e.zone === 2 || e.zone >= 5) && e.kind !== 4 ? e.atk * 0.85 : e.atk, e.kind !== 3);
             if (e.elite === 1 && g.hp < before) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05);
           }
           if (e.kind === 4) {
@@ -6351,7 +6372,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
           e.wind = e.kind === 0 ? 0.4 : e.kind === 3 ? 0.3 : e.kind === 4 ? 0.85 : 0.5;
         }
       }
-      e.y = e.zone === 2 ? 0 : e.kind === 0 ? Math.abs(Math.sin(e.anim * 5)) * 0.45 : e.kind === 3 ? 1.2 + Math.sin(g.time * 3 + e.id) * 0.3 : 0;
+      e.y = e.zone === 2 || e.zone >= 5 ? 0 : e.kind === 0 ? Math.abs(Math.sin(e.anim * 5)) * 0.45 : e.kind === 3 ? 1.2 + Math.sin(g.time * 3 + e.id) * 0.3 : 0;
     }
     for (const o of es) {
       if (o === e || o.dead) continue;
@@ -6374,6 +6395,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   updateWorldNuke(g, dt);
   updateKing(g, dt);
   updateQin(g, dt);
+  updateRegion(g, dt);
 
   // boss telegraphs
   for (const t of g.tele) {
@@ -6491,4 +6513,738 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     if (g.wave === SECRET_STAGE) g.banner = { text: `LANTAI ${SECRET_STAGE} — TRIAL OF HUMANITY`, t: 3.5 };
     else if (g.banner.t <= 0.5) g.banner = { text: isWorldBossWave(g.wave) ? `Stage ${g.wave} — WORLD BOSS` : waveSpec(g.wave).boss ? `Stage ${g.wave} — BOSS` : `Stage ${g.wave}`, t: 2.2 };
   }
+}
+// =====================================================================================================
+// REGION BARU — NUSANTARA (Lantai 21-30) & JEPANG (Lantai 31-40)
+//  · World Boss Mahapatih Gajah Mada (Lantai 30) & Oda Nobunaga (Lantai 40): 3 bar nyawa terpisah.
+//  · 8 mini-boss/elit baru (MINI_BOSSES 16-23) dan mob region (Dukun Teluh, Onna-Onmyoji, pemanah, tombak).
+//  · Status pemain khusus region: stun, jerat (root), terbakar, terpental, gelombang kejut & jalur peluru.
+// =====================================================================================================
+interface RegionFire { x: number; z: number; x2: number; z2: number; w: number; t: number; tick: number; dmg: number }
+interface RegionRing { x: number; z: number; r: number; speed: number; max: number; d: number; dmg: number; frac: number; band: number; hit: boolean }
+interface RegionLane { x: number; z: number; x2: number; z2: number; t: number; dmg: number; w: number }
+interface RegionPillar { a: number; r: number; alive: boolean; crumbleT: number }
+interface RegionState {
+  wave: number; lastT: number;
+  stunT: number; rootT: number; burnT: number; burnTick: number;
+  kb: { vx: number; vz: number; t: number } | null;
+  fires: RegionFire[]; rings: RegionRing[]; lanes: RegionLane[];
+  pillars: RegionPillar[]; gunners: { x: number; z: number; yaw: number }[]; honnoji: number;
+  parryT: number; parryBoss: number;
+  ult: { t: number; dur: number; boss: number; kind: 0 | 1 } | null;
+  casts: number;
+}
+const regionStates = new WeakMap<Game, RegionState>();
+const PI = Math.PI;
+function rstate(g: Game): RegionState {
+  let s = regionStates.get(g);
+  if (!s || s.wave !== g.wave || g.time < s.lastT - 0.5) {
+    s = { wave: g.wave, lastT: g.time, stunT: 0, rootT: 0, burnT: 0, burnTick: 0, kb: null, fires: [], rings: [], lanes: [], pillars: [], gunners: [], honnoji: 0, parryT: 0, parryBoss: -1, ult: null, casts: 0 };
+    if (g.wave === 30) {
+      // Pilar batu candi di pinggir Pendopo Majapahit — tempat berlindung dari Murka Palapa.
+      for (let i = 0; i < GAJAH.pillars; i++) s.pillars.push({ a: (i / GAJAH.pillars) * TAU + 0.3, r: GAJAH.pillarR, alive: true, crumbleT: 0 });
+    }
+    regionStates.set(g, s);
+  }
+  return s;
+}
+/** Untuk renderer efek (regionFx.ts): pilar, penembak teppo, api Honno-ji & progres ultimate. */
+export function regionView(g: Game) {
+  const s = regionStates.get(g);
+  if (!s || s.wave !== g.wave) return null;
+  return { pillars: s.pillars, gunners: s.gunners, honnoji: s.honnoji, ult: s.ult, parry: s.parryT > 0 ? g.enemies.find((e) => e.id === s.parryBoss && !e.dead) ?? null : null, burn: s.burnT, stun: s.stunT, root: s.rootT };
+}
+function regionStunned(g: Game) { const s = regionStates.get(g); return !!s && s.wave === g.wave && s.stunT > 0; }
+function regionRooted(g: Game) { const s = regionStates.get(g); return !!s && s.wave === g.wave && s.rootT > 0; }
+function rStun(g: Game, t: number) { if (g.p.iframe > 0 || g.phase !== "playing") return; const s = rstate(g); s.stunT = Math.max(s.stunT, t); g.p.atkT = 0; g.p.dashT = 0; }
+function rRoot(g: Game, t: number) { if (g.p.iframe > 0 || g.phase !== "playing") return; const s = rstate(g); s.rootT = Math.max(s.rootT, t); }
+function rKnock(g: Game, x: number, z: number, power: number) {
+  if (g.p.iframe > 0) return;
+  const p = g.p, dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1;
+  rstate(g).kb = { vx: (dx / l) * power, vz: (dz / l) * power, t: 0.35 };
+}
+/** Jarak titik ke ruas garis. */
+function segDist(px: number, pz: number, x1: number, z1: number, x2: number, z2: number) {
+  const vx = x2 - x1, vz = z2 - z1, l2 = vx * vx + vz * vz || 1;
+  const u = Math.max(0, Math.min(1, ((px - x1) * vx + (pz - z1) * vz) / l2));
+  return Math.hypot(px - (x1 + vx * u), pz - (z1 + vz * u));
+}
+/** Gelombang kejut melingkar yang menjalar — hindari dengan DASH (i-frame) tepat saat gelombang lewat. */
+function rRing(g: Game, x: number, z: number, max: number, speed: number, delay: number, o: { dmg?: number; frac?: number; band?: number; c?: number; fire?: boolean }) {
+  const s = rstate(g);
+  s.rings.push({ x, z, r: 0, speed, max, d: delay, dmg: o.dmg ?? 0, frac: o.frac ?? 0, band: o.band ?? 1.1, hit: false });
+  bfx(g, BFX.RRING, x, 0, z, delay + max / speed, { d: delay, r: max, y2: speed, c: o.c ?? 1, yaw: o.fire ? 1 : 0 });
+}
+/** Jalur tembakan lurus (peluru teppo): garis peringatan, lalu kena siapa pun di jalurnya. */
+function rLane(g: Game, x: number, z: number, x2: number, z2: number, warn: number, dmg: number, w = 0.75, c = 4) {
+  const s = rstate(g);
+  s.lanes.push({ x, z, x2, z2, t: warn, dmg, w });
+  bfx(g, BFX.RBULLET, x, 1.2, z, warn + 0.3, { x2, z2, d: warn, r: w, c });
+}
+/** Jejak / genangan api yang membakar (x==x2 → lingkaran berjari-jari w). */
+function rFire(g: Game, x: number, z: number, x2: number, z2: number, w: number, dur: number, dmg: number) {
+  const s = rstate(g);
+  if (s.fires.length > 24) s.fires.shift();
+  s.fires.push({ x, z, x2, z2, w, t: dur, tick: 0, dmg });
+  bfx(g, BFX.RFIRE, x, 0, z, dur, { x2, z2, r: w, c: 4 });
+}
+function updateRegion(g: Game, dt: number) {
+  const s = regionStates.get(g);
+  if (!s) return;
+  if (s.wave !== g.wave) { regionStates.delete(g); return; }
+  s.lastT = g.time;
+  const p = g.p, playing = g.phase === "playing";
+  s.stunT = max0(s.stunT - dt); s.rootT = max0(s.rootT - dt); s.parryT = max0(s.parryT - dt);
+  if (s.honnoji > 0) s.honnoji = Math.min(1, s.honnoji + dt * 0.5);
+  if (s.stunT > 0 && rnd() < dt * 10) { const a2 = s.stunT * 9; puff(g, 1, p.x + Math.cos(a2) * 0.6, p.y + 2.5, p.z + Math.sin(a2) * 0.6, 2, 0.6); }
+  if (s.rootT > 0 && rnd() < dt * 8) puff(g, 7, p.x + (rnd() - 0.5), 0.3, p.z + (rnd() - 0.5), 2, 1);
+  if (s.kb) {
+    s.kb.t -= dt;
+    const k = Math.max(0, s.kb.t / 0.35);
+    const b = constrainTerrain(g.wave, p.x + s.kb.vx * dt * k, p.z + s.kb.vz * dt * k);
+    p.x = b.x; p.z = b.z;
+    if (s.kb.t <= 0) s.kb = null;
+  }
+  if (s.burnT > 0) {
+    s.burnT = max0(s.burnT - dt); s.burnTick -= dt;
+    if (rnd() < dt * 12) puff(g, 4, p.x + (rnd() - 0.5) * 0.8, 0.6 + rnd(), p.z + (rnd() - 0.5) * 0.8, 1, 2);
+    if (s.burnTick <= 0 && playing) { s.burnTick = 0.5; g.hp = Math.max(1, g.hp - g.maxHp * 0.01); }
+  }
+  for (let i = s.fires.length - 1; i >= 0; i--) {
+    const f = s.fires[i]!;
+    f.t -= dt; f.tick -= dt;
+    if (f.t <= 0) { s.fires.splice(i, 1); continue; }
+    if (playing && f.tick <= 0 && segDist(p.x, p.z, f.x, f.z, f.x2, f.z2) < f.w && p.y < 0.8) {
+      f.tick = 0.6; hurt(g, f.dmg, true); s.burnT = Math.max(s.burnT, 2); s.burnTick = Math.min(s.burnTick, 0.5);
+    }
+  }
+  for (let i = s.lanes.length - 1; i >= 0; i--) {
+    const l = s.lanes[i]!;
+    l.t -= dt;
+    if (l.t > 0) continue;
+    s.lanes.splice(i, 1);
+    if (playing && segDist(p.x, p.z, l.x, l.z, l.x2, l.z2) < l.w + 0.35) hurt(g, l.dmg, false);
+  }
+  for (let i = s.rings.length - 1; i >= 0; i--) {
+    const r = s.rings[i]!;
+    if (r.d > 0) { r.d -= dt; continue; }
+    r.r += r.speed * dt;
+    if (r.r > r.max) { s.rings.splice(i, 1); continue; }
+    const dd = Math.hypot(p.x - r.x, p.z - r.z);
+    if (!r.hit && playing && Math.abs(dd - r.r) < r.band && p.dashT <= 0 && p.iframe <= 0) {
+      r.hit = true;
+      if (r.frac > 0) nukeHit(g, r.frac); else hurt(g, r.dmg, false);
+      rKnock(g, r.x, r.z, 14);
+    }
+  }
+  if (s.ult) { s.ult.t += dt; if (s.ult.t >= s.ult.dur) s.ult = null; }
+  for (const pl of s.pillars) if (!pl.alive && pl.crumbleT < 1) pl.crumbleT = Math.min(1, pl.crumbleT + dt * 1.2);
+}
+
+const regionBags = new WeakMap<Enemy, { phase: number; bag: number[] }>();
+function regionPick(e: Enemy, pool: readonly number[]) {
+  let b = regionBags.get(e);
+  if (!b || b.phase !== e.phase || b.bag.length === 0) {
+    const bag = [...pool];
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j]!, bag[i]!]; }
+    if (bag.length > 1 && bag[bag.length - 1] === e.attack) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1]!, bag[0]!];
+    b = { phase: e.phase, bag };
+    regionBags.set(e, b);
+  }
+  return b.bag.pop()!;
+}
+/** Jalur serbu dari titik bebas (pasukan Yari/Bhayangkara), bukan dari boss. */
+function rRunLane(g: Game, e: Enemy, x: number, z: number, x2: number, z2: number, start: number, run: number, mul: number, c: number) {
+  const len = Math.hypot(x2 - x, z2 - z), n = Math.max(3, Math.round(len / 2.6));
+  for (let i = 1; i <= n; i++) {
+    const f = i / n;
+    g.tele.push({ shape: 0, x: x + (x2 - x) * f, z: z + (z2 - z) * f, yaw: 0, r: 1.7, ang: 0, t: 0, dur: start + run * f, dmg: e.atk * mul, c, v: 0, elite: e.elite, owner: e.id });
+  }
+}
+/** Jalan mendekat ke pemain (dipakai World Boss region baru). */
+function rApproach(g: Game, e: Enemy, d: number, dt: number, sm: number, keep: number) {
+  const p = g.p;
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  if (d > keep) {
+    e.x += Math.sin(e.yaw) * e.speed * sm * dt;
+    e.z += Math.cos(e.yaw) * e.speed * sm * dt;
+    e.anim += dt * sm;
+  }
+}
+
+/** Transisi antar bar nyawa Gajah Mada / Oda Nobunaga. */
+function regionPhaseShift(g: Game, e: Enemy) {
+  const s = rstate(g);
+  lockBoss(g, e, 2.2);
+  e.spawnT = 0; e.wind = 0; e.mv = null; e.atkCd = 2.4; e.attack = -1;
+  g.tele = g.tele.filter((t) => t.owner !== e.id);
+  s.lanes.length = 0; s.parryT = 0; s.ult = null;
+  g.shake = 1.1;
+  if (e.boss === GAJAH_BOSS) {
+    if (e.phase === 2) {
+      // Hantaman tanah: retakan + aura tanah — Sang Penakluk Nusantara
+      g.banner = { text: "GAJAH MADA — SANG PENAKLUK NUSANTARA", t: 3.2 };
+      addFx(g, FX.CRACKS, e.x, 0.05, e.z, 2.4, 12, 0, 1);
+      addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.4, 14, 0, 7);
+      bfx(g, BFX.RSUN, e.x, 0.06, e.z, 2.4, { r: 9, c: 7 });
+      puff(g, 7, e.x, 0.6, e.z, 70, 12);
+      sfx(g, "obs_boom"); sfx(g, "gamelan_gong");
+    } else {
+      // Menghunus keris pusaka — SUMPAH PALAPA (aura emas-merah)
+      g.banner = { text: "\u201CSUMPAH PALAPA!\u201D — Gajah Mada menghunus keris pusaka", t: 3.4 };
+      addFx(g, FX.DOME, e.x, 0, e.z, 1.6, 6, 0, 1);
+      bfx(g, BFX.RSUN, e.x, 0.06, e.z, 2.6, { r: 12, c: 1 });
+      bfx(g, BFX.RSTORM, e.x, 0, e.z, 2.4, { r: 5, c: 1 });
+      puff(g, 1, e.x, 1.4, e.z, 60, 10); puff(g, 4, e.x, 1, e.z, 40, 8);
+      sfx(g, "gamelan_gong"); sfx(g, "keris_slash");
+    }
+  } else {
+    if (e.phase === 2) {
+      // Mundur ke tengah & isyarat pasukan teppo mengepung medan
+      g.banner = { text: "ODA NOBUNAGA — \u201CPasukan teppo, kepung medan!\u201D", t: 3.2 };
+      bossMove(g, e, 0.8, 0, 0, 3.2);
+      const R = organicArenaRadius(g.wave, 0) - 2.5;
+      s.gunners = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * TAU; return { x: Math.cos(a) * R, z: Math.sin(a) * R, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) }; });
+      sfx(g, "taiko"); sfx(g, "teppo");
+    } else {
+      // Zirah retak berasap, arena terbakar seperti insiden Honno-ji
+      g.banner = { text: "HONN\u014C-JI TERBAKAR — Sang Penakluk Sengoku mengamuk!", t: 3.4 };
+      s.gunners = []; s.honnoji = 0.01;
+      addFx(g, FX.DOME, e.x, 0, e.z, 1.4, 6, 0, 4);
+      bfx(g, BFX.RRING, e.x, 0, e.z, 1.6, { r: 30, y2: 22, c: 4, yaw: 1 });
+      puff(g, 2, e.x, 1.6, e.z, 60, 6); puff(g, 4, e.x, 1, e.z, 50, 10);
+      sfx(g, "taiko"); sfx(g, "boom");
+    }
+  }
+}
+
+// ───────────────────────────── WORLD BOSS LANTAI 30: MAHAPATIH GAJAH MADA ─────────────────────────────
+function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
+  const p = g.p, s = rstate(g);
+  if (s.ult && s.ult.boss === e.id) { e.wind = Math.max(e.wind, 0.2); updateBossMove(g, e, dt); return; }
+  if (updateBossMove(g, e, dt)) return;
+  if (e.wind > 0) { e.wind -= dt * sm; return; }
+  rApproach(g, e, d, dt, sm, e.phase === 2 ? 6 : 3.4);
+  e.atkCd -= dt * sm;
+  if (e.atkCd > 0) return;
+  const alive = () => !e.dead && g.phase === "playing";
+  const face = () => { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return { ux: Math.sin(e.yaw), uz: Math.cos(e.yaw) }; };
+  s.casts++;
+  const skill = e.phase === 3 && s.casts % 4 === 0 ? 8 : regionPick(e, e.phase === 1 ? [0, 1, 2] : e.phase === 2 ? [3, 4, 5] : [6, 7]);
+  e.attack = skill;
+  let wind = 2;
+  const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 1, ang, 0, yaw);
+  if (skill === 0) {
+    // Tebasan Surya Majapahit: tebasan melingkar berlambang Surya Majapahit, pemain terpental.
+    W(0, e.x, e.z, 7, 0.85, 1.1);
+    bfx(g, BFX.RSUN, e.x, 0.05, e.z, 1.4, { r: 7, c: 1 });
+    sched(g, 0.85, () => {
+      if (!alive()) return;
+      bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.5, { r: 7, y2: TAU, yaw: e.yaw, c: 1 });
+      if (Math.hypot(p.x - e.x, p.z - e.z) < 7.6) rKnock(g, e.x, e.z, 26);
+      g.shake = Math.max(g.shake, 0.5); sfx(g, "keris_slash"); sfx(g, "obs_slash");
+    });
+    wind = 1.6;
+  } else if (skill === 1) {
+    // Terjangan Perisai Bhayangkara: menyeruduk dengan perisai, stun bila kena.
+    const { ux, uz } = face();
+    const end = chargeLane(g, e, e.x + ux * 14, e.z + uz * 14, 14, 0.7, 0.35, 1, 1.0);
+    sched(g, 0.7, () => { if (alive()) { bossMove(g, e, 0.35, end.x, end.z, 0, 0); sfx(g, "dash"); } });
+    sched(g, 1.06, () => {
+      if (!alive()) return;
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.5, 4, 0, 1);
+      if (Math.hypot(p.x - e.x, p.z - e.z) < 3) { rStun(g, 1.0); g.banner = { text: "TERHANTAM PERISAI — STUN!", t: 1.2 }; }
+    });
+    wind = 1.9;
+  } else if (skill === 2) {
+    // Panggilan Bhayangkara Elit: 3 prajurit elit turun ke arena.
+    const foes = g.enemies.filter((o) => !o.dead && o.kind !== 2).length;
+    const w = waveSpec(g.wave);
+    g.banner = { text: "\u201CBHAYANGKARA, MAJU!\u201D", t: 2 };
+    for (let i = 0; i < Math.max(0, Math.min(3, 6 - foes)); i++) {
+      const a = e.yaw + PI + (i - 1) * 0.9, x = e.x + Math.sin(a) * 4, z = e.z + Math.cos(a) * 4;
+      bfx(g, BFX.RSUN, x, 0.05, z, 1.2, { r: 1.8, c: 1 });
+      sched(g, 0.6, () => {
+        if (!alive()) return;
+        const at = constrainTerrain(g.wave, x, z);
+        spawnEnemy(g, 1, w.hpMul * 0.55, w.atkMul * 0.85, at);
+        const m = g.enemies[g.enemies.length - 1];
+        if (m && m.kind === 1) { m.elite = 1; m.shield = m.maxShield = 0; }
+      });
+    }
+    sfx(g, "gamelan_gong");
+    wind = 1.5;
+  } else if (skill === 3) {
+    // Lompatan Gempa Nusantara: melompat ke pemain, 3 gelombang kejut seismik (DASH tepat waktu untuk menghindar).
+    const tx = p.x, tz = p.z;
+    W(0, tx, tz, 4, 0.95, 1.2);
+    bossMove(g, e, 0.95, tx, tz, 6.5);
+    for (let i = 0; i < 3; i++) rRing(g, constrainTerrain(g.wave, tx, tz).x, constrainTerrain(g.wave, tx, tz).z, 22, 11, 0.95 + i * 0.6, { dmg: e.atk * 0.8, c: 7 });
+    sched(g, 0.95, () => { if (alive()) { addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.6, 6, 0, 7); sfx(g, "obs_boom"); } });
+    wind = 2.8;
+  } else if (skill === 4) {
+    // Hujan Batu Candi: 5 bongkah batu candi berukir jatuh di titik yang ditandai.
+    const pts = [{ x: p.x, z: p.z }];
+    for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 4 + rnd() * 4; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
+    pts.forEach((q, i) => sched(g, i * 0.18, () => {
+      if (!alive()) return;
+      W(0, q.x, q.z, 3.2, 1.2, 1.1);
+      bfx(g, BFX.RSTONE, q.x, 0, q.z, 2.4, { d: 1.2, r: 1.5, c: 7, yaw: rnd() * TAU });
+      sched(g, 1.2, () => { if (alive()) { puff(g, 7, q.x, 0.5, q.z, 18, 6); g.shake = Math.max(g.shake, 0.45); sfx(g, "stone_fall"); } });
+    }));
+    wind = 2.2;
+  } else if (skill === 5) {
+    // Akar Batu Penjerat: akar batu merambat lurus — kena = terjerat 1.6 dtk.
+    const { ux, uz } = face();
+    const end = constrainTerrain(g.wave, e.x + ux * 20, e.z + uz * 20), sx = e.x, sz = e.z;
+    rRunLane(g, e, sx, sz, end.x, end.z, 0.7, 0.55, 0.85, 7);
+    bfx(g, BFX.RROOT, sx, 0, sz, 2.6, { x2: end.x, z2: end.z, d: 0.7, r: 1.6, c: 7 });
+    for (let k = 1; k <= 3; k++) sched(g, 0.7 + 0.55 * (k / 3), () => {
+      if (!alive()) return;
+      const f = k / 3;
+      if (segDist(p.x, p.z, sx, sz, sx + (end.x - sx) * f, sz + (end.z - sz) * f) < 1.7) { rRoot(g, 1.6); g.banner = { text: "TERJERAT AKAR BATU!", t: 1.2 }; }
+    });
+    sfx(g, "stone_fall");
+    wind = 1.8;
+  } else if (skill === 6) {
+    // Tebasan Empat Penjuru: 4 tebasan sambil maju, ditutup hantaman ke tanah.
+    for (let i = 0; i < 4; i++) sched(g, i * 0.45, () => {
+      if (!alive()) return;
+      const { ux, uz } = face();
+      bossMove(g, e, 0.22, e.x + ux * 2.4, e.z + uz * 2.4, 0, -1);
+      sched(g, 0.22, () => {
+        if (!alive()) return;
+        W(1, e.x, e.z, 6, 0.3, 0.95, 0.8);
+        bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.42, { r: 5.5, y2: 1.8, yaw: e.yaw + (i % 2 ? 0.3 : -0.3), c: 4, d: 0.28 });
+        sfx(g, "keris_slash");
+      });
+    });
+    sched(g, 1.95, () => {
+      if (!alive()) return;
+      W(0, e.x, e.z, 6.5, 0.55, 1.4);
+      sched(g, 0.55, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1, 8, 0, 1); bfx(g, BFX.RSUN, e.x, 0.05, e.z, 1, { r: 6.5, c: 4 }); g.shake = 0.8; sfx(g, "obs_boom"); } });
+    });
+    wind = 3.0;
+  } else if (skill === 7) {
+    // Tikaman Keris Pusaka: mengisi tenaga 1.5 dtk lalu menikam lurus menembus — damage kritikal.
+    const { ux, uz } = face();
+    g.banner = { text: "\u26A0 TIKAMAN KERIS PUSAKA — MENGHINDAR KE SAMPING!", t: 1.6 };
+    const end = chargeLane(g, e, e.x + ux * 18, e.z + uz * 18, 18, 1.5, 0.25, 1, 2.1);
+    bfx(g, BFX.RKERIS, e.x, 1.3, e.z, 1.75, { x2: end.x, z2: end.z, d: 1.5, r: 1.4, c: 1 });
+    addFx(g, FX.DOME, e.x, 0, e.z, 1.5, 2.2, 0, 4);
+    sched(g, 1.5, () => { if (alive()) { bossMove(g, e, 0.25, end.x, end.z, 0, -1); sfx(g, "keris_slash"); sfx(g, "dash"); } });
+    wind = 2.3;
+  } else {
+    gajahUlt(g, e);
+    return;
+  }
+  e.wind = wind;
+  e.atkCd = 0.9 + rnd() * 0.7 - (e.phase - 1) * 0.15;
+}
+/** ULTIMATE Murka Palapa: badai pasir emas seluas arena — selamat hanya di BALIK pilar batu yang masih utuh. */
+function gajahUlt(g: Game, e: Enemy) {
+  const s = rstate(g), dur = 4.6;
+  const alivePillars = s.pillars.filter((q) => q.alive);
+  if (alivePillars.length > 3) { const q = alivePillars[Math.floor(rnd() * alivePillars.length)]!; q.alive = false; puff(g, 7, Math.cos(q.a) * q.r, 2, Math.sin(q.a) * q.r, 40, 8); sfx(g, "stone_fall"); }
+  s.ult = { t: 0, dur: dur + 0.8, boss: e.id, kind: 0 };
+  bossMove(g, e, 0.8, 0, 0, 4);
+  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[5]?.hint ?? "MURKA PALAPA"}`, t: dur };
+  bfx(g, BFX.RSTORM, 0, 0, 0, dur + 0.9, { r: organicArenaRadius(g.wave, 0), c: 1, d: 0.6, yaw: 1 });
+  bfx(g, BFX.RSUN, 0, 0.06, 0, dur + 0.8, { r: 6, c: 4 });
+  sfx(g, "gamelan_gong");
+  sched(g, dur, () => {
+    if (e.dead || g.phase !== "playing") return;
+    const p = g.p, pa = Math.atan2(p.z - e.z, p.x - e.x), pd = Math.hypot(p.x - e.x, p.z - e.z);
+    const safe = s.pillars.some((q) => {
+      if (!q.alive) return false;
+      const qx = Math.cos(q.a) * q.r, qz = Math.sin(q.a) * q.r;
+      const qa = Math.atan2(qz - e.z, qx - e.x), qd = Math.hypot(qx - e.x, qz - e.z);
+      return pd > qd + 0.2 && Math.abs(angDiff(pa, qa)) < Math.atan2(GAJAH.pillarHalf + 0.5, pd);
+    });
+    g.shake = 1.4;
+    addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 30, 0, 1);
+    puff(g, 7, e.x, 1, e.z, 90, 26);
+    sfx(g, "ea_boom");
+    if (safe) g.banner = { text: "Berlindung di balik pilar batu — SELAMAT!", t: 1.6 };
+    else nukeHit(g, 0.65);
+  });
+  e.wind = dur + 1.2;
+  e.atkCd = 1.6;
+  e.attack = 8;
+}
+
+// ───────────────────────────── WORLD BOSS LANTAI 40: ODA NOBUNAGA ─────────────────────────────
+/** Tangkisan Shogun: true = serangan ditangkis (damage 0) dan Oda membalas. */
+function odaParry(g: Game, e: Enemy) {
+  const s = regionStates.get(g);
+  if (!s || s.parryT <= 0 || s.parryBoss !== e.id) return false;
+  s.parryT = 0;
+  const p = g.p;
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  g.banner = { text: "TANGKISAN SHOGUN — DIBALAS!", t: 1.4 };
+  addFx(g, FX.THRUST, e.x, 1.2, e.z, 0.35, 7, e.yaw, 4, 3);
+  bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.4, { r: 4, y2: 0.9, yaw: e.yaw, c: 4 });
+  sfx(g, "katana"); sfx(g, "impact");
+  if (Math.hypot(p.x - e.x, p.z - e.z) < 7.5) { hurt(g, e.atk * 1.5, false); rKnock(g, e.x, e.z, 34); }
+  e.wind = 0.7; e.atkCd = Math.min(e.atkCd, 0.6);
+  return true;
+}
+function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
+  const p = g.p, s = rstate(g);
+  if (s.ult && s.ult.boss === e.id) { e.wind = Math.max(e.wind, 0.2); updateBossMove(g, e, dt); return; }
+  if (updateBossMove(g, e, dt)) return;
+  if (s.parryT > 0 && s.parryBoss === e.id) { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); e.attack = 1; e.wind = Math.max(e.wind, 0.1); return; }
+  if (e.wind > 0) { e.wind -= dt * sm; return; }
+  rApproach(g, e, d, dt, sm * (e.phase === 3 ? 1.25 : 1), e.phase === 2 ? 9 : 3.2);
+  e.atkCd -= dt * sm;
+  if (e.atkCd > 0) return;
+  const alive = () => !e.dead && g.phase === "playing";
+  const face = () => { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return { ux: Math.sin(e.yaw), uz: Math.cos(e.yaw) }; };
+  s.casts++;
+  const skill = e.phase === 3 && s.casts % 4 === 0 ? 8 : regionPick(e, e.phase === 1 ? [0, 1, 2] : e.phase === 2 ? [3, 4, 5] : [6, 7]);
+  e.attack = skill;
+  let wind = 2;
+  const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 4, ang, 0, yaw);
+  const R = organicArenaRadius(g.wave, 0) - 1.5;
+  if (skill === 0) {
+    // Tebasan Heshikiri: 2 tebasan katana cepat beruntun ke depan.
+    for (let i = 0; i < 2; i++) sched(g, i * 0.5, () => {
+      if (!alive()) return;
+      face();
+      W(1, e.x, e.z, 6.5, 0.45, 1.0, 0.85);
+      sched(g, 0.45, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.35, { r: 6, y2: 1.9, yaw: e.yaw + (i ? 0.25 : -0.25), c: 4 }); sfx(g, "katana"); } });
+    });
+    wind = 1.5;
+  } else if (skill === 1) {
+    // Tangkisan Shogun: kuda-kuda bertahan 2 dtk — JANGAN menyerang!
+    s.parryT = ODA.parry; s.parryBoss = e.id;
+    g.banner = { text: "\u26A0 TANGKISAN SHOGUN — JANGAN MENYERANG!", t: ODA.parry };
+    addFx(g, FX.DOME, e.x, 0, e.z, ODA.parry, 2.4, 0, 4);
+    sfx(g, "katana");
+    wind = ODA.parry + 0.2;
+  } else if (skill === 2) {
+    // Komando Serbu: kipas perang diayun — 3 prajurit Yari berlari lurus menabrak.
+    const { ux, uz } = face();
+    const px = -uz, pz = ux;
+    for (let i = -1; i <= 1; i++) {
+      const sx = e.x - ux * 2 + px * i * 3, sz = e.z - uz * 2 + pz * i * 3;
+      const end = constrainTerrain(g.wave, sx + ux * 26, sz + uz * 26);
+      rRunLane(g, e, sx, sz, end.x, end.z, 0.75, 1.1, 0.9, 4);
+      bfx(g, BFX.RTROOP, sx, 0, sz, 0.75 + 1.25, { x2: end.x, z2: end.z, d: 0.75, r: 1, c: 4 });
+    }
+    sfx(g, "taiko");
+    wind = 1.6;
+  } else if (skill === 3) {
+    // Tembakan Tiga Baris: barisan penembak di pinggir arena menembak 3 gelombang dari arah berbeda.
+    const base = rnd() * TAU;
+    for (let w = 0; w < 3; w++) sched(g, w * 1.25, () => {
+      if (!alive()) return;
+      const a = base + w * 2.1, cx = Math.cos(a) * R, cz = Math.sin(a) * R, fx = -Math.cos(a), fz = -Math.sin(a), tx = -fz, tz = fx;
+      for (let k = -2; k <= 2; k++) {
+        const x = cx + tx * k * 3.2, z = cz + tz * k * 3.2;
+        bfx(g, BFX.RGUNNER, x, 0, z, 1.5, { yaw: Math.atan2(fx, fz), d: 0.9, c: 4 });
+        rLane(g, x, z, x + fx * R * 2, z + fz * R * 2, 0.9, e.atk * 0.7, 0.7, 4);
+      }
+      sched(g, 0.9, () => { if (alive()) { sfx(g, "teppo"); g.shake = Math.max(g.shake, 0.3); } });
+    });
+    wind = 3.4;
+  } else if (skill === 4) {
+    // Tembakan Peluru Timah: pistol matchlock dari balik jubah — 3 tembakan cepat.
+    for (let i = 0; i < 3; i++) sched(g, i * 0.5, () => {
+      if (!alive()) return;
+      const { ux, uz } = face();
+      rLane(g, e.x + ux * 0.8, e.z + uz * 0.8, e.x + ux * 24, e.z + uz * 24, 0.45, e.atk * 0.65, 0.6, 4);
+      sched(g, 0.45, () => { if (alive()) sfx(g, "teppo"); });
+    });
+    wind = 1.8;
+  } else if (skill === 5) {
+    // Hujan Panah Api: suar merah ke udara, 4 area dihujani panah api lalu meninggalkan api (terbakar).
+    const pts = [{ x: p.x, z: p.z }];
+    for (let i = 0; i < 3; i++) { const a = rnd() * TAU, r = 4 + rnd() * 4; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
+    bfx(g, BFX.RFLARE, e.x, 2, e.z, 0.9, { x2: e.x, z2: e.z, r: 0, c: 4 });
+    for (const q of pts) {
+      W(0, q.x, q.z, 3.4, 1.45, 0.9);
+      bfx(g, BFX.RFLARE, q.x, 0, q.z, 1.9, { x2: q.x, z2: q.z, d: 0.9, r: 3.4, c: 4, yaw: 1 });
+      sched(g, 1.45, () => { if (alive()) rFire(g, q.x, q.z, q.x, q.z, 3, 3.2, e.atk * 0.22); });
+    }
+    sfx(g, "wing");
+    wind = 2.1;
+  } else if (skill === 6) {
+    // Kuda Besi Owari: 3 terjangan zig-zag kilat meninggalkan jejak api.
+    for (let i = 0; i < 3; i++) sched(g, i * 0.85, () => {
+      if (!alive()) return;
+      const a = Math.atan2(p.x - e.x, p.z - e.z), off = (i % 2 ? 1 : -1) * 3.5;
+      const tx = p.x + Math.cos(a) * off, tz = p.z - Math.sin(a) * off;
+      const dx = tx - e.x, dz = tz - e.z, l = Math.hypot(dx, dz) || 1;
+      const sx = e.x, sz = e.z;
+      const end = chargeLane(g, e, e.x + (dx / l) * 15, e.z + (dz / l) * 15, 15, 0.42, 0.28, 4, 1.05);
+      sched(g, 0.42, () => {
+        if (!alive()) return;
+        bossMove(g, e, 0.28, end.x, end.z, 0, -1);
+        sfx(g, "dash");
+        sched(g, 0.28, () => { if (alive()) rFire(g, sx, sz, end.x, end.z, 1.2, 3.4, e.atk * 0.2); });
+      });
+    });
+    wind = 2.9;
+  } else if (skill === 7) {
+    // Iaijutsu: menyarungkan pedang 1.5 dtk, melesat menembus, lalu tebasan area luas di belakang.
+    const { ux, uz } = face();
+    g.banner = { text: "\u26A0 IAIJUTSU — TEBASAN KILAT!", t: 1.5 };
+    const end = chargeLane(g, e, e.x + ux * 16, e.z + uz * 16, 16, 1.5, 0.18, 4, 1.3);
+    addFx(g, FX.DOME, e.x, 0, e.z, 1.5, 2, 0, 4);
+    sched(g, 1.5, () => { if (alive()) { bossMove(g, e, 0.18, end.x, end.z, 0, -1); sfx(g, "katana"); } });
+    sched(g, 1.7, () => {
+      if (!alive()) return;
+      W(0, e.x, e.z, 6.5, 0.45, 1.5);
+      sched(g, 0.45, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.1, e.z, 0.5, { r: 6.5, y2: TAU, yaw: e.yaw, c: 4 }); g.shake = 0.7; sfx(g, "katana"); sfx(g, "obs_slash"); } });
+    });
+    wind = 2.6;
+  } else {
+    odaUlt(g, e);
+    return;
+  }
+  e.wind = wind;
+  e.atkCd = 0.85 + rnd() * 0.7 - (e.phase - 1) * 0.15;
+}
+/** ULTIMATE Gelombang Ambisi: pedang dihunjam ke tanah — 3 gelombang api menjalar ke segala arah, DASH tepat waktu! */
+function odaUlt(g: Game, e: Enemy) {
+  const s = rstate(g), R = organicArenaRadius(g.wave, 0);
+  const dur = 1.2 + 1.6 + R / ODA.waveSpeed;
+  s.ult = { t: 0, dur, boss: e.id, kind: 1 };
+  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[6]?.hint ?? "GELOMBANG AMBISI"}`, t: 2.6 };
+  addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 3, 0, 4);
+  sfx(g, "taiko");
+  for (let i = 0; i < 3; i++) rRing(g, e.x, e.z, R + 2, ODA.waveSpeed, 1.2 + i * 0.8, { frac: 0.42, band: ODA.waveWidth * 0.6, c: 4, fire: true });
+  sched(g, 1.2, () => { if (!e.dead) { addFx(g, FX.CRACKS, e.x, 0.05, e.z, 2, 6, 0, 4); g.shake = 1.2; sfx(g, "boom"); sfx(g, "taiko"); } });
+  e.wind = dur; e.atkCd = 1.4; e.attack = 8;
+}
+
+// ───────────────────────────── MOB REGION: DUKUN TELUH / ONNA-ONMYOJI ─────────────────────────────
+function regionCaster(g: Game, e: Enemy) {
+  const p = g.p;
+  if (e.zone === 5) {
+    // Dukun Teluh: asap teluh hijau di posisi pemain
+    g.tele.push({ shape: 0, x: p.x, z: p.z, yaw: 0, r: 2.8, ang: 0, t: 0, dur: 1.1, dmg: e.atk * 1.0, c: 5, v: 0, owner: e.id });
+    bfx(g, BFX.RSMOKE, p.x, 0, p.z, 2.2, { d: 0.9, r: 2.8, c: 5 });
+  } else {
+    // Onna-Onmyoji: 3 jimat ofuda melayang lalu meledak kecil
+    for (let i = 0; i < 3; i++) {
+      const a = rnd() * TAU, r = i === 0 ? 0 : 1.6 + rnd() * 1.8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      g.tele.push({ shape: 0, x, z, yaw: 0, r: 1.7, ang: 0, t: 0, dur: 1.0 + i * 0.15, dmg: e.atk * 0.55, c: 3, v: 0, owner: e.id });
+      bfx(g, BFX.RFOX, e.x, 1.4, e.z, 1.0 + i * 0.15, { x2: x, z2: z, r: 0.5, c: 3, yaw: 1 });
+    }
+  }
+}
+
+// ───────────────────────────── MINI-BOSS REGION (MINI_BOSSES 16-23) ─────────────────────────────
+function regionMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn, alive: () => boolean) {
+  const p = g.p, c = MINI_BOSSES[id]?.c ?? 1;
+  const face = () => { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return { ux: Math.sin(e.yaw), uz: Math.cos(e.yaw) }; };
+  const rage = e.hp < e.maxHp * 0.5 ? 1 : 0;
+  const around = (r0: number, r1: number) => { const a = rnd() * TAU, r = r0 + rnd() * (r1 - r0); return constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); };
+  let wind = 2;
+  if (id === 16) {
+    // ───── NYI RORO KIDUL: Ratu Laut Selatan ─────
+    if (skill === 0) {
+      // Ombak Laut Selatan: 3 ombak hijau-biru menyapu dalam kipas.
+      const { ux, uz } = face();
+      [-0.5, 0, 0.5].forEach((o, i) => sched(g, i * 0.3, () => {
+        if (!alive()) return;
+        const yaw = e.yaw + o, vx = Math.sin(yaw), vz = Math.cos(yaw);
+        W(1, e.x, e.z, 16, 0.8, 0.9, 0.17, 0, yaw);
+        bfx(g, BFX.RWAVE, e.x + vx, 0, e.z + vz, 1.8, { x2: e.x + vx * 16, z2: e.z + vz * 16, d: 0.8, r: 2.6, c: 5 });
+      }));
+      void ux; void uz;
+      wind = 1.9;
+    } else if (skill === 1) {
+      // Selendang Hijau Penjerat: selendang melesat lurus — terjerat bila kena.
+      const { ux, uz } = face();
+      const end = constrainTerrain(g.wave, e.x + ux * 14, e.z + uz * 14), sx = e.x, sz = e.z;
+      W(1, e.x, e.z, 14, 0.7, 0.8, 0.1);
+      bfx(g, BFX.RROOT, sx, 1.2, sz, 1.8, { x2: end.x, z2: end.z, d: 0.7, r: 0.8, c: 5 });
+      sched(g, 0.75, () => { if (alive() && segDist(p.x, p.z, sx, sz, end.x, end.z) < 1.3) { rRoot(g, 1.4); g.banner = { text: "TERJERAT SELENDANG NYI RORO KIDUL!", t: 1.2 }; } });
+      wind = 1.5;
+    } else {
+      // Pusaran Samudra Kidul: pusaran air di bawah pemain menyedot lalu meledak.
+      const x = p.x, z = p.z;
+      W(0, x, z, 4.6, 1.4, 1.25);
+      bfx(g, BFX.RSTORM, x, 0, z, 1.8, { r: 4.6, c: 0 });
+      for (let i = 0; i < 5; i++) sched(g, i * 0.22, () => { if (alive() && Math.hypot(p.x - x, p.z - z) < 7) rKnock(g, 2 * p.x - x, 2 * p.z - z, 6); });
+      wind = 1.9;
+    }
+  } else if (id === 17) {
+    // ───── GATOTKACA: otot kawat tulang besi ─────
+    if (skill === 0) {
+      for (let i = 0; i < 3 + rage; i++) sched(g, i * 0.42, () => {
+        if (!alive()) return;
+        const { ux, uz } = face();
+        bossMove(g, e, 0.2, e.x + ux * 2.2, e.z + uz * 2.2, 0.4, -1);
+        sched(g, 0.2, () => { if (alive()) { W(1, e.x, e.z, 5, 0.25, 0.9, 0.6); addFx(g, FX.RING, e.x + ux * 1.6, 1.2, e.z + uz * 1.6, 0.3, 2, 0, 1); sfx(g, "impact"); } });
+      });
+      wind = 1.4 + (3 + rage) * 0.42;
+    } else if (skill === 1) {
+      const tx = p.x, tz = p.z;
+      W(0, tx, tz, 5, 1.25, 1.3);
+      bossMove(g, e, 1.25, tx, tz, 9);
+      sched(g, 1.25, () => { if (alive()) { addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.4, 5, 0, 1); bfx(g, BFX.RBOLT, e.x, 0, e.z, 0.5, { r: 2, c: 1 }); sfx(g, "thunder"); } });
+      wind = 2.2;
+    } else {
+      const n = 6 + rage * 2;
+      for (let i = 0; i < n; i++) sched(g, i * 0.2, () => {
+        if (!alive()) return;
+        const q = i === 0 ? { x: p.x, z: p.z } : around(1.5, 7);
+        W(0, q.x, q.z, 2.6, 1.0, 0.9);
+        bfx(g, BFX.RBOLT, q.x, 0, q.z, 1.4, { d: 1.0, r: 2.6, c: 1 });
+        sched(g, 1.0, () => { if (alive()) sfx(g, "thunder"); });
+      });
+      wind = 1.6 + n * 0.2;
+    }
+  } else if (id === 18) {
+    // ───── CALON ARANG: penyihir janda dari Girah ─────
+    if (skill === 0) {
+      for (let i = 0; i < 5; i++) {
+        const q = i === 0 ? { x: p.x, z: p.z } : around(2, 7);
+        W(0, q.x, q.z, 3, 1.15, 0.85);
+        bfx(g, BFX.RSMOKE, q.x, 0, q.z, 3, { d: 0.9, r: 3, c: 5 });
+      }
+      wind = 1.8;
+    } else if (skill === 1) {
+      for (let i = 0; i < 3; i++) sched(g, i * 0.65, () => {
+        if (!alive()) return;
+        puff(g, 3, e.x, 1.2, e.z, 20, 5);
+        const a = rnd() * TAU, b = constrainTerrain(g.wave, p.x + Math.cos(a) * 2.6, p.z + Math.sin(a) * 2.6);
+        e.x = b.x; e.z = b.z; face();
+        puff(g, 3, e.x, 1.2, e.z, 20, 5);
+        W(0, e.x, e.z, 3.3, 0.4, 0.9);
+        sched(g, 0.4, () => { if (alive()) bfx(g, BFX.RSLASH, e.x, 1, e.z, 0.4, { r: 3.3, y2: TAU, yaw: e.yaw, c: 3 }); });
+      });
+      wind = 2.3;
+    } else {
+      W(2, e.x, e.z, 9.5, 1.2, 1.1, 0.35);
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; bfx(g, BFX.RFOX, e.x, 1.4, e.z, 1.2, { x2: e.x + Math.cos(a) * 7.5, z2: e.z + Math.sin(a) * 7.5, r: 0.6, c: 3 }); }
+      sched(g, 1.2, () => { if (alive()) sfx(g, "holy_boom"); });
+      wind = 1.8;
+    }
+  } else if (id === 19) {
+    // ───── LEMBU SURA: raksasa berkepala kerbau dari Gunung Kelud ─────
+    if (skill === 0) {
+      const { ux, uz } = face();
+      const end = chargeLane(g, e, e.x + ux * 16, e.z + uz * 16, 16, 0.8, 0.5, c, 1.2);
+      sched(g, 0.8, () => { if (alive()) { bossMove(g, e, 0.5, end.x, end.z, 0, 0); sfx(g, "chariot_roll"); } });
+      sched(g, 1.32, () => { if (alive() && Math.hypot(p.x - e.x, p.z - e.z) < 3.4) rStun(g, 0.9); });
+      wind = 2.1;
+    } else if (skill === 1) {
+      W(0, e.x, e.z, 6, 0.9, 1.25);
+      rRing(g, e.x, e.z, 15, 10, 0.9, { dmg: e.atk * 0.7, c: 4 });
+      sched(g, 0.9, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.1, 8, 0, 4); g.shake = 0.8; sfx(g, "obs_boom"); } });
+      wind = 2.0;
+    } else {
+      for (let i = 0; i < 4 + rage; i++) sched(g, i * 0.25, () => {
+        if (!alive()) return;
+        const q = i === 0 ? { x: p.x, z: p.z } : around(2, 6.5);
+        W(0, q.x, q.z, 3, 1.1, 1.0);
+        sched(g, 1.1, () => { if (alive()) { rFire(g, q.x, q.z, q.x, q.z, 2.4, 2.4, e.atk * 0.2); bfx(g, BFX.RSTONE, q.x, 0, q.z, 1.2, { d: 0, r: 0.8, c: 4, yaw: 2 }); } });
+      });
+      wind = 2.3;
+    }
+  } else if (id === 20) {
+    // ───── TAMAMO-NO-MAE: rubah ekor sembilan ─────
+    if (skill === 0) {
+      const n = 7 + rage * 2;
+      for (let i = 0; i < n; i++) sched(g, i * 0.22, () => {
+        if (!alive()) return;
+        const x = p.x + (rnd() - 0.5) * 1.5, z = p.z + (rnd() - 0.5) * 1.5;
+        W(0, x, z, 2.2, 0.8, 0.75);
+        bfx(g, BFX.RFOX, e.x, 1.6, e.z, 0.8, { x2: x, z2: z, r: 0.7, c: 3 });
+      });
+      wind = 1.4 + n * 0.22;
+    } else if (skill === 1) {
+      W(0, e.x, e.z, 7.2, 0.9, 1.2);
+      sched(g, 0.9, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 0.9, e.z, 0.6, { r: 7.2, y2: TAU, yaw: e.yaw, c: 3 }); bfx(g, BFX.RPETAL, e.x, 1, e.z, 1.2, { r: 7, c: 3 }); sfx(g, "wind_slash"); } });
+      wind = 1.7;
+    } else {
+      puff(g, 1, e.x, 1, e.z, 30, 6);
+      const a = Math.atan2(e.x - p.x, e.z - p.z) + PI, b = constrainTerrain(g.wave, p.x + Math.sin(a) * 2.5, p.z + Math.cos(a) * 2.5);
+      e.x = b.x; e.z = b.z; face();
+      bfx(g, BFX.RPETAL, e.x, 1, e.z, 1.2, { r: 3, c: 1 });
+      W(1, e.x, e.z, 7, 0.55, 1.2, 0.7);
+      sched(g, 0.55, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.1, e.z, 0.4, { r: 7, y2: 1.6, yaw: e.yaw, c: 1 }); sfx(g, "katana"); } });
+      wind = 1.6;
+    }
+  } else if (id === 21) {
+    // ───── SUSANOO: dewa badai ─────
+    if (skill === 0) {
+      for (let i = 0; i < 3; i++) sched(g, i * 0.5, () => {
+        if (!alive()) return;
+        const { ux, uz } = face();
+        W(1, e.x, e.z, 18, 0.55, 0.9, 0.11);
+        bfx(g, BFX.RSLASH, e.x + ux, 1.2, e.z + uz, 1.1, { x2: e.x + ux * 18, z2: e.z + uz * 18, r: 2.6, y2: 1.5, yaw: e.yaw, d: 0.55, c: 0 });
+        sched(g, 0.55, () => { if (alive()) sfx(g, "wind_slash"); });
+      });
+      wind = 2.1;
+    } else if (skill === 1) {
+      W(0, e.x, e.z, 7, 1.3, 1.25);
+      bfx(g, BFX.RSTORM, e.x, 0, e.z, 1.7, { r: 7, c: 0 });
+      for (let i = 0; i < 5; i++) sched(g, i * 0.22, () => { if (alive() && Math.hypot(p.x - e.x, p.z - e.z) < 10) rKnock(g, 2 * p.x - e.x, 2 * p.z - e.z, 5); });
+      wind = 1.9;
+    } else {
+      const n = 7 + rage * 2;
+      for (let i = 0; i < n; i++) sched(g, i * 0.18, () => {
+        if (!alive()) return;
+        const q = i % 3 === 0 ? { x: p.x, z: p.z } : around(2, 8);
+        W(0, q.x, q.z, 2.5, 0.95, 0.85);
+        bfx(g, BFX.RBOLT, q.x, 0, q.z, 1.3, { d: 0.95, r: 2.5, c: 0 });
+        sched(g, 0.95, () => { if (alive()) sfx(g, "thunder"); });
+      });
+      wind = 1.5 + n * 0.18;
+    }
+  } else if (id === 22) {
+    // ───── IBARAKI-DOJI: oni merah dengan kanabo ─────
+    if (skill === 0) {
+      face();
+      W(1, e.x, e.z, 6.5, 0.85, 1.35, 0.55);
+      sched(g, 0.85, () => { if (alive()) { addFx(g, FX.QUAKE, e.x + Math.sin(e.yaw) * 3, 0.05, e.z + Math.cos(e.yaw) * 3, 1, 5, e.yaw, 4); g.shake = 0.8; sfx(g, "obs_boom"); } });
+      wind = 1.7;
+    } else if (skill === 1) {
+      const tx = p.x, tz = p.z;
+      W(0, tx, tz, 3.6, 1.0, 1.0);
+      bfx(g, BFX.RCLUB, e.x, 1.8, e.z, 2.0, { x2: tx, z2: tz, r: 1, c: 4 });
+      sched(g, 1.0, () => { if (alive()) { addFx(g, FX.RING, tx, 0.1, tz, 0.4, 3.6, 0, 4); sfx(g, "impact"); W(1, tx, tz, Math.hypot(e.x - tx, e.z - tz), 0.5, 0.7, 0.12, 0, Math.atan2(e.x - tx, e.z - tz)); } });
+      wind = 2.2;
+    } else {
+      for (let i = 0; i < 3; i++) sched(g, i * 0.9, () => {
+        if (!alive()) return;
+        const tx = p.x, tz = p.z;
+        W(0, tx, tz, 4.5, 0.75, 1.1);
+        bossMove(g, e, 0.75, tx, tz, 5);
+      });
+      wind = 3.0;
+    }
+  } else {
+    // ───── YAMATA-NO-OROCHI: ular naga berkepala delapan ─────
+    if (skill === 0) {
+      for (let i = 0; i < 8; i++) sched(g, i * 0.17, () => {
+        if (!alive()) return;
+        const yaw = Math.atan2(p.x - e.x, p.z - e.z) + (rnd() - 0.5) * 0.9, ux = Math.sin(yaw), uz = Math.cos(yaw);
+        W(1, e.x, e.z, 11, 0.65, 0.7, 0.12, 0, yaw);
+        bfx(g, BFX.RHEAD, e.x, 2.4, e.z, 1.1, { x2: e.x + ux * 11, z2: e.z + uz * 11, d: 0.65, r: 1, c: i % 2 ? 5 : 4 });
+      });
+      wind = 2.6;
+    } else if (skill === 1) {
+      [-0.6, 0, 0.6].forEach((o, i) => sched(g, i * 0.35, () => {
+        if (!alive()) return;
+        const yaw = Math.atan2(p.x - e.x, p.z - e.z) + o;
+        W(1, e.x, e.z, 12, 0.9, 0.85, 0.34, 0, yaw);
+        bfx(g, BFX.RSMOKE, e.x + Math.sin(yaw) * 7, 0, e.z + Math.cos(yaw) * 7, 2.6, { d: 0.9, r: 4, c: 5 });
+      }));
+      wind = 2.2;
+    } else {
+      W(2, e.x, e.z, 9, 1.1, 1.15, 0.35);
+      rRing(g, e.x, e.z, 18, 9, 1.4, { dmg: e.atk * 0.7, c: 5 });
+      sched(g, 1.1, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.1, 9, 0, 5); g.shake = 0.7; sfx(g, "obs_boom"); } });
+      wind = 2.4;
+    }
+  }
+  e.wind = wind;
+  e.atkCd = 1.0 + rnd() * 0.8;
 }
