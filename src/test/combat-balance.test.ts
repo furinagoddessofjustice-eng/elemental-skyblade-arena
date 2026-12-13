@@ -20,9 +20,9 @@ describe("combined combat revision",()=>{
     e.spawnT=0;g.time+=3;damage(g,e,1e9,{c:4,source:4}); // REVISI v6: tunggu masa kebal transisi bar HP selesai
     expect(e.dead).toBe(true);expect(g.bossKills).toBe(1);expect(g.worldKills).toBe(Math.floor(stage/10));
   });
-  it.each([10,20,30,40])("World Boss %i HP is 3.5 times its previous per-life HP",stage=>{
-    // REVISI PEMADATAN: kurva HP memakai lantai setara lama (10→25, 20→50, 30→75, 40→100)
-    expect(legacyWave(stage)).toBe(stage*2.5);
+  it.each([10,20,30,40,50,60])("World Boss %i HP is 3.5 times its previous per-life HP",stage=>{
+    // REGION BARU: 60 lantai dipetakan linear ke kurva lama 1..100 (60 → 100)
+    expect(legacyWave(stage)).toBe(Math.round(1+((stage-1)*99)/59));
     expect(waveSpec(stage).bossHpMul).toBeCloseTo((1+.07*(legacyWave(stage)-1))*3.5);
   });
   it("ordinary bosses gain HP without extra lives",()=>{
@@ -68,7 +68,7 @@ describe("combined combat revision",()=>{
     damage(g,e,500,{source:4,c:4});expect(g.hitstop).toBe(.04);
     const t=g.time;step(g,idle(),.02);expect(g.time).toBe(t);step(g,idle(),.02);expect(g.hitstop).toBe(0);
   });
-  it.each([[1,0],[10,0],[11,1],[20,1],[21,2],[30,2],[31,3],[40,3],[41,4]])("stage %i uses monster zone %i",(stage,zone)=>expect(mobZone(stage)).toBe(zone));
+  it.each([[1,0],[10,0],[11,1],[20,1],[21,5],[30,5],[31,6],[40,6],[41,2],[50,2],[51,3],[60,3],[61,4]])("stage %i uses monster zone %i",(stage,zone)=>expect(mobZone(stage)).toBe(zone));
   it("lava monsters explode with a telegraphed magma impact",()=>{
     const {g,e}=prepare(20);e.kind=0;e.lives=1;e.maxLives=1;e.hp=1;
     damage(g,e,100,{source:4,c:4});expect(g.tele.some(t=>t.c===4&&t.v===2&&t.dur===1)).toBe(true);
