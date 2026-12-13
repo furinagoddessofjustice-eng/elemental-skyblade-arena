@@ -20,7 +20,7 @@ export function saveParty(list: number[]) {
 }
 
 export interface Hud {
-  phase: "menu" | "playing" | "dead" | "victory";
+  phase: "menu" | "playing" | "dead" | "victory" | "chapter";
   hp: number;
   maxHp: number;
   wave: number;
