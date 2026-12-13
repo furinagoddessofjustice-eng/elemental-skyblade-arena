@@ -25,9 +25,11 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronLeft,
+  Settings2,
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
+import { useSettings, type Quality } from "./settings";
 import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, CHAPTERS, chapterOf, type Chapter } from "./rules";
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
@@ -481,127 +483,163 @@ function PartyPicker() {
   );
 }
 
-type MenuPanel = "home" | "chapter" | "party";
+type MenuPanel = "home" | "chapter" | "party" | "settings";
 
-/** REVISI LOBBY: ringkas — 3 tombol (MAIN/Chapter · PARTY · BOSS); party & chapter dibuka di panel sendiri. */
+const QUALITY_LABEL = ["RENDAH", "SEDANG", "TINGGI"] as const;
+const QUALITY_HINT = [
+  "Paling ringan untuk HP lemah: resolusi & objek pemandangan dikurangi, tanpa anti-aliasing.",
+  "Seimbang: tepi halus (anti-aliasing), pemandangan sedikit dikurangi.",
+  "Grafik penuh: semua detail pemandangan & resolusi tajam. Butuh HP/PC kuat.",
+] as const;
+
+function Slider({ label, value, onChange, left, right }: { label: string; value: number; onChange: (v: number) => void; left: string; right: string }) {
+  return (
+    <label className="flex w-full flex-col gap-1 text-left">
+      <span className="flex items-center justify-between text-[11px] font-bold tracking-widest text-primary-foreground/85">
+        {label}<span className="font-mono text-holy">{Math.round(value * 100)}%</span>
+      </span>
+      <input type="range" min={0} max={100} step={1} value={Math.round(value * 100)} onChange={(e) => onChange(Number(e.target.value) / 100)} className="lobby-range w-full" aria-label={label} />
+      <span className="flex justify-between text-[9px] text-primary-foreground/50"><span>{left}</span><span>{right}</span></span>
+    </label>
+  );
+}
+
+/** Pengaturan: kualitas grafis, penerangan, volume, penghitung FPS. Tersimpan otomatis. */
+function SettingsPanel() {
+  const st = useSettings();
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-col gap-1.5 text-left">
+        <span className="text-[11px] font-bold tracking-widest text-primary-foreground/85">KUALITAS GRAFIS</span>
+        <div className="grid grid-cols-3 gap-1.5">
+          {QUALITY_LABEL.map((q, i) => (
+            <button key={q} type="button" onClick={() => st.set({ quality: i as Quality })}
+              className={`rounded-lg border py-2 font-display text-[11px] font-black tracking-wider active:scale-95 ${st.quality === i ? "border-holy bg-holy text-ink" : "border-primary-foreground/25 bg-ink/70 text-primary-foreground/80"}`}>
+              {q}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] leading-snug text-primary-foreground/60">{QUALITY_HINT[st.quality]} Detail pemandangan berlaku penuh saat chapter dimulai.</p>
+      </div>
+      <Slider label="PENERANGAN" value={st.brightness} onChange={(v) => st.set({ brightness: v })} left="Gelap" right="Terang" />
+      <Slider label="VOLUME SUARA" value={st.volume} onChange={(v) => st.set({ volume: v })} left="Senyap" right="Keras" />
+      <label className="flex items-center justify-between rounded-lg border border-primary-foreground/20 bg-ink/60 px-3 py-2 text-[11px] font-bold tracking-widest">
+        TAMPILKAN FPS
+        <input type="checkbox" checked={st.showFps} onChange={(e) => st.set({ showFps: e.target.checked })} className="size-4 accent-amber-400" />
+      </label>
+    </div>
+  );
+}
+
+/** REVISI LOBBY (landscape-first): latar = pemandangan 3D Kota Uruk, menu di kiri, panel di kanan. */
 function MainMenu() {
   const [data] = useState<OfflineData>(() => getOfflineData());
   const [cleared] = useState<number[]>(() => getClearedChapters());
   const [panel, setPanel] = useState<MenuPanel>("home");
   const party = useHud((st) => st.party);
-  const shell = "pointer-events-auto absolute inset-0 overflow-y-auto overscroll-contain bg-linear-to-b from-ink/60 via-ink/85 to-ink text-center text-primary-foreground";
-  const back = (
-    <button type="button" onClick={() => setPanel("home")} className="flex items-center gap-1 self-start rounded-full border border-primary-foreground/25 bg-ink/80 px-3 py-1 text-xs font-bold active:scale-95">
-      <ChevronLeft className="size-4" /> KEMBALI
+  const partyNames = party.map((i) => HEROES[i]?.name).filter(Boolean).join(" · ") || "Belum ada hero";
+  const title = panel === "chapter" ? "PILIH CHAPTER" : panel === "party" ? "KARAKTER & PARTY" : panel === "settings" ? "PENGATURAN" : "";
+  const item = (id: MenuPanel, icon: ReactNode, label: string, sub?: string) => (
+    <button type="button" onClick={() => { initAudio(); setPanel(panel === id ? "home" : id); }}
+      className={`lobby-item group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left active:scale-[0.98] ${panel === id ? "border-holy bg-holy/20" : "border-primary-foreground/15 bg-ink/55 hover:border-holy/50"}`}>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-holy/40 bg-ink/70 text-holy">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-xs font-black tracking-[0.18em] text-primary-foreground">{label}</span>
+        {sub && <span className="block truncate text-[10px] text-primary-foreground/55">{sub}</span>}
+      </span>
     </button>
   );
 
-  if (panel === "party")
-    return (
-      <div className={shell}>
-        <div className="menu-shell mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-4 py-5">
-          {back}
-          <PartyPicker />
-        </div>
-      </div>
-    );
+  return (
+    <div className="lobby pointer-events-auto absolute inset-0 text-primary-foreground">
+      {/* gradasi tipis agar teks terbaca — pemandangan Uruk tetap terlihat di tengah/kanan */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-r from-ink/85 via-ink/30 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-ink/70 to-transparent" />
 
-  if (panel === "chapter")
-    return (
-      <div className={shell}>
-        <div className="menu-shell mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-4 py-5">
-          {back}
-          <h2 className="font-display text-xl font-black tracking-widest text-holy">PILIH CHAPTER</h2>
-          <div className="grid w-full gap-2">
-            {CHAPTERS.map((c) => {
-              const open = chapterUnlocked(c, cleared, data.highestWave);
-              const done = cleared.includes(c.id);
-              const last = data.lastWave >= c.from && data.lastWave <= c.to && data.lastWave > c.from ? data.lastWave : 0;
-              const range = c.from === c.to ? `Lantai ${c.from}` : `Lantai ${c.from}–${c.to}`;
-              return (
-                <div key={c.id} className={`flex items-center gap-3 rounded-xl border p-3 text-left ${open ? "border-holy/40 bg-ink/90" : "border-primary-foreground/15 bg-ink/60 opacity-60"}`}>
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-holy/40 font-display text-lg font-black text-holy">
-                    {open ? c.id : <Lock className="size-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1 font-display text-sm font-bold">
-                      {c.name} {done && <CheckCircle2 className="size-3.5 text-holy" />}
-                    </p>
-                    <p className="text-[10px] text-primary-foreground/65">{range} · Boss: {c.boss}{done ? " · TAMAT" : ""}</p>
-                  </div>
-                  {open && (
-                    <div className="flex shrink-0 flex-col gap-1">
-                      {last > 0 && (
-                        <button type="button" onClick={() => startChapterAt(c, last)} className="rounded-lg border border-holy bg-holy px-3 py-1.5 font-display text-[10px] font-black text-ink active:scale-95">
-                          LANJUT {last}
-                        </button>
-                      )}
-                      <button type="button" onClick={() => startChapterAt(c, c.from)} className={`rounded-lg px-3 py-1.5 font-display text-[10px] font-black active:scale-95 ${last > 0 ? "border border-primary-foreground/30 text-primary-foreground" : "border border-holy bg-holy text-ink"}`}>
-                        {done ? "ULANG" : "MULAI"}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+      <aside className="lobby-side relative flex h-full flex-col justify-center gap-3">
+        <div>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-holy/40 bg-holy/10 px-2.5 py-0.5 text-[9px] font-bold tracking-[0.3em] text-holy uppercase">
+            <Sparkles className="size-3" /> Petualangan Langit Uruk
           </div>
-          {!chapterUnlocked(CHAPTERS[4], cleared, data.highestWave) && (
-            <p className="text-[10px] text-primary-foreground/60">Tamatkan chapter sebelumnya untuk membuka chapter berikutnya.</p>
+          <h1 className="lobby-title mt-1.5 font-display font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-linear-to-b from-primary-foreground via-holy to-amber-300">
+            TALES OF<br />BABYLONIA
+          </h1>
+          {data.highestWave > 1 && (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-holy/90">
+              <Trophy className="size-3.5" /> Rekor Lantai {data.highestWave} · Chapter tamat {cleared.length}/{CHAPTERS.length}
+            </p>
           )}
         </div>
-      </div>
-    );
+        <button type="button" onClick={() => { initAudio(); setPanel(panel === "chapter" ? "home" : "chapter"); }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-holy bg-linear-to-r from-amber-400 via-holy to-amber-500 py-3 font-display text-sm font-black tracking-[0.2em] text-ink shadow-[0_0_22px_rgba(251,191,36,0.35)] active:scale-[0.98]">
+          <BookOpen className="size-4" /> MAIN · CHAPTER
+        </button>
+        <nav className="flex flex-col gap-1.5">
+          {item("party", <Users className="size-4" />, "KARAKTER & PARTY", partyNames)}
+          {item("settings", <Settings2 className="size-4" />, "PENGATURAN", "Grafis · Penerangan · Suara · FPS")}
+          <div className="[&>button]:w-full [&>button]:justify-start [&>button]:rounded-xl [&>button]:py-5 [&>button]:font-display [&>button]:text-xs [&>button]:tracking-[0.18em]">
+            <BossTestMenu />
+          </div>
+        </nav>
+        <p className="hidden text-[9px] leading-snug text-primary-foreground/55 pointer-fine:block">
+          WASD gerak · Klik serang · E skill · R rantai/senjata · Q burst · Spasi dash · 1–3 ganti hero
+        </p>
+      </aside>
 
-  const partyNames = party.map((i) => HEROES[i]?.name).filter(Boolean).join(" · ") || "Belum ada hero";
-  return (
-    <div className={shell}>
-      <div className="menu-shell mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-3 px-4 py-5">
-        <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-3 py-0.5 text-[10px] font-bold tracking-[0.3em] text-holy uppercase">
-          <Sparkles className="size-3 text-holy" />
-          <span>Petualangan Langit Uruk</span>
-          <Sparkles className="size-3 text-holy" />
-        </div>
-        <h1 className="menu-title font-display text-4xl font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-gradient-to-b from-primary-foreground via-holy to-amber-300 sm:text-6xl">
-          TALES OF BABYLONIA
-        </h1>
-        {data.highestWave > 1 && (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-[11px] text-holy/90">
-            <Trophy className="size-3.5 text-holy" />
-            <span>Rekor: <strong>Lantai {data.highestWave}</strong> · Chapter tamat: <strong>{cleared.length}/{CHAPTERS.length}</strong></span>
+      {panel !== "home" && (
+        <section className="lobby-panel absolute flex flex-col overflow-hidden rounded-2xl border border-holy/30 bg-ink/88 shadow-2xl backdrop-blur-md">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-primary-foreground/10 px-4 py-2.5">
+            <h2 className="font-display text-sm font-black tracking-[0.25em] text-holy">{title}</h2>
+            <button type="button" onClick={() => setPanel("home")} aria-label="Tutup" className="flex size-7 items-center justify-center rounded-full border border-primary-foreground/25 active:scale-95">
+              <X className="size-4" />
+            </button>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+            {panel === "party" && <PartyPicker />}
+            {panel === "settings" && <SettingsPanel />}
+            {panel === "chapter" && (
+              <>
+          <div className="lobby-chapters grid w-full gap-2">
+                  {CHAPTERS.map((c) => {
+                    const open = chapterUnlocked(c, cleared, data.highestWave);
+                    const done = cleared.includes(c.id);
+                    const last = data.lastWave >= c.from && data.lastWave <= c.to && data.lastWave > c.from ? data.lastWave : 0;
+                    const range = c.from === c.to ? `Lantai ${c.from}` : `Lantai ${c.from}–${c.to}`;
+                    return (
+                      <div key={c.id} className={`flex items-center gap-3 rounded-xl border p-3 text-left ${open ? "border-holy/40 bg-ink/90" : "border-primary-foreground/15 bg-ink/60 opacity-60"}`}>
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-holy/40 font-display text-lg font-black text-holy">
+                          {open ? c.id : <Lock className="size-4" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-1 font-display text-sm font-bold">
+                            {c.name} {done && <CheckCircle2 className="size-3.5 text-holy" />}
+                          </p>
+                          <p className="text-[10px] text-primary-foreground/65">{range} · Boss: {c.boss}{done ? " · TAMAT" : ""}</p>
+                        </div>
+                        {open && (
+                          <div className="flex shrink-0 flex-col gap-1">
+                            {last > 0 && (
+                              <button type="button" onClick={() => startChapterAt(c, last)} className="rounded-lg border border-holy bg-holy px-3 py-1.5 font-display text-[10px] font-black text-ink active:scale-95">
+                                LANJUT {last}
+                              </button>
+                            )}
+                            <button type="button" onClick={() => startChapterAt(c, c.from)} className={`rounded-lg px-3 py-1.5 font-display text-[10px] font-black active:scale-95 ${last > 0 ? "border border-primary-foreground/30 text-primary-foreground" : "border border-holy bg-holy text-ink"}`}>
+                              {done ? "ULANG" : "MULAI"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {!chapterUnlocked(CHAPTERS[4], cleared, data.highestWave) && (
+                  <p className="mt-2 text-center text-[10px] text-primary-foreground/60">Tamatkan chapter sebelumnya untuk membuka chapter berikutnya.</p>
+                )}
+              </>
+            )}
           </div>
-        )}
-        <div className="flex w-full flex-col gap-2">
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => { initAudio(); setPanel("chapter"); }}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 py-5 font-display text-base font-black tracking-widest text-ink shadow-[0_0_20px_rgba(251,191,36,0.35)] active:scale-97"
-          >
-            <BookOpen className="size-5" />
-            <span>MAIN · PILIH CHAPTER</span>
-          </Button>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={() => setPanel("party")}
-              className="flex h-auto flex-col items-center gap-0.5 rounded-2xl border border-primary-foreground/30 bg-ink/80 py-3 font-display text-xs font-bold tracking-widest text-primary-foreground"
-            >
-              <span className="flex items-center gap-1.5"><Users className="size-4" /> PARTY</span>
-              <span className="w-full truncate px-1 text-[9px] font-normal tracking-normal text-primary-foreground/60">{partyNames}</span>
-            </Button>
-            <div className="flex items-stretch justify-center [&>button]:h-full [&>button]:w-full [&>button]:rounded-2xl">
-              <BossTestMenu />
-            </div>
-          </div>
-        </div>
-        <p className="hidden text-[10px] text-primary-foreground/70 pointer-fine:block">
-          WASD gerak · Klik serang · E skill · R rantai / ganti senjata · Q burst · Spasi dash · 1–3 ganti hero · Mouse putar kamera
-        </p>
-        <p className="text-[10px] text-primary-foreground/70 pointer-fine:hidden">
-          Kiri bawah = joystick · Tombol kanan = serang & skill · Geser layar = kamera
-        </p>
-      </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -670,19 +708,21 @@ export function Hud() {
     held.touch = held.mouse = false;
     document.exitPointerLock?.();
     game.phase = "menu";
+    useHud.setState({ paused: true });
     setIsPaused(true);
   };
 
   const handleResume = () => {
     initAudio();
     game.phase = "playing";
-    useHud.setState({ phase: "playing" });
+    useHud.setState({ phase: "playing", paused: false });
     setIsPaused(false);
   };
 
   const handleRestartWave = () => {
     initAudio();
     setIsPaused(false);
+    useHud.setState({ paused: false });
     begin(game.wave, game.chapterEnd);
   };
 
@@ -690,7 +730,7 @@ export function Hud() {
     initAudio();
     setIsPaused(false);
     game.phase = "menu";
-    useHud.setState({ phase: "menu" });
+    useHud.setState({ phase: "menu", paused: false });
   };
 
   if (s.phase === "menu" && !isPaused) {
