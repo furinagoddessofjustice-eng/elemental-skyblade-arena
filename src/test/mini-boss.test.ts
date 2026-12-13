@@ -29,8 +29,9 @@ describe("mini-boss resmi & musuh elit per zona", () => {
   it("satu mini-boss resmi per zona di lantai berakhiran 5", () => {
     const names = [5, 15, 25, 35, 45, 55].map((w) => MINI_BOSSES[miniBossIndex(w)]?.name);
     expect(names).toEqual(["Yeti Raksasa", "Banteng Neraka", "Lembu Sura", "Yamata-no-Orochi", "Lu Bu", "Hydarnes"]);
-    for (const w of [5, 15, 25, 35, 55]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(3);
-    expect(MINI_BOSSES[miniBossIndex(45)]!.skills).toHaveLength(4);
+    for (const w of [5, 15, 55]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(3);
+    // Mini-boss Nusantara (lantai 25) & Jepang (lantai 35) kini punya skill ke-4, sama seperti Lu Bu.
+    for (const w of [25, 35, 45]) expect(MINI_BOSSES[miniBossIndex(w)]!.skills).toHaveLength(4);
   });
   it("mini-boss lain turun tier jadi musuh elit di lantainya", () => {
     const map = Object.fromEntries(Object.entries(ELITE_MINIS).map(([w, i]) => [w, MINI_BOSSES[i]!.name]));
