@@ -54,8 +54,8 @@ function floorTextures(palace: boolean) {
   const c = col.getContext("2d")!, g = glow.getContext("2d")!;
   g.fillStyle = "#000"; g.fillRect(0, 0, S, S);
   // dasar: batu pasir (gurun) / marmer pasir (istana) — lempeng konsentris + nat
-  c.fillStyle = palace ? "#6a5e4e" : "#8a6e48"; c.fillRect(0, 0, S, S);
-  const base = palace ? [214, 202, 182] : [226, 196, 146];
+  c.fillStyle = palace ? "#7a6246" : "#8a6e48"; c.fillRect(0, 0, S, S);
+  const base = palace ? [228, 204, 162] : [226, 196, 146];   // REVISI Cyrus: marmer batu pasir hangat (sesuai referensi senja)
   const rings = 14, rw = C / rings;
   for (let k = 3; k <= rings; k++) {
     const r0 = k * rw, n = Math.max(10, Math.round((TAU * r0) / (rw * 1.4))), off = r() * TAU;
@@ -237,6 +237,40 @@ function faravahar(G: THREE.BufferGeometry[], L: THREE.BufferGeometry[], x: numb
 }
 
 // ------------------------------------------------------------------ export
+
+/** REVISI HD: pegunungan gurun ALAMI (bukan kerucut) — punggungan memanjang terkikis angin, lapisan strata batu pasir,
+ *  kaki gunung landai tertimbun pasir. stretch = memanjang searah garis singgung, rot = arah bentang. */
+function desertRange(L: THREE.BufferGeometry[], x: number, y0: number, z: number, rad: number, h: number, seed: number, stretch = 2, rot = 0) {
+  const rings = 22, segs = 64, r = rng(seed * 131 + 7), ph = [r() * TAU, r() * TAU, r() * TAU, r() * TAU];
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const STR = [new THREE.Color(0xc89a64), new THREE.Color(0xb07c4c), new THREE.Color(0xd8ac74), new THREE.Color(0x9a6a44), new THREE.Color(0xe2bc86)];
+  const sand = new THREE.Color(0xe8c890), cc = new THREE.Color();
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let i = 0; i <= rings; i++) {
+    const u = i / rings;
+    for (let j = 0; j <= segs; j++) {
+      const a = (j / segs) * TAU;
+      const ridge = 0.45 * Math.abs(Math.sin(a * 4 + ph[0]! + u * 3)) + 0.35 * Math.abs(Math.sin(a * 9 + ph[1]! - u * 4)) + 0.2 * Math.abs(Math.sin(a * 19 + ph[2]!));
+      const peak = 1 + 0.35 * Math.sin(a * 2 + ph[3]!) * (1 - u);
+      let hh = h * (Math.pow(1 - u, 1.25) * 0.45 + Math.pow(1 - u * u, 2) * 0.55) * (0.7 + 0.45 * ridge * (0.3 + u)) * peak;
+      hh = Math.round(hh / (h * 0.07)) * (h * 0.07) * 0.35 + hh * 0.65;   // teras-teras erosi (mesa kecil)
+      const lx = Math.cos(a) * rad * u * stretch * (1 + 0.1 * Math.sin(a * 3 + ph[1]!)), lz = Math.sin(a) * rad * u * (1 + 0.12 * Math.sin(a * 5 + ph[2]!));
+      pos.push(x + lx * cr - lz * sr, y0 + hh - u * u * 3, z + lx * sr + lz * cr);
+      const band = Math.floor((hh / h) * 9 + Math.sin(a * 2 + ph[0]!) * 0.6);
+      cc.copy(STR[((band % STR.length) + STR.length) % STR.length]!);
+      if (u > 0.72) cc.lerp(sand, (u - 0.72) / 0.28);
+      if (ridge < 0.25 && u < 0.7) cc.multiplyScalar(0.82);
+      const v = 0.9 + r() * 0.1; col.push(cc.r * v, cc.g * v, cc.b * v);
+    }
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) { const a = i * (segs + 1) + j, b = a + segs + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const ng = g.toNonIndexed(); ng.computeVertexNormals();
+  const cs = new Float32Array(ng.getAttribute("position").count * 3); const ii = idx; for (let k = 0; k < ii.length; k++) { const v = ii[k]!; cs[k * 3] = col[v * 3]!; cs[k * 3 + 1] = col[v * 3 + 1]!; cs[k * 3 + 2] = col[v * 3 + 2]!; }
+  ng.setAttribute("color", new THREE.BufferAttribute(cs, 3)); g.dispose();
+  L.push(ng);
+}
+
 export interface PersiaScene { group: THREE.Group; update: (t: number, dt: number) => void }
 
 export function createPersiaArena(radius: number, mode: "desert" | "palace"): PersiaScene {
@@ -282,7 +316,7 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
       const q = [P(a0, j), P(a1, j), P(a1, j + 1), P(a0, j), P(a1, j + 1), P(a0, j + 1)];
       for (const v of q) {
         pos.push(v[0], v[1], v[2]);
-        if (palace && v[3] < yard + 2) { const t = 0.75 + ((Math.floor(v[0] / 4) + Math.floor(v[2] / 4)) & 1) * 0.08; col.push(0.55 * t, 0.5 * t, 0.46 * t); }
+        if (palace && v[3] < yard + 2) { const t = 0.75 + ((Math.floor(v[0] / 4) + Math.floor(v[2] / 4)) & 1) * 0.08; col.push(0.8 * t, 0.66 * t, 0.5 * t); }
         else { const t = 0.8 + Math.sin(v[0] * 0.3 + v[2] * 0.2) * 0.04 + Math.sin(v[0] * 1.3 + v[2] * 0.7) * 0.025 + v[1] * 0.016, warm = Math.min(1, Math.max(0, v[1] / 14)); col.push((0.9 + warm * 0.06) * t, (0.72 + warm * 0.05) * t, (0.48 - warm * 0.04) * t); }   // REVISI v5: riak angin + puncak lebih terang
       }
     }
@@ -293,12 +327,15 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
   // kafilah unta berlentera di punggung bukit, kota Persia berlampu di kejauhan, menara api & bulan purnama.
   {
     const onG = (a: number, d: number) => { const x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, groundH(x, z, d), z] as const; };
-    // pegunungan (dua lapis, siluet gelap kebiruan)
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 34) * TAU + r() * 0.1, d = R + 250 + (i % 2) * 40 + r() * 20, [x, y, z] = onG(a, d);
-      const rad = 30 + r() * 26, hh = 40 + r() * 55;
-      put(L, cone(rad, hh, 6), i % 2 ? 0x6a5a4a : 0x7a6650, [x, y + hh / 2 - 6, z], [0, r() * TAU, 0]);
-      put(L, cone(rad * 0.55, hh * 0.7, 5), 0x8a7458, [x + rad * 0.5, y + hh * 0.35 - 6, z + rad * 0.2], [0, r() * TAU, 0]);
+    // REVISI HD: pegunungan gurun alami dua lapis — punggungan memanjang berstrata, terkikis angin (dulu kerucut lancip yang aneh)
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU + r() * 0.12, d = R + 240 + (i % 2) * 55 + r() * 20, [x, y, z] = onG(a, d);
+      desertRange(L, x, y - 4, z, 26 + r() * 14, 34 + r() * 40 + (i % 2) * 18, i + 1, 2.2 + r() * 0.8, a + PI / 2);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + 0.3 + r() * 0.1, d = R + 175 + r() * 25, [x, y, z] = onG(a, d);
+      if ([PI * 0.62, PI * 0.95, PI * 1.05].some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.2)) continue;
+      desertRange(L, x, y - 3, z, 14 + r() * 8, 14 + r() * 14, 40 + i, 1.6 + r() * 0.8, a + PI / 2);
     }
     // oase: kolam + palem + batu (sisi timur)
     {
@@ -381,8 +418,18 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
       bullColumn(L, Math.cos(a) * CR, Math.sin(a) * CR, 15, Math.atan2(Math.cos(a), Math.sin(a)) + PI / 2);
     }
     for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; if (Math.sin(a) < -0.8) continue; bullColumn(L, Math.cos(a) * (CR + 12), Math.sin(a) * (CR + 12), 19, Math.atan2(Math.cos(a), Math.sin(a)) + PI / 2); }
+    // REVISI (sesuai referensi): lengkung monumental menghubungkan pilar luar + balok entablatur bergaris ubin biru-emas
+    for (let i = 0; i < 28; i++) {
+      const a0 = (i / 28) * TAU, a1 = ((i + 1) / 28) * TAU; if (Math.sin(a0) < -0.8 || Math.sin(a1) < -0.8) continue;
+      const am = (a0 + a1) / 2, rr = CR + 12, half = rr * Math.sin(PI / 28), cx = Math.cos(am) * rr * Math.cos(PI / 28), cz = Math.sin(am) * rr * Math.cos(PI / 28), ry = -am + PI / 2;
+      put(L, tor(half, 0.55, PI, 16), 0xd8b888, [cx, 21.2, cz], [0, ry, 0]);
+      put(L, box(half * 2 + 1.6, 1.4, 1.6), 0xd0b080, [cx, 21.2 + half + 0.4, cz], [0, ry, 0]);
+      put(L, box(half * 2 + 1.6, 0.45, 1.7), LAPIS, [cx, 21.2 + half - 0.1, cz], [0, ry, 0]);
+      put(L, box(half * 2 + 1.7, 0.18, 1.75), GOLD, [cx, 21.2 + half + 1.15, cz], [0, ry, 0]);
+      for (let k = 0; k < 3; k++) put(L, box(0.9, 0.9, 0.5), GOLD, [cx + Math.cos(ry) * (k - 1) * half * 0.6, 21.2 + half + 1.6, cz - Math.sin(ry) * (k - 1) * half * 0.6], [0, ry, PI / 4]);
+    }
     // 6 anglo api suci biru
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + PI / 6; brazier(L, G, Math.cos(a) * (R + 3.4), Math.sin(a) * (R + 3.4), 1.0, true); }
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + PI / 6; brazier(L, G, Math.cos(a) * (R + 3.4), Math.sin(a) * (R + 3.4), 1.0, false); }   // REVISI: api jingga hangat seperti referensi
     // 2 obelisk tinggi
     for (const sx of [-1, 1]) {
       const x = sx * (R + 14), z = R * 0.4;
@@ -411,12 +458,12 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
         anim.push((t) => { const p = pg.getAttribute("position") as THREE.BufferAttribute; for (let v = 0; v < p.count; v++) { const xx = p0[v * 3]!, yy = p0[v * 3 + 1]!; p.setZ(v, Math.sin(xx * 2.2 + t * 1.4 + k) * 0.25 + Math.sin(t * 0.9 + sx) * (5.5 - yy) * 0.03); } p.needsUpdate = true; });
       }
       wingedLion(L, -7, 0, TZ + 8.4, 1.0, 0); wingedLion(L, 7, 0, TZ + 8.4, 1.0, 0);
-      for (const sx of [-1, 1]) brazier(L, G, sx * 11, TZ + 6, 0.9, true, 0);
+      for (const sx of [-1, 1]) brazier(L, G, sx * 11, TZ + 6, 0.9, false, 0);
     }
     // istana-istana Apadana di kejauhan + tembok kota
     for (let i = 0; i < 9; i++) {
       const a = PI * 0.2 + (i / 8) * PI * 0.6 + PI, d = R + 70 + (i % 3) * 18, x = Math.cos(a) * d, z = Math.sin(a) * d, gy = groundH(x, z, d) + 0.6;
-      put(L, box(26, 12, 18), LIME2, [x, gy + 1, z], [0, -a, 0]); put(L, box(22, 10, 14), 0x3a3248, [x, gy + 11, z], [0, -a, 0]); put(L, box(24, 1, 16), GOLD, [x, gy + 16.5, z], [0, -a, 0]);
+      put(L, box(26, 12, 18), LIME2, [x, gy + 1, z], [0, -a, 0]); put(L, box(22, 10, 14), 0xb08a60, [x, gy + 11, z], [0, -a, 0]); put(L, box(22.2, 1.2, 14.2), LAPIS, [x, gy + 13, z], [0, -a, 0]); put(L, box(24, 1, 16), GOLD, [x, gy + 16.5, z], [0, -a, 0]);
       put(G, box(6, 4, 0.2), 0xffb050, [x + Math.cos(a) * -7.2, gy + 9, z + Math.sin(a) * -7.2], [0, -a + PI / 2, 0]);
     }
     put(L, new THREE.LatheGeometry([new THREE.Vector2(yard - 2, -1), new THREE.Vector2(yard - 2, 7), new THREE.Vector2(yard, 7), new THREE.Vector2(yard, -1)], 96), 0x8a7a66, Z);
@@ -485,7 +532,7 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
       const a = palace ? PI * 0.35 : PI * 0.3, [x, y, z] = onG(a, near + 110), ry = -a - PI / 2;
       const ux = Math.cos(ry), uz = -Math.sin(ry), fx = -Math.cos(a), fz = -Math.sin(a);
       put(L, box(90, 46, 16), 0xb08458, [x, y + 20, z], [0, ry, 0]);
-      for (let k = 0; k < 9; k++) put(L, cone(9 + r() * 6, 14 + r() * 10, 5), 0xa8784e, [x + ux * (k - 4) * 10, y + 44, z + uz * (k - 4) * 10], [0, r() * TAU, 0]);
+      for (let k = 0; k < 9; k++) put(L, new THREE.DodecahedronGeometry(1, 1), k % 2 ? 0xa8784e : 0xb8885a, [x + ux * (k - 4) * 10, y + 43 + r() * 2, z + uz * (k - 4) * 10], [r() * 3, r() * TAU, 0], [8 + r() * 4, 4 + r() * 4, 7 + r() * 3]);   // REVISI: puncak tebing membulat alami
       for (let t = 0; t < 4; t++) {
         const ox = x + ux * (t - 1.5) * 20 + fx * 8.2, oz = z + uz * (t - 1.5) * 20 + fz * 8.2, oy = y + 22;
         put(L, box(14, 4.5, 0.6), 0x8a6440, [ox, oy + 9, oz], [0, ry, 0]);
@@ -536,8 +583,8 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
   const fireSpots: [number, number, number, number, boolean][] = [];
   if (!palace) for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + PI / 4, ca = Math.cos(a), sa = Math.sin(a); fireSpots.push([ca * (R + 2.2) - sa * 4.6, 2.65, sa * (R + 2.2) + ca * 4.6, 0.8, false]); }
   else {
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + PI / 6; fireSpots.push([Math.cos(a) * (R + 3.4), 3.3, Math.sin(a) * (R + 3.4), 1.25, true]); }
-    for (const sx of [-1, 1]) fireSpots.push([sx * 11, 2.95, -(R + 12) + 6, 1.1, true]);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + PI / 6; fireSpots.push([Math.cos(a) * (R + 3.4), 3.3, Math.sin(a) * (R + 3.4), 1.25, false]); }
+    for (const sx of [-1, 1]) fireSpots.push([sx * 11, 2.95, -(R + 12) + 6, 1.1, false]);
   }
   fireSpots.push(...fireSpotsX);
   fireSpots.forEach(([x, y, z, s, blue], i) => {
@@ -549,11 +596,16 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
 
   // ---------- langit malam: galaksi + gerhana cincin emas (Lantai 100)
   if (palace) {
-    const ec = new THREE.Sprite(new THREE.SpriteMaterial({ map: eclipseTexture(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-    ec.scale.set(120, 120, 1); ec.position.set(30, 150, -380); group.add(ec);
-    const gx = new THREE.Mesh(new THREE.PlaneGeometry(900, 220), new THREE.MeshBasicMaterial({ map: galaxyTexture(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    gx.position.set(-60, 230, -330); gx.rotation.set(0.5, 0.25, -0.5); group.add(gx);
-    anim.push((t) => { ec.material.rotation = t * 0.02; ec.material.opacity = 0.85 + Math.sin(t * 0.7) * 0.1; });
+    // REVISI Cyrus (sesuai gambar referensi): matahari senja keemasan tenggelam di balik gurun + awan jingga + bintang pertama
+    const sunG = glowSprite(0xffa040, 260, 0.75); sunG.material.fog = false; sunG.position.set(40, 40, -470); group.add(sunG);
+    const sunD = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false })); sunD.position.set(40, 34, -472); sunD.lookAt(0, 20, 0); group.add(sunD);
+    const ec = new THREE.Sprite(new THREE.SpriteMaterial({ map: eclipseTexture(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.0 }));
+    ec.scale.set(140, 140, 1); ec.position.set(40, 36, -468); group.add(ec);
+    const gx = new THREE.Mesh(new THREE.PlaneGeometry(900, 220), new THREE.MeshBasicMaterial({ map: galaxyTexture(), transparent: true, opacity: 0.35, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    gx.position.set(-60, 260, -300); gx.rotation.set(0.6, 0.25, -0.5); group.add(gx);
+    const cloudM = new THREE.MeshBasicMaterial({ color: 0xff9a6a, transparent: true, opacity: 0.55, fog: false, depthWrite: false });
+    for (let k = 0; k < 7; k++) { const cl = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), cloudM); cl.scale.set(60 + k * 12, 5 + (k % 3) * 2, 12); cl.position.set(-220 + k * 75, 70 + (k % 3) * 22, -440 + (k % 2) * 30); group.add(cl); }
+    anim.push((t) => { sunG.material.opacity = 0.68 + Math.sin(t * 0.5) * 0.06; ec.material.rotation = t * 0.02; ec.material.opacity = 0.25 + Math.sin(t * 0.7) * 0.08; });
   }
 
   // ---------- partikel debu pasir (gurun) / bara biru & kunang emas (istana)
@@ -586,10 +638,10 @@ export const PERSIA_THEME = {
   floor: 0xffffff, stone: 0xa89a80, ruin: 0xd0c4a8, rune1: 0xe0b040, rune2: 0x2a5ab0, cry: 0xe0b040, cryEm: 0x6a4a10,
   mote1: 0xffd8a0, mote2: 0xfff0d0, fall: 0, stars: 0, eclipse: 0, voidHole: 0, grass: false,
 } as const;
-/** Malam biru-ungu pekat berbintang (Lantai 100 — Istana Persepolis). */
+/** REVISI (sesuai gambar referensi): senja keemasan di Istana Cyrus (Lantai 100) — langit jingga-ungu, cahaya matahari hangat. */
 export const PERSEPOLIS_THEME = {
-  skyBot: 0x2a2a5a, skyMid: 0x141438, skyTop: 0x06061a, cloud: 0x3a3a6a, sun: 0xffd890, fog: 0x1a1a3a,
-  hemiSky: 0x8aa0ff, hemiGnd: 0x2a2030, hemiInt: 0.95, dlCol: 0xc8d0ff, dlInt: 1.25,
-  floor: 0xffffff, stone: 0x8a8070, ruin: 0xc8bca0, rune1: 0x4a8aff, rune2: 0xe8c050, cry: 0x4a8aff, cryEm: 0x1a3a8a,
-  mote1: 0x9ad0ff, mote2: 0xffd870, fall: 0, stars: 1, eclipse: 0, voidHole: 0, grass: false,
+  skyBot: 0xffb46a, skyMid: 0xd8706a, skyTop: 0x2e2660, cloud: 0xffb48a, sun: 0xffd890, fog: 0xc89070,
+  hemiSky: 0xffd8b0, hemiGnd: 0x5a3a2a, hemiInt: 1.35, dlCol: 0xffc488, dlInt: 2.05,
+  floor: 0xffffff, stone: 0xb89a70, ruin: 0xd8c09a, rune1: 0x4a8aff, rune2: 0xe8c050, cry: 0x4a8aff, cryEm: 0x1a3a8a,
+  mote1: 0xffd890, mote2: 0xffe8b0, fall: 0, stars: 0.35, eclipse: 0, voidHole: 0, grass: false,
 } as const;
