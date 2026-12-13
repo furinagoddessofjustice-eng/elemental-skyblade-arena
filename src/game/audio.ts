@@ -12,7 +12,7 @@ const last: Record<string, number> = {};
 
 export function initAudio() {
   if (ctx) {
-    void ctx.resume();
+    if (ctx.state === "suspended") void ctx.resume();
     return;
   }
   const AC = window.AudioContext;
@@ -42,6 +42,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, to =
   o.start(t);
   o.stop(t + dur + 0.05);
 }
+
 function noise(dur: number, vol: number, type: BiquadFilterType, freq: number, to = freq, q = 1, delay = 0) {
   if (!ctx || !master || !noiseBuf) return;
   const t = ctx.currentTime + delay;
@@ -175,31 +176,81 @@ const SOUNDS: Record<string, () => void> = {
   },
   ascend: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.7, "triangle", 0.16, f, i * 0.1)),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.6, "triangle", 0.18, f, i * 0.2)),
+
+  // ---------------------------------------------------------------- SFX TEMATIK PERADABAN BARU
+  /** 1. qin_gong: Dentang gong perunggu kekaisaran (fundamental 196Hz + harmonik inharmonic gong 392, 615, 874, 1190Hz berdegup lambat) */
+  qin_gong: () => {
+    if (!ctx || !master) return;
+    const t0 = ctx.currentTime;
+    [196, 392, 615, 874, 1190].forEach((f, i) => {
+      tone(f, 2.6 - i * 0.35, "sine", 0.16 / (i + 1), f * 0.995);
+    });
+    // Sentuhan awal pukulan kayu pada perunggu
+    noise(0.14, 0.18, "bandpass", 1400, 400, 3);
+    tone(98, 0.8, "triangle", 0.12, 65);
+  },
+
+  /** 2. qin_sword: Desingan pedang angkasa Tiongkok membelah udara dengan nada tinggi tajam */
+  qin_sword: () => {
+    tone(2400, 0.38, "sine", 0.15, 3400);
+    tone(3600, 0.28, "triangle", 0.08, 4800);
+    noise(0.32, 0.16, "highpass", 3200, 7200, 2);
+  },
+
+  /** 3. persia_horn: Tiupan terompet tanduk perang Persia kuno saat Cyrus the Great memasuki fase mengamuk (Enrage) */
+  persia_horn: () => {
+    if (!ctx || !master) return;
+    // Nada tanduk perang ganda bergetar (D3 146.8Hz & A3 220Hz sedikit vibrato)
+    const t0 = ctx.currentTime;
+    [146.8, 220, 293.7].forEach((f, i) => {
+      tone(f, 1.8, "sawtooth", 0.13 / (i + 1), f * 1.02, 0);
+    });
+    tone(73.4, 1.6, "triangle", 0.15, 73.4, 0.02);
+    noise(1.2, 0.12, "bandpass", 950, 450, 2);
+  },
+
+  /** 4. chariot_roll: Gemerincing derap roda besi kereta perang bergigi saat Cyrus meluncur menerjang arena */
+  chariot_roll: () => {
+    // Serangkaian gerigi roda berputar cepat + derap gemuruh tanah
+    for (let i = 0; i < 6; i++) {
+      tone(850 + Math.random() * 400, 0.06, "square", 0.035, 400, i * 0.04);
+      noise(0.08, 0.12, "bandpass", 1600, 700, 4, i * 0.04);
+    }
+    tone(65, 0.45, "triangle", 0.22, 38);
+    noise(0.42, 0.22, "lowpass", 420, 90, 1.5);
+  },
+
+  /** 5. wind_slash: Desis tebasan angin tajam terkompresi untuk Invisible Air & Excalibur Proto milik Arthur */
+  wind_slash: () => {
+    noise(0.24, 0.28, "bandpass", 1800, 4800, 2);
+    noise(0.12, 0.18, "highpass", 4500, 8500);
+    tone(580, 0.18, "sine", 0.12, 1400);
+    tone(1160, 0.14, "triangle", 0.06, 2600);
+  },
 };
 
 export function play(name: string) {
   if (!ctx) return;
   const now = ctx.currentTime;
-  if (now - (last[name] ?? -1) < 0.06) return;
+  if (now - (last[name] ?? -1) < 0.05) return;
   last[name] = now;
   SOUNDS[name]?.();
 }
+
 // ---------------------------------------------------------------- MUSIK LOBBY (prosedural, 0 KB)
-// Pad kord fantasi hangat (Cmaj7 → Fmaj7 → Am7 → G) + petikan arpeggio lembut ala kecapi.
-// Oscillator sine & triangle melewati low-pass hangat; keluaran lewat `master`, jadi ikut volume pengaturan game.
-const LOBBY_BAR = 3.2; // detik per akord
+const LOBBY_BAR = 3.2;
 const LOBBY_CHORDS: number[][] = [
-  [48, 55, 59, 64, 67], // Cmaj7  (C3 G3 B3 E4 G4)
-  [41, 53, 57, 60, 64], // Fmaj7  (F2 F3 A3 C4 E4)
-  [45, 52, 55, 60, 64], // Am7    (A2 E3 G3 C4 E4)
-  [43, 50, 55, 59, 62], // G      (G2 D3 G3 B3 D4)
+  [48, 55, 59, 64, 67], // Cmaj7
+  [41, 53, 57, 60, 64], // Fmaj7
+  [45, 52, 55, 60, 64], // Am7
+  [43, 50, 55, 59, 62], // G
 ];
-const LOBBY_ARP = [0, 2, 3, 4, 3, 2, 1, 2]; // urutan nada petikan dalam satu akord
+const LOBBY_ARP = [0, 2, 3, 4, 3, 2, 1, 2];
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 let lobbyBus: GainNode | null = null;
 let lobbyFilter: BiquadFilterNode | null = null;
 let lobbyTimer: ReturnType<typeof setInterval> | null = null;
-let lobbyNext = 0; // waktu AudioContext untuk bar berikutnya
+let lobbyNext = 0;
 let lobbyBarIdx = 0;
 let lobbyOn = false;
 
@@ -221,7 +272,6 @@ function lobbyVoice(freq: number, type: OscillatorType, t: number, dur: number, 
 
 function lobbyScheduleBar(t: number, idx: number) {
   const chord = LOBBY_CHORDS[idx % LOBBY_CHORDS.length]!;
-  // PAD: tiap nada = sine + triangle sedikit didetune (hangat & lebar), attack & release panjang saling bertumpuk
   const padDur = LOBBY_BAR + 1.4;
   chord.forEach((n, i) => {
     const f = midi(n);
@@ -229,23 +279,19 @@ function lobbyScheduleBar(t: number, idx: number) {
     lobbyVoice(f, "sine", t, padDur, v, 1.1, 1.3);
     lobbyVoice(f, "triangle", t, padDur, v * 0.45, 1.3, 1.3, i % 2 ? 6 : -6);
   });
-  // BASS lembut di awal bar
   lobbyVoice(midi(chord[0]! - 12), "sine", t, LOBBY_BAR, 0.05, 0.25, 1.0);
-  // ARPEGGIO petikan kecapi: triangle, attack cepat, decay pendek, satu oktaf di atas pad
   const step = LOBBY_BAR / LOBBY_ARP.length;
   LOBBY_ARP.forEach((k, j) => {
     const n = chord[Math.min(chord.length - 1, k + 1)]! + 12;
-    const tt = t + j * step + (j % 2 ? 0.012 : 0); // sedikit "humanize"
+    const tt = t + j * step + (j % 2 ? 0.012 : 0);
     lobbyVoice(midi(n), "triangle", tt, 0.9, j === 0 ? 0.05 : 0.034, 0.006, 0.8);
-    lobbyVoice(midi(n) * 2, "sine", tt, 0.5, 0.008, 0.004, 0.45); // kilau harmonik petikan
+    lobbyVoice(midi(n) * 2, "sine", tt, 0.5, 0.008, 0.004, 0.45);
   });
-  // kilau lonceng halus di akhir tiap 2 bar
   if (idx % 2 === 1) lobbyVoice(midi(chord[4]! + 24), "sine", t + LOBBY_BAR - step, 1.6, 0.012, 0.01, 1.5);
 }
 
 function lobbyTick() {
   if (!ctx || !lobbyOn) return;
-  // jadwalkan bar ke depan (lookahead ±1 bar) agar mulus walau tab sempat lambat
   while (lobbyNext < ctx.currentTime + LOBBY_BAR) {
     if (lobbyNext < ctx.currentTime) lobbyNext = ctx.currentTime + 0.05;
     lobbyScheduleBar(lobbyNext, lobbyBarIdx++);
@@ -253,13 +299,11 @@ function lobbyTick() {
   }
 }
 
-/** Mulai musik lobby (idempoten). Bila AudioContext tertahan autoplay policy, panggil lagi saat klik/sentuhan pertama. */
 export function startLobbyMusic() {
   initAudio();
   if (!ctx || !master) return;
   if (ctx.state === "suspended") void ctx.resume();
   if (lobbyOn && lobbyBus) {
-    // sedang fade-out / sudah main → kembalikan ke volume penuh
     lobbyBus.gain.cancelScheduledValues(ctx.currentTime);
     lobbyBus.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
     return;
@@ -271,7 +315,7 @@ export function startLobbyMusic() {
   lobbyFilter.Q.value = 0.4;
   lobbyBus = ctx.createGain();
   lobbyBus.gain.setValueAtTime(0.0001, ctx.currentTime);
-  lobbyBus.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.0); // fade-in 2 detik
+  lobbyBus.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.0);
   lobbyFilter.connect(lobbyBus).connect(master);
   lobbyBarIdx = 0;
   lobbyNext = ctx.currentTime + 0.1;
@@ -279,7 +323,6 @@ export function startLobbyMusic() {
   lobbyTimer = setInterval(lobbyTick, 400);
 }
 
-/** Hentikan musik lobby dengan fade-out halus (default 0.8 detik) — dipakai saat masuk gameplay. */
 export function stopLobbyMusic(fade = 0.8) {
   if (!lobbyOn) return;
   lobbyOn = false;
@@ -293,10 +336,495 @@ export function stopLobbyMusic(fade = 0.8) {
   bus.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.05, fade));
   setTimeout(() => {
     try { bus.disconnect(); filt?.disconnect(); } catch { /* sudah terputus */ }
-  }, Math.max(0.05, fade) * 1000 + 2500); // tunggu nada pad yang sudah terjadwal selesai
+  }, Math.max(0.05, fade) * 1000 + 2500);
 }
 
-/** True selama musik lobby aktif (tidak sedang/selesai fade-out). */
 export function isLobbyMusicPlaying() {
   return lobbyOn && !!ctx && ctx.state === "running";
+}
+
+// ================================================================
+// SISTEM MUSIK LATAR & AMBIEN PROSEDURAL PER CHAPTER (0 KB)
+// ================================================================
+let currentChapterIdx = -1; // 0..4
+let currentIsWorldBoss = false;
+let ambientBus: GainNode | null = null;
+let ambientTimer: ReturnType<typeof setInterval> | null = null;
+let ambientWindSrc: AudioBufferSourceNode | null = null;
+let ambientWindFilt: BiquadFilterNode | null = null;
+let ambientWindLfo: OscillatorNode | null = null;
+let ambientWindGain: GainNode | null = null;
+let ambientNextBar = 0;
+let ambientStepIdx = 0;
+
+// Sub-bass magma rumble untuk Chapter II
+let magmaOsc1: OscillatorNode | null = null;
+let magmaOsc2: OscillatorNode | null = null;
+let magmaGain: GainNode | null = null;
+
+// Drum Tempur World Boss (135 BPM)
+const BOSS_BPM = 135;
+const BOSS_BEAT = 60 / BOSS_BPM; // ~0.444s
+let bossDrumBus: GainNode | null = null;
+let bossDrumTimer: ReturnType<typeof setInterval> | null = null;
+let bossNextBeat = 0;
+let bossStepIdx = 0;
+let bossActive = false;
+
+function cleanAmbientGenerators() {
+  if (ambientTimer) { clearInterval(ambientTimer); ambientTimer = null; }
+  try { ambientWindSrc?.stop(); ambientWindSrc?.disconnect(); } catch {}
+  try { ambientWindFilt?.disconnect(); } catch {}
+  try { ambientWindLfo?.stop(); ambientWindLfo?.disconnect(); } catch {}
+  try { ambientWindGain?.disconnect(); } catch {}
+  ambientWindSrc = null; ambientWindFilt = null; ambientWindLfo = null; ambientWindGain = null;
+
+  try { magmaOsc1?.stop(); magmaOsc1?.disconnect(); } catch {}
+  try { magmaOsc2?.stop(); magmaOsc2?.disconnect(); } catch {}
+  try { magmaGain?.disconnect(); } catch {}
+  magmaOsc1 = null; magmaOsc2 = null; magmaGain = null;
+}
+
+function stopAmbient(fade = 1.0) {
+  if (!ambientBus || !ctx) { cleanAmbientGenerators(); return; }
+  const bus = ambientBus;
+  ambientBus = null;
+  cleanAmbientGenerators();
+  const t = ctx.currentTime;
+  bus.gain.cancelScheduledValues(t);
+  bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), t);
+  bus.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.05, fade));
+  setTimeout(() => {
+    try { bus.disconnect(); } catch {}
+  }, Math.max(0.05, fade) * 1000 + 400);
+}
+
+function startAmbientBus(): GainNode | null {
+  if (!ctx || !master) return null;
+  stopAmbient(0.3);
+  const bus = ctx.createGain();
+  bus.gain.setValueAtTime(0.0001, ctx.currentTime);
+  bus.gain.linearRampToValueAtTime(1.0, ctx.currentTime + 1.2);
+  bus.connect(master);
+  ambientBus = bus;
+  return bus;
+}
+
+// 1. Chapter I: Hutan Salju Abadi (Desau angin kutub low-pass 350Hz bergelombang + petikan nada kristal D minor)
+const CH1_NOTES = [62, 65, 69, 72, 74, 77]; // D4, F4, A4, C5, D5, F5
+function initChapter1(bus: GainNode) {
+  if (!ctx || !noiseBuf) return;
+  // Desau angin kutub: pinkish noise melalui low-pass 350Hz dimodulasi LFO lembut 0.15Hz (bergelombang lambat)
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+
+  const filt = ctx.createBiquadFilter();
+  filt.type = "lowpass";
+  filt.frequency.value = 350;
+  filt.Q.value = 1.2;
+
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 0.15; // getaran ombak angin lambat
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 120; // ayunkan frekuensi antara 230-470 Hz
+  lfo.connect(filt.frequency);
+  lfo.start();
+
+  const wGain = ctx.createGain();
+  wGain.gain.value = 0.085;
+  src.connect(filt).connect(wGain).connect(bus);
+  src.start();
+
+  ambientWindSrc = src; ambientWindFilt = filt; ambientWindLfo = lfo; ambientWindGain = wGain;
+
+  // Petikan kristal es berkilau lembut tiap ~2.4 detik
+  ambientNextBar = ctx.currentTime + 0.3;
+  ambientStepIdx = 0;
+  ambientTimer = setInterval(() => {
+    if (!ctx || !ambientBus) return;
+    while (ambientNextBar < ctx.currentTime + 1.5) {
+      const t = ambientNextBar;
+      const note = CH1_NOTES[ambientStepIdx % CH1_NOTES.length]!;
+      const f = midi(note);
+      // Bell/kristal es: sine murni dengan perpaduan harmonik tinggi, decay panjang
+      const o1 = ctx.createOscillator();
+      const g1 = ctx.createGain();
+      o1.type = "sine";
+      o1.frequency.setValueAtTime(f, t);
+      g1.gain.setValueAtTime(0.0001, t);
+      g1.gain.linearRampToValueAtTime(0.045, t + 0.04);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      o1.connect(g1).connect(bus);
+      o1.start(t); o1.stop(t + 2.3);
+
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.type = "triangle";
+      o2.frequency.setValueAtTime(f * 2, t);
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.linearRampToValueAtTime(0.018, t + 0.02);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      o2.connect(g2).connect(bus);
+      o2.start(t); o2.stop(t + 1.5);
+
+      ambientStepIdx++;
+      ambientNextBar += 2.2 + Math.random() * 0.8;
+    }
+  }, 400);
+}
+
+// 2. Chapter II: Kaldera Gunung Api (Gemuruh magma sub-bass 45-60Hz hangat + ritme drum batu vulkanik tiap 2 detik)
+function initChapter2(bus: GainNode) {
+  if (!ctx) return;
+  // Sub-bass magma hangat (48Hz dan 56Hz sine yang saling mengalun interferensi)
+  const o1 = ctx.createOscillator();
+  const o2 = ctx.createOscillator();
+  const mG = ctx.createGain();
+  o1.type = "sine"; o1.frequency.value = 48;
+  o2.type = "sine"; o2.frequency.value = 54;
+  mG.gain.value = 0.16;
+  o1.connect(mG); o2.connect(mG); mG.connect(bus);
+  o1.start(); o2.start();
+  magmaOsc1 = o1; magmaOsc2 = o2; magmaGain = mG;
+
+  // Ritme drum batu vulkanik tiap 2.0 detik
+  ambientNextBar = ctx.currentTime + 0.4;
+  ambientStepIdx = 0;
+  ambientTimer = setInterval(() => {
+    if (!ctx || !ambientBus) return;
+    while (ambientNextBar < ctx.currentTime + 1.5) {
+      const t = ambientNextBar;
+      // Tabuhan batu vulkanik: pukulan lowpass noise tebal + dentum 80Hz turun ke 35Hz
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(82, t);
+      o.frequency.exponentialRampToValueAtTime(32, t + 0.4);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      o.connect(g).connect(bus);
+      o.start(t); o.stop(t + 0.65);
+
+      if (noiseBuf) {
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.setValueAtTime(380, t);
+        f.frequency.exponentialRampToValueAtTime(90, t + 0.4);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.14, t);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        s.connect(f).connect(ng).connect(bus);
+        s.start(t, Math.random() * 0.5); s.stop(t + 0.5);
+      }
+
+      ambientStepIdx++;
+      ambientNextBar += 2.0;
+    }
+  }, 400);
+}
+
+// 3. Chapter III: Kekaisaran Qin (Melodi pentatonik kuno Gong/Shang C4, D4, E4, G4, A4 seperti seruling/guzheng + tabuhan genderang perunggu)
+const CH3_NOTES = [60, 62, 64, 67, 69, 72, 74]; // C4, D4, E4, G4, A4, C5, D5
+const CH3_PAT = [0, 2, 3, 4, 2, 3, 1, 0, 4, 3, 2, 1];
+function initChapter3(bus: GainNode) {
+  if (!ctx) return;
+  ambientNextBar = ctx.currentTime + 0.3;
+  ambientStepIdx = 0;
+  ambientTimer = setInterval(() => {
+    if (!ctx || !ambientBus) return;
+    while (ambientNextBar < ctx.currentTime + 1.6) {
+      const t = ambientNextBar;
+      const step = ambientStepIdx % CH3_PAT.length;
+      const noteIdx = CH3_PAT[step]!;
+      const note = CH3_NOTES[noteIdx % CH3_NOTES.length]!;
+      const f = midi(note);
+
+      // Melodi seruling bambu / guzheng: gelombang triangle lembut dengan attack halus
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.065, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      o.connect(g).connect(bus);
+      o.start(t); o.stop(t + 1.0);
+
+      // Lapis harmonik desau seruling
+      if (noiseBuf && step % 2 === 0) {
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf;
+        const fF = ctx.createBiquadFilter();
+        fF.type = "bandpass";
+        fF.frequency.value = f * 2;
+        fF.Q.value = 4;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, t);
+        ng.gain.linearRampToValueAtTime(0.016, t + 0.08);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+        s.connect(fF).connect(ng).connect(bus);
+        s.start(t, Math.random() * 0.5); s.stop(t + 0.65);
+      }
+
+      // Genderang perang perunggu tiap 4 langkah (sekitar 2.4 detik)
+      if (step % 4 === 0) {
+        const dO = ctx.createOscillator();
+        const dG = ctx.createGain();
+        dO.type = "sine";
+        dO.frequency.setValueAtTime(110, t);
+        dO.frequency.exponentialRampToValueAtTime(45, t + 0.35);
+        dG.gain.setValueAtTime(0.0001, t);
+        dG.gain.linearRampToValueAtTime(0.12, t + 0.01);
+        dG.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        dO.connect(dG).connect(bus);
+        dO.start(t); dO.stop(t + 0.55);
+      }
+
+      ambientStepIdx++;
+      ambientNextBar += 0.6; // tempo santai bergulir
+    }
+  }, 350);
+}
+
+// 4. Chapter IV: Kekaisaran Persia (Skala Phrygian Dominant/Hijaz: D, Eb, F#, G, A, Bb, C pad & dengungan gurun)
+const CH4_NOTES = [50, 51, 54, 55, 57, 58, 60, 62]; // D3, Eb3, F#3, G3, A3, Bb3, C4, D4
+const CH4_ARPS = [0, 2, 4, 3, 2, 1, 0, 3, 4, 6, 7, 5];
+function initChapter4(bus: GainNode) {
+  if (!ctx) return;
+  // Pad mistis padang pasir (Dengungan drone D2 73.4Hz + A2 110Hz eksotis)
+  const drone1 = ctx.createOscillator();
+  const drone2 = ctx.createOscillator();
+  const dG = ctx.createGain();
+  drone1.type = "sawtooth"; drone1.frequency.value = 73.4;
+  drone2.type = "triangle"; drone2.frequency.value = 110;
+  const dFilt = ctx.createBiquadFilter();
+  dFilt.type = "lowpass"; dFilt.frequency.value = 280;
+  dG.gain.value = 0.065;
+  drone1.connect(dFilt); drone2.connect(dFilt); dFilt.connect(dG).connect(bus);
+  drone1.start(); drone2.start();
+  magmaOsc1 = drone1; magmaOsc2 = drone2; magmaGain = dG;
+
+  // Petikan nada Hijaz berulang mistis
+  ambientNextBar = ctx.currentTime + 0.3;
+  ambientStepIdx = 0;
+  ambientTimer = setInterval(() => {
+    if (!ctx || !ambientBus) return;
+    while (ambientNextBar < ctx.currentTime + 1.5) {
+      const t = ambientNextBar;
+      const note = CH4_NOTES[CH4_ARPS[ambientStepIdx % CH4_ARPS.length]!]! + 12; // oktaf 4
+      const f = midi(note);
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      o.connect(g).connect(bus);
+      o.start(t); o.stop(t + 1.15);
+
+      ambientStepIdx++;
+      ambientNextBar += 0.55;
+    }
+  }, 350);
+}
+
+// 5. Chapter V: Senja Babylonia Uruk (Pad korus sakral megah bertingkat menyambut kehadiran Gilgamesh)
+const CH5_CHORDS = [
+  [48, 55, 60, 63, 67], // C minor sakral
+  [46, 53, 58, 62, 65], // Bb major
+  [44, 51, 56, 60, 63], // Ab major
+  [43, 50, 55, 59, 62], // G dominant
+];
+function initChapter5(bus: GainNode) {
+  if (!ctx) return;
+  const audioCtx = ctx;
+  ambientNextBar = audioCtx.currentTime + 0.2;
+  ambientStepIdx = 0;
+  ambientTimer = setInterval(() => {
+    if (!ambientBus || !ctx) return;
+    const c = ctx;
+    while (ambientNextBar < ctx.currentTime + 2.5) {
+      const t = ambientNextBar;
+      const chord = CH5_CHORDS[ambientStepIdx % CH5_CHORDS.length]!;
+      const dur = 3.6;
+      // Pad korus megah: kombinasi sine dan sawtooth lembut bertingkat
+      chord.forEach((n, i) => {
+        const f = midi(n);
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = i === 0 ? "triangle" : "sine";
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.045 / (i === 0 ? 1 : 1.3), t + 0.9);
+        g.gain.setValueAtTime(0.045 / (i === 0 ? 1 : 1.3), t + dur - 0.8);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(bus);
+        o.start(t); o.stop(t + dur + 0.05);
+      });
+      ambientStepIdx++;
+      ambientNextBar += 3.2; // kord bertumpuk lembut
+    }
+  }, 500);
+}
+
+// ----------------------------------------------------------------
+// 2. DRUM TEMPUR WORLD BOSS (Tempo ±135 BPM)
+// ----------------------------------------------------------------
+function startBossDrums() {
+  if (!ctx || !master || bossActive) return;
+  bossActive = true;
+  const bus = ctx.createGain();
+  bus.gain.setValueAtTime(0.0001, ctx.currentTime);
+  bus.gain.linearRampToValueAtTime(1.0, ctx.currentTime + 0.6); // fade-in cepat
+  bus.connect(master);
+  bossDrumBus = bus;
+
+  bossNextBeat = ctx.currentTime + 0.1;
+  bossStepIdx = 0;
+
+  bossDrumTimer = setInterval(() => {
+    if (!ctx || !bossDrumBus || !bossActive) return;
+    while (bossNextBeat < ctx.currentTime + 1.2) {
+      const t = bossNextBeat;
+      const step = bossStepIdx % 8; // Bar 8-langkah (135 BPM)
+
+      // KICK BASS RENDAH 65Hz: Ketuk pada langkah 0, 2, 4, 6 (dengan aksen di 0 dan 4)
+      if (step === 0 || step === 2 || step === 4 || step === 6) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(step === 0 ? 72 : 65, t);
+        o.frequency.exponentialRampToValueAtTime(28, t + 0.22);
+        const v = step === 0 ? 0.32 : 0.22;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+        o.connect(g).connect(bus);
+        o.start(t); o.stop(t + 0.28);
+      }
+
+      // SNARE PERUNGGU BERFREKUENSI TAJAM: Ketuk pada langkah 2 dan 6 (backbeat) + syncopation di 7
+      if (step === 2 || step === 6 || (step === 7 && Math.random() < 0.6)) {
+        if (noiseBuf) {
+          const s = ctx.createBufferSource();
+          s.buffer = noiseBuf;
+          const f = ctx.createBiquadFilter();
+          f.type = "bandpass";
+          f.frequency.setValueAtTime(2200, t);
+          f.Q.value = 2.5;
+          const g = ctx.createGain();
+          const v = step === 7 ? 0.12 : 0.22;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(v, t + 0.005);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+          s.connect(f).connect(g).connect(bus);
+          s.start(t, Math.random() * 0.5); s.stop(t + 0.22);
+        }
+        // Lapisan nada benturan logam pendek
+        const oM = ctx.createOscillator();
+        const gM = ctx.createGain();
+        oM.type = "triangle";
+        oM.frequency.setValueAtTime(340, t);
+        oM.frequency.exponentialRampToValueAtTime(110, t + 0.12);
+        gM.gain.setValueAtTime(0.12, t);
+        gM.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        oM.connect(gM).connect(bus);
+        oM.start(t); oM.stop(t + 0.16);
+      }
+
+      // HI-HAT / RUMPUTAN PERANG: ketukan tiap beat (0, 1, 2, 3...)
+      if (noiseBuf && (step % 2 === 1)) {
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = "highpass";
+        f.frequency.value = 5500;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.05, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        s.connect(f).connect(g).connect(bus);
+        s.start(t, Math.random() * 0.5); s.stop(t + 0.08);
+      }
+
+      bossStepIdx++;
+      bossNextBeat += BOSS_BEAT;
+    }
+  }, 250);
+}
+
+function stopBossDrums(fade = 1.2) {
+  if (!bossActive && !bossDrumBus) return;
+  bossActive = false;
+  if (bossDrumTimer) { clearInterval(bossDrumTimer); bossDrumTimer = null; }
+  const bus = bossDrumBus;
+  bossDrumBus = null;
+  if (!ctx || !bus) return;
+  const t = ctx.currentTime;
+  bus.gain.cancelScheduledValues(t);
+  bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), t);
+  bus.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.05, fade));
+  setTimeout(() => {
+    try { bus.disconnect(); } catch {}
+  }, Math.max(0.05, fade) * 1000 + 300);
+}
+
+/**
+ * Update musik latar per chapter & drum boss saat wave / stage berubah.
+ * @param wave Nomor lantai permainan (1..41+)
+ * @param isBoss True jika saat ini melawan World Boss aktif
+ */
+export function updateChapterBgm(wave: number, isBoss: boolean) {
+  initAudio();
+  if (!ctx || !master) return;
+  if (ctx.state === "suspended") void ctx.resume();
+
+  // Tentukan chapter index:
+  // 1-10: Chapter I (0)
+  // 11-20: Chapter II (1)
+  // 21-30: Chapter III (2)
+  // 31-40: Chapter IV (3)
+  // 41+: Chapter V (4)
+  let chIdx = 0;
+  if (wave <= 10) chIdx = 0;
+  else if (wave <= 20) chIdx = 1;
+  else if (wave <= 30) chIdx = 2;
+  else if (wave <= 40) chIdx = 3;
+  else chIdx = 4;
+
+  // Ganti ambien bila berganti chapter
+  if (chIdx !== currentChapterIdx || !ambientBus) {
+    currentChapterIdx = chIdx;
+    const bus = startAmbientBus();
+    if (!ctx) return;
+    if (bus) {
+      if (chIdx === 0) initChapter1(bus);
+      else if (chIdx === 1) initChapter2(bus);
+      else if (chIdx === 2) initChapter3(bus);
+      else if (chIdx === 3) initChapter4(bus);
+      else initChapter5(bus);
+    }
+  }
+
+  // Atur drum boss
+  if (isBoss !== currentIsWorldBoss) {
+    currentIsWorldBoss = isBoss;
+    if (isBoss) {
+      startBossDrums();
+    } else {
+      stopBossDrums(1.2); // fade-out 1.2 detik saat boss tumbang
+    }
+  }
+}
+
+/** Hentikan seluruh musik gameplay (ambien & drum boss) saat keluar ke lobby atau pause */
+export function stopGameplayMusic(fade = 0.8) {
+  currentChapterIdx = -1;
+  currentIsWorldBoss = false;
+  stopAmbient(fade);
+  stopBossDrums(fade);
 }
