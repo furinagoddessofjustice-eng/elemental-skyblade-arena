@@ -12,6 +12,7 @@ import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from ".
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
 import { buildChinaMobParts, poseChinaPart, CHINA_PARENTS, CHINA_SCALE } from "./chinaMobs";
 import { buildPersiaMobParts, posePersiaPart, PERSIA_PARENTS, PERSIA_SCALE } from "./persiaMobs";
+import { buildNusantaraMobParts, buildJapanMobParts, poseRegionPart, REGION_PARENTS, NUSA_SCALE, JAPAN_SCALE } from "./regionMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
@@ -514,12 +515,27 @@ export function createEntities() {
     }));
   }
   const persiaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
+  // REGION BARU Lantai 21-29 (Nusantara) & 31-39 (Jepang): prajurit HD bersendi (regionMobs.ts).
+  const regionSet = (kinds: ReturnType<typeof buildNusantaraMobParts>) => {
+    const out: typeof frostIM = {};
+    for (const k of [0, 1, 3, 4, 5] as const) out[k] = kinds[k].map((pt, i) => ({
+      lit: pt.lit ? inst(pt.lit, m.lit, FROST_CAP[k]!) : null,
+      glow: pt.glow ? inst(pt.glow, m.glow, FROST_CAP[k]!) : null,
+      pivot: pt.pivot,
+      parent: REGION_PARENTS[k][i] ?? -1,
+    }));
+    return out;
+  };
+  const nusaIM = regionSet(buildNusantaraMobParts()), japanIM = regionSet(buildJapanMobParts());
+  const nusaN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 }, japanN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
   // Semua 4 zona kini memakai mob HD bersendi (model statis lama sudah dihapus).
   const HD_ZONES = [
     { im: frostIM, n: frostN, pose: poseFrostPart, scale: FROST_SCALE },
     { im: volIM, n: volN, pose: poseVolcanoPart, scale: VOLCANO_SCALE },
     { im: chinaIM, n: chinaN, pose: poseChinaPart, scale: CHINA_SCALE },
     { im: persiaIM, n: persiaN, pose: posePersiaPart, scale: PERSIA_SCALE },
+    { im: nusaIM, n: nusaN, pose: poseRegionPart, scale: NUSA_SCALE },
+    { im: japanIM, n: japanN, pose: poseRegionPart, scale: JAPAN_SCALE },
   ];
     const fBase = new THREE.Matrix4(), fLocal = new THREE.Matrix4(), fEuler = new THREE.Euler(), fCol = new THREE.Color(), fPartM = Array.from({ length: 16 }, () => new THREE.Matrix4());
   const fQ = new THREE.Quaternion(), fV = new THREE.Vector3(), fS = new THREE.Vector3(1, 1, 1);
@@ -2618,7 +2634,7 @@ let ni = 0, nshield = 0, nelite = 0;
         eliteRings.setColorAt(nelite++, shieldCol.set(e.kind === 2 ? PALETTE[e.boss === 5 ? 1 : e.shieldEl === 2 ? 3 : e.shieldEl] ?? 0xffffff : [0xffffff, 0xff5a4a, 0xffd866, 0xb46cff][e.elite] ?? 0xffffff));
       }
       if (e.kind === 2) {
-        const rig = bossRigs.get(e.boss < 3 && e.mini !== undefined ? 8 + e.mini : e.boss, addRig);
+        const rig = bossRigs.get(e.boss < 3 && e.mini !== undefined ? 100 + e.mini : e.boss, addRig);
         bossSeen = rig;
         rig.root.visible = true;
         rig.root.position.x = e.x;
@@ -2636,7 +2652,9 @@ let ni = 0, nshield = 0, nelite = 0;
         iceBlocks.setMatrixAt(ni++, o.matrix);
       }
       o.position.set(e.x, e.y, e.z);
-      const z = Math.max(0, Math.min(3, e.zone));
+      // zona 5 (Nusantara) → set ke-4, zona 6 (Jepang) → set ke-5; zona 4 (Uruk) memakai set Persia
+      const z = e.zone >= 5 ? e.zone - 1 : Math.max(0, Math.min(3, e.zone));
+      const soldier = z === 2 || z >= 4;
       // ---- REVISI: mob HD bersendi untuk zona Es (lantai 1-25)
       const hz = HD_ZONES[z]!;
       const fset = hz ? hz.im[e.kind] : undefined;
@@ -2645,12 +2663,12 @@ let ni = 0, nshield = 0, nelite = 0;
         const k = e.kind, idx = hz.n[k]!++;
         const moving = e.freezeT > 0 ? 0 : 1;
         let bob = 0;
-        if (z === 2) bob = Math.abs(Math.sin(e.anim * (k === 3 ? 11 : k === 4 ? 6 : 8.5) + e.id * 1.37)) * (k === 4 ? 0.09 : 0.07) * moving - (e.wind > 0 ? 0.06 : 0); // REVISI v3: langkah prajurit naik-turun + kuda-kuda merendah saat menyerang
+        if (soldier) bob = Math.abs(Math.sin(e.anim * (k === 3 ? 11 : k === 4 ? 6 : 8.5) + e.id * 1.37)) * (k === 4 ? 0.09 : 0.07) * moving - (e.wind > 0 ? 0.06 : 0); // REVISI v3: langkah prajurit naik-turun + kuda-kuda merendah saat menyerang
         else if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
         else if (k === 4) bob = Math.abs(Math.sin(e.anim * 5.5 + e.id)) * 0.08 * moving;
-        else if (k === 5 && z !== 2) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
+        else if (k === 5 && !soldier) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
         o.position.set(e.x, e.y + bob, e.z);
-        o.rotation.set(0, e.yaw, k === 3 && z !== 2 ? Math.sin(t * 3 + e.id) * 0.15 * moving : z === 2 ? Math.sin(e.anim * (k === 4 ? 6 : 8.5) + e.id * 1.37) * 0.035 * moving : 0);
+        o.rotation.set(0, e.yaw, k === 3 && !soldier ? Math.sin(t * 3 + e.id) * 0.15 * moving : soldier ? Math.sin(e.anim * (k === 4 ? 6 : 8.5) + e.id * 1.37) * 0.035 * moving : 0);
         if (k === 0 && z < 2) {
           const sq = 1 + Math.sin(e.anim * 10) * 0.12 * moving + (e.wind > 0 ? 0.25 : 0);
           o.scale.set(sc * (2 - sq) * (hit ? 1.12 : 1), sc * sq, sc * (2 - sq) * (hit ? 1.12 : 1));
