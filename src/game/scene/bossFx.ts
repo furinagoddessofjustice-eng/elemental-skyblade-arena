@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { BFX, type BFx, type Game } from "../engine";
 import { PB, box, cone, crystal, cyl, mats, sph } from "./builders";
 import { plate } from "./heroKit";
+import { createFlamePool } from "./fireFx";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -293,6 +294,59 @@ export function createBossFx() {
   const discGlow = inst(new THREE.CircleGeometry(1, 32), add(0.5), 24);
   const SUN = 0xff9a2a, SUN_HOT = 0xffe0a0;
 
+
+  // =====================================================================================================
+  // REVISI v6 — CYRUS THE GREAT: model skill baru (kereta perang bersabit, Lamassu, Silinder Koresh, pilar Persepolis,
+  // kapak sagaris ayun, sinar Mata Persepolis) + API REALISTIS untuk Dekret Empat Penjuru.
+  // =====================================================================================================
+  const fire = createFlamePool(260); root.add(fire.mesh);
+  // ---------- SAGARIS ayun (bilah menghadap arah ayunan): pivot di gagang bawah, kepala di +Y·4 → diputar sumbu X
+  const sagChop = inst(sgPB.geometry("lit")!.rotateY(-PI / 2), vtoon(), 12);
+  const chopTrail = inst(new THREE.RingGeometry(0.7, 1.08, 28, 1, 0, 1.5).rotateY(-PI / 2), add(0.7), 24);
+  // ---------- KERETA PERANG BERSABIT (maju ke +Z): bak kayu berlapis emas, 2 kuda, sabit di poros roda
+  const WOOD = 0x6a3c1c, BRONZE = 0xc8922e, HORSE = 0x8a5a32, MANE = 0x2a1a10;
+  const chPB = new PB()
+    .add(box(1.7, 0.85, 1.5), WOOD, [0, 1.15, 0]).add(box(1.8, 0.12, 1.6), BRONZE, [0, 1.62, 0])
+    .add(box(1.75, 0.5, 0.1), 0x1d3f8f, [0, 1.2, 0.76]).add(box(1.0, 0.3, 0.12), BRONZE, [0, 1.25, 0.82])
+    .add(cyl(0.07, 0.07, 2.4, 6), WOOD, [0, 0.85, 0], [0, 0, PI / 2])
+    .add(cyl(0.06, 0.06, 2.6, 6), WOOD, [0, 1.0, 1.9], [PI / 2 - 0.08, 0, 0])
+    .add(box(1.6, 0.08, 0.1), WOOD, [0, 1.55, 3.0]);
+  for (const sx of [-1, 1]) {
+    chPB.add(plate([[0, -0.12], [1.3, -0.25], [2.1, 0], [1.3, 0.1], [0, 0.12]], 0.05, 0.01), 0xe8eef4, [sx * 1.2, 0.85, 0], [PI / 2, sx < 0 ? PI : 0, 0]);
+    const hx = sx * 0.5, hz = 3.4;
+    chPB.add(box(0.55, 0.65, 1.7), HORSE, [hx, 1.45, hz]).add(box(0.32, 0.75, 0.4), HORSE, [hx, 1.95, hz + 0.85], [-0.6, 0, 0])
+      .add(box(0.28, 0.3, 0.62), HORSE, [hx, 2.35, hz + 1.25], [0.35, 0, 0]).add(box(0.08, 0.5, 0.5), MANE, [hx, 2.1, hz + 0.7], [-0.6, 0, 0])
+      .add(box(0.5, 0.2, 0.4), 0x1d3f8f, [hx, 1.82, hz]).add(cone(0.08, 0.6, 5), MANE, [hx, 1.45, hz - 0.95], [-2.4, 0, 0]);
+    for (const lz of [-0.6, 0.6]) for (const lx of [-0.17, 0.17]) chPB.add(cyl(0.07, 0.06, 1.15, 5), HORSE, [hx + lx, 0.58, hz + lz]);
+  }
+  const chariot = inst(chPB.geometry("lit")!, vtoon(), 8);
+  const whPB = new PB().add(new THREE.TorusGeometry(0.78, 0.08, 6, 24).rotateY(PI / 2), BRONZE).add(cyl(0.16, 0.16, 0.3, 8), BRONZE, [0, 0, 0], [0, 0, PI / 2]);
+  for (let i = 0; i < 8; i++) whPB.add(cyl(0.035, 0.035, 0.78, 4), WOOD, [0, Math.cos((i / 8) * TAU) * 0.39, Math.sin((i / 8) * TAU) * 0.39], [(i / 8) * TAU, 0, 0]);
+  const chWheel = inst(whPB.geometry("lit")!, vtoon(), 16);
+  // ---------- LAMASSU (banteng bersayap berkepala manusia) — penjaga gerbang Persepolis, maju ke +Z
+  const STONE = 0xe8d8b0, LGOLD = 0xe8b440, BEARD = 0x3a3050;
+  const lmPB = new PB()
+    .add(box(1.4, 1.5, 2.8), STONE, [0, 1.95, 0]).add(box(1.5, 1.2, 0.9), STONE, [0, 2.1, 1.3])
+    .add(box(0.85, 0.95, 0.85), STONE, [0, 3.15, 1.75]).add(box(0.9, 0.9, 0.5), BEARD, [0, 2.6, 2.05])
+    .add(cyl(0.48, 0.42, 0.75, 10), LGOLD, [0, 3.95, 1.7]).add(cyl(0.52, 0.52, 0.1, 10), 0xfff0b8, [0, 3.62, 1.7])
+    .add(box(0.86, 0.12, 0.1), 0x1d3f8f, [0, 3.25, 2.18]).add(cone(0.12, 0.9, 5), STONE, [0, 1.9, -1.7], [-2.2, 0, 0]);
+  for (const lz of [-1.05, 1.05]) for (const lx of [-0.45, 0.45]) lmPB.add(cyl(0.22, 0.18, 1.35, 6), STONE, [lx, 0.68, lz]).add(box(0.32, 0.18, 0.4), LGOLD, [lx, 0.08, lz + 0.05]);
+  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++)
+    lmPB.add(plate([[0, 0], [0.5, 0.25 + k * 0.05], [2.9 - k * 0.45, 1.4 - k * 0.15], [2.6 - k * 0.45, 0.9 - k * 0.15], [0.3, -0.15]], 0.08, 0.01), k % 2 ? 0xfff0b8 : LGOLD, [sx * 0.72, 2.55 - k * 0.22, 0.9 - k * 0.15], [sx * 0.12, PI / 2, 0]);
+  const lamassu = inst(lmPB.geometry("lit")!, vtoon(), 8);
+  // ---------- SILINDER KORESH (tabung tanah liat beraksara paku), sumbu X — menggelinding ke +Z
+  const cyPB = new PB().add(cyl(1, 1, 1, 22), 0xc89a62, [0, 0, 0], [0, 0, PI / 2]).add(cyl(0.96, 0.96, 1.02, 22), 0xb07f4a, [0, 0, 0], [0, 0, PI / 2]);
+  for (let i = 0; i < 4; i++) cyPB.add(new THREE.TorusGeometry(1.01, 0.025, 4, 32).rotateY(PI / 2), LGOLD, [-0.36 + i * 0.24, 0, 0]);
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU * 3, x = -0.44 + (i % 10) * 0.1; cyPB.add(box(0.05, 0.03, 0.12), 0x5a3a20, [x, Math.cos(a) * 1.0, Math.sin(a) * 1.0], [a, 0, 0]); }
+  const clayCyl = inst(cyPB.geometry("lit")!, vtoon(), 8);
+  // ---------- PILAR APADANA PERSEPOLIS (tinggi 10, alas di y=0): umpak lonceng, batang beralur, kapital banteng kembar
+  const coPB = new PB().add(cyl(0.95, 1.15, 0.7, 14), STONE, [0, 0.35, 0]).add(cyl(0.62, 0.68, 7.6, 16), 0xf0e2c0, [0, 4.4, 0]);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; coPB.add(box(0.08, 7.4, 0.08), 0xc8b490, [Math.cos(a) * 0.64, 4.4, Math.sin(a) * 0.64]); }
+  coPB.add(cyl(0.85, 0.62, 0.6, 14), LGOLD, [0, 8.5, 0]).add(box(3.2, 0.9, 0.9), STONE, [0, 9.3, 0]);
+  for (const sx of [-1, 1]) coPB.add(box(0.7, 0.8, 1.1), STONE, [sx * 1.6, 9.4, 0.25]).add(cone(0.12, 0.5, 5), LGOLD, [sx * 1.7, 10.0, 0.4], [0.4, 0, sx * 0.5]);
+  const column = inst(coPB.geometry("lit")!, vtoon(), 10);
+  const SAND = 0xe8c890;
+
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
 
   return {
@@ -302,6 +356,7 @@ export function createBossFx() {
       for (const s of scythes) s.g.visible = false;
       for (const c of columns) c.visible = false;
       let nSc = 0, nCol = 0;
+      fire.begin();
       for (let bi = 0; bi < g.bfx.length; bi++) {
         const b = g.bfx[bi]!;
         const c = COL[b.c] ?? 0xffffff, hot = HOT[b.c] ?? 0xffffff;
@@ -587,19 +642,30 @@ export function createBossFx() {
             o.scale.set(b.r * 1.05, 1, b.r * 1.05); o.position.y = 1.5; put(fanTrail, SUN_HOT, (1 - sw * 0.6) * fade * 0.8);
           }
         } else if (b.k === BFX.SAGARIS) {
-          // REVISI v5 Cyrus: kapak sagaris raksasa muncul dari pusaran pasir, terangkat, lalu menghantam di detik d
-          if (sagaris.count >= 16) continue;
-          const lift = clamp01(b.t / Math.max(0.1, b.d - 0.25)), chop = clamp01((b.t - (b.d - 0.25)) / 0.25), stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.35)) / 0.35);
-          o.position.set(b.x, 0.07, b.z); o.rotation.set(0, -time * 2, 0); o.scale.setScalar(b.r * (0.6 + lift * 0.5)); put(sigilMesh, SUN, stuck ? 1 - sink : 0.5 + Math.sin(time * 12) * 0.25);
-          const ang = stuck ? 1.35 : -0.9 * lift + 2.25 * chop * chop;             // ayunan: mundur → hantam ke depan
-          const sc = b.r * 0.45;
-          o.position.set(b.x - Math.sin(b.yaw) * 2.2 * sc, -sink * 3, b.z - Math.cos(b.yaw) * 2.2 * sc);
-          o.rotation.set(ang, b.yaw, 0, "YXZ"); o.scale.setScalar(sc * (0.4 + lift * 0.6)); put(sagaris, 0xffffff);
+          // REVISI v6 Cyrus: kapak sagaris spektral DIAYUN dari atas kepala Cyrus (pivot = gagang di tangannya), menghantam
+          // titik target dengan bilah menghadap ke bawah — bukan lagi kapak jatuh dari langit. x,z = titik hantam, y2 = jangkauan.
+          if (sagChop.count >= 12) continue;
+          const reach = b.y2 || 3.2, sc = reach / 4.1, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+          const px = b.x - fx * reach, pz = b.z - fz * reach, py = 0.45;
+          const appear = clamp01(b.t / 0.25), stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.35)) / 0.35);
+          const chopT = 0.28, lift = clamp01(b.t / Math.max(0.1, b.d - chopT)), chop = clamp01((b.t - (b.d - chopT)) / chopT);
+          const th = stuck ? PI / 2 + 0.06 : chop > 0 ? -0.75 + (PI / 2 + 0.75) * chop * chop : 0.25 - 1.0 * (1 - (1 - lift) * (1 - lift));
+          // segel pasir di titik hantam
+          o.position.set(b.x, 0.07, b.z); o.rotation.set(0, -time * 2, 0); o.scale.setScalar(b.r * (stuck ? 1.1 : 0.5 + lift * 0.4));
+          put(sigilMesh, SUN, stuck ? 1 - sink : 0.45 + Math.sin(time * 12) * 0.25);
+          o.position.set(px, py - sink * 2, pz); o.rotation.set(th, b.yaw, 0, "YXZ"); o.scale.setScalar(sc * appear * (1 - sink * 0.3));
+          put(sagChop, 0xffffff);
+          if (chop > 0 && !stuck || (stuck && b.t - b.d < 0.15)) {
+            const tc = PI / 2 - th, fk = stuck ? 1 - (b.t - b.d) / 0.15 : 1;
+            o.position.set(px, py, pz); o.rotation.set(-tc, b.yaw, 0, "YXZ"); o.scale.setScalar(reach);
+            put(chopTrail, SUN, 0.9 * fk); o.scale.setScalar(reach * 0.93); put(chopTrail, SUN_HOT, 0.8 * fk);
+          }
           o.rotation.order = "XYZ";
           if (stuck) {
             const k = clamp01((b.t - b.d) / 0.3), fade = 1 - sink;
-            for (let i = 0; i < 8 && crack.count < 198; i++) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, (i / 8) * TAU + seed, 0); o.scale.set(0.3, 1, b.r * 1.4 * k); put(crack, SUN, 0.85 * fade); }
-            for (let i = 0; i < 14 && ember.count < 298; i++) { const hh = hash(i + seed), ff = ((b.t - b.d) * 1.3 + hh) % 1, a = i * 2.4; o.position.set(b.x + Math.cos(a) * b.r * ff, Math.sin(ff * PI) * 2.5, b.z + Math.sin(a) * b.r * ff); o.rotation.set(time * 4, i, 0); o.scale.setScalar(2.2 * (1 - ff)); put(ember, i % 2 ? 0xe8c890 : SUN, fade * (1 - ff)); }
+            for (let i = 0; i < 9 && crack.count < 198; i++) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, (i / 9) * TAU + seed, 0); o.scale.set(0.28, 1, b.r * 1.3 * k * (0.7 + hash(i + seed) * 0.5)); put(crack, SUN, 0.85 * fade); }
+            for (let i = 0; i < 18 && ember.count < 298; i++) { const hh = hash(i + seed), ff = ((b.t - b.d) * 1.4 + hh) % 1, a = i * 2.4; o.position.set(b.x + Math.cos(a) * b.r * ff, Math.sin(ff * PI) * 2.8, b.z + Math.sin(a) * b.r * ff); o.rotation.set(time * 4, i, 0); o.scale.setScalar(2.4 * (1 - ff)); put(ember, i % 2 ? SAND : SUN, fade * (1 - ff)); }
+            if (b.t - b.d < 0.6) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + seed; fire.put(b.x + Math.cos(a) * b.r * 0.5 * k, 0, b.z + Math.sin(a) * b.r * 0.5 * k, 1.2, 2.4 * (1 - (b.t - b.d) / 0.6), 0.9); }
           }
         } else if (b.k === BFX.SUNSPEAR) {
           // REVISI v5 Cyrus: tombak Abadi berapi terbang 0.4 dtk lalu menancap + lingkar api
@@ -624,6 +690,58 @@ export function createBossFx() {
           o.rotation.order = "XYZ";
           if (u > 0) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, yaw, 0); o.scale.set(R * 0.8, 1, len * u); put(crack, SUN, 0.75 * fade); }
           for (let i = 0; i < 6 && ember.count < 298; i++) { const hh = hash(i + seed), ff = (time * 2 + hh) % 1; o.position.set(px - Math.sin(yaw) * ff * 2 + (hh - 0.5) * R, ff * 2.5, pz - Math.cos(yaw) * ff * 2); o.rotation.set(time, i, 0); o.scale.setScalar(2 * (1 - ff)); put(ember, i % 2 ? SUN_HOT : SUN, fade * (1 - ff)); }
+        } else if (b.k === BFX.CHARIOT || b.k === BFX.LAMASSU || b.k === BFX.CYLINDER) {
+          // REVISI v6 Cyrus: kereta bersabit / Lamassu / Silinder Koresh melaju dari (x,z) ke (x2,z2) antara d..dur
+          if (b.t < b.d - 0.15) continue;
+          const yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), len = Math.hypot(b.x2 - b.x, b.z2 - b.z);
+          const u = clamp01((b.t - b.d) / Math.max(0.1, b.dur - b.d)), fade = Math.min(clamp01((b.t - b.d + 0.15) / 0.15), clamp01((1 - u) * 8));
+          const px = b.x + (b.x2 - b.x) * u, pz = b.z + (b.z2 - b.z) * u, fx = Math.sin(yaw), fz = Math.cos(yaw);
+          const sc = b.r * fade;
+          if (b.k === BFX.CHARIOT) {
+            if (chariot.count >= 8) continue;
+            o.position.set(px, Math.abs(Math.sin(b.t * 18)) * 0.06 * sc, pz); o.rotation.set(0, yaw, 0); o.scale.setScalar(sc); put(chariot, 0xffffff);
+            for (const sx of [-1, 1]) { o.position.set(px + fz * 1.05 * sx * sc, 0.8 * sc, pz - fx * 1.05 * sx * sc); o.rotation.set((len * u) / (0.8 * Math.max(0.3, b.r)), yaw, 0, "YXZ"); o.scale.setScalar(sc); put(chWheel, 0xffffff); o.rotation.order = "XYZ"; }
+          } else if (b.k === BFX.LAMASSU) {
+            if (lamassu.count >= 8) continue;
+            o.position.set(px, Math.abs(Math.sin(b.t * 9)) * 0.35 * sc, pz); o.rotation.set(Math.sin(b.t * 9) * 0.06, yaw, 0, "YXZ"); o.scale.setScalar(sc); put(lamassu, 0xffffff);
+            o.rotation.order = "XYZ";
+          } else {
+            if (clayCyl.count >= 8) continue;
+            const R = b.r, L = b.y2 || 8;
+            o.position.set(px, R, pz); o.rotation.set((len * u) / R, yaw, 0, "YXZ"); o.scale.set(L * fade, R, R); put(clayCyl, 0xffffff);
+            o.rotation.order = "XYZ";
+          }
+          // debu & bara di belakangnya + jejak di lantai
+          for (let i = 0; i < 8 && ember.count < 298; i++) { const hh = hash(i + seed), ff = (time * 2.2 + hh) % 1; o.position.set(px - fx * ff * 3 + fz * (hh - 0.5) * 2.4 * b.r, ff * 1.8, pz - fz * ff * 3 - fx * (hh - 0.5) * 2.4 * b.r); o.rotation.set(time, i, 0); o.scale.setScalar(2.6 * (1 - ff)); put(ember, i % 3 ? SAND : SUN, fade * (1 - ff) * 0.9); }
+          if (u > 0 && crack.count < 198) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, yaw, 0); o.scale.set(b.k === BFX.CYLINDER ? (b.y2 || 8) * 0.9 : 1.6 * b.r, 1, len * u); put(crack, SUN, 0.45 * fade); }
+        } else if (b.k === BFX.COLUMN) {
+          // REVISI v6 Cyrus: pilar Apadana muncul dari tanah lalu ROBOH ke arah yaw (jatuh berakselerasi), hancur jadi debu
+          if (column.count >= 10) continue;
+          const H = b.r, sc = H / 10, rise = clamp01(b.t / 0.35), fallT = 0.6;
+          const f = clamp01((b.t - (b.d - fallT)) / fallT), th = b.t >= b.d ? PI / 2 : (PI / 2) * f * f * f, sink = clamp01((b.t - (b.dur - 0.4)) / 0.4);
+          o.position.set(b.x, -H * (1 - rise) - sink * 1.5, b.z); o.rotation.set(th, b.yaw, 0, "YXZ"); o.scale.setScalar(sc); put(column, 0xffffff);
+          o.rotation.order = "XYZ";
+          if (b.t >= b.d) {
+            const k = b.t - b.d;
+            for (let i = 0; i < 14 && ember.count < 298; i++) { const hh = hash(i + seed), ff = (k * 1.2 + hh) % 1, along = H * (0.15 + hh * 0.85); o.position.set(b.x + Math.sin(b.yaw) * along + (hash(i * 3 + seed) - 0.5) * 2, Math.sin(ff * PI) * 2, b.z + Math.cos(b.yaw) * along + (hash(i * 5 + seed) - 0.5) * 2); o.rotation.set(time, i, 0); o.scale.setScalar(3 * (1 - ff)); put(ember, SAND, (1 - sink) * (1 - ff)); }
+          }
+        } else if (b.k === BFX.FIREFIELD) {
+          // REVISI v6 Cyrus: Dekret Empat Penjuru — juring arena terbakar API ASLI. yaw = arah tengah, y2 = setengah sudut.
+          const pre = b.t < b.d, k = pre ? 0.35 + 0.15 * Math.sin(time * 10) : Math.min(1, (b.t - b.d) * 6) * (1 - clamp01((b.t - (b.dur - 0.35)) / 0.35));
+          for (let i = 0; i < 46; i++) {
+            const h1 = hash(i * 1.3 + seed), h2 = hash(i * 2.7 + seed), rr = 1.8 + Math.sqrt(h1) * (b.r - 1.8), a = b.yaw + (h2 * 2 - 1) * b.y2 * 0.94;
+            const hh = pre ? 0.5 + h1 * 0.5 : (2.4 + hash(i + seed * 3) * 2.4);
+            fire.put(b.x + Math.sin(a) * rr, -0.05, b.z + Math.cos(a) * rr, hh * 0.85, hh, k * 0.55);
+          }
+        } else if (b.k === BFX.SUNRAY) {
+          // REVISI v6 Cyrus: sinar Mata Persepolis — yaw diperbarui engine tiap frame, lebar y2 = lebar hitbox sebenarnya
+          if (rayFloor.count >= 38) continue;
+          const w = b.y2 || 2, fade = 1 - clamp01((b.t - (b.dur - 0.25)) / 0.25);
+          o.position.set(b.x, 0.12, b.z); o.rotation.set(0, b.yaw, 0);
+          if (b.t < b.d) { o.scale.set(w * (0.35 + 0.15 * Math.sin(time * 16)), 1, b.r); put(rayFloor, 0xff5a2a, 0.55); continue; }
+          o.scale.set(w, 1, b.r); put(rayFloor, SUN, 0.8 * fade);
+          o.scale.set(w * 0.35, 1, b.r); o.position.y = 0.14; put(rayFloor, SUN_HOT, 0.9 * fade);
+          o.position.set(b.x, 0.05, b.z); o.scale.set(1, 5 * fade, b.r); put(rayWall, SUN_HOT, 0.7 * fade);
         } else if (b.k === BFX.RAY) {
           if (b.t < b.d || rayFloor.count >= 40) continue;
           const u = flash(b), k = (1 - u) * Math.min(1, (b.t - b.d) * 10);
@@ -653,6 +771,7 @@ export function createBossFx() {
           for (let i = 0; i < 4 && ember.count < 296; i++) { const ff = (time * 3 + i * 0.25) % 1; o.position.set(qb.x + (hash(i + qb.x) - 0.5) * qb.r * 2, ff * 1.5, qb.z); o.rotation.set(time, i, 0); o.scale.setScalar(2 * (1 - ff)); put(ember, QIN_PALE, 1 - ff); }
         }
       }
+      fire.end();
       for (const m of pools) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
