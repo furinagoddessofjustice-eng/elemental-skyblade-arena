@@ -194,11 +194,34 @@
   .combat-boss { top: max(.5rem, env(safe-area-inset-top)); width: min(40vw, 440px); }
   .combat-hp { bottom: max(.5rem, env(safe-area-inset-bottom)); width: min(34vw, 340px); }
 }
-/* Lobby: dua kolom di layar landscape pendek agar tidak terpotong */
+/* ---- REVISI LOBBY (landscape-first) ----
+   Menu di kolom kiri, panel (chapter/party/pengaturan) di kanan, sisanya pemandangan 3D Uruk. */
 .menu-shell { min-height: 100%; }
-@media (orientation: landscape) and (max-height: 600px) {
-  .menu-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 1rem; }
-  .menu-title { font-size: 1.9rem; line-height: 2.1rem; }
+.lobby-side {
+  width: min(320px, 38vw);
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  overflow-y: auto;
+}
+.lobby-title { font-size: clamp(1.4rem, min(6vh, 3.3vw), 2.7rem); line-height: 1.02; }
+.lobby-panel {
+  top: max(.75rem, env(safe-area-inset-top));
+  max-height: calc(100% - 2 * max(.75rem, env(safe-area-inset-top)));
+  right: max(.75rem, env(safe-area-inset-right));
+  left: calc(min(320px, 38vw) + 1rem);
+  max-width: 720px;
+  margin-left: auto;
+}
+.lobby-chapters { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.lobby-range { accent-color: #f5c542; height: 1.25rem; }
+@media (orientation: landscape) and (max-height: 430px) {
+  .lobby-side { gap: .45rem; }
+  .lobby-item { padding-top: .35rem; padding-bottom: .35rem; }
+  .lobby-title { font-size: 1.45rem; }
+}
+/* Portrait (HP tegak): menu di bawah, panel penuh layar — tetap rapi walau game disarankan landscape */
+@media (orientation: portrait) {
+  .lobby-side { width: 100%; justify-content: flex-end; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+  .lobby-panel { left: .75rem; right: .75rem; top: max(.75rem, env(safe-area-inset-top)); bottom: max(.75rem, env(safe-area-inset-bottom)); max-width: none; z-index: 5; }
 }
 
 /* ---- Overlay (menang/kalah/stage clear): judul menyesuaikan tinggi layar, tidak pernah terpotong ---- */
