@@ -184,3 +184,119 @@ export function play(name: string) {
   last[name] = now;
   SOUNDS[name]?.();
 }
+// ---------------------------------------------------------------- MUSIK LOBBY (prosedural, 0 KB)
+// Pad kord fantasi hangat (Cmaj7 → Fmaj7 → Am7 → G) + petikan arpeggio lembut ala kecapi.
+// Oscillator sine & triangle melewati low-pass hangat; keluaran lewat `master`, jadi ikut volume pengaturan game.
+const LOBBY_BAR = 3.2; // detik per akord
+const LOBBY_CHORDS: number[][] = [
+  [48, 55, 59, 64, 67], // Cmaj7  (C3 G3 B3 E4 G4)
+  [41, 53, 57, 60, 64], // Fmaj7  (F2 F3 A3 C4 E4)
+  [45, 52, 55, 60, 64], // Am7    (A2 E3 G3 C4 E4)
+  [43, 50, 55, 59, 62], // G      (G2 D3 G3 B3 D4)
+];
+const LOBBY_ARP = [0, 2, 3, 4, 3, 2, 1, 2]; // urutan nada petikan dalam satu akord
+const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+let lobbyBus: GainNode | null = null;
+let lobbyFilter: BiquadFilterNode | null = null;
+let lobbyTimer: ReturnType<typeof setInterval> | null = null;
+let lobbyNext = 0; // waktu AudioContext untuk bar berikutnya
+let lobbyBarIdx = 0;
+let lobbyOn = false;
+
+function lobbyVoice(freq: number, type: OscillatorType, t: number, dur: number, vol: number, attack: number, release: number, detune = 0) {
+  if (!ctx || !lobbyFilter) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (detune) o.detune.setValueAtTime(detune, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + attack);
+  g.gain.setValueAtTime(vol, t + Math.max(attack, dur - release));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(lobbyFilter);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+function lobbyScheduleBar(t: number, idx: number) {
+  const chord = LOBBY_CHORDS[idx % LOBBY_CHORDS.length]!;
+  // PAD: tiap nada = sine + triangle sedikit didetune (hangat & lebar), attack & release panjang saling bertumpuk
+  const padDur = LOBBY_BAR + 1.4;
+  chord.forEach((n, i) => {
+    const f = midi(n);
+    const v = i === 0 ? 0.05 : 0.032;
+    lobbyVoice(f, "sine", t, padDur, v, 1.1, 1.3);
+    lobbyVoice(f, "triangle", t, padDur, v * 0.45, 1.3, 1.3, i % 2 ? 6 : -6);
+  });
+  // BASS lembut di awal bar
+  lobbyVoice(midi(chord[0]! - 12), "sine", t, LOBBY_BAR, 0.05, 0.25, 1.0);
+  // ARPEGGIO petikan kecapi: triangle, attack cepat, decay pendek, satu oktaf di atas pad
+  const step = LOBBY_BAR / LOBBY_ARP.length;
+  LOBBY_ARP.forEach((k, j) => {
+    const n = chord[Math.min(chord.length - 1, k + 1)]! + 12;
+    const tt = t + j * step + (j % 2 ? 0.012 : 0); // sedikit "humanize"
+    lobbyVoice(midi(n), "triangle", tt, 0.9, j === 0 ? 0.05 : 0.034, 0.006, 0.8);
+    lobbyVoice(midi(n) * 2, "sine", tt, 0.5, 0.008, 0.004, 0.45); // kilau harmonik petikan
+  });
+  // kilau lonceng halus di akhir tiap 2 bar
+  if (idx % 2 === 1) lobbyVoice(midi(chord[4]! + 24), "sine", t + LOBBY_BAR - step, 1.6, 0.012, 0.01, 1.5);
+}
+
+function lobbyTick() {
+  if (!ctx || !lobbyOn) return;
+  // jadwalkan bar ke depan (lookahead ±1 bar) agar mulus walau tab sempat lambat
+  while (lobbyNext < ctx.currentTime + LOBBY_BAR) {
+    if (lobbyNext < ctx.currentTime) lobbyNext = ctx.currentTime + 0.05;
+    lobbyScheduleBar(lobbyNext, lobbyBarIdx++);
+    lobbyNext += LOBBY_BAR;
+  }
+}
+
+/** Mulai musik lobby (idempoten). Bila AudioContext tertahan autoplay policy, panggil lagi saat klik/sentuhan pertama. */
+export function startLobbyMusic() {
+  initAudio();
+  if (!ctx || !master) return;
+  if (ctx.state === "suspended") void ctx.resume();
+  if (lobbyOn && lobbyBus) {
+    // sedang fade-out / sudah main → kembalikan ke volume penuh
+    lobbyBus.gain.cancelScheduledValues(ctx.currentTime);
+    lobbyBus.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
+    return;
+  }
+  lobbyOn = true;
+  lobbyFilter = ctx.createBiquadFilter();
+  lobbyFilter.type = "lowpass";
+  lobbyFilter.frequency.value = 1500;
+  lobbyFilter.Q.value = 0.4;
+  lobbyBus = ctx.createGain();
+  lobbyBus.gain.setValueAtTime(0.0001, ctx.currentTime);
+  lobbyBus.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.0); // fade-in 2 detik
+  lobbyFilter.connect(lobbyBus).connect(master);
+  lobbyBarIdx = 0;
+  lobbyNext = ctx.currentTime + 0.1;
+  lobbyTick();
+  lobbyTimer = setInterval(lobbyTick, 400);
+}
+
+/** Hentikan musik lobby dengan fade-out halus (default 0.8 detik) — dipakai saat masuk gameplay. */
+export function stopLobbyMusic(fade = 0.8) {
+  if (!lobbyOn) return;
+  lobbyOn = false;
+  if (lobbyTimer) { clearInterval(lobbyTimer); lobbyTimer = null; }
+  const bus = lobbyBus, filt = lobbyFilter;
+  lobbyBus = null; lobbyFilter = null;
+  if (!ctx || !bus) return;
+  const t = ctx.currentTime;
+  bus.gain.cancelScheduledValues(t);
+  bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), t);
+  bus.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.05, fade));
+  setTimeout(() => {
+    try { bus.disconnect(); filt?.disconnect(); } catch { /* sudah terputus */ }
+  }, Math.max(0.05, fade) * 1000 + 2500); // tunggu nada pad yang sudah terjadwal selesai
+}
+
+/** True selama musik lobby aktif (tidak sedang/selesai fade-out). */
+export function isLobbyMusicPlaying() {
+  return lobbyOn && !!ctx && ctx.state === "running";
+}
