@@ -67,9 +67,9 @@ export const WORLD_ATTACKS = [
   ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Sacred Fire Decree", "Shahanshah: Wrath of the Sun"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
   // REGION BARU Lantai 30: Mahapatih Gajah Mada — indeks dipakai langsung oleh gajahAI (engine.ts), 3 skill per bar nyawa.
-  ["Tebasan Surya Majapahit", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Hujan Batu Candi", "Akar Batu Penjerat", "Tebasan Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Murka Palapa"],
+  ["Tebasan Surya Majapahit", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Hujan Batu Candi", "Akar Batu Penjerat", "Tebasan Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Murka Palapa", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Meteor Gunung Penanggungan", "Tarian Keris Bumi", "Gunung Runtuh"],
   // REGION BARU Lantai 40: Oda Nobunaga — indeks dipakai langsung oleh odaAI (engine.ts), 3 skill per bar nyawa.
-  ["Tebasan Heshikiri", "Tangkisan Shogun", "Komando Serbu", "Tembakan Tiga Baris", "Tembakan Peluru Timah", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi"],
+  ["Tebasan Heshikiri", "Tangkisan Shogun", "Komando Serbu", "Tembakan Tiga Baris", "Tembakan Peluru Timah", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Tebasan Api Raja Iblis", "Tarian Kipas Perang", "Badai Teppo Berputar", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
