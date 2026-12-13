@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { ARENA_R, CHINA_ARENA_R, CYRUS_ARENA_R, PERSIA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
+import { exposureOf, sceneDetail, useSettings } from "../settings";
 import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
 import { createPersiaArena, PERSIA_THEME, PERSEPOLIS_THEME } from "./persiaArena";
 import { createBossTerrain } from "./terrain";
@@ -115,6 +116,44 @@ function floorTexture() {
   return t;
 }
 
+/** Buang geometri, material & tekstur satu pohon objek (material bersama dari mats() aman: three membuatnya ulang saat dipakai). */
+function disposeTree(root: THREE.Object3D) {
+  // material bersama (dipakai hero/boss di semua chapter) TIDAK dibuang — mencegah shader dikompilasi ulang (patah-patah)
+  const seen = new Set<unknown>(Object.values(mats()).filter((v) => v instanceof THREE.Material));
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); }
+    const mat = (m as { material?: THREE.Material | THREE.Material[] }).material;
+    for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+      if (seen.has(x)) continue; seen.add(x);
+      for (const v of Object.values(x as unknown as Record<string, unknown>)) if (v instanceof THREE.Texture && !seen.has(v) && !v.userData["shared"]) { seen.add(v); v.dispose(); }
+      x.dispose();
+    }
+    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+  });
+}
+/** Kualitas Rendah/Sedang: kurangi objek berulang (penonton, pohon, prajurit, batu) secara merata — bentuk arena tetap utuh. */
+function thinScenery(root: THREE.Object3D) {
+  const keep = sceneDetail();
+  if (keep >= 1) return;
+  root.traverse((o) => {
+    const im = o as THREE.InstancedMesh;
+    if (!im.isInstancedMesh || im.count < 40 || im.userData["noThin"]) return;
+    // acak urutan instance (deterministik) lalu potong — pengurangan tersebar merata, bukan memotong satu sisi
+    const n = im.count, mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), cA = new THREE.Color(), cB = new THREE.Color();
+    let seed = 1234567;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      im.getMatrixAt(i, mA); im.getMatrixAt(j, mB); im.setMatrixAt(i, mB); im.setMatrixAt(j, mA);
+      if (im.instanceColor) { im.getColorAt(i, cA); im.getColorAt(j, cB); im.setColorAt(i, cB); im.setColorAt(j, cA); }
+    }
+    im.count = Math.max(20, Math.floor(n * keep));
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  });
+}
+
 export function createWorld() {
   const root = new THREE.Group();
   // Wadah pemandangan World Boss per arena (0=Lantai 25, 1=50, 2=75, 3=100; 4=Uruk ditambahkan di bawah)
@@ -122,16 +161,17 @@ export function createWorld() {
   // REVISI PERFORMA (lobby ringan): arena TIDAK lagi dibangun semua saat game dibuka. Tiap arena baru dibuat
   // saat chapter/World Boss-nya pertama kali dimainkan (lazy) — memori & waktu loading lobby turun drastis,
   // dan HP tidak lagi kehabisan memori (penyebab layar putih/crash di tengah pertarungan).
-  function lazy<T extends { group: THREE.Object3D }>(make: () => T, parent: THREE.Object3D) {
+  function lazy<T extends { group: THREE.Object3D }>(make: () => T, parent: THREE.Object3D, onRelease?: (v: T) => void) {
     let v: T | null = null;
     return {
-      get(): T { if (!v) { v = make(); parent.add(v.group); } return v; },
+      get(): T { if (!v) { v = make(); thinScenery(v.group); parent.add(v.group); } return v; },
       peek(): T | null { return v; },
       /** Lepas arena dari scene & memori GPU (dipanggil saat pindah chapter). Dibuat ulang bila dibutuhkan lagi. */
       release() {
         if (!v) return;
         parent.remove(v.group);
-        v.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
+        disposeTree(v.group);
+        onRelease?.(v);
         v = null;
       },
     };
@@ -146,7 +186,9 @@ export function createWorld() {
   // Lantai 101: kota Uruk (kota + lantai terrain dibuat bersamaan, sekali saja)
   const urukHolder = new THREE.Group(); urukHolder.name = "uruk-holder";
   const terrainUruk = new THREE.Group(); terrainUruk.visible = false;
-  const uruk = lazy(() => { const u = createUruk(); terrainUruk.add(u.terrain); return { ...u, group: u.city }; }, urukHolder);
+  const uruk = lazy(() => { const u = createUruk(); u.city.visible = true; terrainUruk.add(u.terrain); return { ...u, group: u.city }; }, urukHolder,
+    // PERBAIKAN: lantai Uruk ikut dilepas — dulu tertinggal & menumpuk dobel tiap kali Lantai 101 dimuat ulang
+    (u) => { terrainUruk.remove(u.terrain); disposeTree(u.terrain); });
   // Lantai 1-24 hutan salju · 26-49 kawah gunung berapi · 51-74 istana Tiongkok · 76-99 gurun Persepolis
   const forest = lazy(() => createFrostForest(), root);
   const volcano = lazy(() => createVolcanoArena(), root);
@@ -155,6 +197,7 @@ export function createWorld() {
   // arena per chapter: 0 salju (1-25), 1 kawah (26-50), 2 Tiongkok (51-75), 3 Persia (76-100), 4 Uruk (101)
   const chapterSets = [[forest, snowVista], [volcano, caldera], [china, qinArena], [persia, persepolis], [uruk]] as const;
   let chapterNow = -1;
+  let pendingCompile: THREE.Object3D[] | null = null;
   const terrains: THREE.Object3D[] = [...createBossTerrain(), terrainUruk];
   root.add(...terrains);
   root.add(...sanctums);
@@ -526,6 +569,8 @@ export function createWorld() {
   let lightningT = 2.5;
   return {
     root,
+    /** Arena yang baru dibangun & perlu kompilasi shader di depan (sekali), lalu dikosongkan. */
+    takeCompile(): THREE.Object3D[] | null { const c = pendingCompile; pendingCompile = null; return c; },
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
     update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false, chinaZone = false, persiaZone = false) {
@@ -540,6 +585,10 @@ export function createWorld() {
         // pindah chapter → arena chapter lain dilepas dari memori (HP tidak menumpuk 5 arena sekaligus)
         chapterNow = ch;
         chapterSets.forEach((set, i) => { if (i !== ch) for (const a of set) a.release(); });
+        // REVISI ANTI-LAG: arena biasa + arena World Boss chapter ini dibangun SEKALIGUS di awal chapter (saat layar
+        // loading), lalu shader-nya dikompilasi di depan — dulu arena boss (mis. Colosseum Qin) baru dibangun saat
+        // lantai 75 dimulai sehingga game tersendat/freeze di tengah permainan.
+        pendingCompile = chapterSets[ch]!.map((a) => a.get().group);
       }
       const showForest = frost && arenaIdx < 0;
       if (showForest) forest.get().update(t);
@@ -613,8 +662,10 @@ export function createWorld() {
         }
       }
       flash.value = Math.max(0, flash.value - dt * 3.2);
-      hemi.intensity = (th.hemiInt - 0.6 * dk) + flash.value * 0.5;
-      dl.intensity = (th.dlInt - 1.3 * dk) + flash.value * 0.8;
+      // slider Penerangan (Pengaturan): 0 → 60%, normal 100%, maks 150%
+      const lm = exposureOf(useSettings.getState().brightness);
+      hemi.intensity = ((th.hemiInt - 0.6 * dk) + flash.value * 0.5) * lm;
+      dl.intensity = ((th.dlInt - 1.3 * dk) + flash.value * 0.8) * lm;
       fog.color.copy(fogBase).lerp(FOG_NIGHT, dk);
       sky.position.copy(camera.position);
       clouds.rotation.y = t * 0.004;
