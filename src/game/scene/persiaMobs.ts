@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PB, box, cone, cyl, sph, type V3 } from "./builders";
+import { PB, box, cone, cyl, sph, tor, type V3 } from "./builders";
 import { cloth, lathe, plate, taper } from "./heroKit";
 
 /**
@@ -98,15 +98,20 @@ const iShin: Limb = (pb) => {
   for (let i = 0; i < 3; i++) pb.add(lathe([[0.05, 0], [0.05, 0.012]], 10), LEATHER, [0, -0.72 - i * 0.04, 0]);
 };
 function sunShield(pb: PB, at: V3, r = 0.3) {
-  // perisai bundar emas, bintang matahari 8 sudut, paku di tepi
-  const [x, y, z] = at;
-  pb.add(cyl(r, r, 0.04, 26), BRONZE, [x, y, z], [PI / 2, 0, 0]).add(cyl(r * 0.92, r * 0.92, 0.045, 26), GOLD, [x, y, z + 0.006], [PI / 2, 0, 0])
-    .add(sph(r * 0.22, 14, 10), GOLD2, [x, y, z + 0.03], Z, [1, 1, 0.5]);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU;
-    pb.add(plate([[-0.03, 0], [0.03, 0], [0, r * 0.75]], 0.012, 0.003), i % 2 ? BRONZE2 : GOLD2, [x, y, z + 0.03], [0, 0, a]);
-  }
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; pb.add(sph(0.014, 6, 5), GOLD2, [x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, z + 0.03]); }
+  // perisai bundar emas, bintang matahari 8 sudut, paku di tepi.
+  // REVISI: dibangun di bingkai sendiri lalu diputar searah lengan bawah → tegak menghadap musuh, bukan rebah ke atas.
+  pb.group((q) => {
+    q.add(cyl(r, r, 0.04, 30), BRONZE, [0, 0, 0], [PI / 2, 0, 0]).add(cyl(r * 0.92, r * 0.92, 0.045, 30), GOLD, [0, 0, 0.006], [PI / 2, 0, 0])
+      .add(tor(r * 0.97, 0.014, TAU, 40), GOLD2, [0, 0, 0.022])
+      .add(tor(r * 0.5, 0.009, TAU, 32), BRONZE2, [0, 0, 0.03])
+      .add(sph(r * 0.22, 14, 10), GOLD2, [0, 0, 0.03], Z, [1, 1, 0.5]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      q.add(plate([[-0.03, 0], [0.03, 0], [0, r * 0.75]], 0.012, 0.003), i % 2 ? BRONZE2 : GOLD2, [0, 0, 0.03], [0, 0, a]);
+    }
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; q.add(sph(0.014, 6, 5), GOLD2, [Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, 0.03]); }
+    q.add(box(0.03, 0.12, 0.02), LEATHER, [0, 0, -0.03]);
+  }, at, [1.22, 0, 0]);
 }
 function immortalParts(variant: 0 | 1): PersiaPart[] {
   return body10({
@@ -127,7 +132,7 @@ function immortalParts(variant: 0 | 1): PersiaPart[] {
           .add(box(0.13, 0.03, 0.04), GOLD, [-0.012, -0.62, 0.17]).add(cyl(0.016, 0.016, 0.12, 6), GOLD2, [-0.012, -0.63, 0.08], [PI / 2, 0, 0]);
       }
     },
-    foreL: (pb) => { iFore(1)(pb); sunShield(pb, [0.07, -0.5, 0.2], variant === 0 ? 0.3 : 0.26); },
+    foreL: (pb) => { iFore(1)(pb); sunShield(pb, [0.014, -0.67, 0.15], variant === 0 ? 0.3 : 0.26); },
   });
 }
 
@@ -297,7 +302,7 @@ export function posePersiaPart(kind: number, part: number, e: MobLike, t: number
       return;
     case 3:
       if (kind === 4) { out.x = w ? -3.0 * wk + snap * 2.2 - 0.3 : -0.2 - s * 0.3; out.z = -0.25; }
-      else { out.x = -1.0 - w * 0.35 - flinch * 0.3; out.z = -0.3; out.y = -0.5; }
+      else { out.x = (w ? -0.65 : -0.5) - flinch * 0.3; out.z = -0.15; }
       return;
     case 4: out.x = -s * (kind === 4 ? 0.45 : 0.7) - (w ? 0.4 * (1 - snap * 0.4) : 0); out.z = kind === 4 ? 0.08 : 0.02; return;
     case 5: out.x = s * (kind === 4 ? 0.45 : 0.7) + (w ? 0.3 : 0); out.z = kind === 4 ? -0.08 : -0.02; return;
@@ -306,7 +311,7 @@ export function posePersiaPart(kind: number, part: number, e: MobLike, t: number
       out.x = w ? -1.4 * wk - 0.08 : -0.35 - Math.max(0, -s) * 0.6 * run - breathe; return;
     case 7:
       if (kind === 4) { out.x = w ? -1.4 * wk - 0.08 : -0.35 - Math.max(0, s) * 0.6 * run; return; }
-      out.x = -1.0 - flinch * 0.3; return;
+      out.x = w ? -0.6 : -0.75; return;
     case 8: out.x = (w ? 0.4 : 0.08) + Math.max(0, Math.sin(ph + 1.1)) * 1.0 * run * (w ? 0.3 : 1); return;
     case 9: out.x = (w ? 0.3 : 0.08) + Math.max(0, Math.sin(ph + 1.1 + PI)) * 1.0 * run * (w ? 0.3 : 1); return;
   }
