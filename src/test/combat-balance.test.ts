@@ -17,7 +17,7 @@ describe("combined combat revision",()=>{
     expect(e.lives).toBe(1);expect(e.phase).toBe(2);expect(e.hp).toBe(hp);expect(e.dead).toBe(false);
     expect(g.kills).toBe(0);expect(g.bossKills).toBe(0);expect(g.phase).toBe("playing");
     damage(g,e,1e9,{c:4,source:4});expect(e.hp).toBe(hp); // resurrection grace prevents same-frame double kill
-    e.spawnT=0;damage(g,e,1e9,{c:4,source:4});
+    e.spawnT=0;g.time+=3;damage(g,e,1e9,{c:4,source:4}); // REVISI v6: tunggu masa kebal transisi bar HP selesai
     expect(e.dead).toBe(true);expect(g.bossKills).toBe(1);expect(g.worldKills).toBe(Math.floor(stage/25));
   });
   it.each([25,50,75,100])("World Boss %i HP is 3.5 times its previous per-life HP",stage=>{
