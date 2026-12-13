@@ -25,6 +25,8 @@ import {
   BookOpen,
   Flame,
   Landmark,
+  Trees,
+  Flower2,
   CheckCircle2,
   ChevronLeft,
   Settings2,
@@ -98,7 +100,13 @@ interface OfflineData {
   /** REVISI PEMADATAN: 10 = data sudah memakai susunan 10 lantai per zona (1-41). */
   layout?: number;
 }
-const FLOOR_LAYOUT = 10;
+const FLOOR_LAYOUT = 11;
+/** REGION BARU: susunan 10 (1-41) → susunan 11 (1-61): Tiongkok 21-30 → 41-50, Persia 31-40 → 51-60, Uruk 41 → 61. */
+function fromLayout10(w: number) {
+  if (!Number.isFinite(w) || w < 1) return 1;
+  if (w >= 41) return SECRET_STAGE;
+  return w > 20 ? w + 20 : Math.floor(w);
+}
 
 /** Lantai susunan lama (1-101, 25 per zona) → lantai susunan baru (1-41, 10 per zona). */
 function fromLegacyWave(w: number) {
@@ -106,7 +114,8 @@ function fromLegacyWave(w: number) {
   if (w >= 101) return SECRET_STAGE;
   const zone = Math.min(3, Math.floor((w - 1) / 25));
   const pos = ((w - 1) % 25) + 1;
-  return Math.min(40, zone * 10 + Math.max(1, Math.round(1 + ((pos - 1) * 9) / 24)));
+  const l10 = zone * 10 + Math.max(1, Math.round(1 + ((pos - 1) * 9) / 24));
+  return fromLayout10(Math.min(40, l10));
 }
 
 function getOfflineData(): OfflineData {
@@ -116,6 +125,7 @@ function getOfflineData(): OfflineData {
     const d = JSON.parse(raw) as Partial<OfflineData>;
     const hi = Number(d.highestWave) || 1, last = Number(d.lastWave) || 1;
     // Simpanan lama (sebelum pemadatan lantai) dikonversi otomatis tanpa menghapus progres
+    if (d.layout === 10) return { highestWave: fromLayout10(hi), lastWave: fromLayout10(last), layout: FLOOR_LAYOUT };
     if (d.layout !== FLOOR_LAYOUT) return { highestWave: fromLegacyWave(hi), lastWave: fromLegacyWave(last), layout: FLOOR_LAYOUT };
     const clamp = (w: number) => Math.max(1, Math.min(SECRET_STAGE, Math.floor(w)));
     return { highestWave: clamp(hi), lastWave: clamp(last), layout: FLOOR_LAYOUT };
@@ -134,9 +144,19 @@ function saveOfflineWave(wave: number) {
 }
 
 /** REVISI: chapter yang sudah TAMAT (World Boss-nya dikalahkan). */
-const CHAPTER_KEY = "tob_chapters_cleared_v1";
+const CHAPTER_KEY = "tob_chapters_cleared_v2";
+/** REGION BARU: data chapter lama (v1: 3 Qin, 4 Persia, 5 Uruk) dipindah ke nomor baru (5, 6, 7). */
 function getClearedChapters(): number[] {
-  try { const v = JSON.parse(localStorage.getItem(CHAPTER_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((n) => Number.isInteger(n)) : []; } catch { return []; }
+  try {
+    const raw = localStorage.getItem(CHAPTER_KEY);
+    if (raw === null) {
+      const old = JSON.parse(localStorage.getItem("tob_chapters_cleared_v1") ?? "[]");
+      const moved = (Array.isArray(old) ? old : []).filter((n) => Number.isInteger(n)).map((n: number) => (n >= 3 ? n + 2 : n));
+      localStorage.setItem(CHAPTER_KEY, JSON.stringify(moved));
+      return moved;
+    }
+    const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((n) => Number.isInteger(n)) : [];
+  } catch { return []; }
 }
 function markChapterCleared(id: number) {
   try { const c = new Set(getClearedChapters()); c.add(id); localStorage.setItem(CHAPTER_KEY, JSON.stringify([...c])); } catch {}
@@ -149,9 +169,11 @@ function chapterUnlocked(c: Chapter, cleared: number[], highest: number) {
 const CHAPTER_CARDS: Record<number, { title: string; label: string; icon: LucideIcon; tint: string }> = {
   1: { title: "Chapter I", label: "Gletser Neraka", icon: Snowflake, tint: "from-sky-400/30 to-cyan-200/5 border-sky-300/50 text-sky-200" },
   2: { title: "Chapter II", label: "Kaldera Api Agni", icon: Flame, tint: "from-orange-500/30 to-red-400/5 border-orange-400/50 text-orange-200" },
-  3: { title: "Chapter III", label: "Dinasti Qin & Karst Karang", icon: Landmark, tint: "from-emerald-500/30 to-teal-300/5 border-emerald-400/50 text-emerald-200" },
-  4: { title: "Chapter IV", label: "Kemegahan Persia Cyrus", icon: Sun, tint: "from-amber-400/30 to-yellow-200/5 border-amber-300/50 text-amber-200" },
-  5: { title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
+  3: { title: "Chapter III", label: "Candi Nusantara Majapahit", icon: Trees, tint: "from-lime-500/30 to-emerald-300/5 border-lime-400/50 text-lime-200" },
+  4: { title: "Chapter IV", label: "Sakura & Kastil Sengoku", icon: Flower2, tint: "from-pink-400/30 to-rose-200/5 border-pink-300/50 text-pink-200" },
+  5: { title: "Chapter V", label: "Dinasti Qin & Karst Karang", icon: Landmark, tint: "from-emerald-500/30 to-teal-300/5 border-emerald-400/50 text-emerald-200" },
+  6: { title: "Chapter VI", label: "Kemegahan Persia Cyrus", icon: Sun, tint: "from-amber-400/30 to-yellow-200/5 border-amber-300/50 text-amber-200" },
+  7: { title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
 };
 
 /** REVISI v7: layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
@@ -774,7 +796,7 @@ function MainMenu() {
                     );
                   })}
                 </div>
-                {!chapterUnlocked(CHAPTERS[4], cleared, data.highestWave) && (
+                {!chapterUnlocked(CHAPTERS[CHAPTERS.length - 1]!, cleared, data.highestWave) && (
                   <p className="mt-2 text-center text-[10px] text-primary-foreground/60">Tamatkan chapter sebelumnya untuk membuka chapter berikutnya.</p>
                 )}
               </>
@@ -976,7 +998,7 @@ export function Hud() {
         title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat"}
         sub={`Stage ${s.wave} Selesai · ${s.kills} musuh dikalahkan`}
         cta="KEMBALI KE LOBBY"
-        onCta={() => { if (s.kingWin) markChapterCleared(5); handleExitToMenu(); }}
+        onCta={() => { if (s.kingWin) markChapterCleared(CHAPTERS[CHAPTERS.length - 1]!.id); handleExitToMenu(); }}
       >
         {!s.kingWin && <BossTestMenu />}
         <p className="max-w-sm text-sm text-primary-foreground/90">
