@@ -67,9 +67,9 @@ export const WORLD_ATTACKS = [
   ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Sacred Fire Decree", "Shahanshah: Wrath of the Sun"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
   // REGION BARU Lantai 30: Mahapatih Gajah Mada — indeks dipakai langsung oleh gajahAI (engine.ts), 3 skill per bar nyawa.
-  ["Tebasan Surya Majapahit", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Hujan Batu Candi", "Akar Batu Penjerat", "Tebasan Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Murka Palapa", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Meteor Gunung Penanggungan", "Tarian Keris Bumi", "Gunung Runtuh"],
+  ["Tebasan Surya Majapahit", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Hujan Batu Candi", "Akar Batu Penjerat", "Tebasan Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Murka Palapa", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Meteor Gunung Penanggungan", "Tarian Keris Bumi", "Gunung Runtuh", "Hentakan Gajah Bumi", "Longsoran Tanah Wilwatikta", "Tinju Bumi Palapa"],
   // REGION BARU Lantai 40: Oda Nobunaga — indeks dipakai langsung oleh odaAI (engine.ts), 3 skill per bar nyawa.
-  ["Tebasan Heshikiri", "Tangkisan Shogun", "Komando Serbu", "Tembakan Tiga Baris", "Tembakan Peluru Timah", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Tebasan Api Raja Iblis", "Tarian Kipas Perang", "Badai Teppo Berputar", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji"],
+  ["Tebasan Heshikiri", "Tangkisan Shogun", "Komando Serbu", "Tembakan Tiga Baris", "Tembakan Peluru Timah", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Tebasan Api Raja Iblis", "Tarian Kipas Perang", "Badai Teppo Berputar", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Pedang Iblis"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -652,22 +652,22 @@ export const MINI_BOSSES = [
   { name: "Lu Bu", hp: 9400, atk: 260, r: 1.7, speed: 4.8, c: 4, skills: ["Tenku: Pemakan Langit", "Serbuan Kuda Merah", "Tusukan Penembus Langit", "Hantaman Dewa Perang"] },
   // ───── REGION BARU NUSANTARA (Lantai 21-30) ─────
   // 16 Nyi Roro Kidul — Ratu Laut Selatan, kebaya hijau, trisula & selendang hijau.
-  { name: "Nyi Roro Kidul", hp: 6800, atk: 205, r: 1.3, speed: 4.6, c: 0, skills: ["Ombak Laut Selatan", "Selendang Hijau Penjerat", "Pusaran Samudra Kidul"] },
+  { name: "Nyi Roro Kidul", hp: 6800, atk: 205, r: 1.3, speed: 4.6, c: 0, skills: ["Ombak Laut Selatan", "Selendang Hijau Penjerat", "Pusaran Samudra Kidul", "Trisula Mutiara Samudra"] },
   // 17 Gatotkaca — otot kawat tulang besi, terbang dengan Kotang Antakusuma.
-  { name: "Gatotkaca", hp: 7000, atk: 215, r: 1.4, speed: 5.4, c: 1, skills: ["Tinju Brajamusti", "Tukikan Antakusuma", "Petir Brajadenta"] },
+  { name: "Gatotkaca", hp: 7000, atk: 215, r: 1.4, speed: 5.4, c: 1, skills: ["Tinju Brajamusti", "Tukikan Antakusuma", "Petir Brajadenta", "Ajian Brajamusti Guntur"] },
   // 18 Calon Arang — penyihir janda dari Girah, teluh & leak.
-  { name: "Calon Arang", hp: 6600, atk: 210, r: 1.3, speed: 4.2, c: 3, skills: ["Teluh Pagebluk", "Tarian Leak", "Api Santet Rangda"] },
+  { name: "Calon Arang", hp: 6600, atk: 210, r: 1.3, speed: 4.2, c: 3, skills: ["Teluh Pagebluk", "Tarian Leak", "Api Santet Rangda", "Kutukan Rangda: Leak Terbang"] },
   // 19 Lembu Sura — raksasa berkepala kerbau dari Gunung Kelud (MINI-BOSS RESMI Lantai 25).
-  { name: "Lembu Sura", hp: 7600, atk: 220, r: 2.4, speed: 3.8, c: 4, skills: ["Serudukan Tanduk Kerbau", "Hentakan Kawah Kelud", "Kutukan Sumur Kelud"] },
+  { name: "Lembu Sura", hp: 7600, atk: 220, r: 2.4, speed: 3.8, c: 4, skills: ["Serudukan Tanduk Kerbau", "Hentakan Kawah Kelud", "Kutukan Sumur Kelud", "Amukan Kerbau Kelud"] },
   // ───── REGION BARU JEPANG (Lantai 31-40) ─────
-  // 20 Tamamo-no-Mae — rubah ekor sembilan berkimono, kitsunebi biru.
-  { name: "Tamamo-no-Mae", hp: 7400, atk: 215, r: 1.3, speed: 5.0, c: 3, skills: ["Kitsunebi: Api Rubah", "Sapuan Sembilan Ekor", "Ilusi Rubah Emas"] },
+  // 20 Tamamo-no-Mae — gadis rubah berekor lima berkimono, kitsunebi biru.
+  { name: "Tamamo-no-Mae", hp: 7400, atk: 215, r: 1.3, speed: 5.0, c: 3, skills: ["Kitsunebi: Api Rubah", "Sapuan Ekor Rubah", "Ilusi Rubah Emas", "Lima Ekor Bulan Purnama"] },
   // 21 Susanoo — dewa badai berzirah biru, pedang Ame-no-Murakumo.
-  { name: "Susanoo", hp: 7800, atk: 225, r: 1.5, speed: 5.0, c: 0, skills: ["Tebasan Badai Murakumo", "Pusaran Badai Izumo", "Petir Takamagahara"] },
+  { name: "Susanoo", hp: 7800, atk: 225, r: 1.5, speed: 5.0, c: 0, skills: ["Tebasan Badai Murakumo", "Pusaran Badai Izumo", "Petir Takamagahara", "Yamata-giri: Tebasan Pembelah Badai"] },
   // 22 Ibaraki-Doji — oni merah bertanduk dengan kanabo.
-  { name: "Ibaraki-Doji", hp: 8000, atk: 225, r: 1.9, speed: 4.4, c: 4, skills: ["Hantaman Kanabo", "Lengan Oni Terbang", "Amukan Rashomon"] },
+  { name: "Ibaraki-Doji", hp: 8000, atk: 225, r: 1.9, speed: 4.4, c: 4, skills: ["Hantaman Kanabo", "Lengan Oni Terbang", "Amukan Rashomon", "Raungan Oni Rashomon"] },
   // 23 Yamata-no-Orochi — ular naga berkepala delapan (MINI-BOSS RESMI Lantai 35).
-  { name: "Yamata-no-Orochi", hp: 8800, atk: 230, r: 3.0, speed: 3.2, c: 5, skills: ["Delapan Kepala Menyambar", "Napas Racun Sake", "Badai Ekor Delapan"] },
+  { name: "Yamata-no-Orochi", hp: 8800, atk: 230, r: 3.0, speed: 3.2, c: 5, skills: ["Delapan Kepala Menyambar", "Napas Racun Sake", "Badai Ekor Delapan", "Hujan Racun Delapan Kepala"] },
 ] as const;
 /** REVISI PEMADATAN: 1 MINI-BOSS RESMI per zona (lantai berakhiran 5). */
 export function miniBossIndex(wave: number): number {
