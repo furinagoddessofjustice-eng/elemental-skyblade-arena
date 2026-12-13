@@ -265,10 +265,12 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
   const groundH = (x: number, z: number, d: number) => {
     const start = palace ? yard : R + 10;
     const u = Math.max(0, d - start) / 60;
-    return -0.6 + Math.min(1, u) * (Math.sin(x * 0.05 + Math.sin(z * 0.03) * 2) * 4 + Math.sin(z * 0.07 + x * 0.02) * 3 + 4) * Math.min(1, u * 1.4) + Math.max(0, d - start - 110) * 0.12;
+    // REVISI v5: tambah punggung bukit pasir BERUJUNG TAJAM (barchan) — lebih mirip gurun asli, bukan gelombang mulus
+    const crest = Math.pow(1 - Math.abs(Math.sin(x * 0.021 + z * 0.009 + Math.sin(z * 0.012) * 1.6)), 2.2) * 9;
+    return -0.6 + Math.min(1, u) * (Math.sin(x * 0.05 + Math.sin(z * 0.03) * 2) * 4 + Math.sin(z * 0.07 + x * 0.02) * 3 + 4 + crest) * Math.min(1, u * 1.4) + Math.max(0, d - start - 110) * 0.12;
   };
   {
-    const outer = R + 300, seg = 128, rings = 26, pos: number[] = [], col: number[] = [];
+    const outer = R + 300, seg = 192, rings = 40, pos: number[] = [], col: number[] = [];
     const P = (a: number, j: number) => { const d = R + 2.6 + (outer - R - 2.6) * Math.pow(j / rings, 1.6); const x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, groundH(x, z, d), z, d] as const; };
     for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
       const a0 = (i / seg) * TAU, a1 = ((i + 1) / seg) * TAU;
@@ -276,7 +278,7 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
       for (const v of q) {
         pos.push(v[0], v[1], v[2]);
         if (palace && v[3] < yard + 2) { const t = 0.75 + ((Math.floor(v[0] / 4) + Math.floor(v[2] / 4)) & 1) * 0.08; col.push(0.55 * t, 0.5 * t, 0.46 * t); }
-        else { const t = 0.85 + Math.sin(v[0] * 0.3 + v[2] * 0.2) * 0.05 + v[1] * 0.012; col.push(0.93 * t, 0.76 * t, 0.5 * t); }
+        else { const t = 0.8 + Math.sin(v[0] * 0.3 + v[2] * 0.2) * 0.04 + Math.sin(v[0] * 1.3 + v[2] * 0.7) * 0.025 + v[1] * 0.016, warm = Math.min(1, Math.max(0, v[1] / 14)); col.push((0.9 + warm * 0.06) * t, (0.72 + warm * 0.05) * t, (0.48 - warm * 0.04) * t); }   // REVISI v5: riak angin + puncak lebih terang
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
@@ -416,6 +418,114 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
     for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; put(L, box(3, 10, 3), 0x9a8a72, [Math.cos(a) * (yard - 1), 4, Math.sin(a) * (yard - 1)], [0, -a, 0]); put(G, sph(0.5, 6, 4), 0xffb050, [Math.cos(a) * (yard - 2.6), 9.4, Math.sin(a) * (yard - 2.6)]); }
   }
 
+  const fireSpotsX: [number, number, number, number, boolean][] = [];
+  // ---------- REVISI v5: PEMANDANGAN LUAR HD (76-100) — mesa batu pasir berlapis, lengkung batu alam, padang reruntuhan
+  // tiang Achaemenid & kepala banteng tumbang, Makam Koresh (Pasargadae), tebing makam Naqsh-e Rustam, menara angin (badgir),
+  // pohon sipres, taman Chahar Bagh berkanal air (khusus istana Cyrus), dan pusaran pasir berkilau.
+  {
+    const onG = (a: number, d: number) => { const x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, groundH(x, z, d), z] as const; };
+    const near = palace ? yard + 34 : R + 40;
+    const busy = (a: number) => [palace ? 0.15 : -0.35, PI * 0.62, PI * 0.95, PI * 1.05].some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.22);
+    const STRATA = [0xc89a64, 0xb4844f, 0xd8ae78, 0xa8744a, 0xe0bc88];
+    // mesa / butte bertingkat (lapisan warna strata)
+    for (let i = 0, n = 0; i < 80 && n < 16; i++) {
+      const a = r() * TAU; if (busy(a)) continue;
+      const d = near + 60 + r() * 120, [x, y, z] = onG(a, d), rad = 9 + r() * 14, layers = 4 + Math.floor(r() * 4);
+      let yy = y - 2, rr = rad;
+      for (let k = 0; k < layers; k++) { const h = 3 + r() * 4; put(L, cyl(rr * 0.92, rr, h, 9), STRATA[(k + i) % STRATA.length]!, [x, yy + h / 2, z], [0, r() * TAU, 0]); yy += h; rr *= 0.9 + r() * 0.06; }
+      put(L, cyl(rr * 0.95, rr * 0.92, 0.8, 9), 0xe8c898, [x, yy + 0.4, z]);
+      for (let k = 0; k < 6; k++) { const b = r() * TAU; put(L, new THREE.DodecahedronGeometry(1, 0), 0xa87a50, [x + Math.cos(b) * (rad + 2 + r() * 4), y, z + Math.sin(b) * (rad + 2 + r() * 4)], [r() * 3, r() * 3, 0], 1.2 + r() * 2.2); }
+      n++;
+    }
+    // lengkung batu alam
+    for (let i = 0, n = 0; i < 40 && n < 4; i++) {
+      const a = r() * TAU; if (busy(a)) continue;
+      const d = near + 40 + r() * 80, [x, y, z] = onG(a, d), s = 7 + r() * 5;
+      put(L, tor(s, s * 0.22, PI, 14), 0xc08a58, [x, y - 1, z], [0, -a + PI / 2, 0]);
+      for (const sx of [-1, 1]) put(L, cyl(s * 0.3, s * 0.42, 3, 7), 0xb07a4a, [x + Math.sin(a) * sx * s, y + 0.5, z - Math.cos(a) * sx * s]);
+      n++;
+    }
+    // padang reruntuhan: barisan tiang Apadana tinggi, beberapa patah, dengan kepala banteng kembar tumbang di pasir
+    for (let c = 0, n = 0; c < 40 && n < 6; c++) {
+      const a = r() * TAU; if (busy(a)) continue;
+      const d = near + 18 + r() * 60, [cx, cy, cz] = onG(a, d), ry = -a + PI / 2;
+      const ux = Math.cos(ry), uz = -Math.sin(ry), vx = Math.sin(ry), vz = Math.cos(ry);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const x = cx + ux * (i - 1.5) * 5 + vx * (j - 0.5) * 6, z = cz + uz * (i - 1.5) * 5 + vz * (j - 0.5) * 6, broken = r() < 0.45, h = broken ? 3 + r() * 7 : 14 + r() * 3;
+        put(L, cyl(1.2, 1.4, 0.8, 12), LIME2, [x, cy + 0.2, z]);
+        for (let f = 0; f < 3; f++) put(L, cyl(0.62, 0.7, h / 3, 14), f % 2 ? LIME : LIME2, [x, cy + 0.6 + (f + 0.5) * h / 3, z]);
+        if (!broken) { put(L, box(2.6, 0.7, 1.3), LIME2, [x, cy + h + 1, z], [0, ry, 0]); for (const s of [-1, 1]) put(L, sph(0.75, 8, 6), LIME, [x + ux * s * 1.1, cy + h + 1.7, z + uz * s * 1.1], Z, [1.3, 0.9, 0.8]); }
+      }
+      for (let k = 0; k < 3; k++) {     // tiang tumbang + kepala banteng
+        const b = r() * TAU, x = cx + Math.cos(b) * (6 + r() * 6), z = cz + Math.sin(b) * (6 + r() * 6);
+        put(L, cyl(0.65, 0.7, 6 + r() * 4, 14), LIME, [x, cy + 0.5, z], [PI / 2, r() * TAU, 0]);
+        put(L, sph(1, 8, 6), LIME2, [x + 2, cy + 0.6, z + 1], [0, r() * TAU, 0.6], [1.6, 1, 1]);
+      }
+      n++;
+    }
+    // MAKAM KORESH (Pasargadae): alas 6 undakan + bilik beratap pelana — selalu terlihat di depan arah pandang
+    {
+      const a = palace ? -PI * 0.25 : -PI * 0.7, [x, y, z] = onG(a, near + 46), ry = -a + PI / 2;
+      for (let k = 0; k < 6; k++) { const w = 13 - k * 1.3, h = k < 3 ? 1.6 : 1.1; put(L, box(w, h, w * 0.85), k % 2 ? LIME2 : LIME, [x, y + (k < 3 ? k * 1.6 : 4.8 + (k - 3) * 1.1) + h / 2, z], [0, ry, 0]); }
+      const top = y + 8.1;
+      put(L, box(5.4, 4.2, 4.4), LIME, [x, top + 2.1, z], [0, ry, 0]);
+      put(L, box(1.3, 2.4, 0.3), 0x2a2018, [x + Math.cos(a + PI) * 2.25, top + 1.2, z + Math.sin(a + PI) * 2.25], [0, ry + PI / 2, 0]);
+      put(L, cone(3.9, 2.4, 4), LIME2, [x, top + 5.4, z], [0, ry + PI / 4, 0], [1, 1, 0.82]);
+      put(G, sph(0.35, 8, 6), 0xffc060, [x, top + 6.9, z]);
+      for (const s of [-1, 1]) { const bx = x + Math.cos(a + PI / 2) * s * 9, bz = z + Math.sin(a + PI / 2) * s * 9; brazier(L, G, bx, bz, 1, false, y); fireSpotsX.push([bx, y + 2.6, bz, 1, false]); }
+      for (let k = 0; k < 12; k++) { const b = (k / 12) * TAU; put(L, cone(0.9, 6, 7), 0x23402a, [x + Math.cos(b) * 15, y + 3, z + Math.sin(b) * 15]); put(L, cyl(0.15, 0.2, 1.2, 5), 0x4a3020, [x + Math.cos(b) * 15, y - 0.2, z + Math.sin(b) * 15]); }
+    }
+    // tebing makam Naqsh-e Rustam (fasad salib terpahat di dinding batu)
+    {
+      const a = palace ? PI * 0.35 : PI * 0.3, [x, y, z] = onG(a, near + 110), ry = -a - PI / 2;
+      const ux = Math.cos(ry), uz = -Math.sin(ry), fx = -Math.cos(a), fz = -Math.sin(a);
+      put(L, box(90, 46, 16), 0xb08458, [x, y + 20, z], [0, ry, 0]);
+      for (let k = 0; k < 9; k++) put(L, cone(9 + r() * 6, 14 + r() * 10, 5), 0xa8784e, [x + ux * (k - 4) * 10, y + 44, z + uz * (k - 4) * 10], [0, r() * TAU, 0]);
+      for (let t = 0; t < 4; t++) {
+        const ox = x + ux * (t - 1.5) * 20 + fx * 8.2, oz = z + uz * (t - 1.5) * 20 + fz * 8.2, oy = y + 22;
+        put(L, box(14, 4.5, 0.6), 0x8a6440, [ox, oy + 9, oz], [0, ry, 0]);
+        put(L, box(5, 26, 0.6), 0x8a6440, [ox, oy, oz], [0, ry, 0]);
+        for (let c = 0; c < 4; c++) put(L, cyl(0.35, 0.35, 6, 8), LIME2, [ox + ux * (c - 1.5) * 2.4 + fx * 0.5, oy + 2.5, oz + uz * (c - 1.5) * 2.4 + fz * 0.5]);
+        put(L, box(1.6, 2.6, 0.3), 0x1a120c, [ox + fx * 0.4, oy + 1.4, oz + fz * 0.4], [0, ry, 0]);
+        put(G, box(2.4, 0.5, 0.2), 0xffc060, [ox + fx * 0.6, oy + 9.5, oz + fz * 0.6], [0, ry, 0]);
+      }
+    }
+    // menara angin (badgir) di kota jauh + pohon sipres
+    for (let i = 0; i < 12; i++) {
+      const a = PI * 0.95 + (r() - 0.5) * 0.45, [x, y, z] = onG(a, R + 180 + r() * 45), h = 10 + r() * 6;
+      put(L, box(2.6, h, 2.6), 0xc4a882, [x, y + h / 2, z], [0, -a, 0]);
+      for (const s of [-1, 1]) put(L, box(0.5, 2.6, 2.7), 0x9a8462, [x + s * 0.8, y + h - 1.3, z], [0, -a, 0]);
+      put(L, box(3, 0.4, 3), 0xb89a70, [x, y + h + 0.2, z], [0, -a, 0]);
+    }
+    for (let i = 0, n = 0; i < 160 && n < 40; i++) {
+      const a = r() * TAU; if (busy(a)) continue;
+      const [x, y, z] = onG(a, near + 6 + r() * 70), h = 5 + r() * 5;
+      put(L, cone(0.9, h, 7), r() < 0.5 ? 0x22402a : 0x2c4c30, [x, y + h / 2 + 0.8, z]); put(L, cyl(0.12, 0.18, 1.2, 5), 0x4a3020, [x, y + 0.4, z]);
+      n++;
+    }
+    // TAMAN CHAHAR BAGH (istana Cyrus): 4 kanal air memancar dari kolam pusat, berbaris sipres & air mancur
+    if (palace) {
+      const a = PI * 0.5, [x, y, z] = onG(a, yard + 46);
+      const wm = new THREE.MeshStandardMaterial({ color: 0x1d4a7a, roughness: 0.1, metalness: 0.45, emissive: 0x0e2a50, emissiveIntensity: 0.9 });
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(5, 32), wm); pool.rotation.x = -PI / 2; pool.position.set(x, y + 0.5, z); group.add(pool);
+      put(L, new THREE.TorusGeometry(5.2, 0.5, 6, 32), LIME, [x, y + 0.4, z], [PI / 2, 0, 0]);
+      for (let k = 0; k < 4; k++) {
+        const b = (k / 4) * TAU + PI / 4, cx = Math.cos(b), cz = Math.sin(b);
+        const ch = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 26), wm); ch.rotation.set(-PI / 2, 0, -b + PI / 2); ch.position.set(x + cx * 18, y + 0.45, z + cz * 18); group.add(ch);
+        for (let j = 0; j < 6; j++) for (const s of [-1, 1]) { const px = x + cx * (7 + j * 4.2) - cz * s * 2.6, pz = z + cz * (7 + j * 4.2) + cx * s * 2.6; put(L, cone(0.8, 5.5, 7), 0x1f3c26, [px, y + 3.2, pz]); put(L, box(1.1, 0.4, 1.1), LIME2, [px, y + 0.2, pz]); }
+        const fl = glowSprite(0x9ad0ff, 5, 0.4); fl.position.set(x + cx * 31, y + 1.2, z + cz * 31); group.add(fl);
+      }
+      put(L, cyl(0.6, 1, 2.4, 10), LIME, [x, y + 1.2, z]); put(G, sph(0.5, 10, 8), 0xbfe4ff, [x, y + 2.7, z]);
+      const fg = glowSprite(0xbfe4ff, 7, 0.55); fg.position.set(x, y + 3, z); group.add(fg); anim.push((t) => { fg.material.opacity = 0.45 + Math.sin(t * 3) * 0.12; });
+    }
+    // pusaran pasir berkilau (dust devil) yang berkeliaran di gurun
+    for (let k = 0; k < 4; k++) {
+      const dv = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 0.5, 18, 16, 1, true).translate(0, 9, 0), new THREE.MeshBasicMaterial({ color: 0xe8c890, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+      const a0 = r() * TAU, d0 = near + 30 + r() * 70; group.add(dv);
+      anim.push((t) => { const a = a0 + t * 0.03, d = d0 + Math.sin(t * 0.2 + k) * 12, [x, y, z] = onG(a, d); dv.position.set(x, y, z); dv.rotation.y = t * 3; dv.scale.set(1 + Math.sin(t * 1.7 + k) * 0.15, 1, 1 + Math.cos(t * 1.3 + k) * 0.15); (dv.material as THREE.MeshBasicMaterial).opacity = 0.12 + Math.sin(t * 0.8 + k) * 0.05; });
+    }
+  }
+
   // ---------- api obor (sprite berkedip)
   const flameO = flameTexture("rgba(255,250,220,1)", "rgba(255,140,30,0.8)"), flameB = flameTexture("rgba(230,250,255,1)", "rgba(60,150,255,0.85)");
   const fireSpots: [number, number, number, number, boolean][] = [];
@@ -424,6 +534,7 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
     for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + PI / 6; fireSpots.push([Math.cos(a) * (R + 3.4), 3.3, Math.sin(a) * (R + 3.4), 1.25, true]); }
     for (const sx of [-1, 1]) fireSpots.push([sx * 11, 2.95, -(R + 12) + 6, 1.1, true]);
   }
+  fireSpots.push(...fireSpotsX);
   fireSpots.forEach(([x, y, z, s, blue], i) => {
     const mat = new THREE.SpriteMaterial({ map: blue ? flameB : flameO, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const sp = new THREE.Sprite(mat); sp.position.set(x, y + 1.2 * s, z); sp.scale.set(1.8 * s, 3.2 * s, 1); group.add(sp);
