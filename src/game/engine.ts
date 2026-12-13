@@ -56,6 +56,12 @@ import {
   shieldElement,
   waveSpec,
   organicArenaRadius,
+  eliteMiniIndex,
+  eliteMiniScale,
+  REINFORCE,
+  legacyWave,
+  bossStackGain,
+  WORLD_BOSS_EVERY,
 } from "./rules";
 
 export const FX = {
@@ -135,6 +141,8 @@ export interface Enemy {
   kind: 0 | 1 | 2 | 3 | 4 | 5; // slime, goblin, boss, bat, brute, shaman
   /** 0..2 mini-bosses, 3..6 World Bosses; 0 for normal enemies */
   boss: number;
+  /** REVISI PEMADATAN: mini-boss yang turun tier jadi musuh elit pendamping (tanpa Ascension & berkah boss). */
+  eliteMini?: boolean;
   shield: number;
   maxShield: number;
   /** 0 Cryo, 1 Holy, 2 Electro; -1 means no barrier */
@@ -524,6 +532,7 @@ export function createGame(): Game {
 
 export function startGame(g: Game) {
   Object.assign(g, createGame());
+  reinf.delete(g);
   g.phase = "playing";
 }
 
@@ -536,7 +545,7 @@ export function startWorldBossTest(g: Game, stage: number) {
   g.wave = stage;
   g.waveT = 0;
   g.bossKills = buffs.stacks;
-  g.worldKills = Math.floor(stage / 25) - 1;
+  g.worldKills = Math.floor(Math.min(stage, FINAL_STAGE) / WORLD_BOSS_EVERY) - 1;
   g.maxHp = g.hp = BASE_HP * buffs.maxHpMul;
   g.p.z = 9;
   g.p.yaw = Math.PI;
@@ -544,7 +553,7 @@ export function startWorldBossTest(g: Game, stage: number) {
   // 1. Spawn World Boss tunggal di depan
   spawnEnemy(g, 2, waveSpec(stage).bossHpMul, waveSpec(stage).atkMul, { x: 0, z: -6 });
   if (stage === SECRET_STAGE) {
-    g.banner = { text: "LANTAI 101 — TRIAL OF HUMANITY", t: 3 };
+    g.banner = { text: `LANTAI ${SECRET_STAGE} — TRIAL OF HUMANITY`, t: 3 };
     return true;
   }
 
@@ -622,7 +631,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   // REVISI Qin Shi Huang: kuda-kuda Heavenly Hand / Goujian's Parry — kebal & langsung membalas.
   if (e.boss === 5 && e.kind === 2 && (qinInvuln(g) || qinParry(g, e))) return;
   const asc = ascension(g.bossKills);
-  const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead) ? BOSS_BLESSING.damage : 1;
+  const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini) ? BOSS_BLESSING.damage : 1;
   const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
   const element = source;
   // Firman (tanpa elemen) & Ali (Tanah) tidak memicu/menempelkan reaksi elemen
@@ -775,8 +784,13 @@ function kill(g: Game, e: Enemy) {
   }
   const drops = e.kind === 2 ? (e.boss >= 3 ? 10 : 6) : rnd() < 0.4 ? 1 : 0;
   for (let i = 0; i < drops; i++) g.pickups.push({ x: e.x + (rnd() - 0.5) * e.r * 2, z: e.z + (rnd() - 0.5) * e.r * 2, t: 0 });
-  if (e.kind === 2) {
-    g.bossKills++;
+  if (e.kind === 2 && e.eliteMini) {
+    // Musuh elit (mini-boss turun tier): hadiah koin saja, tanpa Ascension
+    g.banner = { text: `ELIT ${MINI_BOSSES[e.mini ?? 0]?.name ?? ""} Dikalahkan`, t: 2.2 };
+    addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, 6, 0, 4);
+  } else if (e.kind === 2) {
+    // REVISI PEMADATAN: mini-boss resmi +4 stack, World Boss +1 stack (total per zona tetap 5 seperti dulu)
+    g.bossKills += bossStackGain(e.boss >= 3);
     if (e.boss >= 3) g.worldKills++;
     g.maxHp = BASE_HP * ascension(g.bossKills).maxHpMul;
     g.hp = g.maxHp;
@@ -787,7 +801,7 @@ function kill(g: Game, e: Enemy) {
     if (e.boss >= 3) addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 14, 0, [0, 4, 1, 1][e.boss - 3] ?? 1);
     if (g.wave === FINAL_STAGE && e.boss === 6 && !g.bossTest) {
       // Bukan akhir: gerbang emas menuju Lantai 101 terbuka
-      g.banner = { text: "GERBANG EMAS TERBUKA… LANTAI 101", t: 4 };
+      g.banner = { text: `GERBANG EMAS TERBUKA… LANTAI ${SECRET_STAGE}`, t: 4 };
       g.tele = [];
       sfx(g, "gil_gate");
     }
@@ -807,7 +821,7 @@ function hurt(g: Game, amt: number, ground: boolean) {
   const p = g.p;
   if (p.iframe > 0 || g.phase !== "playing") return;
   if (ground && p.y > 0.8) return;
-  const guard = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead) ? 1 - BOSS_BLESSING.reduction : 1;
+  const guard = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini) ? 1 - BOSS_BLESSING.reduction : 1;
   let dmg = amt * guard;
   // Taunt Ali: Ali KEBAL selama taunt — serangan musuh hanya memicu counter attack pasir, HP tim tidak berkurang
   if (g.tauntOn && g.taunt) {
@@ -2376,7 +2390,7 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
   const x = king ? 0 : at ? at.x : Math.cos(a) * r;
   const z = king ? -22 : at ? at.z : Math.sin(a) * r;
   const barrier = shieldElement(g.wave, kind, rnd());
-  const elite = kind !== 2 && g.wave >= 30 && rnd() < Math.min(0.1 + (g.wave - 30) * 0.004, HOSTILE_ATK.eliteCap) ? 1 + Math.floor(rnd() * 3) : 0;
+  const elite = kind !== 2 && legacyWave(g.wave) >= 30 && rnd() < Math.min(0.1 + (legacyWave(g.wave) - 30) * 0.004, HOSTILE_ATK.eliteCap) ? 1 + Math.floor(rnd() * 3) : 0;
   const atkScale = kind !== 2 || king ? 1 : boss >= 3 ? HOSTILE_ATK.world : HOSTILE_ATK.boss;
   const shield = kind === 2 ? (boss >= 4 && !king ? hp * 0.12 : 0) : barrier >= 0 ? hp * (kind === 4 ? 0.55 : 0.35) : 0;
   const shieldEl = kind === 2 && shield > 0 ? (boss === 3 ? 0 : boss === 4 ? 4 : boss === 5 ? 2 : 1) : barrier;
@@ -2396,15 +2410,81 @@ function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number,
     e.spawnT = 99;
   }
 }
+/**
+ * REVISI PEMADATAN — SISTEM ANTI-CEPAT-SELESAI: musuh tidak muncul sekaligus. Ronde dibuka 4 musuh melee;
+ * saat sisa musuh ≤ 2, bala bantuan datang (gelombang pertama: 4 musuh + 1 musuh elit), berulang sampai
+ * seluruh pasukan lantai ini keluar.
+ */
+interface Reinforce { queue: Enemy["kind"][]; elite: number; eliteDone: boolean; hpMul: number; atkMul: number; wave: number }
+const reinf = new WeakMap<Game, Reinforce>();
+/** Munculkan musuh elit: mini-boss turun tier (rig & skill lama), atau mob biasa bermodifier elit. */
+function spawnEliteFoe(g: Game, r: Reinforce) {
+  const mini = r.elite;
+  if (mini >= 0 && MINI_BOSSES[mini]) {
+    const def = MINI_BOSSES[mini]!, sc = eliteMiniScale(mini);
+    spawnEnemy(g, 2, waveSpec(g.wave).bossHpMul, r.atkMul);
+    const e = g.enemies[g.enemies.length - 1];
+    if (!e || e.kind !== 2) return;
+    const hp = def.hp * waveSpec(g.wave).bossHpMul * sc.hp;
+    e.boss = 0; e.mini = mini; e.eliteMini = true;
+    e.hp = e.maxHp = hp; e.stagger = e.maxStagger = hp * 0.12;
+    e.shield = e.maxShield = 0; e.lives = e.maxLives = 1;
+    e.atk = def.atk * r.atkMul * HOSTILE_ATK.boss * sc.atk; e.r = def.r; e.speed = def.speed; e.atkCd = 2.4;
+    g.banner = { text: `MUSUH ELIT — ${def.name}`, t: 2.6 };
+    // Sun Tzu elit tetap memimpin prajurit Tiongkok yang ada di arena (tanpa pasukan tambahan)
+    if (mini === SUN_TZU_MINI) drills.set(g, { cmdId: e.id, order: 0, ids: [], frame: -1, cx: 0, cz: 0 });
+    return;
+  }
+  const kinds = [1, 4, 5, 3] as const;
+  spawnEnemy(g, kinds[Math.floor(rnd() * kinds.length)]!, r.hpMul, r.atkMul);
+  const e = g.enemies[g.enemies.length - 1];
+  if (e && e.kind !== 2 && e.elite === 0) {
+    e.elite = 1 + Math.floor(rnd() * 3);
+    if (e.elite === 2) { e.speed *= 1.35; e.atkCd *= 0.72; }
+  }
+}
+/** Dipanggil tiap frame selama ronde berjalan: kirim bala bantuan saat sisa musuh ≤ 2. */
+function updateReinforcements(g: Game) {
+  const r = reinf.get(g);
+  if (!r) return;
+  if (r.wave !== g.wave || g.bossTest) { reinf.delete(g); return; }
+  let alive = 0;
+  for (const e of g.enemies) if (!e.dead) alive++;
+  if (alive > REINFORCE.trigger) return;
+  const n = Math.min(REINFORCE.batch, r.queue.length);
+  for (let i = 0; i < n; i++) spawnEnemy(g, r.queue.shift()!, r.hpMul, r.atkMul);
+  if (!r.eliteDone) { r.eliteDone = true; spawnEliteFoe(g, r); }
+  else if (n > 0 && g.banner.t <= 0.5) g.banner = { text: "BALA BANTUAN MUSUH DATANG!", t: 1.8 };
+  if (r.eliteDone && r.queue.length === 0) reinf.delete(g);
+}
+/** Untuk uji/debug: jumlah musuh bala bantuan yang masih menunggu (0 = tidak ada). */
+export function pendingReinforcements(g: Game) { const r = reinf.get(g); return r ? r.queue.length + (r.eliteDone ? 0 : 1) : 0; }
+/** Untuk uji/debug: batalkan bala bantuan lantai ini. */
+export function clearReinforcements(g: Game) { reinf.delete(g); }
 function spawnWave(g: Game) {
   const w = waveSpec(g.wave);
-  // REVISI: World Boss (25/50/75/100/101) tampil SENDIRIAN — tanpa kroco, biar pertarungan lebih ringan & fokus.
+  reinf.delete(g);
+  // REVISI: World Boss (10/20/30/40/41) tampil SENDIRIAN — tanpa kroco, biar pertarungan lebih ringan & fokus.
   if (!w.world) {
-    for (let i = 0; i < w.slimes; i++) spawnEnemy(g, 0, w.hpMul, w.atkMul);
-    for (let i = 0; i < w.goblins; i++) spawnEnemy(g, 1, w.hpMul, w.atkMul);
-    for (let i = 0; i < w.bats; i++) spawnEnemy(g, 3, w.hpMul, w.atkMul);
-    for (let i = 0; i < w.brutes; i++) spawnEnemy(g, 4, w.hpMul, w.atkMul);
-    for (let i = 0; i < w.shamans; i++) spawnEnemy(g, 5, w.hpMul, w.atkMul);
+    // Pasukan lengkap lantai ini (komposisi lama tetap), lalu dibuka 4 musuh melee dulu.
+    const melee: Enemy["kind"][] = [];
+    for (let i = 0; i < w.slimes; i++) melee.push(0);
+    for (let i = 0; i < w.goblins; i++) melee.push(1);
+    const rest: Enemy["kind"][] = [];
+    for (let i = 0; i < w.bats; i++) rest.push(3);
+    for (let i = 0; i < w.brutes; i++) rest.push(4);
+    for (let i = 0; i < w.shamans; i++) rest.push(5);
+    // selang-seling melee & lainnya pada antrean, jadi tiap gelombang bala bantuan bervariasi
+    const first = melee.splice(0, REINFORCE.initial);
+    while (first.length < REINFORCE.initial) first.push(first.length % 2 ? 1 : 0);
+    const queue: Enemy["kind"][] = [];
+    while (melee.length || rest.length) {
+      if (melee.length) queue.push(melee.shift()!);
+      if (rest.length) queue.push(rest.shift()!);
+    }
+    while (queue.length < REINFORCE.batch) queue.push(queue.length % 2 ? 0 : 1);
+    for (const k of first) spawnEnemy(g, k, w.hpMul, w.atkMul);
+    reinf.set(g, { queue, elite: eliteMiniIndex(g.wave), eliteDone: false, hpMul: w.hpMul, atkMul: w.atkMul, wave: g.wave });
   }
   if (w.boss) {
     spawnEnemy(g, 2, w.bossHpMul, w.atkMul);
@@ -5620,7 +5700,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   g.reactions = g.reactions.filter(r => r.t > 0);
   const p = g.p;
 
-  const blessing = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead);
+  const blessing = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini);
   const recharge = blessing ? BOSS_BLESSING.cooldown : 1;
   if (blessing) heal(g, g.maxHp * BOSS_BLESSING.regen * dt);
   g.switchCd = max0(g.switchCd - dt);
@@ -5660,7 +5740,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   // Ganti hero: permintaan yang datang saat cooldown / animasi terkunci DISIMPAN sebentar (bukan dibuang),
   // jadi tombol hero tidak terasa "macet" — hero langsung berganti begitu boleh.
   if (sw >= 0) {
-    if (g.heroLocked[sw]) g.banner = { text: "GILGAMESH TERKUNCI — TAKLUKKAN LANTAI 101", t: 1.6 };
+    if (g.heroLocked[sw]) g.banner = { text: `GILGAMESH TERKUNCI — TAKLUKKAN LANTAI ${SECRET_STAGE}`, t: 1.6 };
     else if (sw < HEROES.length && (g.party.length === 0 || g.party.includes(sw))) g.switchQ = sw === g.active ? null : { i: sw, t: 1.4 };
   }
   if (g.switchQ) {
@@ -6249,9 +6329,12 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     g.phase = "victory";
     return;
   }
+  if (g.waveT <= 0) updateReinforcements(g);
   if (g.waveT > 0) {
     g.waveT -= dt;
     if (g.waveT <= 0) spawnWave(g);
+  } else if (reinf.has(g)) {
+    // masih ada bala bantuan yang menunggu — lantai belum selesai
   } else if (g.enemies.length === 0 && g.chapterEnd > 0 && g.wave >= g.chapterEnd) {
     // REVISI: World Boss chapter tumbang → CHAPTER TAMAT (lobby pilih chapter berikutnya, arena lama dilepas dari memori)
     g.tele = []; g.bfx = []; g.bossNuke = null; g.timed = [];
@@ -6262,7 +6345,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     g.tele = []; g.bfx = []; g.bossNuke = null;
     g.wave++;
     g.waveT = g.wave === SECRET_STAGE ? 4 : 2.5;
-    if (g.wave === SECRET_STAGE) g.banner = { text: "LANTAI 101 — TRIAL OF HUMANITY", t: 3.5 };
+    if (g.wave === SECRET_STAGE) g.banner = { text: `LANTAI ${SECRET_STAGE} — TRIAL OF HUMANITY`, t: 3.5 };
     else if (g.banner.t <= 0.5) g.banner = { text: isWorldBossWave(g.wave) ? `Stage ${g.wave} — WORLD BOSS` : waveSpec(g.wave).boss ? `Stage ${g.wave} — BOSS` : `Stage ${g.wave}`, t: 2.2 };
   }
 }
