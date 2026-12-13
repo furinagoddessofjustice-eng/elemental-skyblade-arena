@@ -454,8 +454,6 @@ function golem(): BossRig {
   };
 }
 
-export function buildWorldBossesHD(): BossRig[] {
-  // 25 Cerberus · 50 Golem Obsidian · 75 Qin Shi Huang (chinaBosses.ts) · 100 Cyrus the Great (persiaBosses.ts)
-  return [cerberus(), golem(), qinShiHuangHD(), cyrusHD()];
-}
+/** 25 Cerberus · 50 Golem Obsidian · 75 Qin Shi Huang (chinaBosses.ts) · 100 Cyrus the Great (persiaBosses.ts) — dibangun saat dibutuhkan. */
+export const WORLD_HD_FACTORIES: (() => BossRig)[] = [cerberus, golem, qinShiHuangHD, cyrusHD];
 export type { Game };
