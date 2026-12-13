@@ -586,7 +586,8 @@ export const QIN = {
   /** REVISI v5: tiap selesai NUKE Qin makin MARAH: tempo +20% & jeda jurus -22% (bertumpuk, maks 3x). */
   rage: { pace: 0.2, cd: 0.22, max: 3 },
   /** Nuke "Penghakiman Kaisar" dipakai tiap N jurus di Fase 2 / Fase 3. */
-  nukeEvery: [0, 6, 5] as const,
+  /** REVISI v6: nuke Qin HANYA di Fase 3 (tiap 5 jurus). */
+  nukeEvery: [0, 0, 5] as const,
   /** Fase 1 Heavenly Hand of Defense — kubah emas 2.5 dtk; dipukul = kebal + dentingan logam + gelombang kejut (knockback + stun 1 dtk).
    *  cd = jeda minimal antar kuda-kuda (REVISI: tidak lagi counter terus-terusan). */
   parry: { dur: 2.2, cd: 5, chance: 0.7, slamR: 9, slamDmg: 0.16, push: 11, stun: 1.2 },
@@ -628,9 +629,15 @@ export const CYRUS = {
   phalanx: { soldiers: 4, march: 2.2, len: 26, w: 3.2, dmg: 0.7, arrows: 9, arrowDmg: 0.8 },
   blink: { warn: 0.55, r: 5.5, dmg: 1.0 },
   /** Fase 2 */
-  eye: { beams: 6, dur: 4.2, steps: 14, len: 30, spin: 0.9, dmg: 0.55 },
+  eye: { beams: 6, dur: 4.2, steps: 14, len: 30, spin: 0.9, w: 2.2, dmg: 0.55 },
   chariot: { warn: 1.3, run: 0.9, len: 70, w: 3.6, dmg: 1.15 },
   barrage: { circles: 16, r: 2.8, dmg: 0.8 },
+  /** REVISI v6 — jurus baru */
+  lamassu: { n: 2, warn: 1.2, run: 1.1, len: 52, w: 2.4, dmg: 1.1 },
+  cylinder: { warn: 1.2, run: 1.6, len: 40, spacing: 7, L: 6, r: 1.7, dmg: 1.0 },
+  column: { n: 5, warn: 1.3, h: 11, w: 1.7, dmg: 1.2 },
+  corners: { rounds: 2, warn: 1.5, burn: 1.1, gap: 2.0, dmg: 1.3 },
+  chakram: { n: 8, warn: 0.9, run: 0.7, len: 18, dmg: 0.8 },
   /** Fase 3 */
   eclipse: { safeR: 4.2, ring: 0.78 },
   tired: { dur: 4, defDown: 0.5 },
@@ -644,6 +651,11 @@ export const CYRUS = {
     chariot: "SCYTHED CHARIOT BLITZ — MENJAUH DARI JALUR MERAH!",
     barrage: "ROYAL ARROW BARRAGE — HINDARI LINGKARAN MERAH!",
     phalanx: "IMMORTAL PHALANX — PASUKAN ABADI MAJU!",
+    lamassu: "LAMASSU STAMPEDE — BANTENG BERSAYAP MENYERBU!",
+    cylinder: "CYRUS CYLINDER DECREE — CARI CELAH DI ANTARA SILINDER!",
+    column: "PERSEPOLIS COLLAPSE — PILAR APADANA ROBOH!",
+    corners: "DEKRET EMPAT PENJURU — LARI KE JURING TANPA API!",
+    chakram: "SOLAR CHAKRAM STORM — CAKRAM KEMBALI KE CYRUS!",
   },
 } as const;
 /** World Boss: Fase 1 memakai 2 skill, Fase 2 memakai 3 skill lain + ultimate. */
