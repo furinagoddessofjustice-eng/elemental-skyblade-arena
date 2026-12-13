@@ -41,7 +41,6 @@ import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
-import urukLoading from "@/assets/uruk-loading.jpg";
 
 const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: string }[] = [
   { icon: Snowflake, text: "text-cryo", ring: "border-cryo", bg: "bg-cryo", title: "Cryo Blade" },
@@ -176,11 +175,19 @@ const LOADING_TIPS = [
   "Grafik Rendah di Pengaturan membuat game jauh lebih lancar di HP lama.",
   "Combo terakhir Anastasya: ia melesat ke langit lalu menembakkan tombak es yang meledak dan membekukan.",
 ];
-/** Latar loading: screenshot pemandangan Kota Uruk + gradasi agar teks terbaca. */
+/** Latar loading: pemandangan Kota Uruk (CSS/SVG, tanpa file gambar) + gradasi agar teks terbaca. */
 function UrukBackdrop() {
   return (
     <>
-      <img src={urukLoading} alt="" aria-hidden decoding="async" className="absolute inset-0 size-full object-cover" />
+      {/* Latar tanpa file gambar: langit senja Kota Uruk + siluet zigurat (murni CSS/SVG) */}
+      <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(to bottom, #1b1430 0%, #5a2a3a 38%, #c8643a 62%, #e9a85a 74%, #3a2418 100%)" }} />
+      <svg aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 w-full" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice">
+        <circle cx="820" cy="150" r="70" fill="#f6c879" opacity="0.55" />
+        <path d="M0 330 L120 300 L200 315 L320 290 L420 305 L520 280 L640 300 L760 285 L880 305 L1000 290 L1100 300 L1200 285 V400 H0 Z" fill="#4a2a1c" opacity="0.8" />
+        <path d="M430 330 V290 H470 V250 H510 V215 H545 V185 H655 V215 H690 V250 H730 V290 H770 V330 Z" fill="#2a160e" />
+        <rect x="585" y="150" width="30" height="35" fill="#2a160e" />
+        <path d="M0 360 L1200 360 V400 H0 Z" fill="#1c0f09" />
+      </svg>
       <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ink via-ink/55 to-ink/25" />
     </>
   );
