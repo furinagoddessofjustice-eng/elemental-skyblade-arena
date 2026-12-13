@@ -74,6 +74,8 @@ const ARENAS: readonly Theme[] = [
 // Lantai 101 Fase 1: Malam Uruk — bulan purnama keperakan & langit bertabur bintang (lampu kota tetap hangat)
 const URUK_NIGHT: Theme = { skyBot: 0x2a3a6e, skyMid: 0x142050, skyTop: 0x060b26, cloud: 0x34406e, sun: 0xe4ecff, fog: 0x1c2848, hemiSky: 0xa8bce8, hemiGnd: 0x3a2e3c, hemiInt: 1.25, dlCol: 0xd6e2ff, dlInt: 1.55, floor: 0xc8c0b0, stone: 0x6e6680, ruin: 0x8a8098, rune1: 0xffc940, rune2: 0xfff0b8, cry: 0xffd27a, cryEm: 0x6b4a10, mote1: 0xfff1c4, mote2: 0xbfd4ff, fall: 0.08, stars: 1, eclipse: 0, voidHole: 0, grass: false };
 // Lantai 101 Fase 2: Tengah Malam Uruk — lebih gelap, bintang lebih rapat (arena tetap terbaca dari cahaya bulan)
+// REVISI v7: Fase 3 tetap MALAM (dulu senja) — malam merah darah karena retakan dimensi Ea, bulan & bintang tetap ada.
+const URUK_CRIMSON: Theme = { skyBot: 0x5a1a2a, skyMid: 0x2a0c22, skyTop: 0x08030e, cloud: 0x4a1a2a, sun: 0xffd0b0, fog: 0x2a1020, hemiSky: 0xd8a8b8, hemiGnd: 0x3a1e22, hemiInt: 1.2, dlCol: 0xffd0c0, dlInt: 1.5, floor: 0xc8b8a8, stone: 0x6a5060, ruin: 0x806070, rune1: 0xffb830, rune2: 0xffe6a0, cry: 0xffc860, cryEm: 0x5a3c0c, mote1: 0xffd0a0, mote2: 0xffb0b0, fall: 0.06, stars: 0.9, eclipse: 0, voidHole: 0, grass: false };
 const URUK_MIDNIGHT: Theme = { skyBot: 0x161f44, skyMid: 0x0a1030, skyTop: 0x020414, cloud: 0x1e2648, sun: 0xd2dcff, fog: 0x0f1630, hemiSky: 0x8a9cd0, hemiGnd: 0x221a2a, hemiInt: 1.0, dlCol: 0xc0d0ff, dlInt: 1.25, floor: 0xb0a898, stone: 0x544e66, ruin: 0x6a6280, rune1: 0xffb830, rune2: 0xffe6a0, cry: 0xffc860, cryEm: 0x5a3c0c, mote1: 0xffe8b0, mote2: 0xaac2ff, fall: 0.06, stars: 1.25, eclipse: 0, voidHole: 0, grass: false };
 
 function floorTexture() {
@@ -614,11 +616,11 @@ export function createWorld() {
       uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
       uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
       if (arenaIdx === 4) uruk.get().update(t, uRift.value);
-      // Lantai 101: Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 senja merah seperti sebelumnya
+      // REVISI v7: Lantai 41 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
       const uruk4 = arenaIdx === 4;
-      const th = uruk4 ? (kingPhase >= 3 ? ARENAS[4]! : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
+      const th = uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
         : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
-      uMoon.value += ((uruk4 && kingPhase < 3 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
+      uMoon.value += ((uruk4 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
       lerpC(uSkyBot.value, th.skyBot);
