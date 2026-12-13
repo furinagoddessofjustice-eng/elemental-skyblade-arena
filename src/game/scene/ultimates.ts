@@ -70,7 +70,7 @@ function warningBase(color: number) {
 
 export function createUltimates() {
   const root = new THREE.Group();
-  const bases = [0x9fe6ff, 0xff5b1f, 0xb46cff, 0xffdf78].map(warningBase);
+  const bases = [0x9fe6ff, 0xff5b1f, 0xffc23a, 0xffdf78].map(warningBase);
   bases.forEach((b) => { b.root.visible = false; root.add(b.root); });
   const o = new THREE.Object3D();
 
@@ -151,18 +151,20 @@ export function createUltimates() {
   const galaxy = new THREE.Mesh(flat(new THREE.CircleGeometry(1, 64)), new THREE.MeshBasicMaterial({ map: gTex, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
   galaxy.position.y = 5;
   const galaxy2 = galaxy.clone(); galaxy2.material = (galaxy.material as THREE.MeshBasicMaterial).clone(); galaxy2.rotation.z = 0.6;
+  // REVISI v5: nuke Qin "Penghakiman Kaisar" — pusaran galaksi diwarnai EMAS kekaisaran (bukan ungu)
+  (galaxy.material as THREE.MeshBasicMaterial).color.set(0xffc860); (galaxy2.material as THREE.MeshBasicMaterial).color.set(0xffa830);
   cosmic.add(galaxy, galaxy2);
   const star = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
   star.position.y = 5;
-  const corona = glowSprite(0xd6a8ff, 10, 0.9); corona.position.y = 5;
+  const corona = glowSprite(0xffd070, 10, 0.9); corona.position.y = 5;
   const corona2 = glowSprite(0xffffff, 5, 0.9); corona2.position.y = 5;
   cosmic.add(star, corona, corona2);
   const STARS = 160;
-  const motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.12, 0), material(0xf0d8ff, 0.95), STARS);
+  const motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.12, 0), material(0xfff0b0, 0.95), STARS);
   motes.frustumCulled = false;
   cosmic.add(motes);
-  const nova = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material(0xe9d2ff, 0));
-  const novaShell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material(0x9b45ff, 0));
+  const nova = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material(0xfff0c0, 0));
+  const novaShell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material(0xff9a20, 0));
   const novaRing = new THREE.Mesh(hring(1, 0.06, TAU, 96), material(0xffffff, 0));
   novaRing.rotation.x = PI / 2; novaRing.position.y = 5;
   nova.position.y = novaShell.position.y = 5;
@@ -382,7 +384,7 @@ export function createUltimates() {
       op(galaxy, (0.7 + charge * 0.3) * (n.done ? 1 - sm(0, 0.15, after) : 1)); op(galaxy2, 0.6 * (n.done ? 1 - sm(0, 0.15, after) : 1));
       const pulse = 1 + Math.sin(time * (6 + charge * 20)) * 0.08 * charge;
       star.scale.setScalar((0.6 + charge * 2.2) * pulse * (n.done ? 1 - after : 1));
-      (star.material as THREE.MeshBasicMaterial).color.setHSL(0.78, 0.6, 0.65 + charge * 0.35);
+      (star.material as THREE.MeshBasicMaterial).color.setHSL(0.12, 0.85, 0.6 + charge * 0.35);
       corona.scale.setScalar((8 + charge * 14) * pulse); corona2.scale.setScalar((4 + charge * 7) * pulse);
       (corona.material as THREE.SpriteMaterial).opacity = 0.7 * fade; (corona2.material as THREE.SpriteMaterial).opacity = 0.9 * fade;
       for (let i = 0; i < STARS; i++) {
