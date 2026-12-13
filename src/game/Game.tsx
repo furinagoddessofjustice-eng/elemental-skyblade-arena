@@ -6,12 +6,12 @@ import * as THREE from "three";
 import { createGame, startGame, startWorldBossTest, step, FX } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
-import { initAudio, play, setMasterVolume, updateChapterBgm, stopGameplayMusic } from "./audio";
+import { initAudio, play, setMasterVolume, setMusicEnabled, updateChapterBgm, stopGameplayMusic } from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
-import { Hud, LoadingCover } from "./Hud";
+import { BootCover, Hud, LoadingCover } from "./Hud";
 import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage, bossesBefore, ascension, BASE_HP } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
@@ -481,6 +481,8 @@ export default function GameScreen() {
   const showFps = useSettings((st) => st.showFps);
   const volume = useSettings((st) => st.volume);
   useEffect(() => { setMasterVolume(volume); }, [volume]);
+  const music = useSettings((st) => st.music);
+  useEffect(() => { setMusicEnabled(music); }, [music]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -611,6 +613,7 @@ export default function GameScreen() {
       </div>
       <Hud />
       <LoadingCover />
+      <BootCover />
     </div>
   );
 }
