@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { createGame, startGame, startWorldBossTest, step, FX } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
-import { initAudio, play, setMasterVolume } from "./audio";
+import { initAudio, play, setMasterVolume, updateChapterBgm, stopGameplayMusic } from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
 import { createWorld } from "./scene/world";
@@ -242,6 +242,13 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // 3. audio
     for (const s of game.sfx) play(s);
     game.sfx.length = 0;
+    const isPaused = useHud.getState().paused;
+    if (game.phase === "playing" && !isPaused) {
+      const hasWorldBoss = game.enemies.some((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
+      updateChapterBgm(game.wave, hasWorldBoss);
+    } else {
+      stopGameplayMusic(0.6);
+    }
 
     // 4. camera
     const p = game.p;
