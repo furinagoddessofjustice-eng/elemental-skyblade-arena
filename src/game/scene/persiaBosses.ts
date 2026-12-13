@@ -7,6 +7,7 @@ import type { Enemy } from "../engine";
 import { PB, box, cone, cyl, glowSprite, outline, sph, type V3 } from "./builders";
 import { animeBody, animeFace, animeSkull, cloth, lathe, plate, ring as hring, taper } from "./heroKit";
 import type { BossRig } from "./bosses";
+import { CYRUS } from "../rules";
 
 const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
@@ -270,8 +271,9 @@ export function cyrusHD(): BossRig {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; crown.add(sph(0.014, 6, 5), i % 2 ? 0xe03a2a : LAPIS2, [Math.sin(a) * 0.176, 0.105, Math.cos(a) * 0.176 - 0.01]); }
   for (const s of [-1, 1]) crown.add(taper([[s * 0.06, 0.18, 0], [s * 0.2, 0.2, 0.02], [s * 0.24, 0.12, 0.06]], 0.025, 0.008, 12, 6), GOLD);
   for (let i = -1; i <= 1; i++) {
-    crown.add(lathe([[0.03, 0], [0.045, 0.18], [0.02, 0.3]], 12), WHITE, [i * 0.1, 0.18, 0])
-      .add(cyl(0.065, 0.065, 0.02, 22), GOLD2, [i * 0.1, 0.55, 0], [PI / 2, 0, 0]).add(sph(0.035, 10, 8), SUN, [i * 0.1, 0.55, 0.015], Z, [1, 1, 0.4], "glow");
+    // REVISI: mahkota hemhem dipendekkan (dulu menjulang tinggi) — siluet setinggi hero playable
+    crown.add(lathe([[0.03, 0], [0.04, 0.1], [0.02, 0.17]], 14), WHITE, [i * 0.09, 0.17, 0])
+      .add(cyl(0.05, 0.05, 0.018, 24), GOLD2, [i * 0.09, 0.36, 0], [PI / 2, 0, 0]).add(sph(0.028, 12, 10), SUN, [i * 0.09, 0.36, 0.012], Z, [1, 1, 0.4], "glow");
   }
   crown.build(r.head);
   // EMPAT SAYAP: dua menjulang ke atas, dua menjuntai ke bawah — tiap sayap bersendi di punggung
@@ -280,11 +282,11 @@ export function cyrusHD(): BossRig {
     const w = grp(r.torso, s * 0.1, 0.36, -0.14);
     const pb = new PB();
     for (let i = 0; i < 10; i++) {
-      const u = i / 9, len = (up > 0 ? 0.7 : 0.55) + u * 0.5;
+      const u = i / 9, len = (up > 0 ? 0.48 : 0.42) + u * 0.34;   // REVISI: sayap lebih ringkas
       pb.add(plate([[-0.05, 0], [0.05, 0], [0.028, len], [0, len + 0.08], [-0.028, len]], 0.014, 0.004), i % 3 === 2 ? GOLD : WHITE,
-        [s * (0.06 + u * 0.75), up * (0.05 + Math.sin(u * PI) * 0.12), -0.05 - u * 0.08], [0, 0, -s * (up > 0 ? 0.35 + u * 0.7 : PI - 0.35 - u * 0.7)]);
+        [s * (0.06 + u * 0.55), up * (0.05 + Math.sin(u * PI) * 0.1), -0.05 - u * 0.08], [0, 0, -s * (up > 0 ? 0.35 + u * 0.7 : PI - 0.35 - u * 0.7)]);
     }
-    for (let i = 0; i < 7; i++) pb.add(sph(0.07, 8, 6), GOLD2, [s * (0.08 + i * 0.11), up * (0.06 + Math.sin(i * 0.45) * 0.08), -0.04], Z, [1.3, 0.45, 0.8]);
+    for (let i = 0; i < 7; i++) pb.add(sph(0.06, 10, 8), GOLD2, [s * (0.08 + i * 0.08), up * (0.06 + Math.sin(i * 0.45) * 0.08), -0.04], Z, [1.3, 0.45, 0.8]);
     pb.build(w);
     w.userData = { s, up };
     wings.push(w);
@@ -298,7 +300,7 @@ export function cyrusHD(): BossRig {
   outline(r.root, 150);
   const cast = caster(), move = mover();
   return {
-    root: r.root, scale: 2.5,
+    root: r.root, scale: CYRUS.modelScale,
     update(e, t, dt) {
       const m = move(e, dt), ct = cast(e, dt), b = busy(e), a = e.attack, tired = e.vulnT > 0 && e.phase >= 3;
       r.root.position.y = e.y;
