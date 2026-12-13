@@ -20,12 +20,17 @@ export function resolutionRatio(width: number, height: number, tier = 1, quality
 export function createFrameProbe(gl: WebGLRenderer) {
   let last = 0, elapsed = 0, sum = 0, count = 0, slow = 0, fast = 0;
   let tier = 1;
+  /** REVISI v9: batas atas tier. Setelah tier turun karena berat, tier tidak naik lagi melewati batas ini →
+   *  resolusi tidak naik-turun terus (tiap ganti resolusi = canvas dialokasi ulang = tersendat sesaat). */
+  let ceiling = 2;
   const samples: { interval: number; work: number; calls: number; triangles: number }[] = [];
   const dips: { wave: number; fx: number; ms: number; programs: number }[] = [];
   let latest = { fps: 0, work: 0, calls: 0, triangles: 0, ratio: 1 };
   const resize = () => {
     const target = resolutionRatio(gl.domElement.clientWidth, gl.domElement.clientHeight, tier, useSettings.getState().quality);
-    if (Math.abs(gl.getPixelRatio() - target) > 0.01) gl.setPixelRatio(target);
+    // REVISI v9: abaikan selisih kecil (<3%) — mengubah pixel ratio memaksa alokasi ulang buffer (hitch)
+    const cur = gl.getPixelRatio();
+    if (Math.abs(cur - target) > Math.max(0.01, cur * 0.03)) gl.setPixelRatio(target);
   };
   return {
     sample(now: number, work: number, dt: number, wave: number, fx: number) {
@@ -49,9 +54,9 @@ export function createFrameProbe(gl: WebGLRenderer) {
       latest = { fps: Math.round(1000 / average), work, calls: row.calls, triangles: row.triangles, ratio: gl.getPixelRatio() };
       slow = average > 24 ? slow + elapsed : 0;
       fast = average < 17.5 ? fast + elapsed : 0;
-      if (slow > 2 && tier > 0) { tier--; slow = fast = 0; }
-      else if (fast > 12 && tier < 2) { tier++; slow = fast = 0; }
-      resize();
+      // REVISI v9: turun tier perlu berat 3 dtk berturut-turut (dulu 2 dtk — lonjakan sesaat saat skill besar ikut menurunkan resolusi)
+      if (slow > 3 && tier > 0) { tier--; ceiling = tier; slow = fast = 0; resize(); }
+      else if (fast > 12 && tier < ceiling) { tier++; slow = fast = 0; resize(); }
       elapsed = sum = count = 0;
     },
     resize,
