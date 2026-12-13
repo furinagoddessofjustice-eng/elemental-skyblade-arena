@@ -6,7 +6,8 @@ import * as THREE from "three";
 import { createGame, startGame, startWorldBossTest, step, FX } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
-import { initAudio, play } from "./audio";
+import { initAudio, play, setMasterVolume } from "./audio";
+import { useSettings } from "./settings";
 import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
@@ -199,6 +200,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     diagnostics = probe;
     probe.resize();
     window.addEventListener("resize", probe.resize);
+    const unsubQ = useSettings.subscribe((st, prev) => { if (st.quality !== prev.quality) probe.resize(); });
     world.root.name = "world"; ents.root.name = "entities";
     if (import.meta.env.DEV) {
       (window as unknown as Record<string, unknown>)["__render"] = {
@@ -210,6 +212,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     scene.fog = world.fog;
     return () => {
       scene.fog = null;
+      unsubQ();
       window.removeEventListener("resize", probe.resize);
     };
   }, [scene, world, ents, gl, camera, probe]);
@@ -230,7 +233,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     input.my = my;
     input.camYaw = cam.yaw;
     input.attack = held.mouse || held.key || held.touch;
-    if (game.phase === "menu") cam.yaw += dt * 0.12;
+    if (game.phase === "menu" && !useHud.getState().paused) cam.yaw += dt * 0.06;
 
     // 2. simulation
     const was = game.phase;
@@ -260,6 +263,12 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       tgt.current.z + Math.cos(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
     );
     c.lookAt(tgt.current);
+    // Lobby: kamera sinematik mengitari Kota Uruk perlahan (tinggi & jauh) — istana, ziggurat & sungai terlihat
+    if (game.phase === "menu" && !useHud.getState().paused) {
+      const ly = cam.yaw, lr = 33;
+      c.position.set(Math.sin(ly) * lr, 19 + Math.sin(t * 0.15) * 2, Math.cos(ly) * lr);
+      c.lookAt(-Math.sin(ly) * 30, 8, -Math.cos(ly) * 30);
+    }
     // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
     // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
     // pandangan diangkat ke arah Gilgamesh di langit supaya terlihat jelas saat mengangkat Ea.
@@ -371,7 +380,16 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
     // REVISI ANTI-CRASH: tiap lapisan grafis dijaga sendiri — bila satu efek error, frame itu dilewati
     // (game tetap jalan) alih-alih seluruh layar jadi putih.
-    guard("world", () => world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave)));
+    // REVISI LOBBY: di lobby (bukan saat jeda) latar selalu pemandangan Kota Uruk yang ringan & indah
+    const lobby = game.phase === "menu" && !useHud.getState().paused;
+    guard("world", () => lobby
+      ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 3, false, false, false, false)
+      : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave)));
+    // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
+    guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
+    // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
+    ents.root.visible = !lobby || game.enemies.length === 0;
+    kingFx.root.visible = bossFx.root.visible = !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
     guard("bossFx", () => bossFx.update(game, t));
@@ -428,6 +446,20 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   );
 }
 
+/** Penghitung FPS kecil (opsional, dari Pengaturan). Membaca probe render tiap 0.5 detik — tanpa beban frame. */
+function FpsMeter() {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setFps(diagnostics?.latest.fps ?? 0), 500);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[11px] text-white/90">
+      {fps} FPS
+    </div>
+  );
+}
+
 export default function GameScreen() {
   const wrap = useRef<HTMLDivElement>(null);
   const nums = useRef<HTMLDivElement>(null);
@@ -435,6 +467,13 @@ export default function GameScreen() {
   // REVISI PERFORMA LOBBY: saat di lobby / layar TAMAT, 3D cukup digambar ~15x per detik (bukan 60) — HP tidak panas & notif tidak patah-patah
   const hudPhase = useHud((st) => st.phase);
   const idle = hudPhase === "menu" || hudPhase === "chapter";
+  // Pengaturan grafis: anti-aliasing aktif di Sedang/Tinggi (tepi halus), mati di Rendah (HP lemah).
+  // Diganti hanya dari lobby — Canvas dibuat ulang sekali.
+  const quality = useSettings((st) => st.quality);
+  const aa = quality >= 1;
+  const showFps = useSettings((st) => st.showFps);
+  const volume = useSettings((st) => st.volume);
+  useEffect(() => { setMasterVolume(volume); }, [volume]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -538,11 +577,12 @@ export default function GameScreen() {
       <div ref={wrap} className="absolute inset-0">
         <CrashGuard>
           <Canvas
+            key={aa ? "aa" : "noaa"}
             frameloop={idle ? "demand" : "always"}
             flat
             dpr={1}
             camera={{ fov: 55, near: 0.1, far: 1200, position: [0, 5, 10] }}
-            gl={{ antialias: !MOBILE, powerPreference: "high-performance" }}
+            gl={{ antialias: aa, powerPreference: "high-performance" }}
             onCreated={({ gl }) => {
               // REVISI ANTI-CRASH: bila GPU HP kehabisan memori, WebGL "hilang" → tampilkan layar pemulihan, bukan layar putih
               const cv = gl.domElement;
@@ -556,6 +596,7 @@ export default function GameScreen() {
         </CrashGuard>
         {glLost && <RecoverScreen text="Memori grafis HP penuh." />}
       </div>
+      {showFps && <FpsMeter />}
       <div ref={nums} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         {Array.from({ length: NUM_SLOTS }, (_, i) => (
           <span key={i} data-testid="dmg-num" className="dmg-num absolute top-0 left-0" style={{ display: "none" }} />
