@@ -4,7 +4,7 @@ import { BASE_HP, CAP_Q, bossTestBuffs } from "../game/rules";
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 afterEach(() => vi.restoreAllMocks());
 describe("world boss practice", () => {
-  it.each([[10, 3, 4], [20, 4, 9], [30, 5, 14], [40, 6, 19]])("jumps to stage %i with its matching boss and earned ascension", (stage, boss, stacks) => {
+  it.each([[10, 3, 3], [20, 4, 7], [30, 8, 11], [40, 9, 15], [50, 5, 19], [60, 6, 23]])("jumps to stage %i with its matching boss and earned ascension", (stage, boss, stacks) => {
     const g = createGame(); expect(startWorldBossTest(g, stage)).toBe(true);
     expect(g.wave).toBe(stage); expect(g.enemies).toHaveLength(1); expect(g.enemies[0]?.boss).toBe(boss);
     expect(g.bossKills).toBe(stacks); expect(g.hp).toBe(BASE_HP * (1 + stacks * 0.25));
@@ -14,7 +14,7 @@ describe("world boss practice", () => {
   });
   it("invalid stages leave the run untouched", () => {
     const g = createGame(); startGame(g); g.hp = 500;
-    for (const stage of [0, 5, 11, 25, 50, 101, NaN]) expect(startWorldBossTest(g, stage)).toBe(false);
+    for (const stage of [0, 5, 11, 25, 45, 101, NaN]) expect(startWorldBossTest(g, stage)).toBe(false);
     expect(g.hp).toBe(500); expect(g.wave).toBe(1);
   });
   it("practice ends after its boss rather than skipping into campaign progression", () => {
