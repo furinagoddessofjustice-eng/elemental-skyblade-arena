@@ -247,7 +247,8 @@ export function datisHD(): BossRig {
 
 // =====================================================================================
 /** CYRUS THE GREAT (Lantai 100, WORLD BOSS): Raja Diraja — janggut ikal persegi, mahkota hemhem TIGA CAKRAM emas,
- *  zirah emas di atas jubah merah-biru lapis, EMPAT SAYAP berbulu putih-emas (relief Pasargadae), pedang emas lebar.
+ *  REVISI DESAIN (sesuai gambar referensi): mahkota emas TINGGI berornamen, janggut hitam panjang, jubah merah-biru,
+ *  zirah emas, EMPAT SAYAP BESAR berbulu putih berlapis, pedang emas ramping panjang.
  *  Fase 3: sayap terbentang penuh & aura matahari; saat "kelelahan" (vulnT) ia berlutut dan sayap terkulai. */
 export function cyrusHD(): BossRig {
   const SKIN = 0xc08a62, HAIR = 0x120a06, RED = 0x8e1a1e, LAPIS = 0x1f3f8f, LAPIS2 = 0x3566c8, GOLD = 0xe2b444, GOLD2 = 0xffdc78, WHITE = 0xf4ecd8, SUN = 0xffc040;
@@ -266,34 +267,70 @@ export function cyrusHD(): BossRig {
     .add(plate([[-0.08, 0], [0.08, 0], [0.11, -0.84], [-0.11, -0.84]], 0.012, 0.004), LAPIS, [0, 0.0, 0.17], [0.12, 0, 0])
     .add(plate([[-0.015, 0], [0.015, 0], [0.015, -0.82], [-0.015, -0.82]], 0.005, 0.002), GOLD2, [0, 0, 0.183], [0.12, 0, 0]).build(r.hips);
   persianHead(r, SKIN, HAIR, 0x2a1408, { beard: true, long: true });
-  // mahkota: pita emas + tiga cakram matahari di atas tanduk domba (hemhem), uraeus kecil
-  const crown = new PB().add(lathe([[0.172, 0], [0.176, 0.07]], 26), GOLD, [0, 0.07, -0.01]);
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; crown.add(sph(0.014, 6, 5), i % 2 ? 0xe03a2a : LAPIS2, [Math.sin(a) * 0.176, 0.105, Math.cos(a) * 0.176 - 0.01]); }
-  for (const s of [-1, 1]) crown.add(taper([[s * 0.06, 0.18, 0], [s * 0.2, 0.2, 0.02], [s * 0.24, 0.12, 0.06]], 0.025, 0.008, 12, 6), GOLD);
-  for (let i = -1; i <= 1; i++) {
-    // REVISI: mahkota hemhem dipendekkan (dulu menjulang tinggi) — siluet setinggi hero playable
-    crown.add(lathe([[0.03, 0], [0.04, 0.1], [0.02, 0.17]], 14), WHITE, [i * 0.09, 0.17, 0])
-      .add(cyl(0.05, 0.05, 0.018, 24), GOLD2, [i * 0.09, 0.36, 0], [PI / 2, 0, 0]).add(sph(0.028, 12, 10), SUN, [i * 0.09, 0.36, 0.012], Z, [1, 1, 0.4], "glow");
+  // REVISI DESAIN (sesuai referensi): janggut hitam panjang bergelung, rambut sebahu
+  { const bd = new PB();
+    for (let row = 0; row < 6; row++) for (let i = 0; i < 4; i++) bd.add(sph(0.026 - row * 0.002, 8, 6), HAIR, [(i - 1.5) * 0.03 * (1 - row * 0.08), -0.12 - row * 0.038, 0.11 - row * 0.012]);
+    bd.add(cone(0.05, 0.1, 8), HAIR, [0, -0.36, 0.06], [PI, 0, 0]);
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) bd.add(sph(0.05, 8, 6), HAIR, [s * 0.13, -0.08 - k * 0.07, -0.05 - k * 0.02], Z, [0.8, 1.1, 0.8]);
+    bd.build(r.head); }
+  // MAHKOTA EMAS TINGGI berornamen: tiara silindris melebar ke atas, gerigi runcing, batu permata, lambang matahari di depan
+  const crown = new PB()
+    .add(lathe([[0.168, 0], [0.172, 0.05], [0.19, 0.2], [0.205, 0.3], [0.2, 0.31]], 32, 0, TAU), GOLD, [0, 0.06, -0.01])
+    .add(new THREE.SphereGeometry(0.17, 20, 12, 0, TAU, 0, PI / 2), RED, [0, 0.3, -0.01], Z, [1, 0.55, 1])
+    .add(lathe([[0.172, 0], [0.178, 0.025]], 32), GOLD2, [0, 0.06, -0.01], Z, 1, "glow")
+    .add(lathe([[0.2, 0], [0.208, 0.025]], 32), GOLD2, [0, 0.33, -0.01]);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU, big = i % 3 === 0;
+    crown.add(cone(big ? 0.03 : 0.02, big ? 0.16 : 0.09, 4), GOLD, [Math.sin(a) * 0.2, 0.37 + (big ? 0.07 : 0.035), Math.cos(a) * 0.2 - 0.01]);
+    crown.add(sph(0.016, 8, 6), i % 2 ? 0xe03a2a : LAPIS2, [Math.sin(a) * 0.187, 0.16, Math.cos(a) * 0.187 - 0.01], Z, 1, "glow");
+    if (big) crown.add(sph(0.014, 8, 6), 0xffffff, [Math.sin(a) * 0.2, 0.53, Math.cos(a) * 0.2 - 0.01], Z, 1, "glow");
   }
+  crown.add(cyl(0.07, 0.07, 0.02, 20), GOLD2, [0, 0.22, 0.19], [PI / 2, 0, 0]).add(sph(0.04, 12, 10), SUN, [0, 0.22, 0.2], Z, [1, 1, 0.5], "glow");
+  for (let i = 0; i < 8; i++) crown.add(plate([[-0.012, 0], [0.012, 0], [0, 0.07]], 0.006, 0.002), GOLD2, [0, 0.22, 0.2], [0, 0, (i / 8) * TAU]);
+  crown.add(cone(0.03, 0.2, 6), GOLD2, [0, 0.5, 0.15]).add(sph(0.022, 10, 8), 0xe03a2a, [0, 0.42, 0.17], Z, 1, "glow");
   crown.build(r.head);
-  // EMPAT SAYAP: dua menjulang ke atas, dua menjuntai ke bawah — tiap sayap bersendi di punggung
+  // jubah luar merah (lengan lebar) + selempang lapis & sabuk emas + jubah panjang belakang (merah luar, biru dalam)
+  new PB().add(cloth(0.46, 0.9, 1.5, -0.07, -0.16), LAPIS, [0, 0.46, -0.16], [0.06, PI, 0])
+    .add(cloth(0.5, 0.95, 1.55, -0.08, -0.18), RED, [0, 0.47, -0.18], [0.06, PI, 0])
+    .add(lathe([[0.155, 0], [0.16, 0.06]], 30), GOLD2, [0, -0.01, 0], Z, [1, 1, 0.82])
+    .add(box(0.06, 0.62, 0.02), LAPIS2, [0.04, 0.22, 0.155], [0, 0, 0.6])
+    .build(r.torso);
+  for (const arm of [r.armL, r.armR]) new PB().add(lathe([[0.06, -0.05], [0.08, -0.25], [0.11, -0.5], [0.115, -0.53]], 18), RED, Z).add(lathe([[0.112, -0.5], [0.118, -0.54]], 18), GOLD, Z).build(arm);
+  // EMPAT SAYAP BESAR berbulu putih berlapis (primer panjang, sekunder, bulu penutup emas) — dua ke atas, dua ke bawah
   const wings: THREE.Group[] = [];
   for (const up of [1, -1]) for (const s of [-1, 1]) {
-    const w = grp(r.torso, s * 0.1, 0.36, -0.14);
+    const w = grp(r.torso, s * 0.1, 0.38, -0.16);
     const pb = new PB();
-    for (let i = 0; i < 10; i++) {
-      const u = i / 9, len = (up > 0 ? 0.48 : 0.42) + u * 0.34;   // REVISI: sayap lebih ringkas
-      pb.add(plate([[-0.05, 0], [0.05, 0], [0.028, len], [0, len + 0.08], [-0.028, len]], 0.014, 0.004), i % 3 === 2 ? GOLD : WHITE,
-        [s * (0.06 + u * 0.55), up * (0.05 + Math.sin(u * PI) * 0.1), -0.05 - u * 0.08], [0, 0, -s * (up > 0 ? 0.35 + u * 0.7 : PI - 0.35 - u * 0.7)]);
-    }
-    for (let i = 0; i < 7; i++) pb.add(sph(0.06, 10, 8), GOLD2, [s * (0.08 + i * 0.08), up * (0.06 + Math.sin(i * 0.45) * 0.08), -0.04], Z, [1.3, 0.45, 0.8]);
+    const th = up > 0 ? 0.62 : -0.42, L = up > 0 ? 0.8 : 0.62, ca = Math.cos(th), sa = Math.sin(th);
+    // tulang sayap (lengkung emas)
+    pb.add(taper([[0, 0, 0], [s * ca * L * 0.5, sa * L * 0.5 + 0.04 * up, -0.03], [s * ca * L, sa * L, -0.06]], 0.02, 0.008, 12, 8), 0xf0e2b8);
+    const rows: [number, number, number, number][] = up > 0 ? [[15, 0.62, 0.04, 0], [11, 0.4, 0.035, 0.01], [9, 0.2, 0.03, 0.02]] : [[12, 0.5, 0.04, 0], [9, 0.32, 0.035, 0.01], [7, 0.17, 0.03, 0.02]];
+    rows.forEach(([n, len0, wd, dz], row) => {
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1), root: V3 = [s * ca * L * (0.08 + u * 0.92), sa * L * (0.08 + u * 0.92), -0.05 - dz - u * 0.03];
+        const len = len0 * (row === 0 ? 0.55 + u * 0.75 : 0.8 + u * 0.3);
+        const phi = th - PI / 2 - (1 - u) * PI * (up > 0 ? 0.42 : 0.3);
+        const col = row === 2 ? (i % 2 ? GOLD : 0xfff6e0) : row === 1 ? 0xfaf4e6 : WHITE;
+        pb.add(plate([[-wd, 0], [wd, 0], [wd * 0.7, len * 0.85], [0, len], [-wd * 0.7, len * 0.85]], 0.012, 0.004), col, root, [0, 0, s * phi]);
+        if (row === 0 && i % 2 === 0) pb.add(box(0.006, len * 0.8, 0.014), GOLD2, [root[0], root[1], root[2] + 0.01], [0, 0, s * phi]);
+      }
+    });
     pb.build(w);
     w.userData = { s, up };
     wings.push(w);
   }
-  // pedang emas lebar (scimitar kerajaan) dengan bilah bercahaya
+  // PEDANG EMAS RAMPING PANJANG (pedang lurus kerajaan): bilah emas bercahaya, pelindung lebar bergelung, permata merah
   const sword = grp(r.handR);
-  { const pb = new PB(); akinakes(pb, 1.3, GOLD2, GOLD, true); pb.add(box(0.012, 0.016, 1.1), 0xffffff, [0, 0, 0.62], Z, 1, "glow").add(sph(0.04, 10, 8), 0xe03a2a, [0, 0, 0.05], Z, 1, "glow"); pb.build(sword); }
+  {
+    const pb = new PB(), len = 1.45;
+    pb.add(plate([[-0.032, 0], [0.032, 0], [0.026, len * 0.9], [0, len], [-0.026, len * 0.9]], 0.014, 0.005), GOLD2, [0, 0, 0.1], [PI / 2, 0, 0], 1, "glow")
+      .add(box(0.01, 0.018, len * 0.82), 0xffffff, [0, 0, 0.1 + len * 0.43], Z, 1, "glow")
+      .add(box(0.34, 0.04, 0.05), GOLD, [0, 0, 0.08])
+      .add(sph(0.032, 10, 8), 0xe03a2a, [0, 0, 0.08], Z, 1, "glow");
+    for (const sx of [-1, 1]) pb.add(sph(0.03, 8, 6), GOLD2, [sx * 0.18, 0, 0.1]).add(cone(0.02, 0.08, 6), GOLD, [sx * 0.2, 0, 0.13], [PI / 2, 0, 0]);
+    pb.add(cyl(0.018, 0.02, 0.2, 10), 0x3a1a10, [0, 0, -0.04], [PI / 2, 0, 0]).add(sph(0.034, 10, 8), GOLD2, [0, 0, -0.16]);
+    pb.build(sword);
+  }
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 8, 48), new THREE.MeshBasicMaterial({ color: SUN, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   halo.position.set(0, 0.7, -0.25); r.torso.add(halo);
   const aura = glowSprite(0xffb040, 4.2, 0); aura.position.set(0, 1.3, 0); r.root.add(aura);
