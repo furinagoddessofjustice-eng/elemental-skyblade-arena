@@ -147,11 +147,13 @@ export const CELESTIAL_IMPACT = { sword: 7, wheel: 8, chain: 9, eclipse: 10, fea
 export const WORLD_NUKES = [
   { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "BADAI SALJU ABADI — berlindung di kubah kristal es!" },
   { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "METEOR LAVA RAKSASA — lari keluar dari kawah!" },
-  { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "SUPERNOVA GALAKSI — lawan tarikan, lari keluar lingkaran!" },
+  { dur: 5, radius: 14, safeR: 0, damage: 3.8, hint: "PENGHAKIMAN KAISAR — HUJAN PEDANG GOUJIAN! LAWAN TARIKAN & LARI KELUAR LINGKARAN EMAS!" },
   { dur: 5.2, radius: 34, safeR: 4.2, damage: 4, hint: "⚠ DEKRET API SUCI: BERLINDUNG DI ALTAR API!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
+/** REVISI v5: nuke World Boss 25/50 memotong 70% Max HP (true damage); nuke 75/100 = MATI bila kena. */
+export const NUKE_HIT = { light: 0.7, lethal: 99 };
 export const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
   const k = WORLD_ARENA_SCALE;
@@ -441,13 +443,13 @@ export const BOSSES = [
   { name: "Naga Jurang", hp: 5600, atk: 195, r: 2.6, speed: 3.2 },
 ] as const;
 export const WORLD_BOSSES = [
-  { name: "Cerberus Glasial", title: "Anjing Penjaga Neraka Beku", hp: 12000, atk: 230, r: 3.4, speed: 3.1 },
-  { name: "Agni Penjaga Kaldera", title: "Raksasa Gunung Berapi", hp: 21000, atk: 285, r: 3.8, speed: 2.25 },
+  { name: "Cerberus Glasial", title: "Anjing Penjaga Neraka Beku", hp: 18000, atk: 230, r: 3.4, speed: 3.1 },
+  { name: "Agni Penjaga Kaldera", title: "Raksasa Gunung Berapi", hp: 30000, atk: 285, r: 3.8, speed: 2.25 },
   // REVISI Lantai 75: Qin Shi Huang — 3 bar nyawa (3 fase). HP per bar sedikit lebih kecil karena ada 3 bar.
-  { name: "Qin Shi Huang", title: "Kaisar Pertama Tiongkok", hp: 22000, atk: 330, r: 1.5, speed: 4.2 },
+  { name: "Qin Shi Huang", title: "Kaisar Pertama Tiongkok", hp: 34000, atk: 330, r: 1.5, speed: 4.2 },
   // REVISI Lantai 100: Cyrus the Great — 1 bar HP, 3 fase (66% / 30%).
-  { name: "Cyrus the Great", title: "Shahanshah Persia", hp: 30000, atk: 360, r: 1.5, speed: 4.4 },
-  { name: "Gilgamesh", title: "King of Heroes", hp: 50000, atk: 420, r: 1.6, speed: 3.4 },
+  { name: "Cyrus the Great", title: "Shahanshah Persia", hp: 42000, atk: 360, r: 1.5, speed: 4.4 },
+  { name: "Gilgamesh", title: "King of Heroes", hp: 60000, atk: 420, r: 1.6, speed: 3.4 },
 ] as const;
 export function bossDef(boss: number) {
   return (boss >= 3 ? WORLD_BOSSES[boss - 3] : BOSSES[boss]) ?? BOSSES[0];
@@ -574,20 +576,24 @@ export const SUN_TZU_MINI = 13;
 export const CHINA_MOB_ATK = 0.68;
 /** Qin Shi Huang (Lantai 75): angka mekanik 3 fase. dmg = % Max HP pemain (adil di ascension berapa pun). */
 export const QIN = {
-  /** REVISI v4: satu bar HP, fase ditentukan persentase HP (Fase 2 ≤ 70%, Fase 3 ≤ 35%). */
-  lives: 1,
+  /** REVISI v5: 3 BAR HP (seperti Gilgamesh) — tiap bar = 1 fase (bar 1 Chi You, bar 2 Star Eyes, bar 3 Goujian). */
+  lives: 3,
   phaseAt: [0.7, 0.35] as const,
   /** REVISI: ukuran humanoid seperti hero playable (hero pria 1.13–1.22), sedikit lebih tinggi & agresif. */
   modelScale: 1.38,
   /** Tempo gerak & serangan per fase (Fase 2 = +25% sesuai desain). */
-  pace: [0.95, 1.25, 1.32] as const,
+  pace: [1.15, 1.4, 1.5] as const,
+  /** REVISI v5: tiap selesai NUKE Qin makin MARAH: tempo +20% & jeda jurus -22% (bertumpuk, maks 3x). */
+  rage: { pace: 0.2, cd: 0.22, max: 3 },
+  /** Nuke "Penghakiman Kaisar" dipakai tiap N jurus di Fase 2 / Fase 3. */
+  nukeEvery: [0, 6, 5] as const,
   /** Fase 1 Heavenly Hand of Defense — kubah emas 2.5 dtk; dipukul = kebal + dentingan logam + gelombang kejut (knockback + stun 1 dtk).
    *  cd = jeda minimal antar kuda-kuda (REVISI: tidak lagi counter terus-terusan). */
-  parry: { dur: 2.5, cd: 12, chance: 0.4, slamR: 6.5, slamDmg: 0.1, push: 11, stun: 1 },
+  parry: { dur: 2.2, cd: 5, chance: 0.7, slamR: 9, slamDmg: 0.16, push: 11, stun: 1.2 },
   /** Tortoise Ripple — 3 peluru gelembung angin pengejar (anti-udara). Kena: jatuh ke tanah 4 dtk & Attack −30% 4 dtk. */
   ripple: { n: 3, speed: 15, turn: 2.4, r: 1.25, life: 2.8, weak: 4, weakMul: 0.7, slow: 0.8, ground: 4, dmg: 0.06 },
   /** Mount Tai Dragon Claw — 3 dash cakaran beruntun, cakaran ke-3 = armor break. */
-  claw: { hits: 3, gap: 0.5, dash: 3.4, reach: 4.6, ang: 0.8, dmg: 0.08, breakDmg: 0.13, breakT: 5 },
+  claw: { hits: 3, gap: 0.42, dash: 5.5, reach: 5.6, ang: 0.8, dmg: 0.08, breakDmg: 0.13, breakT: 5 },
   /** Fase 2 White Tiger Crescent Moon — gelombang angin VERTIKAL setinggi 9 m (menebas hero terbang). Hindari ke samping. */
   tiger: { len: 34, w: 3.0, h: 9, speed: 24, dmg: 0.16 },
   /** Crossbow Form — garis merah tipis 1 dtk lalu tusukan cakar menembus arena, mengabaikan defense. */
@@ -610,6 +616,10 @@ export const PERSIA_MOB_ATK = 0.75;
 /** Cyrus the Great (Lantai 100): 1 bar HP, 3 fase per persentase HP. dmg = pengali atk boss. */
 export const CYRUS = {
   phaseAt: [0.66, 0.3] as const,
+  /** REVISI v5: 3 BAR HP — tiap bar = 1 fase. */
+  lives: 3,
+  /** Tiap selesai NUKE Cyrus makin MARAH (bertumpuk, maks 3x). */
+  rage: { pace: 0.18, cd: 0.2, max: 3 },
   /** REVISI: tinggi Koresh setara hero playable (sama seperti Qin), bukan raksasa. */
   modelScale: 1.38,
   pace: [1, 1.18, 1.3] as const,
