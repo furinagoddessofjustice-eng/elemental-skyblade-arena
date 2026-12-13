@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGame, damage, FX, startGame, startWorldBossTest, step, type Input } from "../game/engine";
-import { COMBAT, elementalReaction, mobZone, waveSpec } from "../game/rules";
+import { COMBAT, elementalReaction, legacyWave, mobZone, waveSpec } from "../game/rules";
 const idle = (): Input => ({mx:0,my:0,camYaw:0,attack:false,skill:false,burst:false,dash:false,switchTo:-1});
-function prepare(stage=25) {
+function prepare(stage=10) {
   vi.spyOn(Math,"random").mockReturnValue(.5);
   const g=createGame();startWorldBossTest(g,stage);g.bossKills=0;
   const e=g.enemies[0];if(!e)throw new Error("Boss missing");
@@ -11,20 +11,22 @@ function prepare(stage=25) {
 }
 afterEach(()=>vi.restoreAllMocks());
 describe("combined combat revision",()=>{
-  it.each([25,50])("World Boss %i has exactly two lives and rewards only its final defeat",stage=>{
+  it.each([10,20])("World Boss %i has exactly two lives and rewards only its final defeat",stage=>{
     const {g,e}=prepare(stage);const hp=e.maxHp;
     damage(g,e,1e9,{c:4,source:4});
     expect(e.lives).toBe(1);expect(e.phase).toBe(2);expect(e.hp).toBe(hp);expect(e.dead).toBe(false);
     expect(g.kills).toBe(0);expect(g.bossKills).toBe(0);expect(g.phase).toBe("playing");
     damage(g,e,1e9,{c:4,source:4});expect(e.hp).toBe(hp); // resurrection grace prevents same-frame double kill
     e.spawnT=0;g.time+=3;damage(g,e,1e9,{c:4,source:4}); // REVISI v6: tunggu masa kebal transisi bar HP selesai
-    expect(e.dead).toBe(true);expect(g.bossKills).toBe(1);expect(g.worldKills).toBe(Math.floor(stage/25));
+    expect(e.dead).toBe(true);expect(g.bossKills).toBe(1);expect(g.worldKills).toBe(Math.floor(stage/10));
   });
-  it.each([25,50,75,100])("World Boss %i HP is 3.5 times its previous per-life HP",stage=>{
-    expect(waveSpec(stage).bossHpMul).toBeCloseTo((1+.07*(stage-1))*3.5);
+  it.each([10,20,30,40])("World Boss %i HP is 3.5 times its previous per-life HP",stage=>{
+    // REVISI PEMADATAN: kurva HP memakai lantai setara lama (10→25, 20→50, 30→75, 40→100)
+    expect(legacyWave(stage)).toBe(stage*2.5);
+    expect(waveSpec(stage).bossHpMul).toBeCloseTo((1+.07*(legacyWave(stage)-1))*3.5);
   });
   it("ordinary bosses gain HP without extra lives",()=>{
-    expect(waveSpec(5).bossHpMul).toBeCloseTo(1.28*1.8);
+    expect(waveSpec(5).bossHpMul).toBeCloseTo((1+.07*(legacyWave(5)-1))*1.8);
     const g=createGame();startGame(g);g.wave=5;step(g,idle(),.05);g.waveT=.01;step(g,idle(),.05);
     expect(g.enemies.find(e=>e.kind===2)?.lives).toBe(1);
   });
@@ -66,9 +68,9 @@ describe("combined combat revision",()=>{
     damage(g,e,500,{source:4,c:4});expect(g.hitstop).toBe(.04);
     const t=g.time;step(g,idle(),.02);expect(g.time).toBe(t);step(g,idle(),.02);expect(g.hitstop).toBe(0);
   });
-  it.each([[1,0],[25,0],[26,1],[50,1],[51,2],[75,2],[76,3],[100,3]])("stage %i uses monster zone %i",(stage,zone)=>expect(mobZone(stage)).toBe(zone));
+  it.each([[1,0],[10,0],[11,1],[20,1],[21,2],[30,2],[31,3],[40,3],[41,4]])("stage %i uses monster zone %i",(stage,zone)=>expect(mobZone(stage)).toBe(zone));
   it("lava monsters explode with a telegraphed magma impact",()=>{
-    const {g,e}=prepare(50);e.kind=0;e.lives=1;e.maxLives=1;e.hp=1;
+    const {g,e}=prepare(20);e.kind=0;e.lives=1;e.maxLives=1;e.hp=1;
     damage(g,e,100,{source:4,c:4});expect(g.tele.some(t=>t.c===4&&t.v===2&&t.dur===1)).toBe(true);
   });
   it("the complete Ea cast produces its red ground zone",()=>{
