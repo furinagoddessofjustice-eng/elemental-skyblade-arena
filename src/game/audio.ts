@@ -742,10 +742,73 @@ function fadeOutBus(bus: GainNode, fade: number) {
   bus.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.05, fade));
   setTimeout(() => { try { bus.disconnect(); } catch {} }, Math.max(0.05, fade) * 1000 + 500);
 }
+let musicSrc: AudioBufferSourceNode | null = null;
 function stopMusic(fade = 1) {
   if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
   if (musicBus) fadeOutBus(musicBus, fade);
+  if (musicSrc && ctx) { try { musicSrc.stop(ctx.currentTime + Math.max(0.05, fade) + 0.1); } catch {} }
+  musicSrc = null;
   musicBus = null; musicTheme = null; musicKey = "";
+}
+
+// ---------------------------------------------------------------- REVISI v10 ANTI KRESEK: musik di-render sekali → diputar sebagai loop
+// Dulu setiap not musik dibuat langsung (puluhan osilator + filter per detik) di tengah game HD yang berat, sehingga
+// thread audio kekurangan waktu → "kresek"/patah. Sekarang tiap lagu di-render SEKALI di latar (OfflineAudioContext,
+// tidak memblok game) dengan synth & aransemen yang SAMA persis, lalu diputar sebagai satu buffer loop → beban audio ~nol.
+// Selama proses render (sekitar 1 detik), sequencer langsung tetap memutar lagu; lalu diganti mulus ke buffer
+// tepat di ketukan yang sama.
+const TAIL = 3.5;                      // ekor gema/gong yang dilipat ke awal loop agar sambungan loop mulus
+const MAX_CACHE = 4;
+const renderCache = new Map<string, { buf: AudioBuffer; steps: number }>();
+const rendering = new Map<string, Promise<{ buf: AudioBuffer; steps: number } | null>>();
+function gcd(a: number, b: number): number { return b ? gcd(b, a % b) : a; }
+function lcm(a: number, b: number) { return (a * b) / gcd(a, b); }
+function renderTheme(th: Theme, key: string): Promise<{ buf: AudioBuffer; steps: number } | null> {
+  const hit = renderCache.get(key); if (hit) return Promise.resolve(hit);
+  const busy = rendering.get(key); if (busy) return busy;
+  const W = window as unknown as { OfflineAudioContext?: typeof OfflineAudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
+  const Off = W.OfflineAudioContext ?? W.webkitOfflineAudioContext;
+  if (!ctx || !Off) return Promise.resolve(null);
+  const live = ctx, sr = live.sampleRate, sd = 60 / th.bpm / 2, bars = th.chords.length;
+  let loopBars = lcm(bars, 4); if (th.gongEvery) loopBars = lcm(loopBars, th.gongEvery);
+  if (loopBars * 8 * sd > 48) loopBars = bars;              // batas memori: maks ~48 dtk per lagu
+  const steps = loopBars * 8, len = steps * sd, loopN = Math.round(len * sr);
+  let off: OfflineAudioContext;
+  try { off = new Off(2, loopN + Math.ceil(TAIL * sr), sr); } catch { return Promise.resolve(null); }
+  const prevCtx = ctx, prevCache = melodyCache;
+  try {
+    ctx = off as unknown as AudioContext; melodyCache = th.melody.map(parseBar);
+    const bus = off.createGain(); bus.gain.value = 1; bus.connect(off.destination);
+    for (let s = 0; s < steps; s++) scheduleStep(th, bus, s * sd + 0.001, s);
+  } catch { ctx = prevCtx; melodyCache = prevCache; return Promise.resolve(null); }
+  finally { ctx = prevCtx; melodyCache = prevCache; }
+  const p = off.startRendering().then((full) => {
+    if (!ctx) return null;
+    const out = ctx.createBuffer(2, loopN, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const src = full.getChannelData(Math.min(ch, full.numberOfChannels - 1)), dst = out.getChannelData(ch);
+      dst.set(src.subarray(0, loopN));
+      for (let i = loopN; i < src.length; i++) dst[(i - loopN) % loopN] = dst[(i - loopN) % loopN]! + src[i]!;
+    }
+    const v = { buf: out, steps };
+    renderCache.set(key, v);
+    while (renderCache.size > MAX_CACHE) { const k0 = renderCache.keys().next().value as string; if (k0 === key) break; renderCache.delete(k0); }
+    return v;
+  }).catch(() => null).finally(() => { rendering.delete(key); });
+  rendering.set(key, p);
+  return p;
+}
+/** Ganti sequencer langsung → loop buffer, tepat di langkah berikutnya yang belum dijadwalkan. */
+function swapToBuffer(key: string, r: { buf: AudioBuffer; steps: number }) {
+  if (!ctx || !musicBus || !musicTheme || musicKey !== key || musicSrc) return;
+  const sd = 60 / musicTheme.bpm / 2;
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  const now = ctx.currentTime;
+  if (musicNext < now + 0.05) { const skip = Math.ceil((now + 0.08 - musicNext) / sd); musicStep += skip; musicNext += skip * sd; }
+  const src = ctx.createBufferSource(); src.buffer = r.buf; src.loop = true;
+  src.connect(musicBus);
+  src.start(musicNext, ((musicStep % r.steps) * sd) % r.buf.duration);
+  musicSrc = src;
 }
 function scheduleStep(th: Theme, bus: GainNode, t: number, step: number) {
   const sd = 60 / th.bpm / 2;
@@ -790,6 +853,10 @@ function startMusic(th: Theme, key: string) {
   musicBus = bus; musicTheme = th; musicKey = key;
   melodyCache = th.melody.map(parseBar);
   musicNext = ctx.currentTime + 0.2; musicStep = 0;
+  // REVISI v10: lagu yang sudah pernah di-render langsung diputar sebagai loop (tanpa sequencer sama sekali)
+  const cached = renderCache.get(key);
+  if (cached) { swapToBuffer(key, cached); return; }
+  void renderTheme(th, key).then((r) => { if (r) swapToBuffer(key, r); });
   // REVISI v8 (anti patah-patah): lookahead 1.2 dtk & timer 100 ms → musik tetap mulus walau frame game tersendat.
   // Langkah yang sudah lewat (tab/HP sempat macet) DILEWATI, tidak dimainkan sekaligus (dulu jadi bunyi "kresek" menumpuk).
   musicTimer = setInterval(() => {
