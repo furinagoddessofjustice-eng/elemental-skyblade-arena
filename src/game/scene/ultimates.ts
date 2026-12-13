@@ -2,7 +2,7 @@
 //  25  Badai Salju Abadi     — badai salju se-arena, berlindung di kubah kristal es.
 //  50  Meteor Lava Raksasa   — satu meteor raksasa jatuh dari langit ke kawah, lari keluar lingkaran.
 //  75  Supernova Galaksi     — galaksi spiral memadat jadi bintang lalu meledak, lawan tarikan gravitasi.
-//  100 Penghakiman Surgawi   — langit terbelah, pedang emas raksasa turun, berlindung di sanctuary cahaya.
+//  100 Dekret Api Suci Atar   — Faravahar emas terbit, api suci menyapu arena, berlindung di altar api suci.
 import * as THREE from "three";
 import type { Game } from "../engine";
 import { PB, crystal, glowSprite, mats } from "./builders";
@@ -168,58 +168,97 @@ export function createUltimates() {
   nova.position.y = novaShell.position.y = 5;
   cosmic.add(nova, novaShell, novaRing);
 
-  // ------------------------------------------------------------ 100: GERHANA PERSEPOLIS (Cyrus the Great)
-  // Matahari emas raksasa di langit perlahan tertutup bulan hitam → arena menggelap, hanya 3 PILAR API BIRU yang aman.
-  // Saat gerhana total: korona meledak, sinar matahari menghantam seluruh arena + 16 pedang emas akinakes menghujam.
+  // ------------------------------------------------------------ 100: DEKRET API SUCI ATAR (Koresh Agung / Cyrus the Great)
+  // REVISI TOTAL (efek gerhana/pedang/salib bekas boss lama DIHAPUS). Lore Koresh: raja Persia, pelindung api suci
+  // Zoroaster (Atar) & lambang Faravahar. Satu keluarga warna: EMAS · PUTIH · API JINGGA-EMAS — tanpa biru/ungu.
+  //  1) Faravahar emas raksasa (cakram bersayap) terbit di langit di atas arena, sayapnya membentang seiring charge.
+  //  2) Segel silinder Koresh (cincin aksara paku) berputar di lantai, lidah api suci merayap dari tepi ke tengah.
+  //  3) 3 ALTAR API SUCI (Atashgah) = zona aman: tiang batu pasir + api putih-emas.
+  //  4) Ledakan: Faravahar menyala, pilar api emas menghantam, lalu dinding api melingkar menyapu seluruh arena.
   const holy = new THREE.Group();
   bases[3]!.root.add(holy);
-  const HG = 0xf2c84a, HG2 = 0xb88a2a, HW = 0xfff6da, BLUE = 0x4aa8ff;
-  const sunG = new THREE.Group(); sunG.position.set(0, 24, -6); holy.add(sunG);
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(4.2, 40, 24), new THREE.MeshBasicMaterial({ color: 0xffd060, fog: false }));
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(4.3, 40, 24), new THREE.MeshBasicMaterial({ color: 0x05030a, fog: false }));
-  const sunCorona = glowSprite(0xffb040, 26, 0.9), coronaW = glowSprite(0xffffff, 12, 0.7);
-  sunG.add(sunCorona, sun, moon, coronaW);
-  const skyRing = [0, 1, 2].map((i) => { const r = new THREE.Mesh(hring(5.2 + i * 1.5, 0.14, TAU, 96), material(i === 1 ? 0xffffff : HG, 0.9)); sunG.add(r); return r; });
-  // kubah gelap gerhana (blending normal) — arena makin gelap seiring charge
-  const dark = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, TAU, 0, PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0612, transparent: true, opacity: 0, depthWrite: false, side: THREE.BackSide, fog: false }));
+  const GOLD = 0xffc23a, PALE = 0xffe7a0, WHITE = 0xfff8e6, EMBER = 0xff9a2a, STONE = 0xd9b88a;
+  // Faravahar
+  const farG = new THREE.Group(); farG.position.set(0, 20, 0); holy.add(farG);
+  const farDisc = new THREE.Mesh(hring(1.6, 0.32, TAU, 64), material(GOLD, 0.95)); farG.add(farDisc);
+  const farCore = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), material(WHITE, 0.6)); farG.add(farCore);
+  const farHalo = glowSprite(GOLD, 22, 0.8); farG.add(farHalo);
+  const farHalo2 = glowSprite(WHITE, 9, 0.9); farG.add(farHalo2);
+  const wingGeo = (len: number, h: number) => new THREE.ShapeGeometry(new THREE.Shape([
+    new THREE.Vector2(0, h * 0.5), new THREE.Vector2(len, h * 0.42), new THREE.Vector2(len * 1.04, -h * 0.1), new THREE.Vector2(0, -h * 0.5),
+  ]));
+  const wings: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
+    const w = new THREE.Mesh(wingGeo(6.5 - k * 1.4, 0.75), material(k === 1 ? PALE : GOLD, 0.9));
+    w.position.set(side * 1.6, 0.9 - k * 0.8, 0.01 * k); w.scale.x = side;
+    farG.add(w); wings.push(w);
+  }
+  const tail: THREE.Mesh[] = [];
+  for (let k = 0; k < 3; k++) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(2.6 - k * 0.6, 0.55), material(k === 1 ? PALE : GOLD, 0.9));
+    t.position.set(0, -2.2 - k * 0.65, 0); farG.add(t); tail.push(t);
+  }
+  // kubah hangat (bukan gelap ungu) — langit memerah-emas saat dekret dibacakan
+  const dark = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, TAU, 0, PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a1404, transparent: true, opacity: 0, depthWrite: false, side: THREE.BackSide, fog: false }));
   holy.add(dark);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 40, 1, true), material(0xffe2a0, 0));
-  beam.position.y = 15;
-  holy.add(beam);
-  // pilar api biru (zona aman): kolom luar biru, inti putih, lidah api berputar, cincin rune lantai
-  const flameGeo = new THREE.ConeGeometry(0.22, 1.6, 6, 1, true);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 40, 1, true), material(PALE, 0));
+  beam.position.y = 15; holy.add(beam);
+  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 30, 24, 1, true), material(WHITE, 0));
+  beamCore.position.y = 15; holy.add(beamCore);
+  // altar api suci (zona aman)
+  const flameGeo = new THREE.ConeGeometry(0.28, 1.8, 7, 1, true);
+  const altarStone = new PB()
+    .add(new THREE.CylinderGeometry(0.62, 0.72, 0.35, 12), STONE, [0, 0.18, 0])
+    .add(new THREE.CylinderGeometry(0.36, 0.48, 1.1, 12), STONE, [0, 0.9, 0])
+    .add(new THREE.CylinderGeometry(0.6, 0.42, 0.3, 12), STONE, [0, 1.6, 0])
+    .add(new THREE.TorusGeometry(0.6, 0.05, 6, 24), GOLD, [0, 1.76, 0], [PI / 2, 0, 0]).geometry("lit");
   const sanct = [0, 1, 2].map(() => {
     const gp = new THREE.Group();
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1, 16, 32, 1, true), material(BLUE, 0.3));
-    col.position.y = 8;
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 16, 16, 1, true), material(0xd8f0ff, 0.5));
-    core.position.y = 8;
-    const rim = new THREE.Mesh(flat(new THREE.RingGeometry(0.9, 1, 48)), material(0xffffff, 0.95));
+    const stone = altarStone ? new THREE.Mesh(altarStone, mats().lit) : new THREE.Group();
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1, 9, 32, 1, true), material(GOLD, 0.22));
+    col.position.y = 4.5;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 9, 16, 1, true), material(WHITE, 0.45));
+    core.position.y = 4.5;
+    const rim = new THREE.Mesh(flat(new THREE.RingGeometry(0.93, 1, 64)), material(WHITE, 0.95));
     rim.position.y = 0.1;
-    const rune = new THREE.Mesh(hring(0.7, 0.03, TAU, 48), material(BLUE, 0.9));
+    const rune = new THREE.Mesh(hring(0.78, 0.03, TAU, 48), material(GOLD, 0.9));
     rune.rotation.x = PI / 2; rune.position.y = 0.15;
-    const flames = new THREE.Group();
-    for (let k = 0; k < 8; k++) { const f = new THREE.Mesh(flameGeo, material(k % 2 ? BLUE : 0x9ad8ff, 0.8)); const a = (k / 8) * TAU; f.position.set(Math.cos(a) * 0.75, 0.8, Math.sin(a) * 0.75); flames.add(f); }
-    const glow = glowSprite(BLUE, 5, 0.7); glow.position.y = 2;
-    gp.add(col, core, rim, rune, flames, glow);
+    const flames = new THREE.Group(); flames.position.y = 1.75;
+    for (let k = 0; k < 9; k++) {
+      const f = new THREE.Mesh(flameGeo, material(k % 3 === 0 ? WHITE : k % 3 === 1 ? PALE : EMBER, 0.85));
+      const a = (k / 9) * TAU, rr = k === 0 ? 0 : 0.28;
+      f.position.set(Math.cos(a) * rr, 0.8, Math.sin(a) * rr); if (k === 0) f.scale.set(1.4, 1.5, 1.4);
+      flames.add(f);
+    }
+    const glow = glowSprite(GOLD, 5, 0.75); glow.position.y = 2.6;
+    gp.add(stone, col, core, rim, rune, flames, glow);
     holy.add(gp);
     return { gp, col, core, rune, flames };
   });
-  const swordGeo = new PB()
-    .add(plate([[-0.22, 0], [0.22, 0], [0.19, -3.4], [0, -4.0], [-0.19, -3.4]], 0.1, 0.02), HW)
-    .add(plate([[-0.06, -0.2], [0.06, -0.2], [0.05, -3.3], [0, -3.6], [-0.05, -3.3]], 0.14, 0.01), HG, Z3(), Z3(), 1, "glow")
-    .add(plate([[-0.7, 0.1], [0.7, 0.1], [0.8, 0.35], [-0.8, 0.35]], 0.16, 0.03), HG)
-    .add(new THREE.CylinderGeometry(0.07, 0.08, 0.9, 10), HG2, [0, 0.75, 0]).geometry("lit");
-  const swords = swordGeo ? new THREE.InstancedMesh(swordGeo, mats().lit, 16) : null;
-  if (swords) { swords.frustumCulled = false; holy.add(swords); }
-  const cross = [0, 1].map((i) => { const m = new THREE.Mesh(flat(new THREE.PlaneGeometry(1, 1)), material(0xfff0b0, 0)); m.rotation.y = i * PI / 2; m.position.y = 0.2; holy.add(m); return m; });
-  const holyFlash = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, TAU, 0, PI / 2), material(0xffd890, 0));
+  // lidah api suci merayap dari tepi arena (instanced)
+  const TONGUES = 64;
+  const tongues = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 2.6, 6, 1, true).translate(0, 1.3, 0), material(EMBER, 0.75), TONGUES);
+  tongues.frustumCulled = false; holy.add(tongues);
+  const tongueHot = new THREE.InstancedMesh(new THREE.ConeGeometry(0.25, 1.8, 6, 1, true).translate(0, 0.9, 0), material(PALE, 0.9), TONGUES);
+  tongueHot.frustumCulled = false; holy.add(tongueHot);
+  // dinding api melingkar yang menyapu arena saat ledakan
+  const fireWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0), material(EMBER, 0));
+  const fireWall2 = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0), material(PALE, 0));
+  holy.add(fireWall, fireWall2);
+  const holyFlash = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, TAU, 0, PI / 2), material(PALE, 0));
   holy.add(holyFlash);
-  // segel matahari di lantai: cincin rune berputar + jari-jari
+  // bara api beterbangan
+  const EMBERS = 90;
+  const embers = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.1, 0), material(PALE, 0.95), EMBERS);
+  embers.frustumCulled = false; holy.add(embers);
+  // segel silinder Koresh di lantai: 3 cincin + 24 "aksara paku" berputar
   const seal = new THREE.Group(); seal.position.y = 0.12; holy.add(seal);
-  const sealRings = [0.98, 0.72, 0.46].map((r, i) => { const m = new THREE.Mesh(flat(new THREE.RingGeometry(r - 0.012, r, 96)), material(i === 1 ? 0xffffff : HG, 0.9)); seal.add(m); return m; });
+  const sealRings = [0.98, 0.8, 0.5].map((r, i) => { const m = new THREE.Mesh(flat(new THREE.RingGeometry(r - 0.014, r, 96)), material(i === 1 ? WHITE : GOLD, 0.9)); seal.add(m); return m; });
   const spokes = new THREE.Group(); seal.add(spokes);
-  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(flat(new THREE.PlaneGeometry(0.008, 0.52)), material(HG, 0.8)); m.position.set(Math.cos(i * TAU / 12) * 0.72, 0, Math.sin(i * TAU / 12) * 0.72); m.rotation.z = -i * TAU / 12 + PI / 2; spokes.add(m); }
+  for (let i = 0; i < 24; i++) {
+    const a = (i * TAU) / 24, m = new THREE.Mesh(flat(new THREE.PlaneGeometry(i % 2 ? 0.05 : 0.025, i % 2 ? 0.035 : 0.09)), material(GOLD, 0.85));
+    m.position.set(Math.cos(a) * 0.89, 0, Math.sin(a) * 0.89); m.rotation.y = -a; spokes.add(m);
+  }
 
   function update(g: Game, time: number) {
     const n = g.bossNuke;
@@ -329,45 +368,56 @@ export function createUltimates() {
       novaRing.scale.setScalar(R * 2.4 * b + 0.01); op(novaRing, n.done ? (1 - after) : 0);
     } else {
       const R = n.radius;
-      // gerhana: bulan hitam bergeser menutup matahari, korona membesar, arena menggelap
-      const ecl = sm(0, 0.92, charge);
-      sunG.lookAt(0, 0, 40);
-      moon.position.set(9 * (1 - ecl), 1.5 * (1 - ecl), 0.6);
-      sunCorona.scale.setScalar(16 + ecl * 22 + (n.done ? after * 30 : 0)); (sunCorona.material as THREE.SpriteMaterial).opacity = (0.5 + ecl * 0.5) * fade;
-      coronaW.scale.setScalar(6 + ecl * 8); (coronaW.material as THREE.SpriteMaterial).opacity = (n.done ? 1 - after : 0.3 + ecl * 0.5);
-      sunG.visible = !n.done || after < 0.9;
-      skyRing.forEach((r, i) => { r.rotation.z = time * (0.3 + i * 0.2) * (i % 2 ? -1 : 1); r.scale.setScalar(0.8 + ecl * 0.6 + after * 0.8); op(r, 0.85 * fade); });
-      dark.scale.set(R * 1.6, 30, R * 1.6); (dark.material as THREE.MeshBasicMaterial).opacity = Math.min(0.55, ecl * 0.6) * fade;
-      beam.scale.set(R * 0.9 * (n.done ? sm(0, 0.25, after) : 0) + 0.01, 1, R * 0.9 * (n.done ? sm(0, 0.25, after) : 0) + 0.01); op(beam, n.done ? (1 - after) * 0.55 : 0);
+      // REVISI Koresh: Dekret Api Suci Atar
+      const rise = sm(0, 0.85, charge), b = n.done ? sm(0, 0.3, after) : 0;
+      farG.lookAt(0, 20, 60);
+      farG.position.y = 14 + rise * 8;
+      farG.scale.setScalar((0.6 + rise * 0.7) * (1 + b * 0.5) * (n.done && after > 0.8 ? 1 - (after - 0.8) * 5 : 1));
+      wings.forEach((w, i) => { w.rotation.z = (i < 3 ? 1 : -1) * (0.35 - rise * 0.35 + Math.sin(time * 3 + i) * 0.03); op(w, 0.9 * fade); });
+      tail.forEach((t) => op(t, 0.9 * fade));
+      farDisc.rotation.z = time * 0.8; op(farDisc, 0.95 * fade); op(farCore, (0.4 + rise * 0.5) * fade);
+      farHalo.scale.setScalar(14 + rise * 14 + b * 30); (farHalo.material as THREE.SpriteMaterial).opacity = (0.45 + rise * 0.45) * fade;
+      farHalo2.scale.setScalar(6 + rise * 6); (farHalo2.material as THREE.SpriteMaterial).opacity = (0.5 + rise * 0.5) * fade;
+      dark.scale.set(R * 1.6, 30, R * 1.6); (dark.material as THREE.MeshBasicMaterial).opacity = Math.min(0.42, rise * 0.45) * fade;
+      const bw = R * 0.35 * b + 0.01;
+      beam.scale.set(bw, 1, bw); op(beam, n.done ? (1 - after) * 0.6 : 0);
+      beamCore.scale.set(bw, 1, bw); op(beamCore, n.done ? (1 - after) * 0.9 : 0);
       sanct.forEach((s, i) => {
         const z = n.safe[i];
         s.gp.visible = !!z;
         if (!z) return;
         s.gp.position.set(z.x - n.x, 0, z.z - n.z);
-        s.gp.scale.set(z.r, 1 + Math.sin(time * 6 + i) * 0.04, z.r);
-        op(s.col, (0.25 + ecl * 0.2 + Math.sin(time * 5 + i) * 0.07) * fade); op(s.core, (0.4 + Math.sin(time * 9 + i) * 0.15) * fade);
+        s.gp.scale.set(z.r, 1, z.r);
+        op(s.col, (0.18 + rise * 0.18 + Math.sin(time * 5 + i) * 0.05) * fade); op(s.core, (0.35 + Math.sin(time * 9 + i) * 0.15) * fade);
         s.rune.rotation.z = time * 1.5;
         s.flames.rotation.y = time * 2.2;
-        s.flames.children.forEach((f, k) => { f.scale.set(1, 0.7 + Math.abs(Math.sin(time * 7 + k * 1.3)) * 0.8, 1); });
+        s.flames.children.forEach((f, k) => { f.scale.y = (k === 0 ? 1.5 : 1) * (0.7 + Math.abs(Math.sin(time * 8 + k * 1.3)) * 0.7); });
       });
-      if (swords) {
-        for (let i = 0; i < 16; i++) {
-          const a = (i * TAU) / 16 + time * 0.25, fallS = n.done ? sm(0, 0.3, after) : 0, rr = R * 0.75;
-          o.position.set(Math.cos(a) * rr, 9 + charge * 4 - fallS * 13, Math.sin(a) * rr);
-          o.rotation.set(0, -a, 0); o.scale.setScalar((0.9 + charge * 0.5) * (n.done && after > 0.85 ? 0 : 1));
-          o.updateMatrix(); swords.setMatrixAt(i, o.matrix);
-        }
-        swords.instanceMatrix.needsUpdate = true;
+      // lidah api merayap ke dalam (tidak masuk ke altar) — makin rapat & tinggi seiring charge
+      for (let i = 0; i < TONGUES; i++) {
+        const a = (i / TONGUES) * TAU + Math.sin(i * 3.1) * 0.05, rr = R * (1 - rise * 0.45 - (i % 3) * 0.04);
+        const hgt = (0.5 + rise * 1.4) * (0.7 + Math.abs(Math.sin(time * 6 + i * 1.7)) * 0.6) * (n.done ? 1 - after : 1);
+        o.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr); o.rotation.set(0, a, 0); o.scale.set(1, Math.max(0.01, hgt), 1);
+        o.updateMatrix(); tongues.setMatrixAt(i, o.matrix); tongueHot.setMatrixAt(i, o.matrix);
       }
-      seal.scale.setScalar(R * (0.6 + charge * 0.4));
-      spokes.rotation.y = time * 0.6; sealRings.forEach((r, i) => { r.rotation.z = time * (i % 2 ? -0.5 : 0.4); op(r, (0.4 + charge * 0.5) * fade); });
-      spokes.children.forEach((c) => op(c as THREE.Mesh, (0.3 + charge * 0.5) * fade));
-      const b = n.done ? sm(0, 0.3, after) : 0;
-      cross.forEach((c) => { c.scale.set(R * 2.4 * b + 0.01, 3.5, 1); op(c, n.done ? (1 - after) * 0.9 : 0); });
-      holyFlash.scale.set(R * b + 0.01, R * 0.8 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.6 : 0);
+      tongues.instanceMatrix.needsUpdate = true; tongueHot.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < EMBERS; i++) {
+        const a = i * 2.39996 + time * 0.4, ff = (time * 0.35 + i * 0.0731) % 1, rr = R * (0.15 + ((i * 0.618) % 1) * 0.85);
+        o.position.set(Math.cos(a) * rr, ff * (8 + b * 10), Math.sin(a) * rr); o.rotation.set(time * 3 + i, time * 2, 0);
+        o.scale.setScalar((1 - ff) * (0.6 + rise) * fade);
+        o.updateMatrix(); embers.setMatrixAt(i, o.matrix);
+      }
+      embers.instanceMatrix.needsUpdate = true;
+      seal.scale.setScalar(R * (0.55 + charge * 0.45));
+      spokes.rotation.y = time * 0.5; sealRings.forEach((r, i) => { r.rotation.z = time * (i % 2 ? -0.5 : 0.4); op(r, (0.4 + charge * 0.5) * fade); });
+      spokes.children.forEach((c) => op(c as THREE.Mesh, (0.35 + charge * 0.5) * fade));
+      // ledakan: dinding api melingkar menyapu dari tengah ke tepi
+      const sweep = n.done ? sm(0, 0.55, after) : 0;
+      fireWall.scale.set(R * sweep + 0.01, 5 * (1 - after * 0.6), R * sweep + 0.01); op(fireWall, n.done ? (1 - after) * 0.7 : 0);
+      fireWall2.scale.set(R * sweep * 0.96 + 0.01, 3 * (1 - after * 0.6), R * sweep * 0.96 + 0.01); op(fireWall2, n.done ? (1 - after) * 0.8 : 0);
+      holyFlash.scale.set(R * b + 0.01, R * 0.6 * b + 0.01, R * b + 0.01); op(holyFlash, n.done ? (1 - after) * 0.5 : 0);
     }
   }
   return { root, update };
 }
-function Z3(): readonly [number, number, number] { return [0, 0, 0]; }
 void lathe;
