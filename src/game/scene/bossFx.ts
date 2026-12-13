@@ -36,6 +36,8 @@ export function createBossFx() {
     return m;
   };
   const toon = () => new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: mats().grad });
+  /** REVISI v5: toon + warna vertex asli (gagang, rumbai, bulu panah tidak lagi putih polos). */
+  const vtoon = () => new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: mats().grad });
   const put = (m: THREE.InstancedMesh, c: number | THREE.Color, k = 1) => {
     o.updateMatrix();
     const i = m.count++;
@@ -121,7 +123,7 @@ export function createBossFx() {
     .add(cyl(0.07, 0.07, 4.2, 8), 0xf2c84a, [0, -2.1, 0])
     .add(plate([[-0.28, 0], [0.28, 0], [0, 1.3]], 0.1, 0.02), 0xffffff, [0, 0, 0])
     .add(plate([[-0.5, -0.1], [-0.1, 0.25], [0, 0], [0.1, 0.25], [0.5, -0.1], [0, 0.1]], 0.1, 0.02), 0xf2c84a, [0, -0.1, 0]);
-  const spear = inst(spearPB.geometry("lit")!.rotateX(PI / 2), toon(), 40);
+  const spear = inst(spearPB.geometry("lit")!.rotateX(PI / 2), vtoon(), 40);
   const spearTrail = inst(new THREE.ConeGeometry(0.35, 1, 10, 1, true).rotateX(-PI / 2).translate(0, 0, -0.5), add(0.6), 40);
   // ---------- Roda takhta (Ophanim): cincin emas berbilah yang berputar
   const wheelRing = inst(new THREE.TorusGeometry(1, 0.05, 8, 64).rotateX(PI / 2), add(0.95), 12);
@@ -142,7 +144,7 @@ export function createBossFx() {
   const jianBladePB = new PB()
     .add(plate([[-0.2, 0], [0.2, 0], [0.18, -JL * 0.86], [0, -JL], [-0.18, -JL * 0.86]], 0.07, 0.025), 0xffffff)
     .add(plate([[-0.03, -0.1], [0.03, -0.1], [0.025, -JL * 0.84], [0, -JL * 0.93], [-0.025, -JL * 0.84]], 0.1, 0.01), 0xdddddd);
-  const jianBlade = inst(jianBladePB.geometry("lit")!, toon(), 60);
+  const jianBlade = inst(jianBladePB.geometry("lit")!, vtoon(), 60);
   const jianHiltPB = new PB()
     .add(plate([[-0.62, 0.05], [-0.2, -0.12], [0, -0.2], [0.2, -0.12], [0.62, 0.05], [0.5, 0.2], [0.18, 0.12], [0, 0.22], [-0.18, 0.12], [-0.5, 0.2]], 0.2, 0.03), 0xe8b440)
     .add(sph(0.11, 10, 8), 0xfff0b8, [0, 0.02, 0.1])
@@ -150,14 +152,14 @@ export function createBossFx() {
     .add(cyl(0.1, 0.1, 0.06, 10), 0xe8b440, [0, 0.3, 0]).add(cyl(0.1, 0.1, 0.06, 10), 0xe8b440, [0, 1.0, 0])
     .add(new THREE.TorusGeometry(0.16, 0.045, 8, 16), 0xe8b440, [0, 1.3, 0])
     .add(cone(0.12, 0.9, 8), 0xc81e1e, [0.0, 1.0, 0.0], [PI, 0, 0.35]);
-  const jianHilt = inst(jianHiltPB.geometry("lit")!, toon(), 60);
+  const jianHilt = inst(jianHiltPB.geometry("lit")!, vtoon(), 60);
   const jianGlow = inst(new THREE.CylinderGeometry(0.5, 0.5, 1, 16, 1, true).translate(0, 0.5, 0), add(0.5), 60);
   // ---------- REVISI v4: anak panah prajurit (batang kayu, mata baja, bulu merah) — panjang 1.6, ujung di +Z
   const arrowPB = new PB()
     .add(cyl(0.025, 0.025, 1.4, 6), 0x7a5230, [0, 0, -0.1], [PI / 2, 0, 0])
     .add(cone(0.06, 0.24, 4), 0xd8e0e8, [0, 0, 0.72], [PI / 2, 0, 0]);
   for (let i = 0; i < 3; i++) arrowPB.add(plate([[0, 0], [0.09, -0.05], [0.07, -0.3], [0, -0.26]], 0.01, 0), 0xc8302a, [0, 0, -0.62], [PI / 2, (i / 3) * TAU, 0]);
-  const arrow = inst(arrowPB.geometry("lit")!, toon(), 80);
+  const arrow = inst(arrowPB.geometry("lit")!, vtoon(), 80);
   const arrowTrail = inst(new THREE.ConeGeometry(0.08, 1, 6, 1, true).rotateX(-PI / 2).translate(0, 0, -0.5), add(0.5), 80);
   // ---------- REVISI v4: gelombang energi vertikal (bulan sabit berdiri) — White Tiger, Yan-Cut, Crossbow Form
   const waveShape = new THREE.Shape();
@@ -199,10 +201,10 @@ export function createBossFx() {
     // bayangan gerak (afterimage) di belakang
     for (let a = 2; a >= 1; a--) {
       const off = a * 0.9 * trail;
-      o.position.set(x - fx * off, h * 0.5, z - fz * off); o.rotation.set(0, yaw, roll, "YXZ"); o.scale.set(w, h * 0.5, w);
+      o.position.set(x - fx * off, h * 0.07, z - fz * off); o.rotation.set(0, yaw, roll, "YXZ"); o.scale.set(w, h * 0.5, w);
       put(qinGlow, QIN_GOLD, k * (0.35 - a * 0.1));
     }
-    o.position.set(x, h * 0.5, z); o.rotation.set(0, yaw, roll, "YXZ");
+    o.position.set(x, h * 0.07, z); o.rotation.set(0, yaw, roll, "YXZ");
     o.scale.set(w * 1.08, h * 0.54, w); put(qinGlow, QIN_GOLD, k * 0.8);
     o.scale.set(w, h * 0.5, w); put(qinBlade, QIN_PALE, k);
     o.scale.set(w * 0.98, h * 0.49, w); put(qinCore, QIN_WHITE, k);
@@ -212,11 +214,84 @@ export function createBossFx() {
       const hh = hash(i + seed), ff = (time * 2.2 + hh) % 1, ang = -1.2 + 2.4 * hh;
       const lx = Math.sin(ang) * w * (1 + ff * 0.4), ly = (Math.cos(ang) - 0.35) * h * 0.5 * (1 + ff * 0.3);
       const cr = Math.cos(roll), sr = Math.sin(roll), rx = lx * cr - ly * sr, ry = lx * sr + ly * cr;
-      o.position.set(x + fz * rx - fx * ff * 1.5, h * 0.5 + ry, z - fx * rx - fz * ff * 1.5);
+      o.position.set(x + fz * rx - fx * ff * 1.5, h * 0.07 + ry, z - fx * rx - fz * ff * 1.5);
       o.rotation.set(time * 9 + i, time * 7, 0); o.scale.setScalar((1 - ff) * (0.8 + w * 0.15));
       put(qinSpark, i % 2 ? QIN_WHITE : QIN_GOLD, k * (1 - ff));
     }
   };
+
+  // =====================================================================================================
+  // REVISI v5 — MODEL SENJATA HD (vertex color asli + cel-shading) untuk Qin (Goujian) & Cyrus (akinakes, sagaris, tombak matahari)
+  // =====================================================================================================
+  // ---------- PEDANG GOUJIAN (perunggu-emas, pola belah ketupat hitam, pelindung bertatah pirus, rumbai merah). Ujung di y=0.
+  const GJ = 6;
+  const gjPB = new PB()
+    .add(plate([[-0.36, 0], [0.36, 0], [0.32, -GJ * 0.3], [0.25, -GJ * 0.56], [0.31, -GJ * 0.8], [0, -GJ], [-0.31, -GJ * 0.8], [-0.25, -GJ * 0.56], [-0.32, -GJ * 0.3]], 0.1, 0.03), 0xe0aa40)
+    .add(plate([[-0.05, -0.15], [0.05, -0.15], [0.04, -GJ * 0.9], [0, -GJ * 0.97], [-0.04, -GJ * 0.9]], 0.14, 0.01), 0xfff0c0);
+  for (let i = 0; i < 8; i++) for (const sx of [-0.15, 0.15]) gjPB.add(plate([[0, 0.1], [0.08, 0], [0, -0.1], [-0.08, 0]], 0.125, 0), 0x2a1a10, [sx, -0.45 - i * 0.6, 0]);
+  gjPB
+    .add(plate([[-0.75, 0.0], [-0.42, -0.22], [0, -0.3], [0.42, -0.22], [0.75, 0.0], [0.55, 0.22], [0, 0.16], [-0.55, 0.22]], 0.32, 0.04), 0xc8922e, [0, 0.05, 0])
+    .add(sph(0.12, 10, 8), 0x2fc6b0, [0, 0, 0.17]).add(sph(0.12, 10, 8), 0x2fc6b0, [0, 0, -0.17])
+    .add(sph(0.08, 8, 6), 0x2fc6b0, [0.45, 0.02, 0.15]).add(sph(0.08, 8, 6), 0x2fc6b0, [-0.45, 0.02, 0.15])
+    .add(cyl(0.1, 0.11, 1.15, 10), 0x2a1410, [0, 0.8, 0]);
+  for (let i = 0; i < 5; i++) gjPB.add(cyl(0.12, 0.12, 0.05, 10), 0xe8b440, [0, 0.32 + i * 0.24, 0]);
+  gjPB.add(cyl(0.3, 0.3, 0.09, 16), 0xe8b440, [0, 1.45, 0], [PI / 2, 0, 0]).add(cyl(0.18, 0.18, 0.11, 12), 0x2fc6b0, [0, 1.45, 0], [PI / 2, 0, 0])
+    .add(cone(0.14, 1.1, 8), 0xc81e1e, [0.1, 1.05, 0.05], [PI, 0, 0.3]).add(cone(0.1, 0.9, 8), 0xa01414, [-0.08, 1.15, -0.04], [PI, 0, -0.25]);
+  const gjGeo = gjPB.geometry("lit")!.translate(0, GJ, 0);
+  const goujian = inst(gjGeo, vtoon(), 24);
+  const gjAura = inst(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), add(0.6), 48);
+  const glyph = (() => {      // segel kaisar: cincin ganda + 8 tanda + bintang delapan sudut, datar di lantai
+    const gs: THREE.BufferGeometry[] = [];
+    gs.push(new THREE.RingGeometry(0.92, 1, 64), new THREE.RingGeometry(0.7, 0.74, 64));
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; gs.push(new THREE.PlaneGeometry(0.05, 0.2).rotateZ(-a).translate(Math.sin(a) * 0.82, Math.cos(a) * 0.82, 0)); }
+    const st = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, r = i % 2 ? 0.28 : 0.62; if (i) st.lineTo(Math.sin(a) * r, Math.cos(a) * r); else st.moveTo(Math.sin(a) * r, Math.cos(a) * r); }
+    const sg = new THREE.ShapeGeometry(st); const inner = new THREE.RingGeometry(0.2, 0.26, 32);
+    gs.push(sg, inner);
+    const all = gs.map((g) => g.index ? g.toNonIndexed() : g);
+    let n = 0; for (const g of all) n += g.getAttribute("position").count;
+    const P = new Float32Array(n * 3); let o2 = 0; for (const g of all) { P.set(g.getAttribute("position").array as Float32Array, o2 * 3); o2 += g.getAttribute("position").count; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.rotateX(-PI / 2);
+    return geo;
+  })();
+  const sigilMesh = inst(glyph, add(0.85), 32);
+  const crack = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), add(0.8), 200);
+  const pillar = inst(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), add(0.45), 32);
+  const ember = inst(new THREE.OctahedronGeometry(0.1, 0), add(1), 300);
+  // ---------- AKINAKES (pedang pendek Persia: bilah daun, pelindung bentuk hati, pommel dua singa) — bilah sepanjang +Z
+  const akPB = new PB()
+    .add(plate([[-0.22, 0], [0.22, 0], [0.3, 1.2], [0.26, 2.4], [0, 3.3], [-0.26, 2.4], [-0.3, 1.2]], 0.08, 0.025), 0xfff2d0)
+    .add(plate([[-0.04, 0.1], [0.04, 0.1], [0.03, 2.9], [-0.03, 2.9]], 0.11, 0.0), 0xffb030)
+    .add(plate([[-0.45, 0.1], [0, -0.25], [0.45, 0.1], [0.3, 0.2], [0, 0.0], [-0.3, 0.2]], 0.22, 0.03), 0xe8b440)
+    .add(cyl(0.08, 0.09, 0.7, 8), 0x3a2010, [0, -0.6, 0])
+    .add(plate([[-0.35, 0], [-0.12, 0.12], [0, 0.05], [0.12, 0.12], [0.35, 0], [0.18, -0.1], [-0.18, -0.1]], 0.2, 0.03), 0xe8b440, [0, -1.0, 0])
+    .add(sph(0.09, 8, 6), 0x2a58c8, [0, -0.15, 0.12]);
+  const akGeo = akPB.geometry("lit")!.rotateX(PI / 2);
+  const akinakes = inst(akGeo, vtoon(), 24);
+  const fanTrail = inst(new THREE.RingGeometry(0.15, 1, 40, 1, -PI / 2 - 1.1, 2.2).rotateX(-PI / 2), add(0.6), 24);
+  // ---------- SAGARIS (kapak perang Skithia-Persia: kepala bulan sabit + paku belakang, gagang berbalut emas). Kepala di +Y.
+  const sgPB = new PB()
+    .add(cyl(0.11, 0.13, 4.4, 10), 0x4a2c16, [0, 2.2, 0]);
+  for (let i = 0; i < 6; i++) sgPB.add(cyl(0.15, 0.15, 0.08, 10), 0xe8b440, [0, 0.4 + i * 0.75, 0]);
+  sgPB.add(plate([[0, -0.35], [0.7, -0.75], [1.25, -0.55], [1.45, 0], [1.25, 0.55], [0.7, 0.75], [0, 0.35]], 0.16, 0.04), 0xd8dce2, [0.12, 4.0, 0])
+    .add(plate([[0.95, -0.6], [1.3, -0.5], [1.48, 0], [1.3, 0.5], [0.95, 0.6], [1.2, 0]], 0.18, 0.0), 0xfff4e0, [0.12, 4.0, 0])
+    .add(cone(0.16, 0.95, 6), 0xd8dce2, [-0.55, 4.0, 0], [0, 0, PI / 2])
+    .add(box(0.4, 0.75, 0.3), 0xe8b440, [0, 4.0, 0]).add(sph(0.12, 8, 6), 0x2a58c8, [0, 4.0, 0.17])
+    .add(cone(0.2, 0.6, 8), 0xe8b440, [0, 4.6, 0]);
+  const sagaris = inst(sgPB.geometry("lit")!, vtoon(), 16);
+  // ---------- TOMBAK MATAHARI (tombak Abadi: mata lebar, bola penyeimbang emas, rumbai biru) — ujung di +Z
+  const ssPB = new PB()
+    .add(cyl(0.06, 0.07, 4.6, 8), 0x6a4020, [0, -2.0, 0])
+    .add(plate([[-0.22, 0], [0.22, 0], [0.16, 0.9], [0, 1.5], [-0.16, 0.9]], 0.07, 0.02), 0xfff4d8, [0, 0.2, 0])
+    .add(cyl(0.11, 0.08, 0.3, 8), 0xe8b440, [0, 0.1, 0])
+    .add(sph(0.2, 10, 8), 0xe8b440, [0, -4.3, 0])
+    .add(cone(0.12, 0.6, 8), 0x2a58c8, [0, -0.15, 0], [PI, 0, 0]);
+  const sunSpear = inst(ssPB.geometry("lit")!.rotateX(PI / 2), vtoon(), 40);
+  // ---------- CAKRAM MATAHARI bergerigi (simbol Faravahar-surya), bergulir tegak di lantai
+  const discPB = new PB().add(new THREE.TorusGeometry(1, 0.1, 8, 40), 0xffd060).add(cyl(0.55, 0.55, 0.12, 24), 0xffe8a0, [0, 0, 0], [PI / 2, 0, 0]);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; discPB.add(plate([[-0.14, 0], [0.14, 0], [0, 0.5]], 0.08, 0.0), 0xffa020, [Math.sin(a) * 1.05, Math.cos(a) * 1.05, 0], [0, 0, -a]); }
+  const sunDisc = inst(discPB.geometry("lit")!, vtoon(), 24);
+  const discGlow = inst(new THREE.CircleGeometry(1, 32), add(0.5), 24);
+  const SUN = 0xff9a2a, SUN_HOT = 0xffe0a0;
 
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
 
@@ -464,12 +539,91 @@ export function createBossFx() {
           if (b.t < b.d) continue;
           const u = flash(b), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), fade = Math.min(1, (1 - u) * 3) * Math.min(1, (b.t - b.d) * 10);
           const len = Math.hypot(b.x2 - b.x, b.z2 - b.z), px = b.x + (b.x2 - b.x) * u, pz = b.z + (b.z2 - b.z) * u;
-          const roll = (hash(seed) < 0.5 ? -1 : 1) * (0.35 + hash(seed + 3) * 0.25);
+          const roll = (hash(seed) < 0.5 ? -1 : 1) * (0.12 + hash(seed + 3) * 0.12);   // REVISI v5: tegak & menempel lantai
           qinSlash(px, pz, yaw, b.r, b.y2 || 4, fade, roll, time, seed, 1);
           if (qinScar.count < 24 && len * u > 0.1) {
             o.position.set(px, 0.06, pz); o.rotation.set(0, yaw, 0); o.scale.set(Math.max(0.3, b.r * 0.22), 1, len * u);
             put(qinScar, QIN_GOLD, 0.8 * (1 - u * 0.6));
           }
+        } else if (b.k === BFX.GOUJIAN) {
+          // REVISI v5: Pedang Goujian jatuh lurus dari langit (0.3 dtk), MENANCAP miring sedikit, segel emas berputar,
+          // retakan bercahaya memancar, pilar cahaya + bara naik, lalu pedang tenggelam ke tanah.
+          if (goujian.count >= 24) continue;
+          const fallT = 0.3, k0 = (b.t - (b.d - fallT)) / fallT, stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.4)) / 0.4);
+          const sc = b.r * 0.42, impact = stuck ? clamp01((b.t - b.d) / 0.25) : 0;
+          // segel di lantai (sejak telegraf)
+          o.position.set(b.x, 0.07, b.z); o.rotation.set(0, time * (stuck ? 0.6 : 2) + seed, 0);
+          o.scale.setScalar(b.r * (stuck ? 1 + impact * 0.35 : 0.5 + 0.5 * clamp01(b.t / Math.max(0.1, b.d))));
+          put(sigilMesh, QIN_GOLD, (stuck ? 1 - sink : 0.45 + Math.sin(time * 14) * 0.25));
+          if (k0 <= 0) continue;
+          const u = clamp01(k0), y = (1 - u * u) * 26 - GJ * sc * 0.22 - sink * GJ * sc * 0.8;
+          o.position.set(b.x, y, b.z); o.rotation.set(Math.sin(seed) * 0.1, b.yaw, Math.cos(seed) * 0.1); o.scale.setScalar(sc);
+          put(goujian, 0xffffff);
+          // aura bilah: dua bidang silang menyala
+          for (let a = 0; a < 2; a++) { o.position.set(b.x, Math.max(0, y), b.z); o.rotation.set(0, b.yaw + a * PI / 2, 0); o.scale.set(sc * 1.2, GJ * sc * 1.1, 1); put(gjAura, QIN_GOLD, (stuck ? 0.5 * (1 - sink) : 0.8)); }
+          if (!stuck) { o.position.set(b.x, y, b.z); o.rotation.set(0, 0, 0); o.scale.set(sc * 0.4, 14, sc * 0.4); put(jianGlow, QIN_PALE, 0.7); continue; }
+          const fade = 1 - sink;
+          o.position.set(b.x, 0, b.z); o.rotation.set(0, time * 1.5, 0); o.scale.set(b.r * 0.35 * (1.6 - impact * 0.6), 18 * fade, b.r * 0.35 * (1.6 - impact * 0.6));
+          put(pillar, QIN_GOLD, 0.55 * fade); o.scale.set(b.r * 0.15, 22 * fade, b.r * 0.15); put(pillar, QIN_WHITE, 0.8 * fade);
+          for (let i = 0; i < 10 && crack.count < 198; i++) {
+            const a = (i / 10) * TAU + hash(seed + i) * 0.5, L = b.r * (1.1 + hash(seed + i * 3) * 0.9) * impact;
+            o.position.set(b.x, 0.06, b.z); o.rotation.set(0, a, 0); o.scale.set(0.18 + hash(i + seed) * 0.15, 1, L); put(crack, i % 2 ? QIN_GOLD : QIN_PALE, 0.9 * fade);
+          }
+          for (let i = 0; i < 12 && ember.count < 298; i++) {
+            const hh = hash(i * 1.7 + seed), ff = ((b.t - b.d) * 0.9 + hh) % 1, a = i * 2.4 + seed, rr = b.r * 0.5 * (0.3 + hh);
+            o.position.set(b.x + Math.cos(a) * rr, ff * 7, b.z + Math.sin(a) * rr); o.rotation.set(time * 5, i, 0); o.scale.setScalar(1.6 * (1 - ff));
+            put(ember, i % 3 ? QIN_GOLD : QIN_WHITE, fade * (1 - ff));
+          }
+        } else if (b.k === BFX.AKINAKES) {
+          // REVISI v5 Cyrus: akinakes raksasa menyapu setengah lingkaran (warna MATAHARI jingga-emas, bukan sword-qi Qin)
+          if (akinakes.count >= 24) continue;
+          const sw = clamp01((b.t - (b.d - 0.18)) / 0.32), dir = b.y2 < 0 ? -1 : 1, fade = 1 - clamp01((b.t - (b.dur - 0.25)) / 0.25);
+          const a = b.yaw - dir * 1.2 + dir * 2.4 * (1 - Math.pow(1 - sw, 3));
+          o.position.set(b.x + Math.sin(a) * 0.6, 1.5, b.z + Math.cos(a) * 0.6); o.rotation.set(0, a, dir * 0.25); o.scale.setScalar(b.r * 0.55 * fade);
+          put(akinakes, 0xffffff);
+          if (sw > 0) {
+            o.position.set(b.x, 1.45, b.z); o.rotation.set(0, b.yaw, 0);
+            o.scale.set(b.r * 1.2, 1, b.r * 1.2); put(fanTrail, SUN, (1 - sw * 0.5) * fade * 0.9);
+            o.scale.set(b.r * 1.05, 1, b.r * 1.05); o.position.y = 1.5; put(fanTrail, SUN_HOT, (1 - sw * 0.6) * fade * 0.8);
+          }
+        } else if (b.k === BFX.SAGARIS) {
+          // REVISI v5 Cyrus: kapak sagaris raksasa muncul dari pusaran pasir, terangkat, lalu menghantam di detik d
+          if (sagaris.count >= 16) continue;
+          const lift = clamp01(b.t / Math.max(0.1, b.d - 0.25)), chop = clamp01((b.t - (b.d - 0.25)) / 0.25), stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.35)) / 0.35);
+          o.position.set(b.x, 0.07, b.z); o.rotation.set(0, -time * 2, 0); o.scale.setScalar(b.r * (0.6 + lift * 0.5)); put(sigilMesh, SUN, stuck ? 1 - sink : 0.5 + Math.sin(time * 12) * 0.25);
+          const ang = stuck ? 1.35 : -0.9 * lift + 2.25 * chop * chop;             // ayunan: mundur → hantam ke depan
+          const sc = b.r * 0.45;
+          o.position.set(b.x - Math.sin(b.yaw) * 2.2 * sc, -sink * 3, b.z - Math.cos(b.yaw) * 2.2 * sc);
+          o.rotation.set(ang, b.yaw, 0, "YXZ"); o.scale.setScalar(sc * (0.4 + lift * 0.6)); put(sagaris, 0xffffff);
+          o.rotation.order = "XYZ";
+          if (stuck) {
+            const k = clamp01((b.t - b.d) / 0.3), fade = 1 - sink;
+            for (let i = 0; i < 8 && crack.count < 198; i++) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, (i / 8) * TAU + seed, 0); o.scale.set(0.3, 1, b.r * 1.4 * k); put(crack, SUN, 0.85 * fade); }
+            for (let i = 0; i < 14 && ember.count < 298; i++) { const hh = hash(i + seed), ff = ((b.t - b.d) * 1.3 + hh) % 1, a = i * 2.4; o.position.set(b.x + Math.cos(a) * b.r * ff, Math.sin(ff * PI) * 2.5, b.z + Math.sin(a) * b.r * ff); o.rotation.set(time * 4, i, 0); o.scale.setScalar(2.2 * (1 - ff)); put(ember, i % 2 ? 0xe8c890 : SUN, fade * (1 - ff)); }
+          }
+        } else if (b.k === BFX.SUNSPEAR) {
+          // REVISI v5 Cyrus: tombak Abadi berapi terbang 0.4 dtk lalu menancap + lingkar api
+          if (sunSpear.count >= 40 || b.t < b.d - 0.4) continue;
+          const u = clamp01((b.t - (b.d - 0.4)) / 0.4), stuck = b.t >= b.d, sink = clamp01((b.t - (b.dur - 0.3)) / 0.3);
+          v.set(b.x2 - b.x, -b.y, b.z2 - b.z).normalize();
+          o.position.set(b.x + (b.x2 - b.x) * u, b.y * (1 - u) + (stuck ? 1.0 : 0) - sink * 3, b.z + (b.z2 - b.z) * u);
+          o.quaternion.setFromUnitVectors(tmp.set(0, 0, 1), v); o.scale.setScalar(b.r);
+          put(sunSpear, 0xffffff);
+          if (!stuck) { o.scale.set(b.r * 1.3, b.r * 1.3, 7); put(spearTrail, SUN, 0.85); }
+          o.quaternion.identity();
+          if (stuck) { o.position.set(b.x2, 0.07, b.z2); o.rotation.set(0, time, 0); o.scale.setScalar(b.r * 1.4 * (1 + clamp01((b.t - b.d) / 0.2) * 0.5)); put(sigilMesh, SUN, 1 - sink); }
+        } else if (b.k === BFX.SUNDISC) {
+          // REVISI v5 Cyrus: cakram matahari bergerigi bergulir tegak sepanjang jalur + jejak api di lantai
+          if (sunDisc.count >= 24) continue;
+          const yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), len = Math.hypot(b.x2 - b.x, b.z2 - b.z);
+          const u = b.t < b.d ? 0 : flash(b), fade = Math.min(1, (1 - u) * 4);
+          const px = b.x + (b.x2 - b.x) * u, pz = b.z + (b.z2 - b.z) * u, R = b.r;
+          o.position.set(px, R * 1.05, pz); o.rotation.set(0, yaw + PI / 2, -(b.t * 14), "YXZ");
+          o.scale.setScalar(R * (b.t < b.d ? clamp01(b.t / Math.max(0.1, b.d)) : 1) * fade); put(sunDisc, 0xffffff);
+          o.scale.setScalar(R * 1.6 * fade); put(discGlow, SUN, 0.6 * fade);
+          o.rotation.order = "XYZ";
+          if (u > 0) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, yaw, 0); o.scale.set(R * 0.8, 1, len * u); put(crack, SUN, 0.75 * fade); }
+          for (let i = 0; i < 6 && ember.count < 298; i++) { const hh = hash(i + seed), ff = (time * 2 + hh) % 1; o.position.set(px - Math.sin(yaw) * ff * 2 + (hh - 0.5) * R, ff * 2.5, pz - Math.cos(yaw) * ff * 2); o.rotation.set(time, i, 0); o.scale.setScalar(2 * (1 - ff)); put(ember, i % 2 ? SUN_HOT : SUN, fade * (1 - ff)); }
         } else if (b.k === BFX.RAY) {
           if (b.t < b.d || rayFloor.count >= 40) continue;
           const u = flash(b), k = (1 - u) * Math.min(1, (b.t - b.d) * 10);
@@ -493,7 +647,10 @@ export function createBossFx() {
           for (let k = 0; k < 2; k++) { o.rotation.set(time * (k ? 5 : -4), yaw + k * 1.2, time * 3); o.scale.setScalar(qb.r * (0.75 + k * 0.2) * pop); put(bubbleRing, k ? QIN_WHITE : QIN_GOLD, 0.9); }
         } else {
           // White Tiger: tebasan sword-qi raksasa (bukan lengkung V)
-          qinSlash(qb.x, qb.z, yaw, qb.r * 1.2, 9, qb.hit ? 0.5 : 1, 0.45, time, qb.x * 0.7 + qb.z, 0.8);
+          // REVISI v5: berdiri DI LANTAI (ujung sabit menyentuh tanah) + retakan & debu sepanjang jalur — tidak melayang
+          qinSlash(qb.x, qb.z, yaw, qb.r * 1.2, 9, qb.hit ? 0.5 : 1, 0, time, qb.x * 0.7 + qb.z, 0.8);
+          if (crack.count < 196) { o.position.set(qb.x, 0.06, qb.z); o.rotation.set(0, yaw + PI, 0); o.scale.set(qb.r * 0.5, 1, 6); put(crack, QIN_GOLD, 0.8); }
+          for (let i = 0; i < 4 && ember.count < 296; i++) { const ff = (time * 3 + i * 0.25) % 1; o.position.set(qb.x + (hash(i + qb.x) - 0.5) * qb.r * 2, ff * 1.5, qb.z); o.rotation.set(time, i, 0); o.scale.setScalar(2 * (1 - ff)); put(ember, QIN_PALE, 1 - ff); }
         }
       }
       for (const m of pools) {
