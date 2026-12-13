@@ -212,6 +212,13 @@
   margin-left: auto;
 }
 .lobby-chapters { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+/* Kartu chapter: grid di layar lebar, scroll horizontal di HP */
+.lobby-chapter-row { display: grid; }
+.lobby-chapter-row > .chapter-card { min-height: 9.5rem; }
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+  .lobby-chapter-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .4rem; -webkit-overflow-scrolling: touch; }
+  .lobby-chapter-row > .chapter-card { flex: 0 0 min(15.5rem, 78%); scroll-snap-align: start; }
+}
 .lobby-range { accent-color: #f5c542; height: 1.25rem; }
 @media (orientation: landscape) and (max-height: 430px) {
   .lobby-side { gap: .45rem; }
