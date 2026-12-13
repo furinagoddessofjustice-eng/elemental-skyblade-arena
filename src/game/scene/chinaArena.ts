@@ -436,13 +436,13 @@ function spectatorGeometry() {
   // REVISI HD: penonton berbentuk utuh — kaki duduk, badan berjubah, lengan terangkat bersorak, kepala, rambut sanggul/topi.
   const L: THREE.BufferGeometry[] = [];
   put(L, box(0.42, 0.18, 0.5), 0xbbbbbb, [0, 0.12, 0.12]);
-  put(L, cyl(0.17, 0.27, 0.7, 8), 0xffffff, [0, 0.52, 0]);
-  put(L, cyl(0.2, 0.2, 0.08, 8), 0xdddddd, [0, 0.66, 0]);
-  for (const s of [-1, 1]) { put(L, cyl(0.05, 0.06, 0.48, 6), 0xffffff, [s * 0.26, 0.98, 0.04], [0, 0, s * -0.35]); put(L, sph(0.06, 6, 5), 0xf0d0b0, [s * 0.35, 1.2, 0.05]); }
-  put(L, cyl(0.06, 0.07, 0.1, 6), 0xf0d0b0, [0, 0.93, 0]);
-  put(L, sph(0.15, 10, 8), 0xf0d0b0, [0, 1.07, 0]);
-  put(L, sph(0.155, 10, 6), 0x222222, [0, 1.12, -0.03], Z, [1, 0.7, 1]);
-  put(L, sph(0.07, 6, 5), 0x222222, [0, 1.25, -0.04]);
+  put(L, cyl(0.17, 0.27, 0.7, 6), 0xffffff, [0, 0.52, 0]);
+  put(L, cyl(0.2, 0.2, 0.08, 6), 0xdddddd, [0, 0.66, 0]);
+  for (const s of [-1, 1]) { put(L, cyl(0.05, 0.06, 0.48, 4), 0xffffff, [s * 0.26, 0.98, 0.04], [0, 0, s * -0.35]); put(L, sph(0.06, 4, 3), 0xf0d0b0, [s * 0.35, 1.2, 0.05]); }
+  put(L, cyl(0.06, 0.07, 0.1, 4), 0xf0d0b0, [0, 0.93, 0]);
+  put(L, sph(0.15, 7, 5), 0xf0d0b0, [0, 1.07, 0]);
+  put(L, sph(0.155, 7, 4), 0x222222, [0, 1.12, -0.03], Z, [1, 0.7, 1]);
+  put(L, sph(0.07, 4, 3), 0x222222, [0, 1.25, -0.04]);
   return mergeList(L);
 }
 /** Prajurit Terakota Qin (statis, instanced): zirah lamellar, jubah, kunciran rambut, tombak ji. */
@@ -576,7 +576,8 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
     const spec = spectatorGeometry();
     const sm = nearFade(new THREE.MeshLambertMaterial({ vertexColors: false }), 10);
     const palette = [0x8a1a1a, 0x1a1a22, 0xc8a040, 0x2a4a6a, 0x5a3a2a, 0x7a6a50, 0x3a5a3a, 0xa83a2a, 0xe0d0b0];
-    const perRow = 150, total = rows * perRow;
+    // REVISI PERFORMA: penonton dikurangi (150 → 76 per baris) + geometri lebih ringan — mencegah crash layar putih di HP.
+    const perRow = 76, total = rows * perRow;
     const mesh = new THREE.InstancedMesh(spec, sm, total);
     const base: THREE.Matrix4[] = [], ph: number[] = [];
     const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3(), cc = new THREE.Color();
@@ -965,12 +966,15 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
   for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, sp = new THREE.Sprite(mistMat); sp.scale.set(30, 8, 1); sp.position.set(Math.cos(a) * (yardR - 6), 2, Math.sin(a) * (yardR - 6)); group.add(sp); }
 
   const _mm = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+  let crowdClock = 0;
   return {
     group,
     update(t: number, dt: number) {
       for (const f of anim) f(t, dt);
       // penonton bersorak: lompat kecil bergelombang mengelilingi tribun
-      for (const c of crowdList) {
+      // REVISI PERFORMA: animasi penonton cukup 20x per detik (bukan tiap frame)
+      crowdClock += dt;
+      if (crowdClock >= 0.05) for (const c of crowdList) {
         const wave = t * 1.6;
         for (let i = 0; i < c.base.length; i += 1) {
           const bm = c.base[i]!;
@@ -984,6 +988,7 @@ export function createChinaArena(radius: number, mode: "plaza" | "colosseum"): C
         }
         c.mesh.instanceMatrix.needsUpdate = true;
       }
+      if (crowdClock >= 0.05) crowdClock = 0;
     },
   };
 }
