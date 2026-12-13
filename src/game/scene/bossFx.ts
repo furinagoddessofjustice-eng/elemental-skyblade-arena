@@ -145,7 +145,7 @@ export function createBossFx() {
   const jianBlade = inst(jianBladePB.geometry("lit")!, toon(), 60);
   const jianHiltPB = new PB()
     .add(plate([[-0.62, 0.05], [-0.2, -0.12], [0, -0.2], [0.2, -0.12], [0.62, 0.05], [0.5, 0.2], [0.18, 0.12], [0, 0.22], [-0.18, 0.12], [-0.5, 0.2]], 0.2, 0.03), 0xe8b440)
-    .add(sph(0.11, 10, 8), 0x3ad8c0, [0, 0.02, 0.1])
+    .add(sph(0.11, 10, 8), 0xfff0b8, [0, 0.02, 0.1])
     .add(cyl(0.085, 0.095, 1.0, 10), 0x2a1810, [0, 0.66, 0])
     .add(cyl(0.1, 0.1, 0.06, 10), 0xe8b440, [0, 0.3, 0]).add(cyl(0.1, 0.1, 0.06, 10), 0xe8b440, [0, 1.0, 0])
     .add(new THREE.TorusGeometry(0.16, 0.045, 8, 16), 0xe8b440, [0, 1.3, 0])
@@ -169,6 +169,54 @@ export function createBossFx() {
   // ---------- REVISI v4: gelembung angin Tortoise Ripple (bola bening + cincin pusaran)
   const bubble = inst(new THREE.SphereGeometry(1, 18, 12), add(0.28), 12);
   const bubbleRing = inst(new THREE.TorusGeometry(1.05, 0.06, 6, 28), add(0.8), 24);
+
+  // ---------- REVISI Qin Shi Huang (HD, ala Records of Ragnarok): tebasan "sword-qi" emas berbentuk bulan sabit 3D
+  //            yang miring diagonal (bukan lengkung V terbalik), berlapis (cahaya luar · bilah emas · inti putih),
+  //            ada bayangan gerak, retakan tanah bercahaya, dan percikan emas. Satu warna: EMAS–PUTIH.
+  const qinArcGeo = (thick: number, segs = 28) => {
+    const pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, ang = -1.35 + 2.7 * t, w = thick * Math.pow(Math.sin(Math.PI * t), 0.7);
+      const back = -0.45 * (1 - Math.cos(ang));          // ujung sabit tertinggal di belakang → bentuk 3D melengkung
+      for (const rr of [1 + w * 0.5, 1 - w * 0.5]) pos.push(Math.sin(ang) * rr, Math.cos(ang) * rr - 0.35, back);
+      if (i < segs) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    return geo;
+  };
+  const qinGlow = inst(qinArcGeo(0.42), add(0.45), 48);
+  const qinBlade = inst(qinArcGeo(0.2), add(0.9), 48);
+  const qinCore = inst(qinArcGeo(0.07), add(1), 48);
+  const qinScar = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, -0.5), add(0.7), 24);
+  const qinSpark = inst(new THREE.OctahedronGeometry(0.12, 0), add(1), 160);
+  const QIN_GOLD = 0xffc23a, QIN_PALE = 0xffe7a0, QIN_WHITE = 0xfffbef;
+  /** Gambar satu tebasan Qin di titik (x,z) menghadap yaw. w = setengah lebar, h = tinggi, k = kekuatan cahaya. */
+  const qinSlash = (x: number, z: number, yaw: number, w: number, h: number, k: number, roll: number, time: number, seed: number, trail: number) => {
+    if (qinBlade.count >= 46) return;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    // bayangan gerak (afterimage) di belakang
+    for (let a = 2; a >= 1; a--) {
+      const off = a * 0.9 * trail;
+      o.position.set(x - fx * off, h * 0.5, z - fz * off); o.rotation.set(0, yaw, roll, "YXZ"); o.scale.set(w, h * 0.5, w);
+      put(qinGlow, QIN_GOLD, k * (0.35 - a * 0.1));
+    }
+    o.position.set(x, h * 0.5, z); o.rotation.set(0, yaw, roll, "YXZ");
+    o.scale.set(w * 1.08, h * 0.54, w); put(qinGlow, QIN_GOLD, k * 0.8);
+    o.scale.set(w, h * 0.5, w); put(qinBlade, QIN_PALE, k);
+    o.scale.set(w * 0.98, h * 0.49, w); put(qinCore, QIN_WHITE, k);
+    o.rotation.order = "XYZ";
+    // percikan emas di sepanjang tepi bilah
+    for (let i = 0; i < 6 && qinSpark.count < 158; i++) {
+      const hh = hash(i + seed), ff = (time * 2.2 + hh) % 1, ang = -1.2 + 2.4 * hh;
+      const lx = Math.sin(ang) * w * (1 + ff * 0.4), ly = (Math.cos(ang) - 0.35) * h * 0.5 * (1 + ff * 0.3);
+      const cr = Math.cos(roll), sr = Math.sin(roll), rx = lx * cr - ly * sr, ry = lx * sr + ly * cr;
+      o.position.set(x + fz * rx - fx * ff * 1.5, h * 0.5 + ry, z - fx * rx - fz * ff * 1.5);
+      o.rotation.set(time * 9 + i, time * 7, 0); o.scale.setScalar((1 - ff) * (0.8 + w * 0.15));
+      put(qinSpark, i % 2 ? QIN_WHITE : QIN_GOLD, k * (1 - ff));
+    }
+  };
 
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
 
@@ -411,6 +459,17 @@ export function createBossFx() {
           o.position.set(b.x + (b.x2 - b.x) * u, 0.05, b.z + (b.z2 - b.z) * u);
           o.rotation.set(0, yaw, 0); o.scale.set(b.r, b.y2 || 4, 1);
           put(wave, c, fade); put(waveCore, hot, fade);
+        } else if (b.k === BFX.QINWAVE) {
+          // REVISI Qin: tebasan sword-qi emas melaju dari (x,z) ke (x2,z2) + retakan tanah bercahaya di belakangnya
+          if (b.t < b.d) continue;
+          const u = flash(b), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), fade = Math.min(1, (1 - u) * 3) * Math.min(1, (b.t - b.d) * 10);
+          const len = Math.hypot(b.x2 - b.x, b.z2 - b.z), px = b.x + (b.x2 - b.x) * u, pz = b.z + (b.z2 - b.z) * u;
+          const roll = (hash(seed) < 0.5 ? -1 : 1) * (0.35 + hash(seed + 3) * 0.25);
+          qinSlash(px, pz, yaw, b.r, b.y2 || 4, fade, roll, time, seed, 1);
+          if (qinScar.count < 24 && len * u > 0.1) {
+            o.position.set(px, 0.06, pz); o.rotation.set(0, yaw, 0); o.scale.set(Math.max(0.3, b.r * 0.22), 1, len * u);
+            put(qinScar, QIN_GOLD, 0.8 * (1 - u * 0.6));
+          }
         } else if (b.k === BFX.RAY) {
           if (b.t < b.d || rayFloor.count >= 40) continue;
           const u = flash(b), k = (1 - u) * Math.min(1, (b.t - b.d) * 10);
@@ -429,12 +488,12 @@ export function createBossFx() {
           if (bubble.count >= 12) continue;
           const pop = qb.hit ? 1.6 : 1;
           o.position.set(qb.x, qb.y, qb.z); o.rotation.set(0, 0, 0); o.scale.setScalar(qb.r * pop);
-          put(bubble, 0xcff4ff, qb.hit ? 0.5 : 1);
-          for (let k = 0; k < 2; k++) { o.rotation.set(time * (k ? 5 : -4), yaw + k * 1.2, time * 3); o.scale.setScalar(qb.r * (0.75 + k * 0.2) * pop); put(bubbleRing, k ? 0xffffff : 0x9fe6ff, 0.9); }
+          // REVISI Qin: gelembung angin kini emas–putih (tanpa biru), selaras aura Qin
+          put(bubble, QIN_PALE, qb.hit ? 0.4 : 0.8);
+          for (let k = 0; k < 2; k++) { o.rotation.set(time * (k ? 5 : -4), yaw + k * 1.2, time * 3); o.scale.setScalar(qb.r * (0.75 + k * 0.2) * pop); put(bubbleRing, k ? QIN_WHITE : QIN_GOLD, 0.9); }
         } else {
-          if (wave.count >= 40) continue;
-          o.position.set(qb.x, 0.05, qb.z); o.rotation.set(0, yaw, 0); o.scale.set(qb.r * 1.2, 9, 1);
-          put(wave, 0xffd866, qb.hit ? 0.5 : 1); put(waveCore, 0xfff4c8, qb.hit ? 0.5 : 1);
+          // White Tiger: tebasan sword-qi raksasa (bukan lengkung V)
+          qinSlash(qb.x, qb.z, yaw, qb.r * 1.2, 9, qb.hit ? 0.5 : 1, 0.45, time, qb.x * 0.7 + qb.z, 0.8);
         }
       }
       for (const m of pools) {
