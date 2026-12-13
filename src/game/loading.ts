@@ -27,3 +27,25 @@ export function withLoading(text: string, sub: string, fn: () => void, minMs = 9
     }
   }));
 }
+// ---------------------------------------------------------------- REVISI v8: loading awal (boot)
+/** Layar loading pertama saat game dibuka: tetap tampil sampai pemandangan Uruk di lobby selesai dirender & frame stabil,
+ *  baru setelah itu notifikasi "Miringkan HP" boleh muncul (tidak lagi tiba-tiba di atas layar kosong). */
+export const useBoot = create<{ done: boolean; progress: number }>(() => ({ done: false, progress: 0 }));
+let bootStarted = false;
+export function startBootWatch(minMs = 2600, maxMs = 9000) {
+  if (bootStarted) return;
+  bootStarted = true;
+  const t0 = performance.now();
+  let last = t0, smooth = 0;
+  const tick = () => {
+    const now = performance.now(), dt = now - last; last = now;
+    smooth = dt < 40 ? smooth + 1 : 0;
+    const el = now - t0;
+    // progres terasa jalan terus, tapi baru 100% saat frame stabil
+    const p = Math.min(0.94, el / (minMs * 1.15)) * 0.85 + Math.min(1, smooth / 20) * 0.15;
+    if ((el >= minMs && smooth >= 20) || el > maxMs) { useBoot.setState({ done: true, progress: 1 }); return; }
+    useBoot.setState({ progress: p });
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
