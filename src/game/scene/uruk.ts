@@ -213,7 +213,17 @@ export function createUruk() {
       y += h; ww *= 0.72;
     }
     const fx = Math.sin(rot), fz = Math.cos(rot);
-    cp.add(box(w * 0.14, (y + 12) * 0.98, w * 0.55), SAND, [x + fx * w * 0.45, (y - 12) / 2, z + fz * w * 0.45], [-0.75, rot, 0]); // tangga
+    // REVISI v5: tangga BERUNDAK sungguhan (dulu satu balok miring yang terlihat "nyasar" menimpa rumah).
+    // Tiap anak tangga = balok dari tanah, hanya diputar di sumbu Y → selalu menempel rapi ke muka ziggurat.
+    {
+      const H = y + 12, zTop = (ww / 0.72) * 0.85 * 0.5, zBase = w * 0.85 * 0.5 + H * 0.5, N = 28, run = (zBase - zTop) / N, sw = w * 0.13;
+      for (let k = 0; k < N; k++) {
+        const hk = (H * (k + 1)) / N, lz = zBase - (k + 0.5) * run;
+        cp.add(box(sw, hk, run * 1.02), k % 2 ? SAND : CREAM, [x + fx * lz, -12 + hk / 2, z + fz * lz], [0, rot, 0]);
+        for (const s2 of [-1, 1]) cp.add(box(0.5, 0.9, run * 1.02), GOLD2, [x + fx * lz + fz * s2 * (sw / 2 + 0.25), -12 + hk + 0.45, z + fz * lz - fx * s2 * (sw / 2 + 0.25)], [0, rot, 0]);
+        if (k % 7 === 6) for (const s2 of [-1, 1]) lamp(x + fx * lz + fz * s2 * (sw / 2 + 0.6), -12 + hk + 2, z + fz * lz - fx * s2 * (sw / 2 + 0.6), 3.5 * scale);
+      }
+    }
     cp.add(box(ww * 1.1, 5 * scale, ww), GOLD, [x, y + 2.5 * scale, z], [0, rot, 0]);
     cp.aim(cone(ww * 0.5, 4 * scale, 4), GOLD, [x, y + 5 * scale, z], [0, 1, 0]);
     lamp(x, y + 7 * scale, z, 14 * scale);
@@ -232,20 +242,51 @@ export function createUruk() {
     cp.add(box(7.4, 0.6, 7.4), GOLD2, [x, -12 + h * 0.7, z], [0, a, 0]);
     lamp(x, -12 + h + 3, z, 7);
   }
-  // rumah-rumah beratap datar dengan jendela menyala
-  for (let i = 0; i < 220; i++) {
-    const a = rr(i * 3) * TAU, r = 60 + rr(i * 5) * 85;
-    if (Math.abs(Math.atan2(Math.sin(a + PI / 2), Math.cos(a + PI / 2))) < 0.25 && r < 120) continue; // jalan raya menuju E-anna
-    const x = Math.cos(a) * r, z = Math.sin(a) * r, w = 4 + rr(i) * 5, h = 3 + rr(i + 1) * 6;
-    cp.add(box(w, h, w * (0.7 + rr(i + 2) * 0.5)), i % 3 ? MUD : SAND, [x, -12 + h / 2, z], [0, a, 0]);
-    if (i % 2 === 0) cp.add(box(0.6, 0.8, 0.1), 0xffb94d, [x + Math.cos(a) * -w * 0.52, -12 + h * 0.55, z + Math.sin(a) * -w * 0.52], [0, a + PI / 2, 0], 1, "glow");
+  // REVISI v5: perumahan HD — rumah bata lumpur menghadap pusat kota, bertingkat, parapet atap, pintu kayu,
+  // jendela menyala, tenda kain di atap, pot & tanaman; disusun per cincin agar tidak saling tumpang tindih.
+  const AWN = [0xb8332a, 0x2f5fa8, 0xd9a43a, 0xe8dcc0];
+  const placed: [number, number, number][] = [];
+  for (let i = 0; i < 420 && placed.length < 260; i++) {
+    const a = rr(i * 3) * TAU, r = 60 + rr(i * 5) * 92;
+    if (Math.abs(Math.atan2(Math.sin(a + PI / 2), Math.cos(a + PI / 2))) < 0.25 && r < 125) continue; // jalan raya menuju E-anna
+    const x = Math.cos(a) * r, z = Math.sin(a) * r, w = 4 + rr(i) * 4.5, dpt = w * (0.75 + rr(i + 2) * 0.4), h = 3.2 + rr(i + 1) * 4.5;
+    if (Math.hypot(x, z + 150) < 62 || Math.hypot(x + 120, z + 90) < 40 || Math.hypot(x - 125, z + 80) < 42 || Math.hypot(x + 95, z - 120) < 34) continue; // jangan tabrak ziggurat & tangganya
+    if (Math.abs(x) < 14 && z > Math.max(58, R + 16) && z < Math.max(64, R + 22) + 66) continue;              // jalan pasar selatan
+    if (placed.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < (pr + w) * 0.62)) continue;
+    placed.push([x, z, w]);
+    const th = Math.atan2(-x, -z), fx = Math.sin(th), fz = Math.cos(th), lx = Math.cos(th), lz = -Math.sin(th);
+    const wall = i % 3 ? MUD : i % 2 ? SAND : CREAM;
+    cp.add(box(w, h, dpt), wall, [x, -12 + h / 2, z], [0, th, 0]);
+    cp.add(box(w + 0.3, 0.5, dpt + 0.3), STONE, [x, -12 + h + 0.25, z], [0, th, 0]);                  // parapet atap
+    let top = h;
+    if (i % 3 === 0) { const h2 = 2.6 + rr(i + 7) * 2; cp.add(box(w * 0.55, h2, dpt * 0.55), wall, [x - lx * w * 0.18, -12 + h + h2 / 2, z - lz * w * 0.18], [0, th, 0]); cp.add(box(w * 0.58, 0.4, dpt * 0.58), STONE, [x - lx * w * 0.18, -12 + h + h2 + 0.2, z - lz * w * 0.18], [0, th, 0]); top = h + h2; }
+    cp.add(box(1.2, 2.1, 0.2), 0x4a2c16, [x + fx * (dpt / 2 + 0.05), -12 + 1.05, z + fz * (dpt / 2 + 0.05)], [0, th, 0]);       // pintu kayu
+    cp.add(box(1.6, 0.25, 0.3), GOLD2, [x + fx * (dpt / 2 + 0.1), -12 + 2.25, z + fz * (dpt / 2 + 0.1)], [0, th, 0]);
+    for (const s2 of [-1, 1]) if (rr(i + s2 * 9) > 0.35) cp.add(box(0.7, 0.8, 0.12), 0xffb94d, [x + fx * (dpt / 2 + 0.06) + lx * s2 * w * 0.3, -12 + Math.min(h - 1, 2.6), z + fz * (dpt / 2 + 0.06) + lz * s2 * w * 0.3], [0, th, 0], 1, "glow");
+    if (i % 4 === 1) {                                                                                  // tenda kain di atap
+      cp.add(box(w * 0.5, 0.12, dpt * 0.45), AWN[i % 4]!, [x + fx * dpt * 0.2, -12 + h + 2.1, z + fz * dpt * 0.2], [0.12, th, 0]);
+      for (const s2 of [-1, 1]) cp.add(cyl(0.07, 0.07, 2, 5), TRUNK, [x + fx * dpt * 0.38 + lx * s2 * w * 0.24, -12 + h + 1, z + fz * dpt * 0.38 + lz * s2 * w * 0.24]);
+    }
+    if (i % 5 === 2) cp.add(cyl(0.35, 0.25, 0.6, 7), 0xa0522d, [x + lx * w * 0.3, -12 + top + 0.8, z + lz * w * 0.3]).add(sph(0.6, 7, 5), PALM, [x + lx * w * 0.3, -12 + top + 1.4, z + lz * w * 0.3]);
+  }
+  // pasar beratap kain warna-warni di sepanjang jalan raya selatan
+  for (let k = 0; k < 14; k++) for (const sx of [-1, 1]) {
+    const zz = Math.max(64, R + 22) + k * 4.4, xx = sx * 9;
+    cp.add(box(3.4, 0.15, 3.2), AWN[(k + (sx > 0 ? 1 : 0)) % 4]!, [xx, -12 + 3.1, zz], [0, 0, sx * 0.18]);
+    for (const c of [-1, 1]) cp.add(cyl(0.08, 0.08, 3, 5), TRUNK, [xx + c * 1.5, -12 + 1.5, zz + 1.4]);
+    cp.add(box(2.8, 0.9, 1.4), TRUNK, [xx, -12 + 0.45, zz]).add(sph(0.4, 6, 4), k % 2 ? 0xd8a040 : 0x9a3a28, [xx - 0.6, -12 + 1.1, zz]).add(sph(0.4, 6, 4), 0x6a9a3a, [xx + 0.6, -12 + 1.1, zz]);
+    if (k % 3 === 0) lamp(xx, -12 + 3.8, zz, 3.5);
   }
   // tembok kota melingkar dengan menara jaga
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * TAU, r = 165;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     cp.add(box(17, 12, 4), STONE, [x, -6, z], [0, -a + PI / 2, 0]);
-    if (i % 4 === 0) { cp.add(box(7, 18, 7), MUD, [x, -3, z], [0, -a, 0]); lamp(x, 7.5, z, 6); }
+    // REVISI v5: pita bata lapis berglasir + relief hewan emas + gerigi tembok
+    cp.add(box(17.1, 2.2, 4.1), LAPIS, [x, -4, z], [0, -a + PI / 2, 0]);
+    cp.add(box(1.6, 1.2, 0.2), GOLD, [x - Math.cos(a) * 2.1, -4, z - Math.sin(a) * 2.1], [0, -a + PI / 2, 0], 1, "glow");
+    for (let c = -2; c <= 2; c++) cp.add(box(1.6, 1.6, 4.2), STONE, [x - Math.sin(a) * c * 3.4, 0.8, z + Math.cos(a) * c * 3.4], [0, -a + PI / 2, 0]);
+    if (i % 4 === 0) { cp.add(box(7, 18, 7), MUD, [x, -3, z], [0, -a, 0]); cp.add(box(7.4, 2.4, 7.4), LAPIS, [x, 1, z], [0, -a, 0]); for (let c = 0; c < 4; c++) { const ca = -a + c * PI / 2 + PI / 4; cp.add(box(1.8, 2, 1.8), MUD, [x + Math.cos(ca) * 3, 7, z + Math.sin(ca) * 3]); } lamp(x, 7.5, z, 6); }
   }
   // pilar batu raksasa dengan lentera api emas
   for (let i = 0; i < 14; i++) {
