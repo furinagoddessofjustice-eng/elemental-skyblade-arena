@@ -7,7 +7,6 @@ import type { BossRig } from "./bosses";
 import type { Game } from "../engine";
 import { gilgamesh, type Anim } from "./heroes";
 import { GIL_Q, KING } from "../rules";
-import { buildWorldBossesHD } from "./worldBossesHD";
 
 const PI = Math.PI;
 
@@ -220,7 +219,5 @@ function kingOfHeroes(): BossRig {
   };
 }
 
-export function buildWorldBosses(): BossRig[] {
-  // Model HD baru untuk 4 World Boss; model lama tetap disimpan di file ini sebagai cadangan.
-  return [...buildWorldBossesHD(), kingOfHeroes()];
-}
+/** Lantai 101: model Gilgamesh (dibangun saat dibutuhkan). */
+export function buildKingRig(): BossRig { return kingOfHeroes(); }
