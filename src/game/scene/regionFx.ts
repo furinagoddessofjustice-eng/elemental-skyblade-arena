@@ -1,0 +1,362 @@
+// REGION BARU — efek visual skill Nusantara (Lantai 21-30) & Jepang (Lantai 31-40).
+// Sengaja TIDAK meniru efek World Boss lain: keris berluk emas, batu candi, akar batu, motif Surya Majapahit,
+// tebasan sabit tinta (sumi), siluet pasukan, garis peluru teppo, kipas api, kelopak sakura, rubah api biru,
+// kepala ular Orochi, gada kanabō, asap teluh — plus pilar candi tempat berlindung & penembak teppo yang terlihat.
+import * as THREE from "three";
+import { BFX, regionView, type BFx, type Game } from "../engine";
+import { box, cone, cyl, mats } from "./builders";
+import { createFlamePool } from "./fireFx";
+
+const PI = Math.PI, TAU = PI * 2;
+const COL = [0x9fe6ff, 0xffd866, 0x6b7cc0, 0xb46cff, 0xff5a2a, 0x7dffa0, 0xffffff, 0xc89a5a, 0x4aa8ff];
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return s - Math.floor(s); };
+function add(opacity = 1) {
+  return new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+}
+/** Tekstur motif Surya Majapahit (bintang 8 sudut + 8 sinar lengkung) — alpha putih untuk diwarnai. */
+function suryaTexture() {
+  const S = 512, c = document.createElement("canvas"); c.width = c.height = S;
+  const x = c.getContext("2d")!, C = S / 2;
+  x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineWidth = 10;
+  x.beginPath(); x.arc(C, C, C - 12, 0, TAU); x.stroke();
+  x.lineWidth = 5; x.beginPath(); x.arc(C, C, C - 40, 0, TAU); x.stroke();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU, r0 = C * 0.42, r1 = C - 46;
+    x.beginPath(); x.moveTo(C + Math.cos(a - 0.08) * r0, C + Math.sin(a - 0.08) * r0);
+    x.quadraticCurveTo(C + Math.cos(a + 0.12) * (r0 + r1) / 2, C + Math.sin(a + 0.12) * (r0 + r1) / 2, C + Math.cos(a) * r1, C + Math.sin(a) * r1);
+    x.quadraticCurveTo(C + Math.cos(a - 0.2) * (r0 + r1) / 2, C + Math.sin(a - 0.2) * (r0 + r1) / 2, C + Math.cos(a + 0.08) * r0, C + Math.sin(a + 0.08) * r0);
+    x.fill();
+  }
+  x.beginPath();
+  for (let i = 0; i <= 16; i++) { const a = (i / 16) * TAU, r = i % 2 ? C * 0.22 : C * 0.4; i ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
+  x.closePath(); x.globalAlpha = 0.7; x.fill(); x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Tekstur tebasan tinta sumi (sabit tebal → menipis, tepi berserat). */
+function sumiTexture() {
+  const W = 512, H = 128, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d")!;
+  for (let k = 0; k < 40; k++) {
+    const y = H * (0.25 + (k / 40) * 0.5), a = 0.15 + 0.85 * Math.sin((k / 40) * PI);
+    x.strokeStyle = `rgba(255,255,255,${a * 0.5})`; x.lineWidth = 2 + Math.random() * 3;
+    x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(W * 0.3, y - 10 + Math.random() * 20, W * 0.7, y - 8 + Math.random() * 16, W * (0.75 + Math.random() * 0.25), H / 2 + (y - H / 2) * 0.2); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Kelopak sakura (sprite kecil berwarna). */
+function petalTexture() {
+  const S = 64, c = document.createElement("canvas"); c.width = c.height = S;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#fff"; x.beginPath(); x.moveTo(32, 6); x.bezierCurveTo(58, 18, 52, 50, 32, 58); x.bezierCurveTo(12, 50, 6, 18, 32, 6); x.fill();
+  x.globalCompositeOperation = "destination-out"; x.beginPath(); x.moveTo(26, 6); x.lineTo(32, 16); x.lineTo(38, 6); x.fill();
+  return new THREE.CanvasTexture(c);
+}
+function smokeTexture() {
+  const S = 128, c = document.createElement("canvas"); c.width = c.height = S;
+  const x = c.getContext("2d")!, g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(0.5, "rgba(255,255,255,0.35)"); g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, S, S); return new THREE.CanvasTexture(c);
+}
+
+export function createRegionFx() {
+  const root = new THREE.Group(); root.name = "region-fx";
+  const o = new THREE.Object3D(), col = new THREE.Color(), v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const pools: THREE.InstancedMesh[] = [];
+  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col.set(0xffffff));
+    root.add(m); pools.push(m); return m;
+  };
+  const toon = () => new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: mats().grad });
+  const put = (m: THREE.InstancedMesh, c: number, k = 1) => {
+    if (m.count >= m.instanceMatrix.count) return;
+    o.updateMatrix(); const i = m.count++; m.setMatrixAt(i, o.matrix); col.set(c); if (k !== 1) col.multiplyScalar(k); m.setColorAt(i, col);
+  };
+  const fire = createFlamePool(160); root.add(fire.mesh);
+
+  // ---- geometri
+  // keris berluk (7 lekuk) memanjang +Z
+  const kerisGeo = (() => {
+    const pts: THREE.Vector2[] = []; const N = 28;
+    for (let i = 0; i <= N; i++) { const u = i / N, w = 0.16 * (1 - u * 0.85), wav = Math.sin(u * PI * 7) * 0.07 * (1 - u); pts.push(new THREE.Vector2(wav + w, u * 2.4)); }
+    for (let i = N; i >= 0; i--) { const u = i / N, w = 0.16 * (1 - u * 0.85), wav = Math.sin(u * PI * 7) * 0.07 * (1 - u); pts.push(new THREE.Vector2(wav - w, u * 2.4)); }
+    return new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.04, bevelEnabled: false }).translate(0, 0, -0.02).rotateX(PI / 2);
+  })();
+  const keris = inst(kerisGeo, toon(), 24), kerisGlow = inst(kerisGeo.clone().scale(1.5, 1.5, 1.15), add(0.55), 24);
+  const stone = inst(new THREE.BoxGeometry(1, 0.7, 1.3), toon(), 48);
+  const stoneTrim = inst(new THREE.BoxGeometry(1.1, 0.12, 1.4), toon(), 48);
+  const rootSpike = inst(new THREE.ConeGeometry(0.35, 1.8, 5).translate(0, 0.9, 0), toon(), 120);
+  const ring = inst(new THREE.RingGeometry(0.92, 1, 96).rotateX(-PI / 2), add(0.85), 32);
+  const ringInner = inst(new THREE.RingGeometry(0.6, 1, 96).rotateX(-PI / 2), add(0.25), 32);
+  const disc = inst(new THREE.CircleGeometry(1, 48).rotateX(-PI / 2), add(0.3), 40);
+  const surya = inst(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: suryaTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 12);
+  const sumiMat = new THREE.MeshBasicMaterial({ map: sumiTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const arcGeo = (() => { const g = new THREE.RingGeometry(0.75, 1, 48, 1, 0, 1); const uv = g.getAttribute("uv") as THREE.BufferAttribute, p = g.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getY(i)); uv.setXY(i, clamp01(a), (r - 0.75) / 0.25); } return g.rotateX(-PI / 2); })();
+  const slash = inst(arcGeo, sumiMat, 24);
+  const laneGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5);
+  const lane = inst(laneGeo, add(0.5), 64), laneCore = inst(laneGeo, add(0.95), 64);
+  const tracer = inst(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).rotateX(PI / 2), add(1), 64);
+  const troop = inst(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6).translate(0, 0.8, 0), toon(), 80);
+  const troopHead = inst(new THREE.ConeGeometry(0.42, 0.3, 10).translate(0, 1.85, 0), toon(), 80);
+  const spear = inst(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 4).rotateX(PI / 2 - 0.1).translate(0, 1.2, 0.8), toon(), 80);
+  const gunBody = inst(new THREE.CylinderGeometry(0.28, 0.34, 1.5, 8).translate(0, 0.75, 0), toon(), 24);
+  const gunHat = inst(new THREE.ConeGeometry(0.5, 0.32, 12).translate(0, 1.7, 0), toon(), 24);
+  const gunBarrel = inst(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6).rotateX(PI / 2).translate(0, 1.25, 0.6), toon(), 24);
+  const muzzle = inst(new THREE.SphereGeometry(0.4, 10, 8), add(0.9), 32);
+  const pillar = inst(new THREE.CylinderGeometry(1.2, 1.5, 7, 8).translate(0, 3.5, 0), toon(), 12);
+  const pillarCap = inst(new THREE.CylinderGeometry(1.7, 1.4, 0.8, 8).translate(0, 7.2, 0), toon(), 12);
+  const pillarAura = inst(new THREE.CylinderGeometry(1.9, 1.9, 7.5, 24, 1, true).translate(0, 3.75, 0), add(0.25), 12);
+  const shard = inst(new THREE.DodecahedronGeometry(0.6, 0), toon(), 72);
+  const bolt = inst(new THREE.CylinderGeometry(0.12, 0.04, 1, 5).translate(0, 0.5, 0), add(1), 48);
+  const orb = inst(new THREE.IcosahedronGeometry(1, 1), add(0.9), 48);
+  const orbHalo = inst(new THREE.IcosahedronGeometry(1, 1), add(0.3), 48);
+  const head = inst(new THREE.ConeGeometry(0.9, 2.4, 8).rotateX(PI / 2), toon(), 16);
+  const eye = inst(new THREE.SphereGeometry(0.16, 8, 6), add(1), 32);
+  const club = inst(new THREE.CylinderGeometry(0.35, 0.25, 2.6, 8).rotateZ(PI / 2), toon(), 8);
+  const petalMat = new THREE.MeshBasicMaterial({ map: petalTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, alphaTest: 0.05 });
+  const petal = inst(new THREE.PlaneGeometry(0.3, 0.3), petalMat, 200);
+  const smokeMat = new THREE.MeshBasicMaterial({ map: smokeTexture(), transparent: true, depthWrite: false, fog: false, opacity: 0.55 });
+  const smoke = inst(new THREE.PlaneGeometry(1, 1), smokeMat, 120);
+  const wave = inst(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true, -0.9, 1.8).translate(0, 0.5, 0), add(0.55), 16);
+  const cam = new THREE.Quaternion();
+
+  const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
+  const warnK = (b: BFx) => (b.d > 0 ? clamp01(b.t / b.d) : 1);
+  const laneAt = (x: number, z: number, x2: number, z2: number, w: number, c: number, k: number, core = false) => {
+    const L = Math.hypot(x2 - x, z2 - z); if (L < 0.01) return;
+    o.position.set(x, 0.07, z); o.rotation.set(0, Math.atan2(x2 - x, z2 - z), 0); o.scale.set(w * 2, 1, L);
+    put(core ? laneCore : lane, c, k);
+  };
+
+  return {
+    root,
+    update(g: Game, time: number, camera?: THREE.Camera) {
+      for (const m of pools) m.count = 0;
+      fire.begin();
+      if (camera) cam.copy(camera.quaternion);
+      // ---- objek arena dari state: pilar candi (Lantai 30) & penembak teppo (Lantai 40)
+      const rv = regionView(g);
+      if (rv) {
+        const ultG = rv.ult && rv.ult.kind === 0;
+        for (const pl of rv.pillars) {
+          const x = Math.cos(pl.a) * pl.r, z = Math.sin(pl.a) * pl.r, sink = pl.crumbleT;
+          o.position.set(x, -sink * 7, z); o.rotation.set(sink * 0.4, pl.a, 0); o.scale.set(1, 1 - sink * 0.6, 1);
+          put(pillar, 0x7a7466); put(pillarCap, 0x8a5a3a);
+          if (ultG && pl.alive) { o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.position.set(x, 0, z); put(pillarAura, 0xffd866, 0.6 + Math.sin(time * 6) * 0.3); }
+        }
+        for (const gn of rv.gunners) {
+          o.position.set(gn.x, 0, gn.z); o.rotation.set(0, gn.yaw, 0); o.scale.setScalar(1);
+          put(gunBody, 0x3a2a24); put(gunHat, 0x1a1a1e); put(gunBarrel, 0x2a2a2e);
+        }
+        if (rv.honnoji > 0) {
+          // api Honno-ji: lingkar api di tepi arena saat Oda di bar nyawa terakhir
+          const R = 31, n = 40;
+          for (let i = 0; i < n; i++) { const a = (i / n) * TAU + time * 0.05; fire.put(Math.cos(a) * R, 0, Math.sin(a) * R, 2.2, (2.4 + hash(i) * 2) * rv.honnoji, 0.8 * rv.honnoji, 0xff6a30); }
+        }
+      }
+      for (let bi = 0; bi < g.bfx.length; bi++) {
+        const b = g.bfx[bi]!;
+        if (b.k < BFX.RKERIS || b.k > BFX.RSMOKE) continue;
+        const c = COL[b.c] ?? 0xffffff, seed = bi * 7.13 + b.x * 0.37 + b.z * 0.51;
+        const life = clamp01(b.t / b.dur), fade = 1 - clamp01((b.t - b.dur * 0.75) / (b.dur * 0.25));
+        switch (b.k) {
+          case BFX.RKERIS: {
+            // Tikaman keris pusaka: garis peringatan emas, lalu keris raksasa melesat + jejak gelombang emas
+            laneAt(b.x, b.z, b.x2, b.z2, b.r, c, 0.25 + warnK(b) * 0.4);
+            const u = flash(b); if (b.t < b.d) break;
+            const yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
+            o.position.set(b.x + (b.x2 - b.x) * u, b.y, b.z + (b.z2 - b.z) * u); o.rotation.set(0, yaw, 0); o.scale.setScalar(1.3);
+            put(keris, 0xe8d8a8); put(kerisGlow, c, fade);
+            laneAt(b.x, b.z, o.position.x, o.position.z, b.r * 0.4, 0xfff0b0, fade, true);
+            break;
+          }
+          case BFX.RSTONE: {
+            // Batu candi berukir jatuh dari langit (warn: lingkaran tanah)
+            o.position.set(b.x, 0.06, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * (0.3 + warnK(b) * 0.7)); put(disc, c, 0.35 * fade);
+            o.scale.setScalar(b.r); put(ringInner, c, 0.6 * fade);
+            const u = b.d > 0 ? clamp01(b.t / b.d) : 1, y = b.yaw === 2 ? 0 : (1 - u * u) * 18;
+            o.position.set(b.x, y + b.r * 0.35, b.z); o.rotation.set(seed * 0.2 + (1 - u) * 2, b.yaw, (1 - u) * 1.2); o.scale.set(b.r * 1.2, b.r * 1.3, b.r * 1.2);
+            if (b.t <= b.d + 0.3 || fade > 0.2) { put(stone, 0x8a8478); o.position.y += b.r * 0.5; put(stoneTrim, 0xb08a50); }
+            if (b.t > b.d && b.t < b.d + 0.6) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + seed, d = (b.t - b.d) * 6; o.position.set(b.x + Math.cos(a) * d, 0.3 + Math.sin((b.t - b.d) * 5) * 0.8, b.z + Math.sin(a) * d); o.scale.setScalar(0.3); put(shard, 0x7a7466); }
+            break;
+          }
+          case BFX.RROOT: {
+            // Akar batu menjalar dari boss → pemain (duri batu muncul berurutan)
+            const L = Math.hypot(b.x2 - b.x, b.z2 - b.z), n = Math.max(4, Math.round(L / 0.9)), grow = clamp01(b.t / Math.max(0.01, b.d));
+            laneAt(b.x, b.z, b.x2, b.z2, b.r, c, 0.25 * fade);
+            for (let i = 0; i < n; i++) {
+              const f = i / (n - 1); if (f > grow) break;
+              const side = (i % 2 ? 1 : -1) * b.r * 0.5 * hash(i + seed);
+              const yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), px = Math.cos(yaw) * side, pz = -Math.sin(yaw) * side;
+              o.position.set(b.x + (b.x2 - b.x) * f + px, -0.2, b.z + (b.z2 - b.z) * f + pz); o.rotation.set((hash(i * 3) - 0.5) * 0.6, i, (hash(i * 5) - 0.5) * 0.6);
+              o.scale.set(b.r * 0.9, b.r * (0.8 + hash(i * 7) * 0.8) * fade, b.r * 0.9); put(rootSpike, b.c === 5 ? 0x3a6a3a : 0x6a5a48);
+            }
+            break;
+          }
+          case BFX.RSTORM: {
+            // Pusaran debu/badai: partikel berputar + cincin (yaw=1 → seluruh arena, ultimate)
+            const R = b.r, n = b.yaw === 1 ? 70 : 28;
+            for (let i = 0; i < n; i++) {
+              const a = (i / n) * TAU + time * (1.5 + hash(i) * 2), rr = R * (0.3 + hash(i * 3.1) * 0.7), y = (hash(i * 5.3) * 4 + time * 3) % 5;
+              o.position.set(b.x + Math.cos(a) * rr, y, b.z + Math.sin(a) * rr); o.quaternion.copy(cam); o.scale.setScalar(1.4 + hash(i) * 1.4); put(smoke, b.c === 1 ? 0xffd890 : b.c === 0 ? 0xbfe6ff : 0xc8a070, 0.6 * fade);
+            }
+            o.rotation.set(0, 0, 0); o.position.set(b.x, 0.08, b.z); o.scale.setScalar(R); put(ring, c, 0.6 * fade);
+            break;
+          }
+          case BFX.RSLASH: {
+            // Tebasan tinta sumi bercahaya (sabit) — y2 = lebar sudut; x2/z2 → gelombang tebasan yang melaju
+            const travel = b.x2 !== b.x || b.z2 !== b.z;
+            const u = flash(b);
+            const cx = travel ? b.x + (b.x2 - b.x) * u : b.x, cz = travel ? b.z + (b.z2 - b.z) * u : b.z;
+            if (travel) laneAt(b.x, b.z, b.x2, b.z2, b.r * 0.5, c, 0.2 * (1 - u));
+            if (b.t < b.d) break;
+            const span = Math.min(TAU, b.y2 || 1.6);
+            o.position.set(cx, b.y, cz); o.rotation.set(0, b.yaw + span / 2 - PI / 2 + (travel ? 0 : (1 - u) * 0.6), 0);
+            o.scale.set(b.r * (0.75 + u * 0.3), 1, b.r * (0.75 + u * 0.3) * (span / 1)); o.scale.z = o.scale.x;
+            // arcGeo menyapu 1 rad; ulangi untuk sudut lebar
+            const segs = Math.max(1, Math.ceil(span));
+            for (let s = 0; s < segs; s++) { o.rotation.y = b.yaw + span / 2 - PI / 2 - s * (span / segs); put(slash, c, 1.3 * (1 - u * 0.8)); }
+            break;
+          }
+          case BFX.RTROOP: {
+            // Siluet pasukan menyerbu (Bhayangkara / ashigaru yari) sepanjang jalur
+            laneAt(b.x, b.z, b.x2, b.z2, 1.4, c, 0.3 * warnK(b));
+            const u = b.t < b.d ? 0 : flash(b), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z), nx = Math.cos(yaw), nz = -Math.sin(yaw);
+            for (let i = 0; i < 5; i++) {
+              const side = (i - 2) * 0.7, lag = Math.abs(i - 2) * 0.06, f = clamp01(u - lag);
+              o.position.set(b.x + (b.x2 - b.x) * f + nx * side, Math.abs(Math.sin(time * 14 + i)) * 0.15, b.z + (b.z2 - b.z) * f + nz * side); o.rotation.set(0.15, yaw, 0); o.scale.setScalar(1);
+              const body = b.c === 4 ? 0x5a2a20 : 0x7a3a22; put(troop, body, fade); put(troopHead, b.c === 4 ? 0x1a1a1e : 0x9a2222, fade); put(spear, 0x6a5038, fade);
+            }
+            break;
+          }
+          case BFX.RBULLET: {
+            // Garis bidik teppo → kilat peluru & jejak asap
+            const k = warnK(b);
+            laneAt(b.x, b.z, b.x2, b.z2, b.r * (0.5 + k * 0.5), 0xff3a20, 0.25 + k * 0.45);
+            if (b.t >= b.d) {
+              const u = clamp01((b.t - b.d) / 0.12), L = Math.hypot(b.x2 - b.x, b.z2 - b.z), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
+              o.position.set(b.x + (b.x2 - b.x) * u * 0.5, b.y, b.z + (b.z2 - b.z) * u * 0.5); o.rotation.set(0, yaw, 0); o.scale.set(1.4, 1.4, L * u); put(tracer, 0xfff0b0, fade);
+              o.position.set(b.x, b.y, b.z); o.scale.setScalar(1.2 * fade); put(muzzle, 0xffa040, fade);
+            }
+            break;
+          }
+          case BFX.RGUNNER: {
+            // Penembak muncul dari tanah membawa teppo (sebelum barisan menembak)
+            const u = clamp01(b.t / 0.35);
+            o.position.set(b.x, (u - 1) * 2, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(1);
+            put(gunBody, 0x3a2a24); put(gunHat, 0x1a1a1e); put(gunBarrel, 0x2a2a2e);
+            if (b.t > b.d && b.t < b.d + 0.18) { o.position.set(b.x + Math.sin(b.yaw) * 1.3, 1.25, b.z + Math.cos(b.yaw) * 1.3); o.scale.setScalar(1.3); put(muzzle, 0xffc060); }
+            break;
+          }
+          case BFX.RFLARE: {
+            // Panah api/peluru suar jatuh → kobaran
+            const k = warnK(b);
+            if (b.r > 0) { o.position.set(b.x2, 0.06, b.z2); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * (0.4 + k * 0.6)); put(disc, 0xff5a2a, 0.35 * fade); o.scale.setScalar(b.r); put(ringInner, 0xff8a40, 0.6 * fade); }
+            if (b.t < b.d) { const u = k; o.position.set(b.x2, b.y + (1 - u) * 16 + 0.5, b.z2); o.scale.setScalar(0.35); put(orb, 0xffd080); fire.put(o.position.x, o.position.y - 0.4, o.position.z, 0.6, 1.4, 1, 0xff7a30); }
+            else if (b.r > 0) for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + seed, d = b.r * 0.55 * hash(i + seed); fire.put(b.x2 + Math.cos(a) * d, 0, b.z2 + Math.sin(a) * d, b.r * 0.6, b.r * (0.8 + hash(i) * 0.8) * fade, fade, 0xff6a2a); }
+            else { o.position.set(b.x, b.y, b.z); o.scale.setScalar(1 + life * 2); put(orbHalo, 0xff6a2a, fade); }
+            break;
+          }
+          case BFX.RFIRE: {
+            // Jejak api membakar (garis atau lingkaran)
+            const L = Math.hypot(b.x2 - b.x, b.z2 - b.z), n = Math.max(1, Math.round(L / 1.4)), grow = clamp01(b.t / 0.4);
+            for (let i = 0; i <= n; i++) { const f = n ? i / n : 0; fire.put(b.x + (b.x2 - b.x) * f + (hash(i + seed) - 0.5) * b.r, 0, b.z + (b.z2 - b.z) * f + (hash(i * 2 + seed) - 0.5) * b.r, b.r * 1.3, b.r * (1.3 + hash(i) * 0.8) * grow * fade, fade * 0.9, 0xff6a2a); }
+            if (L < 0.01) { o.position.set(b.x, 0.06, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r); put(disc, 0xff4a1a, 0.3 * fade); }
+            break;
+          }
+          case BFX.RRING: {
+            // Gelombang kejut menjalar (dash saat lewat!) — yaw=1 berapi
+            const u = b.t < b.d ? 0 : (b.t - b.d) * b.y2, r = Math.min(b.r, u);
+            if (b.t < b.d) { o.position.set(b.x, 0.07, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1.5 + warnK(b) * 1.5); put(ring, c, 0.8); break; }
+            if (u > b.r) break;
+            o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(r); put(ring, c, 1.2); o.scale.setScalar(r * 1.02); put(ringInner, c, 0.6);
+            o.scale.set(r, 1.2, r); put(wave, c, 0.6); o.rotation.y = PI; put(wave, c, 0.6); o.rotation.y = PI / 2; put(wave, c, 0.4); o.rotation.y = -PI / 2; put(wave, c, 0.4);
+            if (b.yaw === 1) for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + seed; fire.put(b.x + Math.cos(a) * r, 0, b.z + Math.sin(a) * r, 1.6, 2.2, 0.8, 0xff5a2a); }
+            break;
+          }
+          case BFX.RSUN: {
+            // Motif Surya Majapahit di tanah (berputar perlahan, memudar)
+            o.position.set(b.x, b.y, b.z); o.rotation.set(0, time * 0.4 + seed, 0); o.scale.setScalar(b.r * (0.85 + life * 0.15)); put(surya, c, 1.2 * fade);
+            break;
+          }
+          case BFX.RWAVE: {
+            // Ombak Laut Selatan bergulung maju
+            laneAt(b.x, b.z, b.x2, b.z2, b.r, c, 0.25 * warnK(b));
+            if (b.t < b.d) break;
+            const u = flash(b), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
+            o.position.set(b.x + (b.x2 - b.x) * u, 0, b.z + (b.z2 - b.z) * u); o.rotation.set(0, yaw + PI / 2, 0); o.scale.set(b.r * 1.3, 2.4 * fade, b.r * 1.3); put(wave, c, 0.9);
+            for (let i = 0; i < 8; i++) { o.position.set(o.position.x + (hash(i + seed) - 0.5) * 0.6, 2.2 + hash(i) * 0.6, o.position.z); o.quaternion.copy(cam); o.scale.setScalar(0.8); put(smoke, 0xe8fff8, 0.6 * fade); o.rotation.set(0, yaw + PI / 2, 0); }
+            break;
+          }
+          case BFX.RFOX: {
+            // Kitsunebi: bola api rubah biru terbang melengkung
+            const u = flash(b), arc = Math.sin(u * PI) * (b.yaw === 1 ? 3 : 1.5);
+            o.position.set(b.x + (b.x2 - b.x) * u, b.y + arc, b.z + (b.z2 - b.z) * u); o.rotation.set(0, 0, 0);
+            o.scale.setScalar(b.r * 0.55); put(orb, 0xd8f0ff); o.scale.setScalar(b.r * 1.2); put(orbHalo, 0x60a8ff, fade);
+            fire.put(o.position.x, o.position.y - b.r * 0.6, o.position.z, b.r * 1.4, b.r * 2.2, 0.9, 0x5aa0ff);
+            break;
+          }
+          case BFX.RBOLT: {
+            // Petir badai Susanoo / Gatotkaca: zig-zag dari langit
+            const k = warnK(b);
+            o.position.set(b.x, 0.06, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * (0.4 + k * 0.6)); put(disc, c, 0.3); o.scale.setScalar(b.r); put(ringInner, c, 0.7);
+            if (b.t < b.d) break;
+            let px = b.x, pz = b.z, py = 0;
+            for (let i = 0; i < 8; i++) {
+              const nx = b.x + (hash(i + seed + Math.floor(time * 20)) - 0.5) * 1.6, nz = b.z + (hash(i * 2 + seed + Math.floor(time * 20)) - 0.5) * 1.6, ny = py + 3;
+              v.set(nx - px, ny - py, nz - pz); const L = v.length(); v.normalize();
+              o.position.set(px, py, pz); o.quaternion.setFromUnitVectors(UP, v); o.scale.set(1.4, L, 1.4); put(bolt, 0xffffff, fade); o.scale.set(3, L, 3); put(bolt, c, 0.5 * fade);
+              px = nx; pz = nz; py = ny;
+            }
+            o.quaternion.identity();
+            break;
+          }
+          case BFX.RHEAD: {
+            // Kepala ular Orochi menerjang dari langit
+            laneAt(b.x, b.z, b.x2, b.z2, 1.2, c, 0.3 * warnK(b));
+            const u = b.t < b.d ? 0 : flash(b), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
+            o.position.set(b.x + (b.x2 - b.x) * u, b.y + Math.sin(u * PI) * 1.5 - u * 1.4, b.z + (b.z2 - b.z) * u); o.rotation.set(0.2, yaw, 0); o.scale.setScalar(1.1);
+            put(head, b.c === 5 ? 0x2e5a2e : 0x5a2a2a, fade);
+            for (const s of [-1, 1]) { o.position.x += Math.cos(yaw) * s * 0.35; o.position.z -= Math.sin(yaw) * s * 0.35; o.position.y += 0.4; o.scale.setScalar(1); put(eye, 0xff2020, fade); o.position.y -= 0.4; o.position.x -= Math.cos(yaw) * s * 0.35; o.position.z += Math.sin(yaw) * s * 0.35; }
+            break;
+          }
+          case BFX.RPETAL: {
+            // Badai kelopak sakura berputar (Tamamo / Susanoo)
+            const n = Math.round(30 + b.r * 6);
+            for (let i = 0; i < n; i++) {
+              const a = (i / n) * TAU + time * 2 + hash(i) * 2, rr = b.r * (0.2 + life * 0.8) * (0.5 + hash(i * 3) * 0.5);
+              o.position.set(b.x + Math.cos(a) * rr, b.y + hash(i * 7) * 2.5 + Math.sin(time * 3 + i) * 0.3, b.z + Math.sin(a) * rr);
+              o.rotation.set(time * 3 + i, time * 2 + i * 0.7, i); o.scale.setScalar(1.3 * fade);
+              put(petal, b.c === 1 ? 0xffe0a0 : i % 3 ? 0xffb8d0 : 0xffffff);
+            }
+            break;
+          }
+          case BFX.RCLUB: {
+            // Kanabō Ibaraki dilempar berputar
+            const u = flash(b);
+            o.position.set(b.x + (b.x2 - b.x) * u, b.y + Math.sin(u * PI) * 3, b.z + (b.z2 - b.z) * u); o.rotation.set(0, Math.atan2(b.x2 - b.x, b.z2 - b.z), time * 14); o.scale.setScalar(1);
+            put(club, 0x3a3a40); fire.put(o.position.x, o.position.y - 0.6, o.position.z, 1.2, 1.6, 0.6, 0xff6a20);
+            o.rotation.set(0, 0, 0); o.position.set(b.x2, 0.06, b.z2); o.scale.setScalar(2.2); put(ringInner, 0xff5a2a, 0.5 * (1 - u));
+            break;
+          }
+          case BFX.RSMOKE: {
+            // Asap teluh hijau pekat (Dukun Teluh / Calon Arang)
+            const k = warnK(b);
+            o.rotation.set(0, 0, 0); o.position.set(b.x, 0.06, b.z); o.scale.setScalar(b.r * (0.4 + k * 0.6)); put(disc, c, 0.3 * fade);
+            for (let i = 0; i < 14; i++) {
+              const a = (i / 14) * TAU + time * 0.6 + seed, rr = b.r * (0.2 + hash(i) * 0.8) * (0.4 + k * 0.6);
+              o.position.set(b.x + Math.cos(a) * rr, 0.5 + hash(i * 3) * 1.6 + life * 1.2, b.z + Math.sin(a) * rr); o.quaternion.copy(cam); o.scale.setScalar(1.6 + hash(i) * 1.4);
+              put(smoke, b.c === 5 ? 0x5aff8a : 0xb070ff, 0.5 * fade);
+            }
+            break;
+          }
+        }
+      }
+      for (const m of pools) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      fire.end();
+    },
+  };
+}
+void box; void cone; void cyl;
