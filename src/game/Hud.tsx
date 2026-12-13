@@ -36,11 +36,12 @@ import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEA
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
-import { initAudio, isLobbyMusicPlaying, startLobbyMusic, stopLobbyMusic } from "./audio";
+import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopLobbyMusic } from "./audio";
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
-import { useLoading, withLoading } from "./loading";
+import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
+import urukLoading from "@/assets/uruk-loading.jpg";
 
 const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: string }[] = [
   { icon: Snowflake, text: "text-cryo", ring: "border-cryo", bg: "bg-cryo", title: "Cryo Blade" },
@@ -164,24 +165,83 @@ export function startChapterAt(c: Chapter, wave: number) {
 const LOADING_TIPS = [
   "Dash tepat waktu memberi i-frame — gunakan untuk lolos dari jurus besar.",
   "Ganti hero (1–3) untuk memakai Shielder atau Healer saat HP kritis.",
-  "Saat Qin Shi Huang bersiap counter, BERHENTI menyerang — damage-mu akan dibalikkan 2x!",
+  "Saat Qin Shi Huang bersiap counter, BERHENTI menyerang — damage-mu dibalikkan & kamu terpental sampai ujung arena!",
   "Lingkaran merah = area serangan. Lingkaran biru-emas = zona aman.",
   "Boss yang kelelahan menerima damage lebih besar — simpan Burst untuk saat itu.",
+  "Arthur: Seal Thirteen DAN skill E sama-sama mengumpulkan segel. 13 segel = Excalibur siap.",
+  "Ghost: ulti Kutukan Darah membuat semua serangan auto kritikal selama 7 detik — ganti ke Kapak untuk damage terbesar.",
+  "Gilgamesh menukik dengan Merodach dari portal di sampingnya — dash menyamping saat ia membidik.",
+  "Agni (Lantai 20): menjauh dari lingkaran lava sebelum semburan api menyembur dari tanah.",
+  "Musik terasa berat di HP? Matikan MUSIK LATAR di Pengaturan, efek suara tetap terdengar.",
+  "Grafik Rendah di Pengaturan membuat game jauh lebih lancar di HP lama.",
+  "Combo terakhir Anastasya: ia melesat ke langit lalu menembakkan tombak es yang meledak dan membekukan.",
 ];
+/** Latar loading: screenshot pemandangan Kota Uruk + gradasi agar teks terbaca. */
+function UrukBackdrop() {
+  return (
+    <>
+      <img src={urukLoading} alt="" aria-hidden decoding="async" className="absolute inset-0 size-full object-cover" />
+      <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ink via-ink/55 to-ink/25" />
+    </>
+  );
+}
+/** Tips berganti tiap 3.2 dtk selama loading. */
+function useRotatingTip(active: boolean) {
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * LOADING_TIPS.length));
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setTip((t) => (t + 1) % LOADING_TIPS.length), 3200);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return LOADING_TIPS[tip] ?? LOADING_TIPS[0]!;
+}
+function TipBox({ tip }: { tip: string }) {
+  return (
+    <div className="mt-3 max-w-md rounded-xl border border-holy/30 bg-ink/70 px-4 py-2.5 text-left backdrop-blur-sm">
+      <p className="text-[9px] font-bold tracking-[0.3em] text-holy">TIPS & TRIK</p>
+      <p key={tip} className="mt-0.5 text-[11px] leading-snug text-primary-foreground/85 animate-in fade-in duration-500">{tip}</p>
+    </div>
+  );
+}
 export function LoadingCover() {
   const { text, sub } = useLoading();
-  const [tip, setTip] = useState(0);
-  useEffect(() => { if (text) setTip(Math.floor(Math.random() * LOADING_TIPS.length)); }, [text]);
+  const tip = useRotatingTip(!!text);
   if (!text) return null;
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-center gap-3 bg-ink px-6 text-center text-primary-foreground">
-      <p className="text-[10px] font-bold tracking-[0.35em] text-holy uppercase">Memuat Arena</p>
-      <h2 className="font-display text-2xl font-black tracking-wider text-holy">{text}</h2>
-      {sub && <p className="text-xs text-primary-foreground/70">{sub}</p>}
-      <div className="h-1 w-48 overflow-hidden rounded-full bg-primary-foreground/15">
-        <div className="h-full w-1/2 animate-pulse rounded-full bg-holy" />
+    <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-end gap-2 overflow-hidden bg-ink px-6 pb-[9vh] text-center text-primary-foreground">
+      <UrukBackdrop />
+      <div className="relative flex flex-col items-center gap-2">
+        <p className="text-[10px] font-bold tracking-[0.35em] text-holy uppercase">Memuat Arena</p>
+        <h2 className="font-display text-2xl font-black tracking-wider text-holy drop-shadow">{text}</h2>
+        {sub && <p className="text-xs text-primary-foreground/75">{sub}</p>}
+        <div className="h-1 w-56 overflow-hidden rounded-full bg-primary-foreground/15">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-holy" />
+        </div>
+        <TipBox tip={tip} />
       </div>
-      <p className="mt-2 max-w-sm text-[11px] text-primary-foreground/55">{LOADING_TIPS[tip]}</p>
+    </div>
+  );
+}
+/** REVISI v8: loading pertama saat game dibuka (latar pemandangan Uruk + tips), menutupi lobby yang sedang dibangun. */
+export function BootCover() {
+  const { done, progress } = useBoot();
+  const [gone, setGone] = useState(false);
+  const tip = useRotatingTip(!done);
+  useEffect(() => { startBootWatch(); }, []);
+  useEffect(() => { if (!done) return undefined; { const id = window.setTimeout(() => setGone(true), 600); return () => window.clearTimeout(id); } }, [done]);
+  if (gone) return null;
+  return (
+    <div className={`pointer-events-auto fixed inset-0 z-[90] flex flex-col items-center justify-end overflow-hidden bg-ink px-6 pb-[8vh] text-center text-primary-foreground transition-opacity duration-500 ${done ? "opacity-0" : "opacity-100"}`}>
+      <UrukBackdrop />
+      <div className="relative flex w-full max-w-md flex-col items-center gap-2">
+        <p className="text-[10px] font-bold tracking-[0.35em] text-holy">PETUALANGAN LANGIT URUK</p>
+        <h1 className="font-display text-3xl font-black tracking-wider text-holy drop-shadow">TALES OF BABYLONIA</h1>
+        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-primary-foreground/15">
+          <div className="h-full rounded-full bg-holy transition-[width] duration-300" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+        <p className="font-mono text-[10px] text-primary-foreground/60">Memuat Kota Uruk… {Math.round(progress * 100)}%</p>
+        <TipBox tip={tip} />
+      </div>
     </div>
   );
 }
@@ -201,9 +261,14 @@ export function triggerLandscapeFullscreen() {
   }
 }
 
+let landscapeDismissed = false;
 function LandscapePrompt() {
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissedState] = useState(landscapeDismissed);
+  const setDismissed = (v: boolean) => { landscapeDismissed = v; setDismissedState(v); };
+  // REVISI v8: notifikasi miringkan HP baru muncul SETELAH loading selesai (tidak tiba-tiba di atas layar kosong)
+  const booted = useBoot((st) => st.done);
+  const loadingText = useLoading((st) => st.text);
 
   useEffect(() => {
     const checkOrientation = () => {
@@ -225,7 +290,7 @@ function LandscapePrompt() {
     };
   }, []);
 
-  if (!isPortraitMobile || dismissed) return null;
+  if (!isPortraitMobile || dismissed || !booted || loadingText) return null;
 
   return (
     <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink px-6 text-center text-primary-foreground select-none">
@@ -551,6 +616,15 @@ function SettingsPanel() {
       </div>
       <Slider label="PENERANGAN" value={st.brightness} onChange={(v) => st.set({ brightness: v })} left="Gelap" right="Terang" />
       <Slider label="VOLUME SUARA" value={st.volume} onChange={(v) => st.set({ volume: v })} left="Senyap" right="Keras" />
+      <label className="flex items-center justify-between rounded-lg border border-primary-foreground/20 bg-ink/60 px-3 py-2 text-[11px] font-bold tracking-widest">
+        <span className="flex flex-col text-left">MUSIK LATAR<span className="text-[9px] font-normal tracking-normal text-primary-foreground/55">Matikan musik, efek suara tetap terdengar</span></span>
+        <input type="checkbox" checked={st.music} onChange={(e) => {
+          const on = e.target.checked;
+          st.set({ music: on });
+          setMusicEnabled(on);
+          if (on && useHud.getState().phase === "menu") { initAudio(); startLobbyMusic(); }
+        }} className="size-4 accent-amber-400" aria-label="Musik latar" />
+      </label>
       <label className="flex items-center justify-between rounded-lg border border-primary-foreground/20 bg-ink/60 px-3 py-2 text-[11px] font-bold tracking-widest">
         TAMPILKAN FPS
         <input type="checkbox" checked={st.showFps} onChange={(e) => st.set({ showFps: e.target.checked })} className="size-4 accent-amber-400" />
