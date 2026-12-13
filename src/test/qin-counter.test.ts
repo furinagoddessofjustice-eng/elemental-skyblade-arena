@@ -38,4 +38,15 @@ describe("Qin Shi Huang counter (REVISI v7)", () => {
     expect(g.hp).toBeGreaterThan(0);
     expect(hp0 - g.hp).toBeLessThanOrEqual(g.maxHp * QIN.parry.reflectCap + g.maxHp * 0.2);
   });
+  it("REVISI v8: counter mementalkan hero jauh ke ujung arena & stun 2 detik", () => {
+    const { g, e, q } = setup();
+    g.p.x = e.x; g.p.z = e.z + 3;
+    damage(g, e, 200);
+    const x0 = g.p.x, z0 = g.p.z;
+    let maxStun = 0;
+    for (let i = 0; i < 90; i++) { step(g, idle(), 1 / 60); maxStun = Math.max(maxStun, q.stunT); }
+    expect(Math.hypot(g.p.x - x0, g.p.z - z0)).toBeGreaterThan(12);
+    expect(maxStun).toBeGreaterThan(1.9);
+    expect(QIN.parry.stun).toBe(2);
+  });
 });
