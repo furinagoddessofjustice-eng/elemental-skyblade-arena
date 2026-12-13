@@ -36,7 +36,7 @@ export const WORLD_ATTACKS = [
   // REVISI Lantai 75: Qin Shi Huang — indeks dipakai langsung oleh qinAI (engine.ts), 3 skill per fase.
   ["Heavenly Hand of Defense", "Tortoise Ripple", "Mount Tai Dragon Claw", "White Tiger Crescent Moon", "Crossbow Form", "Chi You: Halberd Form", "Shi Huang Yan-Cut", "Goujian's Parry & Riposte", "Sovereign's Judgment"],
   // REVISI Lantai 100: Cyrus the Great — indeks dipakai langsung oleh cyrusAI (engine.ts), 3 skill per fase.
-  ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Solar Eclipse Judgment", "Shahanshah: Wrath of the Sun"],
+  ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Sacred Fire Decree", "Shahanshah: Wrath of the Sun"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
@@ -148,7 +148,7 @@ export const WORLD_NUKES = [
   { dur: 4.2, radius: 30, safeR: 3.8, damage: 3.2, hint: "BADAI SALJU ABADI — berlindung di kubah kristal es!" },
   { dur: 4.4, radius: 14, safeR: 0, damage: 3.5, hint: "METEOR LAVA RAKSASA — lari keluar dari kawah!" },
   { dur: 4.8, radius: 13, safeR: 0, damage: 3.8, hint: "SUPERNOVA GALAKSI — lawan tarikan, lari keluar lingkaran!" },
-  { dur: 5.2, radius: 34, safeR: 4.2, damage: 4, hint: "⚠ GERHANA PERSEPOLIS: MASUK KE PILAR API BIRU!" },
+  { dur: 5.2, radius: 34, safeR: 4.2, damage: 4, hint: "⚠ DEKRET API SUCI: BERLINDUNG DI ALTAR API!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
@@ -382,6 +382,28 @@ export function ascension(k: number) {
 }
 
 export const WORLD_BOSS_STAGES = [25, 50, 75, 100, SECRET_STAGE] as const;
+/**
+ * REVISI: permainan dibagi per CHAPTER biar ringan — tiap chapter memuat arenanya sendiri, berakhir di World Boss
+ * (tulisan "TAMAT"), lalu pemain memilih lanjut ke chapter berikutnya dari layar loading.
+ */
+export const CHAPTERS = [
+  { id: 1, name: "Hutan Salju Abadi", from: 1, to: 25, boss: "Cerberus Glasial" },
+  { id: 2, name: "Kawah Gunung Neraka", from: 26, to: 50, boss: "Agni Penjaga Kaldera" },
+  { id: 3, name: "Kekaisaran Qin", from: 51, to: 75, boss: "Qin Shi Huang" },
+  { id: 4, name: "Kekaisaran Persia", from: 76, to: 100, boss: "Koresh Agung" },
+  { id: 5, name: "Trial of Humanity", from: SECRET_STAGE, to: SECRET_STAGE, boss: "Gilgamesh" },
+] as const;
+export type Chapter = (typeof CHAPTERS)[number];
+/** Chapter tempat sebuah lantai berada. */
+export function chapterOf(wave: number): Chapter {
+  return CHAPTERS.find((c) => wave >= c.from && wave <= c.to) ?? CHAPTERS[0];
+}
+/** Jumlah boss (mini + World) sebelum lantai ini — dipakai agar Ascension sama seperti main dari awal. */
+export function bossesBefore(wave: number) {
+  let n = 0;
+  for (let w = 1; w < Math.min(wave, SECRET_STAGE); w++) if (w % BOSS_EVERY === 0) n++;
+  return n;
+}
 /** Testing starts with the same ascension as reaching this stage normally. */
 export function bossTestBuffs(stage: number) {
   const stacks = Math.max(0, Math.floor((stage - 1) / BOSS_EVERY));
@@ -588,7 +610,8 @@ export const PERSIA_MOB_ATK = 0.75;
 /** Cyrus the Great (Lantai 100): 1 bar HP, 3 fase per persentase HP. dmg = pengali atk boss. */
 export const CYRUS = {
   phaseAt: [0.66, 0.3] as const,
-  modelScale: 1.42,
+  /** REVISI: tinggi Koresh setara hero playable (sama seperti Qin), bukan raksasa. */
+  modelScale: 1.38,
   pace: [1, 1.18, 1.3] as const,
   /** Fase 1 */
   combo: { slashes: 3, gap: 0.42, len: 18, w: 2.4, dmg: 0.75 },
@@ -605,7 +628,7 @@ export const CYRUS = {
   text: {
     phase2: "CYRUS THE GREAT — FASE II · KING OF THE FOUR CORNERS",
     phase3: "CYRUS THE GREAT — FASE III · SHAHANSHAH: WRATH OF THE SUN",
-    eclipse: "⚠ GERHANA PERSEPOLIS: MASUK KE PILAR API BIRU!",
+    eclipse: "⚠ DEKRET API SUCI: BERLINDUNG DI ALTAR API!",
     tired: "⚠ CYRUS KELELAHAN — DEF -50%! SERANG DENGAN BURST!",
     eye: "EYE OF PERSEPOLIS — LARI MENGIKUTI PUTARAN SINAR!",
     chariot: "SCYTHED CHARIOT BLITZ — MENJAUH DARI JALUR MERAH!",
