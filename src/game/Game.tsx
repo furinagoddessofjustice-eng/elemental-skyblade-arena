@@ -11,7 +11,7 @@ import { useSettings } from "./settings";
 import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
-import { Hud } from "./Hud";
+import { Hud, LoadingCover } from "./Hud";
 import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage, bossesBefore, ascension, BASE_HP } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
@@ -390,7 +390,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // REVISI LOBBY: di lobby (bukan saat jeda) latar selalu pemandangan Kota Uruk yang ringan & indah
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () => lobby
-      ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 3, false, false, false, false)
+      ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false)
       : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave)));
     // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
     guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
@@ -610,6 +610,7 @@ export default function GameScreen() {
         ))}
       </div>
       <Hud />
+      <LoadingCover />
     </div>
   );
 }
