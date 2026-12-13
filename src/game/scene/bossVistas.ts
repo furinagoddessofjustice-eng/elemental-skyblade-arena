@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { PB, box, cone, crystal, cyl, glowSprite, sph, type V3 } from "./builders";
 import { taper } from "./heroKit";
 import { snowGroundTexture } from "./natureTex";
-import { organicArenaRadius } from "../rules";
+import { organicArenaRadius, WORLD_BOSS_STAGES } from "../rules";
 
 const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
@@ -172,7 +172,7 @@ export function createSnowPeaksVista(R0: number) {
   const iceG = pb.geometry("ice"); if (iceG) group.add(new THREE.Mesh(iceG, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.85, emissive: 0x1a4a6a })));
   // REVISI 25: BERCAK DARAH & MAYAT bekas mangsa di DALAM arena (dekorasi, tidak menghalangi gerak)
   {
-    const edge = (a: number) => organicArenaRadius(25, a);
+    const edge = (a: number) => organicArenaRadius(WORLD_BOSS_STAGES[0], a);
     const bloodMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const blood: THREE.BufferGeometry[] = [];
     const splat = (x: number, z: number, rad: number, dark: number) => {
@@ -268,7 +268,7 @@ export function createCraterVista(R0: number) {
   group.name = "vista-crater-50";
   const r = rng(5050), n = vnoise(9);
   const RIM = R0 + 85;
-  const edge50 = (a: number) => organicArenaRadius(50, a);
+  const edge50 = (a: number) => organicArenaRadius(WORLD_BOSS_STAGES[1], a);
   const riverC = (a: number) => edge50(a) + 4.2 + Math.sin(a * 4 + 1) * 1.1;   // garis tengah sungai berkelok
   const H = (d: number, a: number) => {
     const u = Math.max(0, d - R0 - 4);
