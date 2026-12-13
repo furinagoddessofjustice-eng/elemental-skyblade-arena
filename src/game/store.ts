@@ -21,6 +21,8 @@ export function saveParty(list: number[]) {
 
 export interface Hud {
   phase: "menu" | "playing" | "dead" | "victory" | "chapter";
+  /** true saat permainan dijeda (lobby 3D tetap menampilkan arena pertarungan, bukan Uruk) */
+  paused: boolean;
   hp: number;
   maxHp: number;
   wave: number;
@@ -62,6 +64,7 @@ export interface Hud {
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
+  paused: false,
   hp: BASE_HP,
   maxHp: BASE_HP,
   wave: 1,
