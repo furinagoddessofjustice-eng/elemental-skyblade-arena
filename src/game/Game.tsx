@@ -78,13 +78,37 @@ class CrashGuard extends Component<{ children: ReactNode }, { failed: boolean }>
     return <RecoverScreen text="Terjadi gangguan grafis." />;
   }
 }
-function IdleTicker({ on }: { on: boolean }) {
-  const invalidate = useThree((st) => st.invalidate);
+/**
+ * REVISI v9 (FPS mulus Sedang/Tinggi): penggerak frame sendiri.
+ * - Saat bermain: maksimal ~60 fps dengan jarak antar-frame RATA. Layar 120/144 Hz dulu dipaksa menggambar 120×/detik →
+ *   GPU HP kepanasan, frame naik-turun (terasa patah-patah) dan audio ikut kresek. Kini digambar tiap k frame layar
+ *   (120 Hz → 60 fps stabil, 90 Hz tetap 90, 60 Hz tetap 60) — kualitas grafis tidak diturunkan sama sekali.
+ * - Di lobby / layar chapter: ±15 fps seperti sebelumnya (hemat baterai).
+ */
+function FrameDriver({ idle }: { idle: boolean }) {
+  const advance = useThree((st) => st.advance);
+  const setFrameloop = useThree((st) => st.setFrameloop);
   useEffect(() => {
-    if (!on) return undefined;
-    const id = window.setInterval(() => invalidate(), 66);
-    return () => window.clearInterval(id);
-  }, [on, invalidate]);
+    setFrameloop("never");
+    let raf = 0, prev = 0, lastDraw = 0, rafMs = 16.7, n = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const gap = prev ? now - prev : 16.7;
+      prev = now;
+      if (gap > 4 && gap < 50) rafMs += (gap - rafMs) * 0.05;       // perkiraan refresh rate layar
+      if (document.hidden) return;
+      if (idle) {
+        if (now - lastDraw < 66) return;
+      } else {
+        const k = Math.max(1, Math.floor(16.67 / rafMs + 0.1));      // 60 Hz→1, 90 Hz→1, 120 Hz→2, 144 Hz→2
+        if (++n % k !== 0) return;
+      }
+      lastDraw = now;
+      advance(now / 1000, true);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [idle, advance, setFrameloop]);
   return null;
 }
 function RecoverScreen({ text }: { text: string }) {
@@ -587,7 +611,7 @@ export default function GameScreen() {
         <CrashGuard>
           <Canvas
             key={aa ? "aa" : "noaa"}
-            frameloop={idle ? "demand" : "always"}
+            frameloop="never"
             flat
             dpr={1}
             camera={{ fov: 55, near: 0.1, far: 1200, position: [0, 5, 10] }}
@@ -599,7 +623,7 @@ export default function GameScreen() {
               cv.addEventListener("webglcontextrestored", () => setGlLost(false));
             }}
           >
-            <IdleTicker on={idle} />
+            <FrameDriver idle={idle} />
             <Scene numsEl={nums} onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")} />
           </Canvas>
         </CrashGuard>
