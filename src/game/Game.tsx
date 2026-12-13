@@ -12,9 +12,10 @@ import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { BootCover, Hud, LoadingCover } from "./Hud";
-import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage, bossesBefore, ascension, BASE_HP } from "./rules";
+import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage, isNusantaraStage, isJapanStage, bossesBefore, ascension, BASE_HP } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
+import { createRegionFx } from "./scene/regionFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -134,7 +135,7 @@ export function begin(targetWave = 1, chapterEnd = 0) {
     game.wave = targetWave;
     // Lanjut dari lantai tersimpan: cuaca ikut jumlah World Boss yang sudah dilewati
     // (mis. lantai 21-30 = Malam Aurora), tidak kembali ke siang.
-    game.worldKills = Math.max(game.worldKills, Math.floor((Math.min(targetWave, 41) - 1) / 10));
+    game.worldKills = Math.max(game.worldKills, Math.floor((Math.min(targetWave, 61) - 1) / 10));
     // REVISI chapter: Ascension sama seperti bila semua boss sebelumnya sudah dikalahkan
     game.bossKills = Math.max(game.bossKills, bossesBefore(targetWave));
     game.maxHp = BASE_HP * ascension(game.bossKills).maxHpMul;
@@ -207,6 +208,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const ents = useMemo(createEntities, []);
   const kingFx = useMemo(createKingFx, []);
   const bossFx = useMemo(createBossFx, []);
+  const regionFx = useMemo(createRegionFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -414,16 +416,17 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // REVISI LOBBY: di lobby (bukan saat jeda) latar selalu pemandangan Kota Uruk yang ringan & indah
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () => lobby
-      ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false)
-      : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave)));
+      ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false, false, false)
+      : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave), isNusantaraStage(game.wave), isJapanStage(game.wave)));
     // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
     guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
     // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
     ents.root.visible = !lobby || game.enemies.length === 0;
-    kingFx.root.visible = bossFx.root.visible = !lobby;
+    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
     guard("bossFx", () => bossFx.update(game, t));
+    guard("regionFx", () => regionFx.update(game, t, c));
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -473,6 +476,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={ents.root} />
       <primitive object={kingFx.root} />
       <primitive object={bossFx.root} />
+      <primitive object={regionFx.root} />
     </>
   );
 }
