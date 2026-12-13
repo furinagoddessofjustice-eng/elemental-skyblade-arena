@@ -119,38 +119,47 @@ export function createWorld() {
   const root = new THREE.Group();
   // Wadah pemandangan World Boss per arena (0=Lantai 25, 1=50, 2=75, 3=100; 4=Uruk ditambahkan di bawah)
   const sanctums: THREE.Object3D[] = [0, 1, 2, 3].map((i) => { const g = new THREE.Group(); g.name = `sanctum-${i}`; g.visible = false; return g; });
-  // REVISI Lantai 75: Colosseum Kekaisaran Qin di pegunungan Tiongkok (penonton penuh)
-  const qinArena = createChinaArena(WORLD_ARENA_SCALE * QIN_ARENA_R, "colosseum");
-  sanctums[2]!.add(qinArena.group);
-  // REVISI Lantai 100: Istana Megah Persepolis malam (Cyrus the Great) — menggantikan arena surgawi lama
-  const persepolis = createPersiaArena(WORLD_ARENA_SCALE * CYRUS_ARENA_R, "palace");
-  sanctums[3]!.add(persepolis.group);
-  // REVISI World Boss 50: pemandangan Kaldera — parit lava, gunung berapi erupsi, patung iblis, anglo api & bara naik
-  // REVISI World Boss 25 & 50: arena terbuka tanpa pembatas — dinding/cincin lama dibuang, diganti pemandangan luas
-  const snowVista = createSnowPeaksVista(WORLD_ARENA_SCALE * 28.6);
-  sanctums[0]?.add(snowVista.group);
-  const caldera = createCraterVista(WORLD_ARENA_SCALE * 31.2);
-  sanctums[1]?.add(caldera.group);
-  const uruk = createUruk();
-  // REVISI Lantai 1-24: arena hutan salju seram yang lebih luas
-  const forest = createFrostForest();
-  root.add(forest.group);
-  // REVISI Lantai 26-49: arena kawah gunung berapi aktif
-  const volcano = createVolcanoArena();
-  root.add(volcano.group);
-  // REVISI Lantai 51-74: pelataran istana megah di pegunungan Tiongkok
-  const china = createChinaArena(CHINA_ARENA_R, "plaza");
-  china.group.visible = false;
-  root.add(china.group);
-  // REVISI Lantai 76-99: Reruntuhan Gurun Persepolis
-  const persia = createPersiaArena(PERSIA_ARENA_R, "desert");
-  persia.group.visible = false;
-  root.add(persia.group);
-  const terrains = [...createBossTerrain(), uruk.terrain];
+  // REVISI PERFORMA (lobby ringan): arena TIDAK lagi dibangun semua saat game dibuka. Tiap arena baru dibuat
+  // saat chapter/World Boss-nya pertama kali dimainkan (lazy) — memori & waktu loading lobby turun drastis,
+  // dan HP tidak lagi kehabisan memori (penyebab layar putih/crash di tengah pertarungan).
+  function lazy<T extends { group: THREE.Object3D }>(make: () => T, parent: THREE.Object3D) {
+    let v: T | null = null;
+    return {
+      get(): T { if (!v) { v = make(); parent.add(v.group); } return v; },
+      peek(): T | null { return v; },
+      /** Lepas arena dari scene & memori GPU (dipanggil saat pindah chapter). Dibuat ulang bila dibutuhkan lagi. */
+      release() {
+        if (!v) return;
+        parent.remove(v.group);
+        v.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
+        v = null;
+      },
+    };
+  }
+  // REVISI Lantai 75: Colosseum Kekaisaran Qin di pegunungan Tiongkok
+  const qinArena = lazy(() => createChinaArena(WORLD_ARENA_SCALE * QIN_ARENA_R, "colosseum"), sanctums[2]!);
+  // REVISI Lantai 100: Istana Megah Persepolis malam (Cyrus the Great)
+  const persepolis = lazy(() => createPersiaArena(WORLD_ARENA_SCALE * CYRUS_ARENA_R, "palace"), sanctums[3]!);
+  // World Boss 25 & 50: pemandangan terbuka (puncak salju / kaldera)
+  const snowVista = lazy(() => createSnowPeaksVista(WORLD_ARENA_SCALE * 28.6), sanctums[0]!);
+  const caldera = lazy(() => createCraterVista(WORLD_ARENA_SCALE * 31.2), sanctums[1]!);
+  // Lantai 101: kota Uruk (kota + lantai terrain dibuat bersamaan, sekali saja)
+  const urukHolder = new THREE.Group(); urukHolder.name = "uruk-holder";
+  const terrainUruk = new THREE.Group(); terrainUruk.visible = false;
+  const uruk = lazy(() => { const u = createUruk(); terrainUruk.add(u.terrain); return { ...u, group: u.city }; }, urukHolder);
+  // Lantai 1-24 hutan salju · 26-49 kawah gunung berapi · 51-74 istana Tiongkok · 76-99 gurun Persepolis
+  const forest = lazy(() => createFrostForest(), root);
+  const volcano = lazy(() => createVolcanoArena(), root);
+  const china = lazy(() => createChinaArena(CHINA_ARENA_R, "plaza"), root);
+  const persia = lazy(() => createPersiaArena(PERSIA_ARENA_R, "desert"), root);
+  // arena per chapter: 0 salju (1-25), 1 kawah (26-50), 2 Tiongkok (51-75), 3 Persia (76-100), 4 Uruk (101)
+  const chapterSets = [[forest, snowVista], [volcano, caldera], [china, qinArena], [persia, persepolis], [uruk]] as const;
+  let chapterNow = -1;
+  const terrains: THREE.Object3D[] = [...createBossTerrain(), terrainUruk];
   root.add(...terrains);
   root.add(...sanctums);
-  sanctums.push(uruk.city);
-  root.add(uruk.city);
+  sanctums.push(urukHolder);
+  root.add(urukHolder);
   const m = mats();
   const time = { value: 0 };
   const dark = { value: 0 };
@@ -525,28 +534,37 @@ export function createWorld() {
       const inChina = chinaZone && arenaIdx < 0;
       const inPersia = persiaZone && arenaIdx < 0;
       const inForest = (frost && arenaIdx < 0) || inVolc || inChina || inPersia;   // "inForest" = arena tematik khusus (sembunyikan pulau default)
-      forest.group.visible = frost && arenaIdx < 0;
-      if (forest.group.visible) forest.update(t);
-      volcano.group.visible = inVolc;
-      if (inVolc) volcano.update(t);
-      china.group.visible = inChina;
-      if (inChina) china.update(t, dt);
-      persia.group.visible = inPersia;
-      if (inPersia) persia.update(t, dt);
+      // arena yang tidak dipakai disembunyikan; arena yang dipakai dibuat saat pertama kali dibutuhkan
+      const ch = arenaIdx >= 0 ? arenaIdx : chinaZone ? 2 : persiaZone ? 3 : volcanoZone ? 1 : 0;
+      if (ch !== chapterNow) {
+        // pindah chapter → arena chapter lain dilepas dari memori (HP tidak menumpuk 5 arena sekaligus)
+        chapterNow = ch;
+        chapterSets.forEach((set, i) => { if (i !== ch) for (const a of set) a.release(); });
+      }
+      const showForest = frost && arenaIdx < 0;
+      if (showForest) forest.get().update(t);
+      if (forest.peek()) forest.peek()!.group.visible = showForest;
+      if (inVolc) volcano.get().update(t);
+      if (volcano.peek()) volcano.peek()!.group.visible = inVolc;
+      if (inChina) china.get().update(t, dt);
+      if (china.peek()) china.peek()!.group.visible = inChina;
+      if (inPersia) persia.get().update(t, dt);
+      if (persia.peek()) persia.peek()!.group.visible = inPersia;
       uArena.value = arenaIdx;
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
-      if (arenaIdx === 3) persepolis.update(t, dt);
-      if (arenaIdx === 2) qinArena.update(t, dt);
-      if (arenaIdx === 1) caldera.update(t, dt);
-      if (arenaIdx === 0) snowVista.update(t, dt);
-      terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2 && i !== 3; });   // Lantai 75 & 100 memakai lantai arena sendiri
+      if (arenaIdx === 3) persepolis.get().update(t, dt);
+      if (arenaIdx === 2) qinArena.get().update(t, dt);
+      if (arenaIdx === 1) caldera.get().update(t, dt);
+      if (arenaIdx === 0) snowVista.get().update(t, dt);
+      if (arenaIdx === 4) uruk.get();
+      terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2 && i !== 3; if (i === 4 && terrain.visible) terrain.children.forEach((c) => { c.visible = true; }); });   // Lantai 75 & 100 memakai lantai arena sendiri
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
       clouds.visible = arenaIdx < 0 && !inForest;
       isl.visible = islTop.visible = mono.visible = monoGem.visible = arenaIdx < 0 && !inForest;
       dark.value = dk;
       uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
       uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
-      if (arenaIdx === 4) uruk.update(t, uRift.value);
+      if (arenaIdx === 4) uruk.get().update(t, uRift.value);
       // Lantai 101: Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 senja merah seperti sebelumnya
       const uruk4 = arenaIdx === 4;
       const th = uruk4 ? (kingPhase >= 3 ? ARENAS[4]! : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
