@@ -135,7 +135,6 @@ function foreArm(pb: PB, s: number, w = 1, sleeve = RED2, armorCol = LAC) {
     .add(sph(0.04 * w, 10, 8), CLOTH, [s * 0.012, -0.6, 0.13], Z, [0.85, 1, 0.8])
     .add(sph(0.016 * w, 6, 5), CLOTH, [s * -0.02, -0.59, 0.155]);
 }
-function arm(pb: PB, s: number, w = 1, armorCol = LAC) { upperArm(pb, s, w, RED, armorCol); foreArm(pb, s, w, RED2, armorCol); }
 function thigh(pb: PB, w = 1) {
   pb.add(taper([[0, 0, 0], [0, -0.22, 0.02], [0, -0.44, 0.0]], 0.075 * w, 0.058 * w, 8, 8), IVORY).add(sph(0.058 * w, 10, 8), IVORY, [0, -0.44, 0]);
 }
@@ -147,7 +146,6 @@ function shin(pb: PB, w = 1) {
   pb.add(sph(0.06, 12, 8), BOOT, [0, -0.86, 0.04], Z, [1, 0.62, 1.75]).add(cyl(0.05, 0.055, 0.09, 10), BOOT, [0, -0.82, 0])
     .aim(cone(0.025, 0.06, 6), BOOT, [0, -0.85, 0.14], [0, 0.6, 1]);
 }
-function leg(pb: PB, w = 1) { thigh(pb, w); shin(pb, w); }
 function sword(pb: PB, len: number, at: V3, dir: V3) {
   // jian lurus: bilah baja berpunggung, pelindung tangan emas, gagang terbungkus, rumbai merah
   const [x, y, z] = at;
