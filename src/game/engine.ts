@@ -198,7 +198,9 @@ export interface BossMove { t: number; dur: number; x0: number; z0: number; x1: 
 /** Jenis visual skill boss (dibaca scene/bossFx.ts). */
 export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 5, BLIZZARD: 6, SPIKE: 7, RAY: 8, SWORD: 9, SPEAR: 10, WHEEL: 11, FEATHER: 12, GEYSER: 13, JIAN: 14, FLYSWORD: 15, ARROW: 16, WAVE: 17, QINWAVE: 18, AKINAKES: 19, SAGARIS: 20, SUNSPEAR: 21, SUNDISC: 22, GOUJIAN: 23, CHARIOT: 24, LAMASSU: 25, CYLINDER: 26, COLUMN: 27, FIREFIELD: 28, SUNRAY: 29,
   // REGION BARU Nusantara & Jepang — efek baru (tidak meniru World Boss lain), digambar oleh scene/regionFx.ts
-  RKERIS: 30, RSTONE: 31, RROOT: 32, RSTORM: 33, RSLASH: 34, RTROOP: 35, RBULLET: 36, RGUNNER: 37, RFLARE: 38, RFIRE: 39, RRING: 40, RSUN: 41, RWAVE: 42, RFOX: 43, RBOLT: 44, RHEAD: 45, RPETAL: 46, RCLUB: 47, RSMOKE: 48 } as const;
+  RKERIS: 30, RSTONE: 31, RROOT: 32, RSTORM: 33, RSLASH: 34, RTROOP: 35, RBULLET: 36, RGUNNER: 37, RFLARE: 38, RFIRE: 39, RRING: 40, RSUN: 41, RWAVE: 42, RFOX: 43, RBOLT: 44, RHEAD: 45, RPETAL: 46, RCLUB: 47, RSMOKE: 48,
+  // REVISI: gelombang api ber-celah (ultimate Oda) — x2 = sudut celah, z2 = setengah lebar celah (radian)
+  RGAPRING: 49 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -6521,7 +6523,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
 //  · Status pemain khusus region: stun, jerat (root), terbakar, terpental, gelombang kejut & jalur peluru.
 // =====================================================================================================
 interface RegionFire { x: number; z: number; x2: number; z2: number; w: number; t: number; tick: number; dmg: number }
-interface RegionRing { x: number; z: number; r: number; speed: number; max: number; d: number; dmg: number; frac: number; band: number; hit: boolean }
+interface RegionRing { x: number; z: number; r: number; speed: number; max: number; d: number; dmg: number; frac: number; band: number; hit: boolean; gap?: number | undefined; gapW?: number | undefined }
 interface RegionLane { x: number; z: number; x2: number; z2: number; t: number; dmg: number; w: number }
 interface RegionPillar { a: number; r: number; alive: boolean; crumbleT: number }
 interface RegionState {
@@ -6570,10 +6572,11 @@ function segDist(px: number, pz: number, x1: number, z1: number, x2: number, z2:
   return Math.hypot(px - (x1 + vx * u), pz - (z1 + vz * u));
 }
 /** Gelombang kejut melingkar yang menjalar — hindari dengan DASH (i-frame) tepat saat gelombang lewat. */
-function rRing(g: Game, x: number, z: number, max: number, speed: number, delay: number, o: { dmg?: number; frac?: number; band?: number; c?: number; fire?: boolean }) {
+function rRing(g: Game, x: number, z: number, max: number, speed: number, delay: number, o: { dmg?: number; frac?: number; band?: number; c?: number; fire?: boolean; gap?: number; gapW?: number }) {
   const s = rstate(g);
-  s.rings.push({ x, z, r: 0, speed, max, d: delay, dmg: o.dmg ?? 0, frac: o.frac ?? 0, band: o.band ?? 1.1, hit: false });
-  bfx(g, BFX.RRING, x, 0, z, delay + max / speed, { d: delay, r: max, y2: speed, c: o.c ?? 1, yaw: o.fire ? 1 : 0 });
+  s.rings.push({ x, z, r: 0, speed, max, d: delay, dmg: o.dmg ?? 0, frac: o.frac ?? 0, band: o.band ?? 1.1, hit: false, gap: o.gap, gapW: o.gapW });
+  if (o.gap !== undefined) bfx(g, BFX.RGAPRING, x, 0, z, delay + max / speed, { d: delay, r: max, y2: speed, c: o.c ?? 4, yaw: o.fire ? 1 : 0, x2: o.gap, z2: o.gapW ?? 0.4 });
+  else bfx(g, BFX.RRING, x, 0, z, delay + max / speed, { d: delay, r: max, y2: speed, c: o.c ?? 1, yaw: o.fire ? 1 : 0 });
 }
 /** Jalur tembakan lurus (peluru teppo): garis peringatan, lalu kena siapa pun di jalurnya. */
 function rLane(g: Game, x: number, z: number, x2: number, z2: number, warn: number, dmg: number, w = 0.75, c = 4) {
@@ -6631,7 +6634,8 @@ function updateRegion(g: Game, dt: number) {
     r.r += r.speed * dt;
     if (r.r > r.max) { s.rings.splice(i, 1); continue; }
     const dd = Math.hypot(p.x - r.x, p.z - r.z);
-    if (!r.hit && playing && Math.abs(dd - r.r) < r.band && p.dashT <= 0 && p.iframe <= 0) {
+    const inGap = r.gap !== undefined && Math.abs(angDiff(Math.atan2(p.z - r.z, p.x - r.x), r.gap)) < (r.gapW ?? 0);
+    if (!r.hit && playing && !inGap && Math.abs(dd - r.r) < r.band && p.dashT <= 0 && p.iframe <= 0) {
       r.hit = true;
       if (r.frac > 0) nukeHit(g, r.frac); else hurt(g, r.dmg, false);
       rKnock(g, r.x, r.z, 14);
@@ -6684,33 +6688,33 @@ function regionPhaseShift(g: Game, e: Enemy) {
     if (e.phase === 2) {
       // Hantaman tanah: retakan + aura tanah — Sang Penakluk Nusantara
       g.banner = { text: "GAJAH MADA — SANG PENAKLUK NUSANTARA", t: 3.2 };
-      addFx(g, FX.CRACKS, e.x, 0.05, e.z, 2.4, 12, 0, 1);
       addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.4, 14, 0, 7);
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; bfx(g, BFX.RSTONE, e.x + Math.cos(a) * 6, 0, e.z + Math.sin(a) * 6, 2.0, { d: 0.3, r: 1.6, c: 7, yaw: a }); }
       bfx(g, BFX.RSUN, e.x, 0.06, e.z, 2.4, { r: 9, c: 7 });
       puff(g, 7, e.x, 0.6, e.z, 70, 12);
       sfx(g, "obs_boom"); sfx(g, "gamelan_gong");
     } else {
       // Menghunus keris pusaka — SUMPAH PALAPA (aura emas-merah)
       g.banner = { text: "\u201CSUMPAH PALAPA!\u201D — Gajah Mada menghunus keris pusaka", t: 3.4 };
-      addFx(g, FX.DOME, e.x, 0, e.z, 1.6, 6, 0, 1);
       bfx(g, BFX.RSUN, e.x, 0.06, e.z, 2.6, { r: 12, c: 1 });
-      bfx(g, BFX.RSTORM, e.x, 0, e.z, 2.4, { r: 5, c: 1 });
-      puff(g, 1, e.x, 1.4, e.z, 60, 10); puff(g, 4, e.x, 1, e.z, 40, 8);
+      bfx(g, BFX.RSTORM, e.x, 0, e.z, 2.4, { r: 5, c: 7 });   // REVISI: badai debu tanah (bukan pusaran emas)
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; earthFang(g, e.x + Math.cos(a) * 4.5, e.z + Math.sin(a) * 4.5, 1.3, 0.25, 1.4); }
+      puff(g, 7, e.x, 1.4, e.z, 50, 10); puff(g, 4, e.x, 1, e.z, 24, 8);
       sfx(g, "gamelan_gong"); sfx(g, "keris_slash");
     }
   } else {
     if (e.phase === 2) {
-      // Mundur ke tengah & isyarat pasukan teppo mengepung medan
-      g.banner = { text: "ODA NOBUNAGA — \u201CPasukan teppo, kepung medan!\u201D", t: 3.2 };
+      // REVISI: tanpa barisan penembak — Oda mundur ke tengah, menembakkan pistol ke langit sebagai tanda perang
+      g.banner = { text: "ODA NOBUNAGA — \u201CTanegashima & katana — majulah!\u201D", t: 3.2 };
       bossMove(g, e, 0.8, 0, 0, 3.2);
-      const R = organicArenaRadius(g.wave, 0) - 2.5;
-      s.gunners = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * TAU; return { x: Math.cos(a) * R, z: Math.sin(a) * R, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) }; });
+      s.gunners = [];
+      bfx(g, BFX.RFLARE, 0, 2, 0, 1.2, { x2: 0, z2: 0, r: 0, c: 4 });
+      rRing(g, 0, 0, 14, 12, 0.9, { c: 4, fire: true });
       sfx(g, "taiko"); sfx(g, "teppo");
     } else {
       // Zirah retak berasap, arena terbakar seperti insiden Honno-ji
       g.banner = { text: "HONN\u014C-JI TERBAKAR — Sang Penakluk Sengoku mengamuk!", t: 3.4 };
       s.gunners = []; s.honnoji = 0.01;
-      addFx(g, FX.DOME, e.x, 0, e.z, 1.4, 6, 0, 4);
       bfx(g, BFX.RRING, e.x, 0, e.z, 1.6, { r: 30, y2: 22, c: 4, yaw: 1 });
       puff(g, 2, e.x, 1.6, e.z, 60, 6); puff(g, 4, e.x, 1, e.z, 50, 10);
       sfx(g, "taiko"); sfx(g, "boom");
@@ -6719,6 +6723,20 @@ function regionPhaseShift(g: Game, e: Enemy) {
 }
 
 // ───────────────────────────── WORLD BOSS LANTAI 30: MAHAPATIH GAJAH MADA ─────────────────────────────
+// REVISI: semua sisa efek milik Gilgamesh (retakan merah berpetir, suara Ea, kubah emas generik) DIHAPUS.
+//  Elemen TANAH murni: taring/pilar batu yang MELETUS DARI TANAH (bukan batu bata dilempar), debu & gelombang gempa,
+//  motif Surya Majapahit. Telegraf memakai TELE_SILENT sehingga dampaknya digambar oleh efek tanah sendiri.
+/** Letusan taring bumi (visual) + debu + gempa kecil. */
+function earthFang(g: Game, x: number, z: number, r: number, delay: number, life = 1.4, c = 7) {
+  bfx(g, BFX.RSTONE, x, 0, z, delay + life, { d: delay, r, c, yaw: rnd() * TAU });
+}
+function gadaSlam(g: Game, x: number, z: number, r: number, big = false) {
+  addFx(g, FX.QUAKE, x, 0.05, z, big ? 1.3 : 1, r, 0, 7);
+  bfx(g, BFX.RSUN, x, 0.06, z, big ? 1.4 : 1, { r: r * 0.9, c: 7 });
+  puff(g, 7, x, 0.6, z, big ? 46 : 22, r * 0.9);
+  g.shake = Math.max(g.shake, big ? 1.1 : 0.7);
+  sfx(g, "obs_boom"); if (big) sfx(g, "stone_fall");
+}
 function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const p = g.p, s = rstate(g);
   if (s.ult && s.ult.boss === e.id) { e.wind = Math.max(e.wind, 0.2); updateBossMove(g, e, dt); return; }
@@ -6733,31 +6751,33 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const skill = e.phase === 3 && s.casts % 5 === 0 ? 8 : regionPick(e, e.phase === 1 ? [0, 1, 2, 9, 10, 15] : e.phase === 2 ? [3, 4, 5, 11, 12, 16] : [6, 7, 13, 14, 17]);
   e.attack = skill;
   let wind = 2;
-  const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 1, ang, 0, yaw);
+  const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 7, ang, TELE_SILENT, yaw);
   if (skill === 0) {
-    // Tebasan Surya Majapahit: tebasan melingkar berlambang Surya Majapahit, pemain terpental.
+    // Sapuan Gada Surya: gada diayun berputar penuh — gelombang debu & motif Surya, pemain terpental.
     W(0, e.x, e.z, 7, 0.85, 1.1);
-    bfx(g, BFX.RSUN, e.x, 0.05, e.z, 1.4, { r: 7, c: 1 });
+    bfx(g, BFX.RSUN, e.x, 0.05, e.z, 1.4, { r: 7, c: 7 });
     sched(g, 0.85, () => {
       if (!alive()) return;
-      bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.5, { r: 7, y2: TAU, yaw: e.yaw, c: 1 });
+      bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.5, { r: 7, y2: TAU, yaw: e.yaw, c: 7 });
+      gadaSlam(g, e.x, e.z, 7);
       if (Math.hypot(p.x - e.x, p.z - e.z) < 7.6) rKnock(g, e.x, e.z, 26);
-      g.shake = Math.max(g.shake, 0.5); sfx(g, "keris_slash"); sfx(g, "obs_slash");
+      sfx(g, "obs_slash");
     });
     wind = 1.6;
   } else if (skill === 1) {
-    // Terjangan Perisai Bhayangkara: menyeruduk dengan perisai, stun bila kena.
-    const { ux, uz } = face();
-    const end = chargeLane(g, e, e.x + ux * 14, e.z + uz * 14, 14, 0.7, 0.35, 1, 1.0);
+    // Terjangan Perisai Bhayangkara: menyeruduk, jejak tanah terbelah, stun bila kena.
+    const { ux, uz } = face(), sx = e.x, sz = e.z;
+    const end = chargeLane(g, e, e.x + ux * 14, e.z + uz * 14, 14, 0.7, 0.35, 7, 1.0);
     sched(g, 0.7, () => { if (alive()) { bossMove(g, e, 0.35, end.x, end.z, 0, 0); sfx(g, "dash"); } });
+    for (let k = 1; k <= 4; k++) { const f = k / 4; earthFang(g, sx + (end.x - sx) * f, sz + (end.z - sz) * f, 0.9, 0.7 + 0.35 * f, 0.9); }
     sched(g, 1.06, () => {
       if (!alive()) return;
-      addFx(g, FX.RING, e.x, 0.1, e.z, 0.5, 4, 0, 1);
+      addFx(g, FX.QUAKE, e.x, 0.05, e.z, 0.8, 4, 0, 7);
       if (Math.hypot(p.x - e.x, p.z - e.z) < 3) { rStun(g, 1.0); g.banner = { text: "TERHANTAM PERISAI — STUN!", t: 1.2 }; }
     });
     wind = 1.9;
   } else if (skill === 2) {
-    // Panggilan Bhayangkara Elit: 3 prajurit elit turun ke arena.
+    // Panggilan Bhayangkara Elit: 3 prajurit elit bangkit dari motif Surya.
     const foes = g.enemies.filter((o) => !o.dead && o.kind !== 2).length;
     const w = waveSpec(g.wave);
     g.banner = { text: "\u201CBHAYANGKARA, MAJU!\u201D", t: 2 };
@@ -6770,31 +6790,34 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         spawnEnemy(g, 1, w.hpMul * 0.55, w.atkMul * 0.85, at);
         const m = g.enemies[g.enemies.length - 1];
         if (m && m.kind === 1) { m.elite = 1; m.shield = m.maxShield = 0; }
+        puff(g, 7, at.x, 0.5, at.z, 12, 3);
       });
     }
     sfx(g, "gamelan_gong");
     wind = 1.5;
   } else if (skill === 3) {
-    // Lompatan Gempa Nusantara: melompat ke pemain, 3 gelombang kejut seismik (DASH tepat waktu untuk menghindar).
-    const tx = p.x, tz = p.z;
-    W(0, tx, tz, 4, 0.95, 1.2);
-    bossMove(g, e, 0.95, tx, tz, 6.5);
-    for (let i = 0; i < 3; i++) rRing(g, constrainTerrain(g.wave, tx, tz).x, constrainTerrain(g.wave, tx, tz).z, 22, 11, 0.95 + i * 0.6, { dmg: e.atk * 0.8, c: 7 });
-    sched(g, 0.95, () => { if (alive()) { addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.6, 6, 0, 7); sfx(g, "obs_boom"); } });
+    // Lompatan Gempa Nusantara: melompat ke pemain, gada dihantam — 3 gelombang gempa (DASH tepat waktu).
+    const at = constrainTerrain(g.wave, p.x, p.z);
+    W(0, at.x, at.z, 4, 0.95, 1.2);
+    bossMove(g, e, 0.95, at.x, at.z, 6.5);
+    for (let i = 0; i < 3; i++) rRing(g, at.x, at.z, 22, 11, 0.95 + i * 0.6, { dmg: e.atk * 0.8, c: 7 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; earthFang(g, at.x + Math.cos(a) * 3, at.z + Math.sin(a) * 3, 1.1, 0.95, 1.2); }
+    sched(g, 0.95, () => { if (alive()) gadaSlam(g, e.x, e.z, 6, true); });
     wind = 2.8;
   } else if (skill === 4) {
-    // Hujan Batu Candi: 5 bongkah batu candi berukir jatuh di titik yang ditandai.
+    // Taring Bumi Majapahit: gada dihantam ke tanah — 5 taring batu raksasa MELETUS dari tanah di titik bertanda.
     const pts = [{ x: p.x, z: p.z }];
     for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 4 + rnd() * 4; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
-    pts.forEach((q, i) => sched(g, i * 0.18, () => {
+    sched(g, 0.4, () => { if (alive()) gadaSlam(g, e.x, e.z, 4); });
+    pts.forEach((q, i) => sched(g, i * 0.16, () => {
       if (!alive()) return;
-      W(0, q.x, q.z, 3.2, 1.2, 1.1);
-      bfx(g, BFX.RSTONE, q.x, 0, q.z, 2.4, { d: 1.2, r: 1.5, c: 7, yaw: rnd() * TAU });
-      sched(g, 1.2, () => { if (alive()) { puff(g, 7, q.x, 0.5, q.z, 18, 6); g.shake = Math.max(g.shake, 0.45); sfx(g, "stone_fall"); } });
+      W(0, q.x, q.z, 2.8, 1.1, 1.1);
+      earthFang(g, q.x, q.z, 1.5, 1.1, 1.5);
+      sched(g, 1.1, () => { if (alive()) { puff(g, 7, q.x, 0.5, q.z, 14, 4); g.shake = Math.max(g.shake, 0.45); sfx(g, "stone_fall"); } });
     }));
     wind = 2.2;
   } else if (skill === 5) {
-    // Akar Batu Penjerat: akar batu merambat lurus — kena = terjerat 1.6 dtk.
+    // Akar Batu Penjerat: duri batu merambat lurus — kena = terjerat 1.6 dtk.
     const { ux, uz } = face();
     const end = constrainTerrain(g.wave, e.x + ux * 20, e.z + uz * 20), sx = e.x, sz = e.z;
     rRunLane(g, e, sx, sz, end.x, end.z, 0.7, 0.55, 0.85, 7);
@@ -6804,10 +6827,10 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       const f = k / 3;
       if (segDist(p.x, p.z, sx, sz, sx + (end.x - sx) * f, sz + (end.z - sz) * f) < 1.7) { rRoot(g, 1.6); g.banner = { text: "TERJERAT AKAR BATU!", t: 1.2 }; }
     });
-    sfx(g, "stone_fall");
+    sched(g, 0.5, () => { if (alive()) gadaSlam(g, e.x, e.z, 3); });
     wind = 1.8;
   } else if (skill === 6) {
-    // Tebasan Empat Penjuru: 4 tebasan sambil maju, ditutup hantaman ke tanah.
+    // Amukan Gada Empat Penjuru: 4 ayunan gada sambil maju, ditutup hantaman dua tangan yang memecah tanah.
     for (let i = 0; i < 4; i++) sched(g, i * 0.45, () => {
       if (!alive()) return;
       const { ux, uz } = face();
@@ -6815,14 +6838,15 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       sched(g, 0.22, () => {
         if (!alive()) return;
         W(1, e.x, e.z, 6, 0.3, 0.95, 0.8);
-        bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.42, { r: 5.5, y2: 1.8, yaw: e.yaw + (i % 2 ? 0.3 : -0.3), c: 4, d: 0.28 });
-        sfx(g, "keris_slash");
+        bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.42, { r: 5.5, y2: 1.8, yaw: e.yaw + (i % 2 ? 0.3 : -0.3), c: 7, d: 0.28 });
+        sched(g, 0.3, () => { if (alive()) { puff(g, 7, e.x + Math.sin(e.yaw) * 3, 0.5, e.z + Math.cos(e.yaw) * 3, 10, 3); sfx(g, "obs_slash"); } });
       });
     });
     sched(g, 1.95, () => {
       if (!alive()) return;
       W(0, e.x, e.z, 6.5, 0.55, 1.4);
-      sched(g, 0.55, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1, 8, 0, 1); bfx(g, BFX.RSUN, e.x, 0.05, e.z, 1, { r: 6.5, c: 4 }); g.shake = 0.8; sfx(g, "obs_boom"); } });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; earthFang(g, e.x + Math.cos(a) * 4.2, e.z + Math.sin(a) * 4.2, 1.2, 0.55, 1.1); }
+      sched(g, 0.55, () => { if (alive()) gadaSlam(g, e.x, e.z, 6.5, true); });
     });
     wind = 3.0;
   } else if (skill === 7) {
@@ -6831,28 +6855,28 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     g.banner = { text: "\u26A0 TIKAMAN KERIS PUSAKA — MENGHINDAR KE SAMPING!", t: 1.6 };
     const end = chargeLane(g, e, e.x + ux * 18, e.z + uz * 18, 18, 1.5, 0.25, 1, 2.1);
     bfx(g, BFX.RKERIS, e.x, 1.3, e.z, 1.75, { x2: end.x, z2: end.z, d: 1.5, r: 1.4, c: 1 });
-    addFx(g, FX.DOME, e.x, 0, e.z, 1.5, 2.2, 0, 4);
+    bfx(g, BFX.RSUN, e.x, 0.06, e.z, 1.6, { r: 3, c: 1 });
     sched(g, 1.5, () => { if (alive()) { bossMove(g, e, 0.25, end.x, end.z, 0, -1); sfx(g, "keris_slash"); sfx(g, "dash"); } });
     wind = 2.3;
   } else if (skill === 9) {
-    // REVISI: Pukulan Gada Bumi — gada dihantam, 6 taring batu meletus berurutan lurus ke depan.
+    // Pukulan Gada Bumi: gada dihantam — 6 taring batu meletus berurutan lurus ke depan.
     const { ux, uz } = face();
     for (let i = 0; i < 6; i++) {
       const q = constrainTerrain(g.wave, e.x + ux * (2.6 + i * 2.4), e.z + uz * (2.6 + i * 2.4)), t0 = 0.7 + i * 0.12;
       W(0, q.x, q.z, 2.1, t0, 0.9);
-      sched(g, t0, () => { if (!alive()) return; addFx(g, FX.CRACKS, q.x, 0.05, q.z, 1, 2.4, 0, 7); puff(g, 7, q.x, 0.6, q.z, 10, 6); });
+      earthFang(g, q.x, q.z, 1.1 + i * 0.08, t0, 1.1);
     }
-    sched(g, 0.7, () => { if (alive()) { g.shake = Math.max(g.shake, 0.5); sfx(g, "obs_boom"); } });
+    sched(g, 0.7, () => { if (alive()) gadaSlam(g, e.x + ux * 1.6, e.z + uz * 1.6, 3.5); });
     wind = 1.7;
   } else if (skill === 10) {
-    // REVISI: Benteng Bumi Majapahit — cincin pilar batu meletus di sekitarnya, lalu gelombang tanah menyebar.
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, q = constrainTerrain(g.wave, e.x + Math.cos(a) * 4.5, e.z + Math.sin(a) * 4.5); W(0, q.x, q.z, 1.8, 0.8, 1.0); sched(g, 0.8, () => { if (alive()) puff(g, 7, q.x, 0.8, q.z, 8, 5); }); }
+    // Benteng Bumi Majapahit: cincin pilar batu meletus di sekitarnya, lalu gelombang tanah menyebar.
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, q = constrainTerrain(g.wave, e.x + Math.cos(a) * 4.5, e.z + Math.sin(a) * 4.5); W(0, q.x, q.z, 1.8, 0.8, 1.0); earthFang(g, q.x, q.z, 1.3, 0.8, 1.6); }
     bfx(g, BFX.RSUN, e.x, 0.05, e.z, 1.6, { r: 5, c: 7 });
     rRing(g, e.x, e.z, 16, 10, 0.9, { dmg: e.atk * 0.7, c: 7 });
-    sched(g, 0.8, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1, 6, 0, 7); sfx(g, "stone_fall"); } });
+    sched(g, 0.8, () => { if (alive()) gadaSlam(g, e.x, e.z, 5); });
     wind = 2.0;
   } else if (skill === 11) {
-    // REVISI: Retakan Bumi Bercabang — tiga retakan tanah menjalar dalam kipas; terjerat bila terkena.
+    // Retakan Bumi Bercabang: tiga barisan duri tanah menjalar dalam kipas; terjerat bila terkena.
     const sx = e.x, sz = e.z;
     face();
     for (const o of [-0.55, 0, 0.55]) {
@@ -6861,45 +6885,53 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       bfx(g, BFX.RROOT, sx, 0, sz, 2.4, { x2: end.x, z2: end.z, d: 0.75, r: 1.4, c: 7 });
       sched(g, 1.35, () => { if (alive() && segDist(p.x, p.z, sx, sz, end.x, end.z) < 1.5) { rRoot(g, 1.2); g.banner = { text: "TERJEBAK RETAKAN BUMI!", t: 1.1 }; } });
     }
-    sfx(g, "stone_fall");
+    sched(g, 0.6, () => { if (alive()) gadaSlam(g, sx, sz, 3.5); });
     wind = 2.0;
   } else if (skill === 12) {
-    // REVISI: Meteor Gunung Penanggungan — melompat tinggi, menghantam seperti meteor + hujan batu di sekeliling.
+    // Lompatan Gada Penakluk: melompat tinggi, menghantam — cincin taring bumi meletus di sekeliling + 2 gelombang gempa.
     const at = constrainTerrain(g.wave, p.x, p.z);
     W(0, at.x, at.z, 5.5, 1.3, 1.4);
     bossMove(g, e, 1.3, at.x, at.z, 10);
     for (let i = 0; i < 2; i++) rRing(g, at.x, at.z, 18, 12, 1.3 + i * 0.55, { dmg: e.atk * 0.75, c: 7 });
     sched(g, 1.3, () => {
       if (!alive()) return;
-      addFx(g, FX.CRACKS, at.x, 0.05, at.z, 2, 8, 0, 7); g.shake = 1; sfx(g, "obs_boom");
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + rnd() * 0.4, q = constrainTerrain(g.wave, at.x + Math.cos(a) * 7, at.z + Math.sin(a) * 7); W(0, q.x, q.z, 2.4, 0.9, 0.9); bfx(g, BFX.RSTONE, q.x, 0, q.z, 1.8, { d: 0.9, r: 1.2, c: 7, yaw: rnd() * TAU }); }
+      gadaSlam(g, at.x, at.z, 8, true);
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + rnd() * 0.3, q = constrainTerrain(g.wave, at.x + Math.cos(a) * 7, at.z + Math.sin(a) * 7); W(0, q.x, q.z, 2.4, 0.7, 0.9); earthFang(g, q.x, q.z, 1.4, 0.7, 1.4); }
     });
     wind = 3.0;
   } else if (skill === 13) {
-    // REVISI: Tarian Keris Bumi — 5 terjangan keris zig-zag, tiap ujung terjangan memecah tanah.
+    // Tarian Keris Bumi: 5 terjangan keris zig-zag, tiap ujung terjangan memunculkan taring tanah.
     for (let i = 0; i < 5; i++) sched(g, i * 0.55, () => {
       if (!alive()) return;
       const a = Math.atan2(p.x - e.x, p.z - e.z), off = (i % 2 ? 1 : -1) * 2.5;
       const tx = p.x + Math.cos(a) * off, tz = p.z - Math.sin(a) * off, dx = tx - e.x, dz = tz - e.z, l = Math.hypot(dx, dz) || 1;
       const end = chargeLane(g, e, e.x + (dx / l) * 8, e.z + (dz / l) * 8, 8, 0.3, 0.18, 1, 0.85);
       sched(g, 0.3, () => { if (!alive()) return; bossMove(g, e, 0.18, end.x, end.z, 0, -1); sfx(g, "keris_slash"); });
-      sched(g, 0.5, () => { if (alive()) { addFx(g, FX.CRACKS, end.x, 0.05, end.z, 1, 2.6, 0, 7); puff(g, 7, end.x, 0.5, end.z, 8, 5); } });
+      earthFang(g, end.x, end.z, 1.0, 0.5, 1.0);
+      sched(g, 0.5, () => { if (alive()) { addFx(g, FX.QUAKE, end.x, 0.05, end.z, 0.8, 2.6, 0, 7); puff(g, 7, end.x, 0.5, end.z, 8, 3); } });
     });
     wind = 3.2;
   } else if (skill === 14) {
-    // REVISI: Gunung Runtuh — 10 bongkah batu jatuh berpilin menyempit ke pemain, ditutup hantaman pusat.
+    // Pusaran Taring Bumi: 10 taring batu meletus berpilin menyempit ke pemain, ditutup pilar raksasa di pusat.
     const cx = p.x, cz = p.z, base = rnd() * TAU;
     for (let i = 0; i < 10; i++) sched(g, i * 0.16, () => {
       if (!alive()) return;
       const a = base + i * 0.75, r = 10 - i * 0.9, q = constrainTerrain(g.wave, cx + Math.cos(a) * r, cz + Math.sin(a) * r);
-      W(0, q.x, q.z, 2.6, 1.0, 0.95);
-      bfx(g, BFX.RSTONE, q.x, 0, q.z, 2, { d: 1.0, r: 1.3, c: 7, yaw: rnd() * TAU });
-      sched(g, 1.0, () => { if (alive()) { puff(g, 7, q.x, 0.5, q.z, 12, 5); g.shake = Math.max(g.shake, 0.35); sfx(g, "stone_fall"); } });
+      W(0, q.x, q.z, 2.4, 0.9, 0.95);
+      earthFang(g, q.x, q.z, 1.3, 0.9, 1.3);
+      sched(g, 0.9, () => { if (alive()) { puff(g, 7, q.x, 0.5, q.z, 10, 4); g.shake = Math.max(g.shake, 0.35); sfx(g, "stone_fall"); } });
     });
-    sched(g, 2.4, () => { if (!alive()) return; const q = constrainTerrain(g.wave, cx, cz); W(0, q.x, q.z, 4, 0.8, 1.3); rRing(g, q.x, q.z, 14, 11, 0.8, { dmg: e.atk * 0.7, c: 7 }); });
+    sched(g, 2.4, () => {
+      if (!alive()) return;
+      const q = constrainTerrain(g.wave, cx, cz);
+      W(0, q.x, q.z, 4, 0.8, 1.3);
+      earthFang(g, q.x, q.z, 3, 0.8, 1.8);
+      rRing(g, q.x, q.z, 14, 11, 0.8, { dmg: e.atk * 0.7, c: 7 });
+      sched(g, 0.8, () => { if (alive()) gadaSlam(g, q.x, q.z, 5, true); });
+    });
     wind = 3.2;
   } else if (skill === 15) {
-    // REVISI BARU: Hentakan Gajah Bumi — gada dihantam 3x: tiap hentakan memecah 6 retakan tanah memancar & gelombang kejut.
+    // Hentakan Gajah Bumi: gada dihantam 3x — tiap hentakan memecah 6 retakan tanah memancar & gelombang kejut.
     for (let k = 0; k < 3; k++) sched(g, k * 0.75, () => {
       if (!alive()) return;
       const sx = e.x, sz = e.z, off = k * (PI / 6);
@@ -6910,41 +6942,38 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         bfx(g, BFX.RROOT, sx, 0, sz, 1.6, { x2: end.x, z2: end.z, d: 0.55, r: 1.1, c: 7 });
       }
       rRing(g, sx, sz, 12, 12, 0.55, { dmg: e.atk * 0.6, c: 7 });
-      sched(g, 0.55, () => { if (alive()) { addFx(g, FX.CRACKS, sx, 0.05, sz, 1.2, 4, 0, 7); puff(g, 7, sx, 0.6, sz, 18, 6); g.shake = Math.max(g.shake, 0.6); sfx(g, "obs_boom"); } });
+      sched(g, 0.55, () => { if (alive()) gadaSlam(g, sx, sz, 4, k === 2); });
     });
     wind = 2.6;
   } else if (skill === 16) {
-    // REVISI BARU: Longsoran Tanah Wilwatikta — dinding batu raksasa bergulung ke depan selebar 5 jalur, sisakan celah acak.
+    // Gelombang Tanah Wilwatikta: barisan taring bumi bergulung ke depan selebar 5 jalur, sisakan celah acak.
     const { ux, uz } = face(), nx = -uz, nz = ux, gap = Math.floor(rnd() * 5);
     g.banner = { text: "\u201CTANAH MAJAPAHIT, BANGKITLAH!\u201D", t: 1.6 };
     for (let i = 0; i < 5; i++) {
       if (i === gap) continue;
       const o = (i - 2) * 2.6, sx = e.x + nx * o + ux * 1.5, sz = e.z + nz * o + uz * 1.5, end = constrainTerrain(g.wave, sx + ux * 22, sz + uz * 22);
       rRunLane(g, e, sx, sz, end.x, end.z, 0.9, 1.3, 1.0, 7);
-      bfx(g, BFX.RROOT, sx, 0, sz, 2.4, { x2: end.x, z2: end.z, d: 0.9, r: 1.5, c: 7 });
-      for (let k = 0; k < 3; k++) { const f = (k + 1) / 3, q = { x: sx + (end.x - sx) * f, z: sz + (end.z - sz) * f }; bfx(g, BFX.RSTONE, q.x, 0, q.z, 1.0 + f * 1.3, { d: 0.9 + f * 1.3, r: 1.2, c: 7, yaw: rnd() * TAU }); }
+      for (let k = 0; k < 4; k++) { const f = (k + 1) / 4; earthFang(g, sx + (end.x - sx) * f, sz + (end.z - sz) * f, 1.2, 0.9 + f * 1.3, 1.0); }
     }
-    sched(g, 0.9, () => { if (alive()) { g.shake = Math.max(g.shake, 0.7); sfx(g, "stone_fall"); } });
-    sched(g, 1.6, () => { if (alive()) sfx(g, "obs_boom"); });
+    sched(g, 0.9, () => { if (alive()) gadaSlam(g, e.x, e.z, 4); });
     wind = 2.5;
   } else if (skill === 17) {
-    // REVISI BARU: Tinju Bumi Palapa — 5 tinju batu meletus MENGEJAR posisi pemain, ditutup Sumpah Palapa: pilar-pilar
-    //  batu meletus melingkar lalu runtuh ke dalam.
+    // Tinju Bumi Palapa: 5 taring batu MENGEJAR posisi pemain, ditutup lingkar pilar batu yang menutup ke dalam.
     g.banner = { text: "\u201CAMUKTI PALAPA!\u201D", t: 1.8 };
     for (let i = 0; i < 5; i++) sched(g, i * 0.42, () => {
       if (!alive()) return;
       const q = constrainTerrain(g.wave, p.x, p.z);
       W(0, q.x, q.z, 2.6, 0.6, 1.05);
-      bfx(g, BFX.RSTONE, q.x, 0, q.z, 1.4, { d: 0.6, r: 1.4, c: 7, yaw: rnd() * TAU });
-      sched(g, 0.6, () => { if (alive()) { addFx(g, FX.CRACKS, q.x, 0.05, q.z, 1, 2.8, 0, 7); puff(g, 7, q.x, 0.8, q.z, 12, 6); g.shake = Math.max(g.shake, 0.4); sfx(g, "stone_fall"); } });
+      earthFang(g, q.x, q.z, 1.4, 0.6, 1.1);
+      sched(g, 0.6, () => { if (alive()) { addFx(g, FX.QUAKE, q.x, 0.05, q.z, 0.8, 2.8, 0, 7); g.shake = Math.max(g.shake, 0.4); sfx(g, "stone_fall"); } });
     });
     sched(g, 2.3, () => {
       if (!alive()) return;
       const cx = p.x, cz = p.z;
-      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, q = constrainTerrain(g.wave, cx + Math.cos(a) * 6, cz + Math.sin(a) * 6); W(0, q.x, q.z, 1.8, 0.7, 0.9); bfx(g, BFX.RSTONE, q.x, 0, q.z, 1.2, { d: 0.7, r: 1.0, c: 7, yaw: a }); }
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, q = constrainTerrain(g.wave, cx + Math.cos(a) * 6, cz + Math.sin(a) * 6); W(0, q.x, q.z, 1.8, 0.7, 0.9); earthFang(g, q.x, q.z, 1.1, 0.7, 1.6); }
       W(0, cx, cz, 3.2, 1.2, 1.4);
       rRing(g, cx, cz, 9, 9, 1.2, { dmg: e.atk * 0.8, c: 7 });
-      sched(g, 1.2, () => { if (alive()) { addFx(g, FX.QUAKE, cx, 0.05, cz, 1, 7, 0, 7); bfx(g, BFX.RSUN, cx, 0.05, cz, 1.2, { r: 6, c: 7 }); g.shake = 1; sfx(g, "obs_boom"); sfx(g, "gamelan_gong"); } });
+      sched(g, 1.2, () => { if (alive()) { gadaSlam(g, cx, cz, 6, true); sfx(g, "gamelan_gong"); } });
     });
     wind = 3.8;
   } else {
@@ -6954,39 +6983,58 @@ function gajahAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.wind = wind;
   e.atkCd = 0.9 + rnd() * 0.7 - (e.phase - 1) * 0.15;
 }
-/** ULTIMATE Murka Palapa: badai pasir emas seluas arena — selamat hanya di BALIK pilar batu yang masih utuh. */
+/** ULTIMATE BARU — AMUKTI PALAPA: BUMI PERTIWI MURKA.
+ *  Gajah Mada melompat ke tengah & menancapkan gada. Arena terbelah 6 juring: 3 gelombang, tiap gelombang 5 juring
+ *  meletuskan hutan taring batu raksasa — hanya 1 juring yang AMAN (ditandai motif Surya emas). Juring aman berpindah
+ *  tiap gelombang. Penutup: pilar batu raksasa di pusat + gelombang gempa (DASH untuk menembus). */
 function gajahUlt(g: Game, e: Enemy) {
-  const s = rstate(g), dur = 4.6;
-  const alivePillars = s.pillars.filter((q) => q.alive);
-  if (alivePillars.length > 3) { const q = alivePillars[Math.floor(rnd() * alivePillars.length)]!; q.alive = false; puff(g, 7, Math.cos(q.a) * q.r, 2, Math.sin(q.a) * q.r, 40, 8); sfx(g, "stone_fall"); }
-  s.ult = { t: 0, dur: dur + 0.8, boss: e.id, kind: 0 };
-  bossMove(g, e, 0.8, 0, 0, 4);
-  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[5]?.hint ?? "MURKA PALAPA"}`, t: dur };
-  bfx(g, BFX.RSTORM, 0, 0, 0, dur + 0.9, { r: organicArenaRadius(g.wave, 0), c: 1, d: 0.6, yaw: 1 });
-  bfx(g, BFX.RSUN, 0, 0.06, 0, dur + 0.8, { r: 6, c: 4 });
+  const s = rstate(g), R = organicArenaRadius(g.wave, 0) + 1;
+  const waves = [{ at: 1.0, warn: 1.7 }, { at: 3.2, warn: 1.35 }, { at: 5.1, warn: 1.1 }];
+  const dur = 7.0;
+  s.ult = { t: 0, dur, boss: e.id, kind: 0 };
+  bossMove(g, e, 0.8, 0, 0, 6);
+  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[5]?.hint ?? "AMUKTI PALAPA"}`, t: 3 };
   sfx(g, "gamelan_gong");
-  sched(g, dur, () => {
-    if (e.dead || g.phase !== "playing") return;
-    const p = g.p, pa = Math.atan2(p.z - e.z, p.x - e.x), pd = Math.hypot(p.x - e.x, p.z - e.z);
-    const safe = s.pillars.some((q) => {
-      if (!q.alive) return false;
-      const qx = Math.cos(q.a) * q.r, qz = Math.sin(q.a) * q.r;
-      const qa = Math.atan2(qz - e.z, qx - e.x), qd = Math.hypot(qx - e.x, qz - e.z);
-      return pd > qd + 0.2 && Math.abs(angDiff(pa, qa)) < Math.atan2(GAJAH.pillarHalf + 0.5, pd);
+  sched(g, 0.8, () => { if (!e.dead) { gadaSlam(g, 0, 0, 7, true); bfx(g, BFX.RSUN, 0, 0.06, 0, dur - 0.6, { r: 6, c: 7 }); bfx(g, BFX.RSTORM, 0, 0, 0, dur - 0.8, { r: 9, c: 7 }); } });
+  let safe = Math.floor(rnd() * 6);
+  const half = PI / 6;
+  for (const wv of waves) {
+    safe = (safe + 2 + Math.floor(rnd() * 3)) % 6;
+    const sIdx = safe;
+    sched(g, wv.at, () => {
+      if (e.dead || g.phase !== "playing") return;
+      for (let k = 0; k < 6; k++) {
+        const yaw = (k / 6) * TAU;
+        if (k === sIdx) { bfx(g, BFX.RSUN, Math.sin(yaw) * R * 0.55, 0.07, Math.cos(yaw) * R * 0.55, wv.warn + 0.4, { r: 4.2, c: 1 }); continue; }
+        g.tele.push({ shape: 1, x: 0, z: 0, yaw, r: R, ang: half, t: 0, dur: wv.warn, dmg: 0, c: 7, v: TELE_SILENT, owner: e.id });
+        for (let j = 0; j < 5; j++) { const rr = 5 + j * (R - 6) / 4, a2 = yaw + (j % 2 ? 0.22 : -0.22); earthFang(g, Math.sin(a2) * rr, Math.cos(a2) * rr, 1.6 + j * 0.25, wv.warn, 1.3); }
+      }
+      g.banner = { text: "\u26A0 BUMI PERTIWI MURKA — BERDIRI DI JURING BERMOTIF SURYA!", t: wv.warn };
+      sched(g, wv.warn, () => {
+        if (e.dead || g.phase !== "playing") return;
+        const p = g.p, pd = Math.hypot(p.x, p.z), pa = Math.atan2(p.x, p.z);
+        const inSafe = Math.abs(angDiff(pa, (sIdx / 6) * TAU)) <= half;
+        g.shake = 1.2; sfx(g, "obs_boom"); sfx(g, "stone_fall");
+        addFx(g, FX.QUAKE, 0, 0.05, 0, 1.2, R * 0.6, 0, 7);
+        if (pd > 2 && !inSafe) nukeHit(g, 0.3);
+      });
     });
-    g.shake = 1.4;
-    addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 30, 0, 1);
-    puff(g, 7, e.x, 1, e.z, 90, 26);
-    sfx(g, "ea_boom");
-    if (safe) g.banner = { text: "Berlindung di balik pilar batu — SELAMAT!", t: 1.6 };
-    else nukeHit(g, 0.65);
+  }
+  sched(g, 6.3, () => {
+    if (e.dead || g.phase !== "playing") return;
+    earthFang(g, 0, 0, 4.5, 0, 1.6);
+    rRing(g, 0, 0, R + 2, 12, 0.05, { frac: 0.18, band: 1.1, c: 7 });
+    gadaSlam(g, 0, 0, 9, true); sfx(g, "gamelan_gong");
   });
-  e.wind = dur + 1.2;
+  e.wind = dur + 0.4;
   e.atkCd = 1.6;
   e.attack = 8;
 }
 
 // ───────────────────────────── WORLD BOSS LANTAI 40: ODA NOBUNAGA ─────────────────────────────
+// REVISI: Oda bertarung SENDIRI — katana di tangan kanan, pistol tanegashima pendek di tangan kiri. Tidak ada lagi
+//  siluet prajurit / barisan penembak yang menumpuk. Tembakan: garis bidik tipis → kilat moncong, peluru berjejak & asap.
+//  Tebasan: bulan sabit api yang melaju. Ultimate: gelombang api ber-CELAH (masuk celah atau dash menembus).
 /** Tangkisan Shogun: true = serangan ditangkis (damage 0) dan Oda membalas. */
 function odaParry(g: Game, e: Enemy) {
   const s = regionStates.get(g);
@@ -7002,13 +7050,32 @@ function odaParry(g: Game, e: Enemy) {
   e.wind = 0.7; e.atkCd = Math.min(e.atkCd, 0.6);
   return true;
 }
+/** Tembakan pistol Oda (dari tangan kiri): garis bidik, lalu peluru + kilat moncong. */
+function odaShot(g: Game, e: Enemy, yaw: number, warn: number, mul: number, len = 24) {
+  const sx = e.x + Math.sin(yaw) * 0.9 + Math.cos(yaw) * 0.35, sz = e.z + Math.cos(yaw) * 0.9 - Math.sin(yaw) * 0.35;
+  const end = { x: sx + Math.sin(yaw) * len, z: sz + Math.cos(yaw) * len };
+  const s = rstate(g);
+  s.lanes.push({ x: sx, z: sz, x2: end.x, z2: end.z, t: warn, dmg: e.atk * mul, w: 0.55 });
+  bfx(g, BFX.RBULLET, sx, 1.45, sz, warn + 0.55, { x2: end.x, z2: end.z, d: warn, r: 0.55, c: 4 });
+  sched(g, warn, () => { if (!e.dead) { sfx(g, "teppo"); g.shake = Math.max(g.shake, 0.25); } });
+}
+/** Bulan sabit api yang melaju dari Oda. */
+function odaCrescent(g: Game, e: Enemy, yaw: number, delay: number, len: number, r: number, mul: number) {
+  const x2 = e.x + Math.sin(yaw) * len, z2 = e.z + Math.cos(yaw) * len;
+  rLane(g, e.x, e.z, x2, z2, delay + 0.25, e.atk * mul, r * 0.45, 4);
+  bfx(g, BFX.RSLASH, e.x, 1.1, e.z, delay + 0.7, { x2, z2, r, y2: 1.7, yaw, c: 4, d: delay });
+}
+function odaFireBurst(g: Game, x: number, z: number, r: number) {
+  bfx(g, BFX.RFLARE, x, 0, z, 0.9, { x2: x, z2: z, d: 0, r, c: 4, yaw: 1 });
+  puff(g, 4, x, 0.8, z, 12, r);
+}
 function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const p = g.p, s = rstate(g);
   if (s.ult && s.ult.boss === e.id) { e.wind = Math.max(e.wind, 0.2); updateBossMove(g, e, dt); return; }
   if (updateBossMove(g, e, dt)) return;
   if (s.parryT > 0 && s.parryBoss === e.id) { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); e.attack = 1; e.wind = Math.max(e.wind, 0.1); return; }
   if (e.wind > 0) { e.wind -= dt * sm; return; }
-  rApproach(g, e, d, dt, sm * (e.phase === 3 ? 1.25 : 1), e.phase === 2 ? 9 : 3.2);
+  rApproach(g, e, d, dt, sm * (e.phase === 3 ? 1.25 : 1), e.phase === 2 ? 7 : 3.2);
   e.atkCd -= dt * sm;
   if (e.atkCd > 0) return;
   const alive = () => !e.dead && g.phase === "playing";
@@ -7017,70 +7084,67 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const skill = e.phase === 3 && s.casts % 5 === 0 ? 8 : regionPick(e, e.phase === 1 ? [0, 1, 2, 9, 10, 15] : e.phase === 2 ? [3, 4, 5, 11, 12, 16] : [6, 7, 13, 14, 17]);
   e.attack = skill;
   let wind = 2;
-  const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 4, ang, 0, yaw);
+  const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul, 4, ang, TELE_SILENT, yaw);
   const R = organicArenaRadius(g.wave, 0) - 1.5;
   if (skill === 0) {
-    // Tebasan Heshikiri: 2 tebasan katana cepat beruntun ke depan.
-    for (let i = 0; i < 2; i++) sched(g, i * 0.5, () => {
+    // Heshikiri Sanren: 3 tebasan katana beruntun (kiri-kanan-penutup), tebasan ketiga melepas bulan sabit api.
+    for (let i = 0; i < 3; i++) sched(g, i * 0.42, () => {
       if (!alive()) return;
-      face();
-      W(1, e.x, e.z, 6.5, 0.45, 1.0, 0.85);
-      sched(g, 0.45, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.35, { r: 6, y2: 1.9, yaw: e.yaw + (i ? 0.25 : -0.25), c: 4 }); sfx(g, "katana"); } });
+      const { ux, uz } = face();
+      bossMove(g, e, 0.16, e.x + ux * 1.4, e.z + uz * 1.4, 0, -1);
+      W(1, e.x, e.z, 6, 0.36, 0.9, 0.85);
+      sched(g, 0.36, () => {
+        if (!alive()) return;
+        bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.4, { r: 6, y2: 1.9, yaw: e.yaw + (i === 0 ? -0.3 : i === 1 ? 0.3 : 0), c: 4 });
+        sfx(g, "katana");
+        if (i === 2) odaCrescent(g, e, e.yaw, 0, 18, 4.5, 0.8);
+      });
     });
-    wind = 1.5;
+    wind = 1.7;
   } else if (skill === 1) {
     // Tangkisan Shogun: kuda-kuda bertahan 2 dtk — JANGAN menyerang!
     s.parryT = ODA.parry; s.parryBoss = e.id;
     g.banner = { text: "\u26A0 TANGKISAN SHOGUN — JANGAN MENYERANG!", t: ODA.parry };
-    addFx(g, FX.DOME, e.x, 0, e.z, ODA.parry, 2.4, 0, 4);
+    bfx(g, BFX.RRING, e.x, 0, e.z, ODA.parry, { d: ODA.parry, r: 2.4, y2: 1, c: 4 });
     sfx(g, "katana");
     wind = ODA.parry + 0.2;
   } else if (skill === 2) {
-    // Komando Serbu: kipas perang diayun — 3 prajurit Yari berlari lurus menabrak.
-    const { ux, uz } = face();
-    const px = -uz, pz = ux;
-    for (let i = -1; i <= 1; i++) {
-      const sx = e.x - ux * 2 + px * i * 3, sz = e.z - uz * 2 + pz * i * 3;
-      const end = constrainTerrain(g.wave, sx + ux * 26, sz + uz * 26);
-      rRunLane(g, e, sx, sz, end.x, end.z, 0.75, 1.1, 0.9, 4);
-      bfx(g, BFX.RTROOP, sx, 0, sz, 0.75 + 1.25, { x2: end.x, z2: end.z, d: 0.75, r: 1, c: 4 });
-    }
-    sfx(g, "taiko");
-    wind = 1.6;
+    // Tembakan Kilat Tanegashima: melangkah menyamping 3x, tiap langkah menembak pistol tangan kiri ke pemain.
+    for (let i = 0; i < 3; i++) sched(g, i * 0.6, () => {
+      if (!alive()) return;
+      const a = Math.atan2(p.x - e.x, p.z - e.z), side = i % 2 ? 1 : -1;
+      bossMove(g, e, 0.18, e.x + Math.cos(a) * 2.6 * side, e.z - Math.sin(a) * 2.6 * side, 0, -1);
+      sched(g, 0.2, () => { if (!alive()) return; const { ux } = face(); void ux; odaShot(g, e, e.yaw, 0.38, 0.7); });
+    });
+    wind = 2.0;
   } else if (skill === 3) {
-    // Tembakan Tiga Baris: barisan penembak di pinggir arena menembak 3 gelombang dari arah berbeda.
-    const base = rnd() * TAU;
-    for (let w = 0; w < 3; w++) sched(g, w * 1.25, () => {
+    // Sandan-uchi: tiga salvo tembakan beruntun berbentuk kipas (3 → 5 → 3 peluru), Oda sendiri yang menembak.
+    for (let w = 0; w < 3; w++) sched(g, w * 0.85, () => {
       if (!alive()) return;
-      const a = base + w * 2.1, cx = Math.cos(a) * R, cz = Math.sin(a) * R, fx = -Math.cos(a), fz = -Math.sin(a), tx = -fz, tz = fx;
-      for (let k = -2; k <= 2; k++) {
-        const x = cx + tx * k * 3.2, z = cz + tz * k * 3.2;
-        bfx(g, BFX.RGUNNER, x, 0, z, 1.5, { yaw: Math.atan2(fx, fz), d: 0.9, c: 4 });
-        rLane(g, x, z, x + fx * R * 2, z + fz * R * 2, 0.9, e.atk * 0.7, 0.7, 4);
-      }
-      sched(g, 0.9, () => { if (alive()) { sfx(g, "teppo"); g.shake = Math.max(g.shake, 0.3); } });
+      face();
+      const n = w === 1 ? 5 : 3, spread = w === 1 ? 0.22 : 0.3, off = w === 2 ? 0.15 : 0;
+      for (let k = 0; k < n; k++) odaShot(g, e, e.yaw + (k - (n - 1) / 2) * spread + off, 0.6, 0.6, 22);
     });
-    wind = 3.4;
+    wind = 2.8;
   } else if (skill === 4) {
-    // Tembakan Peluru Timah: pistol matchlock dari balik jubah — 3 tembakan cepat.
-    for (let i = 0; i < 3; i++) sched(g, i * 0.5, () => {
-      if (!alive()) return;
-      const { ux, uz } = face();
-      rLane(g, e.x + ux * 0.8, e.z + uz * 0.8, e.x + ux * 24, e.z + uz * 24, 0.45, e.atk * 0.65, 0.6, 4);
-      sched(g, 0.45, () => { if (alive()) sfx(g, "teppo"); });
-    });
-    wind = 1.8;
+    // Tebas & Tembak: tebasan katana menyilang lalu tembakan jarak dekat menembus — combo khas Raja Iblis.
+    const { ux, uz } = face();
+    W(1, e.x, e.z, 6.5, 0.45, 1.0, 0.9);
+    sched(g, 0.45, () => { if (!alive()) return; bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.4, { r: 6.5, y2: 1.9, yaw: e.yaw - 0.3, c: 4 }); sfx(g, "katana"); });
+    sched(g, 0.7, () => { if (!alive()) return; bossMove(g, e, 0.18, e.x - ux * 2.2, e.z - uz * 2.2, 0.6, -1); });
+    sched(g, 0.9, () => { if (!alive()) return; face(); odaShot(g, e, e.yaw, 0.35, 1.1, 26); odaShot(g, e, e.yaw + 0.18, 0.5, 0.7, 22); odaShot(g, e, e.yaw - 0.18, 0.5, 0.7, 22); });
+    wind = 2.0;
   } else if (skill === 5) {
-    // Hujan Panah Api: suar merah ke udara, 4 area dihujani panah api lalu meninggalkan api (terbakar).
+    // Hujan Panah Api: pistol ditembakkan ke langit sebagai suar — 4 area dihujani panah api lalu terbakar.
     const pts = [{ x: p.x, z: p.z }];
     for (let i = 0; i < 3; i++) { const a = rnd() * TAU, r = 4 + rnd() * 4; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
     bfx(g, BFX.RFLARE, e.x, 2, e.z, 0.9, { x2: e.x, z2: e.z, r: 0, c: 4 });
+    sfx(g, "teppo");
     for (const q of pts) {
       W(0, q.x, q.z, 3.4, 1.45, 0.9);
       bfx(g, BFX.RFLARE, q.x, 0, q.z, 1.9, { x2: q.x, z2: q.z, d: 0.9, r: 3.4, c: 4, yaw: 1 });
       sched(g, 1.45, () => { if (alive()) rFire(g, q.x, q.z, q.x, q.z, 3, 3.2, e.atk * 0.22); });
     }
-    sfx(g, "wing");
     wind = 2.1;
   } else if (skill === 6) {
     // Kuda Besi Owari: 3 terjangan zig-zag kilat meninggalkan jejak api.
@@ -7094,18 +7158,19 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       sched(g, 0.42, () => {
         if (!alive()) return;
         bossMove(g, e, 0.28, end.x, end.z, 0, -1);
-        sfx(g, "dash");
+        bfx(g, BFX.RSLASH, sx, 1.1, sz, 0.6, { x2: end.x, z2: end.z, r: 2.5, y2: 1.2, yaw: Math.atan2(dx, dz), c: 4 });
+        sfx(g, "dash"); sfx(g, "katana");
         sched(g, 0.28, () => { if (alive()) rFire(g, sx, sz, end.x, end.z, 1.2, 3.4, e.atk * 0.2); });
       });
     });
     wind = 2.9;
   } else if (skill === 7) {
-    // Iaijutsu: menyarungkan pedang 1.5 dtk, melesat menembus, lalu tebasan area luas di belakang.
+    // Iaijutsu: menyarungkan pedang 1.5 dtk, melesat menembus, lalu tebasan melingkar luas.
     const { ux, uz } = face();
     g.banner = { text: "\u26A0 IAIJUTSU — TEBASAN KILAT!", t: 1.5 };
     const end = chargeLane(g, e, e.x + ux * 16, e.z + uz * 16, 16, 1.5, 0.18, 4, 1.3);
-    addFx(g, FX.DOME, e.x, 0, e.z, 1.5, 2, 0, 4);
-    sched(g, 1.5, () => { if (alive()) { bossMove(g, e, 0.18, end.x, end.z, 0, -1); sfx(g, "katana"); } });
+    bfx(g, BFX.RRING, e.x, 0, e.z, 1.5, { d: 1.5, r: 2, y2: 1, c: 4 });
+    sched(g, 1.5, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.1, e.z, 0.5, { x2: end.x, z2: end.z, r: 2, y2: 0.8, yaw: e.yaw, c: 4 }); bossMove(g, e, 0.18, end.x, end.z, 0, -1); sfx(g, "katana"); } });
     sched(g, 1.7, () => {
       if (!alive()) return;
       W(0, e.x, e.z, 6.5, 0.45, 1.5);
@@ -7113,66 +7178,66 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     });
     wind = 2.6;
   } else if (skill === 9) {
-    // REVISI: Tebasan Api Raja Iblis — tebasan sabit api 150° jarak jauh, meninggalkan jejak api.
+    // Tebasan Api Raja Iblis: tebasan lebar 150° lalu bulan sabit api raksasa melaju & meninggalkan jejak api.
     const { ux, uz } = face();
-    W(1, e.x, e.z, 11, 0.75, 1.15, 1.3);
-    sched(g, 0.75, () => {
+    W(1, e.x, e.z, 7, 0.65, 1.1, 1.3);
+    sched(g, 0.65, () => {
       if (!alive()) return;
-      bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.5, { r: 11, y2: 2.6, yaw: e.yaw, c: 4 });
-      const end = constrainTerrain(g.wave, e.x + ux * 11, e.z + uz * 11);
-      rFire(g, e.x + ux * 2, e.z + uz * 2, end.x, end.z, 1.0, 2.6, e.atk * 0.2);
+      bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.5, { r: 7, y2: 2.6, yaw: e.yaw, c: 4 });
       g.shake = Math.max(g.shake, 0.5); sfx(g, "katana"); sfx(g, "obs_slash");
     });
-    wind = 1.7;
+    odaCrescent(g, e, e.yaw, 0.65, 20, 6, 1.0);
+    sched(g, 1.2, () => { if (alive()) { const end = constrainTerrain(g.wave, e.x + ux * 14, e.z + uz * 14); rFire(g, e.x + ux * 3, e.z + uz * 3, end.x, end.z, 1.0, 2.6, e.atk * 0.2); } });
+    wind = 1.8;
   } else if (skill === 10) {
-    // REVISI: Tarian Kipas Perang — kipas perang diputar, ledakan dekat + 2 cincin api menyebar.
-    W(0, e.x, e.z, 3.5, 0.7, 1.0);
+    // Pusaran Api Sengoku: berputar dengan katana — pusaran api dekat + 2 cincin api menyebar.
+    W(0, e.x, e.z, 3.8, 0.7, 1.0);
     for (let i = 0; i < 2; i++) rRing(g, e.x, e.z, 13, 9, 0.7 + i * 0.55, { dmg: e.atk * 0.75, c: 4, fire: true });
-    sched(g, 0.7, () => { if (alive()) { puff(g, 4, e.x, 1, e.z, 24, 6); sfx(g, "taiko"); } });
+    sched(g, 0.7, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.1, e.z, 0.6, { r: 3.8, y2: TAU, yaw: e.yaw, c: 4 }); odaFireBurst(g, e.x, e.z, 3.8); sfx(g, "katana"); sfx(g, "taiko"); } });
     wind = 2.0;
   } else if (skill === 11) {
-    // REVISI: Badai Teppo Berputar — berputar menembak 8 arah, dua putaran bergeser.
-    for (let w = 0; w < 2; w++) sched(g, w * 1.1, () => {
+    // Badai Tanegashima: berputar menembak 8 arah, dua putaran bergeser.
+    for (let w = 0; w < 2; w++) sched(g, w * 1.0, () => {
       if (!alive()) return;
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + w * (PI / 8), vx = Math.sin(a), vz = Math.cos(a); rLane(g, e.x + vx, e.z + vz, e.x + vx * 24, e.z + vz * 24, 0.85, e.atk * 0.6, 0.6, 4); }
-      sched(g, 0.85, () => { if (alive()) { sfx(g, "teppo"); g.shake = Math.max(g.shake, 0.3); } });
+      for (let k = 0; k < 8; k++) odaShot(g, e, (k / 8) * TAU + w * (PI / 8), 0.75, 0.6, 22);
     });
-    wind = 2.6;
+    wind = 2.5;
   } else if (skill === 12) {
-    // REVISI: Bom Horoku — 5 bom api dilempar, meledak lalu meninggalkan genangan api.
+    // Bom Horoku: 5 bom api dilempar, meledak lalu meninggalkan genangan api.
     const pts = [{ x: p.x, z: p.z }];
     for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 3 + rnd() * 5; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
     for (const q of pts) {
       W(0, q.x, q.z, 2.8, 1.2, 1.0);
       bfx(g, BFX.RFLARE, q.x, 0, q.z, 1.6, { x2: q.x, z2: q.z, d: 0.7, r: 2.8, c: 4, yaw: 1 });
-      sched(g, 1.2, () => { if (alive()) { rFire(g, q.x, q.z, q.x, q.z, 2.3, 2.6, e.atk * 0.2); puff(g, 4, q.x, 0.8, q.z, 16, 6); g.shake = Math.max(g.shake, 0.4); } });
+      sched(g, 1.2, () => { if (alive()) { rFire(g, q.x, q.z, q.x, q.z, 2.3, 2.6, e.atk * 0.2); odaFireBurst(g, q.x, q.z, 2.8); g.shake = Math.max(g.shake, 0.4); } });
     }
     sched(g, 1.2, () => { if (alive()) sfx(g, "boom"); });
     wind = 2.0;
   } else if (skill === 13) {
-    // REVISI: Bayangan Raja Iblis — 3 kali menghilang & muncul di sisi pemain lalu menebas.
+    // Bayangan Raja Iblis: 3 kali menghilang dalam asap & muncul di sisi pemain lalu menebas.
     for (let i = 0; i < 3; i++) sched(g, i * 0.85, () => {
       if (!alive()) return;
       const a = rnd() * TAU, q = constrainTerrain(g.wave, p.x + Math.cos(a) * 4.5, p.z + Math.sin(a) * 4.5);
-      puff(g, 2, e.x, 1.2, e.z, 14, 4);
+      bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.8, { r: 1.6, c: 3 });
       bossMove(g, e, 0.2, q.x, q.z, 0, -1);
       sched(g, 0.22, () => {
         if (!alive()) return;
-        face(); puff(g, 2, e.x, 1.2, e.z, 14, 4);
+        face(); bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.7, { r: 1.4, c: 3 });
         W(1, e.x, e.z, 7, 0.38, 1.1, 1.0);
         sched(g, 0.38, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.38, { r: 7, y2: 2.0, yaw: e.yaw, c: 4 }); sfx(g, "katana"); } });
       });
     });
     wind = 2.9;
   } else if (skill === 14) {
-    // REVISI: Neraka Honno-ji — garis-garis api membelah arena (cari celahnya), lalu silang kedua.
+    // Neraka Honno-ji: garis-garis api membelah arena (cari celahnya), lalu silang kedua.
     const a0 = rnd() * TAU;
     const wall = (a: number, offs: number[], t0: number) => sched(g, t0, () => {
       if (!alive()) return;
       const dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx;
       for (const o of offs) {
         const x1 = nx * o - dx * R, z1 = nz * o - dz * R, x2 = nx * o + dx * R, z2 = nz * o + dz * R;
-        rLane(g, x1, z1, x2, z2, 1.1, e.atk * 0.9, 1.3, 4);
+        s.lanes.push({ x: x1, z: z1, x2, z2, t: 1.1, dmg: e.atk * 0.9, w: 1.3 });
+        bfx(g, BFX.RFIRE, x1, 0, z1, 1.1, { x2, z2, r: 0.35, c: 4 });
         sched(g, 1.1, () => { if (alive()) rFire(g, x1, z1, x2, z2, 1.0, 2.6, e.atk * 0.2); });
       }
       sched(g, 1.1, () => { if (alive()) { sfx(g, "boom"); g.shake = Math.max(g.shake, 0.5); } });
@@ -7182,43 +7247,40 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     wall(a0 + PI / 2, [-9, -3, 3, 9].map((o) => o + sh), 2.0);
     wind = 3.6;
   } else if (skill === 15) {
-    // REVISI BARU: Tebasan Salib Raja Iblis — dua tebasan menyilang (X) lalu 3 gelombang sabit api melesat dalam kipas.
-    const { ux, uz } = face();
+    // Tebasan Salib Raja Iblis: dua tebasan menyilang (X) lalu 3 bulan sabit api melesat dalam kipas.
+    face();
     W(1, e.x, e.z, 7.5, 0.55, 1.1, 1.6);
     sched(g, 0.55, () => { if (!alive()) return; bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.4, { r: 7.5, y2: 1.6, yaw: e.yaw + 0.5, c: 4 }); sfx(g, "katana"); });
     sched(g, 0.8, () => { if (!alive()) return; bfx(g, BFX.RSLASH, e.x, 1.4, e.z, 0.4, { r: 7.5, y2: 1.6, yaw: e.yaw - 0.5, c: 4 }); sfx(g, "katana"); sfx(g, "obs_slash"); g.shake = Math.max(g.shake, 0.4); });
-    for (const o of [-0.45, 0, 0.45]) {
-      const a = e.yaw + o, x2 = e.x + Math.sin(a) * 22, z2 = e.z + Math.cos(a) * 22;
-      rLane(g, e.x + ux, e.z + uz, x2, z2, 1.15, e.atk * 0.85, 1.0, 4);
-      sched(g, 1.15, () => { if (alive()) rFire(g, e.x + Math.sin(a) * 3, e.z + Math.cos(a) * 3, e.x + Math.sin(a) * 12, e.z + Math.cos(a) * 12, 0.9, 2.2, e.atk * 0.18); });
-    }
+    for (const o of [-0.45, 0, 0.45]) odaCrescent(g, e, e.yaw + o, 0.95, 20, 3.5, 0.85);
     wind = 1.9;
   } else if (skill === 16) {
-    // REVISI BARU: Pilar Api Enma — pilar api iblis meletus berpilin keluar dari Oda (spiral 14 titik), menyisakan api.
+    // Pilar Api Enma: pilar api meletus berpilin keluar dari Oda (spiral 2 lengan), menyisakan api.
     g.banner = { text: "\u201CTERBAKARLAH DALAM API NERAKA!\u201D", t: 1.6 };
     const cx = e.x, cz = e.z, base = Math.atan2(p.z - cz, p.x - cx);
-    for (let i = 0; i < 14; i++) sched(g, i * 0.11, () => {
+    for (let i = 0; i < 12; i++) sched(g, i * 0.11, () => {
       if (!alive()) return;
       for (const arm of [0, PI]) {
-        const a = base + arm + i * 0.42, r = 2.5 + i * 0.9, q = constrainTerrain(g.wave, cx + Math.cos(a) * r, cz + Math.sin(a) * r);
+        const a = base + arm + i * 0.42, r = 2.5 + i * 1.0, q = constrainTerrain(g.wave, cx + Math.cos(a) * r, cz + Math.sin(a) * r);
         W(0, q.x, q.z, 1.9, 0.75, 0.85);
         bfx(g, BFX.RFLARE, q.x, 0, q.z, 1.3, { x2: q.x, z2: q.z, d: 0.6, r: 1.9, c: 4, yaw: 1 });
-        sched(g, 0.75, () => { if (alive()) { rFire(g, q.x, q.z, q.x, q.z, 1.5, 2.0, e.atk * 0.16); puff(g, 4, q.x, 1.2, q.z, 8, 5); } });
+        sched(g, 0.75, () => { if (alive()) rFire(g, q.x, q.z, q.x, q.z, 1.5, 2.0, e.atk * 0.16); });
       }
     });
     sched(g, 0.75, () => { if (alive()) { sfx(g, "boom"); g.shake = Math.max(g.shake, 0.4); } });
     wind = 2.6;
   } else if (skill === 17) {
-    // REVISI BARU: Tenka Fubu — Oda melompat tinggi, menghunjam pedang: salib api 4 arah + gelombang api,
-    //  lalu 8 pedang iblis berapi menghujam melingkari pemain dan menyempit.
+    // Tenka Fubu: melompat tinggi, menghunjam pedang — salib api 4 arah + gelombang api,
+    //  lalu 8 pedang api menghujam melingkari pemain dan menyempit.
     const at = constrainTerrain(g.wave, p.x, p.z);
     g.banner = { text: "\u201CTENKA FUBU — SELURUH NEGERI DI BAWAH PEDANGKU!\u201D", t: 2 };
     W(0, at.x, at.z, 4.5, 1.1, 1.3);
     bossMove(g, e, 1.1, at.x, at.z, 9);
     sched(g, 1.1, () => {
       if (!alive()) return;
-      addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.6, 6, 0, 4); g.shake = 1; sfx(g, "boom"); sfx(g, "taiko");
-      for (let k = 0; k < 4; k++) { const a = e.yaw + (k * PI) / 2 + PI / 4, x2 = e.x + Math.sin(a) * 18, z2 = e.z + Math.cos(a) * 18; rLane(g, e.x, e.z, x2, z2, 0.5, e.atk * 0.9, 1.2, 4); sched(g, 0.5, () => { if (alive()) rFire(g, e.x, e.z, x2, z2, 1.0, 2.4, e.atk * 0.18); }); }
+      odaFireBurst(g, e.x, e.z, 4.5); addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1, 6, 0, 4);
+      g.shake = 1; sfx(g, "boom"); sfx(g, "taiko");
+      for (let k = 0; k < 4; k++) { const a = e.yaw + (k * PI) / 2 + PI / 4, x2 = e.x + Math.sin(a) * 18, z2 = e.z + Math.cos(a) * 18; s.lanes.push({ x: e.x, z: e.z, x2, z2, t: 0.5, dmg: e.atk * 0.9, w: 1.2 }); bfx(g, BFX.RFIRE, e.x, 0, e.z, 0.5, { x2, z2, r: 0.4, c: 4 }); sched(g, 0.5, () => { if (alive()) rFire(g, e.x, e.z, x2, z2, 1.0, 2.4, e.atk * 0.18); }); }
       rRing(g, e.x, e.z, 14, 11, 0.35, { dmg: e.atk * 0.7, c: 4, fire: true });
     });
     sched(g, 2.0, () => {
@@ -7228,7 +7290,6 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         const a = (i / 8) * TAU + w * (PI / 8), r = w === 0 ? 6 : 3, q = constrainTerrain(g.wave, cx + Math.cos(a) * r, cz + Math.sin(a) * r), t0 = 0.8 + w * 0.6;
         W(0, q.x, q.z, 1.7, t0, 0.95);
         bfx(g, BFX.RFLARE, q.x, 0, q.z, t0 + 0.4, { x2: q.x, z2: q.z, d: t0, r: 1.7, c: 4, yaw: 1 });
-        sched(g, t0, () => { if (alive()) { bfx(g, BFX.RSLASH, q.x, 1.5, q.z, 0.3, { r: 1.6, y2: 0.6, yaw: a, c: 4 }); puff(g, 4, q.x, 0.8, q.z, 6, 4); } });
       }
       sched(g, 0.8, () => { if (alive()) sfx(g, "katana"); });
       sched(g, 1.4, () => { if (alive()) { sfx(g, "boom"); g.shake = Math.max(g.shake, 0.5); } });
@@ -7241,16 +7302,24 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.wind = wind;
   e.atkCd = 0.85 + rnd() * 0.7 - (e.phase - 1) * 0.15;
 }
-/** ULTIMATE Gelombang Ambisi: pedang dihunjam ke tanah — 3 gelombang api menjalar ke segala arah, DASH tepat waktu! */
+/** ULTIMATE (REVISI) — GELOMBANG AMBISI: pedang dihunjam ke tanah, 3 gelombang api menjalar — tiap gelombang punya
+ *  CELAH aman (ditandai garis cahaya emas di lantai). Masuk ke celah, atau DASH tepat saat gelombang lewat. */
 function odaUlt(g: Game, e: Enemy) {
   const s = rstate(g), R = organicArenaRadius(g.wave, 0);
-  const dur = 1.2 + 1.6 + R / ODA.waveSpeed;
+  const speed = ODA.waveSpeed, start = 1.4, gapW = 0.42;
+  const dur = start + 2 * 1.5 + (R + 2) / speed;
   s.ult = { t: 0, dur, boss: e.id, kind: 1 };
-  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[6]?.hint ?? "GELOMBANG AMBISI"}`, t: 2.6 };
-  addFx(g, FX.DOME, e.x, 0, e.z, 1.2, 3, 0, 4);
+  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[6]?.hint ?? "GELOMBANG AMBISI"}`, t: 3 };
+  bossMove(g, e, 0.6, 0, 0, 3);
   sfx(g, "taiko");
-  for (let i = 0; i < 3; i++) rRing(g, e.x, e.z, R + 2, ODA.waveSpeed, 1.2 + i * 0.8, { frac: 0.42, band: ODA.waveWidth * 0.6, c: 4, fire: true });
-  sched(g, 1.2, () => { if (!e.dead) { addFx(g, FX.CRACKS, e.x, 0.05, e.z, 2, 6, 0, 4); g.shake = 1.2; sfx(g, "boom"); sfx(g, "taiko"); } });
+  let gap = Math.atan2(g.p.z, g.p.x) + PI * (0.6 + rnd() * 0.8);
+  for (let i = 0; i < 3; i++) {
+    gap += PI * (0.55 + rnd() * 0.5) * (i % 2 ? -1 : 1);
+    const gp = gap, delay = start + i * 1.5;
+    sched(g, delay - 1.0, () => { if (!e.dead) g.banner = { text: "\u26A0 CARI CELAH EMAS DI GELOMBANG API — ATAU DASH MENEMBUS!", t: 1.2 }; });
+    rRing(g, 0, 0, R + 2, speed, delay, { frac: 0.36, band: ODA.waveWidth * 0.6, c: 4, fire: true, gap: gp, gapW });
+  }
+  sched(g, start, () => { if (!e.dead) { odaFireBurst(g, e.x, e.z, 5); addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.2, 6, 0, 4); g.shake = 1.1; sfx(g, "boom"); sfx(g, "taiko"); } });
   e.wind = dur; e.atkCd = 1.4; e.attack = 8;
 }
 
@@ -7297,7 +7366,7 @@ function regionMiniFourth(g: Game, e: Enemy, id: number, W: WarnFn, alive: () =>
       const q = constrainTerrain(g.wave, p.x, p.z);
       W(0, q.x, q.z, 3.6, 0.75, 1.15);
       bossMove(g, e, 0.75, q.x, q.z, 6);
-      sched(g, 0.75, () => { if (!alive()) return; bfx(g, BFX.RBOLT, q.x, 0, q.z, 0.6, { r: 2.4, c: 1 }); addFx(g, FX.CRACKS, q.x, 0.05, q.z, 1, 3.6, 0, 1); g.shake = Math.max(g.shake, 0.6); sfx(g, "thunder"); });
+      sched(g, 0.75, () => { if (!alive()) return; bfx(g, BFX.RBOLT, q.x, 0, q.z, 0.6, { r: 2.4, c: 1 }); addFx(g, FX.QUAKE, q.x, 0.05, q.z, 1, 3.6, 0, 1); g.shake = Math.max(g.shake, 0.6); sfx(g, "thunder"); });
     });
     return 3.2;
   }
@@ -7316,7 +7385,7 @@ function regionMiniFourth(g: Game, e: Enemy, id: number, W: WarnFn, alive: () =>
       const { ux, uz } = face();
       const end = chargeLane(g, e, e.x + ux * 11, e.z + uz * 11, 11, 0.45, 0.32, 4, 1.05);
       sched(g, 0.45, () => { if (alive()) { bossMove(g, e, 0.32, end.x, end.z, 0, 0); sfx(g, "chariot_roll"); } });
-      sched(g, 0.8, () => { if (!alive()) return; rFire(g, end.x, end.z, end.x, end.z, 2.2, 2.0, e.atk * 0.18); addFx(g, FX.CRACKS, end.x, 0.05, end.z, 1, 3, 0, 4); g.shake = Math.max(g.shake, 0.5); sfx(g, "obs_boom"); });
+      sched(g, 0.8, () => { if (!alive()) return; rFire(g, end.x, end.z, end.x, end.z, 2.2, 2.0, e.atk * 0.18); addFx(g, FX.QUAKE, end.x, 0.05, end.z, 1, 3, 0, 4); g.shake = Math.max(g.shake, 0.5); sfx(g, "obs_boom"); });
     });
     return 2.9;
   }
@@ -7425,7 +7494,7 @@ function regionMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn
       const tx = p.x, tz = p.z;
       W(0, tx, tz, 5, 1.25, 1.3);
       bossMove(g, e, 1.25, tx, tz, 9);
-      sched(g, 1.25, () => { if (alive()) { addFx(g, FX.CRACKS, e.x, 0.05, e.z, 1.4, 5, 0, 1); bfx(g, BFX.RBOLT, e.x, 0, e.z, 0.5, { r: 2, c: 1 }); sfx(g, "thunder"); } });
+      sched(g, 1.25, () => { if (alive()) { addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.4, 5, 0, 1); bfx(g, BFX.RBOLT, e.x, 0, e.z, 0.5, { r: 2, c: 1 }); sfx(g, "thunder"); } });
       wind = 2.2;
     } else {
       const n = 6 + rage * 2;
