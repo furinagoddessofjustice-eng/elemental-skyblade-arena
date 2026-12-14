@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { BFX, regionView, type BFx, type Game } from "../engine";
 import { box, cone, cyl, mats } from "./builders";
-import { createFlamePool } from "./fireFx";
+import { createFlamePool, flameMaterial, hellFlameMaterial } from "./fireFx";
 
 const PI = Math.PI, TAU = PI * 2;
 const COL = [0x9fe6ff, 0xffd866, 0x6b7cc0, 0xb46cff, 0xff5a2a, 0x7dffa0, 0xffffff, 0xc89a5a, 0x4aa8ff];
@@ -137,6 +137,8 @@ export function createRegionFx() {
     update(g: Game, time: number, camera?: THREE.Camera) {
       for (const m of pools) m.count = 0;
       fire.begin();
+      // Lantai 40 (Oda Nobunaga): semua api memakai API NERAKA merah-ungu — beda jelas dari api emas Cyrus.
+      { const m = g.wave === 40 ? hellFlameMaterial() : flameMaterial(); if (fire.mesh.material !== m) fire.mesh.material = m; }
       if (camera) cam.copy(camera.quaternion);
       // ---- objek arena dari state: pilar candi (Lantai 30) & penembak teppo (Lantai 40)
       const rv = regionView(g);
