@@ -278,7 +278,6 @@ export function createBossFx() {
     .add(cone(0.16, 0.95, 6), 0xd8dce2, [-0.55, 4.0, 0], [0, 0, PI / 2])
     .add(box(0.4, 0.75, 0.3), 0xe8b440, [0, 4.0, 0]).add(sph(0.12, 8, 6), 0x2a58c8, [0, 4.0, 0.17])
     .add(cone(0.2, 0.6, 8), 0xe8b440, [0, 4.6, 0]);
-  const sagaris = inst(sgPB.geometry("lit")!, vtoon(), 16);
   // ---------- TOMBAK MATAHARI (tombak Abadi: mata lebar, bola penyeimbang emas, rumbai biru) — ujung di +Z
   const ssPB = new PB()
     .add(cyl(0.06, 0.07, 4.6, 8), 0x6a4020, [0, -2.0, 0])
