@@ -67,9 +67,9 @@ export const WORLD_ATTACKS = [
   ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Sacred Fire Decree", "Shahanshah: Wrath of the Sun"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
   // REGION BARU Lantai 30: Mahapatih Gajah Mada — indeks dipakai langsung oleh gajahAI (engine.ts), 3 skill per bar nyawa.
-  ["Sapuan Gada Surya", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Taring Bumi Majapahit", "Akar Batu Penjerat", "Amukan Gada Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Amukti Palapa — Bumi Pertiwi Murka", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Lompatan Gada Penakluk", "Tarian Keris Bumi", "Pusaran Taring Bumi", "Hentakan Gajah Bumi", "Gelombang Tanah Wilwatikta", "Tinju Bumi Palapa"],
+  ["Sapuan Gada Surya", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Taring Bumi Majapahit", "Akar Batu Penjerat", "Amukan Gada Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Amukti Palapa — Bumi Pertiwi Murka", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Lompatan Gada Penakluk", "Tarian Keris Bumi", "Pusaran Taring Bumi", "Hentakan Gajah Bumi", "Gelombang Tanah Wilwatikta", "Tinju Bumi Palapa", "Taring Bumi Pengejar", "Balasan Bhayangkara"],
   // REGION BARU Lantai 40: Oda Nobunaga — indeks dipakai langsung oleh odaAI (engine.ts), 3 skill per bar nyawa.
-  ["Heshikiri Sanren", "Tangkisan Shogun", "Tembakan Kilat Tanegashima", "Sandan-uchi: Salvo Tiga Tahap", "Tebas & Tembak", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Tebasan Api Raja Iblis", "Pusaran Api Sengoku", "Badai Tanegashima", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Pedang Iblis"],
+  ["Heshikiri Sanren", "Tangkisan Raja Iblis", "Hiki-uchi: Tembak Mundur & Terjang", "Sandan-uchi: Salvo Tiga Tahap", "Tebas & Tembak", "Langit Neraka: Hujan Panah Api", "Odachi: Pembelah Langit", "Odachi Iai: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Kurenai Tsuki: Bulan Sabit Neraka", "Shukuchi: Langkah Iblis", "Badai Tanegashima", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Pedang Iblis", "Tanegashima Pengejar", "Kaeshi-giri: Balasan Raja Iblis"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -766,7 +766,7 @@ export const CYRUS = {
   rage: { pace: 0.18, cd: 0.2, max: 3 },
   /** REVISI: tinggi Koresh setara hero playable (sama seperti Qin), bukan raksasa. */
   modelScale: 1.38,
-  pace: [1, 1.18, 1.3] as const,
+  pace: [1.15, 1.38, 1.52] as const,   // REVISI AGRESI: kejar & serang secepat Qin
   /** Fase 1 */
   combo: { slashes: 3, gap: 0.42, len: 18, w: 2.4, dmg: 0.75 },
   phalanx: { soldiers: 4, march: 2.2, len: 26, w: 3.2, dmg: 0.7, arrows: 9, arrowDmg: 0.8 },
