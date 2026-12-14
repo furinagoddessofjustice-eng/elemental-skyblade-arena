@@ -1,16 +1,13 @@
 // Boss rigs registry and elite monsters with thematic biological details and articulated poses.
 import * as THREE from "three";
 import type { Enemy } from "../engine";
-import { PB, box, cone, crystal, cyl, gem, glowSprite, mats, outline, shard, sph, tor, type V3 } from "./builders";
+import { mats } from "./builders";
 import { buildKingRig } from "./worldBosses";
 import { WORLD_HD_FACTORIES } from "./worldBossesHD";
 import { MINI_FACTORIES } from "./miniBosses";
 import { gajahMadaHD, odaNobunagaHD } from "./regionBosses";
 
 const PI = Math.PI;
-const TAU = PI * 2;
-const Z: V3 = [0, 0, 0];
-const BN = 0xded3b8;
 
 export interface BossRig {
   root: THREE.Group;
@@ -18,14 +15,6 @@ export interface BossRig {
   update: (e: Enemy, t: number, dt: number) => void;
 }
 
-/** Smoothed 0..1 "winding up an attack" value shared by every rig. */
-function windUp() {
-  let u = 0;
-  return (e: Enemy, dt: number) => {
-    u += ((e.wind > 0 && e.freezeT <= 0 ? 1 : 0) - u) * (1 - Math.exp(-9 * dt));
-    return u;
-  };
-}
 
 /**
  * REVISI PERFORMA: model boss TIDAK lagi dibangun semuanya saat game dibuka (dulu 16 mini boss + 4 World Boss +
@@ -65,8 +54,3 @@ export function createBossRigs() {
 
 
 
-
-function at<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) {
-  o.position.set(x, y, z);
-  return o;
-}
