@@ -65,28 +65,6 @@ interface Look {
   eye: number;
   w?: number;
 }
-function baseBody(r: Rig, c: Look, face = true) {
-  const w = c.w ?? 1;
-  for (const leg of [r.legL, r.legR])
-    new PB()
-      .add(cyl(0.065 * w, 0.05 * w, 0.82, 6), c.leg, [0, -0.43, 0])
-      .add(box(0.1 * w, 0.1, 0.21), c.boot, [0, -0.87, 0.04])
-      .build(leg);
-  for (const arm of [r.armL, r.armR])
-    new PB()
-      .add(cyl(0.048 * w, 0.04 * w, 0.56, 6), c.arm, [0, -0.28, 0])
-      .add(sph(0.05 * w, 6, 5), c.hand, [0, -0.6, 0])
-      .add(sph(0.06 * w, 6, 5), c.arm, [0, 0, 0])
-      .build(arm);
-  new PB()
-    .add(cyl(0.15 * w, 0.11 * w, 0.46, 8), c.torso, [0, 0.25, 0], Z, [1, 1, 0.72])
-    .add(cyl(0.04, 0.05, 0.12, 6), c.skin, [0, 0.5, 0])
-    .build(r.torso);
-  const h = new PB().add(sph(0.16), c.skin);
-  if (face)
-    h.add(box(0.036, 0.05, 0.012), c.eye, [0.06, 0, 0.15]).add(box(0.036, 0.05, 0.012), c.eye, [-0.06, 0, 0.15]);
-  h.build(r.head);
-}
 /** Build face details (eyes, brows, mouth) without the ink outline so the face stays clean. */
 let faceMat: THREE.Material | null = null;
 function buildFace(pb: PB, parent: THREE.Object3D) {
