@@ -58,11 +58,21 @@ void main() {
   body *= smoothstep(0.0, 0.1, uv.y);
   float core = 1.0 - smoothstep(0.0, width * 0.55, abs(x));
   float heat = body * (1.05 - uv.y * 0.85) * (0.7 + n2 * 0.5) * (0.65 + 0.35 * core);
+#ifdef HELL
+  // API NERAKA (Oda Nobunaga): merah darah pekat → merah menyala → inti merah muda pucat, tepi ungu iblis.
+  vec3 col = mix(vec3(0.16, 0.0, 0.1), vec3(0.82, 0.03, 0.08), smoothstep(0.03, 0.3, heat));
+  col = mix(col, vec3(1.0, 0.2, 0.28), smoothstep(0.3, 0.62, heat));
+  col = mix(col, vec3(1.0, 0.78, 0.86), smoothstep(0.72, 1.0, heat));
+  col += vec3(0.42, 0.0, 0.75) * body * (1.0 - core) * (0.35 + 0.4 * n);
+  vec3 tint = vec3(max(vTint.r, max(vTint.g, vTint.b)));
+#else
   vec3 col = mix(vec3(0.35, 0.03, 0.0), vec3(0.95, 0.26, 0.02), smoothstep(0.03, 0.3, heat));
   col = mix(col, vec3(1.0, 0.58, 0.1), smoothstep(0.3, 0.62, heat));
   col = mix(col, vec3(1.0, 0.88, 0.55), smoothstep(0.7, 1.0, heat));
+  vec3 tint = vTint;
+#endif
   float a = smoothstep(0.02, 0.25, heat);
-  gl_FragColor = vec4(col * vTint * a * 0.7, 1.0);
+  gl_FragColor = vec4(col * tint * a * 0.7, 1.0);
 }`;
 
 /** Material api bersama — panggil `tickFlames(time)` sekali per frame. */
@@ -81,6 +91,19 @@ export function flameMaterial() {
     });
   }
   return _mat;
+}
+/** Varian API NERAKA untuk Oda — berbagi uniform waktu dengan api biasa (satu tickFlames untuk keduanya). */
+let _hell: THREE.ShaderMaterial | null = null;
+export function hellFlameMaterial() {
+  if (!_hell) {
+    const base = flameMaterial();
+    _hell = new THREE.ShaderMaterial({
+      uniforms: { uTime: base.uniforms["uTime"]! },
+      vertexShader: VERT, fragmentShader: FRAG, defines: { HELL: 1 },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    });
+  }
+  return _hell;
 }
 export function tickFlames(time: number) { if (_mat) _mat.uniforms["uTime"]!.value = time; }
 
