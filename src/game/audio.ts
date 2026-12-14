@@ -517,13 +517,14 @@ const CHAPTER_THEMES: Theme[] = [
     lead: "suling", leadVol: 0.05, arp: "01210121", arpInst: "bonang", arpVol: 0.028, pad: "pad", padVol: 0.011,
     drums: { d: "D..TD.T." }, fill: { d: "D.TTD.TT" }, gongEvery: 4,
   },
-  // VII · Jepang (Lantai 31-40) — tangga nada "in": shakuhachi di atas petikan koto, taiko lembut di pesisir sakura
+  // VII · Jepang (Lantai 31-40) — REVISI: KOTO memimpin melodi (tangga nada "in", nuansa Sakura Sakura) dengan petikan
+  //  koto lembut sebagai iringan, sentuhan shakuhachi tipis di pad, taiko pelan di pesisir sakura
   {
-    bpm: 76, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "0.......", bassType: "triangle", bassVol: 0.065,
-    melody: ["D5 . Eb5 . G5 . . .", "A5 . G5 . Eb5 D5 . .", "Bb4 . D5 . Eb5 . G5 .", "D5 . . . - . . .",
-             "A5 . Bb5 . A5 G5 . .", "Eb5 . G5 . D5 . . .", "Bb4 . A4 . D5 . Eb5 .", "D5 . . . - . . ."],
-    lead: "shaku", leadVol: 0.05, arp: "0-1-2-3-", arpInst: "koto", arpVol: 0.03, pad: "pad", padVol: 0.012,
-    drums: { t: "X.....x." },
+    bpm: 70, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
+    melody: ["A4 . A4 . Bb4 . . .", "A4 . A4 . Bb4 . . .", "A4 Bb4 D5 Bb4 A4 . G4 .", "D4 . Eb4 . D4 . . .",
+             "D5 . Eb5 . G5 . A5 .", "Bb5 A5 G5 . Eb5 . D5 .", "Bb4 . A4 . G4 A4 Bb4 .", "D5 . . . - . . ."],
+    lead: "koto", leadVol: 0.075, arp: "0-2-1-3-", arpInst: "koto", arpVol: 0.026, pad: "pad", padVol: 0.011,
+    drums: { t: "X.......", h: "....x..." },
   },
 ];
 
@@ -577,13 +578,14 @@ const BOSS_THEMES: Theme[] = [
     lead: "gamelan", leadVol: 0.06, arp: "01213121", arpInst: "bonang", arpVol: 0.03, pad: "choir", padVol: 0.014,
     drums: { t: "X..x.x..", d: "D.TTD.T.", k: "x...x..." }, fill: { d: "D.TTDTTT", t: "X.x.xxxx" }, gongEvery: 2,
   },
-  // Lantai 40 · Oda Nobunaga — shakuhachi mengerang di atas koto cepat & taiko perang, kesan Raja Iblis
+  // Lantai 40 · Oda Nobunaga — REVISI: koto berlari cepat memimpin (megah & indah, bukan sekadar seram), dibalas
+  //  shakuhachi, di atas taiko perang
   {
-    bpm: 138, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "00.0.00.", bassType: "sawtooth", bassVol: 0.06,
-    melody: ["D5 . D5 Eb5 G5 . A5 .", "Bb5 . A5 . G5 . Eb5 .", "D5 . G5 . A5 . Bb5 A5", "G5 . . . Eb5 . D5 .",
-             "A5 . . G5 Eb5 . D5 .", "Bb4 . D5 . Eb5 . G5 .", "A5 . Bb5 . A5 . G5 .", "D5 . . . A4 . D5 ."],
-    lead: "shaku", leadVol: 0.06, arp: "01230123", arpInst: "koto", arpVol: 0.03, pad: "choir", padVol: 0.016,
-    drums: { t: "X.xX.x.x", k: "x...x...", s: "....x..." }, fill: { t: "XxXxX.xx", s: "....x.xx" },
+    bpm: 132, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "0..0.0..", bassType: "triangle", bassVol: 0.06,
+    melody: ["D5 Eb5 G5 A5 Bb5 . A5 G5", "A5 . G5 Eb5 D5 . . .", "Bb4 D5 Eb5 G5 A5 . G5 .", "D5 . . . A4 . D5 .",
+             "D6 . Bb5 A5 G5 . A5 .", "Eb5 . G5 . D5 Eb5 D5 .", "Bb4 . D5 . Eb5 G5 A5 .", "D5 . . . - . . ."],
+    lead: "koto", leadVol: 0.08, arp: "01230123", arpInst: "koto", arpVol: 0.024, pad: "choir", padVol: 0.012,
+    drums: { t: "X.xX.x.x", k: "x...x..." }, fill: { t: "XxXxX.xx" },
   },
 ];
 
@@ -672,13 +674,26 @@ function playInst(bus: AudioNode, inst: Inst, n: number, t: number, dur: number,
       s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + (shaku ? 0.5 : 0.35));
     }
   } else if (inst === "koto") {
-    // Koto: senar sutra dipetik — terang lalu cepat meredup, sedikit tekukan nada (oshide) setelah petikan
+    // REVISI: koto (kecapi Jepang) lebih INDAH — senar sutra dipetik kuku (tsume): transien petikan, harmonik berlapis yang
+    //  meredup tidak serempak (harmonik atas lebih cepat), resonansi badan kayu kiri, gema panjang, dan tekukan nada
+    //  oshide yang lembut pada nada panjang (ciri khas permainan koto).
+    const sus = Math.min(2.4, 1.2 + dur * 0.7);
+    const body = ctx.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 380; body.Q.value = 1.1; body.gain.value = 5;
     const fl = ctx.createBiquadFilter(); fl.type = "lowpass";
-    fl.frequency.setValueAtTime(5200, t); fl.frequency.exponentialRampToValueAtTime(900, t + 0.5);
-    env(g, t, vol, 0.003, 0.01, 0.9); fl.connect(g).connect(bus);
-    const o = osc(fl, "triangle", f, t, t + 1.0);
-    o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.012, t + 0.18); o.frequency.linearRampToValueAtTime(f, t + 0.4);
-    const g2 = ctx.createGain(); g2.gain.value = 0.25; g2.connect(fl); osc(g2, "sawtooth", f, t, t + 0.5);
+    fl.frequency.setValueAtTime(7000, t); fl.frequency.exponentialRampToValueAtTime(1500, t + sus * 0.55);
+    env(g, t, vol * 1.15, 0.002, 0.01, sus); fl.connect(body).connect(g).connect(bus);
+    const parts: [number, number, OscillatorType][] = [[1, 1, "triangle"], [2, 0.42, "sine"], [3, 0.24, "sine"], [4.01, 0.12, "sine"], [5.03, 0.07, "sine"]];
+    for (const [h, a2, type] of parts) {
+      const hg = ctx.createGain(); hg.gain.setValueAtTime(a2, t); hg.gain.exponentialRampToValueAtTime(0.0001, t + sus / (0.6 + h * 0.6)); hg.connect(fl);
+      const o = osc(hg, type, f * h, t, t + sus, h === 1 ? 0 : 3);
+      if (dur > 0.45) { o.frequency.setValueAtTime(f * h, t + 0.22); o.frequency.linearRampToValueAtTime(f * h * 1.028, t + 0.42); o.frequency.linearRampToValueAtTime(f * h, t + 0.7); }
+    }
+    if (noiseBuf) {
+      const s2 = ctx.createBufferSource(); s2.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(9000, f * 4); bp.Q.value = 2.5;
+      const ng = ctx.createGain(); env(ng, t, vol * 0.5, 0.001, 0.005, 0.04);
+      s2.connect(bp).connect(ng).connect(bus); s2.start(t, Math.random() * 0.5); s2.stop(t + 0.08);
+    }
   } else {
     const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = 2200;
     env(g, t, vol, 0.02, dur * 0.9, 0.15); fl.connect(g).connect(bus);
