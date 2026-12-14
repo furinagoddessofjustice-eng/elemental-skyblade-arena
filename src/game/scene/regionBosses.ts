@@ -353,8 +353,18 @@ export function odaNobunagaHD(): BossRig {
   for (const s of [-1, 1]) hb.add(box(0.035, 0.012, 0.01), FIRE, [s * 0.05, 0.0, 0.16], Z, 1, "glow");
   hb.build(r.head);
   // KATANA di tangan kanan (bilah +Z dari genggaman)
-  const blade = grp(r.handR); { const pb = new PB(); katana(pb, 1.15, 0xe4e8ee, 0xff5040); pb.build(blade); }
-  const bladeFire = glowSprite(0xff6a30, 0.9, 0); bladeFire.position.set(0, 0.04, 0.75); blade.add(bladeFire);
+  const blade = grp(r.handR); { const pb = new PB(); katana(pb, 1.15, 0xe4e8ee, 0xff2040); pb.build(blade); }
+  const bladeFire = glowSprite(0xff2a48, 0.9, 0); bladeFire.position.set(0, 0.04, 0.75); blade.add(bladeFire);
+  // REVISI FASE 3: ODACHI RAJA IBLIS — bilah hitam-merah 2.1 m bergagang panjang, api neraka menjalar di sepanjang bilah
+  const odachi = grp(r.handR); odachi.visible = false;
+  { const pb = new PB(); katana(pb, 2.1, 0x2a2228, 0xff1838);
+    pb.add(cyl(0.022, 0.022, 0.5, 8), 0x1a0e12, [0, 0, -0.3], [PI / 2, 0, 0]).add(cyl(0.075, 0.075, 0.02, 18), GOLD, [0, 0, 0.075], [PI / 2, 0, 0]);
+    for (let i = 0; i < 9; i++) pb.add(box(0.05, 0.014, 0.014), RED, [0, 0, -0.5 + i * 0.05], [0, 0, i % 2 ? 0.6 : -0.6]);
+    pb.add(taper([[0, 0.012, 0.15], [0, 0.03, 1.1], [0, 0.07, 2.15]], 0.006, 0.002, 12, 4), 0xff4a70, Z, Z, 1, "glow");
+    pb.build(odachi); }
+  const odaFire: THREE.Sprite[] = [];
+  for (let i = 0; i < 4; i++) { const f = glowSprite(i % 2 ? VIO : 0xff1838, 0.9, 0); f.position.set(0, 0.05, 0.5 + i * 0.45); odachi.add(f); odaFire.push(f); }
+  let odT = 0;
   // PISTOL TANEGASHIMA PENDEK di tangan kiri: laras mengikuti arah lengan (−Y tangan), gagang kayu ke telapak
   const gun = grp(r.handL); gun.rotation.x = PI / 2;
   { const pb = new PB()
@@ -366,7 +376,7 @@ export function odaNobunagaHD(): BossRig {
       .add(box(0.012, 0.05, 0.03), 0x8a6a30, [0.03, 0.06, 0.02], [0.4, 0, 0])
       .add(tor(0.02, 0.004, PI, 8), 0x8a6a30, [0, -0.04, 0.06], [0, PI / 2, 0]);
     pb.build(gun); }
-  const muzzle = glowSprite(0xffc060, 0.9, 0); muzzle.position.set(0, 0.03, 0.52); gun.add(muzzle);
+  const muzzle = glowSprite(0xff5a6a, 0.9, 0); muzzle.position.set(0, 0.03, 0.52); gun.add(muzzle);
   const am = aura(r.root, 0xc02a4a, 4.0, 1.4);
   // api iblis ungu-merah melayang di kedua bahu
   const demon: THREE.Sprite[] = [];
@@ -374,8 +384,9 @@ export function odaNobunagaHD(): BossRig {
   outline(r.root, 150);
   const cast = caster(), move = mover();
   // waktu dampak (detik sejak jurus dimulai) — selaras dengan odaAI di engine.ts
-  const SLASH: Record<number, readonly number[]> = { 0: [0.36, 0.78, 1.2], 4: [0.45], 9: [0.65], 15: [0.55, 0.8], 13: [0.6, 1.45, 2.3], 6: [0.42, 1.27, 2.12], 7: [1.5, 2.15], 10: [0.7] };
-  const SHOT: Record<number, readonly number[]> = { 2: [0.58, 1.18, 1.78], 3: [0.6, 1.45, 2.3], 4: [1.25], 11: [0.75, 1.75] };
+  // REVISI ROMBAK: tabel waktu disesuaikan dengan jurus baru odaAI (Hiki-uchi, Kurenai Tsuki, Shukuchi, Odachi, Kaeshi-giri…)
+  const SLASH: Record<number, readonly number[]> = { 0: [0.34, 0.74, 1.09], 2: [1.4], 4: [0.4], 9: [0.32, 0.7, 1.08], 15: [0.45, 0.7], 13: [0.54, 1.24, 1.94], 6: [0.7], 7: [1.0, 1.7, 1.92], 10: [0.52, 1.27], 19: [0.08, 0.24, 0.4] };
+  const SHOT: Record<number, readonly number[]> = { 2: [0.3, 0.6], 3: [0.48, 1.1, 1.72], 4: [1.12], 11: [0.65, 1.55, 2.45], 12: [0.4], 14: [1.2], 18: [0.38], 19: [0.62] };
   let recoil = 0, lastShot = -1, flash = 0;
   return {
     root: r.root, scale: ODA.modelScale,
@@ -421,6 +432,11 @@ export function odaNobunagaHD(): BossRig {
       (muzzle.material as THREE.SpriteMaterial).opacity = flash; muzzle.scale.setScalar(0.5 + flash * 0.9);
       (bladeFire.material as THREE.SpriteMaterial).opacity = (b ? 0.55 : 0.2) + Math.sin(t * 13) * 0.08 + (sl.i >= 0 ? 0.3 : 0);
       bladeFire.scale.set(0.5, 1.4 + Math.sin(t * 17) * 0.15, 1);
+      // Fase 3: katana → odachi (tumbuh dari genggaman dalam 0.6 dtk)
+      odT = ease(odT, e.phase >= 3 ? 1 : 0, 4, dt);
+      blade.visible = odT < 0.5; odachi.visible = odT >= 0.02;
+      odachi.scale.set(1, 1, Math.max(0.05, odT));
+      odaFire.forEach((f, i) => { f.material.opacity = (0.35 + (b ? 0.35 : 0) + (sl.i >= 0 ? 0.3 : 0) + Math.sin(t * 12 + i * 1.7) * 0.12) * odT; f.scale.set(0.55, 1.1 + Math.sin(t * 15 + i) * 0.25, 1); });
       am.opacity = b ? (a === 8 ? 0.6 : 0.3) + Math.sin(t * 7) * 0.07 : 0.12;
       cape.rotation.x = ease(cape.rotation.x, 0.06 + m * 0.35 + Math.sin(t * 1.6) * 0.04 + (b ? 0.12 : 0) + Math.abs(r.st.tw) * 0.15, 6, dt);
       cape.rotation.z = Math.sin(t * 1.1) * 0.03 - r.st.tw * 0.12;
