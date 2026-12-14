@@ -67,9 +67,9 @@ export const WORLD_ATTACKS = [
   ["Solar Akinakes Combo", "Immortal Phalanx", "Sandstorm Blink", "Eye of Persepolis", "Scythed Chariot Blitz", "Royal Arrow Barrage", "Sacred Fire Decree", "Shahanshah: Wrath of the Sun"],
   ["Gate of Babylon: Hujan Harta", "Jerat Enkidu → Eksekusi GOB", "Rantai Enkidu: Perburuan → Tembok Harta", "Merodach: Terjangan Raja", "Vimana: Serbuan Langit", "Penjara Babylon", "Ig-Alima: Gunung Pedang", "NUKE: Enuma Elish", "Vimana: Gate of Babylon Raksasa", "Vimana: Salvo Sayap Harta", "Ea: Gelombang Aura", "Ea: Badai Petir Purba", "Enuma Elish: Pemisah Langit & Bumi", "Ea: Terjangan Raja Penakluk"],
   // REGION BARU Lantai 30: Mahapatih Gajah Mada — indeks dipakai langsung oleh gajahAI (engine.ts), 3 skill per bar nyawa.
-  ["Tebasan Surya Majapahit", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Hujan Batu Candi", "Akar Batu Penjerat", "Tebasan Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Murka Palapa", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Meteor Gunung Penanggungan", "Tarian Keris Bumi", "Gunung Runtuh", "Hentakan Gajah Bumi", "Longsoran Tanah Wilwatikta", "Tinju Bumi Palapa"],
+  ["Sapuan Gada Surya", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Taring Bumi Majapahit", "Akar Batu Penjerat", "Amukan Gada Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Amukti Palapa — Bumi Pertiwi Murka", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Lompatan Gada Penakluk", "Tarian Keris Bumi", "Pusaran Taring Bumi", "Hentakan Gajah Bumi", "Gelombang Tanah Wilwatikta", "Tinju Bumi Palapa"],
   // REGION BARU Lantai 40: Oda Nobunaga — indeks dipakai langsung oleh odaAI (engine.ts), 3 skill per bar nyawa.
-  ["Tebasan Heshikiri", "Tangkisan Shogun", "Komando Serbu", "Tembakan Tiga Baris", "Tembakan Peluru Timah", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Tebasan Api Raja Iblis", "Tarian Kipas Perang", "Badai Teppo Berputar", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Pedang Iblis"],
+  ["Heshikiri Sanren", "Tangkisan Shogun", "Tembakan Kilat Tanegashima", "Sandan-uchi: Salvo Tiga Tahap", "Tebas & Tembak", "Hujan Panah Api", "Kuda Besi Owari", "Iaijutsu: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Tebasan Api Raja Iblis", "Pusaran Api Sengoku", "Badai Tanegashima", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Pedang Iblis"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -184,8 +184,8 @@ export const WORLD_NUKES = [
   // indeks 4 = Gilgamesh (punya ultimate sendiri, tidak memakai sistem ini)
   { dur: 5, radius: 30, safeR: 0, damage: 4, hint: "ENUMA ELISH" },
   // REGION BARU: ultimate Gajah Mada & Oda (dijalankan oleh AI khusus masing-masing, data ini hanya untuk HUD)
-  { dur: 4.6, radius: 34, safeR: 0, damage: 3.4, hint: "⚠ MURKA PALAPA — BERLINDUNG DI BALIK PILAR BATU!" },
-  { dur: 3.6, radius: 34, safeR: 0, damage: 3.2, hint: "⚠ GELOMBANG AMBISI — LOMPAT / DASH TEPAT SAAT GELOMBANG API LEWAT!" },
+  { dur: 7, radius: 34, safeR: 0, damage: 3.4, hint: "⚠ AMUKTI PALAPA — BERDIRI DI JURING BERMOTIF SURYA EMAS!" },
+  { dur: 3.6, radius: 34, safeR: 0, damage: 3.2, hint: "⚠ GELOMBANG AMBISI — MASUK KE CELAH EMAS GELOMBANG API, ATAU DASH MENEMBUSNYA!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
