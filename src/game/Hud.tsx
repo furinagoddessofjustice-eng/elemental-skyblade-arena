@@ -28,7 +28,6 @@ import {
   Trees,
   Flower2,
   CheckCircle2,
-  ChevronLeft,
   Settings2,
   type LucideIcon,
 } from "lucide-react";
