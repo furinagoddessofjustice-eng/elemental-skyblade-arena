@@ -438,6 +438,11 @@ function langkan(L: L, R: number, y: number, gaps: number[], h = 0.9) {
     for (let k = 1; k < 5; k++) { const t = -0.5 + k / 5, bx = cx + Math.cos(ry) * t * seg, bz = cz - Math.sin(ry) * t * seg; put(L, cyl(0.07, 0.09, h * 0.7, 6), BRICK2, [bx, y + 0.21 + h * 0.35, bz]); }
   }
 }
+/** Tekstur buih ombak (dipakai pantai Jepang & lautan senja Oda). */
+function foamTexture() {
+  const fc = document.createElement("canvas"); fc.width = 256; fc.height = 32; const fx = fc.getContext("2d")!; for (let i = 0; i < 160; i++) { fx.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; fx.beginPath(); fx.ellipse(Math.random() * 256, 8 + Math.random() * 16, 6 + Math.random() * 14, 2 + Math.random() * 3, 0, 0, TAU); fx.fill(); }
+  const foamT = new THREE.CanvasTexture(fc); foamT.wrapS = THREE.RepeatWrapping; foamT.repeat.set(30, 1); return foamT;
+}
 /** Gapura candi bentar: dua menara bertingkat terbelah. */
 function candiBentar(L: L, x: number, y: number, z: number, ry: number, s: number) {
   const T = tf(x, y, z, ry);
@@ -519,6 +524,9 @@ function fern(F: L, x: number, y: number, z: number, s: number, r: () => number)
 }
 /** Meru (pagoda bertumpang) Bali/Majapahit. */
 function meru(L: L, x: number, y: number, z: number, tiers: number, s: number, ry = 0) {
+  // REVISI: batur (fondasi batu) dalam yang tertanam ke tanah — meru di lereng tidak lagi melayang
+  put(L, box(5.6 * s, 7 * s, 5.6 * s), 0x5e5a52, [x, y - 3.2 * s, z], [0, ry, 0]);
+  put(L, box(6.2 * s, 0.4 * s, 6.2 * s), STONE, [x, y + 0.05 * s, z], [0, ry, 0]);
   put(L, box(5 * s, 1.0 * s, 5 * s), STONE, [x, y + 0.5 * s, z], [0, ry, 0]);
   put(L, box(3.6 * s, 2.6 * s, 3.6 * s), BRICK, [x, y + 2.3 * s, z], [0, ry, 0]);
   put(L, box(3.8 * s, 0.2 * s, 3.8 * s), STONE, [x, y + 3.6 * s, z], [0, ry, 0]);
@@ -664,6 +672,7 @@ function riceHill(F: L, G: L, x: number, y: number, z: number, s: number, face: 
 function stupaTemple(L: L, G: L, x: number, y: number, z: number, s: number) {
   const ST = 0x8a8478, ST2 = 0x6e6a60, ST3 = 0xa09a8c;
   put(L, box(30 * s, 6 * s, 30 * s), ST2, [x, y - 2 * s, z]);
+  put(L, box(32 * s, 12 * s, 32 * s), 0x5e5a52, [x, y - 10 * s, z]);   // REVISI: fondasi dalam (tidak melayang di lereng)
   let yy = y + 1 * s;
   for (let k = 0; k < 5; k++) {
     const w = (26 - k * 3.4) * s;
@@ -687,6 +696,9 @@ function stupaTemple(L: L, G: L, x: number, y: number, z: number, s: number) {
 }
 /** Candi menjulang ala Prambanan (ratna di setiap tingkat). */
 function candiSpire(L: L, x: number, y: number, z: number, s: number, col = 0x8e8678) {
+  // REVISI: batur bertingkat yang tertanam dalam ke bukit — kaki candi selalu menyentuh tanah (tidak melayang)
+  put(L, box(10 * s, 10 * s, 10 * s), 0x5e5a52, [x, y - 8 * s, z]);
+  put(L, box(9 * s, 1.2 * s, 9 * s), 0x6e6a60, [x, y - 3.4 * s, z]);
   put(L, box(8 * s, 6 * s, 8 * s), 0x6e6a60, [x, y - 1 * s, z]);
   put(L, box(6.4 * s, 4.5 * s, 6.4 * s), col, [x, y + 4.2 * s, z]);
   for (const e of [-1, 1]) { put(L, box(1.6 * s, 3 * s, 0.4 * s), 0x3a3428, [x, y + 3.8 * s, z + e * 3.25 * s]); put(L, box(0.4 * s, 3 * s, 1.6 * s), 0x3a3428, [x + e * 3.25 * s, y + 3.8 * s, z]); }
@@ -901,6 +913,8 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
     const k = THREE.MathUtils.smoothstep(d, R + 14, R + 90);
     h += hill * k + k * (kind === "castle" ? 2 : 4) + THREE.MathUtils.smoothstep(d, R + 120, 520) * (kind === "castle" ? 30 : 46);
     if (kind === "coast") { const s = THREE.MathUtils.smoothstep(x, R + 34, seaX + 10); h = h * (1 - s) + (base - 4.2) * s; }
+    // REVISI: kastil Oda menghadap LAUTAN SENJA di barat — tanah melandai ke pantai
+    if (kind === "castle") { const s = THREE.MathUtils.smoothstep(-x, R + 70, R + 112); h = h * (1 - s) + (base - 6.5) * s; }
     if (kind === "palace") { const nz = THREE.MathUtils.smoothstep(-z, R + 4, R + 10) * (1 - THREE.MathUtils.smoothstep(Math.abs(x), 30, 36)) * (1 - THREE.MathUtils.smoothstep(-z, R + 44, R + 50)); h = h * (1 - nz) + 3 * nz; }
     return h;
   };
@@ -925,6 +939,8 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
     terr.receiveShadow = true; group.add(terr);
   }
   const gy = (x: number, z: number) => hgt(x, z);
+  /** REVISI: tinggi tanah TERENDAH di bawah tapak bangunan (pusat + 8 titik keliling) — bangunan di lereng tidak melayang. */
+  const gyMin = (x: number, z: number, rad: number) => { let m = hgt(x, z); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; m = Math.min(m, hgt(x + Math.cos(a) * rad, z + Math.sin(a) * rad)); } return m; };
   /** sebar objek pada cincin, menghindari sudut terlarang */
   const scatter = (n: number, d0: number, d1: number, fn: (x: number, y: number, z: number, a: number) => void, avoid: number[] = [], aw = 0.18, ok?: (x: number, z: number) => boolean) => {
     let made = 0, tries = 0;
@@ -996,14 +1012,14 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
       { const [x, z] = at(NORTH + 0.55, R + 6); naga(Lf, x, gy(x, z), z, faceC(NORTH + 0.55), 1.4); }
       // REVISI (sesuai gambar referensi): cincin tiang bata berapi mengelilingi arena + sepasang candi menjulang di belakang istana
       for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU + PI / 20; if (gaps.some((g) => angDist(a, g) < 0.3)) continue; if (angDist(a, NORTH) < 0.95) continue; const [x, z] = at(a, R + 5.6), y = gy(x, z); brickPost(Lf, x, y, z, 2.8, 0.8); bowlStand(Lf, x, y + 3.6, z, 0.3, GOLD); fires.push({ x, y: y + 4.6, z, s: 1.2, purple: false }); }
-      for (const e of [-1, 1]) candiSpire(Lf, e * 44, gy(e * 44, -(tz0 + 34)), -(tz0 + 34), 2.2, 0x9a4a30);
+      for (const e of [-1, 1]) candiSpire(Lf, e * 44, gyMin(e * 44, -(tz0 + 34), 9), -(tz0 + 34), 2.2, 0x9a4a30);
       // kolam teratai kiri & kanan
       for (const e of [-1, 1]) { const x = e * (R + 15), z = 2; lotusPool(Lf, G, x, base + 0.3, z, 14, 24, r); }
       // umbul-umbul
       for (let i = 0; i < 10; i++) { const a = NORTH + 0.95 + (i / 9) * (TAU - 1.9); if (gaps.some((g) => angDist(a, g) < 0.25)) continue; const [x, z] = at(a, R + 6.2); banners.push({ x, y: gy(x, z), z, ry: faceC(a), h: 7, tex: bannerTexture(i % 2 ? "#c8201a" : "#e8c040", i % 2 ? "#e8c040" : "#c8201a", "umbul") }); }
     } else {
       // kuil kecil (meru 3) di hutan
-      for (const a of [NORTH - 0.7, NORTH + 0.75, SOUTH + 0.6, WEST + 0.5]) { const [x, z] = at(a, R + 26); meru(Lf, x, gy(x, z), z, 3, 1.1, -a); }
+      for (const a of [NORTH - 0.7, NORTH + 0.75, SOUTH + 0.6, WEST + 0.5]) { const [x, z] = at(a, R + 26); meru(Lf, x, gyMin(x, z, 3.2), z, 3, 1.1, -a); }
       for (let i = 0; i < 6; i++) { const a = PI / 4 + (i / 6) * TAU, [x, z] = at(a, R + 7); banners.push({ x, y: gy(x, z), z, ry: faceC(a), h: 5.5, tex: bannerTexture(i % 2 ? "#c8201a" : "#f0e8d0", i % 2 ? "#f0e8d0" : "#c8201a", "umbul") }); }
     }
     // ---------- REVISI HD: pemandangan luar Nusantara — tanah berbukit yang benar-benar terlihat, hutan rimbun berlapis,
@@ -1015,8 +1031,8 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
     const riceA = pal ? [WEST + 0.45, EAST - 0.45, SOUTH + 0.75, SOUTH - 0.75] : [WEST + 0.4, WEST - 0.55, EAST - 0.5, EAST + 0.6, SOUTH + 0.85];
     for (const a of riceA) { const d = R + 78 + r() * 16, [x, z] = at(a, d); riceHill(F, G, x, gy(x, z) - 1.2, z, 1.05, Math.atan2(-x, -z), r); keep.push([x, z, 20]); }
     // candi stupa besar di bukit utara-timur & trio candi menjulang di barat laut
-    { const [x, z] = at(NORTH + (pal ? 0.62 : 0.5), R + 128); stupaTemple(Lf, G, x, gy(x, z), z, 1.25); keep.push([x, z, 26]); }
-    { const [x, z] = at(NORTH - (pal ? 0.66 : 0.48), R + 104); for (const [ox, oz, ss] of [[0, 0, 1.5], [-12, 6, 1.0], [12, 6, 1.0]] as const) candiSpire(Lf, x + ox, gy(x + ox, z + oz), z + oz, ss); keep.push([x, z, 22]); }
+    { const [x, z] = at(NORTH + (pal ? 0.62 : 0.5), R + 128); stupaTemple(Lf, G, x, gyMin(x, z, 18), z, 1.25); keep.push([x, z, 26]); }
+    { const [x, z] = at(NORTH - (pal ? 0.66 : 0.48), R + 104); for (const [ox, oz, ss] of [[0, 0, 1.5], [-12, 6, 1.0], [12, 6, 1.0]] as const) candiSpire(Lf, x + ox, gyMin(x + ox, z + oz, 4.5 * ss), z + oz, ss); keep.push([x, z, 22]); }
     // desa joglo di tepi hutan + jalan setapak
     for (const [a0, d0] of (pal ? [[WEST + 0.05, R + 48], [EAST - 0.05, R + 48]] : [[WEST + 0.95, R + 46], [EAST - 0.95, R + 46], [SOUTH + 0.4, R + 52]]) as [number, number][]) {
       for (let k = 0; k < 6; k++) { const a = a0 + (r() - 0.5) * 0.32, d = d0 + (r() - 0.5) * 14, [x, z] = at(a, d); if (!ok(x, z)) continue; joglo(Lf, x, gy(x, z), z, faceC(a) + (r() - 0.5) * 0.6, 0.9 + r() * 0.3, r); }
@@ -1090,8 +1106,7 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
     sea.rotation.x = -PI / 2; sea.position.set(seaX + 700 - 6, base - 2.4, 0); group.add(sea);
     const shallow = new THREE.Mesh(new THREE.PlaneGeometry(26, 900), new THREE.MeshBasicMaterial({ color: 0x5ad8d0, transparent: true, opacity: 0.32, depthWrite: false }));
     shallow.rotation.x = -PI / 2; shallow.position.set(seaX + 9, base - 2.37, 0); group.add(shallow);
-    const fc = document.createElement("canvas"); fc.width = 256; fc.height = 32; const fx = fc.getContext("2d")!; for (let i = 0; i < 160; i++) { fx.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; fx.beginPath(); fx.ellipse(Math.random() * 256, 8 + Math.random() * 16, 6 + Math.random() * 14, 2 + Math.random() * 3, 0, 0, TAU); fx.fill(); }
-    const foamT = new THREE.CanvasTexture(fc); foamT.wrapS = THREE.RepeatWrapping; foamT.repeat.set(30, 1);
+    const foamT = foamTexture();
     const foams = [0, 1, 2].map((k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(900, 5 - k), new THREE.MeshBasicMaterial({ map: foamT, transparent: true, opacity: 0.85, depthWrite: false })); m.rotation.set(-PI / 2, 0, PI / 2); m.position.set(seaX - 4 + k * 7, base - 2.3, 0); group.add(m); return m; });
     updaters.push((t) => { wt.offset.set(t * 0.004, t * 0.002); foamT.offset.x = t * 0.02; foams.forEach((m, k) => { const w = (t * 0.25 + k / 3) % 1; m.position.x = seaX - 4 + k * 7 - w * 6; (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(w * PI) * (0.85 - k * 0.2); }); });
     // TORII DI LAUT (Itsukushima) menghadap arena + lentera apung
@@ -1113,8 +1128,8 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
       for (const h of [0.45, 1.1]) put(Ln, box(seg, 0.09, 0.1), h > 1 ? 0x2a1214 : 0x1a1618, [mx, rimTop + h, mz], [0, -am + PI / 2, 0]);
     }
     // anglo api ungu & lentera ungu
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6, [x, z] = at(a, R + 3.6); bowlStand(Ln, x, rimTop, z, 1.6, IRON); fires.push({ x, y: rimTop + 2.6, z, s: 1.5, purple: true }); }
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + PI / 8, [x, z] = at(a, R + 1.85); if (gaps.some((g) => angDist(a, g) < 0.2)) continue; toro(Ln, G, x + Math.cos(a) * 1.2, rimTop, z + Math.sin(a) * 1.2, 0.8, 0xc070ff); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6, [x, z] = at(a, R + 3.6); bowlStand(Ln, x, rimTop, z, 1.6, IRON); fires.push({ x, y: rimTop + 2.9, z, s: 2.4, purple: false }); }   // REVISI: api oranye biasa, kobaran lebih besar
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + PI / 8, [x, z] = at(a, R + 1.85); if (gaps.some((g) => angDist(a, g) < 0.2)) continue; toro(Ln, G, x + Math.cos(a) * 1.2, rimTop, z + Math.sin(a) * 1.2, 0.8, 0xffc070); }
     for (const e of [-1, 1]) { const [x, z] = at(NORTH, R + 6); oni(Lf, x + e * 6.5, rimTop, z, faceC(NORTH), 1.25); }
     for (const a of [EAST, WEST]) { const [x, z] = at(a, R + 7); torii(Lf, x, rimTop, z, faceC(a), 1.5, 0x161416, true); }
     { const [x, z] = at(SOUTH, R + 12); torii(Lf, x, gy(x, z), z, faceC(SOUTH), 1.7, 0x9a1a14, true); }
@@ -1131,18 +1146,21 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
     // sakura gelap & gunung terbakar
     scatter(Math.round(22 * detail), R + 14, R + 60, (x, y, z) => sakura(F, x, y, z, 0.9 + r() * 0.4, r), [NORTH], 0.5);
     scatter(Math.round(18 * detail), R + 14, R + 80, (x, y, z) => pine(F, x, y, z, 1.1 + r() * 0.5, r), [NORTH], 0.5);
-    const lava: [number, number, number, number][] = [[-200, -380, 170, 170], [180, -420, 190, 190], [-420, -60, 150, 130], [400, 100, 160, 140], [60, 460, 170, 120]];
+    // REVISI: gunung berapi utama yang JELAS di utara di belakang tenshu + gunung api di timur (barat kini lautan senja)
+    const lava: [number, number, number, number][] = [[-40, -370, 200, 215], [230, -400, 170, 165], [430, 110, 160, 140], [170, 470, 150, 110]];
     // REVISI HD: gunung api alami berpunggungan (bukan kerucut) dengan aliran lava yang mengikuti lereng
     lava.forEach(([x, z, rad, h], i) => {
       const y0 = gy(x, z) - 6;
       const surf = mountain(F, x, y0, z, rad, h, 20 + i, "ash", true);
       for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + i * 0.7, pts: V3[] = []; for (let s = 0; s <= 14; s++) { const u = 0.1 + (s / 14) * 0.6, p = surf(a + Math.sin(u * 7 + k) * 0.03, u); pts.push([p[0], p[1] + 0.9, p[2]]); } put(G, tubeAlong(pts, 1.5 - k * 0.12, 32, 4), k % 2 ? 0xff5a1a : 0xff8a2a, Z); }
-      smokes.push({ x, y: y0 + h * 0.95, z, s: 30 });
-      const gl = glowSprite(0xff4a1a, rad * 0.9, 0.55); gl.position.set(x, y0 + h * 0.95, z); group.add(gl);
+      smokes.push({ x, y: y0 + h * 1.05, z, s: 34 });
+      const gl = glowSprite(0xff7a2a, rad * 0.75, 0.6); gl.position.set(x, y0 + h * 0.95, z); group.add(gl);
+      // kobaran api letusan besar di kawah (api oranye alami, bukan merah pekat)
+      fires.push({ x, y: y0 + h * 0.98, z, s: i === 0 ? 22 : 15, purple: false });
     });
     // REVISI: pegunungan gelap lapis kedua + kota kastil berlampu di bawah benteng
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.4, [x, z] = at(a, 300 + r() * 40); mountain(F, x, gy(x, z) - 4, z, 80 + r() * 30, 36 + r() * 24, 60 + i, "ash"); }
-    for (let i = 0; i < 70; i++) { const a = SOUTH + (r() - 0.5) * 2.6, d = R + 24 + r() * 60, [x, z] = at(a, d), y = gy(x, z); if (angDist(a, SOUTH) < 0.08 && d < R + 40) continue; const w = 2.2 + r() * 2; put(Lf, box(w, 1.6, w * 0.8), 0x2a2224, [x, y + 0.8, z], [0, -a, 0]); put(Lf, roofGeo(w * 0.62, w * 0.5, 0.9, 0.3), 0x1a181c, [x, y + 1.6, z], [0, -a, 0]); if (r() < 0.6) put(G, box(0.5, 0.4, w * 0.82), r() < 0.7 ? 0xffa050 : 0xc070ff, [x, y + 0.9, z], [0, -a, 0]); }
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.4, [x, z] = at(a, 300 + r() * 40); if (x < -150) continue; mountain(F, x, gy(x, z) - 4, z, 80 + r() * 30, 36 + r() * 24, 60 + i, "ash"); }
+    for (let i = 0; i < 70; i++) { const a = SOUTH + (r() - 0.5) * 2.6, d = R + 24 + r() * 60, [x, z] = at(a, d), y = gy(x, z); if (angDist(a, SOUTH) < 0.08 && d < R + 40) continue; if (x < -(R + 62)) continue; const w = 2.2 + r() * 2; put(Lf, box(w, 1.6, w * 0.8), 0x2a2224, [x, y + 0.8, z], [0, -a, 0]); put(Lf, roofGeo(w * 0.62, w * 0.5, 0.9, 0.3), 0x1a181c, [x, y + 1.6, z], [0, -a, 0]); if (r() < 0.6) put(G, box(0.5, 0.4, w * 0.82), r() < 0.6 ? 0xffa050 : 0xffd080, [x, y + 0.9, z], [0, -a, 0]); }
     // REVISI (sesuai gambar referensi): balairung singgasana Oda di utara — pilar merah, tirai merah, byobu emas, singgasana & lambang mon
     { const hz = -(R + 22), hy = gy(0, hz) + 0.2;
       put(Lf, box(26, 2.4, 14), 0x5a5658, [0, hy + 1.2, hz]);
@@ -1156,26 +1174,24 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
       put(Lf, box(3.4, 1.0, 2.4), 0x1a1214, [0, hy + 3.0, hz - 3.6]); put(Lf, box(3.0, 0.5, 2.0), 0x8a1414, [0, hy + 3.7, hz - 3.6]); put(Lf, box(3.4, 3.2, 0.4), 0x1a1214, [0, hy + 5.2, hz - 4.8]); put(G, sph(0.5, 10, 8), 0xffc040, [0, hy + 6.0, hz - 4.55]);
       for (const e of [-1, 1]) { put(Lf, cyl(0.25, 0.3, 4, 8), 0x2a1a14, [e * 3, hy + 4.5, hz + 4]); put(G, box(0.9, 1.4, 0.9), 0xff8a40, [e * 3, hy + 7.1, hz + 4]); fires.push({ x: e * 3, y: hy + 7.6, z: hz + 4, s: 0.8, purple: false }); }
     }
-    // bulan darah
-    const moon = glowSprite(0xff3a2a, 140, 0.95); moon.position.set(-60, 210, -520); group.add(moon);
-    const moonCore = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.MeshBasicMaterial({ color: 0xc8281e, fog: false })); moonCore.position.set(-60, 210, -522); moonCore.lookAt(0, 0, 0); group.add(moonCore);
-    // kilat
-    const boltMat = new THREE.MeshBasicMaterial({ color: 0xe8d8ff, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
-    const bolts: THREE.Mesh[] = [];
-    for (let b2 = 0; b2 < 3; b2++) {
-      const pts: V3[] = []; let x = 0, y = 220, z = 0;
-      for (let s = 0; s < 12; s++) { pts.push([x, y, z]); x += (r() - 0.5) * 30; y -= 18 + r() * 6; z += (r() - 0.5) * 12; }
-      const m = new THREE.Mesh(tubeAlong(pts, 0.9, 48, 3), boltMat); m.visible = false; group.add(m); bolts.push(m);
+    // REVISI: LAUTAN SENJA di barat — air jingga-ungu memantulkan matahari terbenam, jalur kilau matahari, perahu & tebing pantai
+    { const sx = -(R + 104);
+      const wt = waterTexture("#5a3a6a", "#ffc890"); wt.repeat.set(60, 60);
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshPhongMaterial({ map: wt, color: 0xffc8a0, shininess: 100, specular: new THREE.Color(0xffb070), transparent: true, opacity: 0.95 }));
+      sea.rotation.x = -PI / 2; sea.position.set(sx - 700 + 8, base - 4.6, 0); group.add(sea);
+      const glintMat = new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const glint = new THREE.Mesh(new THREE.PlaneGeometry(620, 22), glintMat); glint.rotation.x = -PI / 2; glint.position.set(sx - 320, base - 4.5, 0); group.add(glint);
+      const glint2 = new THREE.Mesh(new THREE.PlaneGeometry(620, 7), glintMat.clone()); glint2.rotation.x = -PI / 2; glint2.position.set(sx - 320, base - 4.48, 0); (glint2.material as THREE.MeshBasicMaterial).color.set(0xffe0a0); group.add(glint2);
+      const foamT = foamTexture(); const foam = new THREE.Mesh(new THREE.PlaneGeometry(900, 4), new THREE.MeshBasicMaterial({ map: foamT, transparent: true, opacity: 0.6, depthWrite: false, color: 0xffe0c8 })); foam.rotation.set(-PI / 2, 0, PI / 2); foam.position.set(sx + 6, base - 4.5, 0); group.add(foam);
+      // matahari terbenam di cakrawala laut + bulan pucat SAMAR yang mulai muncul di timur (pertanda malam)
+      const sunG = glowSprite(0xff9a4a, 300, 0.85); sunG.position.set(-640, 34, 0); group.add(sunG);
+      const sunC = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshBasicMaterial({ color: 0xffd890, fog: false })); sunC.position.set(-660, 30, 0); sunC.lookAt(0, 20, 0); group.add(sunC);
+      const moonG = glowSprite(0xfff0e0, 80, 0.16); moonG.position.set(320, 170, -440); group.add(moonG);
+      const moonC = new THREE.Mesh(new THREE.CircleGeometry(15, 40), new THREE.MeshBasicMaterial({ color: 0xf6eee4, fog: false, transparent: true, opacity: 0.26, depthWrite: false })); moonC.position.set(322, 170, -442); moonC.lookAt(0, 0, 0); group.add(moonC);
+      for (let i = 0; i < 6; i++) boat(F, sx - 30 - r() * 200, base - 4.5, (r() - 0.5) * 300, r() * TAU, 1 + r());
+      for (let i = 0; i < 8; i++) rockIsle(F, sx - 20 - r() * 160, base - 4.7, (r() - 0.5) * 320, 1 + r() * 1.6, r);
+      updaters.push((t) => { wt.offset.set(-t * 0.004, t * 0.002); foamT.offset.x = t * 0.02; glintMat.opacity = 0.34 + Math.sin(t * 1.7) * 0.06; (glint2.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(t * 2.9) * 0.15; moonC.material.opacity = 0.22 + Math.sin(t * 0.3) * 0.05; });
     }
-    const flash = glowSprite(0xc8b0ff, 500, 0); flash.position.set(0, 180, -420); group.add(flash);
-    let nextBolt = 2, boltT = 0;
-    updaters.push((t, dt) => {
-      if (t > nextBolt) { nextBolt = t + 3 + Math.random() * 6; boltT = 0.35; const m = bolts[Math.floor(Math.random() * bolts.length)]!; const a = -PI / 2 + (Math.random() - 0.5) * 2.4; m.position.set(Math.cos(a) * 380, -20, Math.sin(a) * 380); bolts.forEach((b2) => (b2.visible = b2 === m)); flash.position.set(m.position.x, 160, m.position.z); }
-      boltT = Math.max(0, boltT - dt);
-      const k = boltT > 0 ? (Math.sin(boltT * 60) > -0.3 ? boltT / 0.35 : 0.2) : 0;
-      boltMat.opacity = k; (flash.material as THREE.SpriteMaterial).opacity = k * 0.5;
-      if (boltT === 0) bolts.forEach((b2) => (b2.visible = false));
-    });
   }
 
   // ---------- rakit mesh statis
@@ -1196,7 +1212,7 @@ export function createRegionArena(radius: number, kind: Kind): RegionScene {
     const gl = glowSprite(f.purple ? 0xa050ff : 0xff9a40, 3.6 * f.s, 0.5); gl.position.set(f.x, f.y - 0.2, f.z); group.add(gl);
     return { sp, gl, s: f.s, ph: Math.random() * 10 };
   });
-  const lightCol = kind === "castle" ? 0x9a50ff : 0xffa050;
+  const lightCol = kind === "castle" ? 0xffa050 : 0xffa050;
   const fl = new THREE.PointLight(lightCol, kind === "castle" ? 2.2 : 1.4, R * 2.2, 1.6); fl.position.set(0, 6, 0); group.add(fl);
   updaters.push((t) => { for (const f of flames) { const k = 1 + Math.sin(t * 13 + f.ph) * 0.08 + Math.sin(t * 7.3 + f.ph * 2) * 0.06; f.sp.scale.set(0.9 * f.s * (2 - k), 1.6 * f.s * k, 1); (f.gl.material as THREE.SpriteMaterial).opacity = 0.42 + (k - 1) * 0.8; } fl.intensity = (kind === "castle" ? 2.2 : 1.4) * (1 + Math.sin(t * 9) * 0.05); });
 
@@ -1287,10 +1303,10 @@ export const SAKURA_THEME = {
   floor: 0xffffff, stone: 0x8a867c, ruin: 0xa8a090, rune1: 0xff8ab0, rune2: 0xffffff, cry: 0xffb8d0, cryEm: 0x7a3a50,
   mote1: 0xffc4d8, mote2: 0xffffff, fall: 0, stars: 0, eclipse: 0, voidHole: 0, grass: false,
 } as const;
-/** Kastil Oda di bawah bulan darah & badai (Lantai 40). */
+/** REVISI: Kastil Oda saat SENJA (Lantai 40) — langit jingga-ungu, laut senja, gunung berapi jelas, bulan samar mulai muncul. */
 export const BLOODMOON_THEME = {
-  skyBot: 0x7a1e1a, skyMid: 0x2e0c16, skyTop: 0x080208, cloud: 0x4a1a22, sun: 0xff6a4a, fog: 0x2e1014,
-  hemiSky: 0xe0a8b0, hemiGnd: 0x2a1a1e, hemiInt: 1.2, dlCol: 0xffb4a8, dlInt: 1.55,
-  floor: 0xffffff, stone: 0x5a5658, ruin: 0x6a6266, rune1: 0xff4a2a, rune2: 0xffd0a0, cry: 0xb060ff, cryEm: 0x3a0a5a,
-  mote1: 0xff7a30, mote2: 0xc890ff, fall: 0, stars: 0.7, eclipse: 0, voidHole: 0, grass: false,
+  skyBot: 0xffa060, skyMid: 0xc8607a, skyTop: 0x3a2e66, cloud: 0xffb890, sun: 0xffb070, fog: 0xb07a78,
+  hemiSky: 0xffd8b8, hemiGnd: 0x4a3036, hemiInt: 1.4, dlCol: 0xffc090, dlInt: 2.0,
+  floor: 0xffffff, stone: 0x5a5658, ruin: 0x6a6266, rune1: 0xff6a2a, rune2: 0xffd0a0, cry: 0xffa060, cryEm: 0x6a2a0a,
+  mote1: 0xff9a40, mote2: 0xffd080, fall: 0, stars: 0.12, eclipse: 0, voidHole: 0, grass: false,
 } as const;
