@@ -73,7 +73,7 @@ export function createRegionFx() {
     if (m.count >= m.instanceMatrix.count) return;
     o.updateMatrix(); const i = m.count++; m.setMatrixAt(i, o.matrix); col.set(c); if (k !== 1) col.multiplyScalar(k); m.setColorAt(i, col);
   };
-  const fire = createFlamePool(160); root.add(fire.mesh);
+  const fire = createFlamePool(280); root.add(fire.mesh);
 
   // ---- geometri
   // keris berluk (7 lekuk) memanjang +Z
@@ -84,8 +84,6 @@ export function createRegionFx() {
     return new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.04, bevelEnabled: false }).translate(0, 0, -0.02).rotateX(PI / 2);
   })();
   const keris = inst(kerisGeo, toon(), 24), kerisGlow = inst(kerisGeo.clone().scale(1.5, 1.5, 1.15), add(0.55), 24);
-  const stone = inst(new THREE.BoxGeometry(1, 0.7, 1.3), toon(), 48);
-  const stoneTrim = inst(new THREE.BoxGeometry(1.1, 0.12, 1.4), toon(), 48);
   const rootSpike = inst(new THREE.ConeGeometry(0.35, 1.8, 5).translate(0, 0.9, 0), toon(), 120);
   const ring = inst(new THREE.RingGeometry(0.92, 1, 96).rotateX(-PI / 2), add(0.85), 32);
   const ringInner = inst(new THREE.RingGeometry(0.6, 1, 96).rotateX(-PI / 2), add(0.25), 32);
@@ -96,21 +94,25 @@ export function createRegionFx() {
     for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getY(i)); uv.setXY(i, clamp01(a), (r - 0.75) / 0.25); } return g.rotateX(-PI / 2); })();
   const slash = inst(arcGeo, sumiMat, 24);
   const laneGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5);
-  const lane = inst(laneGeo, add(0.5), 64), laneCore = inst(laneGeo, add(0.95), 64);
-  const tracer = inst(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).rotateX(PI / 2), add(1), 64);
+  const lane = inst(laneGeo, add(0.5), 220), laneCore = inst(laneGeo, add(0.95), 420);
+  const tracer = inst(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).rotateX(PI / 2), add(1), 96);
   const troop = inst(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6).translate(0, 0.8, 0), toon(), 80);
   const troopHead = inst(new THREE.ConeGeometry(0.42, 0.3, 10).translate(0, 1.85, 0), toon(), 80);
   const spear = inst(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 4).rotateX(PI / 2 - 0.1).translate(0, 1.2, 0.8), toon(), 80);
   const gunBody = inst(new THREE.CylinderGeometry(0.28, 0.34, 1.5, 8).translate(0, 0.75, 0), toon(), 24);
   const gunHat = inst(new THREE.ConeGeometry(0.5, 0.32, 12).translate(0, 1.7, 0), toon(), 24);
   const gunBarrel = inst(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6).rotateX(PI / 2).translate(0, 1.25, 0.6), toon(), 24);
-  const muzzle = inst(new THREE.SphereGeometry(0.4, 10, 8), add(0.9), 32);
+  const muzzle = inst(new THREE.SphereGeometry(0.4, 10, 8), add(0.9), 64);
   const pillar = inst(new THREE.CylinderGeometry(1.2, 1.5, 7, 8).translate(0, 3.5, 0), toon(), 12);
   const pillarCap = inst(new THREE.CylinderGeometry(1.7, 1.4, 0.8, 8).translate(0, 7.2, 0), toon(), 12);
-  const pillarAura = inst(new THREE.CylinderGeometry(1.9, 1.9, 7.5, 24, 1, true).translate(0, 3.75, 0), add(0.25), 12);
-  const shard = inst(new THREE.DodecahedronGeometry(0.6, 0), toon(), 72);
+  const shard = inst(new THREE.DodecahedronGeometry(0.6, 0), toon(), 180);
+  // REVISI: TARING BUMI — taring batu bergerigi yang meletus dari tanah (pengganti batu bata jatuh)
+  const fangGeo = (() => { const g = new THREE.ConeGeometry(1, 1, 6, 3).translate(0, 0.5, 0); const p = g.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), j = 1 + (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.28 * (1 - y); p.setX(i, p.getX(i) * j); p.setZ(i, p.getZ(i) * (2 - j) * 0.92); }
+    g.computeVertexNormals(); return g; })();
+  const fang = inst(fangGeo, toon(), 340), fangGlow = inst(fangGeo, add(0.4), 340);
   const bolt = inst(new THREE.CylinderGeometry(0.12, 0.04, 1, 5).translate(0, 0.5, 0), add(1), 48);
-  const orb = inst(new THREE.IcosahedronGeometry(1, 1), add(0.9), 48);
+  const orb = inst(new THREE.IcosahedronGeometry(1, 1), add(0.9), 96);
   const orbHalo = inst(new THREE.IcosahedronGeometry(1, 1), add(0.3), 48);
   const head = inst(new THREE.ConeGeometry(0.9, 2.4, 8).rotateX(PI / 2), toon(), 16);
   const eye = inst(new THREE.SphereGeometry(0.16, 8, 6), add(1), 32);
@@ -118,7 +120,7 @@ export function createRegionFx() {
   const petalMat = new THREE.MeshBasicMaterial({ map: petalTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, alphaTest: 0.05 });
   const petal = inst(new THREE.PlaneGeometry(0.3, 0.3), petalMat, 200);
   const smokeMat = new THREE.MeshBasicMaterial({ map: smokeTexture(), transparent: true, depthWrite: false, fog: false, opacity: 0.55 });
-  const smoke = inst(new THREE.PlaneGeometry(1, 1), smokeMat, 120);
+  const smoke = inst(new THREE.PlaneGeometry(1, 1), smokeMat, 260);
   const wave = inst(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true, -0.9, 1.8).translate(0, 0.5, 0), add(0.55), 16);
   const cam = new THREE.Quaternion();
 
@@ -139,12 +141,10 @@ export function createRegionFx() {
       // ---- objek arena dari state: pilar candi (Lantai 30) & penembak teppo (Lantai 40)
       const rv = regionView(g);
       if (rv) {
-        const ultG = rv.ult && rv.ult.kind === 0;
         for (const pl of rv.pillars) {
           const x = Math.cos(pl.a) * pl.r, z = Math.sin(pl.a) * pl.r, sink = pl.crumbleT;
           o.position.set(x, -sink * 7, z); o.rotation.set(sink * 0.4, pl.a, 0); o.scale.set(1, 1 - sink * 0.6, 1);
           put(pillar, 0x7a7466); put(pillarCap, 0x8a5a3a);
-          if (ultG && pl.alive) { o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.position.set(x, 0, z); put(pillarAura, 0xffd866, 0.6 + Math.sin(time * 6) * 0.3); }
         }
         for (const gn of rv.gunners) {
           o.position.set(gn.x, 0, gn.z); o.rotation.set(0, gn.yaw, 0); o.scale.setScalar(1);
@@ -158,7 +158,7 @@ export function createRegionFx() {
       }
       for (let bi = 0; bi < g.bfx.length; bi++) {
         const b = g.bfx[bi]!;
-        if (b.k < BFX.RKERIS || b.k > BFX.RSMOKE) continue;
+        if (b.k < BFX.RKERIS || b.k > BFX.RGAPRING) continue;
         const c = COL[b.c] ?? 0xffffff, seed = bi * 7.13 + b.x * 0.37 + b.z * 0.51;
         const life = clamp01(b.t / b.dur), fade = 1 - clamp01((b.t - b.dur * 0.75) / (b.dur * 0.25));
         switch (b.k) {
@@ -173,13 +173,26 @@ export function createRegionFx() {
             break;
           }
           case BFX.RSTONE: {
-            // Batu candi berukir jatuh dari langit (warn: lingkaran tanah)
-            o.position.set(b.x, 0.06, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.r * (0.3 + warnK(b) * 0.7)); put(disc, c, 0.35 * fade);
-            o.scale.setScalar(b.r); put(ringInner, c, 0.6 * fade);
-            const u = b.d > 0 ? clamp01(b.t / b.d) : 1, y = b.yaw === 2 ? 0 : (1 - u * u) * 18;
-            o.position.set(b.x, y + b.r * 0.35, b.z); o.rotation.set(seed * 0.2 + (1 - u) * 2, b.yaw, (1 - u) * 1.2); o.scale.set(b.r * 1.2, b.r * 1.3, b.r * 1.2);
-            if (b.t <= b.d + 0.3 || fade > 0.2) { put(stone, 0x8a8478); o.position.y += b.r * 0.5; put(stoneTrim, 0xb08a50); }
-            if (b.t > b.d && b.t < b.d + 0.6) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + seed, d = (b.t - b.d) * 6; o.position.set(b.x + Math.cos(a) * d, 0.3 + Math.sin((b.t - b.d) * 5) * 0.8, b.z + Math.sin(a) * d); o.scale.setScalar(0.3); put(shard, 0x7a7466); }
+            // REVISI: TARING BUMI — bukan lagi batu bata yang dilempar dari langit. Retakan menyala di tanah (peringatan),
+            //  lalu gugusan taring batu bergerigi MELETUS dari tanah dengan serpihan & debu, kemudian amblas kembali.
+            const lava = b.c === 4, k = warnK(b);
+            const rockA = lava ? 0x2e2628 : 0x7a6450, rockB = lava ? 0x4a3c36 : 0x9c8466, glowC = lava ? 0xff6a20 : 0xffb850;
+            o.rotation.set(0, 0, 0); o.position.set(b.x, 0.06, b.z); o.scale.setScalar(b.r * (0.45 + k * 0.75)); put(disc, glowC, (b.t < b.d ? 0.18 + 0.3 * k : 0.3) * fade);
+            for (let i = 0; i < 6; i++) { const a = b.yaw + (i / 6) * TAU + hash(i + seed) * 0.5, L = b.r * (0.9 + hash(i * 3 + seed) * 0.7) * (0.35 + 0.65 * k); laneAt(b.x, b.z, b.x + Math.sin(a) * L, b.z + Math.cos(a) * L, 0.05 + b.r * 0.03, glowC, (0.45 + 0.55 * k) * fade, true); }
+            if (b.t < b.d) break;
+            const e = b.t - b.d, rise = clamp01(e / 0.13), sink = clamp01((b.t - b.dur * 0.72) / (b.dur * 0.28));
+            const pop = rise < 1 ? rise * rise * (3 - 2 * rise) * 1.15 : 1.15 - Math.min(0.15, (e - 0.13) * 0.9), hk = Math.max(0.02, pop * (1 - sink));
+            for (let i = 0; i < 6; i++) {
+              const ctr = i === 0, a = b.yaw + (i / 5) * TAU, dd = ctr ? 0 : b.r * (0.5 + hash(i + seed) * 0.25), tilt = ctr ? 0.05 : 0.38 + hash(i * 5 + seed) * 0.2;
+              const H = b.r * (ctr ? 2.1 : 1.0 + hash(i * 7 + seed) * 0.7), W2 = b.r * (ctr ? 0.5 : 0.32);
+              o.position.set(b.x + Math.sin(a) * dd, -0.2 - sink * 0.6, b.z + Math.cos(a) * dd);
+              o.rotation.set(Math.cos(a) * tilt, i * 1.3 + seed, -Math.sin(a) * tilt); o.scale.set(W2, H * hk, W2);
+              put(fang, i % 2 ? rockA : rockB);
+              o.scale.set(W2 * 1.1, H * hk * 0.42, W2 * 1.1); put(fangGlow, glowC, (lava ? 0.7 : 0.45) * (1 - sink));
+            }
+            if (e < 0.7) for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + seed, sp = b.r * (2.2 + hash(i) * 1.5), tt = e; o.position.set(b.x + Math.sin(a) * sp * tt, 0.3 + tt * 6 - tt * tt * 11, b.z + Math.cos(a) * sp * tt); o.rotation.set(tt * 9 + i, i, tt * 7); o.scale.setScalar(0.12 + b.r * 0.12); if (o.position.y > 0) put(shard, rockA); }
+            if (e < 1.0) for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + seed * 2, rr = b.r * (0.6 + e * 1.4); o.position.set(b.x + Math.sin(a) * rr, 0.4 + e * 1.4 + hash(i) * 0.5, b.z + Math.cos(a) * rr); o.quaternion.copy(cam); o.scale.setScalar(b.r * (0.8 + e * 1.6)); put(smoke, lava ? 0x4a3a36 : 0xc8a878, 0.55 * (1 - e)); }
+            if (lava && sink < 1) for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + seed; fire.put(b.x + Math.sin(a) * b.r * 0.5, 0, b.z + Math.cos(a) * b.r * 0.5, b.r * 0.6, b.r * 1.2 * (1 - sink), 0.8, 0xff7a30); }
             break;
           }
           case BFX.RROOT: {
@@ -218,6 +231,15 @@ export function createRegionFx() {
             // arcGeo menyapu 1 rad; ulangi untuk sudut lebar
             const segs = Math.max(1, Math.ceil(span));
             for (let s = 0; s < segs; s++) { o.rotation.y = b.yaw + span / 2 - PI / 2 - s * (span / segs); put(slash, c, 1.3 * (1 - u * 0.8)); }
+            // REVISI: tebasan Oda = bulan sabit API sungguhan (lidah api di sepanjang busur); tebasan Gajah Mada = debu tanah
+            if (b.c === 4 || b.c === 7) {
+              const nF = Math.min(16, 6 + Math.round(span * 3)), rr = b.r * (0.75 + u * 0.3) * 0.9;
+              for (let j = 0; j < nF; j++) {
+                const a = b.yaw - span / 2 + (span * j) / Math.max(1, nF - 1), px = cx + Math.sin(a) * rr, pz = cz + Math.cos(a) * rr, tip = Math.sin((j / Math.max(1, nF - 1)) * PI);
+                if (b.c === 4) fire.put(px, b.y - 0.9, pz, 0.7 + tip * 0.9, (1.0 + tip * 1.6) * (1 - u * 0.7), 1 - u * 0.6, j % 3 ? 0xff7a2a : 0xffc060);
+                else if (j % 2 === 0) { o.position.set(px, 0.5 + u, pz); o.quaternion.copy(cam); o.scale.setScalar(0.9 + u * 1.6); put(smoke, 0xc8a878, 0.5 * (1 - u)); }
+              }
+            }
             break;
           }
           case BFX.RTROOP: {
@@ -232,14 +254,25 @@ export function createRegionFx() {
             break;
           }
           case BFX.RBULLET: {
-            // Garis bidik teppo → kilat peluru & jejak asap
-            const k = warnK(b);
-            laneAt(b.x, b.z, b.x2, b.z2, b.r * (0.5 + k * 0.5), 0xff3a20, 0.25 + k * 0.45);
-            if (b.t >= b.d) {
-              const u = clamp01((b.t - b.d) / 0.12), L = Math.hypot(b.x2 - b.x, b.z2 - b.z), yaw = Math.atan2(b.x2 - b.x, b.z2 - b.z);
-              o.position.set(b.x + (b.x2 - b.x) * u * 0.5, b.y, b.z + (b.z2 - b.z) * u * 0.5); o.rotation.set(0, yaw, 0); o.scale.set(1.4, 1.4, L * u); put(tracer, 0xfff0b0, fade);
-              o.position.set(b.x, b.y, b.z); o.scale.setScalar(1.2 * fade); put(muzzle, 0xffa040, fade);
+            // REVISI: tembakan tanegashima — garis bidik merah TIPIS yang menajam, lalu kilat moncong, peluru berjejak cahaya,
+            //  kepulan asap mesiu di moncong & percikan di titik akhir (bukan lagi jalur lebar yang menumpuk).
+            const k = warnK(b), dx = b.x2 - b.x, dz = b.z2 - b.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, yaw = Math.atan2(dx, dz);
+            if (b.t < b.d) {
+              laneAt(b.x, b.z, b.x2, b.z2, b.r, 0xff2a18, 0.08 + 0.12 * k);
+              laneAt(b.x, b.z, b.x2, b.z2, 0.04 + 0.05 * (1 - k), 0xff4a30, 0.4 + 0.6 * k, true);
+              o.rotation.set(0, 0, 0); o.position.set(b.x, b.y, b.z); o.scale.setScalar(0.12 + 0.22 * k); put(orb, 0xffb060, 0.5 + 0.5 * k);
+              break;
             }
+            const e = b.t - b.d, u = clamp01(e / 0.14), head = u * L, tail = Math.max(0, head - 4);
+            if (e < 0.22) {
+              const mid = (head + tail) / 2, len = Math.max(0.2, head - tail), al = 1 - clamp01((e - 0.14) / 0.08);
+              o.position.set(b.x + ux * mid, b.y, b.z + uz * mid); o.rotation.set(0, yaw, 0);
+              o.scale.set(1.6, 1.6, len); put(tracer, 0xfff6d0, al); o.scale.set(4.5, 4.5, len); put(tracer, 0xff8a30, 0.45 * al);
+              o.position.set(b.x + ux * head, b.y, b.z + uz * head); o.scale.setScalar(0.35); put(orb, 0xffe0a0, al);
+            }
+            if (e < 0.12) { const f = 1 - e / 0.12; o.position.set(b.x + ux * 0.45, b.y, b.z + uz * 0.45); o.rotation.set(0, yaw, 0); o.scale.set(0.5 + 0.5 * f, 0.5 + 0.5 * f, 0.9 + 1.4 * f); put(muzzle, 0xffd070, f); fire.put(b.x + ux * 0.5, b.y - 0.3, b.z + uz * 0.5, 0.5, 0.7 * f, f, 0xffa040); }
+            for (let i = 0; i < 4; i++) { const dd = 0.4 + i * 0.4 + e * (1.2 + i * 0.3); o.position.set(b.x + ux * dd, b.y + e * (0.7 + i * 0.2), b.z + uz * dd); o.quaternion.copy(cam); o.scale.setScalar(0.35 + e * 1.6 + i * 0.12); put(smoke, 0xd8d0c4, 0.5 * fade * (1 - i * 0.18)); }
+            if (u >= 1 && e < 0.5) { const ee = e - 0.14; for (let i = 0; i < 6; i++) { const a = yaw + PI + (hash(i + seed) - 0.5) * 2.2, sp = 5 + hash(i * 3) * 4; o.rotation.set(0, 0, 0); o.position.set(b.x2 + Math.sin(a) * sp * ee, 0.6 + ee * 3 - ee * ee * 12, b.z2 + Math.cos(a) * sp * ee); o.scale.setScalar(0.07); if (o.position.y > 0) put(orb, 0xffc070, 1 - ee * 2); } }
             break;
           }
           case BFX.RGUNNER: {
@@ -274,6 +307,24 @@ export function createRegionFx() {
             o.position.set(b.x, 0.08, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(r); put(ring, c, 1.2); o.scale.setScalar(r * 1.02); put(ringInner, c, 0.6);
             o.scale.set(r, 1.2, r); put(wave, c, 0.6); o.rotation.y = PI; put(wave, c, 0.6); o.rotation.y = PI / 2; put(wave, c, 0.4); o.rotation.y = -PI / 2; put(wave, c, 0.4);
             if (b.yaw === 1) for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + seed; fire.put(b.x + Math.cos(a) * r, 0, b.z + Math.sin(a) * r, 1.6, 2.2, 0.8, 0xff5a2a); }
+            break;
+          }
+          case BFX.RGAPRING: {
+            // REVISI: gelombang api ber-CELAH (ultimate Oda). x2 = sudut celah, z2 = setengah lebar celah.
+            //  Celah ditandai garis cahaya emas di lantai sejak sebelum gelombang muncul.
+            const gp = b.x2, gw = b.z2, R0 = b.r, gx = Math.cos(gp), gz = Math.sin(gp);
+            const glowK = b.t < b.d ? 0.4 + 0.6 * warnK(b) : 1;
+            laneAt(b.x + gx * 2, b.z + gz * 2, b.x + gx * R0, b.z + gz * R0, 0.9, 0xffe080, 0.55 * glowK * fade, true);
+            for (const sd of [-1, 1]) { const a = gp + sd * gw; laneAt(b.x + Math.cos(a) * 3, b.z + Math.sin(a) * 3, b.x + Math.cos(a) * R0, b.z + Math.sin(a) * R0, 0.12, 0xfff0c0, 0.7 * glowK * fade, true); }
+            if (b.t < b.d) { o.rotation.set(0, 0, 0); o.position.set(b.x, 0.07, b.z); o.scale.setScalar(1.5 + warnK(b) * 1.5); put(ring, c, 0.8); break; }
+            const r = Math.min(R0, (b.t - b.d) * b.y2); if (r >= R0) break;
+            const N = 64;
+            for (let i = 0; i < N; i++) {
+              const a0 = (i / N) * TAU, a1 = ((i + 1) / N) * TAU, am = (a0 + a1) / 2;
+              if (Math.abs(Math.atan2(Math.sin(am - gp), Math.cos(am - gp))) < gw) continue;
+              laneAt(b.x + Math.cos(a0) * r, b.z + Math.sin(a0) * r, b.x + Math.cos(a1) * r, b.z + Math.sin(a1) * r, 0.55, c, 1.1, true);
+              if (i % 2 === 0) fire.put(b.x + Math.cos(am) * r, 0, b.z + Math.sin(am) * r, 1.5, 2.6 + hash(i + seed) * 1.2, 0.9, i % 4 ? 0xff6a2a : 0xffa040);
+            }
             break;
           }
           case BFX.RSUN: {
