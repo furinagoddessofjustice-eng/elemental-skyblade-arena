@@ -617,6 +617,13 @@ function bolt(g: Game, x: number, y: number, z: number, x2: number, y2: number, 
   f.z2 = z2;
 }
 const sfx = (g: Game, s: string) => g.sfx.push(s);
+/** REVISI AUDIO: suara khas skill (E) & ultimate (Q) tiap hero — dilapis di atas suara efek yang sudah ada.
+ *  0 Anastasya (es kristal), 1 Rinnedottir (cahaya), 2 Il Capitano (es ber-bass berat), 3 Pierro (dentuman petir),
+ *  4 Gilgamesh (percikan senjata Gate of Babylon), 6 Ghost (jeritan hantu). */
+const HERO_VOICE: Record<number, [string, string]> = {
+  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"],
+};
+function heroVoice(g: Game, k: "e" | "q") { const v = HERO_VOICE[g.active]; if (v) sfx(g, k === "e" ? v[0] : v[1]); }
 const puff = (g: Game, c: number, x: number, y: number, z: number, n: number, sp: number) => g.puffs.push({ c, x, y, z, n, sp });
 function heal(g: Game, amt: number) {
   g.hp = Math.min(g.maxHp, g.hp + amt);
@@ -5875,7 +5882,12 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
   if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
   if (g.ghostRage) g.ghostRage = max0(g.ghostRage - dt);
-  if (g.ghostCurse) g.ghostCurse = max0(g.ghostCurse - dt);
+  if (g.ghostCurse) {
+    // REVISI AUDIO: rintihan hantu terus terdengar sepanjang ulti Ghost (Kutukan Darah), tiap ±1.3 dtk
+    const before = g.ghostCurse;
+    g.ghostCurse = max0(g.ghostCurse - dt);
+    if (g.ghostCurse > 0.4 && Math.floor(before / 1.3) !== Math.floor(g.ghostCurse / 1.3)) sfx(g, "ghost_haunt");
+  }
   if (g.ghostBowT) g.ghostBowT = max0(g.ghostBowT - dt);
   // Seal Thirteen: jendela 3 detik untuk dash ke-2 & ke-3, lewat itu cooldown jalan
   if (g.arthurSealT) {
@@ -5998,7 +6010,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       // Excalibur masih tersegel: kumpulkan 13 segel dengan Seal Thirteen (R)
       g.banner = { text: `EXCALIBUR TERSEGEL — ${g.arthurSeals ?? 0}/${ARTHUR_SEAL.need} SEGEL (PAKAI SEAL THIRTEEN)`, t: 1.3 };
     }
-    else if (burst && h.qCd <= 0) doBurst(g);
+    else if (burst && h.qCd <= 0) { doBurst(g); heroVoice(g, "q"); }
     else if (skill && g.active === 2 && h.eT > 0 && !g.plunge) {
       const target = aimPoint(g, 5);
       g.plunge = { t: CAP_E.plungeTime, x: target.x, z: target.z, height: Math.max(p.y, 2.4) };
@@ -6009,7 +6021,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       addFx(g, FX.SIGIL, target.x, 0, target.z, CAP_E.plungeTime, CAP_E.plungeR, 0, 2);
       sfx(g, "obs_slash");
     }
-    else if (skill && h.eCd <= 0) doSkill(g);
+    else if (skill && h.eCd <= 0) { doSkill(g); heroVoice(g, "e"); }
     else if (inp.attack && p.atkT <= 0 && p.castT <= 0 && !aliPlanted) doAttack(g);
   }
 
