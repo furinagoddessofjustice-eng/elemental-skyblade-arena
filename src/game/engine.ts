@@ -22,7 +22,7 @@ import {
   KING,
   KING_BOSS,
   KING_HERO,
-  FIRMAN, ALI, FIRMAN_HERO, ALI_HERO, HOSTILE_ATK, CRIT,
+  GHOST, ALI, GHOST_HERO, ALI_HERO, HOSTILE_ATK, CRIT,
   HEROES,
   MOVE_SPEED,
   SWITCH_CD,
@@ -162,7 +162,7 @@ export interface Enemy {
   auraT: number;
   reactionCd: number;
   shredT: number;
-  /** DEF turun (Terjangan Naga Firman): damage yang diterima naik selama > 0. */
+  /** DEF turun (Terjangan Naga Ghost): damage yang diterima naik selama > 0. */
   armorT?: number;
   zone: number;
   tacticT: number;
@@ -200,7 +200,9 @@ export const BFX = { BOULDER: 0, METEOR: 1, FLAME: 2, HAND: 3, WISP: 4, SCYTHE: 
   // REGION BARU Nusantara & Jepang — efek baru (tidak meniru World Boss lain), digambar oleh scene/regionFx.ts
   RKERIS: 30, RSTONE: 31, RROOT: 32, RSTORM: 33, RSLASH: 34, RTROOP: 35, RBULLET: 36, RGUNNER: 37, RFLARE: 38, RFIRE: 39, RRING: 40, RSUN: 41, RWAVE: 42, RFOX: 43, RBOLT: 44, RHEAD: 45, RPETAL: 46, RCLUB: 47, RSMOKE: 48,
   // REVISI: gelombang api ber-celah (ultimate Oda) — x2 = sudut celah, z2 = setengah lebar celah (radian)
-  RGAPRING: 49 } as const;
+  RGAPRING: 49,
+  // REVISI ODA v2: retakan dimensi hitam (Kurogane Battou) & ledakan mesiu kerucut jarak dekat (Shisouka)
+  RRIFT: 50, RBLAST: 51 } as const;
 /** Visual skill boss murni data: muncul setelah `d` detik dan selesai di `dur`. */
 export interface BFx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; d: number; dur: number; r: number; yaw: number; c: number; }
 export interface Proj {
@@ -441,14 +443,14 @@ export interface Game {
   arthurSealN?: number;
   /** Seal Thirteen: jumlah segel Excalibur yang sudah disetujui (0-13). Ultimate Arthur terkunci sampai 13. */
   arthurSeals?: number;
-  /** Firman: senjata aktif (0 pedang, 1 panah, 2 tombak, 3 kapak). */
-  firmanW: number;
-  /** Sisa detik buff Amukan Raksasa (E Kapak Firman). */
-  firmanRage: number;
+  /** Ghost: senjata aktif (0 pedang, 1 panah, 2 tombak, 3 kapak). */
+  ghostW: number;
+  /** Sisa detik buff Amukan Raksasa (E Kapak Ghost). */
+  ghostRage: number;
   /** REVISI v8 Ghost: sisa detik Kutukan Darah (ulti) — mata merah, semua serangan berdarah & auto kritikal. */
   ghostCurse?: number;
-  /** Sisa detik buff Hujan Panah (E Panah Firman): panah laser jauh lebih sakit & selalu kritikal. */
-  firmanBowT?: number;
+  /** Sisa detik buff Hujan Panah (E Panah Ghost): panah laser jauh lebih sakit & selalu kritikal. */
+  ghostBowT?: number;
   /** Shield tim dari Ali (menyerap damage sebelum HP). */
   shield: number;
   shieldMax: number;
@@ -504,7 +506,7 @@ export function createGame(): Game {
     arthurBuffT: 0,
     arthurSpeedT: 0,
     arthurSeals: 0,
-    firmanW: 0, firmanRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
+    ghostW: 0, ghostRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
     worldKills: 0,
     kills: 0,
@@ -628,7 +630,7 @@ interface HitOpt {
   ls?: number;
   cap?: boolean;
   c?: number;
-  /** Selalu kritikal (panah laser Firman saat buff Hujan Panah). */
+  /** Selalu kritikal (panah laser Ghost saat buff Hujan Panah). */
   crit?: boolean;
 }
 export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
@@ -645,12 +647,12 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini) ? BOSS_BLESSING.damage : 1;
   const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
   const element = source;
-  // Firman (tanpa elemen) & Ali (Tanah) tidak memicu/menempelkan reaksi elemen
-  const neutral = source === FIRMAN_HERO || source === ALI_HERO;
+  // Ghost (tanpa elemen) & Ali (Tanah) tidak memicu/menempelkan reaksi elemen
+  const neutral = source === GHOST_HERO || source === ALI_HERO;
   const reaction = !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
     const arthurMul = (g.arthurBuffT ?? 0) > 0 ? (1 + ARTHUR_Q.dmgBuff) : 1;
   // REVISI v8 Ghost: selama Kutukan Darah semua serangan Ghost otomatis kritikal & memercikkan darah
-  const cursed = source === FIRMAN_HERO && (g.ghostCurse ?? 0) > 0;
+  const cursed = source === GHOST_HERO && (g.ghostCurse ?? 0) > 0;
   if (cursed) {
     o = { ...o, crit: true };
     if (rnd() < 0.45 && g.fx.length < 400) addFx(g, FX.BLOOD, e.x + (rnd() - 0.5) * e.r, 0, e.z + (rnd() - 0.5) * e.r, 3.2, 1.4 + e.r * 0.8 + rnd(), rnd() * TAU, 4, g.nextId % 7);
@@ -692,7 +694,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     sfx(g, "reaction");
   } else if (!neutral && o.reaction !== false && e.reactionCd <= 0) { e.aura=element; e.auraT=COMBAT.aura; }
   const kingDefDown = e.boss === KING_BOSS && (g.king?.exhaust ?? 0) > 0 ? 1 / (1 - KING.enuma.defDown) : 1;
-  const armorDown = (e.armorT ?? 0) > 0 ? 1 + FIRMAN.skills[2].defDown : 1;
+  const armorDown = (e.armorT ?? 0) > 0 ? 1 + GHOST.skills[2].defDown : 1;
   // REVISI Qin: Tortoise Ripple melemahkan serangan pemain (−30%); Weakness Window memberi bonus damage.
   const qinWeak = (g.qin?.weakT ?? 0) > 0 ? QIN.ripple.weakMul : 1;
   const qinRecoil = qinDamageMul(g, e);   // REVISI v4: Weakness Window (+25% saat Qin kelelahan)
@@ -733,7 +735,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     else e.freezeT = Math.max(e.freezeT, o.freeze);
   }
   heal(g, d * ls);
-  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.source === FIRMAN_HERO ? 8 : o.source === ALI_HERO ? 7 : (o.c ?? 6), t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
+  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.source === GHOST_HERO ? 8 : o.source === ALI_HERO ? 7 : (o.c ?? 6), t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
   if (g.nums.length > 40) g.nums.shift();
   puff(g, o.c ?? 0, e.x, e.y + e.r, e.z, 5, 5);
   if (e.elite === 3 && d > 0) hurt(g, Math.min(g.maxHp * 0.02, d * 0.04), false);
@@ -1174,8 +1176,8 @@ function doAttack(g: Game) {
   } else if (g.active === 5) {
     arthurAttack(g);
     dur = (s === 3) ? 0.42 : 0.28;
-  } else if (g.active === FIRMAN_HERO) {
-    dur = firmanAttack(g, s);
+  } else if (g.active === GHOST_HERO) {
+    dur = ghostAttack(g, s);
   } else if (g.active === ALI_HERO) {
     dur = aliAttack(g, s);
   } else {
@@ -1263,8 +1265,8 @@ function doSkill(g: Game) {
     sfx(g, "gil_gate");
   } else if (g.active === 5) {
     arthurSkill(g);
-  } else if (g.active === FIRMAN_HERO) {
-    firmanSkill(g, h);
+  } else if (g.active === GHOST_HERO) {
+    ghostSkill(g, h);
   } else if (g.active === ALI_HERO) {
     aliSkill(g, h);
   } else {
@@ -1415,8 +1417,8 @@ function doBurst(g: Game) {
     sfx(g, "ea_spin");
   } else if (g.active === 5) {
     arthurBurst(g);
-  } else if (g.active === FIRMAN_HERO) {
-    firmanBurst(g, h);
+  } else if (g.active === GHOST_HERO) {
+    ghostBurst(g, h);
   } else if (g.active === ALI_HERO) {
     aliBurst(g, h);
   } else {
@@ -1628,7 +1630,7 @@ function arthurAttack(g: Game) {
     meleeArc(g, 6.2, 0.9, dmg * (unsealed ? 1.45 : 1), { c: elem });
     addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.28, 5.8, p.yaw + (s === 1 ? -0.3 : 0.3), elem, s % 2);
     puff(g, elem, p.x + sin * 2.5, p.y + 1.1, p.z + cos * 2.5, 12, 6);
-    sfx(g, unsealed ? "holy_shot" : "obs_slash");
+    sfx(g, unsealed ? "arthur_holy_slash" : "arthur_slash");
   } else {
     // Strike Air Finisher
     const blastX = p.x + sin * 6, blastZ = p.z + cos * 6;
@@ -1637,7 +1639,7 @@ function arthurAttack(g: Game) {
     addFx(g, FX.RING, blastX, 0.1, blastZ, 0.5, 5.0, 0, elem);
     puff(g, elem, blastX, 1.2, blastZ, 30, 9);
     g.shake = Math.max(g.shake, 0.4);
-    sfx(g, unsealed ? "holy_boom" : "holy_shot");
+    sfx(g, unsealed ? "arthur_holy_boom" : "arthur_finisher");
   }
   p.x += sin * 0.4;
   p.z += cos * 0.4;
@@ -1668,7 +1670,7 @@ function arthurSkill(g: Game) {
   const end = constrainTerrain(g.wave, x0 + sin * c.len, z0 + cos * c.len);
   const far = constrainTerrain(g.wave, end.x + sin * c.waveLen, end.z + cos * c.waveLen);
   const real = Math.hypot(end.x - x0, end.z - z0), total = Math.hypot(far.x - x0, far.z - z0);
-  sfx(g, "holy_e");
+  sfx(g, "arthur_air");
   // 1) ancang-ancang: angin terhisap ke bilah
   addFx(g, FX.RING, x0, 0.1, z0, 0.3, 2.4, 0, elem);
   puff(g, elem, x0, 1, z0, 14, 4);
@@ -1704,7 +1706,7 @@ function arthurSkill(g: Game) {
     addFx(g, FX.SLASH, end.x, 1.3, end.z, 0.35, 6, p.yaw, elem, 0);
     puff(g, elem, end.x, 1.2, end.z, 20, 8);
     g.shake = Math.max(g.shake, 0.4);
-    sfx(g, "obs_slash");
+    sfx(g, "arthur_dash_slash");
   });
   // 4) bor angin terus melesat lebih jauh: damage mengikuti ujung bor (berurutan, bukan menumpuk)
   const WS = 6;
@@ -1723,7 +1725,7 @@ function arthurSkill(g: Game) {
     addFx(g, FX.RING, far.x, 0.1, far.z, 0.35, c.r * 0.6, 0, 6);
     puff(g, elem, far.x, 1.2, far.z, 30, 9);
     g.shake = Math.max(g.shake, 0.45);
-    sfx(g, "break");
+    sfx(g, "arthur_air_burst");
   });
   void total;
   // Saat Excalibur aktif (segel terbuka): E bisa di-spam selama durasi pedang Excalibur belum habis
@@ -1754,7 +1756,7 @@ function arthurSeal(g: Game) {
   const dest = constrainTerrain(g.wave, startX + sin * len, startZ + cos * len);
 
   addFx(g, FX.THRUST, startX, 1.1, startZ, 0.3, len, p.yaw, gold ? 1 : 5);
-  sfx(g, "obs_slash");
+  sfx(g, "arthur_seal");
 
   const hit = new Set<number>();
   const STEPS = 6;
@@ -1784,7 +1786,7 @@ function arthurSeal(g: Game) {
       addFx(g, FX.SIGIL, p.x, 0, p.z, 1.0, 4.5, 0, 1);
       puff(g, 1, p.x, 1.2, p.z, 35, 8);
       g.shake = Math.max(g.shake, 0.5);
-      sfx(g, "break");
+      sfx(g, "arthur_seal_break");
     } else {
       g.shake = Math.max(g.shake, 0.2);
     }
@@ -1807,7 +1809,7 @@ function arthurAddSeals(g: Game, n: number) {
       addFx(g, FX.SIGIL, p.x, 0.05, p.z, 1.6, 6, 0, 1, 1);
       addFx(g, FX.RING, p.x, 0.1, p.z, 0.8, 9, 0, 1);
       puff(g, 1, p.x, 1.6, p.z, 60, 10);
-      sfx(g, "holy_q");
+      sfx(g, "excal_unseal");
     });
   } else g.banner = { text: `SEGEL ${now}/${ARTHUR_SEAL.need} — ${knight} menyetujui`, t: 1.1 };
 }
@@ -1835,7 +1837,7 @@ function arthurBurst(g: Game) {
   addFx(g, FX.RING, p.x, 0.1, p.z, 1.1, 6, 0, 1);
   sched(g, 0.45, () => addFx(g, FX.RING, p.x, 0.12, p.z, 0.9, 4.5, 0, 6));
   puff(g, 1, p.x, 1.4, p.z, 26, 2.4);
-  sfx(g, "holy_q");
+  sfx(g, "excal_charge");
   // REVISI: selama merapal, aura Excalibur MELEMPAR musuh yang mendekat (Arthur tidak bisa dikeroyok saat diam).
   for (let i = 0; i < 4; i++) sched(g, i * 0.3, () => exRepel(g, EX_REPEL_R, 6, 0.04, i === 0));
 
@@ -1865,11 +1867,11 @@ function arthurBurst(g: Game) {
 
     addFx(g, FX.SLASH, p.x, p.y + 1.3, p.z, 0.5, 10.0, p.yaw, 1);
     const fx = addFx(g, FX.EXCALIBEAM, p.x, 1.3, p.z, 1.1, ARTHUR_Q.width * 0.5, p.yaw, 1, EX_DRAG_T);
-    sfx(g, "wind_slash");
+    sfx(g, "excal_beam");
     fx.x2 = p.x + sin * (reach + 2); fx.z2 = p.z + cos * (reach + 2);
     addFx(g, FX.RING, p.x, 1.3, p.z, 0.6, 5, 0, 6);
     g.shake = Math.max(g.shake, 0.7);
-    sfx(g, "holy_shot");
+    sfx(g, "excal_shine");
 
     // musuh di jalur cahaya kena damage, lalu musuh biasa & mini boss ikut terseret sampai ujung pancaran
     const dragged: { e: Enemy; x0: number; z0: number; ox: number; oz: number }[] = [];
@@ -1917,7 +1919,7 @@ function arthurBurst(g: Game) {
       addFx(g, FX.DOME, hitX, 0, hitZ, 1.3, B, 0, 1);
       puff(g, 1, hitX, 2.2, hitZ, 160, B * 1.4);
       g.shake = Math.max(g.shake, 2.2);
-      sfx(g, "holy_boom");
+      sfx(g, "excal_boom");
 
       // REVISI: ledakan mengenai SEMUA musuh di radius ledakan DAN di sepanjang jalur pancaran — termasuk musuh yang
       // terlambat terseret, masih spawn, atau baru masuk jalur, jadi tidak ada lagi yang lolos karena "meledak duluan".
@@ -1987,7 +1989,7 @@ function exBestYaw(g: Game): number | null {
 
 
 // ---------------------------------------------------------------- waves
-// ---------------------------------------------------------------- Firman (common) & Ali (shielder)
+// ---------------------------------------------------------------- Ghost (common) & Ali (shielder)
 /** Musuh yang berada di dalam garis (lebar w) dari a ke b. */
 function lineDamage(g: Game, ax: number, az: number, bx: number, bz: number, w: number, base: number, o: HitOpt) {
   let n = 0;
@@ -1997,48 +1999,48 @@ function lineDamage(g: Game, ax: number, az: number, bx: number, bz: number, w: 
   }
   return n;
 }
-const FIRMAN_HIT: HitOpt = { c: 6, source: FIRMAN_HERO };
-/** Pengali damage Firman: buff Kapak (+40% SEMUA senjata). */
-const firmanMul = (g: Game) => (g.firmanRage > 0 ? 1 + FIRMAN.rage.dmg : 1);
-function firmanAttack(g: Game, s: number) {
-  const p = g.p, w = g.firmanW;
-  const rage = g.firmanRage > 0;
-  const base = (FIRMAN.atk[w]?.[s] ?? 34) * firmanMul(g);
+const GHOST_HIT: HitOpt = { c: 6, source: GHOST_HERO };
+/** Pengali damage Ghost: buff Kapak (+40% SEMUA senjata). */
+const ghostMul = (g: Game) => (g.ghostRage > 0 ? 1 + GHOST.rage.dmg : 1);
+function ghostAttack(g: Game, s: number) {
+  const p = g.p, w = g.ghostW;
+  const rage = g.ghostRage > 0;
+  const base = (GHOST.atk[w]?.[s] ?? 34) * ghostMul(g);
   const fin = s === 3;
-  const col = FIRMAN.color[w] ?? 6;
+  const col = GHOST.color[w] ?? 6;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   if (w === 0) {
     // PEDANG: tebasan cepat kanan → kiri → naik, tiap tebasan melepas bilah sabit kecil; combo 4 = lompatan tebasan silang
     faceTarget(g, 7);
-    meleeArc(g, FIRMAN.range[0], fin ? 1.5 : 1.15, base, FIRMAN_HIT);
+    meleeArc(g, GHOST.range[0], fin ? 1.5 : 1.15, base, GHOST_HIT);
     if (!fin) {
       const tilt = s === 0 ? 0.3 : s === 1 ? -0.3 : 0;
       addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.26, 4.6, p.yaw + tilt, col, s % 2);
       addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.22, 3.8, p.yaw + tilt, 6, 1 - (s % 2));
-      lineDamage(g, p.x, p.z, p.x + sin * 7, p.z + cos * 7, 1.0, base * 0.35, FIRMAN_HIT);
+      lineDamage(g, p.x, p.z, p.x + sin * 7, p.z + cos * 7, 1.0, base * 0.35, GHOST_HIT);
       addFx(g, FX.CRESCENT, p.x + sin * 0.6, p.y + (s === 2 ? 1.4 : 1), p.z + cos * 0.6, 0.32, 1.6, p.yaw, col, 7);
     } else {
       addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.32, 5.4, p.yaw + 0.6, col, 0);
       addFx(g, FX.SLASH, p.x, p.y + 1.0, p.z, 0.32, 5.4, p.yaw - 0.6, 6, 1);
-      lineDamage(g, p.x, p.z, p.x + sin * 12, p.z + cos * 12, 1.6, base * 0.8, FIRMAN_HIT);
+      lineDamage(g, p.x, p.z, p.x + sin * 12, p.z + cos * 12, 1.6, base * 0.8, GHOST_HIT);
       addFx(g, FX.CRESCENT, p.x + sin, p.y + 1.1, p.z + cos, 0.5, 2.8, p.yaw, col, 12);
       sched(g, 0.06, () => addFx(g, FX.CRESCENT, p.x + sin, p.y + 0.8, p.z + cos, 0.5, 2.4, p.yaw, 6, 11));
       g.shake = Math.max(g.shake, 0.3);
     }
     puff(g, col, p.x + sin * 2, p.y + 1, p.z + cos * 2, fin ? 16 : 8, 5);
-    sfx(g, fin ? "holy_shot" : "obs_slash");
+    sfx(g, fin ? "ghost_heavy" : "ghost_slash");
     p.x += sin * 0.45; p.z += cos * 0.45;
   } else if (w === 1) {
     // PANAH LASER: tembakan cahaya menembus; combo 4 = 3 panah menyebar.
     // Saat buff Hujan Panah aktif: damage naik drastis, SELALU KRITIKAL & menembus semua musuh di garis.
-    const t = lockTarget(g, FIRMAN.range[1]);
-    const buff = (g.firmanBowT ?? 0) > 0;
-    const dmg = base * (buff ? 1 + FIRMAN.skills[1].buffDmg : 1);
-    const hit: HitOpt = buff ? { ...FIRMAN_HIT, crit: true } : FIRMAN_HIT;
+    const t = lockTarget(g, GHOST.range[1]);
+    const buff = (g.ghostBowT ?? 0) > 0;
+    const dmg = base * (buff ? 1 + GHOST.skills[1].buffDmg : 1);
+    const hit: HitOpt = buff ? { ...GHOST_HIT, crit: true } : GHOST_HIT;
     const shots = fin ? [-0.16, 0, 0.16] : buff ? [-0.05, 0.05] : [0];
     for (const off of shots) {
       const a = p.yaw + off;
-      const len = t && Math.abs(off) < 0.1 && !buff ? Math.hypot(t.x - p.x, t.z - p.z) : FIRMAN.range[1];
+      const len = t && Math.abs(off) < 0.1 && !buff ? Math.hypot(t.x - p.x, t.z - p.z) : GHOST.range[1];
       const ex = p.x + Math.sin(a) * len, ez = p.z + Math.cos(a) * len;
       const f = addFx(g, FX.LASER, p.x + Math.sin(a) * 0.6, p.y + 1.3, p.z + Math.cos(a) * 0.6, buff ? 0.2 : 0.14, buff ? 0.16 : fin ? 0.1 : 0.07, a, col);
       f.x2 = ex; f.y2 = p.y + 1.1; f.z2 = ez;
@@ -2056,39 +2058,39 @@ function firmanAttack(g: Game, s: number) {
       }
     }
     if (buff) puff(g, 1, p.x + sin, p.y + 1.3, p.z + cos, 6, 3);
-    sfx(g, buff ? "holy_shot" : "ice_shot");
+    sfx(g, buff ? "ghost_arrow_cursed" : "ghost_arrow");
   } else if (w === 2) {
     // TOMBAK: tusuk, tusuk ganda, sapuan memutar, lalu tusukan naga beruntun yang maju
     faceTarget(g, 9);
-    const len = FIRMAN.range[2] + (fin ? 2 : 0);
+    const len = GHOST.range[2] + (fin ? 2 : 0);
     if (s === 2) {
-      meleeArc(g, 5, Math.PI, base, FIRMAN_HIT);
+      meleeArc(g, 5, Math.PI, base, GHOST_HIT);
       addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.34, 5, p.yaw, col, 3);
       addFx(g, FX.RING, p.x, 0.1, p.z, 0.3, 5, 0, col);
     } else {
-      lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, fin ? 1.3 : 0.9, base, FIRMAN_HIT);
+      lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, fin ? 1.3 : 0.9, base, GHOST_HIT);
       addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, fin ? 0.36 : 0.24, len, p.yaw, col, fin ? 3 : s);
-      if (s === 1) sched(g, 0.1, () => { lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, 0.9, base * 0.5, FIRMAN_HIT); addFx(g, FX.THRUST, p.x, p.y + 1.25, p.z, 0.2, len, p.yaw + 0.05, 6, 0); });
+      if (s === 1) sched(g, 0.1, () => { lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, 0.9, base * 0.5, GHOST_HIT); addFx(g, FX.THRUST, p.x, p.y + 1.25, p.z, 0.2, len, p.yaw + 0.05, 6, 0); });
       if (fin) for (let i = 1; i <= 3; i++) sched(g, i * 0.07, () => {
-        lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, 1.1, base * 0.3, FIRMAN_HIT);
+        lineDamage(g, p.x, p.z, p.x + sin * len, p.z + cos * len, 1.1, base * 0.3, GHOST_HIT);
         addFx(g, FX.THRUST, p.x, p.y + 0.9 + i * 0.12, p.z, 0.2, len, p.yaw + (i % 2 ? 0.07 : -0.07), i % 2 ? 6 : col, 0);
       });
       puff(g, col, p.x + sin * len, 1.1, p.z + cos * len, fin ? 16 : 8, 4);
     }
-    sfx(g, "obs_slash");
+    sfx(g, "ghost_slash");
     const step = fin ? 1.4 : 0.55;
     const pos = constrainTerrain(g.wave, p.x + sin * step, p.z + cos * step);
     p.x = pos.x; p.z = pos.z;
   } else {
     // KAPAK (paling sakit): ayunan berat yang mengguncang tanah; combo 4 = lompatan hantaman raksasa
     faceTarget(g, 6);
-    const n = meleeArc(g, FIRMAN.range[3] + (fin ? 1 : 0), fin ? 1.8 : 1.4, base, fin ? { ...FIRMAN_HIT, slow: 1.5 } : FIRMAN_HIT);
+    const n = meleeArc(g, GHOST.range[3] + (fin ? 1 : 0), fin ? 1.8 : 1.4, base, fin ? { ...GHOST_HIT, slow: 1.5 } : GHOST_HIT);
     addFx(g, FX.SLASH, p.x, p.y + (fin ? 0.6 : 1), p.z, 0.34, fin ? 5.8 : 5, p.yaw, col, s % 2);
     addFx(g, FX.SLASH, p.x, p.y + (fin ? 0.5 : 0.9), p.z, 0.3, fin ? 5 : 4.2, p.yaw, 1, 1 - (s % 2));
-    if (rage && n) heal(g, g.maxHp * FIRMAN.rage.heal * Math.min(3, n));
+    if (rage && n) heal(g, g.maxHp * GHOST.rage.heal * Math.min(3, n));
     const bx = p.x + sin * 2.2, bz = p.z + cos * 2.2;
     if (fin) {
-      areaDamage(g, bx, bz, 4.2, base * 0.6, { ...FIRMAN_HIT, slow: 1.5 });
+      areaDamage(g, bx, bz, 4.2, base * 0.6, { ...GHOST_HIT, slow: 1.5 });
       addFx(g, FX.QUAKE, bx, 0.05, bz, 0.9, 5, p.yaw, col);
       addFx(g, FX.RING, bx, 0.1, bz, 0.5, 5, 0, col);
       addFx(g, FX.ERUPTION, bx, 0, bz, 0.6, 3.2, 0, 4);
@@ -2097,88 +2099,88 @@ function firmanAttack(g: Game, s: number) {
       addFx(g, FX.QUAKE, bx, 0.05, bz, 0.5, 2.6, p.yaw, col);
       g.shake = Math.max(g.shake, 0.25); puff(g, 7, bx, 0.3, bz, 10, 5);
     }
-    sfx(g, fin ? "obs_boom" : "obs_slash");
+    sfx(g, fin ? "ghost_heavy" : "ghost_thrust");
   }
-  const dur = FIRMAN.atkDur[w]?.[s] ?? 0.4;
-  return w === 3 && rage ? dur * FIRMAN.rage.speed : dur;
+  const dur = GHOST.atkDur[w]?.[s] ?? 0.4;
+  return w === 3 && rage ? dur * GHOST.rage.speed : dur;
 }
-/** Ganti senjata Firman: Pedang → Panah → Tombak → Kapak → Pedang (bisa kapan saja). */
-function firmanSwap(g: Game, h: Game["heroes"][number]) {
+/** Ganti senjata Ghost: Pedang → Panah → Tombak → Kapak → Pedang (bisa kapan saja). */
+function ghostSwap(g: Game, h: Game["heroes"][number]) {
   const p = g.p;
-  g.firmanW = (g.firmanW + 1) % 4;
-  h.rCd = HEROES[FIRMAN_HERO]?.rCd ?? 0.5;
+  g.ghostW = (g.ghostW + 1) % 4;
+  h.rCd = HEROES[GHOST_HERO]?.rCd ?? 0.5;
   // Ganti senjata = cooldown Skill E langsung reset (bisa langsung pakai teknik senjata baru)
   h.eCd = 0;
   p.atkStep = 0; p.comboT = 0;
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, 1.8, 0, 6);
   puff(g, 6, p.x, p.y + 1.1, p.z, 12, 3);
-  g.banner = { text: `FIRMAN — ${FIRMAN.weapons[g.firmanW]}`, t: 0.9 };
-  sfx(g, "switch");
+  g.banner = { text: `GHOST — ${GHOST.weapons[g.ghostW]}`, t: 0.9 };
+  sfx(g, "ghost_swap");
 }
-function firmanSkill(g: Game, h: Game["heroes"][number]) {
-  const p = g.p, w = g.firmanW, col = FIRMAN.color[w] ?? 6;
-  const mul = firmanMul(g);
+function ghostSkill(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, w = g.ghostW, col = GHOST.color[w] ?? 6;
+  const mul = ghostMul(g);
   h.eT = 0.6;
   if (w === 0) {
     // TEBASAN MELAYANG BINTANG: putaran tebasan, lalu 3 tebasan melayang raksasa beruntun dan tebasan silang penutup
-    const c = FIRMAN.skills[0];
+    const c = GHOST.skills[0];
     faceTarget(g, c.waveLen);
     p.iframe = Math.max(p.iframe, 0.5);
-    areaDamage(g, p.x, p.z, c.r, c.dmg * mul, FIRMAN_HIT);
+    areaDamage(g, p.x, p.z, c.r, c.dmg * mul, GHOST_HIT);
     addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.32, c.r, p.yaw, col, 0);
     addFx(g, FX.SLASH, p.x, p.y + 0.8, p.z, 0.32, c.r, p.yaw + Math.PI, 6, 1);
     addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, c.r, 0, col);
     puff(g, col, p.x, 1, p.z, 18, 7);
     for (let i = 0; i < c.waves; i++) sched(g, 0.14 + i * c.gap, () => {
       const a = p.yaw, sy = Math.sin(a), cy = Math.cos(a);
-      lineDamage(g, p.x, p.z, p.x + sy * c.waveLen, p.z + cy * c.waveLen, 1.6 + i * 0.3, c.wave * mul, FIRMAN_HIT);
+      lineDamage(g, p.x, p.z, p.x + sy * c.waveLen, p.z + cy * c.waveLen, 1.6 + i * 0.3, c.wave * mul, GHOST_HIT);
       addFx(g, FX.CRESCENT, p.x + sy * 0.8, p.y + 0.9 + i * 0.25, p.z + cy * 0.8, 0.55, 2.4 + i * 0.6, a, i % 2 ? 6 : col, c.waveLen);
       addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.22, 4, a + (i % 2 ? -0.5 : 0.5), col, i % 2);
       puff(g, col, p.x + sy * 2, 1.1, p.z + cy * 2, 10, 6);
       g.shake = Math.max(g.shake, 0.25);
-      sfx(g, "obs_slash");
+      sfx(g, "ghost_slash");
     });
     sched(g, 0.14 + c.waves * c.gap + 0.06, () => {
       const a = p.yaw, sy = Math.sin(a), cy = Math.cos(a);
-      lineDamage(g, p.x, p.z, p.x + sy * (c.waveLen + 3), p.z + cy * (c.waveLen + 3), 2.6, c.cross * mul, FIRMAN_HIT);
+      lineDamage(g, p.x, p.z, p.x + sy * (c.waveLen + 3), p.z + cy * (c.waveLen + 3), 2.6, c.cross * mul, GHOST_HIT);
       addFx(g, FX.CRESCENT, p.x + sy, p.y + 1.2, p.z + cy, 0.65, 3.8, a, col, c.waveLen + 3);
       addFx(g, FX.CRESCENT, p.x + sy, p.y + 0.7, p.z + cy, 0.65, 3.4, a, 1, c.waveLen + 3);
       addFx(g, FX.THRUST, p.x, p.y + 1.1, p.z, 0.4, c.waveLen + 3, a, col, 3);
       g.shake = Math.max(g.shake, 0.5); g.hitstop = Math.max(g.hitstop, 0.04);
-      sfx(g, "holy_boom");
+      sfx(g, "ghost_heavy");
     });
     g.banner = { text: "TEBASAN MELAYANG BINTANG", t: 1.1 };
-    sfx(g, "holy_e");
+    sfx(g, "ghost_wail");
   } else if (w === 1) {
     // HUJAN PANAH BINTANG: panah raksasa menembus barisan + hujan panah, lalu panah laser jadi super kuat & auto kritikal
-    const c = FIRMAN.skills[1];
+    const c = GHOST.skills[1];
     const t = lockTarget(g, c.len);
     const a = p.yaw, ex = p.x + Math.sin(a) * c.len, ez = p.z + Math.cos(a) * c.len;
-    lineDamage(g, p.x, p.z, ex, ez, 1.5, c.pierce * mul, { ...FIRMAN_HIT, crit: true });
+    lineDamage(g, p.x, p.z, ex, ez, 1.5, c.pierce * mul, { ...GHOST_HIT, crit: true });
     const f = addFx(g, FX.LASER, p.x + Math.sin(a) * 0.6, p.y + 1.3, p.z + Math.cos(a) * 0.6, 0.35, 0.28, a, col);
     f.x2 = ex; f.y2 = p.y + 1.2; f.z2 = ez;
     const at = t ? { x: t.x, z: t.z } : aimPoint(g, 8);
     addFx(g, FX.SIGIL, at.x, 0, at.z, c.waves * c.gap + 0.5, c.r, 0, col);
     for (let i = 0; i < c.waves; i++) {
       sched(g, 0.25 + i * c.gap, () => {
-        areaDamage(g, at.x, at.z, c.r, c.dmg * mul, FIRMAN_HIT);
+        areaDamage(g, at.x, at.z, c.r, c.dmg * mul, GHOST_HIT);
         for (let j = 0; j < 9; j++) {
           const aa = rnd() * TAU, r = Math.sqrt(rnd()) * c.r, x = at.x + Math.cos(aa) * r, z = at.z + Math.sin(aa) * r;
           bolt(g, x + 0.6, 9, z - 0.4, x, 0.1, z, j % 3 ? col : 6, 0.5);
         }
         addFx(g, FX.RING, at.x, 0.1, at.z, 0.3, c.r * 0.8, 0, col);
         puff(g, 1, at.x, 0.4, at.z, 10, 5);
-        sfx(g, "ice_shot");
+        sfx(g, "ghost_arrow");
       });
     }
-    g.firmanBowT = c.buffDur;
+    g.ghostBowT = c.buffDur;
     addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 2.6, 0, 1);
     puff(g, 1, p.x, 1.2, p.z, 20, 5);
     g.banner = { text: "HUJAN PANAH — PANAH LASER +160% & SELALU KRITIKAL", t: 1.6 };
-    sfx(g, "holy_shot");
+    sfx(g, "ghost_arrow_cursed");
   } else if (w === 2) {
     // TERJANGAN NAGA: menerjang lurus menembus musuh, DEF musuh yang terkena turun 30%, lalu memutar tombak
-    const c = FIRMAN.skills[2];
+    const c = GHOST.skills[2];
     faceTarget(g, c.len + 2);
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
     const x0 = p.x, z0 = p.z;
@@ -2189,7 +2191,7 @@ function firmanSkill(g: Game, h: Game["heroes"][number]) {
       e.armorT = c.defDur;
       addFx(g, FX.RING, e.x, 0.1, e.z, 0.4, e.r * 2 + 1, 0, 4);
     }
-    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * mul, FIRMAN_HIT);
+    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * mul, GHOST_HIT);
     p.x = end.x; p.z = end.z;
     p.iframe = Math.max(p.iframe, 0.5);
     addFx(g, FX.THRUST, x0, p.y + 1.1, z0, 0.42, c.len, p.yaw, col, 3);
@@ -2198,37 +2200,37 @@ function firmanSkill(g: Game, h: Game["heroes"][number]) {
     puff(g, col, x0, 1, z0, 20, 6);
     for (let i = 1; i <= 4; i++) puff(g, col, x0 + sin * c.len * i / 4, 1, z0 + cos * c.len * i / 4, 8, 5);
     sched(g, 0.12, () => {
-      areaDamage(g, p.x, p.z, c.spinR, c.spin * mul, FIRMAN_HIT);
+      areaDamage(g, p.x, p.z, c.spinR, c.spin * mul, GHOST_HIT);
       addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.3, c.spinR, p.yaw, col, 0);
       addFx(g, FX.SLASH, p.x, p.y + 1, p.z, 0.3, c.spinR, p.yaw + Math.PI, 6, 1);
       addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, c.spinR, 0, col);
       g.shake = Math.max(g.shake, 0.35);
     });
     g.banner = { text: "TERJANGAN NAGA — DEF MUSUH -30%", t: 1.3 };
-    sfx(g, "dash");
+    sfx(g, "ghost_dash");
   } else {
-    // AMUKAN RAKSASA: melompat & menghantam tanah, lalu buff damage SEMUA senjata Firman +40%
-    const c = FIRMAN.skills[3];
+    // AMUKAN RAKSASA: melompat & menghantam tanah, lalu buff damage SEMUA senjata Ghost +40%
+    const c = GHOST.skills[3];
     p.castT = 0.5;
     sched(g, 0.28, () => {
-      areaDamage(g, p.x, p.z, c.r, c.dmg * mul, { ...FIRMAN_HIT, slow: c.slow });
+      areaDamage(g, p.x, p.z, c.r, c.dmg * mul, { ...GHOST_HIT, slow: c.slow });
       addFx(g, FX.QUAKE, p.x, 0.05, p.z, 1.0, c.r + 1, p.yaw, col);
       addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, c.r, 0, col);
       addFx(g, FX.ERUPTION, p.x, 0, p.z, 0.7, c.r * 0.7, 0, 4);
       addFx(g, FX.DOME, p.x, 0, p.z, 0.5, c.r * 0.6, 0, 4);
       puff(g, 7, p.x, 0.4, p.z, 36, 9);
       puff(g, 4, p.x, 1, p.z, 24, 6);
-      g.firmanRage = FIRMAN.rage.dur;
-      g.banner = { text: "AMUKAN RAKSASA — SEMUA SENJATA FIRMAN +40% DAMAGE", t: 1.6 };
+      g.ghostRage = GHOST.rage.dur;
+      g.banner = { text: "AMUKAN RAKSASA — SEMUA SENJATA GHOST +40% DAMAGE", t: 1.6 };
       g.shake = Math.max(g.shake, 0.7);
-      sfx(g, "obs_boom");
+      sfx(g, "ghost_heavy");
     });
   }
 }
-function firmanBurst(g: Game, h: Game["heroes"][number]) {
+function ghostBurst(g: Game, h: Game["heroes"][number]) {
   // REVISI v8 — GHOST: KUTUKAN DARAH. Hantu menjerit melayang tinggi, darah memercik di tanah bawah semua musuh,
   // mata Ghost berubah merah; selama 7 dtk semua serangan berdarah & otomatis kritikal. CD 10 dtk.
-  const p = g.p, c = FIRMAN.q;
+  const p = g.p, c = GHOST.q;
   h.qT = c.dur;
   p.castT = c.dur;
   p.atkT = 0;
@@ -2236,13 +2238,13 @@ function firmanBurst(g: Game, h: Game["heroes"][number]) {
   addFx(g, FX.SIGIL, p.x, 0, p.z, c.dur + 0.3, 5, 0, 4);
   addFx(g, FX.BLOOD, p.x, 0, p.z, c.curse, 6, rnd() * TAU, 4, 1);
   puff(g, 3, p.x, 1, p.z, 30, 7);
-  sfx(g, "holy_e");
+  sfx(g, "ghost_curse");
   g.banner = { text: "KUTUKAN DARAH", t: 1.4 };
   sched(g, c.scream, () => {
     if (g.phase !== "playing") return;
     g.ghostCurse = c.curse;
     // jeritan arwah: gelombang kejut merah-hitam
-    areaDamage(g, p.x, p.z, c.r, c.dmg, { ...FIRMAN_HIT, slow: 2 });
+    areaDamage(g, p.x, p.z, c.r, c.dmg, { ...GHOST_HIT, slow: 2 });
     addFx(g, FX.DOME, p.x, 0, p.z, 0.55, c.r * 0.7, 0, 4);
     addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, c.r * 1.2, 0, 4);
     addFx(g, FX.RING, p.x, 1.4, p.z, 0.5, c.r * 0.8, 0, 3);
@@ -2258,7 +2260,7 @@ function firmanBurst(g: Game, h: Game["heroes"][number]) {
       addFx(g, FX.BLOOD, p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r, c.curse, 2 + rnd() * 2, rnd() * TAU, 4, i);
     }
     g.shake = Math.max(g.shake, 0.8); g.hitstop = Math.max(g.hitstop, 0.05);
-    sfx(g, "boom"); sfx(g, "ice_boom");
+    sfx(g, "ghost_blood_burst"); sfx(g, "boom");
     g.banner = { text: `KUTUKAN DARAH — MATA MERAH · AUTO KRITIKAL ${c.curse} DTK`, t: 1.8 };
   });
 }
@@ -2277,7 +2279,7 @@ function aliAttack(g: Game, s: number) {
     // dinding pasir gurun menyapu ke depan
     addFx(g, FX.SANDWAVE, p.x, 0, p.z, 0.75, 2.6, p.yaw, 7, 10);
   } else addFx(g, FX.CRESCENT, p.x, 1.0, p.z, 0.22, 1.6, p.yaw + (s % 2 ? 0.2 : -0.2), 7, 2.4);
-  sfx(g, fin ? "obs_boom" : "obs_slash");
+  sfx(g, fin ? "ali_heavy" : "ali_slash");
   p.x += Math.sin(p.yaw) * 0.35; p.z += Math.cos(p.yaw) * 0.35;
   return fin ? 0.5 : 0.34;
 }
@@ -2303,7 +2305,7 @@ function aliSkill(g: Game, h: Game["heroes"][number]) {
   puff(g, 7, p.x, 0.6, p.z, 36, 7);
   g.shake = Math.max(g.shake, 0.35);
   g.banner = { text: "PERISAI PASIR — SHIELD TEBAL TIM", t: 1.2 };
-  sfx(g, "obs_boom");
+  sfx(g, "ali_shield");
 }
 function aliBurst(g: Game, h: Game["heroes"][number]) {
   // TANTANGAN ZULFIKAR: Ali berlutut menancapkan Zulfikar ke tanah, pusaran pasir keluar dari pedang,
@@ -2324,7 +2326,7 @@ function aliBurst(g: Game, h: Game["heroes"][number]) {
     for (let i = 0; i < 6; i++) addFx(g, FX.SANDWAVE, sx, 0, sz, 0.9, 2.4, p.yaw + (i * TAU) / 6, 7, c.pullR * 0.6);
     puff(g, 7, sx, 0.6, sz, 30, 8);
     g.shake = Math.max(g.shake, 0.6);
-    sfx(g, "obs_boom");
+    sfx(g, "ali_roar");
   });
   g.banner = { text: "TANTANGAN ZULFIKAR — SEMUA MUSUH MENYERANG ALI!", t: 1.8 };
 }
@@ -5872,9 +5874,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   g.banner.t = max0(g.banner.t - dt);
     if (g.arthurBuffT) g.arthurBuffT = max0(g.arthurBuffT - dt);
   if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
-  if (g.firmanRage) g.firmanRage = max0(g.firmanRage - dt);
+  if (g.ghostRage) g.ghostRage = max0(g.ghostRage - dt);
   if (g.ghostCurse) g.ghostCurse = max0(g.ghostCurse - dt);
-  if (g.firmanBowT) g.firmanBowT = max0(g.firmanBowT - dt);
+  if (g.ghostBowT) g.ghostBowT = max0(g.ghostBowT - dt);
   // Seal Thirteen: jendela 3 detik untuk dash ke-2 & ke-3, lewat itu cooldown jalan
   if (g.arthurSealT) {
     g.arthurSealT = max0(g.arthurSealT - dt);
@@ -5987,8 +5989,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const boundedPlayer = constrainTerrain(g.wave, p.x, p.z);
   p.x = boundedPlayer.x; p.z = boundedPlayer.z;
 
-    // Firman: ganti senjata kapan saja (termasuk saat dash / menyerang)
-  if (g.active === FIRMAN_HERO && skill2 && h.rCd <= 0) firmanSwap(g, h);
+    // Ghost: ganti senjata kapan saja (termasuk saat dash / menyerang)
+  if (g.active === GHOST_HERO && skill2 && h.rCd <= 0) ghostSwap(g, h);
   if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun) {
     if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
@@ -6514,7 +6516,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
 // =====================================================================================================
 interface RegionFire { x: number; z: number; x2: number; z2: number; w: number; t: number; tick: number; dmg: number }
 interface RegionRing { x: number; z: number; r: number; speed: number; max: number; d: number; dmg: number; frac: number; band: number; hit: boolean; gap?: number | undefined; gapW?: number | undefined }
-interface RegionLane { x: number; z: number; x2: number; z2: number; t: number; dmg: number; w: number }
+interface RegionLane { x: number; z: number; x2: number; z2: number; t: number; dmg: number; w: number; pierce?: boolean }
+/** REVISI ODA v2: Senapan Melayang (Phantom Tanegashima). mode 0 = ikut bahu Oda, 1 = cincin berputar, 2 = diam. */
+export interface OdaGun { mode: 0 | 1 | 2; boss: number; ox: number; oy: number; oz: number; cx: number; cz: number; rad: number; ang: number; spin: number; out: boolean; x: number; y: number; z: number; yaw: number; born: number; die: number; shot: number }
 interface RegionPillar { a: number; r: number; alive: boolean; crumbleT: number }
 interface RegionState {
   wave: number; lastT: number;
@@ -6523,15 +6527,16 @@ interface RegionState {
   fires: RegionFire[]; rings: RegionRing[]; lanes: RegionLane[];
   pillars: RegionPillar[]; gunners: { x: number; z: number; yaw: number }[]; honnoji: number;
   parryT: number; parryBoss: number;
-  ult: { t: number; dur: number; boss: number; kind: 0 | 1 } | null;
+  ult: { t: number; dur: number; boss: number; kind: 0 | 1 | 2 } | null;
   casts: number;
+  guns: OdaGun[]; gunRR: number;
 }
 const regionStates = new WeakMap<Game, RegionState>();
 const PI = Math.PI;
 function rstate(g: Game): RegionState {
   let s = regionStates.get(g);
   if (!s || s.wave !== g.wave || g.time < s.lastT - 0.5) {
-    s = { wave: g.wave, lastT: g.time, stunT: 0, rootT: 0, burnT: 0, burnTick: 0, kb: null, fires: [], rings: [], lanes: [], pillars: [], gunners: [], honnoji: 0, parryT: 0, parryBoss: -1, ult: null, casts: 0 };
+    s = { wave: g.wave, lastT: g.time, stunT: 0, rootT: 0, burnT: 0, burnTick: 0, kb: null, fires: [], rings: [], lanes: [], pillars: [], gunners: [], honnoji: 0, parryT: 0, parryBoss: -1, ult: null, casts: 0, guns: [], gunRR: 0 };
     if (g.wave === 30) {
       // Pilar batu candi di pinggir Pendopo Majapahit — tempat berlindung dari Murka Palapa.
       for (let i = 0; i < GAJAH.pillars; i++) s.pillars.push({ a: (i / GAJAH.pillars) * TAU + 0.3, r: GAJAH.pillarR, alive: true, crumbleT: 0 });
@@ -6544,7 +6549,7 @@ function rstate(g: Game): RegionState {
 export function regionView(g: Game) {
   const s = regionStates.get(g);
   if (!s || s.wave !== g.wave) return null;
-  return { pillars: s.pillars, gunners: s.gunners, honnoji: s.honnoji, ult: s.ult, parry: s.parryT > 0 ? g.enemies.find((e) => e.id === s.parryBoss && !e.dead) ?? null : null, burn: s.burnT, stun: s.stunT, root: s.rootT };
+  return { pillars: s.pillars, gunners: s.gunners, guns: s.guns, honnoji: s.honnoji, ult: s.ult, parry: s.parryT > 0 ? g.enemies.find((e) => e.id === s.parryBoss && !e.dead) ?? null : null, burn: s.burnT, stun: s.stunT, root: s.rootT };
 }
 function regionStunned(g: Game) { const s = regionStates.get(g); return !!s && s.wave === g.wave && s.stunT > 0; }
 function regionRooted(g: Game) { const s = regionStates.get(g); return !!s && s.wave === g.wave && s.rootT > 0; }
@@ -6616,7 +6621,27 @@ function updateRegion(g: Game, dt: number) {
     l.t -= dt;
     if (l.t > 0) continue;
     s.lanes.splice(i, 1);
-    if (playing && segDist(p.x, p.z, l.x, l.z, l.x2, l.z2) < l.w + 0.35) hurt(g, l.dmg, false);
+    if (playing && p.dashT <= 0 && segDist(p.x, p.z, l.x, l.z, l.x2, l.z2) < l.w + 0.35) {
+      if (l.pierce) { const sh = g.shield; g.shield = 0; hurt(g, l.dmg, false); g.shield = sh; } else hurt(g, l.dmg, false);
+    }
+  }
+  // REVISI ODA v2: posisi Senapan Melayang dihitung di simulasi (renderer hanya membaca x/y/z/yaw)
+  for (let i = s.guns.length - 1; i >= 0; i--) {
+    const gn = s.guns[i]!;
+    const boss = g.enemies.find((e) => e.id === gn.boss && !e.dead);
+    if (g.time > gn.die || (!boss && gn.mode !== 2)) { s.guns.splice(i, 1); continue; }
+    if (gn.mode === 0 && boss) {
+      const c = Math.cos(boss.yaw), sn = Math.sin(boss.yaw), bob = Math.sin(g.time * 2.2 + i) * 0.12;
+      gn.x = boss.x + gn.ox * c + gn.oz * sn; gn.z = boss.z - gn.ox * sn + gn.oz * c; gn.y = boss.y + gn.oy + bob;
+      const want = Math.atan2(p.x - gn.x, p.z - gn.z);
+      gn.yaw += angDiff(want, gn.yaw) * Math.min(1, dt * 8);
+    } else if (gn.mode === 1) {
+      gn.ang -= gn.spin * dt;                   // searah jarum jam (dilihat dari atas)
+      const cx = gn.boss >= 0 && boss && gn.cx === 1e9 ? boss.x : gn.cx, cz = gn.boss >= 0 && boss && gn.cx === 1e9 ? boss.z : gn.cz;
+      gn.x = cx + Math.sin(gn.ang) * gn.rad; gn.z = cz + Math.cos(gn.ang) * gn.rad;
+      gn.y = (boss && gn.cx === 1e9 ? boss.y : 0) + gn.oy + Math.sin(g.time * 3 + i) * 0.08;
+      gn.yaw = gn.out ? gn.ang : Math.atan2(p.x - gn.x, p.z - gn.z);
+    }
   }
   for (let i = s.rings.length - 1; i >= 0; i--) {
     const r = s.rings[i]!;
@@ -6730,7 +6755,7 @@ function guard(e: Enemy): Guard {
 function gcfg(e: Enemy) {
   if (e.boss === ODA_BOSS) return { name: "ODA", col: 4, stance: 1, pace: [1.35, 1.55, 1.8], chance: 0.45, dur: 2.2, cd: [8, 6.5, 5], pcd: [2.4, 1.9, 1.4] };
   if (e.boss === GAJAH_BOSS) return { name: "GAJAH MADA", col: 7, stance: 1, pace: [1.3, 1.45, 1.65], chance: 0.4, dur: 2.2, cd: [9, 7, 5.5], pcd: [2.7, 2.2, 1.7] };
-  return { name: "CYRUS", col: 1, stance: 0, pace: [1, 1, 1], chance: 0.38, dur: 2.0, cd: [9, 7.5, 6], pcd: [2.8, 2.2, 1.7] };
+  return { name: "CYRUS", col: 1, stance: 13, pace: [1, 1, 1], chance: 0.38, dur: 2.0, cd: [9, 7.5, 6], pcd: [2.8, 2.2, 1.7] };
 }
 const gReact = (g: Game, text: string, c: number, t = 1.6) => { g.reactions.push({ text, c, t }); if (g.reactions.length > 3) g.reactions.shift(); };
 /** Damage dalam % Max HP pemain (seperti Qin). pierce = abaikan perisai & berkat pertahanan. */
@@ -6828,18 +6853,50 @@ function guardRiposte(g: Game, e: Enemy) {
       if (Math.hypot(g.p.x - e.x, g.p.z - e.z) < 5.6 && fracHurt(g, 0.17)) { rStun(g, 1.4); rKnock(g, e.x, e.z, 22); gReact(g, "BALASAN BHAYANGKARA — STUN!", 7, 1.6); }
     });
   } else {
-    // PERISAI MATAHARI AKHEMENIA: ledakan surya dari tubuh Cyrus — terpental, terbakar
-    e.attack = 0;
-    addFx(g, FX.DOME, e.x, 0, e.z, 0.6, 9, 0, 1);
-    addFx(g, FX.RING, e.x, 0.1, e.z, 0.7, 13, 0, 1);
-    addFx(g, FX.BEAM, e.x, 0, e.z, 0.7, 1.6, 0, 1);
-    puff(g, 1, e.x, 1.6, e.z, 50, 11);
-    g.shake = Math.max(g.shake, 0.9); sfx(g, "holy_boom"); sfx(g, "boom");
-    if (Math.hypot(p.x - e.x, p.z - e.z) < 9 && fracHurt(g, 0.15)) {
-      rKnock(g, e.x, e.z, 30); rStun(g, 1.0);
-      const s = rstate(g); s.burnT = Math.max(s.burnT, 3); s.burnTick = 0.5;
-      gReact(g, "PERISAI MATAHARI — TERBAKAR!", 1, 1.6);
+    // REVISI v2 COUNTER CYRUS — "PEDANG MATAHARI AKHEMENIA" (dulu: ledakan instan tanpa aba-aba + pose jurus 0 yang mengamuk).
+    //  Perisai surya ditepis → Cyrus melangkah ke pemain, 3 tebasan pedang api surya (aba-aba kerucut pendek, bisa di-dash),
+    //  lalu cincin peringatan 0.55 dtk → LEDAKAN SURYA: terpental + terbakar. Cepat & menghukum, tapi selalu terbaca.
+    e.attack = 14;
+    const a = Math.atan2(p.x - e.x, p.z - e.z), dd = Math.hypot(p.x - e.x, p.z - e.z);
+    if (dd > 2.4) { const q = constrainTerrain(g.wave, p.x - Math.sin(a) * 2.2, p.z - Math.cos(a) * 2.2); bossMove(g, e, 0.18, q.x, q.z, 0, -1); }
+    sfx(g, "persia_horn");
+    for (let i = 0; i < 3; i++) {
+      const t0 = 0.22 + i * 0.28;
+      sched(g, t0 - 0.2, () => {
+        if (!alive()) return;
+        e.yaw = Math.atan2(g.p.x - e.x, g.p.z - e.z);
+        warnAt(g, e, 1, e.x, e.z, 5.2, 0.2, 0, 1, 0.75, TELE_SILENT, e.yaw);
+      });
+      sched(g, t0, () => {
+        if (!alive()) return;
+        addFx(g, FX.SLASH, e.x, 1.2, e.z, 0.32, 5.2, e.yaw + (i % 2 ? 0.45 : -0.45), 1);
+        puff(g, 1, e.x + Math.sin(e.yaw) * 2.5, 1.2, e.z + Math.cos(e.yaw) * 2.5, 10, 2.5);
+        sfx(g, "obs_slash");
+        const dx = g.p.x - e.x, dz = g.p.z - e.z;
+        if (g.p.dashT <= 0 && Math.hypot(dx, dz) < 5.4 && Math.abs(angDiff(Math.atan2(dx, dz), e.yaw)) < 0.85) fracHurt(g, 0.05);
+      });
     }
+    const tb = 1.0;
+    sched(g, tb, () => {
+      if (!alive()) return;
+      g.tele.push({ shape: 0, x: e.x, z: e.z, yaw: 0, r: 7.5, ang: 0, t: 0, dur: 0.55, dmg: 0, c: 1, v: TELE_SILENT, owner: e.id });
+      addFx(g, FX.DOME, e.x, 0, e.z, 0.55, 2.4, 0, 1);
+      gReact(g, "\u26A0 LEDAKAN SURYA — KELUAR DARI LINGKARAN!", 1, 0.9);
+    });
+    sched(g, tb + 0.55, () => {
+      if (!alive()) return;
+      addFx(g, FX.DOME, e.x, 0, e.z, 0.6, 7.5, 0, 1);
+      addFx(g, FX.RING, e.x, 0.1, e.z, 0.7, 11, 0, 1);
+      addFx(g, FX.BEAM, e.x, 0, e.z, 0.7, 1.8, 0, 1);
+      puff(g, 1, e.x, 1.6, e.z, 40, 8);
+      g.shake = Math.max(g.shake, 0.9); sfx(g, "holy_boom"); sfx(g, "boom");
+      if (g.p.dashT <= 0 && Math.hypot(g.p.x - e.x, g.p.z - e.z) < 7.6 && fracHurt(g, 0.13)) {
+        rKnock(g, e.x, e.z, 28);
+        const rs = rstate(g); rs.burnT = Math.max(rs.burnT, 3); rs.burnTick = 0.5;
+        gReact(g, "PEDANG MATAHARI — TERBAKAR!", 1, 1.6);
+      }
+    });
+    e.wind = Math.max(e.wind, tb + 0.9);
   }
 }
 /** Hukuman kabur — dipanggil saat boss sedang berjalan/menunggu jeda. true = aksi dimulai. */
@@ -7242,35 +7299,111 @@ function gajahUlt(g: Game, e: Enemy) {
   e.attack = 8;
 }
 
-// ───────────────────────────── WORLD BOSS LANTAI 40: ODA NOBUNAGA ─────────────────────────────
-// REVISI: Oda bertarung SENDIRI — katana di tangan kanan, pistol tanegashima pendek di tangan kiri. Tidak ada lagi
-//  siluet prajurit / barisan penembak yang menumpuk. Tembakan: garis bidik tipis → kilat moncong, peluru berjejak & asap.
-//  Tebasan: bulan sabit api yang melaju. Ultimate: gelombang api ber-CELAH (masuk celah atau dash menembus).
-/** Tembakan pistol Oda (dari tangan kiri): garis bidik, lalu peluru + kilat moncong. */
-function odaShot(g: Game, e: Enemy, yaw: number, warn: number, mul: number, len = 24) {
-  const sx = e.x + Math.sin(yaw) * 0.9 + Math.cos(yaw) * 0.35, sz = e.z + Math.cos(yaw) * 0.9 - Math.sin(yaw) * 0.35;
+// ───────────────────────────── WORLD BOSS LANTAI 40: ODA NOBUNAGA (REVISI v2 — RAJA IBLIS KEENAM) ─────────────────────────────
+// Palet: api neraka merah darah (0x9a0e14), ungu iblis (0x6a1090), asap mesiu hitam (0x18141a) — tanpa kilau emas.
+// Barisan SENAPAN MELAYANG (Phantom Tanegashima) di belakang bahu Oda menembakkan semua peluru; tebasan = SABIT HITAM
+// bertepi ungu. Kit: San-dan Uchi, Kurogane Battou, Shisouka, Tenka Fubu (Odachi) & ULTIMATE Dairokuten Maou.
+const ODA_HELL = 3; // warna efek ungu neraka (COL[3]) — regionFx menggambar ulang semua efek lantai 40 dengan palet neraka
+function odaGunNew(g: Game, e: Enemy, o: Partial<OdaGun>): OdaGun {
+  const gn: OdaGun = { mode: 0, boss: e.id, ox: 0, oy: 2.4, oz: -0.6, cx: 0, cz: 0, rad: 0, ang: 0, spin: 0, out: false, x: e.x, y: e.y + 2.4, z: e.z, yaw: e.yaw, born: g.time, die: Infinity, shot: -9, ...o };
+  const s = rstate(g);
+  if (s.guns.length < 64) s.guns.push(gn);
+  return gn;
+}
+/** Barisan senapan permanen di belakang bahu (6 → 12 di bar nyawa terakhir), berbentuk kipas dua saf. */
+function odaGunsEnsure(g: Game, e: Enemy) {
+  const s = rstate(g), want = e.phase >= 3 ? 12 : 6;
+  const perm = s.guns.filter((gn) => gn.mode === 0 && gn.die === Infinity && gn.boss === e.id);
+  if (perm.length === want) return perm;
+  s.guns = s.guns.filter((gn) => !(gn.mode === 0 && gn.die === Infinity && gn.boss === e.id));
+  const out: OdaGun[] = [];
+  for (let i = 0; i < want; i++) {
+    const side = i % 2 ? 1 : -1, k = Math.floor(i / 2), row = k % 2;
+    out.push(odaGunNew(g, e, { ox: side * (0.95 + k * 0.42), oy: 2.1 + row * 0.75 + k * 0.08, oz: -0.55 - k * 0.18 }));
+  }
+  return out;
+}
+/** Satu tembakan dari senapan melayang: garis bidik → kilat moncong merah darah + asap mesiu hitam. */
+function odaGunFire(g: Game, e: Enemy, gn: OdaGun, yaw: number, warn: number, mul: number, len = 24, w = 0.55, pierce = false) {
+  const sx = gn.x + Math.sin(yaw) * 0.8, sz = gn.z + Math.cos(yaw) * 0.8;
   const end = { x: sx + Math.sin(yaw) * len, z: sz + Math.cos(yaw) * len };
   const s = rstate(g);
-  s.lanes.push({ x: sx, z: sz, x2: end.x, z2: end.z, t: warn, dmg: e.atk * mul * ODA_K, w: 0.55 });
-  bfx(g, BFX.RBULLET, sx, 1.45, sz, warn + 0.55, { x2: end.x, z2: end.z, d: warn, r: 0.55, c: 4 });
-  sched(g, warn, () => { if (!e.dead) { sfx(g, "teppo"); g.shake = Math.max(g.shake, 0.25); } });
+  s.lanes.push({ x: sx, z: sz, x2: end.x, z2: end.z, t: warn, dmg: e.atk * mul * ODA_K, w, pierce });
+  bfx(g, BFX.RBULLET, sx, Math.max(1.0, gn.y), sz, warn + 0.55, { x2: end.x, z2: end.z, d: warn, r: w, c: pierce ? 3 : 4 });
+  sched(g, warn, () => {
+    if (e.dead) return;
+    gn.shot = g.time; g.shake = Math.max(g.shake, pierce ? 0.45 : 0.22);
+    // anti-kresek: tembakan beruntun (Tenka Fubu/salvo) cukup satu suara tiap 0.11 dtk — tidak menumpuk puluhan voice sekaligus
+    if (pierce || g.time - odaSfxT > 0.11) { odaSfxT = g.time; sfx(g, pierce ? "oda_blast" : "teppo"); }
+  });
 }
-/** Bulan sabit api yang melaju dari Oda. */
+let odaSfxT = -9;
+/** Tembakan "pistol" Oda kini keluar dari senapan melayang berikutnya (bergiliran). */
+function odaShot(g: Game, e: Enemy, yaw: number, warn: number, mul: number, len = 24) {
+  const guns = odaGunsEnsure(g, e), s = rstate(g);
+  const gn = guns[s.gunRR++ % guns.length]!;
+  const aim = Math.atan2(Math.sin(yaw) * 30 + e.x - gn.x, Math.cos(yaw) * 30 + e.z - gn.z);
+  odaGunFire(g, e, gn, aim, warn, mul, len);
+}
+/** Tebasan Pedang Iblis — sabit hitam bertepi ungu neraka yang melaju membelah udara. */
 function odaCrescent(g: Game, e: Enemy, yaw: number, delay: number, len: number, r: number, mul: number) {
   const x2 = e.x + Math.sin(yaw) * len, z2 = e.z + Math.cos(yaw) * len;
-  rLane(g, e.x, e.z, x2, z2, delay + 0.25, e.atk * mul * ODA_K, r * 0.45, 4);
+  rLane(g, e.x, e.z, x2, z2, delay + 0.25, e.atk * mul * ODA_K, r * 0.45, ODA_HELL);
   bfx(g, BFX.RSLASH, e.x, 1.1, e.z, delay + 0.7, { x2, z2, r, y2: 1.7, yaw, c: 4, d: delay });
 }
 function odaFireBurst(g: Game, x: number, z: number, r: number) {
   bfx(g, BFX.RFLARE, x, 0, z, 0.9, { x2: x, z2: z, d: 0, r, c: 4, yaw: 1 });
   puff(g, 4, x, 0.8, z, 12, r);
 }
+/** SHISOUKA — pistol ditarik tepat di depan wajah: ledakan mesiu kerucut + hentakan yang MEMENTALKAN pemain. */
+function odaShisouka(g: Game, e: Enemy, t0: number, mul = 1.3) {
+  const p = g.p, alive = () => !e.dead && g.phase === "playing";
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  warnAt(g, e, 1, e.x, e.z, 6.2, t0, mul * ODA_K, 4, 0.55, TELE_SILENT, e.yaw);
+  bfx(g, BFX.RBLAST, e.x, 1.4, e.z, t0 + 0.9, { d: t0, r: 6.2, yaw: e.yaw, c: 3 });
+  sched(g, t0, () => {
+    if (!alive()) return;
+    sfx(g, "oda_blast"); g.shake = Math.max(g.shake, 0.7);
+    const dx = p.x - e.x, dz = p.z - e.z, dd = Math.hypot(dx, dz);
+    if (dd < 6.6 && Math.abs(angDiff(Math.atan2(dx, dz), e.yaw)) < 0.65) rKnock(g, e.x, e.z, 26);
+  });
+}
+/** KUROGANE BATTOU — kuda-kuda menyarungkan (aura ungu di kaki), melesat 0.15 dtk menembus pemain; jalur pedang
+ *  meninggalkan retakan hitam di udara yang lalu meledak beruntun dengan api neraka ungu. */
+function odaBattou(g: Game, e: Enemy, stance: number, len: number, mul: number) {
+  const p = g.p, alive = () => !e.dead && g.phase === "playing";
+  e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  const ux = Math.sin(e.yaw), uz = Math.cos(e.yaw), sx = e.x, sz = e.z;
+  const end = constrainTerrain(g.wave, e.x + ux * len, e.z + uz * len);
+  const s = rstate(g);
+  s.lanes.push({ x: sx, z: sz, x2: end.x, z2: end.z, t: stance + 0.08, dmg: e.atk * mul * ODA_K, w: 1.1 });
+  bfx(g, BFX.RBULLET, sx, 0.2, sz, stance + 0.1, { x2: end.x, z2: end.z, d: stance, r: 1.1, c: ODA_HELL });
+  bfx(g, BFX.RRING, e.x, 0, e.z, stance, { d: stance, r: 2.2, y2: 1, c: ODA_HELL });
+  bfx(g, BFX.RSMOKE, e.x, 0, e.z, stance, { r: 1.6, c: ODA_HELL });
+  sfx(g, "oda_iai");
+  sched(g, stance, () => {
+    if (!alive()) return;
+    bossMove(g, e, 0.15, end.x, end.z, 0, -1);
+    bfx(g, BFX.RRIFT, sx, 1.3, sz, 1.6, { x2: end.x, z2: end.z, d: 0.15, r: 1, c: ODA_HELL });
+    g.shake = Math.max(g.shake, 0.5);
+  });
+  const n = Math.max(4, Math.round(len / 2.6));
+  for (let k = 1; k <= n; k++) {
+    const f = k / n, qx = sx + (end.x - sx) * f, qz = sz + (end.z - sz) * f, t1 = stance + 0.45 + k * 0.08;
+    warnAt(g, e, 0, qx, qz, 2.3, t1, 0.75 * ODA_K, 4, 0, TELE_SILENT);
+    sched(g, t1, () => { if (alive()) { odaFireBurst(g, qx, qz, 2.3); if (k % 2) sfx(g, "oda_rift"); } });
+  }
+  return end;
+}
 function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
-  // REVISI ROMBAK TOTAL: Oda kini boss paling agresif setelah Qin — kejar cepat, tembak saat pemain kabur, tangkis &
-  //  balas (Kaeshi-giri), combo pedang berantai ke tembakan, dan di bar nyawa terakhir katana berubah jadi ODACHI api
-  //  neraka (jangkauan & tebasan jauh lebih lebar). Semua api Oda memakai API NERAKA merah-ungu (bukan api emas Cyrus).
   const p = g.p, s = rstate(g);
-  if (s.ult && s.ult.boss === e.id) { e.wind = Math.max(e.wind, 0.2); updateBossMove(g, e, dt); return; }
+  odaGunsEnsure(g, e);
+  if (s.ult && s.ult.boss === e.id) {
+    // Domain Honno-ji: Oda melayang di atas lambang Mon Oda selama ultimate
+    const u = s.ult.t / s.ult.dur;
+    if (!e.mv) e.y = 3.2 * Math.min(1, s.ult.t / 0.9) * (u < 0.86 ? 1 : Math.max(0, 1 - (u - 0.86) / 0.06));
+    e.wind = Math.max(e.wind, 0.2); updateBossMove(g, e, dt); return;
+  }
   if (updateBossMove(g, e, dt)) return;
   if (guardTick(g, e, dt)) return;
   if (e.wind > 0) { e.wind -= dt * sm; return; }
@@ -7283,7 +7416,7 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const alive = () => !e.dead && g.phase === "playing";
   const face = () => { e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return { ux: Math.sin(e.yaw), uz: Math.cos(e.yaw) }; };
   s.casts++;
-  const skill = ph === 3 && s.casts % 6 === 0 ? 8 : regionPick(e, ph === 1 ? [0, 2, 9, 10, 15] : ph === 2 ? [3, 4, 5, 11, 12, 10] : [6, 7, 13, 14, 16, 17]);
+  const skill = ph === 3 && s.casts % 6 === 0 ? 8 : regionPick(e, ph === 1 ? [0, 3, 7, 2, 15, 10] : ph === 2 ? [3, 7, 0, 4, 11, 5, 9] : [17, 7, 6, 3, 13, 0, 14]);
   e.attack = skill;
   let wind = 2;
   const W = (shape: 0 | 1 | 2, x: number, z: number, r: number, dur: number, mul: number, ang = 0, yaw = e.yaw) => warnAt(g, e, shape, x, z, r, dur, mul * ODA_K, 4, ang, TELE_SILENT, yaw);
@@ -7294,53 +7427,77 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     sched(g, t0, () => { if (alive()) { bfx(g, BFX.RSLASH, e.x, 1.2, e.z, 0.42, { r: r * reach, y2: span, yaw: e.yaw + yawOff, c: 4 }); sfx(g, "katana"); if (odachi) g.shake = Math.max(g.shake, 0.35); } });
   };
   if (skill === 0) {
-    // HESHIKIRI SANREN: 3 tebasan menerjang (makin cepat), tebasan ke-3 melepas bulan sabit neraka
+    // HESHIKIRI SANREN → SHISOUKA: 3 tebasan menerjang, lalu pistol ditembakkan tepat di depan wajah pemain
     const gaps = [0, 0.4, 0.75];
     gaps.forEach((t0, i) => sched(g, t0, () => {
       if (!alive()) return;
       const { ux, uz } = face();
       const step = Math.min(2.2, Math.max(0, Math.hypot(p.x - e.x, p.z - e.z) - 1.6));
       bossMove(g, e, 0.14, e.x + ux * step, e.z + uz * step, 0, -1);
-      sched(g, 0.06, () => { if (!alive()) return; slashAt(0.28, 6, 1.9, i === 0 ? -0.35 : i === 1 ? 0.35 : 0, 0.95); if (i === 2) sched(g, 0.28, () => { if (alive()) odaCrescent(g, e, e.yaw, 0, 18, 4.5, 0.8); }); });
+      sched(g, 0.06, () => { if (alive()) slashAt(0.28, 6, 1.9, i === 0 ? -0.35 : i === 1 ? 0.35 : 0, 0.95); });
     }));
-    wind = 1.45;
+    sched(g, 1.15, () => {
+      if (!alive()) return;
+      const { ux, uz } = face(), dd = Math.hypot(p.x - e.x, p.z - e.z);
+      if (dd > 2.2) bossMove(g, e, 0.12, e.x + ux * (dd - 1.6), e.z + uz * (dd - 1.6), 0, -1);
+      sched(g, 0.13, () => { if (alive()) odaShisouka(g, e, 0.32, 1.35); });
+    });
+    wind = 1.9;
   } else if (skill === 2) {
-    // HIKI-UCHI: lompat mundur sambil menembak 2x, lalu menerjang balik dengan tebasan menembus
+    // HIKI-UCHI: lompat mundur sambil 2 senapan melayang menembak, lalu menerjang balik menembus
     const { ux, uz } = face();
     bossMove(g, e, 0.22, e.x - ux * 3.5, e.z - uz * 3.5, 1.2, -1);
     sched(g, 0.3, () => { if (alive()) { face(); odaShot(g, e, e.yaw - 0.08, 0.32, 0.8); } });
     sched(g, 0.6, () => { if (alive()) { face(); odaShot(g, e, e.yaw + 0.08, 0.32, 0.8); } });
-    sched(g, 1.05, () => {
-      if (!alive()) return;
-      const { ux: vx, uz: vz } = face(), sx = e.x, sz = e.z;
-      const end = chargeLane(g, e, e.x + vx * 13, e.z + vz * 13, 13, 0.35, 0.2, 4, 1.0 * ODA_K);
-      sched(g, 0.35, () => { if (!alive()) return; bossMove(g, e, 0.2, end.x, end.z, 0, -1); bfx(g, BFX.RSLASH, sx, 1.1, sz, 0.5, { x2: end.x, z2: end.z, r: 2.4, y2: 1.2, yaw: e.yaw, c: 4 }); sfx(g, "dash"); sfx(g, "katana"); });
-      sched(g, 0.6, () => { if (alive()) rFire(g, sx, sz, end.x, end.z, 1.0, 2.2, e.atk * 0.16 * ODA_K); });
-    });
-    wind = 1.8;
-  } else if (skill === 3) {
-    // SANDAN-UCHI: 3 salvo (3 → 5 → 3) — salvo terakhir mengikuti arah lari pemain
-    for (let w = 0; w < 3; w++) sched(g, w * 0.62, () => {
-      if (!alive()) return;
-      face();
-      const n = w === 1 ? 5 : 3, spread = w === 1 ? 0.2 : 0.28, off = w === 2 ? 0.14 * Math.sign(Math.sin((p.yaw ?? 0) - e.yaw) || 1) : 0;
-      for (let k = 0; k < n; k++) odaShot(g, e, e.yaw + (k - (n - 1) / 2) * spread + off, 0.48, 0.65, 24);
-    });
+    sched(g, 1.05, () => { if (alive()) odaBattou(g, e, 0.35, 13, 1.0); });
     wind = 2.0;
+  } else if (skill === 3) {
+    // SAN-DAN UCHI: TIGA RIBU SENAPAN IBLIS — Oda menyilangkan tangan, 8 senapan hantu muncul dua saf.
+    //  Saf 1: salvo horizontal cepat → tirai asap hitam. Saf 2: mengunci arah lari → tembakan tembus (armor-piercing).
+    const { ux, uz } = face(), nx = uz, nz = -ux, n = ph === 3 ? 6 : 4;
+    g.banner = { text: "\u201CSAN-DAN UCHI — TIGA RIBU SENAPAN!\u201D", t: 1.3 };
+    const row1: OdaGun[] = [], row2: OdaGun[] = [];
+    for (let i = 0; i < n; i++) {
+      const side = (i - (n - 1) / 2) * 1.05;
+      row1.push(odaGunNew(g, e, { mode: 2, x: e.x + nx * side - ux * 0.6, z: e.z + nz * side - uz * 0.6, y: 1.5, yaw: e.yaw, die: g.time + 3.2 }));
+      row2.push(odaGunNew(g, e, { mode: 2, x: e.x + nx * side * 0.9 - ux * 1.2, z: e.z + nz * side * 0.9 - uz * 1.2, y: 2.6, yaw: e.yaw, die: g.time + 3.2 }));
+    }
+    bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.8, { r: 2.4, c: ODA_HELL });
+    row1.forEach((gn, i) => {
+      for (let v = 0; v < 2; v++) sched(g, 0.55 + i * 0.07 + v * 0.36, () => {
+        if (!alive()) return;
+        const yaw = Math.atan2(p.x - gn.x, p.z - gn.z) + (v ? 0.22 : -0.22) * (i % 2 ? 1 : -1);
+        gn.yaw = yaw; odaGunFire(g, e, gn, yaw, 0.4, 0.6, 24, 0.5);
+        const mx = gn.x + Math.sin(yaw) * 6, mz = gn.z + Math.cos(yaw) * 6;
+        bfx(g, BFX.RSMOKE, mx, 0, mz, 2.6, { d: 0.4, r: 2.6, c: 6 });
+      });
+    });
+    sched(g, 1.6, () => {
+      if (!alive()) return;
+      // kunci posisi lari pemain (prediksi arah gerak)
+      const lead = 2.4, tx = p.x + Math.sin(p.yaw ?? 0) * lead, tz = p.z + Math.cos(p.yaw ?? 0) * lead;
+      row2.forEach((gn, i) => sched(g, i * 0.12, () => {
+        if (!alive()) return;
+        const yaw = Math.atan2(tx - gn.x, tz - gn.z);
+        gn.yaw = yaw; odaGunFire(g, e, gn, yaw, 0.7, i === Math.floor(n / 2) ? 1.6 : 0.9, 28, i === Math.floor(n / 2) ? 1.0 : 0.6, true);
+      }));
+    });
+    wind = 2.6;
   } else if (skill === 4) {
-    // TEBAS & TEMBAK: tebasan silang, mundur selangkah, tembakan menembus + 2 peluru samping
-    const { ux, uz } = face();
+    // TEBAS & SHISOUKA: tebasan silang lalu ledakan mesiu jarak dekat + 2 senapan bahu menembak
+    face();
     slashAt(0.4, 6.5, 1.9, -0.3, 1.0);
-    sched(g, 0.62, () => { if (alive()) bossMove(g, e, 0.16, e.x - ux * 2.2, e.z - uz * 2.2, 0.6, -1); });
-    sched(g, 0.82, () => { if (!alive()) return; face(); odaShot(g, e, e.yaw, 0.3, 1.1, 26); odaShot(g, e, e.yaw + 0.18, 0.42, 0.7, 22); odaShot(g, e, e.yaw - 0.18, 0.42, 0.7, 22); });
-    wind = 1.6;
+    sched(g, 0.62, () => { if (alive()) odaShisouka(g, e, 0.3, 1.2); });
+    sched(g, 1.05, () => { if (!alive()) return; face(); odaShot(g, e, e.yaw + 0.18, 0.4, 0.7, 22); odaShot(g, e, e.yaw - 0.18, 0.4, 0.7, 22); });
+    wind = 1.7;
   } else if (skill === 5) {
-    // LANGIT NERAKA: pistol ditembakkan ke langit — 6 titik (termasuk tujuan lari pemain) dihujani panah api neraka
+    // LANGIT NERAKA: senapan melayang membidik ke langit — titik-titik (termasuk tujuan lari) dihujani peluru api neraka
     const lx = p.x + Math.sin(p.yaw ?? 0) * 3, lz = p.z + Math.cos(p.yaw ?? 0) * 3;
     const pts = [{ x: p.x, z: p.z }, constrainTerrain(g.wave, lx, lz)];
     for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 3 + rnd() * 5; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
-    bfx(g, BFX.RFLARE, e.x, 2, e.z, 0.9, { x2: e.x, z2: e.z, r: 0, c: 4 });
-    sfx(g, "teppo");
+    const guns = odaGunsEnsure(g, e);
+    guns.forEach((gn, i) => sched(g, 0.15 + i * 0.06, () => { if (alive()) { gn.shot = g.time; } }));
+    sfx(g, "oda_volley");
     pts.forEach((q, i) => {
       const t0 = 1.0 + i * 0.08;
       W(0, q.x, q.z, 3.0, t0, 0.9);
@@ -7349,28 +7506,21 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     });
     wind = 1.7;
   } else if (skill === 6) {
-    // ODACHI: PEMBELAH LANGIT — sapuan 220° raksasa, lalu 3 bulan sabit neraka melesat dalam kipas
+    // ODACHI: PEMBELAH LANGIT — sapuan 220° raksasa, lalu 3 sabit hitam neraka melesat dalam kipas
     face();
     g.banner = { text: "\u26A0 ODACHI — PEMBELAH LANGIT!", t: 1.2 };
     slashAt(0.7, 7.5, 3.8, 0, 1.25);
-    sched(g, 0.7, () => { if (alive()) { odaFireBurst(g, e.x, e.z, 4); g.shake = Math.max(g.shake, 0.8); sfx(g, "obs_slash"); } });
+    sched(g, 0.7, () => { if (alive()) { odaFireBurst(g, e.x, e.z, 4); g.shake = Math.max(g.shake, 0.8); sfx(g, "oda_rift"); } });
     for (const o of [-0.5, 0, 0.5]) odaCrescent(g, e, e.yaw + o, 0.95, 22, 5, 0.9);
     wind = 1.9;
   } else if (skill === 7) {
-    // ODACHI IAI: menyarungkan 1 dtk, melesat menembus 18 m, lalu jalur tebasan MELEDAK berurutan + tebasan silang
-    const { ux, uz } = face();
-    g.banner = { text: "\u26A0 IAI — TEBASAN KILAT ODACHI!", t: 1.1 };
-    const sx = e.x, sz = e.z;
-    const end = chargeLane(g, e, e.x + ux * 18, e.z + uz * 18, 18, 1.0, 0.16, 4, 1.4 * ODA_K);
-    bfx(g, BFX.RRING, e.x, 0, e.z, 1.0, { d: 1.0, r: 2.2, y2: 1, c: 4 });
-    sched(g, 1.0, () => { if (alive()) { bfx(g, BFX.RSLASH, sx, 1.1, sz, 0.5, { x2: end.x, z2: end.z, r: 2.4, y2: 0.8, yaw: e.yaw, c: 4 }); bossMove(g, e, 0.16, end.x, end.z, 0, -1); sfx(g, "katana"); sfx(g, "dash"); } });
-    const L = Math.hypot(end.x - sx, end.z - sz);
-    for (let k = 1; k <= 5; k++) { const f = k / 5, qx = sx + (end.x - sx) * f, qz = sz + (end.z - sz) * f, t0 = 1.45 + k * 0.1; W(0, qx, qz, 2.6, t0, 0.8); sched(g, t0, () => { if (alive()) odaFireBurst(g, qx, qz, 2.6); }); }
-    void L;
-    sched(g, 1.3, () => { if (!alive()) return; face(); slashAt(0.4, 6.5, 1.8, 0.5, 1.1); sched(g, 0.22, () => { if (alive()) slashAt(0.2, 6.5, 1.8, -0.5, 1.1); }); });
-    wind = 2.3;
+    // KUROGANE BATTOU: IAI PEMBELAH DIMENSI (2x di bar nyawa terakhir)
+    g.banner = { text: "\u26A0 KUROGANE BATTOU — IAI PEMBELAH DIMENSI!", t: 1.1 };
+    odaBattou(g, e, ph === 3 ? 0.8 : 0.95, ph === 3 ? 20 : 16, 1.4);
+    if (ph >= 2) sched(g, ph === 3 ? 1.75 : 2.0, () => { if (alive()) odaBattou(g, e, 0.6, 16, 1.2); });
+    wind = ph >= 2 ? 3.0 : 2.0;
   } else if (skill === 9) {
-    // KURENAI TSUKI: 3 bulan sabit neraka bergelombang kiri-tengah-kanan, menyisakan jejak api
+    // TSUKI KURO: 3 sabit hitam bergelombang kiri-tengah-kanan
     for (let i = 0; i < 3; i++) sched(g, i * 0.38, () => {
       if (!alive()) return;
       face();
@@ -7380,42 +7530,43 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     });
     wind = 1.7;
   } else if (skill === 10) {
-    // SHUKUCHI: 2x lenyap dalam asap & muncul di belakang/samping pemain, langsung menebas
+    // SHUKUCHI: 2x lenyap dalam asap mesiu hitam & muncul di samping pemain, langsung menebas
     for (let i = 0; i < 2; i++) sched(g, i * 0.75, () => {
       if (!alive()) return;
       const a = Math.atan2(p.x - e.x, p.z - e.z) + (i ? 1.2 : -1.2), q = constrainTerrain(g.wave, p.x + Math.sin(a) * 2.6, p.z + Math.cos(a) * 2.6);
-      bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.7, { r: 1.5, c: 3 });
+      bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.7, { r: 1.5, c: ODA_HELL });
       bossMove(g, e, 0.16, q.x, q.z, 0, -1);
-      sched(g, 0.18, () => { if (!alive()) return; face(); bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.6, { r: 1.3, c: 3 }); slashAt(0.34, 5.5, 2.0, 0, 1.0); });
+      sched(g, 0.18, () => { if (!alive()) return; face(); bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.6, { r: 1.3, c: ODA_HELL }); slashAt(0.34, 5.5, 2.0, 0, 1.0); });
     });
     wind = 1.75;
   } else if (skill === 11) {
-    // BADAI TANEGASHIMA: berputar menembak 8 arah — 2 putaran bergeser (3 di Fase 3)
-    const rounds = ph === 3 ? 3 : 2;
-    for (let w = 0; w < rounds; w++) sched(g, w * 0.9, () => { if (alive()) for (let k = 0; k < 8; k++) odaShot(g, e, (k / 8) * TAU + w * (PI / 8), 0.65, 0.6, 22); });
-    wind = 0.9 * rounds + 0.5;
+    // BADAI TANEGASHIMA HANTU: 8 senapan berputar mengelilingi Oda, menembak keluar bergantian (2–3 putaran)
+    const rounds = ph === 3 ? 3 : 2, guns: OdaGun[] = [];
+    for (let k = 0; k < 8; k++) guns.push(odaGunNew(g, e, { mode: 1, cx: 1e9, rad: 2.0, ang: (k / 8) * TAU, spin: 1.1, oy: 1.8, out: true, die: g.time + rounds * 0.9 + 1.4 }));
+    for (let w = 0; w < rounds; w++) sched(g, 0.5 + w * 0.9, () => { if (alive()) { guns.forEach((gn) => odaGunFire(g, e, gn, gn.ang, 0.6, 0.6, 22)); sfx(g, "oda_volley"); } });
+    wind = 0.9 * rounds + 0.9;
   } else if (skill === 12) {
-    // BOM HOROKU: 5 bom neraka dilempar, meledak & menyisakan genangan api
+    // BOM HOROKU (cadangan)
     const pts = [{ x: p.x, z: p.z }];
     for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 3 + rnd() * 5; pts.push(constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
     for (const q of pts) {
       W(0, q.x, q.z, 2.8, 1.05, 1.0);
       bfx(g, BFX.RFLARE, q.x, 0, q.z, 1.5, { x2: q.x, z2: q.z, d: 0.65, r: 2.8, c: 4, yaw: 1 });
-      sched(g, 1.05, () => { if (alive()) { rFire(g, q.x, q.z, q.x, q.z, 2.3, 2.6, e.atk * 0.18 * ODA_K); odaFireBurst(g, q.x, q.z, 2.8); g.shake = Math.max(g.shake, 0.4); } });
+      sched(g, 1.05, () => { if (alive()) { rFire(g, q.x, q.z, q.x, q.z, 2.3, 2.6, e.atk * 0.18 * ODA_K); odaFireBurst(g, q.x, q.z, 2.8); } });
     }
     sched(g, 1.05, () => { if (alive()) sfx(g, "boom"); });
-    sched(g, 0.4, () => { if (alive()) { face(); odaShot(g, e, e.yaw, 0.35, 0.8); } });
     wind = 1.7;
   } else if (skill === 13) {
     // BAYANGAN RAJA IBLIS (Odachi): 3 kali muncul mengelilingi pemain & menebas lebar
     for (let i = 0; i < 3; i++) sched(g, i * 0.7, () => {
       if (!alive()) return;
       const a = rnd() * TAU, q = constrainTerrain(g.wave, p.x + Math.cos(a) * 4.2, p.z + Math.sin(a) * 4.2);
-      bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.8, { r: 1.6, c: 3 });
+      bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.8, { r: 1.6, c: ODA_HELL });
       bossMove(g, e, 0.18, q.x, q.z, 0, -1);
-      sched(g, 0.2, () => { if (!alive()) return; face(); bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.7, { r: 1.4, c: 3 }); slashAt(0.34, 5.5, 2.2, 0, 1.1); });
+      sched(g, 0.2, () => { if (!alive()) return; face(); bfx(g, BFX.RSMOKE, e.x, 0, e.z, 0.7, { r: 1.4, c: ODA_HELL }); slashAt(0.34, 5.5, 2.2, 0, 1.1); });
     });
-    wind = 2.4;
+    sched(g, 2.2, () => { if (alive()) odaShisouka(g, e, 0.3, 1.2); });
+    wind = 2.8;
   } else if (skill === 14) {
     // NERAKA HONNO-JI: dinding api membelah arena (cari celahnya), lalu silang kedua
     const a0 = rnd() * TAU;
@@ -7436,51 +7587,31 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     sched(g, 1.2, () => { if (alive()) { face(); odaShot(g, e, e.yaw, 0.35, 0.8); } });
     wind = 3.0;
   } else if (skill === 15) {
-    // TEBASAN SALIB: dua tebasan X lalu 3 bulan sabit neraka melesat
+    // TEBASAN SALIB: dua tebasan X lalu 3 sabit hitam neraka melesat
     face();
     slashAt(0.45, 7, 1.6, 0.5, 1.0);
     sched(g, 0.25, () => { if (alive()) slashAt(0.45, 7, 1.6, -0.5, 1.0); });
     for (const o of [-0.45, 0, 0.45]) odaCrescent(g, e, e.yaw + o, 0.85, 20, 3.5, 0.85);
     wind = 1.6;
-  } else if (skill === 16) {
-    // PILAR API ENMA: pilar api neraka berpilin keluar (spiral 2 lengan), menyisakan api
-    g.banner = { text: "\u201CTERBAKARLAH DALAM API NERAKA!\u201D", t: 1.4 };
-    const cx = e.x, cz = e.z, base = Math.atan2(p.z - cz, p.x - cx);
-    for (let i = 0; i < 12; i++) sched(g, i * 0.1, () => {
-      if (!alive()) return;
-      for (const arm of [0, PI]) {
-        const a = base + arm + i * 0.42, r = 2.5 + i * 1.0, q = constrainTerrain(g.wave, cx + Math.cos(a) * r, cz + Math.sin(a) * r);
-        W(0, q.x, q.z, 1.9, 0.7, 0.85);
-        bfx(g, BFX.RFLARE, q.x, 0, q.z, 1.2, { x2: q.x, z2: q.z, d: 0.55, r: 1.9, c: 4, yaw: 1 });
-        sched(g, 0.7, () => { if (alive()) rFire(g, q.x, q.z, q.x, q.z, 1.5, 1.8, e.atk * 0.15 * ODA_K); });
-      }
-    });
-    sched(g, 0.7, () => { if (alive()) { sfx(g, "boom"); g.shake = Math.max(g.shake, 0.4); } });
-    wind = 2.2;
   } else if (skill === 17) {
-    // TENKA FUBU: melompat tinggi, odachi dihunjam — salib api 4 arah + gelombang api, lalu 16 pedang api menyempit
-    const at = constrainTerrain(g.wave, p.x, p.z);
-    g.banner = { text: "\u201CTENKA FUBU — SELURUH NEGERI DI BAWAH PEDANGKU!\u201D", t: 2 };
-    W(0, at.x, at.z, 4.5, 1.0, 1.3);
-    bossMove(g, e, 1.0, at.x, at.z, 9);
-    sched(g, 1.0, () => {
-      if (!alive()) return;
-      odaFireBurst(g, e.x, e.z, 4.5); addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1, 6, 0, 4);
-      g.shake = 1; sfx(g, "boom"); sfx(g, "taiko");
-      for (let k = 0; k < 4; k++) { const a = e.yaw + (k * PI) / 2 + PI / 4, x2 = e.x + Math.sin(a) * 18, z2 = e.z + Math.cos(a) * 18; s.lanes.push({ x: e.x, z: e.z, x2, z2, t: 0.45, dmg: e.atk * 0.9 * ODA_K, w: 1.2 }); bfx(g, BFX.RFIRE, e.x, 0, e.z, 0.45, { x2, z2, r: 0.4, c: 4 }); sched(g, 0.45, () => { if (alive()) rFire(g, e.x, e.z, x2, z2, 1.0, 2.2, e.atk * 0.16 * ODA_K); }); }
-      rRing(g, e.x, e.z, 14, 11, 0.3, { dmg: e.atk * 0.7 * ODA_K, c: 4, fire: true });
-    });
-    sched(g, 1.8, () => {
-      if (!alive()) return;
-      const cx = p.x, cz = p.z;
-      for (let w = 0; w < 2; w++) for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * TAU + w * (PI / 8), r = w === 0 ? 6 : 3, q = constrainTerrain(g.wave, cx + Math.cos(a) * r, cz + Math.sin(a) * r), t0 = 0.75 + w * 0.5;
-        W(0, q.x, q.z, 1.7, t0, 0.95);
-        bfx(g, BFX.RFLARE, q.x, 0, q.z, t0 + 0.4, { x2: q.x, z2: q.z, d: t0, r: 1.7, c: 4, yaw: 1 });
-      }
-      sched(g, 1.25, () => { if (alive()) { sfx(g, "boom"); g.shake = Math.max(g.shake, 0.5); } });
-    });
-    wind = 3.3;
+    // TENKA FUBU: HUJAN SENAPAN NERAKA — odachi dihunjam ke tengah lantai, puluhan laras membentuk kubah membidik keluar,
+    //  lalu menembak BERPUTAR searah jarum jam seperti badai mesiu. Celah di antara laras + dash = selamat.
+    g.banner = { text: "\u201CTENKA FUBU — SELURUH NEGERI DI BAWAH SENAPANKU!\u201D", t: 2 };
+    bossMove(g, e, 0.9, 0, 0, 6);
+    W(0, 0, 0, 4.2, 0.9, 1.3);
+    sched(g, 0.9, () => { if (!alive()) return; odaFireBurst(g, 0, 0, 4.2); addFx(g, FX.QUAKE, 0, 0.05, 0, 1, 6, 0, 4); g.shake = 1; sfx(g, "taiko"); sfx(g, "oda_rift"); });
+    const N = 24, guns: OdaGun[] = [];
+    for (let k = 0; k < N; k++) {
+      const tier = k % 3;
+      guns.push(odaGunNew(g, e, { mode: 1, cx: 0, cz: 0, rad: 2.2 + tier * 0.55, ang: (k / N) * TAU, spin: 0.35, oy: 1.0 + tier * 1.0, out: true, born: g.time + 0.9, die: g.time + 6.2 }));
+    }
+    for (let rev = 0; rev < 2; rev++) for (let k = 0; k < N; k++) {
+      const gn = guns[k]!, t0 = 1.5 + rev * (N * 0.085 + 0.3) + k * 0.085;
+      sched(g, t0, () => { if (alive()) odaGunFire(g, e, gn, gn.ang, 0.42, 0.75, 30, 0.55); });
+    }
+    sched(g, 1.5, () => { if (alive()) sfx(g, "oda_volley"); });
+    sched(g, 3.0, () => { if (alive()) sfx(g, "oda_volley"); });
+    wind = 5.6;
   } else {
     odaUlt(g, e);
     return;
@@ -7488,24 +7619,53 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.wind = wind;
   e.atkCd = 0.5 + rnd() * 0.45 - (ph - 1) * 0.1;
 }
-/** ULTIMATE (REVISI) — GELOMBANG AMBISI: pedang dihunjam ke tanah, 3 gelombang api menjalar — tiap gelombang punya
- *  CELAH aman (ditandai garis cahaya emas di lantai). Masuk ke celah, atau DASH tepat saat gelombang lewat. */
+/** ULTIMATE (REVISI v2) — DAIROKUTEN MAOU: DOMAIN HONNO-JI & EKSEKUSI SALVO.
+ *  Oda melayang di atas lambang Mon Oda raksasa merah darah; lingkaran senapan iblis berputar di punggungnya.
+ *  Tiga barisan salvo raksasa menyapu arena bergiliran (baca garis tembak, berdiri di celah atau DASH menembus),
+ *  ditutup tebasan Odachi raksasa dari langit yang membelah tanah. */
 function odaUlt(g: Game, e: Enemy) {
-  const s = rstate(g), R = organicArenaRadius(g.wave, 0);
-  const speed = ODA.waveSpeed, start = 1.4, gapW = 0.42;
-  const dur = start + 2 * 1.5 + (R + 2) / speed;
-  s.ult = { t: 0, dur, boss: e.id, kind: 1 };
-  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[6]?.hint ?? "GELOMBANG AMBISI"}`, t: 3 };
-  bossMove(g, e, 0.6, 0, 0, 3);
-  sfx(g, "taiko");
-  let gap = Math.atan2(g.p.z, g.p.x) + PI * (0.6 + rnd() * 0.8);
-  for (let i = 0; i < 3; i++) {
-    gap += PI * (0.55 + rnd() * 0.5) * (i % 2 ? -1 : 1);
-    const gp = gap, delay = start + i * 1.5;
-    sched(g, delay - 1.0, () => { if (!e.dead) g.banner = { text: "\u26A0 CARI CELAH EMAS DI GELOMBANG API — ATAU DASH MENEMBUS!", t: 1.2 }; });
-    rRing(g, 0, 0, R + 2, speed, delay, { frac: 0.36, band: ODA.waveWidth * 0.6, c: 4, fire: true, gap: gp, gapW });
-  }
-  sched(g, start, () => { if (!e.dead) { odaFireBurst(g, e.x, e.z, 5); addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.2, 6, 0, 4); g.shake = 1.1; sfx(g, "boom"); sfx(g, "taiko"); } });
+  const s = rstate(g), R = organicArenaRadius(g.wave, 0) - 0.5, p = g.p;
+  const alive = () => !e.dead && g.phase === "playing";
+  const dur = 11.2;
+  s.ult = { t: 0, dur, boss: e.id, kind: 2 };
+  g.banner = { text: `ULTIMATE — ${WORLD_NUKES[6]?.hint ?? "DAIROKUTEN MAOU"}`, t: 3 };
+  bossMove(g, e, 0.8, 0, 0, 3);
+  sfx(g, "honnoji"); sfx(g, "taiko");
+  for (let k = 0; k < 16; k++) odaGunNew(g, e, { mode: 1, cx: 1e9, rad: 2.6, ang: (k / 16) * TAU, spin: 1.2, oy: 1.6 + (k % 2) * 0.5, out: true, die: g.time + dur - 1.6 });
+  const salvo = (t0: number, a: number, step: number, shift: number) => {
+    sched(g, t0 - 1.1, () => { if (alive()) g.banner = { text: "\u26A0 SALVO RAJA IBLIS — BACA GARIS TEMBAK, BERDIRI DI CELAH ATAU DASH MENEMBUS!", t: 1.2 }; });
+    sched(g, t0 - 1.3, () => {
+      if (!alive()) return;
+      const dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx;
+      for (let o = -R + shift; o <= R; o += step) {
+        const x1 = nx * o - dx * (R + 3), z1 = nz * o - dz * (R + 3), x2 = nx * o + dx * (R + 3), z2 = nz * o + dz * (R + 3);
+        s.lanes.push({ x: x1, z: z1, x2, z2, t: 1.3, dmg: e.atk * 1.5 * ODA_K, w: 0.7 });
+        bfx(g, BFX.RBULLET, x1, 1.6, z1, 1.85, { x2, z2, d: 1.3, r: 0.7, c: 4 });
+      }
+    });
+    sched(g, t0, () => { if (alive()) { sfx(g, "oda_volley"); sfx(g, "teppo"); g.shake = Math.max(g.shake, 0.8); for (const gn of s.guns) if (gn.boss === e.id && gn.mode === 1) gn.shot = g.time; } });
+  };
+  const a0 = Math.atan2(p.z, p.x) + PI / 2;
+  salvo(2.4, a0, 3.3, 0);
+  salvo(4.6, a0 + PI / 2, 3.3, 1.2);
+  salvo(6.8, a0 + PI / 4, 2.9, 0.6);
+  // penutup: tebasan Odachi raksasa dari langit membelah tanah melewati posisi pemain
+  sched(g, 7.9, () => {
+    if (!alive()) return;
+    const yaw = Math.atan2(p.x - e.x, p.z - e.z), ux = Math.sin(yaw), uz = Math.cos(yaw);
+    const x1 = e.x - ux * R, z1 = e.z - uz * R, x2 = e.x + ux * R * 1.6, z2 = e.z + uz * R * 1.6;
+    g.banner = { text: "\u26A0 TEBASAN ODACHI DARI LANGIT — KELUAR DARI GARIS MERAH!", t: 1.6 };
+    bfx(g, BFX.RBULLET, x1, 0.2, z1, 1.7, { x2, z2, d: 1.6, r: 3.0, c: 4 });
+    sched(g, 1.6, () => {
+      if (!alive()) return;
+      bfx(g, BFX.RRIFT, x1, 1.0, z1, 2.4, { x2, z2, d: 0, r: 3, c: ODA_HELL });
+      bfx(g, BFX.RSLASH, e.x, 1.5, e.z, 0.7, { r: 9, y2: 1.2, yaw, c: 4 });
+      addFx(g, FX.QUAKE, e.x, 0.05, e.z, 1.4, 8, 0, 4);
+      g.shake = 1.4; sfx(g, "excal_boom"); sfx(g, "oda_rift");
+      if (segDist(p.x, p.z, x1, z1, x2, z2) < 3.35 && p.iframe <= 0) nukeHit(g, 0.55);
+      for (let k = 1; k <= 8; k++) { const f = k / 8, qx = x1 + (x2 - x1) * f, qz = z1 + (z2 - z1) * f; sched(g, k * 0.07, () => { if (alive()) { const q = constrainTerrain(g.wave, qx, qz); odaFireBurst(g, q.x, q.z, 2.6); } }); }
+    });
+  });
   e.wind = dur; e.atkCd = 1.4; e.attack = 8;
 }
 
