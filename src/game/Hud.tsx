@@ -53,7 +53,7 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Swords, text: "text-slate-200", ring: "border-slate-300", bg: "bg-slate-400", title: "Petualang Pemula" },
   { icon: Shield, text: "text-[#f0c070]", ring: "border-[#e2b66a]", bg: "bg-[#c99a4a]", title: "Shielder Padang Pasir" },
 ];
-const FIRMAN_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
+const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
 
 /** Seal Thirteen: 13 lambang perisai ksatria Meja Bundar melingkari tombol Excalibur (Q). Menyala satu per satu. */
 function SealRing({ seals }: { seals: number }) {
@@ -1258,8 +1258,8 @@ export function Hud() {
         {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
-          <Btn label={s.active === 6 ? `Ganti Senjata (${FIRMAN_WEAPONS[s.firmanW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
-            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{FIRMAN_WEAPONS[s.firmanW] ?? "Pedang"}</span> : <Link className={`size-5 ${L.text}`} />}
+          <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : <Link className={`size-5 ${L.text}`} />}
           </Btn>
         )}
         {/* Dash */}
