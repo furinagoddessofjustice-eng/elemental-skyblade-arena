@@ -18,7 +18,7 @@ import { goldAuraMaterial, treasureGeometries } from "./treasury";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
-const HALOS = 32;
+const HALOS = 64;   // REVISI v12: dulu 32 — saat banyak efek (GOB, ulti, boss) cahaya efek berikutnya habis jatah & tampak hilang
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
