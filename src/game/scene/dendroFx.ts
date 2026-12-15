@@ -129,10 +129,15 @@ export function createDendroFx() {
   const wave = inst(flat(), additive(ringTex), 40, 5);
   const seal = inst(new THREE.PlaneGeometry(1, 1), additive(sealTex), 16, 6);
   const leaf = inst(leafGeometry(), additive(null), 220, 6);
-  const leafSolid = inst(leafGeometry(0.9, 0.36), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false }), 160, 5);
+  const leafSolid = inst(leafGeometry(0.9, 0.36), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false }), 420, 5);
   const link = inst(new THREE.TorusGeometry(0.15, 0.038, 6, 14).scale(1.55, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 260, 5);
   const needle = inst(crystal(0.28, 3.2, 6, 0.2).rotateX(PI), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 40, 5);
-  const edgeCry = inst(crystal(0.55, 1, 6, 0.22), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: mats().grad, emissive: 0x1a6a50 }), 48, 1);
+  const edgeCry = inst(crystal(0.55, 1, 6, 0.22), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: mats().grad, emissive: 0x1a6a50 }), 110, 1);
+  // ---- SKILL BARU: Taman Sumeru (padang rumput) & Jerat Akar Kusuma (sulur berbunga)
+  const grassBlade = inst(new THREE.ConeGeometry(0.06, 1, 4, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), 2600, 2);
+  const flower = inst(new THREE.IcosahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 460, 3);
+  const grassFloor = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x4fae3a, transparent: true, opacity: 0, depthWrite: false }));
+  grassFloor.renderOrder = 2; grassFloor.visible = false; root.add(grassFloor);
   const billboard = (cam: THREE.Camera, roll = 0) => { o.quaternion.copy(cam.quaternion); if (roll) o.quaternion.multiply(q2.setFromAxisAngle(Zv, roll)); };
   const aimTo = (dir: THREE.Vector3, from = Zv) => { o.quaternion.setFromUnitVectors(from, v.copy(dir).normalize()); };
 
@@ -234,26 +239,35 @@ export function createDendroFx() {
       const L = 30 + (1 - Math.abs(fan)) * 32 + hash(i) * 8;
       const y0 = 22 + hash(i + 2) * 10, y1 = 40 + hash(i + 4) * 9;
       const P = (u: number, y: number): V3 => [Math.sin(a) * L * u, y, 4 + Math.cos(a) * L * u];
-      const pts: V3[] = [P(0, y0), P(0.25, y0 + 9), P(0.55, y1 + 2), P(0.85, y1 - 1), P(1, y1 - 4)];
+      // REVISI: dahan naik lalu MERUNDUK berat ke bawah (seperti pohon dedalu raksasa di referensi)
+      const pts: V3[] = [P(0, y0), P(0.25, y0 + 9), P(0.52, y1 + 3), P(0.8, y1 - 5), P(1, y1 - 15)];
       pb.add(taper(pts, 2.6 - Math.abs(fan) * 0.4, 0.35, 22, 10), BARK);
       veins.add(taper(pts.map(([x, y, z]) => [x, y + 0.9, z] as V3), 0.22, 0.06, 22, 5), VEIN, [0, 0, 0], [0, 0, 0], 1, "glow");
-      for (const u of [0.55, 0.8, 1]) { const p = P(u, u === 1 ? y1 - 4 : y1); clusters.push([p[0], p[1], p[2], u === 1 ? 11 : 8]); }
+      for (const u of [0.4, 0.55, 0.7, 0.85, 1]) { const p = P(u, u === 1 ? y1 - 15 : u > 0.75 ? y1 - 4 : y1 + 2); clusters.push([p[0], p[1], p[2], u === 1 ? 11 : 9]); }
       // ranting cabang dua di sepertiga akhir
       for (const s of [-1, 1]) {
-        const b = pts[3]!, tip: V3 = [b[0] + Math.sin(a + s * 0.7) * 9, b[1] + 3, b[2] + Math.cos(a + s * 0.7) * 9];
-        pb.add(taper([b, [(b[0] + tip[0]) / 2, b[1] + 3, (b[2] + tip[2]) / 2], tip], 0.9, 0.15, 10, 7), BARK2);
+        const b = pts[3]!, tip: V3 = [b[0] + Math.sin(a + s * 0.7) * 10, b[1] - 8, b[2] + Math.cos(a + s * 0.7) * 10];
+        pb.add(taper([b, [(b[0] + tip[0]) / 2, b[1] + 1, (b[2] + tip[2]) / 2], tip], 0.9, 0.15, 10, 7), BARK2);
         clusters.push([tip[0], tip[1], tip[2], 7]);
       }
     }
     // kluster mahkota di puncak
-    clusters.push([0, 46, 6, 14], [6, 50, -6, 10], [-7, 49, -4, 10]);
+    clusters.push([0, 46, 6, 15], [6, 50, -6, 12], [-7, 49, -4, 12], [0, 42, -8, 13], [10, 44, 4, 12], [-10, 44, 4, 12]);
+    // TIRAI DAUN MENJUNTAI: untaian ranting tipis menggantung dari kanopi sampai jauh ke bawah (canopy merunduk & lebat)
+    const strands: [number, number, number, number][] = [];
+    for (let i = 0; i < 140; i++) {
+      const cl = clusters[i % clusters.length]!, ox = (hash(i + 40) - 0.5) * cl[3] * 1.6, oz = (hash(i + 41) - 0.5) * cl[3] * 1.6;
+      const top: V3 = [cl[0] + ox, cl[1] - cl[3] * 0.25, cl[2] + oz], len = 10 + hash(i + 42) * 18;
+      pb.add(taper([top, [top[0] + (hash(i + 43) - 0.5) * 2, top[1] - len * 0.5, top[2] + 0.6], [top[0] + (hash(i + 44) - 0.5) * 2.5, top[1] - len, top[2] + 1.2]], 0.22, 0.05, 10, 5), BARK2);
+      strands.push([top[0], top[1], top[2], len]);
+    }
     // kristal zamrud raksasa tumbuh di pangkal batang
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU, rr = 9 + hash(i + 11) * 5;
       pb.aim(crystal(1.4 + hash(i) * 1.2, 7 + hash(i + 1) * 7, 6, 0.22), i % 2 ? 0xbffff0 : 0x8affd0, [Math.sin(a) * rr, -4 - hash(i + 5) * 6, Math.cos(a) * rr], [Math.sin(a) * 0.5, 1, Math.cos(a) * 0.5], 1, "glow");
     }
     // sulur bercahaya menjuntai dari kanopi
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 90; i++) {
       const cl = clusters[i % clusters.length]!, ox = (hash(i + 20) - 0.5) * cl[3] * 1.2, oz = (hash(i + 21) - 0.5) * cl[3] * 1.2;
       const top: V3 = [cl[0] + ox, cl[1] - 2, cl[2] + oz], len = 6 + hash(i + 22) * 12;
       veins.add(taper([top, [top[0] + 0.6, top[1] - len * 0.5, top[2]], [top[0], top[1] - len, top[2] + 0.5]], 0.09, 0.04, 8, 4), 0x7dffb0, [0, 0, 0], [0, 0, 0], 1, "glow");
@@ -263,15 +277,22 @@ export function createDendroFx() {
     const vg = veins.build(group); vg.children.forEach((m) => { m.frustumCulled = false; });
     const veinMat = (vg.children[0] as THREE.Mesh | undefined)?.material as THREE.Material | undefined;
     // daun kristal kanopi (instanced, additif) — zamrud, toska, emas pucat & putih-cyan
-    const N = 1700;
+    // REVISI: kanopi JAUH lebih lebat (3600 daun) — kubah lebar merunduk + tirai daun di sepanjang untaian menggantung
+    const N = 3600, NDOME = 2200;
     const canopy = new THREE.InstancedMesh(gem(0.55, 1.6, 0.28), additive(null, 0.9), N);
     canopy.frustumCulled = false; canopy.renderOrder = 4;
     const LC = [0x3dff8a, 0x5affd8, 0xd8ff6a, 0xc8fff0, 0x2fd67a, 0x9bff6a];
     for (let i = 0; i < N; i++) {
-      const cl = clusters[i % clusters.length]!, R = cl[3];
-      const u = hash(i * 1.7), w = hash(i * 2.3) * TAU, rr = Math.cbrt(hash(i * 3.9)) * R;
-      const sy = Math.cos(u * PI), sr = Math.sin(u * PI);
-      o.position.set(cl[0] + Math.cos(w) * sr * rr, cl[1] + sy * rr * 0.5, cl[2] + Math.sin(w) * sr * rr);
+      if (i < NDOME) {
+        const cl = clusters[i % clusters.length]!, R = cl[3];
+        const u = hash(i * 1.7), w = hash(i * 2.3) * TAU, rr = Math.cbrt(hash(i * 3.9)) * R;
+        const sy = Math.cos(u * PI), sr = Math.sin(u * PI);
+        // kubah pipih yang tepi luarnya melorot ke bawah
+        o.position.set(cl[0] + Math.cos(w) * sr * rr * 1.25, cl[1] + sy * rr * 0.4 - sr * sr * rr * 0.35, cl[2] + Math.sin(w) * sr * rr * 1.25);
+      } else {
+        const sd = strands[i % strands.length]!, u = hash(i * 1.3);
+        o.position.set(sd[0] + (hash(i * 2.1) - 0.5) * 2.2, sd[1] - u * sd[3], sd[2] + (hash(i * 2.9) - 0.5) * 2.2 + u * 1.2);
+      }
       o.rotation.set(hash(i * 5.1) * TAU, hash(i * 6.1) * TAU, hash(i * 7.1) * TAU);
       o.scale.setScalar(0.7 + hash(i * 8.3) * 0.9);
       o.updateMatrix(); canopy.setMatrixAt(i, o.matrix);
@@ -376,10 +397,96 @@ export function createDendroFx() {
         if (list.length >= 3) seg(list[list.length - 1]!, list[0]!, list.length);
       }
 
+      // ===== TAMAN SUMERU: lantai arena berubah jadi padang rumput hijau berbunga
+      const G = st.grass;
+      if (G) {
+        const grow = sstep(0, 1.1, G.t), fade = 1 - sstep(G.dur - 1, G.dur, G.t), k2 = grow * fade, E = arenaEdgeR(g.wave) - 0.5;
+        grassFloor.visible = true; grassFloor.position.set(0, 0.04, 0); grassFloor.scale.setScalar(E * Math.min(1, 0.2 + grow));
+        (grassFloor.material as THREE.MeshBasicMaterial).opacity = 0.55 * k2;
+        for (let i = 0; i < 2600; i++) {
+          const rr = Math.sqrt(hash(i * 1.37)) * E, a = hash(i * 2.71) * TAU;
+          if (rr > E * (0.15 + grow)) continue;
+          const sw = Math.sin(t * 2.2 + rr * 0.6 + a * 3) * 0.18;
+          o.position.set(Math.sin(a) * rr, 0, Math.cos(a) * rr);
+          o.rotation.set(sw + (hash(i * 4.1) - 0.5) * 0.4, a, (hash(i * 5.3) - 0.5) * 0.4); o.quaternion.setFromEuler(o.rotation);
+          o.scale.set(1, (0.35 + hash(i * 6.7) * 0.55) * k2 + 0.001, 1);
+          put(grassBlade, i % 5 ? (i % 3 ? 0x4fbf3a : 0x6fd84a) : 0x9be85a);
+        }
+        for (let i = 0; i < 300; i++) {
+          const rr = Math.sqrt(hash(i * 7.13)) * E, a = hash(i * 3.31) * TAU;
+          if (rr > E * (0.15 + grow)) continue;
+          o.rotation.set(0, 0, 0); o.quaternion.identity();
+          o.position.set(Math.sin(a) * rr, 0.35 * k2 + Math.sin(t * 2 + i) * 0.03, Math.cos(a) * rr); o.scale.setScalar(k2);
+          put(flower, [0xfff4f8, 0xffb8e0, 0xfff08a, 0xc8f0ff][i % 4]!);
+        }
+        // butir cahaya heal naik dari rumput di sekitar hero
+        for (let i = 0; i < 14; i++) {
+          const a = i * 2.4 + t * 0.5, rr = 0.6 + (i % 5) * 0.5, y = ((t * 0.8 + i * 0.37) % 1) * 2.4;
+          billboard(cam); o.position.set(g.p.x + Math.sin(a) * rr, y, g.p.z + Math.cos(a) * rr); o.scale.setScalar(0.35); put(glow, i % 3 ? LEAF : GOLD, k2 * (1 - y / 2.4));
+        }
+      } else grassFloor.visible = false;
+
+      // ===== JERAT AKAR KUSUMA: sulur berbunga melilit tiap musuh
+      const VN = st.vines;
+      if (VN) {
+        const life = sstep(0, 0.35, VN.t) * (1 - sstep(VN.dur - 0.6, VN.dur, VN.t));
+        for (const id of VN.ids) {
+          const e = g.enemies.find((x) => x.id === id); if (!e || e.dead) continue;
+          const H = Math.max(0.9, e.r * 1.8), rad = e.r * 0.75 + 0.25;
+          for (let k = 0; k < 14; k++) {
+            const u = k / 13, a = u * TAU * 2.2 + t * 0.6 + id;
+            o.position.set(e.x + Math.sin(a) * rad, e.y + u * H * sstep(0, 0.5, VN.t), e.z + Math.cos(a) * rad);
+            o.rotation.set(0.6, a + PI / 2, 0.3); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(0.55);
+            put(leafSolid, k % 2 ? LEAF : EMERALD, life);
+            if (k % 3 === 0) { o.rotation.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(0.9); put(flower, k % 2 ? 0xffb8e0 : 0xfff4f8, life); }
+          }
+          o.rotation.set(0, -t, 0); o.quaternion.setFromEuler(o.rotation);
+          o.position.set(e.x, 0.1, e.z); o.scale.setScalar((e.r + 1) * 2); put(rune, EMERALD, 0.6 * life);
+        }
+      }
+
       // ===== ledakan & reaksi
       for (const b of st.bursts) {
         const u = clamp01(b.t / 0.85), f = 1 - u;
         o.rotation.set(0, b.t * 2, 0); o.quaternion.setFromEuler(o.rotation);
+        if (b.k === 6) {            // SPREAD: percikan zamrud + bintik ungu-listrik menyebar
+          billboard(cam); o.position.set(b.x, 1.2, b.z); o.scale.setScalar(b.r * 1.4 * (0.6 + u)); put(glow, LEAF, 1.1 * f);
+          for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU + b.x, rr = u * b.r; o.position.set(b.x + Math.sin(a) * rr, 1 + Math.sin(k + u * 6) * 0.6, b.z + Math.cos(a) * rr); o.scale.setScalar(0.6 * f); put(glow, k % 2 ? 0xc08aff : EMERALD, f * 1.2); }
+          continue;
+        } else if (b.k === 7) {     // LUNAR BLOOM: teratai bulan putih-biru mekar + halo bulan purnama
+          const open = sstep(0, 0.3, u);
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * TAU;
+            o.position.set(b.x + Math.sin(a) * open * 1.6, 0.6 + open * 0.6, b.z + Math.cos(a) * open * 1.6);
+            o.rotation.set(-(0.25 + open), a, 0, "YXZ"); o.quaternion.setFromEuler(o.rotation); o.rotation.order = "XYZ";
+            o.scale.setScalar(2 + open * 2); put(leaf, k % 2 ? 0xbfe4ff : 0xf4fbff, 1.3 * f);
+          }
+          o.rotation.set(0, b.t, 0); o.quaternion.setFromEuler(o.rotation);
+          o.position.set(b.x, 0.12, b.z); o.scale.setScalar(b.r * 2.2 * (0.4 + u)); put(wave, 0x7cc8ff, 1.5 * f);
+          o.scale.setScalar(b.r * 1.6); put(rune, 0xe8f6ff, 1.0 * f);
+          billboard(cam); o.position.set(b.x, 3.2, b.z); o.scale.setScalar(6 * (1 - u * 0.4)); put(glow, 0xe8f6ff, 1.3 * f);
+          o.position.set(b.x, 1.2, b.z); o.scale.setScalar(4 * f); put(glow, LEAF, 0.9 * f);
+          continue;
+        } else if (b.k === 8) {     // BURGEON: semburan benih berapi
+          billboard(cam); o.position.set(b.x, 2, b.z); o.scale.set(b.r * 0.8, 6 * f, 1); put(glow, 0xff8a3a, 1.2 * f);
+          o.position.set(b.x, 0.12, b.z); o.rotation.set(0, b.t, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(b.r * 2 * (0.4 + u)); put(wave, 0xffa64a, 1.3 * f);
+          continue;
+        } else if (b.k === 9) {     // STELLAR SWIRL: bintang-bintang hijau-mint berputar masuk
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * TAU + u * 7, rr = b.r * (1 - u) * (0.4 + (k % 4) * 0.2);
+            billboard(cam); o.position.set(b.x + Math.sin(a) * rr, 0.6 + (k % 3) * 0.5 + u, b.z + Math.cos(a) * rr); o.scale.setScalar(0.7); put(glow, k % 2 ? 0x9dffd8 : GOLD, 1.2 * f);
+          }
+          o.position.set(b.x, 0.12, b.z); o.rotation.set(0, -b.t * 4, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(b.r * 2 * (1 - u * 0.5)); put(rune, MINT, f);
+          continue;
+        } else if (b.k === 10) {    // LUNAR CRYSTALLIZE: kristal bulan-zamrud menyembul + kilau emas
+          for (let k = 0; k < 7; k++) {
+            const a = (k / 7) * TAU + b.x, rr = b.r * 0.55, h = 1.4 * sstep(0, 0.25, u) * f + 0.01;
+            o.position.set(b.x + Math.sin(a) * rr, -0.2, b.z + Math.cos(a) * rr);
+            o.rotation.set(Math.sin(a) * 0.35, a, Math.cos(a) * 0.35); o.quaternion.setFromEuler(o.rotation); o.scale.set(0.5, h, 0.5); put(edgeCry, k % 2 ? 0xe2f8d0 : 0xfff0c0);
+          }
+          billboard(cam); o.position.set(b.x, 1.2, b.z); o.scale.setScalar(3.6 * f); put(glow, 0xffe2a0, 1.1 * f);
+          continue;
+        }
         if (b.k === 0) {            // chain reaction: kilat zamrud + lingkar rune kecil
           o.position.set(b.x, 0.11, b.z); o.scale.setScalar((b.r + 1.2) * (1.4 + u * 1.6)); put(rune, res ? GOLD : EMERALD, 1.1 * f);
           billboard(cam); o.position.set(b.x, 1.3, b.z); o.scale.setScalar(3.4 * (1 - u * 0.6)); put(glow, LEAF, 1.2 * f);
