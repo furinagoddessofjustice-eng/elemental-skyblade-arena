@@ -582,7 +582,7 @@ export function createEntities() {
   /** Additive material whose vertex colours act as brightness, for gradient glows. */
   const addV = (color = 0xffffff) => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
   /** Brighter per-element tints for glows (the obsidian palette colour is too dark to glow). */
-  const TINT = [0x9fd8ff, 0xffd866, 0x6f8cff, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff, 0xf0c070];
+  const TINT = [0x9fd8ff, 0xffd866, 0x6f8cff, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff, 0xf0c070, 0xffffff, 0x9be85a];
   // soft light blooms, re-assigned every frame to projectiles and impacts
   // Billboard halos share one draw call rather than one transparent sprite per glow.
   const haloOpacity = new THREE.InstancedBufferAttribute(new Float32Array(HALOS), 1);
