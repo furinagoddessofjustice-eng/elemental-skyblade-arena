@@ -34,7 +34,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ali_shield: 1.0, ali_roar: 1.3, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -102,6 +102,24 @@ function noise(dur: number, vol: number, type: BiquadFilterType, freq: number, t
 }
 
 const SOUNDS: Record<string, () => void> = {
+  // ===== REVISI AUDIO: suara khas skill & ultimate hero =====
+  // Anastasya — es kristal: denting kristal tinggi + retakan es + desir dingin
+  ana_e: () => { [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 0.7, "sine", 0.05, f * 1.003, i * 0.05)); noise(0.25, 0.12, "highpass", 5000, 9000, 2); noise(0.9, 0.08, "bandpass", 3000, 1200, 3, 0.1); },
+  ana_q: () => { [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, 1.6, "sine", 0.045, f * 0.995, i * 0.08)); noise(1.8, 0.12, "bandpass", 2400, 6000, 2); noise(0.18, 0.2, "highpass", 4000, 8000, 1, 0.5); tone(220, 1.2, "triangle", 0.12, 110, 0.5); },
+  // Rinnedottir — cahaya suci: kilau naik + paduan nada terang
+  rinne_e: () => { [880, 1109, 1319, 1760].forEach((f, i) => tone(f, 0.9, "sine", 0.06, f * 1.5, i * 0.06)); noise(0.6, 0.05, "highpass", 6000, 10000, 1); },
+  rinne_q: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, 2.0, "sine", 0.06, f, i * 0.1); tone(f * 2, 1.6, "triangle", 0.02, f * 2, i * 0.1 + 0.03); }); noise(2.0, 0.07, "bandpass", 4000, 9000, 1); tone(130, 1.6, "sine", 0.18, 260, 0.2); },
+  // Il Capitano — es dengan bass berat: hantaman rendah + retak es
+  cap_e: () => { tone(55, 0.9, "sine", 0.5, 30); tone(110, 0.5, "triangle", 0.15, 55); noise(0.4, 0.18, "bandpass", 1800, 500, 2); noise(0.2, 0.1, "highpass", 4000, 7000, 1, 0.05); },
+  cap_q: () => { tone(48, 2.0, "sine", 0.55, 22); tone(72, 1.6, "sawtooth", 0.07, 36, 0.05); noise(1.6, 0.3, "lowpass", 700, 60, 1); noise(0.6, 0.12, "highpass", 3500, 7000, 2, 0.15); [784, 1047].forEach((f, i) => tone(f, 1.0, "sine", 0.03, f, 0.2 + i * 0.1)); },
+  // Pierro — dentuman petir: sambaran tajam lalu gemuruh panjang
+  pierro_e: () => { noise(0.08, 0.35, "highpass", 2500, 6000, 1); noise(0.9, 0.3, "lowpass", 1400, 120, 1, 0.04); tone(80, 0.8, "sine", 0.35, 35, 0.03); },
+  pierro_q: () => { noise(0.1, 0.4, "highpass", 2000, 7000, 1); noise(0.1, 0.35, "highpass", 2500, 6000, 1, 0.35); noise(2.2, 0.4, "lowpass", 1200, 50, 1, 0.08); tone(60, 2.0, "sine", 0.5, 24, 0.08); tone(1200, 0.3, "sawtooth", 0.04, 200, 0.05); },
+  // Gilgamesh — percikan senjata Gate of Babylon: denting logam beruntun + desing portal
+  gil_e: () => { for (let i = 0; i < 6; i++) { const f = 2200 + Math.random() * 1800; tone(f, 0.25, "triangle", 0.035, f * 0.7, i * 0.07); noise(0.05, 0.06, "bandpass", 5000, 2500, 3, i * 0.07); } tone(400, 0.7, "sine", 0.05, 1200); },
+  gil_q: () => { for (let i = 0; i < 12; i++) { const f = 1800 + Math.random() * 2400; tone(f, 0.3, "triangle", 0.03, f * 0.6, i * 0.09); noise(0.06, 0.06, "bandpass", 5200, 2200, 3, i * 0.09); } [523, 784, 1047, 1568].forEach((f, i) => tone(f, 1.4, "sine", 0.06, f, i * 0.1)); tone(70, 1.4, "sine", 0.3, 30, 0.2); },
+  // Ghost — rintihan hantu (diulang sepanjang ulti)
+  ghost_haunt: () => { tone(420, 1.2, "sine", 0.07, 300); tone(436, 1.2, "sine", 0.05, 290, 0.05); tone(630, 1.0, "triangle", 0.025, 420, 0.15); noise(1.2, 0.06, "bandpass", 900, 500, 6); },
   impact: () => { tone(62,.18,"sine",.3,26);noise(.08,.14,"lowpass",1200,160); },
   break: () => { noise(.45,.24,"bandpass",1800,280,2);tone(90,.5,"triangle",.2,32); },
   reaction: () => { tone(1047,.18,"triangle",.1,523);noise(.16,.09,"highpass",2800,800); },
@@ -391,7 +409,9 @@ function renderSfx(name: string): void {
 function prewarmSfx() {
   const names = Object.keys(SOUNDS);
   let k = 0;
-  const tick = () => { if (k >= names.length) return; renderSfx(names[k++]!); setTimeout(tick, 120); };
+  // REVISI ANTI KRESEK v12: tunda pra-render SFX selama musik sedang di-render (CPU audio tidak dipakai dua proses berat
+  //  sekaligus saat masuk arena), dan jarak antar-render 200 ms.
+  const tick = () => { if (k >= names.length) return; if (rendering.size > 0) { setTimeout(tick, 400); return; } renderSfx(names[k++]!); setTimeout(tick, 200); };
   setTimeout(tick, 800);
 }
 export function play(name: string) {
@@ -927,7 +947,10 @@ function startMusic(th: Theme, key: string) {
   // REVISI ANTI KRESEK: sequencer langsung (berat) TIDAK lagi berjalan bersamaan dengan proses render. Ia hanya
   //  dipakai sebagai cadangan bila render gagal atau belum selesai setelah 1.5 dtk (HP sangat lambat).
   // REVISI v11: cadangan baru setelah 5 dtk — di HP lambat sequencer langsung + render bersamaan = kresek di awal arena.
-  setTimeout(() => { if (!rendering.has(key) || !renderCache.has(key)) startLiveSeq(key); }, 5000);
+  // REVISI ANTI KRESEK v12: dulu kondisi ini salah (||) → saat render belum selesai setelah 5 dtk, sequencer langsung
+  //  TETAP dinyalakan bersamaan dengan render (penyebab kresek saat pertama masuk arena berat seperti Oda Nobunaga).
+  //  Kini cadangan hanya dipakai bila render benar-benar gagal (tidak sedang render & tidak ada di cache).
+  setTimeout(() => { if (!rendering.has(key) && !renderCache.has(key)) startLiveSeq(key); }, 5000);
 }
 function startLiveSeq(key: string) {
   if (!ctx || !musicBus || musicKey !== key || musicSrc || musicTimer) return;
