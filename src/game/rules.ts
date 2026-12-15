@@ -423,7 +423,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
   { name: "Rukkhadevata", element: "Dendro", eName: "Sanctuary of Skandha", qName: "Heart of Irminsul", eCd: 5, qCd: 25, rName: "Taman Sumeru", rCd: 14, tName: "Jerat Akar Kusuma", tCd: 16 },
-  { name: "Firman", element: "Air", eName: "Rantai Abyss", qName: "Tebasan Water Jet", eCd: 5, qCd: 18, rName: "Grimoire Bintang Biru", rCd: 15, tName: "Pedang Hitam Grimoire", tCd: 18 },
+  { name: "Firman", element: "Air", eName: "Rantai Abyss", qName: "Tebasan Water Jet", eCd: 4, qCd: 12, rName: "Grimoire Bintang Biru", rCd: 10, tName: "Pedang Hitam Grimoire", tCd: 12 },
 ];
 /** Indeks hero baru di HEROES. */
 export const GHOST_HERO = 6;
@@ -469,14 +469,19 @@ export const FIRMAN_HERO = 9;
  *  - R "Grimoire Bintang Biru": Grimoire terbuka, percikan bintang biru — kroco & boss elit/mini saling menyerang;
  *    World Boss terkena DEF −40% selama 5 dtk.
  *  - T "Pedang Hitam Grimoire": 10 dtk serangan biasa pakai pedang hitam, auto kritikal & cipratan air. Skill lain terkunci.
- *  - Q "Tebasan Water Jet": laser air super tipis dari jari sejauh ujung arena — tusukan lurus lalu tebasan ke samping.
+ *  - Q "Tebasan Water Jet": laser air dari jari sejauh ujung arena — tusukan lurus lalu tebasan putar 360° ke semua musuh.
+ *  - REVISI CD diperingan: E 4 dtk, R 10 dtk, T 12 dtk, Q 12 dtk.
  */
 export const FIRMAN = {
   atk: { dmg: [60, 64, 70, 140] as const, speed: 30, life: 1.1, r: 0.6, dur: [0.3, 0.3, 0.34, 0.6] as const, spoutR: 3.2 },
-  sword: { dur: 10, dmg: [95, 100, 110, 190] as const, range: 4.8, half: 1.25, splashR: 3.2, splash: 0.45, atkDur: [0.3, 0.3, 0.34, 0.52] as const },
+  /** REVISI: tebasan pedang hitam DIPERBESAR (jangkauan & damage) + aura air biru; hit ke-4 tebasan putar 360°. */
+  sword: { dur: 10, dmg: [125, 132, 145, 250] as const, range: 6.6, half: 1.55, splashR: 4.2, splash: 0.55, atkDur: [0.3, 0.3, 0.34, 0.52] as const },
   e: { chains: 20, range: 22, delay: 0.35, dmg: 85, r: 1.6, bind: 2.2, slow: 7, thornDps: 60, thornTick: 0.5 },
   r: { range: 28, charm: 6, wbDef: 0.4, wbDur: 5, foeDmg: 70, foeCd: 0.9 },
-  q: { aim: 0.45, thrust: 0.35, sweep: 1.05, arc: 1.25, w: 0.9, thrustDmg: 850, sweepDmg: 1100, len: 70 },
+  /** REVISI ulti megah: pengisian sigil air → tusukan water jet tebal → tebasan PUTAR PENUH 360° menebas SEMUA musuh. */
+  q: { aim: 0.6, thrust: 0.4, sweep: 1.35, arc: Math.PI * 2, w: 1.2, thrustDmg: 950, sweepDmg: 1250, len: 70 },
+  /** Lunar Bloom pasangan suami-istri (Firman + Rukkhadevata dalam satu party): semua reaksi Bloom auto kritikal & lebih kuat. */
+  couple: { bloomMul: 1.25 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
