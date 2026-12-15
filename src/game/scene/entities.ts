@@ -1744,7 +1744,7 @@ export function createEntities() {
     halo(f.x, 1.6 * f.r, f.z, 4 * f.r * fade, f.c, 0.45);
     if (Math.random() < 0.7) { const a = Math.random() * TAU, rr = (0.6 + Math.random()) * f.r; emit(f.c, f.x + Math.cos(a) * rr, Math.random() * 4 * f.r, f.z + Math.sin(a) * rr, 1, 3, -0.6, 0.45, 0.16); }
   });
-  // ---- Bilah sabit energi yang melesat lurus (Ali, Firman, Celestial Sovereign)
+  // ---- Bilah sabit energi yang melesat lurus (Ali, Ghost, Celestial Sovereign)
   // REVISI: lengkungan menghadap KE DEPAN (bentuk "n" dilihat dari belakang hero), bukan "U" terbalik.
   const bladeArcGeo = (() => { const g = new THREE.RingGeometry(0.72, 1, 40, 1, -PI * 0.42, PI * 0.84); g.rotateX(-PI / 2); g.rotateY(-PI / 2); return g; })();
   pool(FX.CRESCENT, 24, () => {
