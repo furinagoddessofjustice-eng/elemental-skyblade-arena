@@ -385,8 +385,9 @@ export function odaNobunagaHD(): BossRig {
   const cast = caster(), move = mover();
   // waktu dampak (detik sejak jurus dimulai) — selaras dengan odaAI di engine.ts
   // REVISI ROMBAK: tabel waktu disesuaikan dengan jurus baru odaAI (Hiki-uchi, Kurenai Tsuki, Shukuchi, Odachi, Kaeshi-giri…)
-  const SLASH: Record<number, readonly number[]> = { 0: [0.34, 0.74, 1.09], 2: [1.4], 4: [0.4], 9: [0.32, 0.7, 1.08], 15: [0.45, 0.7], 13: [0.54, 1.24, 1.94], 6: [0.7], 7: [1.0, 1.7, 1.92], 10: [0.52, 1.27], 19: [0.08, 0.24, 0.4] };
-  const SHOT: Record<number, readonly number[]> = { 2: [0.3, 0.6], 3: [0.48, 1.1, 1.72], 4: [1.12], 11: [0.65, 1.55, 2.45], 12: [0.4], 14: [1.2], 18: [0.38], 19: [0.62] };
+  // REVISI ODA v2: waktu dampak selaras kit baru (Heshikiri→Shisouka, Kurogane Battou, Tsuki Kuro, Odachi…)
+  const SLASH: Record<number, readonly number[]> = { 0: [0.34, 0.74, 1.09], 4: [0.4], 9: [0.32, 0.7, 1.08], 15: [0.45, 0.7], 13: [0.54, 1.24, 1.94], 6: [0.7], 7: [0.95, 2.0, 2.6], 10: [0.52, 1.27], 19: [0.08, 0.24, 0.4], 2: [1.4] };
+  const SHOT: Record<number, readonly number[]> = { 0: [1.6], 2: [0.62, 0.92], 4: [0.92], 13: [2.5], 18: [0.38], 19: [0.62] };
   let recoil = 0, lastShot = -1, flash = 0;
   return {
     root: r.root, scale: ODA.modelScale,
@@ -420,7 +421,8 @@ export function odaNobunagaHD(): BossRig {
         else if (a === 14 || a === 16) { rx = -2.95 + Math.sin(ct * 5) * 0.06; rz = 0.15; lx = -0.6; lz = -0.4; lean = -0.15; }
         else if (a === 17) { const u = sm((ct - 0.7) / 0.4); rx = -2.8 + 2.6 * u; lx = -2.6 + 2.3 * u; rz = 0.1; lz = -0.1; lean = -0.1 + 0.6 * u; }
         else if (a === 8) { const u = sm((ct - 1.0) / 0.35); rx = -2.7 + 2.8 * u; lx = -2.5 + 2.6 * u; rz = 0.05; lz = -0.05; lean = -0.15 + 0.65 * u; }
-        else if (a === 2 || a === 3 || a === 4 || a === 11) { lx = -1.2; rx = -0.7; tw = 0.3; }
+        else if (a === 3 || a === 11) { rx = -1.15; rz = -0.75; lx = -1.15; lz = 0.75; tw = 0; lean = -0.08; } // menyilangkan tangan memerintah senapan hantu
+        else if (a === 2 || a === 4) { lx = -1.2; rx = -0.7; tw = 0.3; }
       }
       arms(r, dt, rx, rz, lx, lz, k);
       r.st.tw = ease(r.st.tw, tw, b ? 18 : 6, dt); r.torso.rotation.y = r.st.tw;
@@ -428,7 +430,7 @@ export function odaNobunagaHD(): BossRig {
       r.head.rotation.y = ease(r.head.rotation.y, -r.st.tw * 0.7 + Math.sin(r.st.t * 0.5) * 0.08, 7, dt);
       r.head.rotation.x = ease(r.head.rotation.x, -r.st.lean * 0.3, 8, dt);
       // putaran badan penuh saat Badai Tanegashima / Pusaran Api
-      r.lift.rotation.y = b && a === 11 ? ct * 3.2 : b && a === 10 ? -sm((ct - 0.5) / 0.3) * TAU : 0;
+      r.lift.rotation.y = b && a === 10 ? -sm((ct - 0.5) / 0.3) * TAU : 0;
       (muzzle.material as THREE.SpriteMaterial).opacity = flash; muzzle.scale.setScalar(0.5 + flash * 0.9);
       (bladeFire.material as THREE.SpriteMaterial).opacity = (b ? 0.55 : 0.2) + Math.sin(t * 13) * 0.08 + (sl.i >= 0 ? 0.3 : 0);
       bladeFire.scale.set(0.5, 1.4 + Math.sin(t * 17) * 0.15, 1);
