@@ -441,6 +441,8 @@ export interface FirmanState {
   swordT: number;
   /** Ulti water jet: t waktu berjalan, yaw0 arah tusukan, yaw arah saat ini, dir arah tebasan (±1). */
   jet: { t: number; yaw0: number; yaw: number; dir: number; len: number; thrustDone: boolean; hit: number[] } | null;
+  /** REVISI: tebasan air HD pedang hitam (dibaca hydroFx). full = tebasan putar 360° (hit ke-4). */
+  slashes?: { x: number; z: number; yaw: number; t: number; r: number; s: number; full: boolean }[];
 }
 export interface Game {
   /** REVISI Lantai 75: status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
@@ -554,7 +556,7 @@ export function createGame(): Game {
     arthurSpeedT: 0,
     arthurSeals: 0,
     rukkha: { leaves: [], roots: [], link: null, waves: [], bursts: [], akasha: null, needles: [], grass: null, vines: null, bindBuff: 0 },
-    firman: { bullets: [], splashes: [], chains: [], grim: null, swordT: 0, jet: null },
+    firman: { bullets: [], splashes: [], chains: [], grim: null, swordT: 0, jet: null, slashes: [] },
     ghostW: 0, ghostRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
     worldKills: 0,
@@ -709,6 +711,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const reaction = !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
   // REVISI: reaksi apa pun yang melibatkan Firman (Air) dengan Dendro = LUNAR BLOOM, selalu kritikal
   if (reaction === "lunarBloom") o = { ...o, crit: true };
+  // REVISI Lunar Bloom pasangan suami-istri: Firman + Rukkhadevata satu party → SEMUA reaksi Bloom auto kritikal
+  const couple = g.party.includes(FIRMAN_HERO) && g.party.includes(RUKKHA_HERO);
+  if (couple && reaction === "bloom") o = { ...o, crit: true };
     const arthurMul = (g.arthurBuffT ?? 0) > 0 ? (1 + ARTHUR_Q.dmgBuff) : 1;
   // Akasha Blessing (ulti Rukkhadevata): +20% damage elemental/skill untuk tim
   const akashaMul = g.rukkha.akasha ? 1 + RUKKHA.q.dmgBuff : 1;
@@ -748,10 +753,11 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       puff(g,1,e.x,1,e.z,18,6);
     } else if (reaction === "bloom") {
       // DENDRO BLOOM: benih cahaya mekar di tubuh musuh lalu meledak — damage area ke musuh di sekitarnya
-      hit.damage *= 1.25;
+      hit.damage *= 1.25 * (couple ? FIRMAN.couple.bloomMul : 1);
+      if (couple) hit.crit = true;
       const B = RUKKHA.bloom, mul = g.rukkha.akasha ? 1 + RUKKHA.q.resonance : 1;
       for (const other of g.enemies) if (other !== e && !other.dead && d2(e.x, e.z, other.x, other.z) <= (B.r + other.r) * (B.r + other.r))
-        damage(g, other, base * B.mul * mul, { c: 9, source: RUKKHA_HERO, reaction: false });
+        damage(g, other, base * B.mul * mul, { c: 9, source: RUKKHA_HERO, reaction: false, crit: couple });
       g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 5, r: B.r });
       puff(g, 9, e.x, e.r + 0.5, e.z, 22, 7);
     } else if (reaction === "spread") {
@@ -762,7 +768,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       puff(g, 9, e.x, e.r + 0.4, e.z, 16, 6); puff(g, 3, e.x, e.r + 0.4, e.z, 10, 6);
     } else if (reaction === "lunarBloom") {
       // LUNAR BLOOM (Firman × Rukkhadevata): teratai bulan dari air & cahaya daun mekar, semua ledakannya kritikal
-      hit.damage *= RX.lunarBloom; hit.crit = true;
+      hit.damage *= RX.lunarBloom * (couple ? FIRMAN.couple.bloomMul : 1); hit.crit = true;
       for (const other of g.enemies) if (other !== e && !other.dead && d2(e.x, e.z, other.x, other.z) <= (RX.lunarBloomR + other.r) ** 2)
         damage(g, other, base * RX.lunarBloomAoe, { c: 10, source: RUKKHA_HERO, reaction: false, crit: true });
       g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 7, r: RX.lunarBloomR });
@@ -2799,12 +2805,19 @@ function firmanAttack(g: Game, s: number) {
     const S = FIRMAN.sword;
     faceTarget(g, S.range + 2);
     const dmg = S.dmg[s as 0 | 1 | 2 | 3] ?? 95;
-    meleeArc(g, S.range, s === 3 ? Math.PI : S.half, dmg, { ...FIRMAN_HIT, crit: true });
-    const fx = p.x + Math.sin(p.yaw) * 2.2, fz = p.z + Math.cos(p.yaw) * 2.2;
-    areaDamage(g, fx, fz, S.splashR, dmg * S.splash, { ...FIRMAN_HIT, crit: true, reaction: false });
-    firmanSplash(g, fx, fz, S.splashR, 1);
-    addFx(g, FX.SLASH, p.x, 1.1, p.z, 0.26, S.range, p.yaw + (s % 2 ? 0.3 : -0.3), 10, s % 2);
-    p.x += Math.sin(p.yaw) * 0.4; p.z += Math.cos(p.yaw) * 0.4;
+    const full = s === 3;
+    meleeArc(g, full ? S.range * 1.1 : S.range, full ? Math.PI : S.half, dmg, { ...FIRMAN_HIT, crit: true });
+    const fx = p.x + Math.sin(p.yaw) * (full ? 0 : 2.6), fz = p.z + Math.cos(p.yaw) * (full ? 0 : 2.6);
+    areaDamage(g, fx, fz, full ? S.splashR * 1.4 : S.splashR, dmg * S.splash, { ...FIRMAN_HIT, crit: true, reaction: false });
+    firmanSplash(g, fx, fz, full ? S.splashR * 1.4 : S.splashR, 1);
+    // tebasan air HD (biru) — digambar hydroFx; FX.SLASH lama tetap sebagai kilatan tipis
+    const sl = (st.slashes ??= []);
+    sl.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, r: full ? S.range * 1.1 : S.range, s, full });
+    if (sl.length > 8) sl.shift();
+    addFx(g, FX.SLASH, p.x, 1.1, p.z, 0.22, S.range, p.yaw + (s % 2 ? 0.3 : -0.3), 10, s % 2);
+    puff(g, 10, fx, 1, fz, full ? 26 : 14, full ? 9 : 6);
+    if (full) g.shake = Math.max(g.shake, 0.25);
+    p.x += Math.sin(p.yaw) * 0.55; p.z += Math.cos(p.yaw) * 0.55;
     sfx(g, s === 3 ? "firman_sword_heavy" : "firman_sword");
     return S.atkDur[s as 0 | 1 | 2 | 3] ?? 0.3;
   }
@@ -2899,13 +2912,21 @@ function firmanJet(g: Game, h: Game["heroes"][number]) {
   g.banner = { text: "TEBASAN WATER JET", t: 1.4 };
   sfx(g, "firman_jet");
 }
+/** REVISI: cipratan darah BANYAK saat ditusuk/ditebas water jet (genangan + semburan). */
 function firmanBlood(g: Game, e: Enemy, yaw: number) {
-  for (let i = 0; i < 3; i++) addFx(g, FX.BLOOD, e.x + (rnd() - 0.5) * e.r * 2, 0.03, e.z + (rnd() - 0.5) * e.r * 2, 3.5, 0.8 + rnd() * 0.9 + e.r * 0.3, yaw + (rnd() - 0.5), 4, (e.id + i) % 7);
-  puff(g, 4, e.x, enemyAimY(e), e.z, 10, 6);
+  const n = g.fx.length < 380 ? 7 : 3;
+  for (let i = 0; i < n; i++) {
+    const d = rnd() * (1.2 + e.r), a = yaw + (rnd() - 0.5) * 1.4;
+    addFx(g, FX.BLOOD, e.x + Math.sin(a) * d, 0.03, e.z + Math.cos(a) * d, 4, 0.8 + rnd() * 1.2 + e.r * 0.35, a, 4, (e.id + i) % 7);
+  }
+  puff(g, 4, e.x, enemyAimY(e), e.z, 24, 9);
+  puff(g, 4, e.x, enemyAimY(e) + 0.4, e.z, 12, 5);
+  firmanSplash(g, e.x, e.z, 1.2 + e.r * 0.5, 4);
 }
 function firmanUpdate(g: Game, dt: number) {
   const st = g.firman, p = g.p;
   st.swordT = max0(st.swordT - dt);
+  if (st.slashes) { for (const s of st.slashes) s.t += dt; if (st.slashes.some((s) => s.t > 0.5)) st.slashes = st.slashes.filter((s) => s.t <= 0.5); }
   // peluru air homing
   for (const b of st.bullets) {
     b.life -= dt; b.age += dt;
@@ -2975,21 +2996,25 @@ function firmanUpdate(g: Game, dt: number) {
         damage(g, e, Q.thrustDmg, { ...FIRMAN_HIT, crit: true });
         firmanBlood(g, e, J.yaw0);
       }
-      g.shake = Math.max(g.shake, 0.5);
+      g.shake = Math.max(g.shake, 0.7);
+      g.hitstop = Math.max(g.hitstop, 0.06);
       sfx(g, "firman_pierce");
     }
     const s0 = Q.aim + Q.thrust;
     if (J.t > s0 && J.t <= s0 + Q.sweep) {
       const k = (J.t - s0) / Q.sweep, ease = k * k * (3 - 2 * k);
-      const prev = J.yaw;
-      J.yaw = J.yaw0 + J.dir * Q.arc * ease;
-      const lo = Math.min(prev, J.yaw) - 0.03, hi = Math.max(prev, J.yaw) + 0.03;
+      const prevSw = Q.arc * ((Math.max(0, J.t - dt - s0) / Q.sweep) ** 2 * (3 - 2 * Math.max(0, J.t - dt - s0) / Q.sweep));
+      const nowSw = Q.arc * ease;
+      J.yaw = J.yaw0 + J.dir * nowSw;
       for (const e of g.enemies) {
         if (e.dead || e.spawnT > 0 || J.hit.includes(e.id)) continue;
         const d = Math.sqrt(d2(p.x, p.z, e.x, e.z));
         if (d > J.len + e.r) continue;
-        const a = J.yaw0 + angDiff(Math.atan2(e.x - p.x, e.z - p.z), J.yaw0), pad = Math.atan2(e.r, Math.max(d, 0.5));
-        if (a + pad < lo || a - pad > hi) continue;
+        // sudut relatif searah tebasan (0..2π) — mendukung tebasan putar penuh 360°
+        let rel = (Math.atan2(e.x - p.x, e.z - p.z) - J.yaw0) * J.dir;
+        rel = ((rel % TAU) + TAU) % TAU;
+        const pad = Math.atan2(e.r, Math.max(d, 0.5)) + 0.03;
+        if (rel - pad > nowSw || rel + pad < prevSw) continue;
         J.hit.push(e.id);
         damage(g, e, Q.sweepDmg, { ...FIRMAN_HIT, crit: true });
         firmanBlood(g, e, J.yaw + J.dir * Math.PI / 2);
