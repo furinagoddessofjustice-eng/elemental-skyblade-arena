@@ -3,7 +3,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createGame, startGame, startWorldBossTest, step, FX } from "./engine";
+import { createGame, startGame, startWorldBossTest, step, FX, loversReady } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
 import { initAudio, play, setMasterVolume, setMusicEnabled, updateChapterBgm, stopGameplayMusic } from "./audio";
@@ -179,6 +179,9 @@ function syncHud() {
     active: g.active,
     heroes: g.heroes.map((h) => ({ rCd: h.rCd, tCd: h.tCd ?? 0, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
+    loversOn: loversReady(g),
+    loversCd: g.loversCd,
+    loversActive: !!g.lovers,
     dashCd: g.p.dashCd,
     boss: boss ? { hp: boss.hp, max: boss.maxHp, name: boss.boss === KING_BOSS ? KING.title : boss.eliteMini ? `ELIT · ${MINI_BOSSES[boss.mini ?? 0]?.name ?? ""}` : bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
     stacks: g.bossKills,
@@ -548,6 +551,7 @@ export default function GameScreen() {
       keys.add(c);
       if (c === "KeyE") input.skill = true;
       else if (c === "KeyR") input.skill2 = true;
+      else if (c === "KeyG") input.lovers = true;
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
