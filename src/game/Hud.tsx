@@ -30,6 +30,8 @@ import {
   CheckCircle2,
   Settings2,
   Leaf,
+  Droplets,
+  Sprout,
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
@@ -53,8 +55,14 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Wind, text: "text-emerald-400", ring: "border-emerald-400", bg: "bg-emerald-500", title: "King of Britania" },
   { icon: Swords, text: "text-slate-200", ring: "border-slate-300", bg: "bg-slate-400", title: "Petualang Pemula" },
   { icon: Shield, text: "text-[#f0c070]", ring: "border-[#e2b66a]", bg: "bg-[#c99a4a]", title: "Shielder Padang Pasir" },
-  { icon: Leaf, text: "text-[#8fdc3a]", ring: "border-[#7ccd2a]", bg: "bg-[#4f9a1c]", title: "Dewi Irminsul (Dendro)" },
+  { icon: Leaf, text: "text-[#8fdc3a]", ring: "border-[#7ccd2a]", bg: "bg-[#4f9a1c]", title: "Dewi Irminsul · EKSKLUSIF" },
+  { icon: Droplets, text: "text-[#5cbcff]", ring: "border-[#3aa8ff]", bg: "bg-[#1d5fa8]", title: "Penyihir Grimoire (Air)" },
 ];
+/** Ikon tombol R & T per hero (yang tidak tercantum pakai ikon rantai). */
+const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen };
+const T_ICON: Record<number, LucideIcon> = { 8: Flower2, 9: Sword };
+/** Warna label reaksi (indeks palet). */
+const REACT_TEXT: Record<number, string> = { 0: "text-cryo", 2: "text-obsidian", 3: "text-electro", 4: "text-[#ff7a4a]", 5: "text-emerald-300", 7: "text-[#e2b66a]", 9: "text-[#9be85a]", 10: "text-[#7cc8ff]" };
 const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
 
 /** Seal Thirteen: 13 lambang perisai ksatria Meja Bundar melingkari tombol Excalibur (Q). Menyala satu per satu. */
@@ -1109,7 +1117,7 @@ export function Hud() {
 
       {s.reactions.length > 0 && (
         <div className="absolute inset-x-0 top-[36%] flex flex-col items-center gap-0.5">
-          {s.reactions.map((r, i) => <span key={`${r.text}-${i}`} className={`text-[11px] font-bold drop-shadow ${r.c === 9 ? "text-[#9be85a]" : "text-holy"}`}>{r.text}</span>)}
+          {s.reactions.map((r, i) => <span key={`${r.text}-${i}`} className={`text-[11px] font-bold drop-shadow ${REACT_TEXT[r.c] ?? "text-holy"}`}>{r.text}</span>)}
         </div>
       )}
 
@@ -1218,6 +1226,15 @@ export function Hud() {
             <span>{s.akasha > 0 ? `Akasha ${s.akasha.toFixed(1)}s` : ""}</span>
           </div>
         )}
+        {(s.grass > 0 || s.reactPen > 0) && (
+          <div className="mt-0.5 flex items-center justify-between gap-2 px-0.5 text-[9px] font-bold text-[#a6ec5c] drop-shadow">
+            <span>{s.grass > 0 ? `Taman Sumeru ${s.grass.toFixed(1)}s` : ""}</span>
+            <span>{s.reactPen > 0 ? `Penetrasi Reaksi +20% ${s.reactPen.toFixed(1)}s` : ""}</span>
+          </div>
+        )}
+        {s.firmanSword > 0 && (
+          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#7cc8ff] drop-shadow">Pedang Hitam · auto kritikal {s.firmanSword.toFixed(1)}s</div>
+        )}
       </div>
 
       {/* Kontrol sentuh */}
@@ -1270,7 +1287,13 @@ export function Hud() {
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
           <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
-            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : <Link className={`size-5 ${L.text}`} />}
+            {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : (() => { const I = R_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
+          </Btn>
+        )}
+        {/* Skill ke-3 (T / F): Rukkhadevata & Firman */}
+        {hero.tName && (
+          <Btn label={`Skill: ${hero.tName}`} hint="T" size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
+            {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
         {/* Dash */}
