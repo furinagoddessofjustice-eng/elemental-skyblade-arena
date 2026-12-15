@@ -46,6 +46,9 @@ export interface Hud {
   ghostW: number;
   /** Arthur: segel Excalibur yang sudah terkumpul (0-13). */
   arthurSeals: number;
+  /** Rukkhadevata: sisa detik Akasha Blessing (ulti) & rantai Segel Irminsul (E). */
+  akasha: number;
+  sanctuary: number;
   plunge: boolean;
   envLabel: string;
   bossTest: boolean;
@@ -84,6 +87,8 @@ export const useHud = create<Hud>(() => ({
   taunt: 0,
   ghostW: 0,
   arthurSeals: 0,
+  akasha: 0,
+  sanctuary: 0,
   plunge: false,
   envLabel: "",
   bossTest: false,
