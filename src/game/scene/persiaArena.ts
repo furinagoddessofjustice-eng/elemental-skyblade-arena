@@ -598,45 +598,18 @@ export function createPersiaArena(radius: number, mode: "desert" | "palace"): Pe
   if (palace) {
     // REVISI Cyrus (sesuai gambar referensi): matahari senja keemasan tenggelam di balik gurun + awan jingga + bintang pertama
     // REVISI SUBUH: matahari baru terbit — setengah piringan di cakrawala, sinar fajar menyebar, bintang fajar (Venus)
-    // REVISI v3 SUBUH JAM 4: matahari BELUM terbit — hanya semburat biru-ungu redup di cakrawala timur, bintang masih
-    //  terang, bintang fajar (Venus) bersinar, awan gelap kebiruan, KABUT TEBAL bergulung di tanah, dan BEKAS PERTEMPURAN
-    //  semalam di luar arena: tombak & perisai patah, kereta perang terbalik, bara & asap yang masih mengepul, obor penjaga.
-    const sunG = glowSprite(0x6a6ab0, 340, 0.4); sunG.material.fog = false; sunG.position.set(40, -20, -470); group.add(sunG);
-    const sunG2 = glowSprite(0xc07a8a, 160, 0.18); sunG2.material.fog = false; sunG2.position.set(40, -10, -468); group.add(sunG2);
-    const venus = glowSprite(0xf4f0ff, 20, 1); venus.material.fog = false; venus.position.set(-180, 120, -430); group.add(venus);
-    const gx = new THREE.Mesh(new THREE.PlaneGeometry(900, 220), new THREE.MeshBasicMaterial({ map: galaxyTexture(), transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const sunG = glowSprite(0xffb070, 300, 0.7); sunG.material.fog = false; sunG.position.set(40, 14, -470); group.add(sunG);
+    const sunD = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false })); sunD.position.set(40, 6, -472); sunD.lookAt(0, 20, 0); group.add(sunD);
+    const rayM = new THREE.MeshBasicMaterial({ color: 0xffd0a0, transparent: true, opacity: 0.12, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    { const rg = new THREE.PlaneGeometry(14, 420).translate(0, 210, 0); for (let k = 0; k < 9; k++) { const ray = new THREE.Mesh(rg, rayM); ray.position.set(40, 6, -474); ray.rotation.z = (k - 4) * 0.2; group.add(ray); } }
+    const venus = glowSprite(0xf4f0ff, 16, 0.9); venus.material.fog = false; venus.position.set(-180, 160, -430); group.add(venus);
+    const ec = new THREE.Sprite(new THREE.SpriteMaterial({ map: eclipseTexture(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.0 }));
+    ec.scale.set(140, 140, 1); ec.position.set(40, 36, -468); group.add(ec);
+    const gx = new THREE.Mesh(new THREE.PlaneGeometry(900, 220), new THREE.MeshBasicMaterial({ map: galaxyTexture(), transparent: true, opacity: 0.1, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     gx.position.set(-60, 260, -300); gx.rotation.set(0.6, 0.25, -0.5); group.add(gx);
-    const cloudM = new THREE.MeshBasicMaterial({ color: 0x2c3252, transparent: true, opacity: 0.75, fog: false, depthWrite: false });
+    const cloudM = new THREE.MeshBasicMaterial({ color: 0xffb4b8, transparent: true, opacity: 0.5, fog: false, depthWrite: false });   // awan fajar merah muda
     for (let k = 0; k < 7; k++) { const cl = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), cloudM); cl.scale.set(60 + k * 12, 5 + (k % 3) * 2, 12); cl.position.set(-220 + k * 75, 70 + (k % 3) * 22, -440 + (k % 2) * 30); group.add(cl); }
-    // kabut subuh tebal: lapisan bertumpuk yang bergulung pelan
-    const mistTex = dustTexture();
-    const mistM = new THREE.MeshBasicMaterial({ map: mistTex, color: 0x7a86a8, transparent: true, opacity: 0.28, depthWrite: false });
-    const mists: THREE.Mesh[] = [];
-    for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU, d = R + 6 + (k % 3) * 9; const m = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), mistM); m.rotation.x = -PI / 2; m.position.set(Math.cos(a) * d, 0.6 + (k % 4) * 0.5, Math.sin(a) * d); group.add(m); mists.push(m); }
-    // bekas pertempuran
-    const darkM = new THREE.MeshLambertMaterial({ color: 0x3a2e26 }), ironM = new THREE.MeshLambertMaterial({ color: 0x4a4c56 }), goldM = new THREE.MeshLambertMaterial({ color: 0x8a6a2a });
-    const spearG = new THREE.CylinderGeometry(0.05, 0.05, 3.2, 5), shieldG = new THREE.CylinderGeometry(0.75, 0.75, 0.12, 14), wheelG = new THREE.TorusGeometry(0.9, 0.1, 6, 14), boxG = new THREE.BoxGeometry(2.2, 0.9, 1.3);
-    const embers: { sp: THREE.Sprite; gl: THREE.Sprite; i: number }[] = [], smokes: { m: THREE.Sprite; x: number; z: number; p: number }[] = [];
-    const smokeM = new THREE.SpriteMaterial({ map: mistTex, color: 0x3a3a48, transparent: true, opacity: 0.4, depthWrite: false });
-    for (let k = 0; k < 18; k++) {
-      const a = r() * TAU, d = R + 3 + r() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      for (let j = 0; j < 3; j++) { const sp = new THREE.Mesh(spearG, darkM); sp.position.set(x + (r() - 0.5) * 3, 0.9, z + (r() - 0.5) * 3); sp.rotation.set((r() - 0.5) * 1.6, r() * TAU, (r() - 0.5) * 1.6); group.add(sp); }
-      const sh = new THREE.Mesh(shieldG, k % 3 ? ironM : goldM); sh.position.set(x + 1, 0.15, z - 0.6); sh.rotation.set((r() - 0.5) * 0.6, r() * TAU, (r() - 0.5) * 0.6); group.add(sh);
-      if (k % 4 === 0) { const ch = new THREE.Mesh(boxG, darkM); ch.position.set(x, 0.5, z); ch.rotation.set(0, r() * TAU, 0.35); group.add(ch); const wh = new THREE.Mesh(wheelG, darkM); wh.position.set(x + 1.2, 0.9, z); wh.rotation.set(0, r() * TAU, 0.3); group.add(wh); }
-      if (k % 2 === 0) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameO, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 })); sp.position.set(x, 0.5, z); sp.scale.set(1.1, 1.4, 1); group.add(sp);
-        const gl = glowSprite(0xff7a30, 5, 0.45); gl.position.set(x, 0.6, z); group.add(gl); embers.push({ sp, gl, i: k });
-        for (let j = 0; j < 3; j++) { const m = new THREE.Sprite(smokeM); group.add(m); smokes.push({ m, x, z, p: j / 3 }); }
-      }
-    }
-    anim.push((t) => {
-      sunG.material.opacity = 0.36 + Math.sin(t * 0.3) * 0.04; venus.material.opacity = 0.8 + Math.sin(t * 1.3) * 0.15;
-      for (let k = 0; k < mists.length; k++) { const m = mists[k]!; m.rotation.z = t * 0.02 * (k % 2 ? 1 : -1); }
-      mistM.opacity = 0.26 + Math.sin(t * 0.25) * 0.04;
-      for (const e of embers) { const f = 1 + Math.sin(t * 9 + e.i) * 0.15; e.sp.scale.set(1.1 * (2 - f), 1.4 * f, 1); e.gl.material.opacity = 0.35 + Math.sin(t * 7 + e.i) * 0.12; }
-      for (const s2 of smokes) { const u = (t * 0.12 + s2.p) % 1; s2.m.position.set(s2.x + u * 2.5, 0.8 + u * 9, s2.z + u * 1.2); s2.m.scale.setScalar(1.5 + u * 6); }
-      smokeM.opacity = 0.35;
-    });
+    anim.push((t) => { sunG.material.opacity = 0.64 + Math.sin(t * 0.5) * 0.06; ec.material.opacity = 0; rayM.opacity = 0.1 + Math.sin(t * 0.4) * 0.03; venus.material.opacity = 0.75 + Math.sin(t * 1.3) * 0.15; });
   }
 
   // ---------- partikel debu pasir (gurun) / bara biru & kunang emas (istana)
@@ -673,9 +646,8 @@ export const PERSIA_THEME = {
 /** REVISI: Persepolis saat SUBUH (Lantai 60) — fajar merekah: cakrawala emas-persik, langit mawar-lavender, puncak
  *  biru nila dengan bintang terakhir yang memudar, kabut pagi tipis kemerahan. */
 export const PERSEPOLIS_THEME = {
-  // REVISI v3 SUBUH JAM 4: masih GELAP — langit nila pekat, cakrawala hanya semburat biru-ungu redup, kabut tebal kebiruan
-  skyBot: 0x4a4a6e, skyMid: 0x1e2444, skyTop: 0x070a1a, cloud: 0x2a3050, sun: 0x8a8ab8, fog: 0x262c44,
-  hemiSky: 0x5a6a9a, hemiGnd: 0x1a1820, hemiInt: 0.95, dlCol: 0x9aa8d8, dlInt: 1.05,
+  skyBot: 0xffc898, skyMid: 0xd8a0bc, skyTop: 0x2a3a7a, cloud: 0xffc4c0, sun: 0xffe2b0, fog: 0xd8b8b4,
+  hemiSky: 0xece0f4, hemiGnd: 0x5a4a50, hemiInt: 1.32, dlCol: 0xffd2a8, dlInt: 1.9,
   floor: 0xffffff, stone: 0xb89a70, ruin: 0xd8c09a, rune1: 0x4a8aff, rune2: 0xe8c050, cry: 0x4a8aff, cryEm: 0x1a3a8a,
-  mote1: 0xffb070, mote2: 0xc8d4ff, fall: 0, stars: 0.85, eclipse: 0, voidHole: 0, grass: false,
+  mote1: 0xffe4c4, mote2: 0xfff0d8, fall: 0, stars: 0.16, eclipse: 0, voidHole: 0, grass: false,
 } as const;
