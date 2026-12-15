@@ -36,7 +36,8 @@ import {
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
 import { useSettings, type Quality } from "./settings";
-import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
 import { Lock } from "lucide-react";
 import { held, input, joy } from "./input";
@@ -1294,6 +1295,12 @@ export function Hud() {
         {hero.tName && (
           <Btn label={`Skill: ${hero.tName}`} hint="T" size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
             {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
+          </Btn>
+        )}
+        {/* REVISI Kekasih: khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
+        {s.loversOn && (
+          <Btn label="Kekasih: Firman × Rukkhadevata" hint="G" size="size-12" pos="right-[11.2rem] bottom-[9rem]" ring="border-pink-300/80" cd={s.loversCd} max={LOVERS_CD} lit={s.loversActive} onPress={() => (input.lovers = true)}>
+            <Heart className={`size-5 text-pink-300 ${s.loversCd <= 0 ? "fill-pink-300/70 drop-shadow-[0_0_6px_rgba(249,168,212,0.9)]" : ""}`} />
           </Btn>
         )}
         {/* Dash */}
