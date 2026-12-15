@@ -250,6 +250,17 @@ export function createDendroFx() {
         pb.add(taper([b, [(b[0] + tip[0]) / 2, b[1] + 1, (b[2] + tip[2]) / 2], tip], 0.9, 0.15, 10, 7), BARK2);
         clusters.push([tip[0], tip[1], tip[2], 7]);
       }
+      // REVISI: ranting halus lebih indah — tiap dahan bertunas ranting kecil melengkung-ikal dengan kuncup cahaya
+      for (let k = 0; k < 4; k++) {
+        const u = 0.3 + k * 0.17, b = P(u, y0 + (y1 - y0) * Math.min(1, u * 1.3) + 4), s2 = k % 2 ? 1 : -1, aa = a + s2 * (0.9 + hash(i * 5 + k) * 0.5), L2 = 5 + hash(i + k * 3) * 4;
+        const m1: V3 = [b[0] + Math.sin(aa) * L2 * 0.5, b[1] + 2.5, b[2] + Math.cos(aa) * L2 * 0.5];
+        const m2: V3 = [b[0] + Math.sin(aa) * L2, b[1] + 2.2, b[2] + Math.cos(aa) * L2];
+        const curl: V3 = [m2[0] + Math.sin(aa + s2 * 1.6) * 1.2, m2[1] - 0.6, m2[2] + Math.cos(aa + s2 * 1.6) * 1.2];
+        pb.add(taper([b, m1, m2, curl], 0.55, 0.08, 14, 6), k % 2 ? BARK : BARK2);
+        veins.add(taper([m1, m2, curl], 0.09, 0.03, 10, 4), VEIN2, [0, 0, 0], [0, 0, 0], 1, "glow");
+        veins.add(sph(0.45, 8, 6), k % 2 ? 0xffe68a : 0xc8fff0, curl, [0, 0, 0], 1, "glow");
+        clusters.push([m2[0], m2[1], m2[2], 5]);
+      }
     }
     // kluster mahkota di puncak
     clusters.push([0, 46, 6, 15], [6, 50, -6, 12], [-7, 49, -4, 12], [0, 42, -8, 13], [10, 44, 4, 12], [-10, 44, 4, 12]);
