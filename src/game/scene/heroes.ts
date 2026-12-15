@@ -2,7 +2,7 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, FIRMAN, GIL_Q } from "../rules";
+import { ARTHUR_E, GHOST, GIL_Q } from "../rules";
 import type { Game } from "../engine";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 
@@ -973,7 +973,7 @@ function capitano(): HeroView {
  *  jubah belakang biru tua, sarung tangan putih, sepatu bot putih-emas. Menyangga bola energi ungu di tangan kiri.
  *  Badan lebih jangkung dari hero pria lain. */
 function pierro(): HeroView {
-  const r = makeRig(1.22); // Pierro jangkung: tertinggi di antara hero pria (Gilgamesh 1.18 / Firman 1.13)
+  const r = makeRig(1.22); // Pierro jangkung: tertinggi di antara hero pria (Gilgamesh 1.18 / Ghost 1.13)
   r.head.position.y = 0.64;
   const SK = 0xf0d9cb, HAIR = 0xe6e9f1, HAIR2 = 0xbcc2d3, WH = 0xf5f6fa, WH2 = 0xd8dbe6, BLU = 0x2a3fb0, BLU2 = 0x1d2a7c;
   const NV = 0x1b1f3d, NV2 = 0x2c3366, NV3 = 0x12142a, GOLD = 0xd6b268, GOLD2 = 0x9c7a36, BK = 0x121219, ORB = 0xb36bff;
@@ -1844,19 +1844,19 @@ function arthur(): HeroView {
   };
 }
 
-// ================================================================ Ghost (dulu Firman; hero pemula, tanpa elemen)
-/** Firman "The Adventurer" sesuai concept sheet: rambut hitam jabrik, mata biru, mantel putih kerah tinggi,
+// ================================================================ Ghost (dulu Ghost; hero pemula, tanpa elemen)
+/** Ghost "The Adventurer" sesuai concept sheet: rambut hitam jabrik, mata biru, mantel putih kerah tinggi,
  *  jubah biru tua berlapis putih dengan tepi & lambang bintang emas, baju dalam hitam, pelindung bahu/lutut emas
  *  ber-permata biru, sabuk kulit, sarung tangan hitam berpelindung emas.
- *  Senjata berganti kapan saja (g.firmanW): 0 pedang, 1 busur emas, 2 tombak emas, 3 kapak emas. */
-function firman(): HeroView {
+ *  Senjata berganti kapan saja (g.ghostW): 0 pedang, 1 busur emas, 2 tombak emas, 3 kapak emas. */
+function ghost(): HeroView {
   const r = makeRig(1.13); // disamakan dengan patokan pria (Gilgamesh 1.18 / Arthur 1.08)
   r.head.position.y = 0.662; // REVISI 4: leher tetap terlihat, kepala tidak melayang
   r.head.scale.setScalar(0.85); // REVISI 4: kepala dikecilkan — proporsi petualang dewasa, tidak kebesaran
   const SKIN = 0xf6d3b5, HAIR = 0x111219, HAIR2 = 0x262a3a, EYE = 0x2f6fe0, COAT = 0xf4f5fa, COAT2 = 0xd6d9e6;
   const NAVY = 0x2c3192, NAVY2 = 0x1c1f62, BLACK = 0x17181f, BLACK2 = 0x2a2c36, GOLD = 0xe6b54c, GOLD2 = 0xa9782a;
   const BELT = 0x5b3a22, GEM = 0x5aa8ff, STEEL = 0xeaf0fa, STEEL2 = 0xb7c2d6;
-  // ===== Firman HD (REVISI 3): "The Adventurer" sesuai foto — jaket putih pas badan bertepi biru-emas (TANPA jubah/tudung),
+  // ===== Ghost HD (REVISI 3): "The Adventurer" sesuai foto — jaket putih pas badan bertepi biru-emas (TANPA jubah/tudung),
   // baju dalam hitam, leher terlihat, rambut hitam jabrik rapi
   animeBody(r, { skin: SKIN, top: BLACK, arm: COAT, hand: BLACK, leg: BLACK2, boot: BLACK, w: 1.02 });
   const OPEN = 0.62; // celah depan mantel (radian)
@@ -1947,12 +1947,8 @@ function firman(): HeroView {
   // ---- senjata (dibangun sepanjang +Y; gagang di titik genggam = 0) + kepalan sarung tangan membungkus gagang
   const hold = (parent: THREE.Object3D) => { const gg = grp(parent, 0, -0.6, 0); gg.rotation.x = PI / 2; return gg; };
   /** Kepalan sarung tangan hitam yang benar-benar menggenggam gagang: 4 jari melingkar, ibu jari, punggung tangan & pelindung emas. */
-  const fist = (pb: PB, y = 0, rad = 0.026) => {
-    for (let i = 0; i < 4; i++) pb.add(new THREE.TorusGeometry(rad + 0.011, 0.0115, 8, 16, PI * 1.3), BLACK, [0, y + 0.03 - i * 0.021, 0], [PI / 2, 0, -PI * 0.15]);
-    return pb.add(capsule(0.011, 0.03, 8), BLACK, [0.02, y + 0.04, rad + 0.006], [0.5, 0, -0.9])
-      .add(sph(0.034, 14, 10), BLACK, [-0.012, y - 0.002, -rad - 0.008], Z, [1.1, 1.45, 0.6])
-      .add(plate([[-0.025, -0.03], [0.025, -0.03], [0.02, 0.03], [-0.02, 0.03]], 0.006, 0.002), GOLD, [-0.012, y, -rad - 0.026], [0, 0, 0]);
-  };
+  /** REVISI GHOST MURNI: senjata melayang sendiri tanpa tangan — tidak ada kepalan/sarung tangan di gagang. */
+  const fist = (pb: PB, _y = 0, _rad = 0.026) => pb;
   const sword = hold(r.armR);
   // REVISI 3: pedang petualang — bilah baja ramping dengan alur biru menyala, pelindung emas bersayap, gagang biru berlilit emas.
   // Bilah diputar 90° di sumbunya: sisi tajam menghadap depan saat digenggam (bukan sisi lebar).
@@ -2019,7 +2015,7 @@ function firman(): HeroView {
     mark.getWorldPosition(_mk); r.torso.worldToLocal(_mk);
     reach(r.armL, _mk.x, _mk.y, _mk.z);
   };
-  // ===== REVISI v8: FIRMAN → GHOST. Wujud manusia disembunyikan, diganti hantu berselimut kain (sesuai doodle referensi):
+  // ===== REVISI v8: GHOST. Wujud manusia disembunyikan, diganti hantu berselimut kain (sesuai doodle referensi):
   // kepala bulat, kain menjuntai bergelombang di bawah, mata oval hitam, tangan kecil dari kain yang "memegang"
   // senjata sambil melayang. Aura hantu ungu-pucat; saat ulti Kutukan Darah mata menyala MERAH.
   const keep = new Set<THREE.Object3D>([...weapons, arrow, ...spirits]);
@@ -2058,10 +2054,24 @@ function firman(): HeroView {
   const mouth = new THREE.Mesh(eyeGeo, eyeMat); mouth.position.set(0, 0.43, 0.262); mouth.scale.set(0.022, 0.016, 0.01); ghost.add(mouth);
   const eyeGlow = [-1, 1].map((sd) => { const gl = glowSprite(0xff1a1a, 0.32, 0); gl.position.set(sd * 0.085, 0.53, 0.29); ghost.add(gl); return gl; });
   // tangan kain kecil di ujung lengan (senjata tampak dipegang tangan hantu yang melayang)
-  const mitts = [r.armL, r.armR].map((arm) => {
-    const pb = new PB().add(sph(0.075, 12, 9), SHEET, [0, -0.56, 0], Z, [1, 1.25, 1]).add(cone(0.06, 0.16, 10), SHEET, [0, -0.44, 0], [PI, 0, 0]);
-    return pb.build(arm);
-  });
+  // REVISI GHOST MURNI: tidak ada tangan sama sekali — tiap senjata melayang sendiri, dilumuri aura hantu
+  // (cangkang tembus pandang additive + api arwah di sepanjang bilah) yang berdenyut & berubah merah saat Kutukan Darah.
+  const wAuraMat = new THREE.MeshBasicMaterial({ color: 0xb59cff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, fog: false });
+  const wAuraCore = new THREE.MeshBasicMaterial({ color: 0xe6dcff, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const wGlows: THREE.Sprite[] = [];
+  for (const wpn of [...weapons, arrow]) {
+    const shells: THREE.Mesh[] = [];
+    wpn.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry) shells.push(m); });
+    // ringan untuk HP: cangkang aura hanya di 4 bagian terbesar tiap senjata (bilah/gagang), inti hanya di bagian terbesar
+    shells.sort((p, q) => (q.geometry.getAttribute("position")?.count ?? 0) - (p.geometry.getAttribute("position")?.count ?? 0));
+    shells.slice(0, 4).forEach((m, k) => {
+      const sh = new THREE.Mesh(m.geometry, wAuraMat); sh.scale.setScalar(1.22); m.add(sh);
+      if (k === 0) { const sc = new THREE.Mesh(m.geometry, wAuraCore); sc.scale.setScalar(1.08); m.add(sc); }
+    });
+    for (const y of [0.15, 0.5, 0.85]) { const gl = glowSprite(0x9d7bff, 0.55, 0.3); gl.position.set(0, y, 0); wpn.add(gl); wGlows.push(gl); }
+  }
+  const mitts = 0;
+  const _wp = new THREE.Vector3();
   // aura hantu: cangkang tembus pandang + cahaya ungu pucat
   const auraMat = new THREE.MeshBasicMaterial({ color: 0xbfa8ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, fog: false });
   const aura = new THREE.Mesh(sheetGeo, auraMat); aura.scale.setScalar(1.14); ghost.add(aura);
@@ -2071,7 +2081,7 @@ function firman(): HeroView {
     root: r.root,
     update(g, a, emit) {
       walkPose(r, a, 0.6, 0.45);
-      const w = g.firmanW ?? 0;
+      const w = g.ghostW ?? 0;
       // Ghost melayang: tubuh naik-turun pelan, kain berayun, mata merah saat Kutukan Darah
       const curse = (g.ghostCurse ?? 0) > 0;
       eyeMat.color.setHex(curse ? 0xff1010 : 0x15121a);
@@ -2085,6 +2095,12 @@ function firman(): HeroView {
       if (Math.random() < 0.25) emit(curse ? 4 : 3, g.p.x + (Math.random() - 0.5) * 0.8, g.p.y + 0.4 + Math.random() * 0.6, g.p.z + (Math.random() - 0.5) * 0.8, 1, 0.5, 0.4, 0.7, 0.1);
       if (curse && Math.random() < 0.2) emit(4, g.p.x + (Math.random() - 0.5) * 0.6, g.p.y + 1.2, g.p.z + (Math.random() - 0.5) * 0.6, 1, 0.3, -1.5, 0.5, 0.08);
       weapons.forEach((m, i) => (m.visible = i === w));
+      wAuraMat.color.setHex(curse ? 0xff2a40 : 0xb59cff); wAuraMat.opacity = 0.26 + Math.sin(a.t * 5) * 0.08;
+      wAuraCore.color.setHex(curse ? 0xff9aa0 : 0xe6dcff);
+      for (let gi = 0; gi < wGlows.length; gi++) { const sm2 = wGlows[gi]!.material as THREE.SpriteMaterial; sm2.color.setHex(curse ? 0xff2030 : 0x9d7bff); sm2.opacity = 0.22 + Math.sin(a.t * 6 + gi * 1.7) * 0.1; }
+      // senjata melayang: sedikit menjauh dari tubuh & bergoyang pelan (tidak dipegang tangan)
+      for (const m of [...weapons, arrow]) { m.position.x = Math.sin(a.t * 2.3 + m.id) * 0.03; m.position.z = 0.06 + Math.cos(a.t * 1.9 + m.id) * 0.03; }
+      if (Math.random() < 0.35) { const wv = weapons[w]; if (wv) { wv.getWorldPosition(_wp); emit(curse ? 4 : 3, _wp.x + (Math.random() - 0.5) * 0.3, _wp.y + Math.random() * 0.5, _wp.z + (Math.random() - 0.5) * 0.3, 1, 0.3, 0.6, 0.5, 0.08); } }
       arrow.visible = w === 1;
       sword.rotation.set(PI / 2 + 0.55, 0, 0); spear.rotation.set(PI / 2 - 0.35, 0, 0); axe.rotation.set(PI / 2 - 0.15, 0, 0); bow.rotation.set(PI / 2, 0, 0);
       spear.position.y = axe.position.y = -0.6;
@@ -2095,7 +2111,7 @@ function firman(): HeroView {
       else if (w === 1) { r.armL.rotation.set(-0.35 - sw * 0.2, 0, 0.18); r.armR.rotation.set(0.1 + sw * 0.3, 0, -0.12); bow.rotation.set(PI / 2 - 0.9, 0, 0); }
       else { r.armR.rotation.set(-0.55 + sw * 0.12 + br * 0.03, 0, -0.08); r.torso.rotation.y = 0.18; }
       const h = g.heroes[6];
-      const q = h?.qT ?? 0, qd = FIRMAN.q.dur;
+      const q = h?.qT ?? 0, qd = GHOST.q.dur;
       const eT = h?.eT ?? 0;
       let lift = 0;
       if (q > 0) {
@@ -2363,7 +2379,7 @@ function ali(): HeroView {
 
 
 export function buildHeroes(): HeroView[] {
-  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), firman(), ali()];
+  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali()];
   for (const h of all) outline(h.root);
   return all;
 }
