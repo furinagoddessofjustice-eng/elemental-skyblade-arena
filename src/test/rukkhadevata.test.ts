@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
-import { elementalReaction, HEROES, HERO_DAMAGE, RUKKHA, RUKKHA_HERO } from "../game/rules";
+import { ALI_HERO, elementalReaction, FIRMAN_HERO, HEROES, HERO_DAMAGE, RUKKHA, RUKKHA_HERO } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) {
@@ -20,16 +20,54 @@ function arena() {
 }
 
 describe("Rukkhadevata (Dendro)", () => {
-  it("is a playable Dendro hero with E 5s and Q 20s", () => {
+  it("is an exclusive Dendro hero: E 5s, 2 extra skills (R/T), Q CD 25s lasting 30s", () => {
     const h = HEROES[RUKKHA_HERO]!;
     expect(h.name).toBe("Rukkhadevata");
     expect(h.element).toBe("Dendro");
     expect(h.eCd).toBe(5);
-    expect(h.qCd).toBe(20);
+    expect(h.qCd).toBe(25);
+    expect(h.rName).toBeTruthy();
+    expect(h.tName).toBeTruthy();
     expect(HERO_DAMAGE[RUKKHA_HERO]).toBeGreaterThan(0);
-    expect(RUKKHA.q.dur).toBe(15);
-    expect(elementalReaction(8, 3)).toBe("bloom");
+    expect(RUKKHA.q.dur).toBe(30);
+    expect(RUKKHA.t.buff).toBeCloseTo(0.2);
+  });
+  it("has a distinct named Dendro reaction for every element pair", () => {
+    expect(elementalReaction(8, 3)).toBe("spread");
+    expect(elementalReaction(3, 8)).toBe("spread");
+    expect(elementalReaction(8, FIRMAN_HERO)).toBe("lunarBloom");
+    expect(elementalReaction(FIRMAN_HERO, 8)).toBe("lunarBloom");
+    expect(elementalReaction(8, 5)).toBe("stellarSwirl");
+    expect(elementalReaction(8, ALI_HERO)).toBe("lunarCrystal");
     expect(elementalReaction(0, 8)).toBe("bloom");
+  });
+  it("Lunar Bloom (Firman x Rukkhadevata) is always a critical hit", () => {
+    const { g } = arena();
+    const e = g.enemies[0]!;
+    e.aura = RUKKHA_HERO; e.auraT = 5; e.reactionCd = 0;
+    damage(g, e, 100, { c: 10, source: FIRMAN_HERO });
+    expect(g.reactions.some((r) => r.text === "LUNAR BLOOM")).toBe(true);
+    expect(g.nums.some((n) => n.crit)).toBe(true);
+  });
+  it("R turns the arena into healing grass that applies Dendro aura", () => {
+    const { g, input } = arena();
+    g.hp = g.maxHp * 0.5;
+    input.skill2 = true; step(g, input, 1 / 60); input.skill2 = false;
+    expect(g.rukkha.grass).toBeTruthy();
+    run(g, input, 2.5);
+    expect(g.hp).toBeGreaterThan(g.maxHp * 0.5);
+    expect(g.enemies.some((e) => e.aura === RUKKHA_HERO && e.auraT > 0)).toBe(true);
+    run(g, input, RUKKHA.r.dur);
+    expect(g.rukkha.grass).toBeNull();
+  });
+  it("T binds and slows every enemy and boosts reaction penetration by 20%", () => {
+    const { g, input } = arena();
+    g.enemies.forEach((e) => { e.freezeT = 0; });
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    expect(g.rukkha.vines).toBeTruthy();
+    expect(g.rukkha.bindBuff).toBeGreaterThan(0);
+    expect(g.enemies.every((e) => e.slowT > 0)).toBe(true);
+    expect(g.enemies.filter((e) => e.kind !== 2).every((e) => (e.rootT ?? 0) > 0)).toBe(true);
   });
   it("basic attack fires homing leaves and the 4th hit roots mobs", () => {
     const { g, input } = arena();
@@ -65,16 +103,16 @@ describe("Rukkhadevata (Dendro)", () => {
     run(g, input, 12);
     expect(g.rukkha.link).toBeNull();
   });
-  it("Q lasts 15s, buffs attack speed and drops dew needles", () => {
+  it("Q lasts 30s, buffs attack speed and drops dew needles", () => {
     const { g, input } = arena();
     input.burst = true;
     step(g, input, 1 / 60);
     input.burst = false;
     expect(g.rukkha.akasha).toBeTruthy();
-    expect(g.heroes[RUKKHA_HERO]!.qCd).toBeCloseTo(20 - 1 / 60, 1);
+    expect(g.heroes[RUKKHA_HERO]!.qCd).toBeCloseTo(25 - 1 / 60, 1);
     run(g, input, 3);
     expect(g.rukkha.needles.length).toBeGreaterThan(0);
-    run(g, input, 12.2);
+    run(g, input, 27.2);
     expect(g.rukkha.akasha).toBeNull();
   });
 });
