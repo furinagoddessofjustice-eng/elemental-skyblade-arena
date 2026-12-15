@@ -29,6 +29,7 @@ import {
   Flower2,
   CheckCircle2,
   Settings2,
+  Leaf,
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
@@ -52,6 +53,7 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Wind, text: "text-emerald-400", ring: "border-emerald-400", bg: "bg-emerald-500", title: "King of Britania" },
   { icon: Swords, text: "text-slate-200", ring: "border-slate-300", bg: "bg-slate-400", title: "Petualang Pemula" },
   { icon: Shield, text: "text-[#f0c070]", ring: "border-[#e2b66a]", bg: "bg-[#c99a4a]", title: "Shielder Padang Pasir" },
+  { icon: Leaf, text: "text-[#8fdc3a]", ring: "border-[#7ccd2a]", bg: "bg-[#4f9a1c]", title: "Dewi Irminsul (Dendro)" },
 ];
 const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
 
@@ -1017,7 +1019,7 @@ export function Hud() {
   if (!hero || !st || !L) return null;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
   const party = s.party.length ? s.party : [s.active];
-  const hasBuff = s.stacks > 0 || s.covenant > 0 || s.pegasus > 0;
+  const hasBuff = s.stacks > 0 || s.covenant > 0 || s.pegasus > 0 || s.akasha > 0 || s.sanctuary > 0;
   const bossFrac = s.boss ? Math.max(0, Math.min(1, s.boss.hp / s.boss.max)) : 0;
 
   return (
@@ -1051,6 +1053,8 @@ export function Hud() {
           {s.stacks > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sparkles className="size-3" /> Boss Slayer Ascension ×{s.stacks}</p>}
           {s.covenant > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sparkles className="size-3 text-amber-300" /> CR +{RIN_E.critRate * 100}% · CDM +{RIN_E.critDamage * 100}% · {Math.ceil(s.covenant)}s</p>}
           {s.pegasus > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sun className="size-3 text-amber-300" /> Pegasus · {Math.ceil(s.pegasus)}s</p>}
+          {s.akasha > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-[#a6ec5c]"><Leaf className="size-3" /> Akasha Blessing: Kec. serang +25% · Damage +20% · CD E −2s · {Math.ceil(s.akasha)}s</p>}
+          {s.sanctuary > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-[#a6ec5c]"><Link className="size-3" /> Segel Irminsul · Damage tim −20% · {Math.ceil(s.sanctuary)}s</p>}
           {!hasBuff && <p className="mt-1 text-primary-foreground/50">Belum ada buff aktif.</p>}
         </div>
       )}
@@ -1105,7 +1109,7 @@ export function Hud() {
 
       {s.reactions.length > 0 && (
         <div className="absolute inset-x-0 top-[36%] flex flex-col items-center gap-0.5">
-          {s.reactions.map((r, i) => <span key={`${r.text}-${i}`} className="text-[11px] font-bold text-holy drop-shadow">{r.text}</span>)}
+          {s.reactions.map((r, i) => <span key={`${r.text}-${i}`} className={`text-[11px] font-bold drop-shadow ${r.c === 9 ? "text-[#9be85a]" : "text-holy"}`}>{r.text}</span>)}
         </div>
       )}
 
@@ -1205,6 +1209,13 @@ export function Hud() {
           <div className="mt-0.5 flex items-center justify-between px-0.5 text-[9px] font-bold text-[#f0c070] drop-shadow">
             <span>{s.shield > 0 ? `Shield ${Math.ceil(s.shield)}` : ""}</span>
             <span>{s.taunt > 0 ? `Taunt Ali ${s.taunt.toFixed(1)}s` : ""}</span>
+          </div>
+        )}
+        {/* Rukkhadevata: Segel Irminsul (−20% damage tim) & Akasha Blessing — satu baris hijau daun, tidak menumpuk */}
+        {(s.sanctuary > 0 || s.akasha > 0) && (
+          <div className="mt-0.5 flex items-center justify-between gap-2 px-0.5 text-[9px] font-bold text-[#a6ec5c] drop-shadow">
+            <span>{s.sanctuary > 0 ? `Segel Irminsul −20% ${s.sanctuary.toFixed(1)}s` : ""}</span>
+            <span>{s.akasha > 0 ? `Akasha ${s.akasha.toFixed(1)}s` : ""}</span>
           </div>
         )}
       </div>
