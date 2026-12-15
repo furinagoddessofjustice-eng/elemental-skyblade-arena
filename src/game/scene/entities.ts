@@ -2457,7 +2457,7 @@ export function createEntities() {
       tauntRing2.position.set(tz.x, 0.075, tz.z); tauntRing2.rotation.y = -t * 0.8;
       if (Math.random() < dt * 18) emit(7, tz.x + (Math.random() - 0.5) * 3, 0.2, tz.z + (Math.random() - 0.5) * 3, 1, 2, -0.3, 0.8, 0.22);
     }
-    if (p.dashT > 0) emit([0, 1, 2, 3, 1, 5, 6, 7][g.active] ?? 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
+    if (p.dashT > 0) emit([0, 1, 2, 3, 1, 5, 6, 7, 9, 10][g.active] ?? 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
     eaCharge.visible = !!g.ea && g.active === 4;
