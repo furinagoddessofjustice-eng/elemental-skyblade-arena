@@ -2,11 +2,11 @@
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FX, type Fx, type Game } from "../engine";
+import { FX, loversPose, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
-import { ALI_HERO, KING, KING_BOSS } from "../rules";
+import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, RUKKHA_HERO } from "../rules";
 import { createBossRigs, type BossRig } from "./bosses";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
@@ -387,6 +387,7 @@ export function createEntities() {
   const anim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0 };
   /** Pose Ali yang tetap berdiri menahan musuh (taunt) saat pemain sudah ganti ke hero lain. */
   const decoyAnim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0.5 };
+  const loverAnim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0, hug: 0, duo: false };
   // Shield pasir tim (Ali) + lingkar taunt di bawah Ali
   const sandMat = (o2: number) => new THREE.MeshBasicMaterial({ color: 0xf0c070, transparent: true, opacity: o2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   /** REVISI 3: pola geometri Arab (kisi bintang 8 sudut / Rub el Hizb) untuk kubah perisai & segel di tanah. */
@@ -2393,7 +2394,7 @@ export function createEntities() {
     anim.walk += dt * 11 * anim.mv;
     anim.k = p.atkT > 0 ? 1 - p.atkT / p.atkDur : -1;
     // Anastasya mode tombak memakai combo 6 gerakan; hero lain tetap combo 4
-    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : (p.atkStep + 3) % 4;
+    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : g.active === FIRMAN_HERO && g.firman.swordT > 0 ? (p.atkStep + FIRMAN.sword.steps - 1) % FIRMAN.sword.steps : (p.atkStep + 3) % 4;
     anim.cast = p.castT;
     let si = 0;
     const shadow = (x: number, z: number, r: number) => {
@@ -2405,7 +2406,24 @@ export function createEntities() {
       shadows.setMatrixAt(si++, o.matrix);
     };
     const tz = g.taunt;
+    const lp = g.phase !== "menu" ? loversPose(g) : null;
     heroes.forEach((h, i) => {
+      // REVISI Kekasih: Firman & Rukkhadevata tampil bersama — berpelukan lalu menyerang bersama 3x
+      if (lp) {
+        const me = i === FIRMAN_HERO ? lp.firman : i === RUKKHA_HERO ? lp.rukkha : null;
+        h.root.visible = !!me;
+        if (!me) return;
+        h.root.position.set(me.x, 0, me.z);
+        h.root.rotation.set(0, me.yaw, 0);
+        h.root.scale.set(1, 1, 1);
+        loverAnim.t = t; loverAnim.dt = dt; loverAnim.mv = 0; loverAnim.cast = 0;
+        loverAnim.hug = lp.hug; loverAnim.duo = i === FIRMAN_HERO && lp.k >= 0;
+        loverAnim.k = lp.k;
+        loverAnim.step = i === RUKKHA_HERO ? [0, 1, 3][lp.step]! : lp.step;
+        h.update(g, loverAnim, emit);
+        shadow(me.x, me.z, 0.55);
+        return;
+      }
       const on = i === g.active && g.phase !== "menu";
       // Ali tetap terlihat di posisinya selama taunt walau pemain sudah ganti hero
       if (!on && i === ALI_HERO && tz && g.phase !== "menu") {
@@ -2427,7 +2445,7 @@ export function createEntities() {
       h.root.scale.set(s, 1 + pop, s);
       h.update(g, anim, emit);
     });
-    if (g.phase !== "menu") shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
+    if (g.phase !== "menu" && !lp) shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
     const shOn = g.shield > 0 && g.phase !== "menu";
     // REVISI 3: perisai Arab "muncul" (mengembang dari tubuh sambil berputar cepat) setiap shield diberikan/diperbarui
     if (g.shield > shPrev + 1) shPop = 0;
