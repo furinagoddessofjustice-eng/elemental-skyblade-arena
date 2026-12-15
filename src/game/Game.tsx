@@ -55,7 +55,7 @@ const NUM_COLORS = [
   "var(--foreground)",
   // 7: Ali (Tanah) — cokelat
   "#b9772f",
-  // 8: Firman — hitam (diberi garis tepi terang agar tetap terbaca)
+  // 8: Ghost — hitam (diberi garis tepi terang agar tetap terbaca)
   "#0b0b0f",
 ];
 const _proj = new THREE.Vector3();
@@ -181,7 +181,7 @@ function syncHud() {
     shield: g.shield,
     shieldMax: g.shieldMax,
     taunt: g.taunt?.t ?? 0,
-    firmanW: g.firmanW,
+    ghostW: g.ghostW,
     arthurSeals: g.arthurSeals ?? 0,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
