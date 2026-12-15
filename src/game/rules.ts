@@ -2,13 +2,15 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6] as const;
+export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7] as const;
 export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
 export function elementalReaction(aura: number, incoming: number) {
   if (aura < 0 || aura === incoming) return null;
   if (aura === 4 || incoming === 4) return "resonance" as const;
   if ((aura === 0 && incoming === 3) || (aura === 3 && incoming === 0)) return "superconduct" as const;
   if ((aura === 1 && incoming === 2) || (aura === 2 && incoming === 1)) return "shatter" as const;
+  // HERO BARU Rukkhadevata (Dendro, indeks 8): Dendro + elemen lain (Cryo/Holy/Obsidian/Electro/Wind) → DENDRO BLOOM
+  if ((aura === 8 && [0, 1, 2, 3, 5].includes(incoming)) || (incoming === 8 && [0, 1, 2, 3, 5].includes(aura))) return "bloom" as const;
   return null;
 }
 /**
@@ -387,10 +389,35 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
+  { name: "Rukkhadevata", element: "Dendro", eName: "Sanctuary of Skandha", qName: "Heart of Irminsul", eCd: 5, qCd: 20 },
 ];
 /** Indeks hero baru di HEROES. */
 export const GHOST_HERO = 6;
 export const ALI_HERO = 7;
+/** HERO BARU: Rukkhadevata — Dewi Kebijaksanaan Irminsul (Dendro, Off-Field Sub-DPS & Elemental Enabler). */
+export const RUKKHA_HERO = 8;
+/**
+ * Rukkhadevata (Dendro). Damage dikali HERO_DAMAGE[8].
+ *  - Serang biasa "Emerald Leaf Volley": 3 kelopak zamrud homing + hit ke-4 sulur akar cahaya (AoE + Root mob 1.5 dtk).
+ *  - E "Sanctuary of Skandha" (CD 5 dtk): gelombang zamrud menandai ≤6 musuh dengan Segel Irminsul & menghubungkan
+ *    mereka dengan rantai cahaya 12 dtk (tetap aktif walau ganti hero). Hero lain memukul musuh bertanda →
+ *    seluruh musuh terhubung kena Chain Reaction Dendro. Selama rantai aktif damage yang diterima tim −20%.
+ *  - Q "Heart of Irminsul" (CD 20 dtk, durasi 15 dtk): Pohon Kristal Irminsul raksasa tumbuh di luar tepi arena,
+ *    langit berubah malam kosmik. Akasha Blessing untuk hero aktif (+25% kecepatan serang, +20% damage,
+ *    CD E −2 dtk), jarum embun zamrud jatuh tiap 1.5 dtk, dan rantai E beresonansi emas-zamrud (+30% reaksi).
+ */
+export const RUKKHA = {
+  atk: { dmg: [62, 66, 72] as const, speed: 17, range: 19, life: 1.5, r: 0.55, dur: [0.34, 0.34, 0.38, 0.66] as const },
+  root: { dmg: 155, r: 3.4, delay: 0.3, hold: 1.5 },
+  e: { dur: 12, max: 6, range: 24, waveDmg: 90, waveR: 16, chain: 125, chainCd: 0.4, reduction: 0.2 },
+  q: { dur: 15, atkSpeed: 0.25, dmgBuff: 0.2, eCdCut: 2, needleEvery: 1.5, needles: 5, needleDmg: 135, needleR: 2.4, needleFall: 0.55, resonance: 0.3, bloomDmg: 260, bloomR: 7 },
+  /** Reaksi DENDRO BLOOM: benih cahaya mekar & meledak di sekitar musuh. */
+  bloom: { r: 4, mul: 0.6 },
+};
+/** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
+export function arenaEdgeR(stage: number) {
+  return isWorldBossWave(stage) ? organicArenaRadius(stage, 0) : regularArenaR(stage);
+}
 /** Ghost (dulu Ghost) — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
  *  Tiap senjata punya serangan biasa sendiri + satu skill E. Angka damage dikali HERO_DAMAGE[6]. */
 export const GHOST = {
