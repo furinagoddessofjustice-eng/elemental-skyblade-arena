@@ -17,6 +17,7 @@ import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { createRegionFx } from "./scene/regionFx";
 import { createDendroFx } from "./scene/dendroFx";
+import { createHydroFx } from "./scene/hydroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -60,6 +61,8 @@ const NUM_COLORS = [
   "#0b0b0f",
   // 9: Rukkhadevata (Dendro) — HIJAU DAUN (lebih kuning-hijau & pekat, beda jelas dari hijau mint elemen Wind)
   "#7ccd2a",
+  // 10: Firman (Air) — BIRU AIR
+  "#38a6ff",
 ];
 const _proj = new THREE.Vector3();
 /** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
@@ -174,7 +177,7 @@ function syncHud() {
     left: g.enemies.length,
     kills: g.kills,
     active: g.active,
-    heroes: g.heroes.map((h) => ({ rCd: h.rCd, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
+    heroes: g.heroes.map((h) => ({ rCd: h.rCd, tCd: h.tCd ?? 0, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     dashCd: g.p.dashCd,
     boss: boss ? { hp: boss.hp, max: boss.maxHp, name: boss.boss === KING_BOSS ? KING.title : boss.eliteMini ? `ELIT · ${MINI_BOSSES[boss.mini ?? 0]?.name ?? ""}` : bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
@@ -215,6 +218,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const bossFx = useMemo(createBossFx, []);
   const regionFx = useMemo(createRegionFx, []);
   const dendroFx = useMemo(createDendroFx, []);
+  // REVISI: efek air Firman sebelumnya TIDAK pernah dipasang ke scene (skill Firman tak terlihat) — sekarang dirender
+  const hydroFx = useMemo(createHydroFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -428,12 +433,13 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
     // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
     ents.root.visible = !lobby || game.enemies.length === 0;
-    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = dendroFx.root.visible = !lobby;
+    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = dendroFx.root.visible = hydroFx.root.visible = !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
     guard("bossFx", () => bossFx.update(game, t));
     guard("regionFx", () => regionFx.update(game, t, c));
     guard("dendroFx", () => dendroFx.update(game, t, c));
+    guard("hydroFx", () => hydroFx.update(game, t, c));
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -456,7 +462,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
           el.textContent = `${n.crit ? "✦ " : ""}${n.v}`;
           el.dataset["crit"] = String(n.crit);
           el.style.color = NUM_COLORS[n.c] ?? "var(--foreground)";
-          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : n.c === 9 ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88" : "";
+          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : n.c === 9 ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88" : n.c === 10 ? "0 0 3px #062a5a, 1px 1px 0 #062a5a, 0 0 8px #6fd0ff99" : "";
           el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
@@ -485,6 +491,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={bossFx.root} />
       <primitive object={regionFx.root} />
       <primitive object={dendroFx.root} />
+      <primitive object={hydroFx.root} />
     </>
   );
 }
