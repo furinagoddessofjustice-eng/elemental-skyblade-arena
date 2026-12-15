@@ -23,6 +23,7 @@ import {
   KING_BOSS,
   KING_HERO,
   GHOST, ALI, GHOST_HERO, ALI_HERO, HOSTILE_ATK, CRIT,
+  RUKKHA, RUKKHA_HERO, arenaEdgeR,
   HEROES,
   MOVE_SPEED,
   SWITCH_CD,
@@ -140,6 +141,8 @@ export interface Fx {
   v: number;
 }
 export interface Enemy {
+  /** HERO BARU Rukkhadevata: Root sulur akar (mob berhenti bergerak), posisi jangkar root. */
+  rootT?: number; rootX?: number; rootZ?: number;
   id: number;
   kind: 0 | 1 | 2 | 3 | 4 | 5; // slime, goblin, boss, bat, brute, shaman
   /** 0..2 mini-bosses, 3..6 World Bosses; 0 for normal enemies */
@@ -399,6 +402,17 @@ export interface King {
   /** Fase 3: berapa kali Gilgamesh sudah kena Break — makin sering, makin marah (hempasan Ea makin sakit). */
   rage?: number;
 }
+/** HERO BARU Rukkhadevata (Dendro) — semua state off-field-nya. Murni data (dirender oleh scene/dendroFx.ts). */
+export interface RukkhaState {
+  leaves: { x: number; y: number; z: number; vx: number; vy: number; vz: number; tid: number; life: number; dmg: number; spin: number; age: number }[];
+  roots: { x: number; z: number; t: number; r: number }[];
+  link: { t: number; ids: number[]; cd: number; pulse: number; age: number } | null;
+  waves: { x: number; z: number; t: number; r: number }[];
+  /** k: 0 chain burst, 1 akar/bloom besar, 2 jarum embun, 3 segel tertanam, 4 kelopak kena, 5 reaksi Dendro Bloom */
+  bursts: { x: number; z: number; t: number; k: number; r: number }[];
+  akasha: { t: number; dur: number; tx: number; tz: number; needleT: number; n: number } | null;
+  needles: { x: number; z: number; t: number; fall: number; hit: boolean }[];
+}
 export interface Game {
   /** REVISI Lantai 75: status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
   qin?: QinState | null;
@@ -445,6 +459,9 @@ export interface Game {
   arthurSeals?: number;
   /** Ghost: senjata aktif (0 pedang, 1 panah, 2 tombak, 3 kapak). */
   ghostW: number;
+  rukkha: RukkhaState;
+  /** Arah kamera terakhir (dipakai ulti Rukkhadevata untuk menaruh Irminsul di depan pandangan). */
+  camYaw?: number;
   /** Sisa detik buff Amukan Raksasa (E Kapak Ghost). */
   ghostRage: number;
   /** REVISI v8 Ghost: sisa detik Kutukan Darah (ulti) — mata merah, semua serangan berdarah & auto kritikal. */
@@ -506,6 +523,7 @@ export function createGame(): Game {
     arthurBuffT: 0,
     arthurSpeedT: 0,
     arthurSeals: 0,
+    rukkha: { leaves: [], roots: [], link: null, waves: [], bursts: [], akasha: null, needles: [] },
     ghostW: 0, ghostRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
     worldKills: 0,
@@ -621,7 +639,7 @@ const sfx = (g: Game, s: string) => g.sfx.push(s);
  *  0 Anastasya (es kristal), 1 Rinnedottir (cahaya), 2 Il Capitano (es ber-bass berat), 3 Pierro (dentuman petir),
  *  4 Gilgamesh (percikan senjata Gate of Babylon), 6 Ghost (jeritan hantu). */
 const HERO_VOICE: Record<number, [string, string]> = {
-  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"],
+  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"], 8: ["rukkha_chime", "rukkha_grove"],
 };
 function heroVoice(g: Game, k: "e" | "q") { const v = HERO_VOICE[g.active]; if (v) sfx(g, k === "e" ? v[0] : v[1]); }
 const puff = (g: Game, c: number, x: number, y: number, z: number, n: number, sp: number) => g.puffs.push({ c, x, y, z, n, sp });
@@ -658,6 +676,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const neutral = source === GHOST_HERO || source === ALI_HERO;
   const reaction = !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
     const arthurMul = (g.arthurBuffT ?? 0) > 0 ? (1 + ARTHUR_Q.dmgBuff) : 1;
+  // Akasha Blessing (ulti Rukkhadevata): +20% damage elemental/skill untuk tim
+  const akashaMul = g.rukkha.akasha ? 1 + RUKKHA.q.dmgBuff : 1;
   // REVISI v8 Ghost: selama Kutukan Darah semua serangan Ghost otomatis kritikal & memercikkan darah
   const cursed = source === GHOST_HERO && (g.ghostCurse ?? 0) > 0;
   if (cursed) {
@@ -665,15 +685,15 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     if (rnd() < 0.45 && g.fx.length < 400) addFx(g, FX.BLOOD, e.x + (rnd() - 0.5) * e.r, 0, e.z + (rnd() - 0.5) * e.r, 3.2, 1.4 + e.r * 0.8 + rnd(), rnd() * TAU, 4, g.nextId % 7);
     puff(g, 4, e.x, e.y + e.r, e.z, 6, 5);
   }
-  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * arthurMul * (0.9 + rnd() * 0.2), g.orbsT > 0, o.crit ? 0 : rnd());
+  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * arthurMul * akashaMul * (0.9 + rnd() * 0.2), g.orbsT > 0, o.crit ? 0 : rnd());
   if (o.crit && !hit.crit) { hit.damage *= 1 + CRIT.damage; hit.crit = true; }
   // REVISI v7 Qin: kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
   if (e.boss === 5 && e.kind === 2 && qinAbsorb(g, e, hit.damage)) return;
   if (reaction) {
     e.reactionCd = COMBAT.reactionCd;
     e.aura = -1; e.auraT = 0;
-    const label = reaction === "superconduct" ? "SUPERCONDUCT" : reaction === "shatter" ? "DIVINE SHATTER" : "SOVEREIGN RESONANCE";
-    g.reactions.push({ text: label, c: element, t: 1.5 });
+    const label = reaction === "superconduct" ? "SUPERCONDUCT" : reaction === "shatter" ? "DIVINE SHATTER" : reaction === "bloom" ? "DENDRO BLOOM" : "SOVEREIGN RESONANCE";
+    g.reactions.push({ text: label, c: reaction === "bloom" ? 9 : element, t: 1.5 });
     if (g.reactions.length > 3) g.reactions.shift();
     if (reaction === "superconduct") {
       for (const other of g.enemies) if (!other.dead && d2(e.x,e.z,other.x,other.z) <= 36) {
@@ -691,6 +711,14 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       }
       addFx(g, FX.ERUPTION, e.x, 0, e.z, 0.6, 4, 0, 2);
       puff(g,1,e.x,1,e.z,18,6);
+    } else if (reaction === "bloom") {
+      // DENDRO BLOOM: benih cahaya mekar di tubuh musuh lalu meledak — damage area ke musuh di sekitarnya
+      hit.damage *= 1.25;
+      const B = RUKKHA.bloom, mul = g.rukkha.akasha ? 1 + RUKKHA.q.resonance : 1;
+      for (const other of g.enemies) if (other !== e && !other.dead && d2(e.x, e.z, other.x, other.z) <= (B.r + other.r) * (B.r + other.r))
+        damage(g, other, base * B.mul * mul, { c: 9, source: RUKKHA_HERO, reaction: false });
+      g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 5, r: B.r });
+      puff(g, 9, e.x, e.r + 0.5, e.z, 22, 7);
     } else {
       hit.damage *= COMBAT.resonance;
       if(e.shredT>0)e.shredT=Math.min(COMBAT.shredDur+COMBAT.extend,e.shredT+COMBAT.extend);
@@ -742,7 +770,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     else e.freezeT = Math.max(e.freezeT, o.freeze);
   }
   heal(g, d * ls);
-  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.source === GHOST_HERO ? 8 : o.source === ALI_HERO ? 7 : (o.c ?? 6), t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
+  // Segel Irminsul: hero lain memukul musuh bertanda → Chain Reaction ke semua musuh yang terhubung rantai
+  if (source !== RUKKHA_HERO && g.rukkha.link && g.rukkha.link.cd <= 0 && g.rukkha.link.ids.includes(e.id)) rukkhaChain(g, e);
+  g.nums.push({ id: g.nextId++, x: e.x + (rnd() - 0.5) * 0.9, y: e.y + e.r * 2 + 0.3 + rnd() * 0.4, z: e.z + (rnd() - 0.5) * 0.9, v: Math.round(shown), c: o.source === GHOST_HERO ? 8 : o.source === ALI_HERO ? 7 : o.source === RUKKHA_HERO ? 9 : (o.c ?? 6), t: 0, big: shown >= 250 || hit.crit, crit: hit.crit });
   if (g.nums.length > 40) g.nums.shift();
   puff(g, o.c ?? 0, e.x, e.y + e.r, e.z, 5, 5);
   if (e.elite === 3 && d > 0) hurt(g, Math.min(g.maxHp * 0.02, d * 0.04), false);
@@ -868,6 +898,8 @@ function hurt(g: Game, amt: number, ground: boolean) {
   }
   // Kulit batu Ali: selama shield aktif, damage yang masuk dikurangi
   if (g.shield > 0) dmg *= 1 - ALI.e.reduction;
+  // Sanctuary of Skandha (Rukkhadevata): selama rantai Segel Irminsul aktif, damage tim −20%
+  if (g.rukkha.link) dmg *= 1 - RUKKHA.e.reduction;
   // Shield pasir Ali menyerap damage dulu
   if (g.shield > 0 && dmg > 0) {
     const take = Math.min(g.shield, dmg);
@@ -1187,6 +1219,8 @@ function doAttack(g: Game) {
     dur = ghostAttack(g, s);
   } else if (g.active === ALI_HERO) {
     dur = aliAttack(g, s);
+  } else if (g.active === RUKKHA_HERO) {
+    dur = rukkhaAttack(g, s);
   } else {
 
     // chain lightning
@@ -1216,6 +1250,8 @@ function doAttack(g: Game) {
     sfx(g, "elec_shot");
     dur = 0.46;
   }
+  // Akasha Blessing: +25% kecepatan serang untuk hero aktif
+  dur /= akashaSpeed(g);
   p.atkT = p.atkDur = dur;
   p.comboT = dur + 0.8;
   p.atkStep = (s + 1) % 4;
@@ -1276,6 +1312,8 @@ function doSkill(g: Game) {
     ghostSkill(g, h);
   } else if (g.active === ALI_HERO) {
     aliSkill(g, h);
+  } else if (g.active === RUKKHA_HERO) {
+    rukkhaSkill(g, h);
   } else {
     const c = aimPoint(g, 7);
     g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
@@ -1428,6 +1466,8 @@ function doBurst(g: Game) {
     ghostBurst(g, h);
   } else if (g.active === ALI_HERO) {
     aliBurst(g, h);
+  } else if (g.active === RUKKHA_HERO) {
+    rukkhaBurst(g, h);
   } else {
     // Pilar Mata Fatui: 5 pilar beruntun (4 besar + 1 super raksasa)
     const Q = PIERRO_Q, total = (Q.count - 1) * Q.gap + Q.warnLast + Q.fall + 0.6;
@@ -2392,6 +2432,200 @@ function aliUpdate(g: Game, dt: number) {
     puff(g, 7, t.x, 1, t.z, 30, 5);
     g.taunt = null;
   }
+}
+
+// ---------------------------------------------------------------- Rukkhadevata (Dendro) — HERO BARU
+const RUKKHA_HIT: HitOpt = { c: 9, source: RUKKHA_HERO };
+/** Pengali kecepatan serang dari Akasha Blessing (ulti Rukkhadevata) — berlaku untuk hero mana pun yang aktif. */
+function akashaSpeed(g: Game) { return g.rukkha.akasha ? 1 + RUKKHA.q.atkSpeed : 1; }
+function rukkhaBurstFx(g: Game, x: number, z: number, k: number, r = 1) {
+  const s = g.rukkha;
+  s.bursts.push({ x, z, t: 0, k, r });
+  if (s.bursts.length > 48) s.bursts.shift();
+}
+/** Serang biasa "Emerald Leaf Volley": hit 1–3 kelopak zamrud homing dari bola benih, hit 4 sulur akar cahaya (AoE + Root). */
+function rukkhaAttack(g: Game, s: number) {
+  const p = g.p, A = RUKKHA.atk, st = g.rukkha;
+  const tgt = faceTarget(g, A.range);
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+  if (s < 3) {
+    // kelopak dilepas dari bola benih Irminsul (melayang di samping kanan) — melengkung indah lalu mengejar target
+    const n = s === 2 ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const side = n === 1 ? (s === 0 ? 1 : -1) : i - 1;
+      const ox = p.x - rx * 0.55 + fx * 0.4, oz = p.z - rz * 0.55 + fz * 0.4;
+      const sp = A.speed;
+      st.leaves.push({
+        x: ox, y: p.y + 1.45, z: oz,
+        vx: fx * sp * 0.55 + rx * side * sp * 0.42, vy: 2.6 + Math.abs(side) * 0.8, vz: fz * sp * 0.55 + rz * side * sp * 0.42,
+        tid: tgt ? tgt.id : -1, life: A.life, dmg: (A.dmg[s as 0 | 1 | 2] ?? 62) * (n > 1 ? 0.55 : 1), spin: rnd() * TAU, age: 0,
+      });
+    }
+    if (st.leaves.length > 40) st.leaves.splice(0, st.leaves.length - 40);
+    puff(g, 9, p.x - rx * 0.55 + fx * 0.4, p.y + 1.45, p.z - rz * 0.55 + fz * 0.4, 6, 2.5);
+    sfx(g, "rukkha_atk");
+    return (A.dur[s as 0 | 1 | 2] ?? 0.34);
+  }
+  // hit ke-4: sulur akar cahaya zamrud meletus dari bawah kaki target
+  const at = tgt ? { x: tgt.x, z: tgt.z } : aimPoint(g, 7);
+  const R0 = RUKKHA.root;
+  st.roots.push({ x: at.x, z: at.z, t: 0, r: R0.r });
+  if (st.roots.length > 8) st.roots.shift();
+  sfx(g, "rukkha_creak");
+  sched(g, R0.delay, () => {
+    for (const e of g.enemies) {
+      if (e.dead || d2(at.x, at.z, e.x, e.z) > (R0.r + e.r) * (R0.r + e.r)) continue;
+      damage(g, e, R0.dmg, RUKKHA_HIT);
+      // Root: mob biasa berhenti bergerak 1.5 dtk (boss tidak terkena root, hanya damage)
+      if (e.kind !== 2 && !e.dead) { e.rootT = R0.hold; e.rootX = e.x; e.rootZ = e.z; }
+    }
+    rukkhaBurstFx(g, at.x, at.z, 1, R0.r);
+    puff(g, 9, at.x, 0.4, at.z, 26, 6);
+    g.shake = Math.max(g.shake, 0.28);
+    sfx(g, "rukkha_root");
+  });
+  return A.dur[3];
+}
+/** E "Sanctuary of Skandha": gelombang zamrud menandai ≤6 musuh dengan Segel Irminsul + rantai cahaya 12 dtk. */
+function rukkhaSkill(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, c = RUKKHA.e, st = g.rukkha;
+  h.eT = c.dur;
+  p.castT = 0.5;
+  const list = g.enemies
+    .filter((e) => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) <= c.range * c.range)
+    .sort((a, b) => (a.kind === 2 ? -1 : 0) - (b.kind === 2 ? -1 : 0) || d2(p.x, p.z, a.x, a.z) - d2(p.x, p.z, b.x, b.z))
+    .slice(0, c.max);
+  st.link = { t: c.dur, ids: list.map((e) => e.id), cd: 0, pulse: 1, age: 0 };
+  st.waves.push({ x: p.x, z: p.z, t: 0, r: c.waveR });
+  if (st.waves.length > 6) st.waves.shift();
+  list.forEach((e, i) => {
+    const d = Math.sqrt(d2(p.x, p.z, e.x, e.z));
+    // segel tertanam saat gelombang menyentuh musuh
+    sched(g, Math.min(0.75, d / 22) + i * 0.03, () => {
+      if (e.dead) return;
+      damage(g, e, c.waveDmg, RUKKHA_HIT);
+      rukkhaBurstFx(g, e.x, e.z, 3, e.r);
+      puff(g, 9, e.x, e.r + 0.6, e.z, 10, 3);
+    });
+  });
+  puff(g, 9, p.x, 1, p.z, 36, 7);
+  g.shake = Math.max(g.shake, 0.25);
+  g.banner = { text: list.length ? `SANCTUARY OF SKANDHA — ${list.length} MUSUH TERSEGEL · DAMAGE TIM −20%` : "SANCTUARY OF SKANDHA — PERLINDUNGAN TIM −20% DAMAGE", t: 1.6 };
+  sfx(g, "rukkha_e");
+}
+/** Q "Heart of Irminsul": Pohon Kristal Irminsul di luar tepi arena + Akasha Blessing 15 dtk. */
+function rukkhaBurst(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, c = RUKKHA.q, st = g.rukkha;
+  h.qT = c.dur;
+  p.castT = 1.0;
+  p.atkT = 0;
+  // pohon tumbuh dari jurang TEPAT di luar tepi arena, di arah pandangan kamera (selalu terlihat, tak menghalangi jalan)
+  const yaw = g.camYaw ?? 0, D = arenaEdgeR(g.wave) + 17;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  st.akasha = { t: 0, dur: c.dur, tx: fx * D, tz: fz * D, needleT: 1.6, n: 0 };
+  // dahan kristal pertama merekah: ledakan benih cahaya di sekitar Rukkhadevata
+  sched(g, 0.7, () => {
+    areaDamage(g, p.x, p.z, c.bloomR, c.bloomDmg, RUKKHA_HIT);
+    st.waves.push({ x: p.x, z: p.z, t: 0, r: c.bloomR + 3 });
+    rukkhaBurstFx(g, p.x, p.z, 1, c.bloomR * 0.6);
+    puff(g, 9, p.x, 1.2, p.z, 60, 9);
+    g.shake = Math.max(g.shake, 0.55);
+    sfx(g, "rukkha_root");
+  });
+  g.banner = { text: "HEART OF IRMINSUL — AKASHA BLESSING: +25% KEC. SERANG · +20% DAMAGE · CD E −2 DTK", t: 2.4 };
+  sfx(g, "rukkha_q");
+}
+/** Chain Reaction: hero lain memukul musuh bertanda Segel Irminsul → semua musuh terhubung kena ledakan Dendro. */
+function rukkhaChain(g: Game, from: Enemy) {
+  const L = g.rukkha.link;
+  if (!L || L.cd > 0) return;
+  L.cd = RUKKHA.e.chainCd;
+  L.pulse = 1;
+  const mul = g.rukkha.akasha ? 1 + RUKKHA.q.resonance : 1;
+  rukkhaBurstFx(g, from.x, from.z, 0, from.r);
+  for (const id of L.ids) {
+    if (id === from.id) continue;
+    const e = g.enemies.find((x) => x.id === id);
+    if (!e || e.dead) continue;
+    damage(g, e, RUKKHA.e.chain * mul, RUKKHA_HIT);
+    rukkhaBurstFx(g, e.x, e.z, 0, e.r);
+  }
+  sfx(g, "rukkha_chain");
+}
+/** Semua sistem Rukkhadevata berjalan di latar (off-field): kelopak, akar, rantai E, ulti & jarum embun. */
+function rukkhaUpdate(g: Game, dt: number) {
+  const st = g.rukkha;
+  // kelopak zamrud homing
+  for (const l of st.leaves) {
+    l.life -= dt; l.age += dt; l.spin += dt * 9;
+    const t = l.tid >= 0 ? g.enemies.find((e) => e.id === l.tid && !e.dead) : undefined;
+    const sp = RUKKHA.atk.speed;
+    if (t && l.age > 0.08) {
+      const dx = t.x - l.x, dy = t.r + 0.5 - l.y, dz = t.z - l.z, d = Math.hypot(dx, dy, dz) || 1;
+      const k = 1 - Math.exp(-(5 + l.age * 14) * dt);
+      l.vx += (dx / d * sp - l.vx) * k; l.vy += (dy / d * sp - l.vy) * k; l.vz += (dz / d * sp - l.vz) * k;
+    } else { l.vy += (-0.4 - l.vy) * (1 - Math.exp(-3 * dt)); }
+    l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt;
+    if (l.y < 0.3) { l.y = 0.3; l.vy = Math.abs(l.vy) * 0.3; }
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      if (d2(l.x, l.z, e.x, e.z) > (RUKKHA.atk.r + e.r) * (RUKKHA.atk.r + e.r)) continue;
+      damage(g, e, l.dmg, RUKKHA_HIT);
+      rukkhaBurstFx(g, l.x, l.z, 4, 0.6);
+      sfx(g, "rukkha_hit");
+      l.life = 0;
+      break;
+    }
+  }
+  if (st.leaves.some((l) => l.life <= 0)) st.leaves = st.leaves.filter((l) => l.life > 0);
+  for (const r of st.roots) r.t += dt;
+  if (st.roots.some((r) => r.t > 2.1)) st.roots = st.roots.filter((r) => r.t <= 2.1);
+  for (const w of st.waves) w.t += dt;
+  if (st.waves.some((w) => w.t > 1.1)) st.waves = st.waves.filter((w) => w.t <= 1.1);
+  for (const b of st.bursts) b.t += dt;
+  if (st.bursts.some((b) => b.t > 0.9)) st.bursts = st.bursts.filter((b) => b.t <= 0.9);
+  // rantai Segel Irminsul (tetap aktif walau ganti hero)
+  const L = st.link;
+  if (L) {
+    L.t -= dt; L.cd = max0(L.cd - dt); L.pulse = max0(L.pulse - dt * 2.2); L.age += dt;
+    if (L.ids.length) L.ids = L.ids.filter((id) => g.enemies.some((e) => e.id === id && !e.dead));
+    if (L.t <= 0) st.link = null;
+  }
+  // Heart of Irminsul: Akasha Blessing + jarum embun dari kanopi
+  const A = st.akasha;
+  if (A) {
+    A.t += dt;
+    A.needleT -= dt;
+    const Q = RUKKHA.q;
+    if (A.needleT <= 0 && A.t < A.dur - 0.4) {
+      A.needleT += Q.needleEvery;
+      A.n++;
+      const alive = g.enemies.filter((e) => !e.dead && e.spawnT <= 0);
+      const boss = alive.find((e) => e.kind === 2);
+      const p = g.p;
+      const spots: { x: number; z: number }[] = [];
+      if (boss) {
+        spots.push({ x: boss.x, z: boss.z });
+        for (let i = 0; i < Q.needles - 1; i++) { const a = (i / (Q.needles - 1)) * TAU + A.n * 0.7, rr = boss.r + 1.6; spots.push({ x: boss.x + Math.sin(a) * rr, z: boss.z + Math.cos(a) * rr }); }
+      } else if (alive.length) {
+        const near = alive.sort((a, b) => d2(a.x, a.z, p.x, p.z) - d2(b.x, b.z, p.x, p.z)).slice(0, Q.needles);
+        for (let i = 0; i < Q.needles; i++) { const e = near[i % near.length]!, j = i >= near.length ? 1.6 : 0; spots.push({ x: e.x + (rnd() - 0.5) * j, z: e.z + (rnd() - 0.5) * j }); }
+      }
+      spots.forEach((s, i) => st.needles.push({ x: s.x, z: s.z, t: -i * 0.09, fall: Q.needleFall, hit: false }));
+      if (spots.length) sfx(g, "rukkha_needle");
+    }
+    for (const n of st.needles) {
+      n.t += dt;
+      if (!n.hit && n.t >= n.fall) {
+        n.hit = true;
+        areaDamage(g, n.x, n.z, Q.needleR, Q.needleDmg, RUKKHA_HIT);
+        rukkhaBurstFx(g, n.x, n.z, 2, Q.needleR);
+        puff(g, 9, n.x, 0.5, n.z, 12, 5);
+      }
+    }
+    if (A.t >= A.dur) st.akasha = null;
+  }
+  if (st.needles.length && st.needles.some((n) => n.t > n.fall + 0.7)) st.needles = st.needles.filter((n) => n.t <= n.fall + 0.7);
 }
 
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
@@ -5924,7 +6158,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       p.castT = 0;
       p.comboT = 0;
       sfx(g, "switch");
-      puff(g, [0, 1, 2, 3, 1, 5, 6, 7][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
     }
   }
   const h = g.heroes[g.active];
@@ -5968,6 +6202,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     mx /= ml;
     my /= ml;
   }
+  g.camYaw = inp.camYaw;
   const fX = -Math.sin(inp.camYaw);
   const fZ = -Math.cos(inp.camYaw);
   const wx = fX * my - fZ * mx;
@@ -6021,12 +6256,17 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       addFx(g, FX.SIGIL, target.x, 0, target.z, CAP_E.plungeTime, CAP_E.plungeR, 0, 2);
       sfx(g, "obs_slash");
     }
-    else if (skill && h.eCd <= 0) { doSkill(g); heroVoice(g, "e"); }
+    else if (skill && h.eCd <= 0) {
+      doSkill(g); heroVoice(g, "e");
+      // Akasha Blessing (ulti Rukkhadevata): cooldown E hero aktif −2 dtk
+      if (g.rukkha.akasha) h.eCd = Math.max(0.6, h.eCd - RUKKHA.q.eCdCut);
+    }
     else if (inp.attack && p.atkT <= 0 && p.castT <= 0 && !aliPlanted) doAttack(g);
   }
 
   gilUpdate(g, dt, real);
   aliUpdate(g, dt);
+  rukkhaUpdate(g, dt);
 
   // Capitano E2: an aimed, invulnerable plunge, followed by one real ground impact.
   const plunge = g.plunge;
@@ -6463,6 +6703,12 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     sfx(g, "boom");
   }
   g.tele = g.tele.filter((t) => t.t < t.dur);
+  // Root sulur akar Rukkhadevata: mob tertahan di tempat (masih bisa menyerang)
+  for (const e of es) {
+    if (!e.rootT || e.dead) continue;
+    e.rootT = max0(e.rootT - dt);
+    if (e.rootX !== undefined && e.rootZ !== undefined && e.kind !== 2) { e.x = e.rootX; e.z = e.rootZ; }
+  }
   if (decoy && real0) {
     decoy.iframe = p.iframe;
     p.x = real0.x; p.y = real0.y; p.z = real0.z; p.iframe = real0.iframe; p.hurtT = real0.hurtT;
