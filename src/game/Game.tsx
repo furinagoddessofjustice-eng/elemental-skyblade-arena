@@ -16,6 +16,7 @@ import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, world
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { createRegionFx } from "./scene/regionFx";
+import { createDendroFx } from "./scene/dendroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -57,6 +58,8 @@ const NUM_COLORS = [
   "#b9772f",
   // 8: Ghost — hitam (diberi garis tepi terang agar tetap terbaca)
   "#0b0b0f",
+  // 9: Rukkhadevata (Dendro) — HIJAU DAUN (lebih kuning-hijau & pekat, beda jelas dari hijau mint elemen Wind)
+  "#7ccd2a",
 ];
 const _proj = new THREE.Vector3();
 /** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
@@ -183,6 +186,8 @@ function syncHud() {
     taunt: g.taunt?.t ?? 0,
     ghostW: g.ghostW,
     arthurSeals: g.arthurSeals ?? 0,
+    akasha: g.rukkha.akasha ? Math.max(0, g.rukkha.akasha.dur - g.rukkha.akasha.t) : 0,
+    sanctuary: g.rukkha.link?.t ?? 0,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
     envLabel,
@@ -209,6 +214,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const kingFx = useMemo(createKingFx, []);
   const bossFx = useMemo(createBossFx, []);
   const regionFx = useMemo(createRegionFx, []);
+  const dendroFx = useMemo(createDendroFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -417,16 +423,17 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () => lobby
       ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false, false, false)
-      : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave), isNusantaraStage(game.wave), isJapanStage(game.wave)));
+      : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave), isNusantaraStage(game.wave), isJapanStage(game.wave), !!game.rukkha.akasha && game.phase !== "menu"));
     // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
     guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
     // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
     ents.root.visible = !lobby || game.enemies.length === 0;
-    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = !lobby;
+    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = dendroFx.root.visible = !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
     guard("bossFx", () => bossFx.update(game, t));
     guard("regionFx", () => regionFx.update(game, t, c));
+    guard("dendroFx", () => dendroFx.update(game, t, c));
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -449,7 +456,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
           el.textContent = `${n.crit ? "✦ " : ""}${n.v}`;
           el.dataset["crit"] = String(n.crit);
           el.style.color = NUM_COLORS[n.c] ?? "var(--foreground)";
-          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : "";
+          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : n.c === 9 ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88" : "";
           el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
@@ -477,6 +484,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={kingFx.root} />
       <primitive object={bossFx.root} />
       <primitive object={regionFx.root} />
+      <primitive object={dendroFx.root} />
     </>
   );
 }
