@@ -57,4 +57,37 @@ describe("Firman (Air)", () => {
     expect(g.reactions.some((r) => r.text === "DENDRO BLOOM")).toBe(true);
     expect(g.nums.some((n) => n.crit)).toBe(true);
   });
+  it("Grimoire: CD lebih singkat & semua musuh terkena DEF -40%", () => {
+    expect(HEROES[FIRMAN_HERO]!.rCd).toBeLessThanOrEqual(6);
+    const { g, input } = arena();
+    const e = g.enemies[0]!; e.x = g.p.x + 4; e.z = g.p.z;
+    input.skill2 = true; step(g, input, 1 / 60); input.skill2 = false;
+    expect(e.defDownT ?? 0).toBeGreaterThan(0);
+  });
+  it("black sword has a 6-move combo", () => {
+    expect(FIRMAN.sword.steps).toBe(6);
+    const { g, input } = arena();
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    run(g, input, 0.6);
+    const seen = new Set<number>();
+    input.attack = true;
+    for (let i = 0; i < 400 && seen.size < 6; i++) { step(g, input, 1 / 60); seen.add(g.p.atkStep); }
+    expect(seen.size).toBe(6);
+  });
+  it("Kekasih: hanya bila Firman & Rukkhadevata satu tim — pelukan lalu 3 serangan bersama", () => {
+    const solo = arena();
+    solo.input.lovers = true; step(solo.g, solo.input, 1 / 60);
+    expect(solo.g.lovers).toBeNull();
+    const { g, input } = arena([FIRMAN_HERO, RUKKHA_HERO, 1]);
+    const e = g.enemies[0]!; e.x = g.p.x; e.z = g.p.z + 3; e.freezeT = 0;
+    const hp = e.hp;
+    input.lovers = true; step(g, input, 1 / 60);
+    expect(g.lovers).toBeTruthy();
+    run(g, input, 1.0);
+    expect(g.lovers!.hits).toBe(0);   // masih berpelukan
+    run(g, input, 3);
+    expect(g.lovers).toBeNull();
+    expect(e.hp).toBeLessThan(hp);
+    expect(g.loversCd).toBeGreaterThan(0);
+  });
 });
