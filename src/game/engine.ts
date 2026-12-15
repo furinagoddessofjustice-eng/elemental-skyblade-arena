@@ -285,6 +285,8 @@ export interface Input {
   skill2?: boolean;
   /** Skill ke-3 (tombol T / F). */
   skill3?: boolean;
+  /** REVISI Kekasih: tombol khusus Firman × Rukkhadevata (tombol G). */
+  lovers?: boolean;
   burst: boolean;
   dash: boolean;
   switchTo: number;
@@ -492,6 +494,9 @@ export interface Game {
   ghostW: number;
   rukkha: RukkhaState;
   firman: FirmanState;
+  /** REVISI Kekasih: pelukan + 3 serangan bersama Firman × Rukkhadevata (khusus bila keduanya satu tim). */
+  lovers: { t: number; x: number; z: number; yaw: number; hits: number } | null;
+  loversCd: number;
   /** Arah kamera terakhir (dipakai ulti Rukkhadevata untuk menaruh Irminsul di depan pandangan). */
   camYaw?: number;
   /** Sisa detik buff Amukan Raksasa (E Kapak Ghost). */
@@ -557,6 +562,7 @@ export function createGame(): Game {
     arthurSeals: 0,
     rukkha: { leaves: [], roots: [], link: null, waves: [], bursts: [], akasha: null, needles: [], grass: null, vines: null, bindBuff: 0 },
     firman: { bullets: [], splashes: [], chains: [], grim: null, swordT: 0, jet: null, slashes: [] },
+    lovers: null, loversCd: 0,
     ghostW: 0, ghostRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
     worldKills: 0,
@@ -1355,7 +1361,7 @@ function doAttack(g: Game) {
   dur /= akashaSpeed(g);
   p.atkT = p.atkDur = dur;
   p.comboT = dur + 0.8;
-  p.atkStep = (s + 1) % 4;
+  p.atkStep = (s + 1) % (g.active === FIRMAN_HERO && g.firman.swordT > 0 ? FIRMAN.sword.steps : 4);
 }
 
 function doSkill(g: Game) {
@@ -2802,24 +2808,57 @@ function firmanSplash(g: Game, x: number, z: number, r: number, k: number) {
 function firmanAttack(g: Game, s: number) {
   const p = g.p, st = g.firman;
   if (st.swordT > 0) {
-    const S = FIRMAN.sword;
-    faceTarget(g, S.range + 2);
-    const dmg = S.dmg[s as 0 | 1 | 2 | 3] ?? 95;
-    const full = s === 3;
-    meleeArc(g, full ? S.range * 1.1 : S.range, full ? Math.PI : S.half, dmg, { ...FIRMAN_HIT, crit: true });
-    const fx = p.x + Math.sin(p.yaw) * (full ? 0 : 2.6), fz = p.z + Math.cos(p.yaw) * (full ? 0 : 2.6);
-    areaDamage(g, fx, fz, full ? S.splashR * 1.4 : S.splashR, dmg * S.splash, { ...FIRMAN_HIT, crit: true, reaction: false });
-    firmanSplash(g, fx, fz, full ? S.splashR * 1.4 : S.splashR, 1);
-    // tebasan air HD (biru) — digambar hydroFx; FX.SLASH lama tetap sebagai kilatan tipis
+    // REVISI 2: 6 jurus pedang hitam yang berbeda, auto kritikal + cipratan air
+    const S = FIRMAN.sword, k = s % S.steps;
+    faceTarget(g, k === 2 ? S.thrustLen + 2 : S.range + 2);
+    const dmg = S.dmg[k as 0 | 1 | 2 | 3 | 4 | 5] ?? 150;
+    const hit = { ...FIRMAN_HIT, crit: true };
     const sl = (st.slashes ??= []);
-    sl.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, r: full ? S.range * 1.1 : S.range, s, full });
-    if (sl.length > 8) sl.shift();
-    addFx(g, FX.SLASH, p.x, 1.1, p.z, 0.22, S.range, p.yaw + (s % 2 ? 0.3 : -0.3), 10, s % 2);
-    puff(g, 10, fx, 1, fz, full ? 26 : 14, full ? 9 : 6);
-    if (full) g.shake = Math.max(g.shake, 0.25);
-    p.x += Math.sin(p.yaw) * 0.55; p.z += Math.cos(p.yaw) * 0.55;
-    sfx(g, s === 3 ? "firman_sword_heavy" : "firman_sword");
-    return S.atkDur[s as 0 | 1 | 2 | 3] ?? 0.3;
+    const fwd = (d: number) => ({ x: p.x + Math.sin(p.yaw) * d, z: p.z + Math.cos(p.yaw) * d });
+    if (k === 2) {
+      // tusukan menerjang: maju jauh, menembus garis lurus
+      const len = S.thrustLen;
+      meleeArc(g, len, 0.32, dmg, hit);
+      const f = fwd(len * 0.55);
+      areaDamage(g, f.x, f.z, S.splashR * 0.8, dmg * S.splash, { ...hit, reaction: false });
+      firmanSplash(g, f.x, f.z, S.splashR * 0.8, 1);
+      addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.26, len, p.yaw, 0, 0);
+      p.x += Math.sin(p.yaw) * 1.6; p.z += Math.cos(p.yaw) * 1.6;
+    } else if (k === 4) {
+      // putaran ganda: dua kali tebasan 360°
+      for (const dl of [0, 0.22]) sched(g, dl, () => {
+        meleeArc(g, S.range * 1.05, Math.PI, dmg, hit);
+        firmanSplash(g, p.x, p.z, S.splashR * 1.2, 1);
+        sl.push({ x: p.x, z: p.z, yaw: p.yaw + dl * 10, t: 0, r: S.range * 1.05, s: 3, full: true });
+      });
+      g.shake = Math.max(g.shake, 0.18);
+    } else if (k === 5) {
+      // hujaman melompat: gelombang air menghantam tanah
+      sched(g, 0.26, () => {
+        const f = fwd(1.8);
+        meleeArc(g, S.range * 1.15, 1.2, dmg * 0.6, hit);
+        areaDamage(g, f.x, f.z, S.slamR, dmg, { ...hit });
+        firmanSplash(g, f.x, f.z, S.slamR, 0);
+        addFx(g, FX.RING, f.x, 0.1, f.z, 0.6, S.slamR * 2, 0, 10);
+        puff(g, 10, f.x, 0.6, f.z, 34, 10);
+        g.shake = Math.max(g.shake, 0.45);
+        sl.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, r: S.range * 1.15, s: 2, full: false });
+      });
+    } else {
+      meleeArc(g, S.range, S.half, dmg, hit);
+      const f = fwd(2.6);
+      areaDamage(g, f.x, f.z, S.splashR, dmg * S.splash, { ...hit, reaction: false });
+      firmanSplash(g, f.x, f.z, S.splashR, 1);
+      if (k === 3) { meleeArc(g, S.range * 0.7, 0.9, dmg * 0.35, hit); g.shake = Math.max(g.shake, 0.15); }
+    }
+    if (k !== 4 && k !== 5) sl.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, r: k === 2 ? S.thrustLen : S.range, s: Math.min(3, k), full: false });
+    if (sl.length > 10) sl.splice(0, sl.length - 10);
+    addFx(g, FX.SLASH, p.x, 1.1, p.z, 0.22, S.range, p.yaw + (k % 2 ? 0.3 : -0.3), 10, k % 2);
+    const f = fwd(2.2);
+    puff(g, 10, f.x, 1, f.z, k >= 4 ? 26 : 14, k >= 4 ? 9 : 6);
+    if (k !== 2) { p.x += Math.sin(p.yaw) * 0.55; p.z += Math.cos(p.yaw) * 0.55; }
+    sfx(g, k >= 4 ? "firman_sword_heavy" : "firman_sword");
+    return S.atkDur[k as 0 | 1 | 2 | 3 | 4 | 5] ?? 0.3;
   }
   const A = FIRMAN.atk;
   const tgt = faceTarget(g, 20);
@@ -2841,6 +2880,66 @@ function firmanAttack(g: Game, s: number) {
   sched(g, 0.18, () => { areaDamage(g, at.x, at.z, A.spoutR, A.dmg[3], FIRMAN_HIT); puff(g, 10, at.x, 0.6, at.z, 20, 7); });
   sfx(g, "firman_spout");
   return A.dur[3];
+}
+/** Kekasih hanya tersedia bila suami-istri Firman & Rukkhadevata sama-sama ada di party. */
+export function loversReady(g: Game) {
+  return g.party.includes(FIRMAN_HERO) && g.party.includes(RUKKHA_HERO) && !g.heroLocked[FIRMAN_HERO] && !g.heroLocked[RUKKHA_HERO];
+}
+/** Posisi kedua kekasih selama efek: berhadapan & berpelukan → berdiri berdampingan menyerang bersama. */
+export function loversPose(g: Game) {
+  const L = g.lovers;
+  if (!L) return null;
+  const C = FIRMAN.lovers, rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw);
+  const inHug = L.t < C.hug, near = Math.min(1, L.t / 0.45);
+  const hugK = inHug ? Math.min(1, L.t / 0.4) * Math.min(1, (C.hug - L.t) / 0.3) : 0;
+  const sep = inHug ? 0.85 - 0.6 * near : Math.min(0.95, 0.25 + (L.t - C.hug) * 3);
+  const st = L.t - C.hug, i = Math.floor(st / C.gap), k = inHug || i > 2 ? -1 : (st - i * C.gap) / C.gap;
+  return {
+    hug: hugK, k, step: Math.max(0, Math.min(2, i)),
+    firman: { x: L.x - rx * sep, z: L.z - rz * sep, yaw: inHug ? L.yaw + Math.PI / 2 : L.yaw },
+    rukkha: { x: L.x + rx * sep, z: L.z + rz * sep, yaw: inHug ? L.yaw - Math.PI / 2 : L.yaw },
+  };
+}
+function startLovers(g: Game) {
+  if (g.lovers) return;
+  if (!loversReady(g)) { g.banner = { text: "KEKASIH — HANYA SAAT FIRMAN & RUKKHADEVATA SATU TIM", t: 1.4 }; return; }
+  if (g.loversCd > 0) { g.banner = { text: `KEKASIH — TUNGGU ${Math.ceil(g.loversCd)} DTK`, t: 0.9 }; return; }
+  const p = g.p, t = lockTarget(g, 30);
+  const yaw = t ? Math.atan2(t.x - p.x, t.z - p.z) : p.yaw;
+  p.yaw = yaw; p.atkT = 0; p.comboT = 0;
+  g.lovers = { t: 0, x: p.x, z: p.z, yaw, hits: 0 };
+  g.loversCd = FIRMAN.lovers.cd;
+  g.banner = { text: "💞 KEKASIH — FIRMAN × RUKKHADEVATA", t: 1.6 };
+  puff(g, 9, p.x, 1.4, p.z, 30, 4);
+  puff(g, 10, p.x, 1.4, p.z, 30, 4);
+  sfx(g, "switch");
+}
+function loversUpdate(g: Game, dt: number) {
+  const L = g.lovers;
+  if (!L) return;
+  const C = FIRMAN.lovers, p = g.p;
+  L.t += dt;
+  p.x = L.x; p.z = L.z; p.yaw = L.yaw;
+  p.iframe = Math.max(p.iframe, 0.25);
+  p.castT = Math.max(p.castT, 0.1);
+  // hati-hati kecil mengambang selama berpelukan
+  if (L.t < C.hug && Math.floor((L.t - dt) * 8) !== Math.floor(L.t * 8)) puff(g, 9, L.x, 2.0, L.z, 4, 1.5);
+  while (L.hits < 3 && L.t >= C.hug + L.hits * C.gap + C.gap * 0.42) {
+    const i = L.hits++ as 0 | 1 | 2;
+    const d = i === 2 ? 2 : 3.2, fx = L.x + Math.sin(L.yaw) * d, fz = L.z + Math.cos(L.yaw) * d, R = C.r[i], dmg = C.hits[i];
+    // setengah tebasan pedang air Firman (auto kritikal) + setengah ledakan Dendro Rukkhadevata → Lunar Bloom pasangan
+    areaDamage(g, fx, fz, R, dmg * 0.5, { ...FIRMAN_HIT, crit: true });
+    areaDamage(g, fx, fz, R, dmg * 0.5, { c: 9, source: RUKKHA_HERO });
+    firmanSplash(g, fx, fz, R * 0.8, i === 2 ? 0 : 1);
+    addFx(g, FX.RING, fx, 0.1, fz, 0.7, R * 2, 0, i === 1 ? 9 : 10);
+    if (i === 2) addFx(g, FX.RING, fx, 0.12, fz, 0.9, R * 2.6, 0, 9);
+    puff(g, 9, fx, 1, fz, 22 + i * 10, 7 + i * 2);
+    puff(g, 10, fx, 1, fz, 22 + i * 10, 7 + i * 2);
+    g.shake = Math.max(g.shake, 0.25 + i * 0.25);
+    g.banner = { text: i === 2 ? "💞 SERANGAN KEKASIH — PUNCAK CINTA!" : `💞 SERANGAN BERSAMA ${i + 1}/3`, t: 1.0 };
+    sfx(g, i === 2 ? "firman_sword_heavy" : "firman_sword");
+  }
+  if (L.t >= C.hug + 3 * C.gap + 0.35) { g.lovers = null; p.castT = 0; }
 }
 /** E "Rantai Abyss": 20 rantai hitam dari portal air menancap acak ke tanah & musuh. Boss: rantai berduri (DoT + slow 7 dtk). */
 function firmanChains(g: Game, h: Game["heroes"][number]) {
@@ -2878,12 +2977,13 @@ function firmanGrimoire(g: Game, h: Game["heroes"][number]) {
   const ids = new Set<number>();
   for (const e of g.enemies) {
     if (e.dead || d2(p.x, p.z, e.x, e.z) > R.range * R.range) continue;
-    if (isWorldBoss(e)) { e.defDownT = R.wbDur; wb = true; addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, e.r * 2.4, 0, 10); continue; }
+    e.defDownT = R.wbDur;
+    if (isWorldBoss(e)) { wb = true; addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, e.r * 2.4, 0, 10); continue; }
     e.charmT = R.charm; e.charmCd = 0.35; e.wind = 0; ids.add(e.id); charmed++;
     puff(g, 10, e.x, e.r * 2 + 0.6, e.z, 8, 3);
   }
   g.tele = g.tele.filter((t) => t.owner === undefined || !ids.has(t.owner));
-  g.banner = { text: wb ? "GRIMOIRE BINTANG BIRU — DEF WORLD BOSS −40%" : `GRIMOIRE BINTANG BIRU — ${charmed} MUSUH SALING MENYERANG`, t: 1.8 };
+  g.banner = { text: wb ? "GRIMOIRE BINTANG BIRU — DEF WORLD BOSS −40%" : `GRIMOIRE BINTANG BIRU — ${charmed} MUSUH SALING MENYERANG · DEF −40%`, t: 1.8 };
   sfx(g, "firman_page");
 }
 /** T "Pedang Hitam Grimoire": 10 dtk serangan biasa jadi pedang hitam (auto kritikal + cipratan air). E/R terkunci. */
@@ -6490,12 +6590,14 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const burst = inp.burst && !stunnedByQin;
   const skill2 = inp.skill2 && !stunnedByQin;
   const skill3 = !!inp.skill3 && !stunnedByQin;
+  const loversIn = !!inp.lovers && !stunnedByQin;
   const dash = inp.dash && !stunnedByQin;
   if (stunnedByQin) inp.attack = false;
   const sw = inp.switchTo;
   inp.skill = inp.burst = inp.dash = false;
   inp.skill2 = false;
   inp.skill3 = false;
+  inp.lovers = false;
   inp.switchTo = -1;
   for (const f of g.fx) f.t += dt;
   for (const b of g.bfx) b.t += dt;
@@ -6551,7 +6653,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     }
   }
   // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
-  const arthurLocked = (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) || (g.active === FIRMAN_HERO && !!g.firman.jet);
+  g.loversCd = max0(g.loversCd - dt);
+  if (loversIn) startLovers(g);
+  const arthurLocked = (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) || (g.active === FIRMAN_HERO && !!g.firman.jet) || !!g.lovers;
   // Ali berlutut menancapkan Zulfikar selama taunt: diam di tempat (tetap bisa ganti hero)
   const aliPlanted = g.active === ALI_HERO && !!g.taunt;
 
@@ -6695,6 +6799,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   rukkhaUpdate(g, dt);
   rukkhaExtraUpdate(g, dt);
   firmanUpdate(g, dt);
+  loversUpdate(g, dt);
 
   // Capitano E2: an aimed, invulnerable plunge, followed by one real ground impact.
   const plunge = g.plunge;
