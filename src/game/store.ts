@@ -42,8 +42,8 @@ export interface Hud {
   shieldMax: number;
   /** Sisa detik taunt Ali. */
   taunt: number;
-  /** Senjata Firman: 0 pedang, 1 panah, 2 tombak, 3 kapak. */
-  firmanW: number;
+  /** Senjata Ghost: 0 pedang, 1 panah, 2 tombak, 3 kapak. */
+  ghostW: number;
   /** Arthur: segel Excalibur yang sudah terkumpul (0-13). */
   arthurSeals: number;
   plunge: boolean;
@@ -82,7 +82,7 @@ export const useHud = create<Hud>(() => ({
   shield: 0,
   shieldMax: 0,
   taunt: 0,
-  firmanW: 0,
+  ghostW: 0,
   arthurSeals: 0,
   plunge: false,
   envLabel: "",
