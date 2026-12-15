@@ -69,7 +69,7 @@ export const WORLD_ATTACKS = [
   // REGION BARU Lantai 30: Mahapatih Gajah Mada — indeks dipakai langsung oleh gajahAI (engine.ts), 3 skill per bar nyawa.
   ["Sapuan Gada Surya", "Terjangan Perisai Bhayangkara", "Panggilan Bhayangkara Elit", "Lompatan Gempa Nusantara", "Taring Bumi Majapahit", "Akar Batu Penjerat", "Amukan Gada Empat Penjuru", "Tikaman Keris Pusaka", "ULTIMATE: Amukti Palapa — Bumi Pertiwi Murka", "Pukulan Gada Bumi", "Benteng Bumi Majapahit", "Retakan Bumi Bercabang", "Lompatan Gada Penakluk", "Tarian Keris Bumi", "Pusaran Taring Bumi", "Hentakan Gajah Bumi", "Gelombang Tanah Wilwatikta", "Tinju Bumi Palapa", "Taring Bumi Pengejar", "Balasan Bhayangkara"],
   // REGION BARU Lantai 40: Oda Nobunaga — indeks dipakai langsung oleh odaAI (engine.ts), 3 skill per bar nyawa.
-  ["Heshikiri Sanren", "Tangkisan Raja Iblis", "Hiki-uchi: Tembak Mundur & Terjang", "Sandan-uchi: Salvo Tiga Tahap", "Tebas & Tembak", "Langit Neraka: Hujan Panah Api", "Odachi: Pembelah Langit", "Odachi Iai: Tebasan Kilat", "ULTIMATE: Gelombang Ambisi", "Kurenai Tsuki: Bulan Sabit Neraka", "Shukuchi: Langkah Iblis", "Badai Tanegashima", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Pedang Iblis", "Tanegashima Pengejar", "Kaeshi-giri: Balasan Raja Iblis"],
+  ["Heshikiri Sanren → Shisouka", "Tangkisan Raja Iblis", "Hiki-uchi: Mundur & Battou", "San-dan Uchi: Tiga Ribu Senapan Iblis", "Tebas & Shisouka: Eksekusi Mesiu", "Langit Neraka: Hujan Peluru Iblis", "Odachi: Pembelah Langit", "Kurogane Battou: Iai Pembelah Dimensi", "ULTIMATE: Dairokuten Maou — Domain Honno-ji", "Tsuki Kuro: Sabit Hitam Neraka", "Shukuchi: Langkah Iblis", "Badai Tanegashima Hantu", "Bom Horoku", "Bayangan Raja Iblis", "Neraka Honno-ji", "Tebasan Salib Raja Iblis", "Pilar Api Enma", "Tenka Fubu: Hujan Senapan Neraka", "Tanegashima Pengejar", "Kaeshi-giri: Balasan Raja Iblis"],
 ] as const;
 /** Secret Final Boss Gilgamesh (Lantai 101). Semua damage berbasis % Max HP pemain agar adil di ascension berapa pun. */
 export const KING = {
@@ -185,7 +185,7 @@ export const WORLD_NUKES = [
   { dur: 5, radius: 30, safeR: 0, damage: 4, hint: "ENUMA ELISH" },
   // REGION BARU: ultimate Gajah Mada & Oda (dijalankan oleh AI khusus masing-masing, data ini hanya untuk HUD)
   { dur: 7, radius: 34, safeR: 0, damage: 3.4, hint: "⚠ AMUKTI PALAPA — BERDIRI DI JURING BERMOTIF SURYA EMAS!" },
-  { dur: 3.6, radius: 34, safeR: 0, damage: 3.2, hint: "⚠ GELOMBANG AMBISI — MASUK KE CELAH EMAS GELOMBANG API, ATAU DASH MENEMBUSNYA!" },
+  { dur: 11.2, radius: 34, safeR: 0, damage: 3.2, hint: "DAIROKUTEN MAOU — DOMAIN HONNO-JI! BACA GARIS SALVO & DASH MENEMBUS!" },
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
@@ -389,11 +389,11 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
 ];
 /** Indeks hero baru di HEROES. */
-export const FIRMAN_HERO = 6;
+export const GHOST_HERO = 6;
 export const ALI_HERO = 7;
-/** Ghost (dulu Firman) — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
+/** Ghost (dulu Ghost) — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
  *  Tiap senjata punya serangan biasa sendiri + satu skill E. Angka damage dikali HERO_DAMAGE[6]. */
-export const FIRMAN = {
+export const GHOST = {
   weapons: ["Pedang", "Panah", "Tombak", "Kapak"] as const,
   /** Damage per combo (diperkuat). Tiap senjata beda: Panah ringan tapi jauh, Pedang cepat, Tombak tembus, KAPAK PALING SAKIT. */
   atk: [[70, 76, 84, 150], [44, 44, 48, 92], [80, 84, 94, 170], [135, 145, 158, 290]] as const,
@@ -408,7 +408,7 @@ export const FIRMAN = {
     { name: "Hujan Panah Bintang", r: 5, dmg: 95, waves: 6, gap: 0.2, pierce: 320, len: 24, buffDur: 8, buffDmg: 1.6 },
     /** Tombak: menerjang lurus, musuh yang dilewati DEF turun 30% */
     { name: "Terjangan Naga", len: 12, w: 2, dmg: 380, spinR: 4, spin: 220, defDown: 0.3, defDur: 8 },
-    /** Kapak: hantaman tanah + buff damage SEMUA senjata Firman +40% */
+    /** Kapak: hantaman tanah + buff damage SEMUA senjata Ghost +40% */
     { name: "Amukan Raksasa", r: 6.5, dmg: 420, slow: 2.5 },
   ] as const,
   /** Buff khusus Kapak (E): +40% damage untuk SEMUA senjata, kapak lebih cepat, tiap hit kapak memulihkan HP. */
