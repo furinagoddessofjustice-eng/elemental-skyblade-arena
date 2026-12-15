@@ -68,6 +68,10 @@ export interface FaceLook {
   sharp?: number;
   /** pupil vertikal/berbentuk bintang dsb. tidak dipakai — cukup gelap */
   pupil?: number;
+  /** REVISI (opsional, hero lain tidak berubah): pita gelap di atas iris agar mata lebih dalam & HD */
+  iris3?: number;
+  /** REVISI (opsional): bagian bawah iris & kilau bercahaya (mata permata) */
+  irisGlow?: boolean;
 }
 const R = 0.155;
 const zOn = (x: number, y: number, k = 0.985) => Math.sqrt(Math.max(0, R * R - x * x - y * y)) * k;
@@ -89,7 +93,7 @@ export function animeFace(fc: PB, o: FaceLook) {
     const x = s * 0.056, y = -0.006, z = zOn(x, y), ry = s * 0.36;
     fc.add(sph(ew, 16, 12), 0xffffff, [x, y, z - 0.008], [0, ry, 0], [1, eh / ew, 0.3])
       .add(sph(0.021, 16, 12), o.eye, [x - s * 0.002, y - 0.002, z - 0.002], [0, ry, 0], [0.95, (eh / ew) * 1.05, 0.3])
-      .add(sph(0.014, 14, 10), o.eye2 ?? o.eye, [x - s * 0.002, y - 0.012, z + 0.0005], [0, ry, 0], [1, 0.62, 0.25])
+      .add(sph(0.014, 14, 10), o.eye2 ?? o.eye, [x - s * 0.002, y - 0.012, z + 0.0005], [0, ry, 0], [1, 0.62, 0.25], o.irisGlow ? "glow" : "lit")
       .add(sph(0.0105, 12, 8), o.pupil ?? 0x101020, [x - s * 0.002, y + 0.001, z + 0.001], [0, ry, 0], [0.9, 1.3, 0.25])
       .add(sph(0.0072, 10, 8), 0xffffff, [x + s * 0.009, y + 0.013, z + 0.003], Z, [1, 1, 0.4], "glow")
       .add(sph(0.0036, 8, 6), 0xffffff, [x - s * 0.01, y - 0.014, z + 0.003], Z, [1, 1, 0.4], "glow")
@@ -98,6 +102,10 @@ export function animeFace(fc: PB, o: FaceLook) {
       .add(box(0.026, 0.008, 0.009), lash, [x + s * 0.034, y + eh * 0.8, z - 0.01], [0, ry, s * (f ? -0.75 : -0.35)])
       .add(box(0.04, 0.004, 0.006), lash, [x + s * 0.004, y - eh * 0.95, z - 0.004], [0, ry, s * 0.08])
       .add(box(0.05, f ? 0.007 : 0.01, 0.008), brow, [x + s * 0.002, y + 0.062 - sharp * 0.008, zOn(x, 0.06) - 0.002], [0, ry, s * (f ? -0.08 : 0.06 + sharp * 0.22)]);
+    if (o.iris3 !== undefined) {
+      fc.add(sph(0.0205, 16, 12), o.iris3, [x - s * 0.002, y + 0.009, z - 0.0005], [0, ry, 0], [0.97, 0.55, 0.28])
+        .add(sph(0.0048, 8, 6), 0xffffff, [x - s * 0.006, y - 0.006, z + 0.0035], Z, [1, 1, 0.4], "glow");
+    }
   }
   fc.aim(cone(0.008, 0.024, 8), o.shade ?? 0xd9a48c, [0, -0.04, zOn(0, -0.04) + 0.004], [0, -1, 0.5])
     .add(box(f ? 0.02 : 0.026, 0.0045, 0.006), o.lip ?? 0xb86a62, [0, -0.083, zOn(0, -0.083, 0.95) + 0.01]);
