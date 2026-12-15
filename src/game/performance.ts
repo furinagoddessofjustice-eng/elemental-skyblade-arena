@@ -55,8 +55,13 @@ export function createFrameProbe(gl: WebGLRenderer) {
       slow = average > 24 ? slow + elapsed : 0;
       fast = average < 17.5 ? fast + elapsed : 0;
       // REVISI v9: turun tier perlu berat 3 dtk berturut-turut (dulu 2 dtk — lonjakan sesaat saat skill besar ikut menurunkan resolusi)
+      // REVISI v12 (grafis "tiba-tiba turun"): dulu batas atas dikunci PERMANEN begitu tier turun sekali (mis. saat layar
+      //  loading/arena baru dibangun) → resolusi hero & efek tetap buram sampai game ditutup. Kini lonjakan karena loading
+      //  (rata-rata > 120 ms) tidak dihitung, dan batas atas pulih lagi setelah 20 dtk lancar berturut-turut.
+      if (average > 120) slow = 0;
       if (slow > 3 && tier > 0) { tier--; ceiling = tier; slow = fast = 0; resize(); }
       else if (fast > 12 && tier < ceiling) { tier++; slow = fast = 0; resize(); }
+      else if (fast > 20 && ceiling < 2) { ceiling++; }
       elapsed = sum = count = 0;
     },
     resize,
