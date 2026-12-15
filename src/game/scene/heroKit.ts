@@ -121,9 +121,13 @@ export interface BodyLook {
   female?: boolean;
   /** lebar bahu/otot */
   w?: number;
+  /** REVISI (opsional, hero lain tidak berubah): siku & lutut bersendi → lengan bawah/betis bisa ditekuk (gerak tidak kaku). */
+  jointed?: boolean;
 }
+/** Sendi tambahan bila `jointed`: lengan bawah (pangkal di siku, y −0.3) & betis (pangkal di lutut, y −0.43). Urutan [kiri, kanan]. */
+export interface Joints { fore: THREE.Group[]; shin: THREE.Group[] }
 /** Tubuh dasar halus: leher terlihat, dada/pinggang, lengan atas-siku-lengan bawah-tangan, paha-lutut-betis-sepatu. */
-export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D }, c: BodyLook) {
+export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D }, c: BodyLook): Joints {
   const w = c.w ?? 1, f = c.female ?? false;
   const arm = c.arm ?? c.top, hand = c.hand ?? c.skin;
   const torsoProf: [number, number][] = f
@@ -134,7 +138,26 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
     .add(new THREE.CylinderGeometry(0.039, 0.046, 0.18, 16), c.skin, [0, 0.52, 0.003]);
   if (f) tp.add(sph(0.062, 16, 12), c.top, [0.055, 0.31, 0.06]).add(sph(0.062, 16, 12), c.top, [-0.055, 0.31, 0.06]);
   tp.build(r.torso as THREE.Group);
-  for (const a of [r.armL, r.armR])
+  const joints: Joints = { fore: [], shin: [] };
+  for (const a of [r.armL, r.armR]) {
+    if (c.jointed) {
+      new PB()
+        .add(sph(0.058 * w, 16, 12), arm, [0, -0.01, 0])
+        .add(capsule(0.044 * w, 0.2), arm, [0, -0.15, 0])
+        .add(sph(0.041 * w, 14, 10), arm, [0, -0.3, 0])
+        .build(a as THREE.Group);
+      const fore = new THREE.Group();
+      fore.position.set(0, -0.3, 0);
+      a.add(fore);
+      new PB()
+        .add(sph(0.039 * w, 14, 10), arm, [0, 0, 0])
+        .add(new THREE.CylinderGeometry(0.04 * w, 0.032 * w, 0.24, 14), arm, [0, -0.13, 0])
+        .add(sph(0.04 * w, 14, 10), hand, [0, -0.3, 0.004], Z, [0.82, 1.15, 0.62])
+        .add(capsule(0.012, 0.03, 8), hand, [0.026, -0.28, 0.016], [0.3, 0, -0.6])
+        .build(fore);
+      joints.fore.push(fore);
+      continue;
+    }
     new PB()
       .add(sph(0.058 * w, 16, 12), arm, [0, -0.01, 0])
       .add(capsule(0.044 * w, 0.2), arm, [0, -0.15, 0])
@@ -143,7 +166,25 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
       .add(sph(0.04 * w, 14, 10), hand, [0, -0.6, 0.004], Z, [0.82, 1.15, 0.62])
       .add(capsule(0.012, 0.03, 8), hand, [0.026, -0.58, 0.016], [0.3, 0, -0.6])
       .build(a as THREE.Group);
-  for (const l of [r.legL, r.legR])
+  }
+  for (const l of [r.legL, r.legR]) {
+    if (c.jointed) {
+      new PB()
+        .add(new THREE.CylinderGeometry(0.078 * w, 0.058 * w, 0.42, 16), c.leg, [0, -0.21, 0])
+        .add(sph(0.058 * w, 14, 10), c.leg, [0, -0.43, 0.006])
+        .build(l as THREE.Group);
+      const shin = new THREE.Group();
+      shin.position.set(0, -0.43, 0.006);
+      l.add(shin);
+      new PB()
+        .add(sph(0.056 * w, 14, 10), c.leg, [0, 0, 0])
+        .add(new THREE.CylinderGeometry(0.056 * w, 0.04 * w, 0.4, 16), c.leg, [0, -0.21, -0.006])
+        .add(sph(0.05, 14, 10), c.boot, [0, -0.445, 0.029], Z, [1, 0.7, 2])
+        .add(new THREE.CylinderGeometry(0.048, 0.054, 0.12, 14), c.boot, [0, -0.39, -0.006])
+        .build(shin);
+      joints.shin.push(shin);
+      continue;
+    }
     new PB()
       .add(new THREE.CylinderGeometry(0.078 * w, 0.058 * w, 0.42, 16), c.leg, [0, -0.21, 0])
       .add(sph(0.058 * w, 14, 10), c.leg, [0, -0.43, 0.006])
@@ -151,4 +192,6 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
       .add(sph(0.05, 14, 10), c.boot, [0, -0.875, 0.035], Z, [1, 0.7, 2])
       .add(new THREE.CylinderGeometry(0.048, 0.054, 0.12, 14), c.boot, [0, -0.82, 0])
       .build(l as THREE.Group);
+  }
+  return joints;
 }
