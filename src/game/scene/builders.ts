@@ -114,9 +114,20 @@ export function outline(root: THREE.Object3D, minVertices = 0) {
   const found: THREE.Mesh[] = [];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (mesh.isMesh && mesh.material === m.lit && mesh.geometry.getAttribute("position").count >= minVertices) found.push(mesh);
+    if (mesh.isMesh && !mesh.userData["noOutline"] && mesh.material === m.lit && mesh.geometry.getAttribute("position").count >= minVertices) found.push(mesh);
   });
-  for (const me of found) me.add(new THREE.Mesh(me.geometry, m.line));
+  for (const me of found) {
+    // Rambut/kain lentur (SkinnedMesh): garis tinta ikut melentur dengan kerangka yang sama
+    if ((me as THREE.SkinnedMesh).isSkinnedMesh) {
+      const sk = me as THREE.SkinnedMesh, ol = new THREE.SkinnedMesh(sk.geometry, m.line);
+      ol.frustumCulled = false;
+      me.add(ol);
+      ol.updateMatrixWorld(true);
+      ol.bind(sk.skeleton, sk.bindMatrix);
+      continue;
+    }
+    me.add(new THREE.Mesh(me.geometry, m.line));
+  }
 }
 /** Double-ended crystal along Y, centred. */
 export function gem(w: number, len: number, thick = 1) {
