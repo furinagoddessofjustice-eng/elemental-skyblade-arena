@@ -2378,8 +2378,228 @@ function ali(): HeroView {
 }
 
 
+// ================================================================ Rukkhadevata (Dendro) — HERO BARU
+// Dewi Kebijaksanaan Irminsul: rambut putih sangat panjang berujung hijau zamrud, telinga elf, mata hijau,
+// gaun putih-emas dengan rok berlapis kelopak & ujung daun zamrud, selendang kristal tembus pandang,
+// mahkota dahan Irminsul, sayap daun bercahaya di punggung, bola benih Irminsul melayang sebagai katalis.
+function rukkhadevata(): HeroView {
+  const r = makeRig(1.03); // tinggi wanita (sama dengan Anastasya/Rinnedottir), kepala & badan proporsi perempuan
+  const SK = 0xfff0e8, SK2 = 0xf2d6c8, HAIR = 0xf7f9f3, HAIR2 = 0xe3ece6, TIP = 0xa6ecc6, TIP2 = 0x62d89c;
+  const DR = 0xfcfcf7, DR2 = 0xe6eee8, GOLD = 0xe8c66a, GOLD2 = 0xb8923e, EM = 0x3fd67a, EMG = 0x5dffa8, LEAFC = 0x7cc94a, LEAF2 = 0x4fae5a;
+  // ===== tubuh: lengan terbuka (lengan baju terpisah), kaki telanjang bergelang emas
+  animeBody(r, { skin: SK, top: DR, arm: SK, hand: SK, leg: SK, boot: SK, female: true, w: 0.9 });
+  // ===== korset/bodice putih + garis emas V + kalung emas berpermata zamrud + tanda Irminsul bercahaya
+  new PB()
+    .add(lathe([[0.108, 0.0], [0.103, 0.1], [0.116, 0.21], [0.134, 0.3], [0.132, 0.37], [0.12, 0.41]], 28), DR, Z, Z, [1.01, 1, 0.75])
+    .add(taper([[0.11, 0.4, 0.06], [0.05, 0.25, 0.1], [0.0, 0.12, 0.105]], 0.008, 0.008, 12, 6), GOLD)
+    .add(taper([[-0.11, 0.4, 0.06], [-0.05, 0.25, 0.1], [0.0, 0.12, 0.105]], 0.008, 0.008, 12, 6), GOLD)
+    .add(lathe([[0.112, 0.0], [0.115, 0.03], [0.112, 0.06]], 28), GOLD, Z, Z, [1.02, 1, 0.77])
+    .add(hring(0.052, 0.009, TAU, 28), GOLD, [0, 0.505, 0.006], [PI / 2 + 0.1, 0, 0])
+    .add(gem(0.018, 0.045), EMG, [0, 0.47, 0.05], Z, 1, "glow").add(hring(0.02, 0.005), GOLD, [0, 0.47, 0.046])
+    .add(plate([[0, 0.035], [0.02, 0], [0, -0.03], [-0.02, 0]], 0.004, 0.002), EMG, [0, 0.33, 0.112], [0, 0, 0], 1, "glow")
+    // bahu terbuka: selendang kristal tembus pandang hijau-putih melingkar di lengan atas
+    .add(lathe([[0.2, 0.36], [0.235, 0.3], [0.25, 0.22], [0.24, 0.16]], 40, PI * 0.15, PI * 1.7), 0xd8fff0, [0, 0, -0.01], Z, [1, 1, 0.85], "ice")
+    .add(lathe([[0.252, 0.22], [0.256, 0.2]], 40, PI * 0.15, PI * 1.7), GOLD, [0, 0, -0.01], Z, [1, 1, 0.85])
+    .build(r.torso);
+  // ===== lengan: gelang emas lengan atas + lengan baju putih panjang terpisah yang melebar (seperti artwork)
+  const sleeves: THREE.Group[] = [];
+  for (const arm of [r.armL, r.armR]) {
+    new PB()
+      .add(hring(0.047, 0.008), GOLD, [0, -0.13, 0], [PI / 2, 0, 0]).add(hring(0.045, 0.005), GOLD2, [0, -0.16, 0], [PI / 2, 0, 0])
+      .add(oct(0.012), EMG, [0, -0.14, 0.048], Z, 1, "glow")
+      .add(hring(0.036, 0.007), GOLD, [0, -0.52, 0], [PI / 2, 0, 0]).add(hring(0.034, 0.005), GOLD, [0, -0.55, 0], [PI / 2, 0, 0])
+      .build(arm);
+    const sl = grp(arm, 0, -0.3, 0); sleeves.push(sl);
+    new PB()
+      .add(lathe([[0.05, 0.05], [0.058, -0.1], [0.075, -0.3], [0.1, -0.46], [0.108, -0.5]], 22), DR, [0, 0, -0.012], Z, [1, 1, 1.15])
+      .add(lathe([[0.047, 0.05], [0.055, -0.1], [0.072, -0.3], [0.097, -0.46], [0.105, -0.495]], 22), DR2, [0, -0.002, -0.012], Z, [1, 1, 1.15])
+      .add(hring(0.108, 0.007, TAU, 30), GOLD, [0, -0.5, -0.012], [PI / 2, 0, 0], [1, 1.15, 1])
+      .add(hring(0.1, 0.01, TAU, 30), EM, [0, -0.47, -0.012], [PI / 2, 0, 0], [1, 1.15, 1])
+      .add(hring(0.054, 0.007, TAU, 22), GOLD, [0, 0.05, -0.01], [PI / 2, 0, 0])
+      .build(sl);
+  }
+  // gelang kaki emas + daun kecil
+  for (const leg of [r.legL, r.legR]) new PB()
+    .add(hring(0.05, 0.007), GOLD, [0, -0.8, 0], [PI / 2, 0, 0]).add(hring(0.047, 0.005), GOLD2, [0, -0.77, 0], [PI / 2, 0, 0])
+    .add(plate([[0, 0.03], [0.015, 0], [0, -0.025], [-0.015, 0]], 0.004, 0.002), EMG, [0, -0.79, 0.05], Z, 1, "glow")
+    .build(leg);
+  // ===== ROK berlapis: rok dalam panjang sampai lantai, 10 kelopak luar putih bertepi emas, ujung DAUN ZAMRUD
+  const skirt = grp(r.hips);
+  const sk = new PB()
+    .add(lathe([[0.112, 0.0], [0.16, -0.2], [0.25, -0.55], [0.34, -0.85], [0.37, -0.97]], 36), DR2)
+    .add(lathe([[0.115, 0.01], [0.17, -0.2], [0.265, -0.55], [0.35, -0.82]], 36), DR)
+    .add(lathe([[0.122, 0.02], [0.126, -0.04]], 30), GOLD, Z, Z, [1.02, 1, 1]);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + 0.31, rr = 0.24;
+    const pnl = cloth(0.15, 0.24, 0.74, 0.03, 0.03, 6, 8);
+    sk.add(pnl, i % 2 ? DR : 0xf4f8f2, [Math.sin(a) * rr * 0.6, -0.04, Math.cos(a) * rr * 0.6], [-0.33, a, 0])
+      .add(plate([[0, 0], [0.07, -0.05], [0.085, -0.15], [0.03, -0.24], [0, -0.28], [-0.03, -0.24], [-0.085, -0.15], [-0.07, -0.05]], 0.012, 0.004), i % 2 ? LEAFC : EM,
+        [Math.sin(a) * 0.36, -0.74, Math.cos(a) * 0.36], [-0.38, a, 0]);
+    sk.add(taper([[Math.sin(a) * 0.36, -0.75, Math.cos(a) * 0.36], [Math.sin(a) * 0.4, -0.86, Math.cos(a) * 0.4], [Math.sin(a) * 0.43, -0.98, Math.cos(a) * 0.43]], 0.005, 0.002, 6, 4), GOLD);
+  }
+  // hem daun zamrud di ujung rok dalam (gradasi hijau seperti ujung gaun di artwork)
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * TAU;
+    sk.add(plate([[0, 0], [0.04, -0.04], [0.045, -0.1], [0, -0.15], [-0.045, -0.1], [-0.04, -0.04]], 0.008, 0.003), i % 3 === 0 ? TIP : i % 2 ? EM : LEAF2,
+      [Math.sin(a) * 0.37, -0.93, Math.cos(a) * 0.37], [-0.22, a, 0], 1, i % 3 === 0 ? "glow" : "lit");
+  }
+  // sabuk emas berpermata + rantai emas & liontin zamrud menjuntai di depan
+  sk.add(lathe([[0.125, -0.02], [0.13, 0.02], [0.125, 0.05]], 30), GOLD, Z, Z, [1.04, 1, 0.82])
+    .add(gem(0.03, 0.07), EMG, [0, 0.0, 0.112], Z, 1, "glow").add(hring(0.03, 0.006), GOLD, [0, 0.0, 0.108])
+    .add(taper([[-0.06, -0.01, 0.1], [0, -0.12, 0.16], [0.06, -0.01, 0.1]], 0.004, 0.004, 10, 4), GOLD)
+    .add(taper([[0, 0, 0.11], [0, -0.22, 0.17], [0, -0.42, 0.21]], 0.005, 0.004, 10, 4), GOLD)
+    .add(gem(0.022, 0.06), EMG, [0, -0.45, 0.215], Z, 1, "glow");
+  sk.build(skirt);
+  // ===== KEPALA: telinga elf, rambut putih sangat panjang dengan ujung hijau zamrud, mahkota dahan Irminsul
+  const hd = animeSkull(new PB(), SK, true, 0.95);
+  hd.add(sph(0.17, 28, 20), HAIR, [0, 0.03, -0.02], Z, [1.04, 0.97, 1.06]);
+  const lock = (pts: V3[], r0: number, c = HAIR, tip = true) => {
+    hd.add(taper(pts, r0, 0.008, 18, 10), c);
+    if (tip) {   // ujung rambut bergradasi hijau
+      const n = pts.length, a = pts[n - 2]!, b = pts[n - 1]!;
+      hd.add(taper([[a[0] + (b[0] - a[0]) * 0.55, a[1] + (b[1] - a[1]) * 0.55, a[2] + (b[2] - a[2]) * 0.55], [a[0] + (b[0] - a[0]) * 0.8, a[1] + (b[1] - a[1]) * 0.8, a[2] + (b[2] - a[2]) * 0.8], b], r0 * 0.42, 0.006, 8, 8), TIP);
+      hd.add(taper([[a[0] + (b[0] - a[0]) * 0.85, a[1] + (b[1] - a[1]) * 0.85, a[2] + (b[2] - a[2]) * 0.85], b], r0 * 0.2, 0.004, 4, 6), TIP2, Z, Z, 1, "glow");
+    }
+  };
+  // poni lembut terbelah + helai pipi panjang menyusuri dada
+  for (let i = 0; i < 8; i++) {
+    // poni terbelah di tengah (dahi & mata terlihat jelas), helai menyamping ke pelipis
+    const sd = i < 4 ? -1 : 1, j = i % 4, x0 = sd * (0.02 + j * 0.035);
+    lock([[x0, 0.16, 0.1], [x0 + sd * 0.02, 0.12, 0.155], [x0 + sd * (0.04 + j * 0.012), 0.065 - j * 0.012, 0.165]], 0.024, j % 2 ? HAIR2 : HAIR, false);
+  }
+  for (const sd of [-1, 1]) {
+    lock([[sd * 0.13, 0.07, 0.08], [sd * 0.165, -0.12, 0.1], [sd * 0.16, -0.38, 0.1], [sd * 0.14, -0.62, 0.08]], 0.033);
+    lock([[sd * 0.15, 0.04, 0.03], [sd * 0.19, -0.18, 0.02], [sd * 0.2, -0.48, 0.0], [sd * 0.18, -0.7, -0.02]], 0.03, HAIR2);
+  }
+  // kepang samping kiri dengan pita hijau-emas (seperti gambar)
+  {
+    const bx = 0.16;
+    for (let k = 0; k < 7; k++) { const y = -0.08 - k * 0.07, s = k % 2 ? 1 : -1; hd.add(sph(0.032 - k * 0.0018, 12, 10), k % 2 ? HAIR : HAIR2, [bx + s * 0.008, y, 0.07 - k * 0.004], Z, [1, 1.3, 1]); }
+    hd.add(hring(0.03, 0.008), GOLD, [bx, -0.56, 0.045], [PI / 2, 0, 0]).add(plate([[0, 0], [0.04, -0.03], [0.03, -0.09], [0, -0.12], [-0.03, -0.09], [-0.04, -0.03]], 0.006, 0.002), EM, [bx + 0.03, -0.56, 0.06], [0, 0, -0.4]);
+    lock([[bx, -0.57, 0.045], [bx - 0.005, -0.66, 0.04], [bx - 0.01, -0.76, 0.03]], 0.024);
+  }
+  // ahoge
+  hd.add(taper([[0, 0.19, 0.04], [0.03, 0.27, 0.06], [0.07, 0.26, 0.08]], 0.012, 0.003, 10, 6), HAIR);
+  hd.build(r.head);
+  // rambut belakang sangat panjang (hampir ke lantai) — grup sendiri agar bisa berayun/melayang
+  const hairBack = grp(r.head, 0, 0.02, -0.06);
+  const hb = new PB();
+  const back = (pts: V3[], r0: number, c: number) => {
+    hb.add(taper(pts, r0, 0.01, 22, 10), c);
+    const n = pts.length, a = pts[n - 2]!, b = pts[n - 1]!;
+    hb.add(taper([[a[0] + (b[0] - a[0]) * 0.4, a[1] + (b[1] - a[1]) * 0.4, a[2] + (b[2] - a[2]) * 0.4], b], r0 * 0.5, 0.006, 8, 8), TIP);
+    hb.add(taper([[a[0] + (b[0] - a[0]) * 0.78, a[1] + (b[1] - a[1]) * 0.78, a[2] + (b[2] - a[2]) * 0.78], b], r0 * 0.26, 0.004, 4, 6), TIP2, Z, Z, 1, "glow");
+  };
+  for (let i = 0; i < 11; i++) {
+    const a = PI + (i - 5) * 0.22, sx = Math.sin(a), cz = Math.cos(a), L = 1.55 + (1 - Math.abs(i - 5) / 5) * 0.35;
+    back([[sx * 0.12, 0.06, cz * 0.12], [sx * 0.2, -0.22, cz * 0.2 - 0.06], [sx * 0.26, -0.75, cz * 0.24 - 0.14], [sx * 0.27, -1.15, cz * 0.25 - 0.2], [sx * 0.24 + Math.sin(i) * 0.04, -L, cz * 0.22 - 0.26]], 0.066, i % 2 ? HAIR2 : HAIR);
+  }
+  hb.build(hairBack);
+  // mahkota dahan Irminsul: dua dahan putih-emas melengkung ke atas dari belakang telinga + daun zamrud + lingkar emas dahi
+  const crown = new PB()
+    .add(hring(0.172, 0.008, 2.2, 30), GOLD, [0, 0.11, 0.0], [-PI / 2 + 0.25, 0, PI / 2 - 1.1 + PI])
+    .add(gem(0.02, 0.05), EMG, [0, 0.13, 0.17], Z, 1, "glow").add(hring(0.024, 0.005), GOLD, [0, 0.13, 0.166]);
+  for (const sd of [-1, 1]) {
+    const br: V3[] = [[sd * 0.13, 0.1, -0.06], [sd * 0.19, 0.2, -0.09], [sd * 0.2, 0.32, -0.13], [sd * 0.16, 0.42, -0.2]];
+    crown.add(taper(br, 0.02, 0.005, 14, 8), 0xf4f1e6).add(taper(br.map(([x, y, z]) => [x * 1.04, y + 0.004, z] as V3), 0.007, 0.002, 14, 5), GOLD);
+    crown.add(taper([[sd * 0.195, 0.24, -0.1], [sd * 0.26, 0.3, -0.1], [sd * 0.29, 0.37, -0.13]], 0.011, 0.003, 8, 6), 0xf4f1e6);
+    for (const [p, rot, c] of [[[sd * 0.215, 0.33, -0.14], -sd * 0.5, EM], [[sd * 0.3, 0.38, -0.13], -sd * 0.9, LEAFC], [[sd * 0.16, 0.44, -0.21], -sd * 0.2, EMG]] as const)
+      crown.add(plate([[0, 0], [0.04, 0.03], [0.045, 0.08], [0, 0.12], [-0.045, 0.08], [-0.04, 0.03]], 0.006, 0.002), c, p as V3, [0, sd * 0.6, rot], 1, c === EMG ? "glow" : "lit");
+    crown.add(oct(0.012), 0xffe68a, [sd * 0.2, 0.32, -0.13], Z, 1, "glow");
+  }
+  crown.build(r.head);
+  buildFace(animeFace(new PB(), { eye: 0x2fbf5a, eye2: 0xd6ff9a, lash: 0x6a7a70, brow: 0xdfe6de, female: true, lip: 0xe8a0a0, shade: SK2, pupil: 0x0f3a1e }), r.head);
+  // ===== SAYAP DAUN bercahaya di punggung (seperti jubah melebar di artwork) — 2 x 5 daun kristal
+  const wings = grp(r.torso, 0, 0.36, -0.14);
+  const wingL = grp(wings), wingR = grp(wings);
+  for (const [w, sd] of [[wingL, 1], [wingR, -1]] as const) {
+    const pb = new PB();
+    for (let i = 0; i < 5; i++) {
+      const a = 0.25 + i * 0.32, L = 0.55 + (2 - Math.abs(i - 1.5)) * 0.1;
+      const leafShape: [number, number][] = [[0, 0], [0.07, 0.12], [0.09, 0.3], [0.05, 0.5], [0, L], [-0.05, 0.5], [-0.09, 0.3], [-0.07, 0.12]];
+      pb.add(plate(leafShape, 0.008, 0.003), i % 2 ? EMG : TIP, [sd * 0.05, 0, -0.02 - i * 0.012], [0, 0, -sd * (a + 0.2)], 1, "glow");
+      pb.add(plate(leafShape.map(([x, y]) => [x * 0.25, y * 0.96] as [number, number]), 0.01, 0.002), GOLD, [sd * 0.05, 0, -0.012 - i * 0.012], [0, 0, -sd * (a + 0.2)]);
+    }
+    pb.build(w);
+  }
+  // ===== BOLA BENIH IRMINSUL (katalis): inti cahaya, cincin ranting emas, daun kecil mengorbit
+  const seed = grp(r.body, -0.44, 1.18, 0.3);
+  const seedCore = new PB()
+    .add(sph(0.075, 20, 14), 0xd8ffe8, Z, Z, 1, "glow")
+    .add(sph(0.11, 20, 14), 0x8affc8, Z, Z, 1, "ice")
+    .build(seed);
+  const seedRing = grp(seed);
+  const sr = new PB().add(hring(0.15, 0.007, TAU, 36), GOLD).add(hring(0.13, 0.005, TAU, 36), GOLD2, Z, [PI / 2, 0, 0]);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; sr.add(plate([[0, 0], [0.02, 0.02], [0.022, 0.05], [0, 0.075], [-0.022, 0.05], [-0.02, 0.02]], 0.004, 0.002), i % 2 ? EM : EMG, [Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0], [0, 0, a - PI / 2], 1, i % 2 ? "lit" : "glow"); }
+  sr.build(seedRing);
+  const seedGlow = glowSprite(0x7dffb0, 0.7, 0.6); seed.add(seedGlow);
+  const aura = glowSprite(0x8ee04a, 2.4, 0); aura.position.y = 1.1; r.root.add(aura);
+  void seedCore;
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      walkPose(r, a, 0.42, 0.3);
+      const t = a.t, still = 1 - Math.min(1, a.mv * 2.5);
+      // sang dewi melayang sedikit di atas tanah
+      r.body.position.y += 0.07 + Math.sin(t * 1.6) * 0.025;
+      const akasha = g.rukkha.akasha, linkOn = !!g.rukkha.link;
+      // pose dasar anggun: tangan kanan terbuka di samping bola benih, tangan kiri rileks
+      r.armR.rotation.set(-0.35 + Math.sin(t * 1.3) * 0.04, 0, -0.32);
+      r.armL.rotation.set(-0.15 + Math.sin(a.walk) * a.mv * 0.3, 0, 0.22 + still * 0.12);
+      r.head.rotation.set(Math.sin(t * 0.7) * 0.04 * still, Math.sin(t * 0.45) * 0.18 * still, Math.sin(t * 0.5) * 0.03);
+      let sx = -0.44, sy = 1.18 + Math.sin(t * 2.2) * 0.05, sz = 0.3;
+      if (a.k >= 0) {
+        const k = a.k, s = a.step % 4, wu = sm(0, 0.35, k), rel = sm(0.3, 0.62, k);
+        if (s < 3) {
+          // melepas kelopak: tangan kanan mendorong ke depan dari bola benih, badan memutar lembut
+          const side = s === 1 ? 1 : -1;
+          r.armR.rotation.set(mix(-0.5, -1.55, rel) - wu * 0.3, 0, mix(-0.4, -0.15 + side * 0.25, rel));
+          r.torso.rotation.y = mix(0.25 * side, -0.3 * side, rel);
+          if (s === 2) { r.armL.rotation.set(mix(-0.4, -1.45, rel), 0, mix(0.5, 0.15, rel)); r.torso.rotation.y *= 0.3; }
+          sz = mix(0.3, 0.62, rel); sy = 1.25;
+        } else {
+          // sulur akar: kedua tangan naik lalu menghentak ke bawah
+          const up = sm(0, 0.4, k), dn = sm(0.4, 0.7, k);
+          const ax = mix(mix(-0.3, -2.7, up), -0.7, dn);
+          r.armR.rotation.set(ax, 0, -0.35); r.armL.rotation.set(ax, 0, 0.35);
+          r.torso.rotation.x = mix(-0.15 * up, 0.25, dn);
+          r.body.position.y += 0.12 * up - 0.12 * dn;
+          sy = 1.18 + 0.5 * up - 0.4 * dn; sz = 0.5;
+        }
+      } else if (a.cast > 0 || (akasha && akasha.t < 1.3 && g.active === 8)) {
+        if (akasha && akasha.t < 1.3) {
+          // Heart of Irminsul: tangan kanan terangkat ke langit (seperti artwork), tangan kiri terbuka, tubuh naik
+          r.armR.rotation.set(-2.95, 0, -0.15); r.armL.rotation.set(-0.6, 0, 0.9);
+          r.head.rotation.x = -0.3; r.body.position.y += 0.25 * sm(0, 0.6, akasha.t);
+          sx = -0.25; sy = 2.35; sz = 0.15;
+        } else {
+          // Sanctuary of Skandha: kedua lengan terbentang lebar
+          r.armR.rotation.set(-0.45, 0, -1.25); r.armL.rotation.set(-0.45, 0, 1.25);
+          r.torso.rotation.x = -0.08; r.head.rotation.x = -0.12;
+          sz = 0.55; sy = 1.35;
+        }
+      }
+      seed.position.set(sx, sy, sz);
+      seedRing.rotation.set(t * 1.3, t * 2.1, 0);
+      seedGlow.material.opacity = 0.55 + Math.sin(t * 3) * 0.15 + (a.k >= 0 ? 0.25 : 0);
+      // lengan baju, rambut, rok & sayap daun mengalir lembut (tidak kaku)
+      for (const [i, sl] of sleeves.entries()) sl.rotation.set(0.08 + a.mv * 0.25 + Math.sin(t * 1.8 + i) * 0.05, 0, (i ? -1 : 1) * 0.06);
+      hairBack.rotation.set(0.12 + a.mv * 0.4 + Math.sin(t * 1.4) * 0.05, 0, Math.sin(t * 0.9) * 0.05);
+      skirt.rotation.set(a.mv * 0.16 + Math.sin(t * 1.2) * 0.02, 0, Math.sin(t * 0.8) * 0.02);
+      const flap = Math.sin(t * 1.7) * 0.08 + (a.cast > 0 ? 0.3 : 0) + (akasha ? 0.15 : 0);
+      wingL.rotation.set(0, -0.5 - flap, 0.05); wingR.rotation.set(0, 0.5 + flap, -0.05);
+      wings.position.y = 0.36 + Math.sin(t * 1.6) * 0.02;
+      // napas lembut
+      const b = 1 + Math.sin(t * 1.6) * 0.01 * still; r.torso.scale.set(b, 1 + (b - 1) * 0.6, b);
+      aura.material.opacity = akasha ? 0.22 + Math.sin(t * 3) * 0.06 : linkOn ? 0.1 : 0;
+      // percikan cahaya daun di sekitar bola benih & ujung rambut
+      if (Math.random() < 0.25) emit(9, g.p.x + (Math.random() - 0.5) * 0.8, g.p.y + 1.2 + Math.random() * 0.8, g.p.z + (Math.random() - 0.5) * 0.8, 1, 0.4, 0.5, 0.9, 0.12);
+    },
+  };
+}
+
 export function buildHeroes(): HeroView[] {
-  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali()];
+  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali(), rukkhadevata()];
   for (const h of all) outline(h.root);
   return all;
 }
