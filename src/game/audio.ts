@@ -34,7 +34,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.1, rukkha_q: 2.6, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -101,6 +101,18 @@ function noise(dur: number, vol: number, type: BiquadFilterType, freq: number, t
   s.stop(t + dur + 0.05);
 }
 
+/** HERO BARU Rukkhadevata: "kretek-kretek" kayu & ranting patah — klik pendek band-pass acak (bunyi serat kayu meregang). */
+function crackle(n: number, span: number, vol: number, lo = 500, hi = 1500, delay = 0) {
+  for (let i = 0; i < n; i++) {
+    const f = lo + Math.random() * (hi - lo), d = delay + Math.random() * span;
+    noise(0.018 + Math.random() * 0.02, vol * (0.6 + Math.random() * 0.4), "bandpass", f, f * 0.7, 7, d);
+  }
+}
+/** Erangan batang pohon yang tumbuh/melengkung: noise band-pass sempit dengan nada bergeser pelan. */
+function creak(dur: number, vol: number, f0: number, f1: number, delay = 0) {
+  noise(dur, vol, "bandpass", f0, f1, 16, delay);
+  noise(dur * 0.8, vol * 0.5, "bandpass", f0 * 1.9, f1 * 1.7, 20, delay + 0.04);
+}
 const SOUNDS: Record<string, () => void> = {
   // ===== REVISI AUDIO: suara khas skill & ultimate hero =====
   // Anastasya — es kristal: denting kristal tinggi + retakan es + desir dingin
@@ -351,6 +363,23 @@ const SOUNDS: Record<string, () => void> = {
   },
   ghost_blood_burst: () => { tone(70, 1.0, "sine", 0.45, 28); noise(0.7, 0.3, "lowpass", 1200, 100, 1); noise(0.4, 0.14, "bandpass", 600, 200, 4, 0.05); tone(392, 1.0, "sine", 0.05, 196, 0.1); },
   // ALI — pedang Zulfikar & pasir gurun
+  // ===== HERO BARU Rukkhadevata (Dendro): kretek pepohonan, desir daun, denting kristal Irminsul =====
+  rukkha_atk: () => { noise(0.2, 0.09, "bandpass", 2200, 5200, 1.4); crackle(3, 0.08, 0.1, 600, 1300); tone(1568, 0.28, "sine", 0.028, 2093); },
+  rukkha_hit: () => { noise(0.1, 0.1, "bandpass", 1400, 700, 2); crackle(2, 0.05, 0.12, 500, 1100); tone(1175, 0.18, "sine", 0.03, 1568); },
+  rukkha_creak: () => { creak(0.5, 0.22, 170, 420); crackle(6, 0.4, 0.12, 400, 1200); },
+  rukkha_root: () => { tone(68, 0.55, "sine", 0.4, 36); noise(0.32, 0.22, "lowpass", 900, 120, 1); crackle(12, 0.35, 0.14, 350, 1500); noise(0.45, 0.06, "highpass", 4200, 7000, 1, 0.08); },
+  rukkha_e: () => { [659, 988, 1319, 1976].forEach((f, i) => tone(f, 0.9, "sine", 0.045, f * 1.002, i * 0.05)); noise(0.9, 0.08, "bandpass", 2800, 6200, 1.2); creak(0.7, 0.16, 140, 300, 0.05); crackle(10, 0.7, 0.1, 400, 1400, 0.05); },
+  rukkha_chain: () => { tone(1319, 0.3, "triangle", 0.045, 1760); tone(1976, 0.22, "sine", 0.025, 2637, 0.03); crackle(5, 0.12, 0.12, 500, 1600); },
+  rukkha_needle: () => { [2637, 2349, 1976].forEach((f, i) => tone(f, 0.45, "sine", 0.03, f * 0.5, i * 0.07)); noise(0.5, 0.07, "highpass", 3800, 1800, 1); },
+  rukkha_q: () => {
+    creak(2.3, 0.22, 90, 260); creak(1.6, 0.14, 210, 120, 0.5);
+    crackle(30, 2.2, 0.12, 300, 1600);
+    [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 2.4, "sine", 0.045, f, 0.3 + i * 0.12));
+    noise(2.5, 0.08, "bandpass", 1800, 5200, 0.9, 0.2);
+    tone(55, 2.0, "sine", 0.32, 82, 0.1);
+  },
+  rukkha_chime: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.8, "triangle", 0.035, f, i * 0.06)); noise(0.6, 0.04, "highpass", 5000, 8000, 1, 0.1); },
+  rukkha_grove: () => { [[523, 527], [659, 664], [784, 789]].forEach(([a, b], i) => { tone(a!, 2.0, "sine", 0.035, a!, i * 0.15); tone(b!, 2.0, "sine", 0.03, b!, i * 0.15 + 0.02); }); noise(2.0, 0.05, "bandpass", 1500, 3800, 0.8); },
   ali_slash: () => { noise(0.24, 0.26, "bandpass", 900, 2800, 1.4); tone(200, 0.2, "triangle", 0.1, 90); tone(1400, 0.12, "sine", 0.03, 2000); },
   ali_heavy: () => { tone(75, 0.7, "sine", 0.45, 32); noise(0.5, 0.3, "lowpass", 800, 90, 1); noise(0.6, 0.12, "bandpass", 2400, 600, 1.2, 0.08); },
   ali_shield: () => { noise(0.9, 0.24, "bandpass", 600, 2400, 0.8); noise(0.7, 0.12, "highpass", 3000, 5000, 1, 0.1); tone(98, 0.8, "triangle", 0.15, 82); },
