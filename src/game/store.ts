@@ -29,7 +29,7 @@ export interface Hud {
   left: number;
   kills: number;
   active: number;
-  heroes: { rCd: number; eCd: number; qCd: number; eT: number; qT: number }[];
+  heroes: { rCd: number; tCd: number; eCd: number; qCd: number; eT: number; qT: number }[];
   switchCd: number;
   dashCd: number;
   boss: { hp: number; max: number; name: string; lives: number; maxLives: number; stagger: number; maxStagger: number; staggerT: number } | null;
@@ -49,6 +49,11 @@ export interface Hud {
   /** Rukkhadevata: sisa detik Akasha Blessing (ulti) & rantai Segel Irminsul (E). */
   akasha: number;
   sanctuary: number;
+  /** Rukkhadevata: sisa detik Taman Sumeru (R) & buff Penetrasi Reaksi (T). */
+  grass: number;
+  reactPen: number;
+  /** Firman: sisa detik mode Pedang Hitam. */
+  firmanSword: number;
   plunge: boolean;
   envLabel: string;
   bossTest: boolean;
@@ -74,7 +79,7 @@ export const useHud = create<Hud>(() => ({
   left: 0,
   kills: 0,
   active: 0,
-  heroes: HEROES.map(() => ({ rCd: 0, eCd: 0, qCd: 0, eT: 0, qT: 0 })),
+  heroes: HEROES.map(() => ({ rCd: 0, tCd: 0, eCd: 0, qCd: 0, eT: 0, qT: 0 })),
   switchCd: 0,
   dashCd: 0,
   boss: null,
@@ -89,6 +94,9 @@ export const useHud = create<Hud>(() => ({
   arthurSeals: 0,
   akasha: 0,
   sanctuary: 0,
+  grass: 0,
+  reactPen: 0,
+  firmanSword: 0,
   plunge: false,
   envLabel: "",
   bossTest: false,
