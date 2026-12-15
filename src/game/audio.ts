@@ -31,7 +31,10 @@ const MAX_VOICES = IS_MOBILE ? 18 : 26;
 const SOUND_LEN: Record<string, number> = {
   ea_spin: 2.3, king_laser: 3.5, ea_boom: 2.9, pillar: 1.7, holy_q: 2.1, qin_gong: 2.7, persia_horn: 1.9, ice_boom: 0.8,
   boss: 1.6, king_portal: 1.2, king_chain: 0.8, gil_gate: 1.1, ascend: 1.4, over: 1.4, thunder: 1.0, chain: 0.8, obs_boom: 0.7,
-  ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.5, taiko: 0.6,
+  ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
+  arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
+  excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
+  ali_heavy: 0.8, ali_shield: 1.0, ali_roar: 1.3, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -58,6 +61,7 @@ export function initAudio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  prewarmSfx();
 }
 
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, to = freq, delay = 0) {
@@ -279,29 +283,142 @@ const SOUNDS: Record<string, () => void> = {
   stone_fall: () => { tone(55, 0.7, "sine", 0.35, 30); noise(0.5, 0.28, "lowpass", 600, 80, 1); noise(0.15, 0.12, "bandpass", 1200, 300, 2, 0.05); },
   /** 9. teppo: letusan senapan matchlock Tanegashima — dentum pendek + asap mendesis */
   // REVISI ANTI KRESEK: desis highpass keras & gelombang kotak diganti dentum lowpass + segitiga (tidak "pecah" saat beruntun)
-  teppo: () => { noise(0.1, 0.24, "lowpass", 2600, 500, 1); tone(120, 0.22, "triangle", 0.14, 48); noise(0.45, 0.06, "bandpass", 700, 300, 2, 0.06); },
+  // REVISI ODA: bass mesiu menggelegar (dentum sub 70→30 Hz) — tetap lowpass supaya tidak kresek saat beruntun
+  teppo: () => { noise(0.1, 0.26, "lowpass", 2600, 500, 1); tone(75, 0.45, "sine", 0.38, 30); tone(140, 0.22, "triangle", 0.12, 50); noise(0.55, 0.08, "lowpass", 600, 150, 1, 0.06); },
   /** 10. katana: tebasan katana — desing tipis bersih bernada tinggi */
   // REVISI ANTI KRESEK: desing di 2–5 kHz (dulu desis 3.8–9 kHz yang terdengar seperti kresek saat tebasan beruntun)
   katana: () => { noise(0.16, 0.13, "bandpass", 2400, 5200, 1.2); tone(2400, 0.14, "sine", 0.045, 3200); tone(1200, 0.1, "triangle", 0.03, 1800); },
   /** 11. taiko: dentum taiko perang */
   taiko: () => { tone(70, 0.6, "sine", 0.4, 42); noise(0.12, 0.2, "lowpass", 400, 120, 1); tone(140, 0.2, "triangle", 0.08, 90); },
+  // ---------------------------------------------------------------- REVISI SFX HERO: TIAP HERO PUNYA SUARA SENDIRI
+  // ARTHUR — angin terkompresi + baja suci; Excalibur menggelegar
+  arthur_slash: () => { noise(0.2, 0.24, "bandpass", 1400, 4200, 1.6); tone(900, 0.14, "triangle", 0.06, 1700); tone(2600, 0.1, "sine", 0.03, 3400, 0.02); },
+  arthur_holy_slash: () => { noise(0.2, 0.2, "bandpass", 1800, 4600, 1.6); [1046, 1568].forEach((f, i) => tone(f, 0.35, "sine", 0.06, f * 1.01, i * 0.03)); tone(520, 0.2, "triangle", 0.07, 900); },
+  arthur_finisher: () => { noise(0.35, 0.3, "bandpass", 900, 3600, 1.2); tone(160, 0.35, "sine", 0.3, 60); noise(0.25, 0.18, "lowpass", 900, 150, 1, 0.05); },
+  arthur_holy_boom: () => { tone(110, 0.6, "sine", 0.38, 45); noise(0.35, 0.25, "lowpass", 1600, 160); [784, 1175, 1568].forEach((f, i) => tone(f, 0.7, "sine", 0.06, f, 0.04 + i * 0.05)); },
+  arthur_air: () => { noise(0.6, 0.3, "bandpass", 300, 3800, 1.4); noise(0.4, 0.16, "highpass", 2000, 6000, 1, 0.1); tone(140, 0.5, "sine", 0.18, 260); },
+  arthur_dash_slash: () => { noise(0.32, 0.32, "bandpass", 700, 5200, 1.5); tone(1300, 0.18, "triangle", 0.06, 2600, 0.08); tone(90, 0.3, "sine", 0.22, 50, 0.1); },
+  arthur_air_burst: () => { tone(70, 0.7, "sine", 0.42, 30); noise(0.6, 0.34, "bandpass", 2400, 300, 1); noise(0.3, 0.14, "highpass", 3000, 7000, 1, 0.05); },
+  arthur_seal: () => { [523, 784, 1046].forEach((f, i) => tone(f, 0.8, "sine", 0.07, f, i * 0.06)); tone(262, 0.6, "triangle", 0.08, 262); noise(0.3, 0.1, "highpass", 3500, 7000, 1); },
+  arthur_seal_break: () => { for (let i = 0; i < 5; i++) tone(1400 + i * 260, 0.25, "triangle", 0.045, 900, i * 0.04); tone(196, 0.9, "sine", 0.22, 98); noise(0.5, 0.2, "bandpass", 2600, 700, 2); },
+  excal_unseal: () => { [196, 294, 392, 587, 784].forEach((f, i) => tone(f, 1.6, "sine", 0.08, f * 1.005, i * 0.12)); tone(98, 1.6, "sine", 0.2, 98); noise(1.4, 0.12, "bandpass", 400, 4000, 2); },
+  /** Excalibur — pengisian: angin berputar makin tinggi + paduan suara suci */
+  excal_charge: () => { noise(1.5, 0.22, "bandpass", 200, 3200, 2); tone(110, 1.5, "sawtooth", 0.06, 440); [440, 554, 659, 880].forEach((f, i) => tone(f, 1.6, "sine", 0.06, f * 1.5, 0.1 + i * 0.12)); tone(55, 1.5, "sine", 0.25, 80); },
+  excal_beam: () => { noise(1.2, 0.3, "bandpass", 1200, 300, 0.8); tone(220, 1.2, "sawtooth", 0.08, 110); tone(880, 1.0, "sine", 0.07, 1320); tone(62, 1.2, "sine", 0.35, 40); },
+  excal_shine: () => { [1318, 1760, 2637].forEach((f, i) => tone(f, 0.9, "sine", 0.05, f, i * 0.05)); },
+  /** Excalibur — LEDAKAN: dentum sub-bass berlapis + retakan + gemuruh panjang + kilau suci */
+  excal_boom: () => {
+    tone(55, 2.6, "sine", 0.6, 22); tone(38, 2.9, "sine", 0.5, 18, 0.04); tone(110, 0.9, "triangle", 0.2, 40);
+    noise(0.12, 0.4, "lowpass", 4000, 900, 1); noise(2.6, 0.42, "lowpass", 700, 50, 1, 0.04); noise(1.2, 0.18, "bandpass", 1800, 300, 1.5, 0.1);
+    [523, 784, 1046, 1568].forEach((f, i) => tone(f, 1.6, "sine", 0.05, f, 0.15 + i * 0.06));
+  },
+  // GHOST — suara hantu: ratapan bergetar, bisikan, desau dingin
+  ghost_slash: () => { noise(0.28, 0.2, "bandpass", 500, 2200, 2); tone(620, 0.3, "sine", 0.06, 360); tone(930, 0.25, "sine", 0.035, 520, 0.03); },
+  ghost_thrust: () => { noise(0.22, 0.22, "bandpass", 300, 1800, 2.5); tone(300, 0.25, "sine", 0.08, 700); },
+  ghost_heavy: () => { tone(90, 0.7, "sine", 0.4, 36); noise(0.5, 0.26, "lowpass", 900, 90, 1); tone(440, 0.7, "sine", 0.06, 220, 0.05); tone(466, 0.7, "sine", 0.05, 233, 0.05); },
+  ghost_arrow: () => { noise(0.25, 0.14, "bandpass", 900, 2800, 3); tone(760, 0.35, "sine", 0.05, 500); },
+  ghost_arrow_cursed: () => { noise(0.3, 0.16, "bandpass", 700, 2600, 3); tone(520, 0.45, "sawtooth", 0.035, 260); tone(554, 0.45, "sine", 0.05, 277); },
+  ghost_swap: () => { noise(0.4, 0.12, "bandpass", 2400, 900, 4); tone(880, 0.4, "sine", 0.05, 660); tone(932, 0.4, "sine", 0.04, 698, 0.05); },
+  ghost_dash: () => { noise(0.35, 0.18, "bandpass", 1600, 400, 2); tone(500, 0.35, "sine", 0.06, 260); },
+  /** Jeritan arwah — ratapan naik-turun berlapis (seperti hantu menjerit) */
+  ghost_wail: () => {
+    [[420, 780], [560, 980], [700, 1240]].forEach(([a, b], i) => { tone(a!, 0.45, "sine", 0.07, b!, i * 0.02); tone(b!, 0.9, "sine", 0.06, a! * 0.8, 0.45 + i * 0.02); });
+    noise(1.2, 0.12, "bandpass", 1200, 500, 3); tone(70, 1.0, "sine", 0.2, 40);
+  },
+  /** Kutukan Darah — dengung gelap + detak jantung + ratapan */
+  ghost_curse: () => {
+    tone(55, 2.2, "sawtooth", 0.06, 41); tone(58, 2.2, "sine", 0.18, 44);
+    [0, 0.22, 0.75, 0.97].forEach((d) => tone(62, 0.18, "sine", 0.3, 40, d));
+    tone(660, 1.4, "sine", 0.05, 330, 0.3); tone(699, 1.4, "sine", 0.04, 349, 0.35); noise(1.6, 0.1, "bandpass", 800, 300, 3);
+  },
+  ghost_blood_burst: () => { tone(70, 1.0, "sine", 0.45, 28); noise(0.7, 0.3, "lowpass", 1200, 100, 1); noise(0.4, 0.14, "bandpass", 600, 200, 4, 0.05); tone(392, 1.0, "sine", 0.05, 196, 0.1); },
+  // ALI — pedang Zulfikar & pasir gurun
+  ali_slash: () => { noise(0.24, 0.26, "bandpass", 900, 2800, 1.4); tone(200, 0.2, "triangle", 0.1, 90); tone(1400, 0.12, "sine", 0.03, 2000); },
+  ali_heavy: () => { tone(75, 0.7, "sine", 0.45, 32); noise(0.5, 0.3, "lowpass", 800, 90, 1); noise(0.6, 0.12, "bandpass", 2400, 600, 1.2, 0.08); },
+  ali_shield: () => { noise(0.9, 0.24, "bandpass", 600, 2400, 0.8); noise(0.7, 0.12, "highpass", 3000, 5000, 1, 0.1); tone(98, 0.8, "triangle", 0.15, 82); },
+  ali_roar: () => { [147, 220].forEach((f, i) => tone(f, 1.2, "sawtooth", 0.09 / (i + 1), f * 1.02)); tone(73, 1.1, "sine", 0.3, 55); [0, 0.18, 0.36].forEach((d) => tone(80, 0.3, "sine", 0.3, 45, d)); noise(0.8, 0.14, "bandpass", 900, 400, 2); },
+  // ODA — Tanegashima bermesiu BERAT (bass menggelegar) & Iai dimensi
+  oda_volley: () => { for (let i = 0; i < 4; i++) { tone(90, 0.35, "sine", 0.32, 38, i * 0.07); noise(0.09, 0.2, "lowpass", 2400, 400, 1, i * 0.07); } noise(1.0, 0.1, "lowpass", 600, 150, 1, 0.3); },
+  oda_blast: () => { tone(60, 0.9, "sine", 0.55, 26); tone(120, 0.4, "triangle", 0.2, 45); noise(0.16, 0.38, "lowpass", 3200, 500, 1); noise(0.9, 0.16, "lowpass", 700, 100, 1, 0.08); },
+  oda_iai: () => { tone(2200, 0.06, "triangle", 0.06, 1800); noise(0.12, 0.3, "bandpass", 3000, 900, 1.2, 0.08); tone(110, 0.5, "sine", 0.3, 40, 0.1); noise(0.6, 0.16, "bandpass", 500, 200, 3, 0.18); },
+  oda_rift: () => { tone(70, 0.6, "sine", 0.35, 30); noise(0.4, 0.22, "lowpass", 900, 120, 1); tone(233, 0.5, "sawtooth", 0.04, 110); },
+  honnoji: () => { tone(49, 3.0, "sawtooth", 0.08, 41); tone(41, 3.0, "sine", 0.35, 33); [0, 0.5, 1.0, 1.5].forEach((d) => tone(65, 0.5, "sine", 0.32, 40, d)); noise(2.8, 0.14, "lowpass", 500, 90, 1); tone(311, 2.4, "sine", 0.04, 294, 0.3); },
 };
 
+// ================================================================
+// REVISI ANTI KRESEK v11: SFX DI-RENDER SEKALI KE BUFFER.
+// Dulu tiap bunyi membangun 3–30 oscillator/filter/gain langsung di audio thread. Saat pertarungan ramai
+// (arena Oda: tembakan, api, taiko beruntun) audio thread kehabisan waktu → buffer kosong → bunyi "kresek".
+// Sekarang tiap SFX di-render SEKALI (OfflineAudioContext, 2 variasi) lalu diputar sebagai 1 node sampel saja.
+// Pemutaran langsung hanya dipakai sampai render-nya selesai (beberapa ms, sekali per bunyi).
+// ================================================================
+const sfxCache = new Map<string, AudioBuffer[]>();
+const sfxBusy = new Set<string>();
+let sfxBus: GainNode | null = null;
+function sfxLen(name: string) { return Math.max(0.5, (SOUND_LEN[name] ?? 0.55) + 0.25); }
+function renderSfx(name: string): void {
+  if (!ctx || sfxCache.has(name) || sfxBusy.has(name)) return;
+  const fn = SOUNDS[name]; if (!fn) return;
+  const W = window as unknown as { OfflineAudioContext?: typeof OfflineAudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
+  const Off = W.OfflineAudioContext ?? W.webkitOfflineAudioContext;
+  if (!Off) return;
+  sfxBusy.add(name);
+  const sr = ctx.sampleRate, len = Math.ceil(sfxLen(name) * sr);
+  const jobs: Promise<AudioBuffer | null>[] = [];
+  for (let v = 0; v < 2; v++) {
+    let off: OfflineAudioContext;
+    try { off = new Off(1, len, sr); } catch { break; }
+    // tukar konteks global SECARA SINKRON (fungsi SOUNDS sinkron) → tidak ada balapan dengan bunyi lain
+    const pc: AudioContext | null = ctx, pm: GainNode | null = master;
+    try {
+      const g = off.createGain(); g.gain.value = 1; g.connect(off.destination);
+      ctx = off as unknown as AudioContext; master = g; fn();
+    } catch { /* lewati */ } finally { ctx = pc; master = pm; }
+    jobs.push(off.startRendering().then((b) => {
+      // ekor 25 ms dipudarkan → tidak ada "klik" di ujung sampel
+      const d = b.getChannelData(0), n = Math.min(d.length, Math.floor(sr * 0.025));
+      for (let k = 0; k < n; k++) d[d.length - 1 - k]! *= k / n;
+      return b;
+    }).catch(() => null));
+  }
+  void Promise.all(jobs).then((bs) => {
+    const ok = bs.filter((b): b is AudioBuffer => !!b);
+    if (ok.length) sfxCache.set(name, ok);
+    sfxBusy.delete(name);
+  });
+}
+/** Render semua SFX pelan-pelan di latar (1 bunyi / 120 ms) supaya tidak ada lonjakan CPU. */
+function prewarmSfx() {
+  const names = Object.keys(SOUNDS);
+  let k = 0;
+  const tick = () => { if (k >= names.length) return; renderSfx(names[k++]!); setTimeout(tick, 120); };
+  setTimeout(tick, 800);
+}
 export function play(name: string) {
-  if (!ctx || ctx.state !== "running") return;
+  if (!ctx || ctx.state !== "running" || !master) return;
   const now = ctx.currentTime;
   if (now - (last[name] ?? -1) < 0.06) return;
-  // REVISI v8: maksimal 6 SFX baru per frame audio & batas suara aktif → audio thread tidak kewalahan
-  // REVISI ANTI KRESEK: dulu memakai ctx.currentTime (berganti tiap 2.7 ms) → batas "per frame" tidak pernah bekerja.
-  //  Sekarang benar-benar per frame layar (~16 ms).
+  // maksimal 6 SFX baru per frame layar (~16 ms) & batas suara aktif → audio thread tidak kewalahan
   const fr = Math.floor(performance.now() / 16);
   if (fr !== sfxFrameT) { sfxFrameT = fr; sfxFrame = 0; }
-  if (sfxFrame >= 6 || liveVoices >= MAX_VOICES) return;
+  const bufs = sfxCache.get(name);
+  // sampel jauh lebih ringan dari synth langsung → boleh lebih banyak suara bersamaan
+  if (sfxFrame >= 6 || liveVoices >= (bufs ? MAX_VOICES + 10 : MAX_VOICES)) return;
   sfxFrame++;
   last[name] = now;
   liveVoices++;
   setTimeout(() => { liveVoices = Math.max(0, liveVoices - 1); }, (SOUND_LEN[name] ?? 0.45) * 1000);
+  if (bufs) {
+    if (!sfxBus) { sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master); }
+    const src = ctx.createBufferSource();
+    src.buffer = bufs[Math.floor(Math.random() * bufs.length)]!;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;   // variasi kecil supaya tidak monoton
+    src.connect(sfxBus);
+    src.start(now + 0.005);
+    return;
+  }
   SOUNDS[name]?.();
+  renderSfx(name);
 }
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -809,7 +926,8 @@ function startMusic(th: Theme, key: string) {
   void renderTheme(th, key).then((r) => { if (r) swapToBuffer(key, r); else startLiveSeq(key); });
   // REVISI ANTI KRESEK: sequencer langsung (berat) TIDAK lagi berjalan bersamaan dengan proses render. Ia hanya
   //  dipakai sebagai cadangan bila render gagal atau belum selesai setelah 1.5 dtk (HP sangat lambat).
-  setTimeout(() => startLiveSeq(key), 1500);
+  // REVISI v11: cadangan baru setelah 5 dtk — di HP lambat sequencer langsung + render bersamaan = kresek di awal arena.
+  setTimeout(() => { if (!rendering.has(key) || !renderCache.has(key)) startLiveSeq(key); }, 5000);
 }
 function startLiveSeq(key: string) {
   if (!ctx || !musicBus || musicKey !== key || musicSrc || musicTimer) return;
