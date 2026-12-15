@@ -1,5 +1,5 @@
 // Kit hero "HD": tubuh anime proporsional (leher, siku, lutut), wajah anime detail, dan helper geometri halus.
-// Dipakai oleh heroes.ts untuk Firman, Ali, Anastasya, Rinnedottir, Capitano dan Pierro.
+// Dipakai oleh heroes.ts untuk Ghost, Ali, Anastasya, Rinnedottir, Capitano dan Pierro.
 import * as THREE from "three";
 import { PB, sph, box, cone, type V3 } from "./builders";
 
