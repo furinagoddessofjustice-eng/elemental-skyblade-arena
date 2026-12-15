@@ -336,6 +336,11 @@ export function cyrusHD(): BossRig {
   const aura = glowSprite(0xffb040, 4.2, 0); aura.position.set(0, 1.3, 0); r.root.add(aura);
   outline(r.root, 150);
   const cast = caster(), move = mover();
+  // REVISI v2: perisai surya (dipakai saat kuda-kuda tangkis)
+  const sunShield = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.62, 48), new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  { const rays = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); sunShield.add(rays); }
+  sunShield.position.set(0, 1.25, 0.55); sunShield.visible = false; r.root.add(sunShield);
+  let sunK = 0;
   return {
     root: r.root, scale: CYRUS.modelScale,
     update(e, t, dt) {
@@ -346,7 +351,7 @@ export function cyrusHD(): BossRig {
       r.hips.position.y = tired ? ease(r.hips.position.y, 0.6, 6, dt) : r.hips.position.y;
       if (tired) { r.legL.rotation.x = ease(r.legL.rotation.x, -1.4, 6, dt); r.legR.rotation.x = ease(r.legR.rotation.x, 0.4, 6, dt); }
       r.torso.rotation.x = ease(r.torso.rotation.x, tired ? 0.45 : b && a === 2 ? 0.3 : 0.02, 8, dt);
-      r.torso.rotation.y = ease(r.torso.rotation.y, b && a === 0 ? Math.sin(ct * 7) * 0.8 : Math.sin(t * 0.4) * 0.06, 9, dt);
+      r.torso.rotation.y = ease(r.torso.rotation.y, b && a === 0 ? Math.sin(ct * 7) * 0.8 : b && a === 14 ? Math.sin(ct * 11) * 0.7 : b && a === 13 ? -0.35 : Math.sin(t * 0.4) * 0.06, 9, dt);
       r.head.rotation.set(tired ? 0.4 : -0.05 + Math.sin(t * 0.8) * 0.02, 0, 0);
       let rx = -0.3, rz = 0.18, lx = -0.25, lz = -0.2;
       if (tired) { rx = -0.9; lx = -0.6; rz = 0.1; }
@@ -360,8 +365,16 @@ export function cyrusHD(): BossRig {
       else if (b && a === 9) { rx = -1.55; lx = -1.55; rz = 0.1; lz = -0.1; }                   // mendorong silinder
       else if (b && a === 10) { rx = -3.0; rz = 0.3; lx = -0.4; lz = -0.9; }                    // mengangkat tangan: pilar roboh
       else if (b && a === 11) { rx = -1.6; lx = -1.6; rz = 1.3; lz = -1.3; }                    // merentangkan: empat penjuru
+      // REVISI v2 COUNTER: kuda-kuda perisai surya (lengan kiri ke depan menahan perisai, pedang ditarik ke belakang)
+      else if (b && a === 13) { lx = -1.5; lz = 0.55; rx = -0.4; rz = 0.9; }
+      // balasan: tebasan pedang surya kiri-kanan lalu kedua tangan terangkat untuk ledakan
+      else if (b && a === 14) { if (ct < 1.0) { const k = Math.floor((ct - 0.02) / 0.28) % 2; rx = k ? -0.7 : -2.6; rz = k ? -0.5 : 0.9; lx = -0.8; lz = -0.4; } else { rx = -3.0; lx = -3.0; rz = 0.4; lz = -0.4; } }
       else if (b && a === 12) { rx = ct % 0.5 < 0.25 ? -2.2 : -0.6; rz = 0.9; lx = -1.2; lz = -0.5; }   // melempar cakram
-      arms(r, dt, rx, rz, lx, lz, 10);
+      arms(r, dt, rx, rz, lx, lz, b && (a === 13 || a === 14) ? 18 : 10);
+      // perisai surya emas di depan tubuh selama kuda-kuda tangkis (berputar, berdenyut)
+      const sOn = b && a === 13 ? 1 : 0; sunShield.visible = sOn > 0 || sunK > 0.02;
+      sunK = ease(sunK, sOn, 10, dt); sunShield.scale.setScalar(0.4 + sunK * 0.75); sunShield.rotation.z = t * 1.5;
+      (sunShield.material as THREE.MeshBasicMaterial).opacity = sunK * (0.55 + Math.sin(t * 9) * 0.12);
       // sayap: terbuka saat fase 3 / jurus besar, mengepak pelan, terkulai saat lelah
       const open = tired ? -0.5 : e.phase >= 3 || (b && a >= 3) ? 1 : 0.35;
       for (const w of wings) {
