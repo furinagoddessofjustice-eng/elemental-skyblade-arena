@@ -24,6 +24,7 @@ import {
   KING_HERO,
   GHOST, ALI, GHOST_HERO, ALI_HERO, HOSTILE_ATK, CRIT,
   RUKKHA, RUKKHA_HERO, arenaEdgeR,
+  FIRMAN, FIRMAN_HERO, REACTION_LABEL,
   HEROES,
   MOVE_SPEED,
   SWITCH_CD,
@@ -143,6 +144,12 @@ export interface Fx {
 export interface Enemy {
   /** HERO BARU Rukkhadevata: Root sulur akar (mob berhenti bergerak), posisi jangkar root. */
   rootT?: number; rootX?: number; rootZ?: number;
+  /** HERO BARU Firman: bingung (Grimoire Bintang Biru) — menyerang sesama musuh; jeda serangannya. */
+  charmT?: number; charmCd?: number;
+  /** Firman: DEF World Boss turun 40% (Grimoire). */
+  defDownT?: number;
+  /** Firman: rantai berduri pada boss — damage berkala + slow. */
+  thornT?: number; thornTick?: number;
   id: number;
   kind: 0 | 1 | 2 | 3 | 4 | 5; // slime, goblin, boss, bat, brute, shaman
   /** 0..2 mini-bosses, 3..6 World Bosses; 0 for normal enemies */
@@ -262,6 +269,8 @@ export interface Player {
 }
 export interface HeroState {
   rCd: number;
+  /** Cooldown skill ke-3 (tombol T / F). */
+  tCd: number;
   eCd: number;
   qCd: number;
   eT: number;
@@ -274,6 +283,8 @@ export interface Input {
   attack: boolean;
   skill: boolean;
   skill2?: boolean;
+  /** Skill ke-3 (tombol T / F). */
+  skill3?: boolean;
   burst: boolean;
   dash: boolean;
   switchTo: number;
@@ -412,6 +423,24 @@ export interface RukkhaState {
   bursts: { x: number; z: number; t: number; k: number; r: number }[];
   akasha: { t: number; dur: number; tx: number; tz: number; needleT: number; n: number } | null;
   needles: { x: number; z: number; t: number; fall: number; hit: boolean }[];
+  /** SKILL BARU R "Taman Sumeru": padang rumput hijau menyelimuti arena (heal + aura Dendro). */
+  grass: { t: number; dur: number; tick: number; auraT: number } | null;
+  /** SKILL BARU T "Jerat Akar Kusuma": sulur berbunga mengikat semua musuh. */
+  vines: { t: number; dur: number; ids: number[] } | null;
+  /** Sisa detik buff Penetrasi Reaksi +20% (dari Jerat Akar Kusuma). */
+  bindBuff: number;
+}
+/** HERO BARU Firman (Air) — state skill. Murni data (dirender oleh scene/hydroFx.ts). */
+export interface FirmanState {
+  bullets: { x: number; y: number; z: number; vx: number; vy: number; vz: number; tid: number; life: number; dmg: number; age: number }[];
+  /** k: 0 pilar air (hit ke-4), 1 cipratan pedang, 2 kena peluru, 3 tusukan rantai */
+  splashes: { x: number; z: number; t: number; r: number; k: number }[];
+  /** 20 rantai hitam dari portal air: (px,py,pz) portal di udara → (ex,ez) titik tancap. tid = target musuh (−1 = tanah). */
+  chains: { px: number; py: number; pz: number; ex: number; ez: number; d: number; t: number; dur: number; tid: number; thorn: boolean; hit: boolean }[];
+  grim: { t: number; dur: number } | null;
+  swordT: number;
+  /** Ulti water jet: t waktu berjalan, yaw0 arah tusukan, yaw arah saat ini, dir arah tebasan (±1). */
+  jet: { t: number; yaw0: number; yaw: number; dir: number; len: number; thrustDone: boolean; hit: number[] } | null;
 }
 export interface Game {
   /** REVISI Lantai 75: status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
@@ -460,6 +489,7 @@ export interface Game {
   /** Ghost: senjata aktif (0 pedang, 1 panah, 2 tombak, 3 kapak). */
   ghostW: number;
   rukkha: RukkhaState;
+  firman: FirmanState;
   /** Arah kamera terakhir (dipakai ulti Rukkhadevata untuk menaruh Irminsul di depan pandangan). */
   camYaw?: number;
   /** Sisa detik buff Amukan Raksasa (E Kapak Ghost). */
@@ -523,14 +553,15 @@ export function createGame(): Game {
     arthurBuffT: 0,
     arthurSpeedT: 0,
     arthurSeals: 0,
-    rukkha: { leaves: [], roots: [], link: null, waves: [], bursts: [], akasha: null, needles: [] },
+    rukkha: { leaves: [], roots: [], link: null, waves: [], bursts: [], akasha: null, needles: [], grass: null, vines: null, bindBuff: 0 },
+    firman: { bullets: [], splashes: [], chains: [], grim: null, swordT: 0, jet: null },
     ghostW: 0, ghostRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
     worldKills: 0,
     kills: 0,
     active: 0,
     switchCd: 0,
-    heroes: HEROES.map(() => ({ eCd: 0, qCd: 0, rCd: 0, eT: 0, qT: 0 })),
+    heroes: HEROES.map(() => ({ eCd: 0, qCd: 0, rCd: 0, tCd: 0, eT: 0, qT: 0 })),
     enemies: [],
     proj: [],
     fx: [],
@@ -639,7 +670,7 @@ const sfx = (g: Game, s: string) => g.sfx.push(s);
  *  0 Anastasya (es kristal), 1 Rinnedottir (cahaya), 2 Il Capitano (es ber-bass berat), 3 Pierro (dentuman petir),
  *  4 Gilgamesh (percikan senjata Gate of Babylon), 6 Ghost (jeritan hantu). */
 const HERO_VOICE: Record<number, [string, string]> = {
-  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"], 8: ["rukkha_chime", "rukkha_grove"],
+  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"], 8: ["rukkha_chime", "rukkha_grove"], 9: ["firman_page", "firman_jet"],
 };
 function heroVoice(g: Game, k: "e" | "q") { const v = HERO_VOICE[g.active]; if (v) sfx(g, k === "e" ? v[0] : v[1]); }
 const puff = (g: Game, c: number, x: number, y: number, z: number, n: number, sp: number) => g.puffs.push({ c, x, y, z, n, sp });
@@ -672,9 +703,12 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const battleMul = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini) ? BOSS_BLESSING.damage : 1;
   const source = o.source ?? (o.c !== undefined && o.c < 5 ? o.c : g.active);
   const element = source;
-  // Ghost (tanpa elemen) & Ali (Tanah) tidak memicu/menempelkan reaksi elemen
-  const neutral = source === GHOST_HERO || source === ALI_HERO;
+  // Ghost (tanpa elemen) tidak memicu/menempelkan reaksi. Ali (Tanah) HANYA bereaksi dengan aura Dendro → LUNAR CRYSTALLIZE.
+  const aliDendro = source === ALI_HERO && e.aura === RUKKHA_HERO && e.auraT > 0;
+  const neutral = source === GHOST_HERO || (source === ALI_HERO && !aliDendro);
   const reaction = !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
+  // REVISI: reaksi apa pun yang melibatkan Firman (Air) dengan Dendro = LUNAR BLOOM, selalu kritikal
+  if (reaction === "lunarBloom") o = { ...o, crit: true };
     const arthurMul = (g.arthurBuffT ?? 0) > 0 ? (1 + ARTHUR_Q.dmgBuff) : 1;
   // Akasha Blessing (ulti Rukkhadevata): +20% damage elemental/skill untuk tim
   const akashaMul = g.rukkha.akasha ? 1 + RUKKHA.q.dmgBuff : 1;
@@ -692,8 +726,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (reaction) {
     e.reactionCd = COMBAT.reactionCd;
     e.aura = -1; e.auraT = 0;
-    const label = reaction === "superconduct" ? "SUPERCONDUCT" : reaction === "shatter" ? "DIVINE SHATTER" : reaction === "bloom" ? "DENDRO BLOOM" : "SOVEREIGN RESONANCE";
-    g.reactions.push({ text: label, c: reaction === "bloom" ? 9 : element, t: 1.5 });
+    const lab = REACTION_LABEL[reaction] ?? { text: "REAKSI", c: element };
+    g.reactions.push({ text: lab.text, c: lab.c, t: 1.5 });
+    const RX = RUKKHA.react;
     if (g.reactions.length > 3) g.reactions.shift();
     if (reaction === "superconduct") {
       for (const other of g.enemies) if (!other.dead && d2(e.x,e.z,other.x,other.z) <= 36) {
@@ -719,6 +754,62 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
         damage(g, other, base * B.mul * mul, { c: 9, source: RUKKHA_HERO, reaction: false });
       g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 5, r: B.r });
       puff(g, 9, e.x, e.r + 0.5, e.z, 22, 7);
+    } else if (reaction === "spread") {
+      // SPREAD: percikan zamrud-listrik menyebar di tubuh musuh — damage hit ini melonjak
+      hit.damage *= RX.spread;
+      g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 6, r: 2.4 + e.r });
+      bolt(g, e.x - 1.2, e.r + 0.6, e.z, e.x + 1.2, e.r + 0.2, e.z + 0.6, 3);
+      puff(g, 9, e.x, e.r + 0.4, e.z, 16, 6); puff(g, 3, e.x, e.r + 0.4, e.z, 10, 6);
+    } else if (reaction === "lunarBloom") {
+      // LUNAR BLOOM (Firman × Rukkhadevata): teratai bulan dari air & cahaya daun mekar, semua ledakannya kritikal
+      hit.damage *= RX.lunarBloom; hit.crit = true;
+      for (const other of g.enemies) if (other !== e && !other.dead && d2(e.x, e.z, other.x, other.z) <= (RX.lunarBloomR + other.r) ** 2)
+        damage(g, other, base * RX.lunarBloomAoe, { c: 10, source: RUKKHA_HERO, reaction: false, crit: true });
+      g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 7, r: RX.lunarBloomR });
+      puff(g, 10, e.x, e.r + 0.5, e.z, 22, 8); puff(g, 9, e.x, e.r + 0.5, e.z, 16, 6);
+    } else if (reaction === "burgeon") {
+      hit.damage *= RX.burgeon;
+      for (const other of g.enemies) if (other !== e && !other.dead && d2(e.x, e.z, other.x, other.z) <= (RX.burgeonR + other.r) ** 2)
+        damage(g, other, base * 0.6, { c: 4, source: RUKKHA_HERO, reaction: false });
+      g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 8, r: RX.burgeonR });
+      puff(g, 4, e.x, e.r, e.z, 24, 9);
+    } else if (reaction === "stellarSwirl") {
+      // STELLAR SWIRL: pusaran bintang menyedot musuh di sekitar & menyebarkan aura Dendro ke mereka
+      hit.damage *= 1.2;
+      for (const other of g.enemies) {
+        if (other === e || other.dead || d2(e.x, e.z, other.x, other.z) > (RX.stellarR + other.r) ** 2) continue;
+        if (other.kind !== 2) { const dx = e.x - other.x, dz = e.z - other.z, l = Math.hypot(dx, dz) || 1, k = Math.min(RX.stellarPull, l * 0.6); const q = constrainTerrain(g.wave, other.x + dx / l * k, other.z + dz / l * k); other.x = q.x; other.z = q.z; }
+        damage(g, other, base * RX.stellarAoe, { c: 5, source: RUKKHA_HERO, reaction: false });
+        if (!other.dead && other.reactionCd <= 0) { other.aura = RUKKHA_HERO; other.auraT = COMBAT.aura; }
+      }
+      g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 9, r: RX.stellarR });
+      puff(g, 5, e.x, e.r, e.z, 20, 8); puff(g, 9, e.x, e.r, e.z, 14, 6);
+    } else if (reaction === "lunarCrystal") {
+      // LUNAR CRYSTALLIZE: kristal bulan-zamrud memadat jadi shield untuk seluruh tim
+      hit.damage *= RX.crystal;
+      aliShield(g, RX.crystalShield, RX.crystalDur);
+      g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 10, r: 2.6 + e.r });
+      puff(g, 7, e.x, e.r, e.z, 18, 6); puff(g, 9, g.p.x, 1, g.p.z, 12, 4);
+    } else if (reaction === "frozen") {
+      hit.damage *= 1.3;
+      if (e.kind === 2) e.slowT = Math.max(e.slowT, 3); else e.freezeT = Math.max(e.freezeT, 2.5);
+      addFx(g, FX.ICESHATTER, e.x, 0, e.z, 0.7, 1.4 + e.r * 0.5, rnd() * TAU, 0);
+      puff(g, 0, e.x, e.r, e.z, 16, 6);
+    } else if (reaction === "electroCharged") {
+      hit.damage *= 1.2;
+      const near = g.enemies.filter((o2) => o2 !== e && !o2.dead && d2(e.x, e.z, o2.x, o2.z) <= 49).sort((a, b) => d2(e.x, e.z, a.x, a.z) - d2(e.x, e.z, b.x, b.z)).slice(0, 3);
+      for (const o2 of near) { bolt(g, e.x, e.r, e.z, o2.x, o2.r, o2.z, 3); damage(g, o2, base * 0.45, { c: 3, source: 3, reaction: false }); }
+      puff(g, 10, e.x, e.r, e.z, 12, 6);
+    } else if (reaction === "hydroSwirl" || reaction === "torrent") {
+      // HYDRO SWIRL (Air × Angin) menyebar aura Air · TORRENT (Air × Holy/Obsidian) arus deras menghantam
+      hit.damage *= reaction === "torrent" ? 1.4 : 1.15;
+      for (const o2 of g.enemies) {
+        if (o2 === e || o2.dead || d2(e.x, e.z, o2.x, o2.z) > 36) continue;
+        damage(g, o2, base * 0.4, { c: 10, source: FIRMAN_HERO, reaction: false });
+        if (reaction === "hydroSwirl" && !o2.dead && o2.reactionCd <= 0) { o2.aura = FIRMAN_HERO; o2.auraT = COMBAT.aura; }
+      }
+      g.firman.splashes.push({ x: e.x, z: e.z, t: 0, r: 4.5, k: 1 });
+      puff(g, 10, e.x, e.r, e.z, 22, 8);
     } else {
       hit.damage *= COMBAT.resonance;
       if(e.shredT>0)e.shredT=Math.min(COMBAT.shredDur+COMBAT.extend,e.shredT+COMBAT.extend);
@@ -726,10 +817,12 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       if(e.slowT>0)e.slowT=Math.min(10,e.slowT+COMBAT.extend);
       addFx(g,FX.GATE,e.x,e.r+1,e.z,.6,1,0,1);
     }
-    sfx(g, "reaction");
-  } else if (!neutral && o.reaction !== false && e.reactionCd <= 0) { e.aura=element; e.auraT=COMBAT.aura; }
+    // Jerat Akar Kusuma (Rukkhadevata T): Penetrasi Reaksi tim +20%
+    if (g.rukkha.bindBuff > 0) hit.damage *= 1 + RUKKHA.t.buff;
+    sfx(g, reaction === "lunarBloom" ? "lunar_bloom" : "reaction");
+  } else if (!neutral && source !== ALI_HERO && o.reaction !== false && e.reactionCd <= 0) { e.aura=element; e.auraT=COMBAT.aura; }
   const kingDefDown = e.boss === KING_BOSS && (g.king?.exhaust ?? 0) > 0 ? 1 / (1 - KING.enuma.defDown) : 1;
-  const armorDown = (e.armorT ?? 0) > 0 ? 1 + GHOST.skills[2].defDown : 1;
+  const armorDown = ((e.armorT ?? 0) > 0 ? 1 + GHOST.skills[2].defDown : 1) * ((e.defDownT ?? 0) > 0 ? 1 / (1 - FIRMAN.r.wbDef) : 1);
   // REVISI Qin: Tortoise Ripple melemahkan serangan pemain (−30%); Weakness Window memberi bonus damage.
   const qinWeak = (g.qin?.weakT ?? 0) > 0 ? QIN.ripple.weakMul : 1;
   const qinRecoil = qinDamageMul(g, e);   // REVISI v4: Weakness Window (+25% saat Qin kelelahan)
@@ -1221,6 +1314,8 @@ function doAttack(g: Game) {
     dur = aliAttack(g, s);
   } else if (g.active === RUKKHA_HERO) {
     dur = rukkhaAttack(g, s);
+  } else if (g.active === FIRMAN_HERO) {
+    dur = firmanAttack(g, s);
   } else {
 
     // chain lightning
@@ -1314,6 +1409,8 @@ function doSkill(g: Game) {
     aliSkill(g, h);
   } else if (g.active === RUKKHA_HERO) {
     rukkhaSkill(g, h);
+  } else if (g.active === FIRMAN_HERO) {
+    firmanChains(g, h);
   } else {
     const c = aimPoint(g, 7);
     g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
@@ -1468,6 +1565,8 @@ function doBurst(g: Game) {
     aliBurst(g, h);
   } else if (g.active === RUKKHA_HERO) {
     rukkhaBurst(g, h);
+  } else if (g.active === FIRMAN_HERO) {
+    firmanJet(g, h);
   } else {
     // Pilar Mata Fatui: 5 pilar beruntun (4 besar + 1 super raksasa)
     const Q = PIERRO_Q, total = (Q.count - 1) * Q.gap + Q.warnLast + Q.fall + 0.6;
@@ -2626,6 +2725,297 @@ function rukkhaUpdate(g: Game, dt: number) {
     if (A.t >= A.dur) st.akasha = null;
   }
   if (st.needles.length && st.needles.some((n) => n.t > n.fall + 0.7)) st.needles = st.needles.filter((n) => n.t <= n.fall + 0.7);
+}
+
+// ---------------------------------------------------------------- Rukkhadevata — SKILL EKSKLUSIF BARU (R & T)
+/** R "Taman Sumeru": seluruh lantai arena berubah jadi padang rumput hijau berbunga — heal tim & aura Dendro ke musuh. */
+function rukkhaGrass(g: Game, h: Game["heroes"][number]) {
+  const c = RUKKHA.r, st = g.rukkha;
+  h.rCd = HEROES[RUKKHA_HERO]?.rCd ?? 14;
+  g.p.castT = 0.55;
+  st.grass = { t: 0, dur: c.dur, tick: 0.2, auraT: 0.4 };
+  st.waves.push({ x: g.p.x, z: g.p.z, t: 0, r: arenaEdgeR(g.wave) + 2 });
+  puff(g, 9, g.p.x, 0.6, g.p.z, 40, 9);
+  g.banner = { text: `TAMAN SUMERU — ARENA JADI PADANG RUMPUT · HEAL TIM ${Math.round(c.heal * 100)}%/DTK`, t: 1.8 };
+  sfx(g, "rukkha_grass");
+}
+/** T "Jerat Akar Kusuma": sulur berbunga mengikat SEMUA musuh, slow & Penetrasi Reaksi tim +20%. */
+function rukkhaVines(g: Game, h: Game["heroes"][number]) {
+  const c = RUKKHA.t, st = g.rukkha;
+  h.tCd = HEROES[RUKKHA_HERO]?.tCd ?? 16;
+  g.p.castT = 0.6;
+  const ids: number[] = [];
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    ids.push(e.id);
+    e.slowT = Math.max(e.slowT, c.slow);
+    if (e.kind !== 2) { e.rootT = Math.max(e.rootT ?? 0, c.bind); e.rootX = e.x; e.rootZ = e.z; e.wind = 0; }
+    damage(g, e, c.dmg, RUKKHA_HIT);
+    rukkhaBurstFx(g, e.x, e.z, 1, Math.max(1.2, e.r * 1.4));
+  }
+  st.vines = { t: 0, dur: c.slow, ids };
+  st.bindBuff = c.buffDur;
+  g.shake = Math.max(g.shake, 0.35);
+  g.banner = { text: `JERAT AKAR KUSUMA — ${ids.length} MUSUH TERIKAT · SLOW · PENETRASI REAKSI +${Math.round(c.buff * 100)}%`, t: 1.8 };
+  sfx(g, "rukkha_root");
+}
+function rukkhaExtraUpdate(g: Game, dt: number) {
+  const st = g.rukkha, c = RUKKHA.r;
+  st.bindBuff = max0(st.bindBuff - dt);
+  const G = st.grass;
+  if (G) {
+    G.t += dt; G.tick -= dt; G.auraT -= dt;
+    if (G.tick <= 0) { G.tick += c.tick; heal(g, g.maxHp * c.heal); puff(g, 9, g.p.x, 0.3, g.p.z, 5, 2); }
+    if (G.auraT <= 0) {
+      G.auraT += c.auraEvery;
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        damage(g, e, c.dmg, { ...RUKKHA_HIT, reaction: false });
+        if (!e.dead && e.reactionCd <= 0) { e.aura = RUKKHA_HERO; e.auraT = COMBAT.aura; }
+      }
+    }
+    if (G.t >= G.dur) st.grass = null;
+  }
+  const V = st.vines;
+  if (V) {
+    V.t += dt;
+    if (V.ids.length) V.ids = V.ids.filter((id) => g.enemies.some((e) => e.id === id && !e.dead));
+    if (V.t >= V.dur) st.vines = null;
+  }
+}
+
+// ---------------------------------------------------------------- Firman (Air) — HERO BARU
+const FIRMAN_HIT: HitOpt = { c: 10, source: FIRMAN_HERO };
+const isWorldBoss = (e: Enemy) => e.kind === 2 && e.boss >= 3 && !e.eliteMini;
+function firmanSplash(g: Game, x: number, z: number, r: number, k: number) {
+  const s = g.firman;
+  s.splashes.push({ x, z, t: 0, r, k });
+  if (s.splashes.length > 40) s.splashes.shift();
+}
+/** Serang biasa: peluru air dari Grimoire / mode Pedang Hitam (auto kritikal + cipratan air). */
+function firmanAttack(g: Game, s: number) {
+  const p = g.p, st = g.firman;
+  if (st.swordT > 0) {
+    const S = FIRMAN.sword;
+    faceTarget(g, S.range + 2);
+    const dmg = S.dmg[s as 0 | 1 | 2 | 3] ?? 95;
+    meleeArc(g, S.range, s === 3 ? Math.PI : S.half, dmg, { ...FIRMAN_HIT, crit: true });
+    const fx = p.x + Math.sin(p.yaw) * 2.2, fz = p.z + Math.cos(p.yaw) * 2.2;
+    areaDamage(g, fx, fz, S.splashR, dmg * S.splash, { ...FIRMAN_HIT, crit: true, reaction: false });
+    firmanSplash(g, fx, fz, S.splashR, 1);
+    addFx(g, FX.SLASH, p.x, 1.1, p.z, 0.26, S.range, p.yaw + (s % 2 ? 0.3 : -0.3), 10, s % 2);
+    p.x += Math.sin(p.yaw) * 0.4; p.z += Math.cos(p.yaw) * 0.4;
+    sfx(g, s === 3 ? "firman_sword_heavy" : "firman_sword");
+    return S.atkDur[s as 0 | 1 | 2 | 3] ?? 0.3;
+  }
+  const A = FIRMAN.atk;
+  const tgt = faceTarget(g, 20);
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+  if (s < 3) {
+    const n = s === 2 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const side = n === 1 ? 0 : i ? 1 : -1;
+      const ox = p.x + rx * 0.5 + fx * 0.5, oz = p.z + rz * 0.5 + fz * 0.5;
+      st.bullets.push({ x: ox, y: p.y + 1.35, z: oz, vx: fx * A.speed + rx * side * 6, vy: 0.6, vz: fz * A.speed + rz * side * 6, tid: tgt ? tgt.id : -1, life: A.life, dmg: (A.dmg[s as 0 | 1 | 2] ?? 60) * (n > 1 ? 0.6 : 1), age: 0 });
+    }
+    if (st.bullets.length > 30) st.bullets.splice(0, st.bullets.length - 30);
+    sfx(g, "firman_shot");
+    return A.dur[s as 0 | 1 | 2] ?? 0.3;
+  }
+  // hit ke-4: pilar air meletus dari bawah target
+  const at = tgt ? { x: tgt.x, z: tgt.z } : aimPoint(g, 7);
+  firmanSplash(g, at.x, at.z, A.spoutR, 0);
+  sched(g, 0.18, () => { areaDamage(g, at.x, at.z, A.spoutR, A.dmg[3], FIRMAN_HIT); puff(g, 10, at.x, 0.6, at.z, 20, 7); });
+  sfx(g, "firman_spout");
+  return A.dur[3];
+}
+/** E "Rantai Abyss": 20 rantai hitam dari portal air menancap acak ke tanah & musuh. Boss: rantai berduri (DoT + slow 7 dtk). */
+function firmanChains(g: Game, h: Game["heroes"][number]) {
+  const E = FIRMAN.e, p = g.p, st = g.firman;
+  h.eCd = HEROES[FIRMAN_HERO]?.eCd ?? 5;
+  p.castT = 0.45;
+  const foes = g.enemies.filter((e) => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) <= E.range * E.range)
+    .sort((a, b) => (b.kind === 2 ? 1 : 0) - (a.kind === 2 ? 1 : 0) || d2(p.x, p.z, a.x, a.z) - d2(p.x, p.z, b.x, b.z));
+  const targets: (Enemy | null)[] = [];
+  // tiap musuh minimal 1 rantai; boss dapat ±5 rantai berduri; sisanya menancap acak di tanah
+  for (const e of foes) { targets.push(e); if (e.kind === 2) for (let k = 0; k < 4; k++) targets.push(e); if (targets.length >= E.chains) break; }
+  while (targets.length < E.chains) targets.push(null);
+  targets.length = E.chains;
+  const edge = arenaEdgeR(g.wave) - 1.5;
+  st.chains = [];
+  targets.forEach((e, i) => {
+    const a = rnd() * TAU, rr = 2 + rnd() * 5;
+    const cx = e ? e.x : p.x, cz = e ? e.z : p.z;
+    let ex = cx, ez = cz;
+    if (!e) { const ga = rnd() * TAU, gr = 3 + rnd() * 12; ex = p.x + Math.sin(ga) * gr; ez = p.z + Math.cos(ga) * gr; const l = Math.hypot(ex, ez); if (l > edge) { ex *= edge / l; ez *= edge / l; } }
+    const px = (e ? cx : (p.x + ex) / 2) + Math.sin(a) * rr, pz = (e ? cz : (p.z + ez) / 2) + Math.cos(a) * rr;
+    st.chains.push({ px, py: 3.2 + rnd() * 3.2, pz, ex: e ? e.x + (rnd() - 0.5) * e.r : ex, ez: e ? e.z + (rnd() - 0.5) * e.r : ez, d: i * 0.025, t: 0, dur: e && e.kind === 2 ? E.slow : E.bind + 0.6, tid: e ? e.id : -1, thorn: !!e && e.kind === 2, hit: false });
+  });
+  puff(g, 10, p.x, 1.4, p.z, 20, 6);
+  g.banner = { text: foes.some((e) => e.kind === 2) ? "RANTAI ABYSS — BOSS TERJERAT RANTAI BERDURI" : "RANTAI ABYSS", t: 1.2 };
+  sfx(g, "firman_chain");
+}
+/** R "Grimoire Bintang Biru": musuh (termasuk elit & mini boss) saling menyerang; World Boss DEF −40% 5 dtk. */
+function firmanGrimoire(g: Game, h: Game["heroes"][number]) {
+  const R = FIRMAN.r, p = g.p, st = g.firman;
+  h.rCd = HEROES[FIRMAN_HERO]?.rCd ?? 15;
+  p.castT = 0.8;
+  st.grim = { t: 0, dur: 2.4 };
+  let charmed = 0, wb = false;
+  const ids = new Set<number>();
+  for (const e of g.enemies) {
+    if (e.dead || d2(p.x, p.z, e.x, e.z) > R.range * R.range) continue;
+    if (isWorldBoss(e)) { e.defDownT = R.wbDur; wb = true; addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, e.r * 2.4, 0, 10); continue; }
+    e.charmT = R.charm; e.charmCd = 0.35; e.wind = 0; ids.add(e.id); charmed++;
+    puff(g, 10, e.x, e.r * 2 + 0.6, e.z, 8, 3);
+  }
+  g.tele = g.tele.filter((t) => t.owner === undefined || !ids.has(t.owner));
+  g.banner = { text: wb ? "GRIMOIRE BINTANG BIRU — DEF WORLD BOSS −40%" : `GRIMOIRE BINTANG BIRU — ${charmed} MUSUH SALING MENYERANG`, t: 1.8 };
+  sfx(g, "firman_page");
+}
+/** T "Pedang Hitam Grimoire": 10 dtk serangan biasa jadi pedang hitam (auto kritikal + cipratan air). E/R terkunci. */
+function firmanSword(g: Game, h: Game["heroes"][number]) {
+  const st = g.firman;
+  h.tCd = HEROES[FIRMAN_HERO]?.tCd ?? 18;
+  st.swordT = FIRMAN.sword.dur;
+  g.p.castT = 0.5; g.p.atkStep = 0;
+  firmanSplash(g, g.p.x, g.p.z, 2.4, 1);
+  g.banner = { text: "PEDANG HITAM GRIMOIRE — SERANGAN AUTO KRITIKAL · SKILL TERKUNCI 10 DTK", t: 1.8 };
+  sfx(g, "firman_draw");
+}
+/** Q "Tebasan Water Jet": laser air super tipis dari ujung jari — tusukan lurus lalu tebasan ke samping. */
+function firmanJet(g: Game, h: Game["heroes"][number]) {
+  const Q = FIRMAN.q, p = g.p;
+  const t = lockTarget(g, 60);
+  const yaw0 = t ? Math.atan2(t.x - p.x, t.z - p.z) : p.yaw;
+  p.yaw = yaw0;
+  // tebas ke sisi yang lebih banyak musuhnya
+  let l = 0, r = 0;
+  for (const e of g.enemies) { if (e.dead) continue; const da = angDiff(Math.atan2(e.x - p.x, e.z - p.z), yaw0); if (da > 0.05) l++; else if (da < -0.05) r++; }
+  const len = Math.min(Q.len, arenaEdgeR(g.wave) * 2 + 6);
+  g.firman.jet = { t: 0, yaw0, yaw: yaw0, dir: l >= r ? 1 : -1, len, thrustDone: false, hit: [] };
+  const total = Q.aim + Q.thrust + Q.sweep + 0.35;
+  h.qT = total; p.castT = total; p.atkT = 0;
+  g.banner = { text: "TEBASAN WATER JET", t: 1.4 };
+  sfx(g, "firman_jet");
+}
+function firmanBlood(g: Game, e: Enemy, yaw: number) {
+  for (let i = 0; i < 3; i++) addFx(g, FX.BLOOD, e.x + (rnd() - 0.5) * e.r * 2, 0.03, e.z + (rnd() - 0.5) * e.r * 2, 3.5, 0.8 + rnd() * 0.9 + e.r * 0.3, yaw + (rnd() - 0.5), 4, (e.id + i) % 7);
+  puff(g, 4, e.x, enemyAimY(e), e.z, 10, 6);
+}
+function firmanUpdate(g: Game, dt: number) {
+  const st = g.firman, p = g.p;
+  st.swordT = max0(st.swordT - dt);
+  // peluru air homing
+  for (const b of st.bullets) {
+    b.life -= dt; b.age += dt;
+    const t = b.tid >= 0 ? g.enemies.find((e) => e.id === b.tid && !e.dead) : undefined;
+    const sp = FIRMAN.atk.speed;
+    if (t) {
+      const dx = t.x - b.x, dy = enemyAimY(t) - b.y, dz = t.z - b.z, d = Math.hypot(dx, dy, dz) || 1, k = 1 - Math.exp(-12 * dt);
+      b.vx += (dx / d * sp - b.vx) * k; b.vy += (dy / d * sp - b.vy) * k; b.vz += (dz / d * sp - b.vz) * k;
+    }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0 || d2(b.x, b.z, e.x, e.z) > (FIRMAN.atk.r + e.r) ** 2) continue;
+      damage(g, e, b.dmg, FIRMAN_HIT);
+      firmanSplash(g, b.x, b.z, 0.9, 2);
+      sfx(g, "firman_hit");
+      b.life = 0; break;
+    }
+  }
+  if (st.bullets.some((b) => b.life <= 0)) st.bullets = st.bullets.filter((b) => b.life > 0);
+  for (const s of st.splashes) s.t += dt;
+  if (st.splashes.some((s) => s.t > 1)) st.splashes = st.splashes.filter((s) => s.t <= 1);
+  // rantai Abyss
+  const E = FIRMAN.e;
+  for (const c of st.chains) {
+    c.t += dt;
+    const tgt = c.tid >= 0 ? g.enemies.find((e) => e.id === c.tid && !e.dead) : undefined;
+    if (tgt && c.hit) { c.ex = tgt.x; c.ez = tgt.z; }
+    if (!c.hit && c.t >= c.d + E.delay) {
+      c.hit = true;
+      if (tgt) { c.ex = tgt.x; c.ez = tgt.z; }
+      firmanSplash(g, c.ex, c.ez, 0.9, 3);
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0 || (e !== tgt && d2(c.ex, c.ez, e.x, e.z) > (E.r + e.r) ** 2)) continue;
+        damage(g, e, E.dmg, FIRMAN_HIT);
+        e.slowT = Math.max(e.slowT, E.slow);
+        if (e.kind === 2) {
+          // seperti Enkidu: boss dijerat sebentar, lalu duri rantai terus mengoyak selama 7 dtk
+          if ((e.thornT ?? 0) <= 0) { e.bindT = Math.max(e.bindT, 1.2); e.wind = 0; g.tele = g.tele.filter((t) => t.owner !== e.id); }
+          e.thornT = E.slow; e.thornTick = e.thornTick ?? E.thornTick;
+        } else { e.bindT = Math.max(e.bindT, E.bind); e.wind = 0; }
+      }
+    }
+  }
+  if (st.chains.some((c) => c.t > c.d + E.delay + c.dur)) st.chains = st.chains.filter((c) => c.t <= c.d + E.delay + c.dur);
+  // duri rantai pada boss
+  for (const e of g.enemies) {
+    if (!e.thornT || e.dead) continue;
+    e.thornT = max0(e.thornT - dt);
+    e.thornTick = (e.thornTick ?? E.thornTick) - dt;
+    if (e.thornTick <= 0) { e.thornTick += E.thornTick; damage(g, e, E.thornDps * E.thornTick, { ...FIRMAN_HIT, reaction: false }); }
+    e.slowT = Math.max(e.slowT, 0.2);
+  }
+  if (st.grim) { st.grim.t += dt; if (st.grim.t >= st.grim.dur) st.grim = null; }
+  for (const e of g.enemies) if (e.defDownT) e.defDownT = max0(e.defDownT - dt);
+  // water jet
+  const J = st.jet, Q = FIRMAN.q;
+  if (J) {
+    J.t += dt;
+    const ux = Math.sin(J.yaw0), uz = Math.cos(J.yaw0);
+    p.yaw = J.yaw;
+    if (!J.thrustDone && J.t >= Q.aim + Q.thrust * 0.6) {
+      J.thrustDone = true;
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        const dx = e.x - p.x, dz = e.z - p.z, along = dx * ux + dz * uz, perp = Math.abs(dx * uz - dz * ux);
+        if (along < 0 || along > J.len + e.r || perp > Q.w + e.r) continue;
+        damage(g, e, Q.thrustDmg, { ...FIRMAN_HIT, crit: true });
+        firmanBlood(g, e, J.yaw0);
+      }
+      g.shake = Math.max(g.shake, 0.5);
+      sfx(g, "firman_pierce");
+    }
+    const s0 = Q.aim + Q.thrust;
+    if (J.t > s0 && J.t <= s0 + Q.sweep) {
+      const k = (J.t - s0) / Q.sweep, ease = k * k * (3 - 2 * k);
+      const prev = J.yaw;
+      J.yaw = J.yaw0 + J.dir * Q.arc * ease;
+      const lo = Math.min(prev, J.yaw) - 0.03, hi = Math.max(prev, J.yaw) + 0.03;
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0 || J.hit.includes(e.id)) continue;
+        const d = Math.sqrt(d2(p.x, p.z, e.x, e.z));
+        if (d > J.len + e.r) continue;
+        const a = J.yaw0 + angDiff(Math.atan2(e.x - p.x, e.z - p.z), J.yaw0), pad = Math.atan2(e.r, Math.max(d, 0.5));
+        if (a + pad < lo || a - pad > hi) continue;
+        J.hit.push(e.id);
+        damage(g, e, Q.sweepDmg, { ...FIRMAN_HIT, crit: true });
+        firmanBlood(g, e, J.yaw + J.dir * Math.PI / 2);
+        g.hitstop = Math.max(g.hitstop, 0.03);
+      }
+    }
+    if (J.t >= s0 + Q.sweep + 0.35) st.jet = null;
+  }
+}
+/** AI musuh yang terkena Grimoire: menyerang musuh lain terdekat. */
+function charmedAI(g: Game, e: Enemy, dt: number, sm: number) {
+  e.charmT = max0((e.charmT ?? 0) - dt);
+  e.charmCd = max0((e.charmCd ?? 0) - dt);
+  let best: Enemy | null = null, bd = 1e9;
+  for (const o of g.enemies) { if (o === e || o.dead || o.spawnT > 0) continue; const d = d2(e.x, e.z, o.x, o.z); if (d < bd) { bd = d; best = o; } }
+  if (!best) { e.anim += dt * 0.3; return; }
+  const dx = best.x - e.x, dz = best.z - e.z, d = Math.sqrt(bd) || 1, reach = e.r + best.r + 0.9;
+  e.yaw = Math.atan2(dx, dz);
+  if (d > reach) {
+    const q = constrainTerrain(g.wave, e.x + dx / d * e.speed * 1.2 * sm * dt, e.z + dz / d * e.speed * 1.2 * sm * dt);
+    e.x = q.x; e.z = q.z; e.anim += dt * sm;
+  } else if ((e.charmCd ?? 0) <= 0) {
+    e.charmCd = FIRMAN.r.foeCd;
+    damage(g, best, FIRMAN.r.foeDmg * (e.kind === 2 ? 2.5 : 1), { c: 10, source: FIRMAN_HERO, reaction: false });
+    addFx(g, FX.SLASH, e.x + Math.sin(e.yaw) * 0.8, 1, e.z + Math.cos(e.yaw) * 0.8, 0.25, 1.6, e.yaw, 10, e.id % 2);
+  }
 }
 
 function spawnEnemy(g: Game, kind: Enemy["kind"], hpMul: number, atkMul: number, at?: { x: number; z: number }) {
@@ -6074,11 +6464,13 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const skill = inp.skill && !stunnedByQin;
   const burst = inp.burst && !stunnedByQin;
   const skill2 = inp.skill2 && !stunnedByQin;
+  const skill3 = !!inp.skill3 && !stunnedByQin;
   const dash = inp.dash && !stunnedByQin;
   if (stunnedByQin) inp.attack = false;
   const sw = inp.switchTo;
   inp.skill = inp.burst = inp.dash = false;
   inp.skill2 = false;
+  inp.skill3 = false;
   inp.switchTo = -1;
   for (const f of g.fx) f.t += dt;
   for (const b of g.bfx) b.t += dt;
@@ -6103,6 +6495,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     h.eCd = max0(h.eCd - cdDt);
     h.qCd = max0(h.qCd - cdDt);
     h.rCd = max0(h.rCd - cdDt);
+    h.tCd = max0((h.tCd ?? 0) - cdDt);
     h.eT = max0(h.eT - dt);
     h.qT = max0(h.qT - dt);
   }
@@ -6133,7 +6526,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     }
   }
   // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
-  const arthurLocked = g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0;
+  const arthurLocked = (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) || (g.active === FIRMAN_HERO && !!g.firman.jet);
   // Ali berlutut menancapkan Zulfikar selama taunt: diam di tempat (tetap bisa ganti hero)
   const aliPlanted = g.active === ALI_HERO && !!g.taunt;
 
@@ -6158,7 +6551,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       p.castT = 0;
       p.comboT = 0;
       sfx(g, "switch");
-      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9, 10][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
     }
   }
   const h = g.heroes[g.active];
@@ -6239,7 +6632,15 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     // Ghost: ganti senjata kapan saja (termasuk saat dash / menyerang)
   if (g.active === GHOST_HERO && skill2 && h.rCd <= 0) ghostSwap(g, h);
   if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun) {
-    if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
+    // Firman mode Pedang Hitam: E & R terkunci
+    const firmanLock = g.active === FIRMAN_HERO && g.firman.swordT > 0;
+    if (firmanLock && (skill || skill2 || skill3)) g.banner = { text: `SKILL TERKUNCI — MODE PEDANG HITAM ${Math.ceil(g.firman.swordT)} DTK`, t: 0.9 };
+    if (firmanLock && (skill || skill2 || skill3) && !burst) { if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g); }
+    else if (g.active === RUKKHA_HERO && skill2 && h.rCd <= 0) { rukkhaGrass(g, h); heroVoice(g, "e"); }
+    else if (g.active === RUKKHA_HERO && skill3 && h.tCd <= 0) { rukkhaVines(g, h); heroVoice(g, "e"); }
+    else if (g.active === FIRMAN_HERO && skill2 && h.rCd <= 0) firmanGrimoire(g, h);
+    else if (g.active === FIRMAN_HERO && skill3 && h.tCd <= 0) firmanSword(g, h);
+    else if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && g.active === 5 && h.qCd <= 0 && (g.arthurSeals ?? 0) < ARTHUR_SEAL.need) {
       // Excalibur masih tersegel: kumpulkan 13 segel dengan Seal Thirteen (R)
@@ -6267,6 +6668,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   gilUpdate(g, dt, real);
   aliUpdate(g, dt);
   rukkhaUpdate(g, dt);
+  rukkhaExtraUpdate(g, dt);
+  firmanUpdate(g, dt);
 
   // Capitano E2: an aimed, invulnerable plunge, followed by one real ground impact.
   const plunge = g.plunge;
@@ -6522,6 +6925,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       continue;
     }
     const sm = (e.slowT > 0 ? 0.5 : 1) * (e.kind !== 2 && e.zone === 0 ? .8 : e.kind !== 2 && e.zone === 1 ? 1.25 : 1);
+    // HERO BARU Firman: musuh yang terkena Grimoire Bintang Biru menyerang sesamanya (World Boss kebal)
+    if ((e.charmT ?? 0) > 0 && !isWorldBoss(e)) { charmedAI(g, e, dt, sm); continue; }
     // REVISI Lantai 51-75: prajurit kerajaan tidak lagi berteleportasi; taktik formasi ada di blok AI di bawah.
         const dx = p.x - e.x;
     const dz = p.z - e.z;
