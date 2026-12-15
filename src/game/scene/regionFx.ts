@@ -69,9 +69,13 @@ export function createRegionFx() {
     root.add(m); pools.push(m); return m;
   };
   const toon = () => new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: mats().grad });
+  // REVISI ODA v2: di lantai 40 semua warna oranye/emas dipetakan ulang ke palet neraka (merah darah / ungu iblis)
+  let hell = false; const hsl = { h: 0, s: 0, l: 0 };
   const put = (m: THREE.InstancedMesh, c: number, k = 1) => {
     if (m.count >= m.instanceMatrix.count) return;
-    o.updateMatrix(); const i = m.count++; m.setMatrixAt(i, o.matrix); col.set(c); if (k !== 1) col.multiplyScalar(k); m.setColorAt(i, col);
+    o.updateMatrix(); const i = m.count++; m.setMatrixAt(i, o.matrix); col.set(c);
+    if (hell) { col.getHSL(hsl); if (hsl.s > 0.25 && hsl.h > 0.02 && hsl.h < 0.2) { if (hsl.h < 0.1) col.setHSL(0.985, Math.min(1, hsl.s * 1.05), Math.min(0.62, hsl.l * 0.85)); else col.setHSL(0.79, 0.85, Math.min(0.6, hsl.l * 0.7)); } }
+    if (k !== 1) col.multiplyScalar(k); m.setColorAt(i, col);
   };
   const fire = createFlamePool(280); root.add(fire.mesh);
 
@@ -123,6 +127,35 @@ export function createRegionFx() {
   const smoke = inst(new THREE.PlaneGeometry(1, 1), smokeMat, 260);
   const wave = inst(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true, -0.9, 1.8).translate(0, 0.5, 0), add(0.55), 16);
   const cam = new THREE.Quaternion();
+  // ---- REVISI ODA v2: Senapan Melayang (Phantom Tanegashima) berpelat besi hitam + aura ungu
+  const gunIron = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.35 });
+  const pGunBarrel = inst(new THREE.CylinderGeometry(0.045, 0.06, 1.5, 10).rotateX(PI / 2).translate(0, 0, 0.55), gunIron, 64);
+  const pGunStock = inst(new THREE.BoxGeometry(0.13, 0.2, 0.75).translate(0, -0.06, -0.38), toon(), 64);
+  const pGunBand = inst(new THREE.TorusGeometry(0.075, 0.018, 6, 12), gunIron, 192);
+  const pGunAura = inst(new THREE.CylinderGeometry(0.16, 0.2, 2.1, 10, 1, true).rotateX(PI / 2).translate(0, 0, 0.25), add(0.32), 64);
+  // Tebasan Pedang Iblis: bilah sabit hitam (meruncing di ujung) bertepi ungu neraka
+  const crescentGeo = (span: number) => {
+    const N = 40, pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, a = -span / 2 + span * u, th = 0.06 + 0.3 * Math.sin(u * PI) ** 0.8; pos.push(Math.sin(a), 0, Math.cos(a), Math.sin(a) * (1 - th), 0, Math.cos(a) * (1 - th)); if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  };
+  const darkMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const CSPANS = [1.2, 1.7, 2.2, 3.8];
+  const cDark = CSPANS.map((sp) => inst(crescentGeo(sp), darkMat, 16)), cEdge = CSPANS.map((sp) => inst(crescentGeo(sp), add(0.85), 16));
+  // retakan dimensi (Kurogane Battou) & kerucut ledakan mesiu (Shisouka) & lambang Mon Oda (ultimate)
+  const crack = inst(new THREE.BoxGeometry(1, 1, 1), darkMat, 160), crackGlow = inst(new THREE.BoxGeometry(1, 1, 1), add(0.7), 160);
+  const coneGeo = (() => { const g = new THREE.CircleGeometry(1, 28, PI / 2 - 0.6, 1.2).rotateX(-PI / 2); return g; })();
+  const blastCone = inst(coneGeo, add(0.8), 12);
+  const monTex = (() => {
+    const S = 512, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d")!, C = S / 2;
+    x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineWidth = 12;
+    x.beginPath(); x.arc(C, C, C - 10, 0, TAU); x.stroke();
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - PI / 2; x.beginPath(); x.ellipse(C + Math.cos(a) * C * 0.42, C + Math.sin(a) * C * 0.42, C * 0.34, C * 0.25, a, 0, TAU); x.lineWidth = 10; x.stroke(); }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - PI / 2 + PI / 5; x.beginPath(); x.ellipse(C + Math.cos(a) * C * 0.2, C + Math.sin(a) * C * 0.2, C * 0.12, C * 0.07, a, 0, TAU); x.fill(); }
+    x.beginPath(); x.arc(C, C, C * 0.1, 0, TAU); x.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const mon = inst(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: monTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 2);
 
   const flash = (b: BFx) => clamp01((b.t - b.d) / Math.max(0.0001, b.dur - b.d));
   const warnK = (b: BFx) => (b.d > 0 ? clamp01(b.t / b.d) : 1);
@@ -139,6 +172,7 @@ export function createRegionFx() {
       fire.begin();
       // Lantai 40 (Oda Nobunaga): semua api memakai API NERAKA merah-ungu — beda jelas dari api emas Cyrus.
       { const m = g.wave === 40 ? hellFlameMaterial() : flameMaterial(); if (fire.mesh.material !== m) fire.mesh.material = m; }
+      hell = g.wave === 40;
       if (camera) cam.copy(camera.quaternion);
       // ---- objek arena dari state: pilar candi (Lantai 30) & penembak teppo (Lantai 40)
       const rv = regionView(g);
@@ -152,6 +186,25 @@ export function createRegionFx() {
           o.position.set(gn.x, 0, gn.z); o.rotation.set(0, gn.yaw, 0); o.scale.setScalar(1);
           put(gunBody, 0x3a2a24); put(gunHat, 0x1a1a1e); put(gunBarrel, 0x2a2a2e);
         }
+        // Senapan Melayang Oda: laras besi hitam, popor gelap, pita besi, aura ungu; kilat moncong merah darah + asap hitam
+        for (let gi = 0; gi < rv.guns.length; gi++) {
+          const gn = rv.guns[gi]!; const born = clamp01((g.time - gn.born) / 0.35); if (born <= 0) continue;
+          const fadeOut = Number.isFinite(gn.die) ? clamp01((gn.die - g.time) / 0.3) : 1, sc = born * fadeOut; if (sc <= 0.01) continue;
+          const since = g.time - gn.shot, kick = since >= 0 && since < 0.2 ? (1 - since / 0.2) * 0.25 : 0;
+          o.position.set(gn.x - Math.sin(gn.yaw) * kick, gn.y, gn.z - Math.cos(gn.yaw) * kick); o.rotation.set(-0.05, gn.yaw, Math.sin(time * 2 + gi) * 0.1); o.scale.setScalar(sc * 1.15);
+          put(pGunBarrel, 0x26222c); put(pGunStock, 0x3a1418); put(pGunAura, gi % 2 ? 0x6a1090 : 0x9a0e14, 0.55 + Math.sin(time * 6 + gi) * 0.2);
+          const bx = o.position.x, by = o.position.y, bz = o.position.z, sy = Math.sin(gn.yaw), cy = Math.cos(gn.yaw);
+          for (const zz of [0.1, 0.55, 1.05]) { o.position.set(bx + sy * zz * sc, by, bz + cy * zz * sc); o.rotation.set(0, gn.yaw, 0); o.scale.setScalar(sc); put(pGunBand, 0x4a4250); }
+          if (since >= 0 && since < 0.14) { const f = 1 - since / 0.14; o.position.set(bx + sy * 1.4 * sc, by, bz + cy * 1.4 * sc); o.rotation.set(0, gn.yaw, 0); o.scale.set(0.6 + f * 0.7, 0.6 + f * 0.7, 1.2 + f * 2.2); put(muzzle, 0xff3020, f); o.scale.setScalar(0.4 * f + 0.2); put(muzzle, 0xb040ff, f * 0.7); }
+          if (since >= 0 && since < 1.0) for (let k = 0; k < 3; k++) { const e2 = since, dd = 1.5 + k * 0.35 + e2 * (1 + k * 0.4); o.position.set(bx + sy * dd, by + e2 * (0.6 + k * 0.3), bz + cy * dd); o.quaternion.copy(cam); o.scale.setScalar(0.45 + e2 * 1.8 + k * 0.15); put(smoke, 0x18141a, 0.75 * (1 - e2) * (1 - k * 0.2)); }
+          else if (hash(gi + Math.floor(time * 3)) > 0.8) { o.position.set(bx, by + 0.2, bz); o.quaternion.copy(cam); o.scale.setScalar(0.5); put(smoke, 0x2a1030, 0.25); }
+        }
+        if (rv.ult && rv.ult.kind === 2) {
+          // Domain Honno-ji: lambang Mon Oda raksasa merah darah di lantai + lingkar api neraka
+          const u = clamp01(rv.ult.t / 0.8) * (1 - clamp01((rv.ult.t - rv.ult.dur + 0.6) / 0.6));
+          o.position.set(0, 0.09, 0); o.rotation.set(0, time * 0.15, 0); o.scale.setScalar(15 * (0.8 + 0.2 * u)); put(mon, 0x9a0e14, 1.4 * u);
+          o.scale.setScalar(15.4); o.rotation.y = -time * 0.1; put(mon, 0x6a1090, 0.5 * u);
+        }
         if (rv.honnoji > 0) {
           // api Honno-ji: lingkar api di tepi arena saat Oda di bar nyawa terakhir
           const R = 31, n = 40;
@@ -160,7 +213,7 @@ export function createRegionFx() {
       }
       for (let bi = 0; bi < g.bfx.length; bi++) {
         const b = g.bfx[bi]!;
-        if (b.k < BFX.RKERIS || b.k > BFX.RGAPRING) continue;
+        if (b.k < BFX.RKERIS || b.k > BFX.RBLAST) continue;
         const c = COL[b.c] ?? 0xffffff, seed = bi * 7.13 + b.x * 0.37 + b.z * 0.51;
         const life = clamp01(b.t / b.dur), fade = 1 - clamp01((b.t - b.dur * 0.75) / (b.dur * 0.25));
         switch (b.k) {
@@ -228,6 +281,18 @@ export function createRegionFx() {
             if (travel) laneAt(b.x, b.z, b.x2, b.z2, b.r * 0.5, c, 0.2 * (1 - u));
             if (b.t < b.d) break;
             const span = Math.min(TAU, b.y2 || 1.6);
+            if (hell && b.c === 4) {
+              // REVISI ODA v2: Tebasan Pedang Iblis — bilah sabit HITAM bertepi ungu neraka (bukan busur api pipih)
+              let ci = 0; for (let q = 1; q < CSPANS.length; q++) if (Math.abs(CSPANS[q]! - span) < Math.abs(CSPANS[ci]! - span)) ci = q;
+              const rr = b.r * (0.8 + u * 0.3), a1 = 1 - u * 0.85;
+              o.position.set(cx, b.y, cz); o.rotation.set(0, b.yaw + (travel ? 0 : (u - 0.5) * 0.5), 0.05);
+              o.scale.setScalar(rr * 1.04); put(cEdge[ci]!, 0x6a1090, 1.4 * a1); o.scale.setScalar(rr * 1.015); put(cEdge[ci]!, 0x9a0e14, 0.9 * a1);
+              o.scale.setScalar(rr); put(cDark[ci]!, 0x18141a, 1);
+              o.position.y = b.y + 0.12; put(cDark[ci]!, 0x0a080c, 1);
+              const nF = 7;
+              for (let j = 0; j < nF; j++) { const a = b.yaw - span / 2 + (span * j) / (nF - 1); if (j % 2) fire.put(cx + Math.sin(a) * rr, b.y - 0.9, cz + Math.cos(a) * rr, 0.6, 1.1 * (1 - u), 1 - u, 0xb040ff); }
+              break;
+            }
             o.position.set(cx, b.y, cz); o.rotation.set(0, b.yaw + span / 2 - PI / 2 + (travel ? 0 : (1 - u) * 0.6), 0);
             o.scale.set(b.r * (0.75 + u * 0.3), 1, b.r * (0.75 + u * 0.3) * (span / 1)); o.scale.z = o.scale.x;
             // arcGeo menyapu 1 rad; ulangi untuk sudut lebar
@@ -269,11 +334,11 @@ export function createRegionFx() {
             if (e < 0.22) {
               const mid = (head + tail) / 2, len = Math.max(0.2, head - tail), al = 1 - clamp01((e - 0.14) / 0.08);
               o.position.set(b.x + ux * mid, b.y, b.z + uz * mid); o.rotation.set(0, yaw, 0);
-              o.scale.set(1.6, 1.6, len); put(tracer, 0xfff6d0, al); o.scale.set(4.5, 4.5, len); put(tracer, 0xff8a30, 0.45 * al);
+              o.scale.set(1.6, 1.6, len); put(tracer, hell ? 0xffc8d0 : 0xfff6d0, al); o.scale.set(4.5, 4.5, len); put(tracer, hell ? (b.c === 3 ? 0x8a20d0 : 0x9a0e14) : 0xff8a30, (hell ? 0.7 : 0.45) * al);
               o.position.set(b.x + ux * head, b.y, b.z + uz * head); o.scale.setScalar(0.35); put(orb, 0xffe0a0, al);
             }
             if (e < 0.12) { const f = 1 - e / 0.12; o.position.set(b.x + ux * 0.45, b.y, b.z + uz * 0.45); o.rotation.set(0, yaw, 0); o.scale.set(0.5 + 0.5 * f, 0.5 + 0.5 * f, 0.9 + 1.4 * f); put(muzzle, 0xffd070, f); fire.put(b.x + ux * 0.5, b.y - 0.3, b.z + uz * 0.5, 0.5, 0.7 * f, f, 0xffa040); }
-            for (let i = 0; i < 4; i++) { const dd = 0.4 + i * 0.4 + e * (1.2 + i * 0.3); o.position.set(b.x + ux * dd, b.y + e * (0.7 + i * 0.2), b.z + uz * dd); o.quaternion.copy(cam); o.scale.setScalar(0.35 + e * 1.6 + i * 0.12); put(smoke, 0xd8d0c4, 0.5 * fade * (1 - i * 0.18)); }
+            for (let i = 0; i < 4; i++) { const dd = 0.4 + i * 0.4 + e * (1.2 + i * 0.3); o.position.set(b.x + ux * dd, b.y + e * (0.7 + i * 0.2), b.z + uz * dd); o.quaternion.copy(cam); o.scale.setScalar(0.35 + e * 1.6 + i * 0.12); put(smoke, hell ? 0x18141a : 0xd8d0c4, (hell ? 0.7 : 0.5) * fade * (1 - i * 0.18)); }
             if (u >= 1 && e < 0.5) { const ee = e - 0.14; for (let i = 0; i < 6; i++) { const a = yaw + PI + (hash(i + seed) - 0.5) * 2.2, sp = 5 + hash(i * 3) * 4; o.rotation.set(0, 0, 0); o.position.set(b.x2 + Math.sin(a) * sp * ee, 0.6 + ee * 3 - ee * ee * 12, b.z2 + Math.cos(a) * sp * ee); o.scale.setScalar(0.07); if (o.position.y > 0) put(orb, 0xffc070, 1 - ee * 2); } }
             break;
           }
@@ -327,6 +392,32 @@ export function createRegionFx() {
               laneAt(b.x + Math.cos(a0) * r, b.z + Math.sin(a0) * r, b.x + Math.cos(a1) * r, b.z + Math.sin(a1) * r, 0.55, c, 1.1, true);
               if (i % 2 === 0) fire.put(b.x + Math.cos(am) * r, 0, b.z + Math.sin(am) * r, 1.5, 2.6 + hash(i + seed) * 1.2, 0.9, i % 4 ? 0xff6a2a : 0xffa040);
             }
+            break;
+          }
+          case BFX.RRIFT: {
+            // Kurogane Battou: retakan HITAM bergerigi di udara sepanjang jalur pedang, bertepi ungu, lalu pecah
+            if (b.t < b.d) break;
+            const dx = b.x2 - b.x, dz = b.z2 - b.z, L = Math.hypot(dx, dz) || 1, yaw = Math.atan2(dx, dz), grow = clamp01((b.t - b.d) / 0.12);
+            const n = Math.min(40, Math.round(L / 0.7)), shake = b.t > b.dur * 0.55 ? (b.t - b.dur * 0.55) * 4 : 0;
+            for (let i = 0; i < n; i++) {
+              const f = i / n; if (f > grow) break;
+              const jy = (hash(i + seed) - 0.5) * 0.9 * b.r, w = 0.12 + hash(i * 3 + seed) * 0.12;
+              o.position.set(b.x + dx * f + (hash(i * 7) - 0.5) * shake, b.y + jy, b.z + dz * f); o.rotation.set((hash(i * 5 + seed) - 0.5) * 1.6, yaw, 0);
+              o.scale.set(w * 1.8, 0.9 * b.r * fade, L / n * 1.3); put(crackGlow, i % 3 ? 0x6a1090 : 0x9a0e14, 1.1 * fade);
+              o.scale.set(w, 0.75 * b.r * fade, L / n * 1.2); put(crack, 0x0a060c, 1);
+            }
+            laneAt(b.x, b.z, b.x2, b.z2, 0.25 * b.r, 0x6a1090, 0.8 * fade, true);
+            break;
+          }
+          case BFX.RBLAST: {
+            // Shisouka: kerucut ledakan mesiu point-blank — kilat merah darah, inti ungu, asap mesiu hitam pekat
+            const k = warnK(b);
+            o.position.set(b.x, 0.08, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(b.r); put(blastCone, 0x9a0e14, b.t < b.d ? 0.15 + 0.35 * k : 0);
+            if (b.t < b.d) { o.position.set(b.x + Math.sin(b.yaw) * 0.8, b.y, b.z + Math.cos(b.yaw) * 0.8); o.scale.setScalar(0.15 + 0.2 * k); put(orb, 0xff3040, k); break; }
+            const e = b.t - b.d, f = 1 - clamp01(e / 0.18);
+            o.position.set(b.x, b.y - 0.2, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(b.r * (0.6 + 0.4 * (1 - f))); put(blastCone, 0xff2a20, 1.6 * f); o.scale.setScalar(b.r * 0.55); put(blastCone, 0xb040ff, 1.4 * f);
+            for (let i = 0; i < 10; i++) { const a = b.yaw + (hash(i + seed) - 0.5) * 1.1, dd = 0.8 + e * (b.r * 1.2) * (0.5 + hash(i * 3) * 0.6); o.position.set(b.x + Math.sin(a) * dd, b.y + (hash(i * 5) - 0.3) * 0.8 + e * 0.8, b.z + Math.cos(a) * dd); o.quaternion.copy(cam); o.scale.setScalar(0.8 + e * 3); put(smoke, 0x18141a, 0.85 * fade); }
+            if (e < 0.4) for (let i = 0; i < 5; i++) { const a = b.yaw + (hash(i * 9 + seed) - 0.5) * 1.0, dd = 1 + e * 9; fire.put(b.x + Math.sin(a) * dd, 0, b.z + Math.cos(a) * dd, 0.8, 1.4 * (1 - e * 2.5), 1 - e * 2.5, 0xff3040); }
             break;
           }
           case BFX.RSUN: {
@@ -401,7 +492,7 @@ export function createRegionFx() {
             for (let i = 0; i < 14; i++) {
               const a = (i / 14) * TAU + time * 0.6 + seed, rr = b.r * (0.2 + hash(i) * 0.8) * (0.4 + k * 0.6);
               o.position.set(b.x + Math.cos(a) * rr, 0.5 + hash(i * 3) * 1.6 + life * 1.2, b.z + Math.sin(a) * rr); o.quaternion.copy(cam); o.scale.setScalar(1.6 + hash(i) * 1.4);
-              put(smoke, b.c === 5 ? 0x5aff8a : 0xb070ff, 0.5 * fade);
+              put(smoke, hell ? (b.c === 6 ? 0x18141a : 0x4a1060) : b.c === 5 ? 0x5aff8a : 0xb070ff, (hell ? 0.75 : 0.5) * fade);
             }
             break;
           }
