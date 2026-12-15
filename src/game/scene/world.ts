@@ -79,6 +79,9 @@ const URUK_NIGHT: Theme = { skyBot: 0x2a3a6e, skyMid: 0x142050, skyTop: 0x060b26
 const URUK_CRIMSON: Theme = { skyBot: 0x5a1a2a, skyMid: 0x2a0c22, skyTop: 0x08030e, cloud: 0x4a1a2a, sun: 0xffd0b0, fog: 0x2a1020, hemiSky: 0xd8a8b8, hemiGnd: 0x3a1e22, hemiInt: 1.2, dlCol: 0xffd0c0, dlInt: 1.5, floor: 0xc8b8a8, stone: 0x6a5060, ruin: 0x806070, rune1: 0xffb830, rune2: 0xffe6a0, cry: 0xffc860, cryEm: 0x5a3c0c, mote1: 0xffd0a0, mote2: 0xffb0b0, fall: 0.06, stars: 0.9, eclipse: 0, voidHole: 0, grass: false };
 const URUK_MIDNIGHT: Theme = { skyBot: 0x161f44, skyMid: 0x0a1030, skyTop: 0x020414, cloud: 0x1e2648, sun: 0xd2dcff, fog: 0x0f1630, hemiSky: 0x8a9cd0, hemiGnd: 0x221a2a, hemiInt: 1.0, dlCol: 0xc0d0ff, dlInt: 1.25, floor: 0xb0a898, stone: 0x544e66, ruin: 0x6a6280, rune1: 0xffb830, rune2: 0xffe6a0, cry: 0xffc860, cryEm: 0x5a3c0c, mote1: 0xffe8b0, mote2: 0xaac2ff, fall: 0.06, stars: 1.25, eclipse: 0, voidHole: 0, grass: false };
 
+// HERO BARU Rukkhadevata — Heart of Irminsul: langit malam kosmik toska-ungu, cahaya zamrud, bintang rapat, daun gugur
+const IRMINSUL_THEME: Theme = { skyBot: 0x2fc9a8, skyMid: 0x3b2a86, skyTop: 0x060a28, cloud: 0x5a4aa0, sun: 0xd8fff0, fog: 0x1e3a50, hemiSky: 0xb0ffe4, hemiGnd: 0x3a2a5e, hemiInt: 1.45, dlCol: 0xdcfff2, dlInt: 1.7, floor: 0xe8fff4, stone: 0x3a5a5a, ruin: 0x5a8a80, rune1: 0x2affa0, rune2: 0xbfffe8, cry: 0x8affd0, cryEm: 0x1a7a5a, mote1: 0x9bff6a, mote2: 0xd8ffe8, fall: -0.45, stars: 1.15, eclipse: 0, voidHole: 0, grass: true };
+
 function floorTexture() {
   const S = 1024;
   const c = document.createElement("canvas");
@@ -586,7 +589,7 @@ export function createWorld() {
     takeCompile(): THREE.Object3D[] | null { const c = pendingCompile; pendingCompile = null; return c; },
     fog,
     /** Smoothly shifts sky, floor, runes, crystals and weather particles per World Boss arena or post-boss weather. */
-    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false, chinaZone = false, persiaZone = false, nusaZone = false, japanZone = false) {
+    update(t: number, dt: number, camera: THREE.Camera, pxScale: number, dk = 0, arenaIdx = -1, weatherIdx = 0, rift = 0, kingPhase = 1, frost = false, volcanoZone = false, chinaZone = false, persiaZone = false, nusaZone = false, japanZone = false, irminsul = false) {
       time.value = t;
       const inVolc = volcanoZone && arenaIdx < 0;
       const inChina = chinaZone && arenaIdx < 0;
@@ -636,7 +639,7 @@ export function createWorld() {
       if (arenaIdx === 4) uruk.get().update(t, uRift.value);
       // REVISI v7: Lantai 61 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
       const uruk4 = arenaIdx === 4;
-      const th = uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
+      const th = irminsul ? IRMINSUL_THEME : uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
         : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx === 5 ? MAJAPAHIT_THEME : arenaIdx === 6 ? BLOODMOON_THEME : inNusa ? NUSA_THEME : inJapan ? SAKURA_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
