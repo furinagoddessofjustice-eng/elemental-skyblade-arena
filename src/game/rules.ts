@@ -2,17 +2,47 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7] as const;
+export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7] as const;
 export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
 export function elementalReaction(aura: number, incoming: number) {
   if (aura < 0 || aura === incoming) return null;
   if (aura === 4 || incoming === 4) return "resonance" as const;
   if ((aura === 0 && incoming === 3) || (aura === 3 && incoming === 0)) return "superconduct" as const;
   if ((aura === 1 && incoming === 2) || (aura === 2 && incoming === 1)) return "shatter" as const;
-  // HERO BARU Rukkhadevata (Dendro, indeks 8): Dendro + elemen lain (Cryo/Holy/Obsidian/Electro/Wind) → DENDRO BLOOM
-  if ((aura === 8 && [0, 1, 2, 3, 5].includes(incoming)) || (incoming === 8 && [0, 1, 2, 3, 5].includes(aura))) return "bloom" as const;
+  // REVISI Rukkhadevata (Dendro, indeks 8) — reaksi Dendro khusus per elemen pasangan:
+  //   + Electro (Pierro, 3) = SPREAD · + Air (Firman, 9) = LUNAR BLOOM (auto kritikal) · + Api = BURGEON
+  //   + Angin (Arthur, 5) = STELLAR SWIRL · + Tanah (Ali, 7) = LUNAR CRYSTALLIZE · + Cryo/Holy/Obsidian = DENDRO BLOOM
+  if (aura === 8 || incoming === 8) {
+    const other = aura === 8 ? incoming : aura;
+    if (other === 3) return "spread" as const;
+    if (other === HYDRO_EL) return "lunarBloom" as const;
+    if ((FIRE_ELEMENTS as readonly number[]).includes(other)) return "burgeon" as const;
+    if (other === 5) return "stellarSwirl" as const;
+    if (other === 7) return "lunarCrystal" as const;
+    if (other === 0 || other === 1 || other === 2) return "bloom" as const;
+    return null;
+  }
+  // HERO BARU Firman (Air/Hydro, indeks 9): reaksi Air dengan elemen lain
+  if (aura === HYDRO_EL || incoming === HYDRO_EL) {
+    const other = aura === HYDRO_EL ? incoming : aura;
+    if (other === 0) return "frozen" as const;
+    if (other === 3) return "electroCharged" as const;
+    if (other === 5) return "hydroSwirl" as const;
+    if (other === 1 || other === 2) return "torrent" as const;
+  }
   return null;
 }
+/** Elemen Air (Firman). Elemen = indeks hero yang memukul. */
+export const HYDRO_EL = 9;
+/** Elemen Api — belum ada hero Api di roster; reaksi BURGEON otomatis aktif begitu hero Api ditambahkan ke daftar ini. */
+export const FIRE_ELEMENTS: readonly number[] = [];
+/** Nama & warna label tiap reaksi (c = indeks palet). */
+export const REACTION_LABEL: Record<string, { text: string; c: number }> = {
+  superconduct: { text: "SUPERCONDUCT", c: 3 }, shatter: { text: "DIVINE SHATTER", c: 2 }, resonance: { text: "SOVEREIGN RESONANCE", c: 1 },
+  bloom: { text: "DENDRO BLOOM", c: 9 }, spread: { text: "SPREAD", c: 9 }, lunarBloom: { text: "LUNAR BLOOM", c: 10 },
+  burgeon: { text: "BURGEON", c: 4 }, stellarSwirl: { text: "STELLAR SWIRL", c: 5 }, lunarCrystal: { text: "LUNAR CRYSTALLIZE", c: 7 },
+  frozen: { text: "FROZEN", c: 0 }, electroCharged: { text: "ELECTRO-CHARGED", c: 3 }, hydroSwirl: { text: "HYDRO SWIRL", c: 10 }, torrent: { text: "TORRENT", c: 10 },
+};
 /**
  * REVISI REGION BARU: 10 lantai per region —
  * 1-10 Es, 11-20 Lava, 21-30 NUSANTARA, 31-40 JEPANG, 41-50 Tiongkok, 51-60 Persia, 61 Uruk (Gilgamesh).
@@ -379,6 +409,9 @@ export interface HeroDef {
   qCd: number;
   rName?: string;
   rCd?: number;
+  /** Skill ke-3 (tombol T / F). */
+  tName?: string;
+  tCd?: number;
 }
 export const HEROES: readonly HeroDef[] = [
   { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 13, qCd: 17 },
@@ -389,7 +422,8 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
-  { name: "Rukkhadevata", element: "Dendro", eName: "Sanctuary of Skandha", qName: "Heart of Irminsul", eCd: 5, qCd: 20 },
+  { name: "Rukkhadevata", element: "Dendro", eName: "Sanctuary of Skandha", qName: "Heart of Irminsul", eCd: 5, qCd: 25, rName: "Taman Sumeru", rCd: 14, tName: "Jerat Akar Kusuma", tCd: 16 },
+  { name: "Firman", element: "Air", eName: "Rantai Abyss", qName: "Tebasan Water Jet", eCd: 5, qCd: 18, rName: "Grimoire Bintang Biru", rCd: 15, tName: "Pedang Hitam Grimoire", tCd: 18 },
 ];
 /** Indeks hero baru di HEROES. */
 export const GHOST_HERO = 6;
@@ -410,9 +444,39 @@ export const RUKKHA = {
   atk: { dmg: [62, 66, 72] as const, speed: 17, range: 19, life: 1.5, r: 0.55, dur: [0.34, 0.34, 0.38, 0.66] as const },
   root: { dmg: 155, r: 3.4, delay: 0.3, hold: 1.5 },
   e: { dur: 12, max: 6, range: 24, waveDmg: 90, waveR: 16, chain: 125, chainCd: 0.4, reduction: 0.2 },
-  q: { dur: 15, atkSpeed: 0.25, dmgBuff: 0.2, eCdCut: 2, needleEvery: 1.5, needles: 5, needleDmg: 135, needleR: 2.4, needleFall: 0.55, resonance: 0.3, bloomDmg: 260, bloomR: 7 },
+  q: { dur: 30, atkSpeed: 0.25, dmgBuff: 0.2, eCdCut: 2, needleEvery: 1.5, needles: 5, needleDmg: 135, needleR: 2.4, needleFall: 0.55, resonance: 0.3, bloomDmg: 260, bloomR: 7 },
   /** Reaksi DENDRO BLOOM: benih cahaya mekar & meledak di sekitar musuh. */
   bloom: { r: 4, mul: 0.6 },
+  /** SKILL BARU R "Taman Sumeru": seluruh lantai arena jadi padang rumput hijau berbunga 10 dtk —
+   *  heal tim tiap detik & musuh di atas rumput tertempel aura Dendro (siap direaksikan). */
+  r: { dur: 10, heal: 0.025, tick: 1, auraEvery: 2, dmg: 45 },
+  /** SKILL BARU T "Jerat Akar Kusuma": sulur berbunga mengikat SEMUA musuh di arena — mob terjerat 3 dtk,
+   *  semua musuh (termasuk boss) slow 6 dtk, dan Penetrasi Reaksi tim +20% selama 8 dtk. */
+  t: { bind: 3, slow: 6, buff: 0.2, buffDur: 8, dmg: 120 },
+  /** Reaksi Dendro baru. */
+  react: {
+    spread: 1.6, lunarBloom: 2.0, lunarBloomR: 5, lunarBloomAoe: 0.7, burgeon: 1.5, burgeonR: 6,
+    stellarR: 7, stellarAoe: 0.55, stellarPull: 2.5, crystal: 1.3, crystalShield: 0.08, crystalDur: 6,
+  },
+};
+/** HERO BARU: Firman — suami Rukkhadevata, penyihir Air dengan Grimoire mekanik berhalaman hitam. */
+export const FIRMAN_HERO = 9;
+/**
+ * Firman (Air). Damage dikali HERO_DAMAGE[9].
+ *  - Serang biasa: peluru air dari Grimoire (3 tembakan + tembakan ke-4 pilar air). Mode Pedang Hitam: tebasan + cipratan air, auto kritikal.
+ *  - E "Rantai Abyss" (CD 5): 20 rantai hitam keluar dari portal air, menancap acak ke tanah & mengenai musuh.
+ *    Mob terjerat; BOSS dijerat rantai BERDURI (damage berkala) + slow 7 dtk.
+ *  - R "Grimoire Bintang Biru": Grimoire terbuka, percikan bintang biru — kroco & boss elit/mini saling menyerang;
+ *    World Boss terkena DEF −40% selama 5 dtk.
+ *  - T "Pedang Hitam Grimoire": 10 dtk serangan biasa pakai pedang hitam, auto kritikal & cipratan air. Skill lain terkunci.
+ *  - Q "Tebasan Water Jet": laser air super tipis dari jari sejauh ujung arena — tusukan lurus lalu tebasan ke samping.
+ */
+export const FIRMAN = {
+  atk: { dmg: [60, 64, 70, 140] as const, speed: 30, life: 1.1, r: 0.6, dur: [0.3, 0.3, 0.34, 0.6] as const, spoutR: 3.2 },
+  sword: { dur: 10, dmg: [95, 100, 110, 190] as const, range: 4.8, half: 1.25, splashR: 3.2, splash: 0.45, atkDur: [0.3, 0.3, 0.34, 0.52] as const },
+  e: { chains: 20, range: 22, delay: 0.35, dmg: 85, r: 1.6, bind: 2.2, slow: 7, thornDps: 60, thornTick: 0.5 },
+  r: { range: 28, charm: 6, wbDef: 0.4, wbDur: 5, foeDmg: 70, foeCd: 0.9 },
+  q: { aim: 0.45, thrust: 0.35, sweep: 1.05, arc: 1.25, w: 0.9, thrustDmg: 850, sweepDmg: 1100, len: 70 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
