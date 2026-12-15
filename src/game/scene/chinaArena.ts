@@ -279,7 +279,7 @@ function put(list: THREE.BufferGeometry[], geo: THREE.BufferGeometry, color: num
   _c4.set(color);
   const n = g.getAttribute("position").count, old = g.getAttribute("color") as THREE.BufferAttribute | undefined;
   const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const k = old ? old.getX(i) : 1; col[i * 3] = _c4.r * k; col[i * 3 + 1] = _c4.g * k; col[i * 3 + 2] = _c4.b * k; }
+  for (let i = 0; i < n; i++) { const kr = old ? old.getX(i) : 1, kg = old && old.itemSize >= 3 ? old.getY(i) : kr, kb = old && old.itemSize >= 3 ? old.getZ(i) : kr; col[i * 3] = _c4.r * kr; col[i * 3 + 1] = _c4.g * kg; col[i * 3 + 2] = _c4.b * kb; }  // REVISI: warna per-vertex RGB utuh (dulu hanya kanal R → gunung jadi abu-abu)
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal" && name !== "color") g.deleteAttribute(name);
   list.push(g);
