@@ -64,8 +64,7 @@ import {
   legacyWave,
   bossStackGain,
   WORLD_BOSS_EVERY,
-  GAJAH_BOSS, ODA_BOSS, GAJAH, ODA, NUSA_MOB_ATK, JAPAN_MOB_ATK, isWideRegionStage,
-} from "./rules";
+  GAJAH_BOSS, ODA_BOSS, GAJAH, ODA, NUSA_MOB_ATK, JAPAN_MOB_ATK, isWideRegionStage, ANA_R, RIN_R, CAP_R, PIERRO_R } from "./rules";
 
 export const FX = {
   SLASH: 0,
@@ -531,6 +530,10 @@ export interface Game {
   /** Anastasya: langkah maju halus saat combo tombak */
   anaLunge?: { vx: number; vz: number; t: number } | null;
   orbsT: number;
+  /** REVISI skill R Rinnedottir: buff kritikal tim tanpa memanggil orb. */
+  rinCritT?: number;
+  /** REVISI skill R Anastasya: sisa waktu halo mahkota (visual). */
+  anaCrownT?: number;
   orbTick: number;
   vortex: { x: number; z: number; t: number; tick: number } | null;
   domain: { t: number; n: number; next: number } | null;
@@ -730,7 +733,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     if (rnd() < 0.45 && g.fx.length < 400) addFx(g, FX.BLOOD, e.x + (rnd() - 0.5) * e.r, 0, e.z + (rnd() - 0.5) * e.r, 3.2, 1.4 + e.r * 0.8 + rnd(), rnd() * TAU, 4, g.nextId % 7);
     puff(g, 4, e.x, e.y + e.r, e.z, 6, 5);
   }
-  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * arthurMul * akashaMul * (0.9 + rnd() * 0.2), g.orbsT > 0, o.crit ? 0 : rnd());
+  const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * arthurMul * akashaMul * (0.9 + rnd() * 0.2), g.orbsT > 0 || (g.rinCritT ?? 0) > 0, o.crit ? 0 : rnd());
   if (o.crit && !hit.crit) { hit.damage *= 1 + CRIT.damage; hit.crit = true; }
   // REVISI v7 Qin: kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
   if (e.boss === 5 && e.kind === 2 && qinAbsorb(g, e, hit.damage)) return;
@@ -2851,6 +2854,10 @@ function firmanAttack(g: Game, s: number) {
       firmanSplash(g, f.x, f.z, S.splashR, 1);
       if (k === 3) { meleeArc(g, S.range * 0.7, 0.9, dmg * 0.35, hit); g.shake = Math.max(g.shake, 0.15); }
     }
+    // REVISI: cipratan DARAH tiap tebasan pedang hitam mengenai musuh
+    if (k === 4) for (const dl of [0.02, 0.24]) sched(g, dl, () => swordBlood(g, S.range * 1.05, Math.PI));
+    else if (k === 5) sched(g, 0.28, () => swordBlood(g, S.range * 1.15, 1.2));
+    else swordBlood(g, k === 2 ? S.thrustLen : S.range, k === 2 ? 0.32 : S.half);
     if (k !== 4 && k !== 5) sl.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, r: k === 2 ? S.thrustLen : S.range, s: Math.min(3, k), full: false });
     if (sl.length > 10) sl.splice(0, sl.length - 10);
     addFx(g, FX.SLASH, p.x, 1.1, p.z, 0.22, S.range, p.yaw + (k % 2 ? 0.3 : -0.3), 10, k % 2);
@@ -2881,6 +2888,140 @@ function firmanAttack(g: Game, s: number) {
   sfx(g, "firman_spout");
   return A.dur[3];
 }
+
+// ================================================================ REVISI: SKILL BARU (R) 4 HERO UTAMA
+/** Anastasya R "Mahkota Bintang Beku": halo kristal raksasa turun lalu 3 gelombang kristal es meledak berlapis. */
+function anaCrown(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, R = ANA_R, cx = p.x, cz = p.z;
+  h.rCd = HEROES[0]?.rCd ?? 9;
+  p.castT = 0.7; p.atkT = 0; p.iframe = Math.max(p.iframe, 0.5);
+  g.anaCrownT = R.warn + R.gap * 3 + 0.6;
+  addFx(g, FX.SKYHALO, cx, 9, cz, R.warn + R.gap * 3 + 0.4, 6, 0, 0);
+  addFx(g, FX.SIGIL, cx, 0, cz, R.warn + R.gap * 3 + 0.5, R.waves[2].r, 0, 0, 1);
+  addFx(g, FX.RING, cx, 0.1, cz, R.warn, R.waves[2].r * 2, 0, 6);
+  puff(g, 0, cx, 2.4, cz, 40, 6);
+  g.banner = { text: "MAHKOTA BINTANG BEKU", t: 1.4 };
+  sfx(g, "ana_e"); sfx(g, "ice_e");
+  R.waves.forEach((w, i) => sched(g, R.warn + i * R.gap, () => {
+    for (const e of g.enemies) {
+      if (e.dead || d2(cx, cz, e.x, e.z) > (w.r + e.r) ** 2) continue;
+      damage(g, e, w.dmg, { c: 0, source: 0, freeze: e.kind === 2 ? 0 : R.freeze });
+      if (e.kind === 2) e.slowT = Math.max(e.slowT, R.slow);
+      e.shredT = Math.max(e.shredT, R.shredDur);
+    }
+    const n = 8 + i * 5;
+    for (let k = 0; k < n; k++) { const a = (k / n) * TAU + i * 0.4, rr = w.r * (0.55 + rnd() * 0.4); addFx(g, FX.ICESHATTER, cx + Math.sin(a) * rr, 0, cz + Math.cos(a) * rr, 0.9, 1.2 + i * 0.5 + rnd() * 0.6, rnd() * TAU, 0); }
+    addFx(g, FX.ICESHATTER, cx, 0, cz, 1.0, 2.2 + i, rnd() * TAU, 0);
+    addFx(g, FX.RING, cx, 0.1, cz, 0.6, w.r * 2, 0, i === 2 ? 6 : 0);
+    if (i === 2) { addFx(g, FX.DOME, cx, 0, cz, 0.8, w.r, 0, 0); heal(g, g.maxHp * 0.06); }
+    puff(g, 0, cx, 1, cz, 30 + i * 20, 8 + i * 3);
+    g.shake = Math.max(g.shake, 0.3 + i * 0.2);
+    sfx(g, i === 2 ? "ice_boom" : "ice_big");
+  }));
+}
+/** Rinnedottir R "Tombak Penghakiman Suci": tombak cahaya jatuh ke ≤8 musuh, nova suci, heal tim & buff kritikal. */
+function rinJudgment(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, R = RIN_R;
+  h.rCd = HEROES[1]?.rCd ?? 10;
+  p.castT = 0.6; p.atkT = 0;
+  const foes = g.enemies.filter((e) => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) <= R.range * R.range)
+    .sort((a, b) => (b.kind === 2 ? 1 : 0) - (a.kind === 2 ? 1 : 0) || d2(p.x, p.z, a.x, a.z) - d2(p.x, p.z, b.x, b.z)).slice(0, R.targets);
+  const spots = foes.map((e) => ({ x: e.x, z: e.z, id: e.id }));
+  while (spots.length < 4) { const a = rnd() * TAU, d = 4 + rnd() * 6; spots.push({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d, id: -1 }); }
+  heal(g, g.maxHp * R.heal);
+  g.rinCritT = Math.max(g.rinCritT ?? 0, R.critDur);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, 1.2, 4, 0, 1, 3);
+  addFx(g, FX.BEAM, p.x, 0, p.z, 0.8, 1.4, 0, 1);
+  puff(g, 1, p.x, 1.6, p.z, 30, 6);
+  g.banner = { text: `TOMBAK PENGHAKIMAN SUCI — HEAL TIM · KRITIKAL ${R.critDur} DTK`, t: 1.6 };
+  sfx(g, "rinne_e"); sfx(g, "holy_e");
+  spots.forEach((s, i) => {
+    const yaw = rnd() * TAU;
+    addFx(g, FX.JUDGMENT_SPEAR, s.x, 0, s.z, R.delay + i * R.gap + 0.6, R.r * 0.4, yaw, 1, R.delay + i * R.gap);
+    sched(g, R.delay + i * R.gap, () => {
+      const t = s.id >= 0 ? g.enemies.find((e) => e.id === s.id && !e.dead) : undefined;
+      const x = t ? t.x : s.x, z = t ? t.z : s.z;
+      areaDamage(g, x, z, R.r, R.dmg, { c: 1, source: 1 });
+      addFx(g, FX.RING, x, 0.1, z, 0.5, R.r * 2, 0, 1);
+      addFx(g, FX.BEAM, x, 0, z, 0.5, 0.9, 0, 1);
+      puff(g, 1, x, 1, z, 18, 7); puff(g, 6, x, 1.5, z, 8, 4);
+      g.shake = Math.max(g.shake, 0.2);
+      sfx(g, "holy_boom");
+    });
+  });
+  sched(g, R.delay + spots.length * R.gap + 0.15, () => {
+    areaDamage(g, p.x, p.z, R.novaR, R.nova, { c: 1, source: 1 });
+    addFx(g, FX.DOME, p.x, 0, p.z, 0.7, R.novaR, 0, 1);
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, R.novaR * 2, 0, 6);
+    puff(g, 1, p.x, 1, p.z, 40, 10);
+  });
+}
+/** Il Capitano R "Tebasan Gletser Hitam": terjangan lurus kebal + tebasan sabit obsidian, duri es meletus di jalur. */
+function capGlacier(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, R = CAP_R;
+  h.rCd = HEROES[2]?.rCd ?? 8;
+  lockTarget(g, R.len + 4);
+  const yaw = p.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), x0 = p.x, z0 = p.z;
+  const end = constrainTerrain(g.wave, x0 + fx * R.len, z0 + fz * R.len);
+  p.castT = R.dash + 0.25; p.atkT = 0; p.iframe = Math.max(p.iframe, R.dash + 0.4);
+  addFx(g, FX.CRESCENT, x0 + fx, 1.1, z0 + fz, 0.5, 3.2, yaw, 2, R.len + 2);
+  sched(g, 0.05, () => addFx(g, FX.CRESCENT, x0 + fx, 0.8, z0 + fz, 0.5, 2.8, yaw, 0, R.len + 2));
+  const dx = end.x - x0, dz = end.z - z0, L = Math.hypot(dx, dz) || 1;
+  for (const e of g.enemies) {
+    if (e.dead) continue;
+    const ex = e.x - x0, ez = e.z - z0, along = (ex * dx + ez * dz) / L, across = Math.abs(ex * dz - ez * dx) / L;
+    if (along >= -1 && along <= L + 1 && across <= R.w * 0.5 + e.r) { damage(g, e, R.dmg, { c: 2, source: 2, cap: true, slow: R.slow }); puff(g, 2, e.x, e.r, e.z, 10, 5); }
+  }
+  p.x = end.x; p.z = end.z;
+  puff(g, 2, x0, 1, z0, 20, 6); puff(g, 0, end.x, 1, end.z, 24, 8);
+  g.shake = Math.max(g.shake, 0.35);
+  g.banner = { text: "TEBASAN GLETSER HITAM", t: 1.2 };
+  sfx(g, "obs_slash"); sfx(g, "cap_e");
+  for (let i = 0; i < R.spikes; i++) sched(g, R.spikeDelay + i * 0.06, () => {
+    const u = (i + 0.5) / R.spikes, x = x0 + dx * u, z = z0 + dz * u;
+    areaDamage(g, x, z, R.spikeR, R.spikeDmg, { c: 2, source: 2, cap: true, slow: R.slow });
+    addFx(g, FX.OBSPIKES, x, 0, z, 1.3, 0.9, yaw + i, 2);
+    addFx(g, FX.ICESHATTER, x, 0, z, 0.8, 1.6, rnd() * TAU, 0);
+    puff(g, 0, x, 0.6, z, 12, 6);
+    if (i === R.spikes - 1) { g.shake = Math.max(g.shake, 0.45); sfx(g, "obs_boom"); }
+  });
+}
+/** Pierro R "Penjara Petir Fatui": petir berantai ke ≤10 musuh (stun mob) lalu sambaran petir susulan dari langit. */
+function pierroPrison(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, R = PIERRO_R;
+  h.rCd = HEROES[3]?.rCd ?? 9;
+  p.castT = 0.55; p.atkT = 0;
+  const hit: Enemy[] = [];
+  let cx = p.x, cz = p.z, cy = p.y + 1.6, range = R.range;
+  for (let j = 0; j < R.jumps; j++) {
+    let best: Enemy | null = null, bd = range * range;
+    for (const e of g.enemies) { if (e.dead || e.spawnT > 0 || hit.includes(e)) continue; const d = d2(cx, cz, e.x, e.z); if (d < bd) { bd = d; best = e; } }
+    if (!best) break;
+    const e = best, ty = enemyAimY(e);
+    bolt(g, cx, cy, cz, e.x, ty, e.z, 3, 1.6);
+    bolt(g, cx, cy + 0.3, cz, e.x, ty + 0.2, e.z, 6, 0.8);
+    damage(g, e, R.dmg, { c: 3, source: 3, freeze: e.kind === 2 ? 0 : R.stun });
+    if (e.kind === 2) e.slowT = Math.max(e.slowT, R.stun * 2);
+    puff(g, 3, e.x, ty, e.z, 12, 6);
+    hit.push(e); cx = e.x; cz = e.z; cy = ty; range = R.hop;
+  }
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 6, 0, 3);
+  addFx(g, FX.SIGIL, p.x, 0, p.z, 1.0, 3, 0, 3, 3);
+  puff(g, 3, p.x, 1.5, p.z, 26, 6);
+  g.shake = Math.max(g.shake, 0.25);
+  g.banner = { text: hit.length ? `PENJARA PETIR FATUI — ${hit.length} MUSUH TERSAMBAR` : "PENJARA PETIR FATUI", t: 1.3 };
+  sfx(g, "pierro_e"); sfx(g, "thunder");
+  hit.forEach((e, i) => sched(g, R.strikeDelay + i * 0.07, () => {
+    const x = e.dead ? e.x : e.x, z = e.z;
+    bolt(g, x + 0.4, 16, z, x, 0.2, z, 3, 2.4);
+    bolt(g, x - 0.5, 15, z + 0.3, x, 0.2, z, 6, 1.2);
+    areaDamage(g, x, z, R.strikeR, R.strike, { c: 3, source: 3 });
+    addFx(g, FX.RING, x, 0.1, z, 0.5, R.strikeR * 2, 0, 3);
+    addFx(g, FX.CRACKS, x, 0.05, z, 0.9, 1.1, rnd() * TAU, 3);
+    puff(g, 3, x, 0.8, z, 16, 8);
+    if (i % 3 === 0) sfx(g, "thunder");
+  }));
+}
 /** Kekasih hanya tersedia bila suami-istri Firman & Rukkhadevata sama-sama ada di party. */
 export function loversReady(g: Game) {
   return g.party.includes(FIRMAN_HERO) && g.party.includes(RUKKHA_HERO) && !g.heroLocked[FIRMAN_HERO] && !g.heroLocked[RUKKHA_HERO];
@@ -2902,6 +3043,7 @@ export function loversPose(g: Game) {
 }
 function startLovers(g: Game) {
   if (g.lovers) return;
+  if (g.active === FIRMAN_HERO && g.firman.swordT > 0) { g.banner = { text: "SKILL TERKUNCI — MODE PEDANG HITAM", t: 0.9 }; return; }
   if (!loversReady(g)) { g.banner = { text: "KEKASIH — HANYA SAAT FIRMAN & RUKKHADEVATA SATU TIM", t: 1.4 }; return; }
   if (g.loversCd > 0) { g.banner = { text: `KEKASIH — TUNGGU ${Math.ceil(g.loversCd)} DTK`, t: 0.9 }; return; }
   const p = g.p, t = lockTarget(g, 30);
@@ -3011,6 +3153,21 @@ function firmanJet(g: Game, h: Game["heroes"][number]) {
   h.qT = total; p.castT = total; p.atkT = 0;
   g.banner = { text: "TEBASAN WATER JET", t: 1.4 };
   sfx(g, "firman_jet");
+}
+/** REVISI: darah memercik dari musuh yang terkena tebasan pedang hitam (dibatasi supaya ringan). */
+function swordBlood(g: Game, range: number, half: number) {
+  const p = g.p;
+  let n = 0;
+  for (const e of g.enemies) {
+    if (e.dead || n >= 5) continue;
+    const d = Math.sqrt(d2(p.x, p.z, e.x, e.z));
+    if (d > range + e.r || (d > 1.2 && Math.abs(angDiff(Math.atan2(e.x - p.x, e.z - p.z), p.yaw)) > half)) continue;
+    n++;
+    const a = Math.atan2(e.x - p.x, e.z - p.z);
+    if (g.fx.length < 380) for (let i = 0; i < 3; i++) { const dd = 0.4 + rnd() * (0.8 + e.r), aa = a + (rnd() - 0.5) * 1.2; addFx(g, FX.BLOOD, e.x + Math.sin(aa) * dd, 0.03, e.z + Math.cos(aa) * dd, 3, 0.6 + rnd() * 0.9 + e.r * 0.3, aa, 4, (e.id + i) % 7); }
+    puff(g, 4, e.x, enemyAimY(e), e.z, 16, 7);
+    if (n <= 2) firmanSplash(g, e.x, e.z, 0.9 + e.r * 0.4, 4);
+  }
 }
 /** REVISI: cipratan darah BANYAK saat ditusuk/ditebas water jet (genangan + semburan). */
 function firmanBlood(g: Game, e: Enemy, yaw: number) {
@@ -6763,12 +6920,17 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun) {
     // Firman mode Pedang Hitam: E & R terkunci
     const firmanLock = g.active === FIRMAN_HERO && g.firman.swordT > 0;
-    if (firmanLock && (skill || skill2 || skill3)) g.banner = { text: `SKILL TERKUNCI — MODE PEDANG HITAM ${Math.ceil(g.firman.swordT)} DTK`, t: 0.9 };
-    if (firmanLock && (skill || skill2 || skill3) && !burst) { if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g); }
+    // REVISI: saat Pedang Hitam dihunus SEMUA skill lain terkunci (E, R, T, termasuk ultimate Q)
+    if (firmanLock && (skill || skill2 || skill3 || burst)) g.banner = { text: `SKILL TERKUNCI — MODE PEDANG HITAM ${Math.ceil(g.firman.swordT)} DTK`, t: 0.9 };
+    if (firmanLock) { if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g); }
     else if (g.active === RUKKHA_HERO && skill2 && h.rCd <= 0) { rukkhaGrass(g, h); heroVoice(g, "e"); }
     else if (g.active === RUKKHA_HERO && skill3 && h.tCd <= 0) { rukkhaVines(g, h); heroVoice(g, "e"); }
     else if (g.active === FIRMAN_HERO && skill2 && h.rCd <= 0) firmanGrimoire(g, h);
     else if (g.active === FIRMAN_HERO && skill3 && h.tCd <= 0) firmanSword(g, h);
+    else if (g.active === 0 && skill2 && h.rCd <= 0) anaCrown(g, h);
+    else if (g.active === 1 && skill2 && h.rCd <= 0) rinJudgment(g, h);
+    else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
+    else if (g.active === 3 && skill2 && h.rCd <= 0) pierroPrison(g, h);
     else if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && g.active === 5 && h.qCd <= 0 && (g.arthurSeals ?? 0) < ARTHUR_SEAL.need) {
@@ -6822,6 +6984,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       g.plunge = null;
     }
   }
+  g.rinCritT = max0((g.rinCritT ?? 0) - dt); g.anaCrownT = max0((g.anaCrownT ?? 0) - dt);
   // Rinnedottir: healing is continuous, independent of enemies and the active hero.
   if (g.orbsT > 0) {
     const healDt = Math.min(dt, g.orbsT);
