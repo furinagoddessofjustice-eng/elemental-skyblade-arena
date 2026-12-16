@@ -343,28 +343,43 @@ function anastasya(): HeroView {
         .build(arm),
     );
 
-  const cr = new PB().add(tor(0.21, 0.014, TAU, 30), GLW, Z, [PI / 2, 0, 0], 1, "glow").add(tor(0.14, 0.008, TAU, 24), 0xbfe0ff, [0, 0.03, 0], [PI / 2, 0, 0], 1, "glow");
-  const SPIRE = [0.2, 0.3, 0.46, 0.26, 0.34];
-  for (let i = 0; i < 8; i++) {
-    const a = (i * TAU) / 8;
-    const h = SPIRE[i <= 4 ? i : 8 - i] ?? 0.25;
-    const sx = Math.sin(a), cz = Math.cos(a);
-    const pos: V3 = [sx * 0.21, 0, cz * 0.21];
-    const dir: V3 = [sx * 0.28, 1, cz * 0.28];
-    cr.aim(crystal(0.032, h, 6, 0.18), GLW, pos, dir, 1, "glow")
-      .aim(crystal(0.058, h * 1.14, 6, 0.18), ICE, [pos[0], -0.02, pos[2]], dir, 1, "ice")
-      .aim(crystal(0.02, 0.09, 5, 0.3), 0xbfe0ff, pos, [sx * 0.3, -1, cz * 0.3], 1, "glow");
-    if (h > 0.4) cr.aim(crystal(0.022, 0.17, 5, 0.25), GLW, [sx * 0.235, 0.14, cz * 0.235], [sx, 0.55, cz], 1, "glow").aim(crystal(0.018, 0.12, 5, 0.25), GLW, [sx * 0.24, 0.26, cz * 0.24], [sx * 0.3, 0.6, cz * 0.3 + 0.6], 1, "glow");
-    const a2 = a + TAU / 16;
-    cr.aim(crystal(0.016, 0.09, 5, 0.25), 0xdff3ff, [Math.sin(a2) * 0.21, 0, Math.cos(a2) * 0.21], [Math.sin(a2) * 0.2, 1, Math.cos(a2) * 0.2], 1, "glow");
+  // REVISI: MAHKOTA HALO ES (sesuai referensi E skill) — lebih LEBAR dari kepala: dua pita kristal bening melengkung
+  // ke samping lalu naik seperti tanduk/halo, duri kristal menggantung di sepanjang pita, tombak kristal besar di tengah
+  // menunjuk ke dahi dengan bintang 4 sudut di puncaknya, dan bintang kecil di kedua ujung lengkung.
+  const cr = new PB();
+  for (const sd of [-1, 1]) {
+    const arc: V3[] = [[sd * 0.16, -0.12, 0], [sd * 0.36, -0.1, -0.02], [sd * 0.56, 0.06, -0.04], [sd * 0.62, 0.3, -0.05], [sd * 0.52, 0.52, -0.04], [sd * 0.34, 0.6, -0.02], [sd * 0.2, 0.52, 0]];
+    cr.add(taper(arc, 0.055, 0.03, 48, 10), ICE, Z, Z, [1, 1, 0.22], "ice")
+      .add(taper(arc, 0.012, 0.006, 48, 6), GLW, [0, 0, 0.004], Z, 1, "glow")
+      .add(taper(arc.map(([x, y, z]) => [x * 1.08, y + 0.035, z] as V3), 0.006, 0.003, 48, 5), 0xdff3ff, Z, Z, 1, "glow");
+    // ujung lengkung bawah: sulur kecil menggulung ke dalam (seperti pita halo referensi)
+    cr.add(taper([[sd * 0.16, -0.12, 0], [sd * 0.1, -0.2, 0.02], [sd * 0.16, -0.27, 0.03], [sd * 0.22, -0.22, 0.03]], 0.02, 0.006, 20, 6), ICE, Z, Z, [1, 1, 0.4], "ice");
+    // duri kristal menggantung / mencuat di sepanjang pita
+    const curve = new THREE.CatmullRomCurve3(arc.map((q) => new THREE.Vector3(...q)));
+    for (let k = 1; k <= 6; k++) {
+      const u = k / 7.2, q = curve.getPointAt(u);
+      const len = 0.09 + (k % 2 ? 0.08 : 0.03) + (k === 3 ? 0.06 : 0);
+      // duri bawah menggantung ke bawah, duri atas mencuat keluar-atas dari pusat halo
+      const dn: V3 = k < 3 ? [sd * 0.15, -1, 0] : [q.x * 1.6, q.y - 0.15, 0];
+      cr.aim(crystal(0.022, len, 5, 0.25), k % 2 ? GLW : ICE, [q.x, q.y, q.z], dn, 1, k % 2 ? "glow" : "ice");
+    }
+    // bintang kecil di puncak lengkung + kilau
+    star(cr, [sd * 0.6, 0.36, -0.03], 0.09, 0.05, GLW, 0.016, 0.07);
+    star(cr, [sd * 0.3, 0.64, -0.01], 0.06, 0.035, 0xdff3ff, 0.012, 0.05);
   }
-  const SY = 0.36, SZ = 0.2;
-  star(cr, [0, SY, SZ], 0.42, 0.15, GLW, 0.045, 0.2);
-  cr.aim(crystal(0.085, 0.52, 6, 0.2), ICE, [0, SY - 0.03, SZ], [0, 1, 0], 1, "ice").add(gem(0.05, 0.13), 0x7fb8ff, [0, SY, SZ + 0.035], Z, 1, "glow");
-  const crown = grp(r.head, 0, 0.3, -0.02);
+  // tombak kristal besar di tengah, menunjuk ke bawah ke dahi + duri pendamping kiri-kanan
+  cr.aim(crystal(0.05, 0.42, 6, 0.3), ICE, [0, 0.62, 0], [0, -1, 0], 1, "ice")
+    .aim(crystal(0.024, 0.4, 6, 0.3), GLW, [0, 0.62, 0.01], [0, -1, 0], 1, "glow");
+  for (const sd of [-1, 1]) cr.aim(crystal(0.026, 0.22, 5, 0.3), ICE, [sd * 0.1, 0.58, 0], [sd * 0.12, -1, 0], 1, "ice").aim(crystal(0.012, 0.2, 5, 0.3), GLW, [sd * 0.1, 0.58, 0.01], [sd * 0.12, -1, 0], 1, "glow");
+  // bintang besar 4 sudut di puncak
+  cr.add(star4(0.11, 0.012), GLW, [0, 0.72, 0], Z, 1, "glow").add(star4(0.16, 0.006), ICE, [0, 0.72, -0.01], [0, 0, PI / 4], 1, "ice")
+    .add(gem(0.03, 0.08), 0x7fb8ff, [0, 0.72, 0.015], Z, 1, "glow")
+    .add(tor(0.075, 0.006, TAU, 28), 0xdff3ff, [0, 0.72, 0], Z, 1, "glow");
+  const crown = grp(r.head, 0, 0.26, -0.04);
   cr.build(crown);
-  const crownGlow = glowSprite(0xbfe6ff, 1.25, 0.55);
-  crownGlow.position.set(0, 0.22, 0);
+  crown.scale.setScalar(0.8);
+  const crownGlow = glowSprite(0xbfe6ff, 1.6, 0.5);
+  crownGlow.position.set(0, 0.4, -0.05);
   crown.add(crownGlow);
   eParts.push(crown);
 
@@ -409,8 +424,8 @@ function anastasya(): HeroView {
         r.body.position.y = Math.sin(a.t * 2.2) * 0.08;
         gown.rotation.x = 0.1 + a.mv * 0.3 + Math.sin(a.t * 1.7) * 0.04;
         gown.rotation.z = Math.sin(a.t * 1.3) * 0.03;
-        crown.rotation.y = Math.sin(a.t * 0.7) * 0.2;
-        crown.position.y = 0.3 + Math.sin(a.t * 1.5) * 0.025;
+        crown.rotation.y = Math.sin(a.t * 0.7) * 0.06;
+        crown.position.y = 0.26 + Math.sin(a.t * 1.5) * 0.02;
         const pulse = 1 + Math.sin(a.t * 3) * 0.12;
         crownGlow.scale.setScalar(1.25 * pulse);
         lanceGlow.scale.setScalar(2.4 * pulse);
@@ -2656,9 +2671,10 @@ function rukkhadevata(): HeroView {
       r.body.rotation.set(0, 0, 0);
       r.head.rotation.set(Math.sin(t * 0.7) * 0.03 * still - mv * 0.04, Math.sin(t * 0.45) * 0.14 * still + sw * 0.08, Math.sin(t * 0.55) * 0.05 * still - shift * 0.5);
       // lengan diam: terbuka lembut dengan siku sedikit menekuk & telapak menghadap depan; berjalan: ayunan halus
-      r.armL.rotation.set(-0.08 - sw * 0.22 + Math.sin(t * 0.9) * 0.025, 0, 0.3 + Math.sin(t * 1.1) * 0.03 * still);
+      // REVISI anggun: tangan kiri terangkat lembut di depan dada (gestur memberkati) saat diam, mengayun pelan
+      r.armL.rotation.set(-0.08 - sw * 0.22 + Math.sin(t * 0.9) * 0.025 - still * (0.45 + Math.sin(t * 0.6) * 0.05), 0, 0.3 + Math.sin(t * 1.1) * 0.03 * still - still * 0.12);
       r.armR.rotation.set(-0.08 + sw * 0.22 + Math.sin(t * 0.9 + 1) * 0.025, 0, -0.3 - Math.sin(t * 1.1 + 0.6) * 0.03 * still);
-      fores[0]!.rotation.set(-0.3 - Math.max(0, sw) * 0.3 + Math.sin(t * 1.2) * 0.04, 0, 0.08);
+      fores[0]!.rotation.set(-0.3 - Math.max(0, sw) * 0.3 + Math.sin(t * 1.2) * 0.04 - still * (0.75 + Math.sin(t * 0.6 + 0.5) * 0.08), 0, 0.08 - still * 0.3);
       fores[1]!.rotation.set(-0.3 - Math.max(0, -sw) * 0.3 + Math.sin(t * 1.2 + 1) * 0.04, 0, -0.08);
       let sx = -0.44, sy = 1.18 + Math.sin(t * 2.2) * 0.05, sz = 0.3, show = 0;
       if (a.k >= 0) {
@@ -2725,12 +2741,14 @@ function rukkhadevata(): HeroView {
         const nb = st.bones.length;
         st.bones.forEach((b, j) => {
           const amp = ((j + 1) / nb) * st.amp, front = st.front;
-          let tx = (j === 0 ? -lean * 0.85 : 0) + Math.sin(t * 1.25 + j * 0.8 + st.ph) * 0.028 * (0.4 + amp) + air * 0.05 * amp;
-          let tz = Math.sin(t * 0.95 + j * 0.7 + st.ph * 1.3) * 0.032 * amp - turn * 0.03 * amp - (j === 0 ? r.head.rotation.z * 0.8 : 0);
+          // REVISI: gelombang angin lembut merambat dari pangkal ke ujung (rambut mengalun anggun, bukan kaku)
+          const gust = 0.6 + 0.4 * Math.sin(t * 0.35 + st.ph * 0.5);
+          let tx = (j === 0 ? -lean * 0.85 : 0) + Math.sin(t * 1.1 - j * 1.05 + st.ph) * 0.055 * (0.3 + amp) * gust + air * 0.08 * amp;
+          let tz = Math.sin(t * 0.85 - j * 0.9 + st.ph * 1.3) * 0.06 * amp * gust + Math.sin(t * 2.1 - j * 1.4 + st.ph) * 0.012 * amp - turn * 0.045 * amp - (j === 0 ? r.head.rotation.z * 0.8 : 0);
           if (front) { tx = Math.max(-0.06, tx + mv * 0.03 * amp); tz += Math.sin(t * 1.4 + j) * 0.015; }
-          else tx += 0.015 + mv * (0.045 + 0.03 * j) + still * 0.005;
-          b.rotation.x = st.s[j * 2]!.step(tx, dt, 75 - j * 10, 8.5);
-          b.rotation.z = st.s[j * 2 + 1]!.step(tz, dt, 70 - j * 10, 8.5);
+          else tx += 0.015 + mv * (0.07 + 0.045 * j) + still * 0.01 * gust;
+          b.rotation.x = st.s[j * 2]!.step(tx, dt, 55 - j * 7, 6.5);
+          b.rotation.z = st.s[j * 2 + 1]!.step(tz, dt, 50 - j * 7, 6.5);
         });
       }
       const lL = r.legL.rotation.x, lR = r.legR.rotation.x;
@@ -2738,7 +2756,7 @@ function rukkhadevata(): HeroView {
         const dx = Math.sin(sec.th), dz = Math.cos(sec.th), frontK = dz > 0 ? 0.35 : 1;
         // kaki yang melangkah ke depan mendorong rok di sisinya; lari → rok melambai ke belakang
         const kick = Math.max(0, -(dx > 0 ? lL : lR)) * Math.max(0, dz) * Math.abs(dx) * 1.4 + Math.max(0, -(dx > 0 ? lL : lR)) * Math.max(0, dz) * 0.5;
-        const breeze = Math.sin(t * 1.3 + sec.th * 2) * 0.03 + Math.sin(t * 0.7 + sec.th) * 0.015;
+        const breeze = Math.sin(t * 1.1 + sec.th * 2) * 0.04 + Math.sin(t * 0.6 + sec.th) * 0.025;
         const Dx = dx * (breeze + kick * 0.5) - turn * 0.02 + Math.sin(t * 0.9) * 0.012;
         const Dz = dz * (breeze + kick * 0.5) - mv * 0.22 * frontK + (air * 0.05 * dz);
         sec.b0.rotation.x = sec.s[0]!.step(-Dz, dt, 90, 10);
@@ -2748,8 +2766,8 @@ function rukkhadevata(): HeroView {
       }
       for (const vl of veils) vl.bones.forEach((b, j) => {
         const amp = (j + 1) / vl.bones.length;
-        b.rotation.x = vl.s[j * 2]!.step(0.02 + mv * 0.12 * amp + Math.sin(t * 1.1 + j * 0.9 + vl.sd) * 0.03 * amp - (j === 0 ? r.torso.rotation.x : 0), dt, 60 - j * 8, 7);
-        b.rotation.z = vl.s[j * 2 + 1]!.step(vl.sd * (0.02 + mv * 0.05) * amp - turn * 0.03 * amp + Math.sin(t * 0.8 + j) * 0.02 * amp, dt, 60 - j * 8, 7);
+        b.rotation.x = vl.s[j * 2]!.step(0.02 + mv * 0.16 * amp + Math.sin(t * 1.0 - j * 0.9 + vl.sd) * 0.06 * amp - (j === 0 ? r.torso.rotation.x : 0), dt, 60 - j * 8, 7);
+        b.rotation.z = vl.s[j * 2 + 1]!.step(vl.sd * (0.02 + mv * 0.05) * amp - turn * 0.03 * amp + Math.sin(t * 0.8 - j) * 0.04 * amp, dt, 50 - j * 7, 6);
       });
       const b = 1 + Math.sin(t * 1.6) * 0.01 * still; r.torso.scale.set(b, 1 + (b - 1) * 0.6, b);
       aura.material.opacity = akasha ? 0.22 + Math.sin(t * 3) * 0.06 : linkOn ? 0.1 : 0;
@@ -2916,6 +2934,45 @@ function firman(): HeroView {
   }
   const swordGlow = glowSprite(0x3a9cff, 2.0, 0); swordGlow.position.y = 0.8; swordG.add(swordGlow);
   const aura = glowSprite(0x3aa8ff, 2.4, 0); aura.position.y = 1.1; r.root.add(aura);
+  // ===== REVISI: AURA HITAM-BIRU (mode Pedang Hitam & ulti) — asap gelap (blending normal) + nyala biru aditif
+  const darkMat = (op: number) => new THREE.SpriteMaterial({ map: aura.material.map, color: 0x04060e, transparent: true, opacity: op, depthWrite: false, fog: false });
+  const smoke: THREE.Sprite[] = [], flames: THREE.Sprite[] = [];
+  for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(darkMat(0)); sp.renderOrder = 3; r.root.add(sp); smoke.push(sp); }
+  for (let i = 0; i < 7; i++) { const sp = glowSprite(i % 2 ? 0x1f5fff : 0x3aa8ff, 0.8, 0); r.root.add(sp); flames.push(sp); }
+  // aura grimoire: asap hitam + cahaya biru di belakang halaman yang terbuka
+  const bookDark = new THREE.Sprite(darkMat(0)); bookDark.renderOrder = 3;
+  const bookBlue = glowSprite(0x2a6bff, 1.4, 0);
+  book.add(bookDark); book.add(bookBlue);
+  // halaman hitam yang berkibar saat buku terbuka
+  const pageG: THREE.Group[] = [];
+  for (let i = 0; i < 4; i++) { const pg = grp(bookIn); new PB().add(box(0.17, 0.23, 0.003), i % 2 ? 0x0a0b12 : 0x11131d, [0.09, 0, 0]).add(box(0.12, 0.002, 0.002), 0x4aa0ff, [0.09, 0.03 - i * 0.02, 0.003], Z, 1, "glow").build(pg); pageG.push(pg); }
+  // ===== IK dua tangan: tangan kiri ikut memegang gagang pedang
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _h = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _pole = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+  const GRIP = new THREE.Vector3(0, -0.3, -0.13);
+  const twoHand = (w: number) => {
+    if (w <= 0.001) return;
+    r.armR.updateMatrix(); fores[1]!.updateMatrix();
+    _p.copy(GRIP).applyMatrix4(_m.multiplyMatrices(r.armR.matrix, fores[1]!.matrix));
+    _d.copy(_p).sub(r.armL.position);
+    const dist = _d.length(); w *= 1 - sm(0.56, 0.7, dist);
+    if (w <= 0.001) return;
+    const L = Math.min(0.585, Math.max(0.12, dist)), cosB = (0.09 + 0.09 - L * L) / (2 * 0.09), bend = PI - Math.acos(Math.max(-1, Math.min(1, cosB)));
+    _h.set(0, -0.3 - 0.3 * Math.cos(bend), 0.3 * Math.sin(bend)).normalize();
+    _d.normalize();
+    _q.setFromUnitVectors(_h, _d);
+    // putar siku keluar-bawah supaya lengan terlihat alami
+    _e.set(0, -0.3, 0).applyQuaternion(_q); _pole.set(0.8, -0.6, -0.2);
+    _e.addScaledVector(_d, -_e.dot(_d)); _pole.addScaledVector(_d, -_pole.dot(_d));
+    if (_e.lengthSq() > 1e-6 && _pole.lengthSq() > 1e-6) {
+      _e.normalize(); _pole.normalize();
+      const ang = Math.atan2(_h.crossVectors(_e, _pole).dot(_d), _e.dot(_pole));
+      _q.premultiply(_q2.setFromAxisAngle(_d, ang));
+    }
+    if (w < 1) _q.copy(r.armL.quaternion).slerp(_q, w);
+    r.armL.quaternion.copy(_q);
+    fores[0]!.rotation.set(mix(fores[0]!.rotation.x, -bend, w), 0, fores[0]!.rotation.z * (1 - w));
+  };
+  let twoW = 0;
   // ===== penghalus sendi: pose dihitung sebagai target lalu didekati lembut (gerakan tidak kaku)
   const joints: THREE.Object3D[] = [r.armL, r.armR, r.torso, r.head, r.legL, r.legR, r.hips, fores[0]!, fores[1]!, shins[0]!, shins[1]!, r.body];
   const prev = joints.map((j) => j.rotation.clone());
@@ -2944,13 +3001,17 @@ function firman(): HeroView {
       swordG.visible = sword;
       swordGlow.material.opacity = sword ? 0.45 + Math.sin(t * 6) * 0.12 : 0;
       swAura.rotation.y = t * 7;
-      let open = 0.12, bx = 0.42, by = 1.12 + Math.sin(t * 2) * 0.04, bz = 0.28, brx = -0.5;
+      // REVISI: Grimoire MELAYANG di samping bahu & TERTUTUP; hanya terbuka (beraura hitam-biru) saat Pedang Hitam dihunus
+      let open = 0, bx = 0.5, by = 1.5 + Math.sin(t * 1.8) * 0.06, bz = -0.08, brx = -0.25;
       if (sword && a.k < 0 && hug <= 0) {
-        // sikap siap pedang: kuda-kuda rendah, pedang di depan serong
-        r.armR.rotation.set(-0.75 + sw * 0.2, 0.2, -0.35); fores[1]!.rotation.set(-0.7, 0, 0.2);
-        r.torso.rotation.y += 0.18; r.hips.rotation.y -= 0.1;
-        r.legL.rotation.x -= 0.18 * still; r.legR.rotation.x += 0.22 * still; shins[0]!.rotation.x += 0.25 * still; shins[1]!.rotation.x += 0.3 * still;
-        r.body.position.y -= 0.05 * still;
+        // REVISI sikap siap DUA TANGAN (chudan): gagang di depan pusar, bilah serong ke atas-depan, kuda-kuda rendah
+        const br = Math.sin(t * 2.2) * 0.03;
+        r.armR.rotation.set(-0.55 + sw * 0.12 + br, 0, 0.42); fores[1]!.rotation.set(-1.05 - br, 0, 0.35);
+        r.torso.rotation.y += 0.22; r.torso.rotation.x += 0.08; r.hips.rotation.y -= 0.16;
+        r.legL.rotation.x -= 0.3 * still; r.legR.rotation.x += 0.3 * still; shins[0]!.rotation.x += 0.32 * still; shins[1]!.rotation.x += 0.4 * still;
+        r.legL.rotation.z += 0.08 * still; r.legR.rotation.z -= 0.08 * still;
+        r.body.position.y -= 0.08 * still;
+        r.head.rotation.x += 0.08;
       }
       if (jet) {
         const Q = FIRMAN_Q_AIM, charge = sm(0, Q, jet.t);
@@ -2959,7 +3020,7 @@ function firman(): HeroView {
         r.torso.rotation.set(0.05, -0.15, 0); r.hips.rotation.set(0, 0.15, 0);
         r.legL.rotation.set(-0.5, 0, 0.1); r.legR.rotation.set(0.45, 0, -0.1); shins[0]!.rotation.x = 0.55; shins[1]!.rotation.x = 0.35;
         r.body.position.y -= 0.1 * charge;
-        open = 0.9; by = 1.35; bz = 0.05;
+        by = 1.75; bz = -0.2; bx = 0.55;
       } else if (grim) {
         r.armL.rotation.set(-2.5, 0, 0.25); fores[0]!.rotation.set(-0.3, 0, 0); r.armR.rotation.set(-0.8, 0, -0.6); fores[1]!.rotation.set(-0.6, 0, 0);
         open = 1.45; bx = 0.25; by = 2.05; bz = 0.25; brx = -1.2;
@@ -2968,30 +3029,30 @@ function firman(): HeroView {
         // REVISI 6 jurus pedang: diagonal → sapuan balik → tusukan menerjang → tebasan naik melompat → putaran ganda → hujaman melompat
         const k = a.k, s = duo ? (a.step % 3) * 2 + 1 : a.step % 6, wind = sm(0, 0.25, k), cut = sm(0.18, 0.55, k), rec = sm(0.65, 1, k), hold = 1 - rec;
         if (s === 0) {
-          r.armR.rotation.set(mix(-2.7, -0.4, cut), 0, mix(-0.9, 0.7, cut) - wind * 0.2); fores[1]!.rotation.set(mix(-1.2, -0.1, cut), 0, 0);
+          r.armR.rotation.set(mix(-2.7, -0.55, cut) - wind * 0.15, 0, mix(0.15, 0.8, cut)); fores[1]!.rotation.set(mix(-0.7, -0.45, cut), 0, mix(0.2, 0.5, cut));
           r.torso.rotation.set(mix(-0.15, 0.32, cut), mix(0.55, -0.45, cut), 0); r.hips.rotation.y = mix(0.2, -0.2, cut);
           r.armL.rotation.set(-0.3, 0, mix(0.4, 0.9, cut));
           r.legL.rotation.x = -0.5 * cut * hold; shins[0]!.rotation.x = 0.4 * cut * hold; r.legR.rotation.x = 0.35 * cut * hold; shins[1]!.rotation.x = 0.5 * cut * hold;
         } else if (s === 1) {
-          r.armR.rotation.set(-1.45, 0, mix(1.2, -1.3, cut)); fores[1]!.rotation.set(mix(-1.4, -0.05, cut), 0, 0);
-          r.torso.rotation.set(0.15, mix(-0.7, 0.7, cut), 0); r.hips.rotation.y = mix(-0.3, 0.3, cut);
+          r.armR.rotation.set(-1.25, 0, mix(0.95, 0.35, cut)); fores[1]!.rotation.set(mix(-1.2, -0.35, cut), 0, mix(0.6, 0.1, cut));
+          r.torso.rotation.set(0.15, mix(-0.95, 0.85, cut), 0); r.hips.rotation.y = mix(-0.3, 0.3, cut);
           r.armL.rotation.set(-0.6, 0, 0.9); fores[0]!.rotation.set(-0.6, 0, 0);
           r.legR.rotation.x = -0.45 * cut * hold; shins[1]!.rotation.x = 0.45 * cut * hold; r.legL.rotation.x = 0.3 * cut * hold; shins[0]!.rotation.x = 0.4 * cut * hold;
         } else if (s === 2) {
           // tusukan menerjang: kuda-kuda sangat rendah, lengan lurus
-          r.armR.rotation.set(mix(-0.6, -1.62, cut), 0, mix(-0.4, -0.05, cut)); fores[1]!.rotation.set(mix(-1.5, 0, cut), 0, 0);
+          r.armR.rotation.set(mix(-0.6, -1.45, cut), 0, 0.5); fores[1]!.rotation.set(mix(-1.5, -0.2, cut), 0, 0.3);
           r.torso.rotation.set(0.35 * cut, mix(0.5, -0.2, cut), 0); r.armL.rotation.set(mix(-0.4, 0.5, cut), 0, 0.5); fores[0]!.rotation.set(-0.2, 0, 0);
           r.legL.rotation.x = -0.95 * cut * hold; shins[0]!.rotation.x = 0.9 * cut * hold; r.legR.rotation.x = 0.7 * cut * hold; shins[1]!.rotation.x = 0.3 * cut * hold;
           r.body.position.y -= 0.16 * cut * hold;
         } else if (s === 3) {
           // tebasan naik + lompatan
-          r.armR.rotation.set(mix(0.4, -2.9, cut), 0, mix(0.3, -0.4, cut)); fores[1]!.rotation.set(mix(-0.4, -0.2, cut), 0, 0);
+          r.armR.rotation.set(mix(-0.1, -2.75, cut), 0, 0.55); fores[1]!.rotation.set(mix(-0.9, -0.3, cut), 0, 0.3);
           r.torso.rotation.set(mix(0.4, -0.3, cut), mix(-0.2, 0.2, cut), 0); r.armL.rotation.set(-0.3, 0, 0.8);
           r.body.position.y += Math.sin(Math.min(1, k * 1.3) * PI) * 0.35;
           r.legL.rotation.x = mix(0.2, -0.6, cut) * hold; shins[0]!.rotation.x = 0.9 * cut * hold; shins[1]!.rotation.x = 0.4 * hold;
         } else if (s === 4) {
           // putaran ganda 720°
-          r.armR.rotation.set(-1.55, 0, -1.25 + cut * 0.15); fores[1]!.rotation.set(-0.1, 0, 0);
+          r.armR.rotation.set(-1.35, 0, 0.6); fores[1]!.rotation.set(-0.55, 0, 0.35);
           r.armL.rotation.set(-0.5, 0, 1.2); fores[0]!.rotation.set(-0.3, 0, 0);
           r.body.rotation.y = -cut * TAU * 2;
           r.torso.rotation.set(0.28, 0.3, 0);
@@ -3001,14 +3062,13 @@ function firman(): HeroView {
           // hujaman melompat: pedang terangkat tinggi dua tangan → menghantam tanah
           const up = sm(0, 0.4, k), dn = sm(0.4, 0.6, k);
           const ax = mix(mix(-0.4, -3.0, up), -0.6, dn);
-          r.armR.rotation.set(ax, 0, -0.25); r.armL.rotation.set(ax, 0, 0.25); fores[1]!.rotation.set(-0.35 * (1 - dn), 0, 0); fores[0]!.rotation.set(-0.5, 0, 0.3);
+          r.armR.rotation.set(ax, 0, 0.5); r.armL.rotation.set(ax, 0, -0.25); fores[1]!.rotation.set(-0.35 - 0.3 * dn, 0, 0.3); fores[0]!.rotation.set(-0.5, 0, 0.3);
           r.torso.rotation.x = mix(-0.25 * up, 0.5, dn);
           r.body.position.y += 0.55 * Math.sin(up * PI * 0.5) * (1 - dn) - 0.12 * dn * hold;
           r.legL.rotation.x = mix(-0.6 * up, -0.8, dn) * hold; shins[0]!.rotation.x = mix(1.0 * up, 0.8, dn) * hold;
           r.legR.rotation.x = mix(0.2 * up, 0.6, dn) * hold; shins[1]!.rotation.x = mix(1.1 * up, 0.9, dn) * hold;
         }
         r.body.position.z = 0.22 * Math.sin(cut * PI) * (s === 2 ? 2 : 1);
-        open = 0.2;
       } else if (a.k >= 0) {
         const k = a.k, rel = sm(0.15, 0.5, k), s = a.step % 4;
         r.armL.rotation.set(mix(-0.6, -1.5, rel), 0, mix(0.35, 0.05, rel)); fores[0]!.rotation.set(mix(-0.9, -0.2, rel), 0, 0);
@@ -3016,10 +3076,10 @@ function firman(): HeroView {
         else { r.armR.rotation.set(-0.3 - rel * 0.4, 0, -0.3 - rel * 0.3); fores[1]!.rotation.set(-0.5, 0, 0); }
         r.torso.rotation.y = mix(-0.2, 0.15, rel);
         shins[1]!.rotation.x = 0.2 * rel;
-        open = mix(0.5, 1.2, rel); bz = mix(0.28, 0.6, rel); by = 1.3;
+        bz = mix(0.1, 0.45, rel); by = 1.4; bx = 0.45;
       } else if (a.cast > 0) {
         r.armL.rotation.set(-1.9, 0, 0.3); r.armR.rotation.set(-1.6, 0, -0.5); fores[0]!.rotation.set(-0.3, 0, 0); fores[1]!.rotation.set(-0.4, 0, 0);
-        open = 1.2; by = 1.55; bz = 0.45;
+        by = 1.7; bz = 0.35;
       }
       // ---- PELUKAN KEKASIH: memeluk pinggang Rukkhadevata, kepala menunduk ke arahnya
       if (hug > 0) {
@@ -3032,6 +3092,7 @@ function firman(): HeroView {
         r.torso.rotation.x = mix(r.torso.rotation.x, 0.12, hh); r.torso.rotation.y *= 1 - hh;
         swordG.visible = false; open = 0; by = 1.0; bx = 0.5; bz = -0.1;
       }
+      if (sword && hug <= 0) { open = 1.5; bx = 0.62; by = 1.62 + Math.sin(t * 1.6) * 0.07; bz = -0.38; brx = -0.1; }
       book.visible = hug < 0.3;
       // haluskan (sendi mendekati target) — tebasan tetap tajam dengan respon lebih cepat saat menyerang
       const resp = 1 - Math.exp(-(a.k >= 0 || jet ? 32 : 13) * Math.max(a.dt, 1 / 240));
@@ -3042,10 +3103,31 @@ function firman(): HeroView {
         else { p0.x += (j.rotation.x - p0.x) * resp; p0.y += (j.rotation.y - p0.y) * resp; p0.z += (j.rotation.z - p0.z) * resp; j.rotation.set(p0.x, p0.y, p0.z); }
       });
       first = false;
+      // dua tangan memegang gagang pedang (IK lengan kiri)
+      twoW += ((sword && hug <= 0 && !jet ? 1 : 0) - twoW) * (1 - Math.exp(-14 * Math.max(a.dt, 1 / 240)));
+      twoHand(twoW);
       book.position.set(bx, by, bz);
-      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15, 0);
+      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 + (open > 0.5 ? 0 : t * 0.4), Math.sin(t * 1.1) * 0.08);
       coverR.rotation.y = -open * 0.5; coverL.rotation.y = open * 0.5;
-      bookGlow.material.opacity = 0.2 + open * 0.25;
+      pageG.forEach((pg, i) => { pg.visible = open > 0.3; pg.rotation.y = -open * 0.5 + (i + 0.5) / 4 * open + Math.sin(t * 9 + i * 1.7) * 0.12 * open; pg.position.z = -0.012; });
+      bookGlow.material.opacity = open > 0.5 ? 0.35 + Math.sin(t * 5) * 0.1 : 0.12;
+      const darkOn = sword && hug <= 0 ? 1 : 0;
+      bookDark.material.opacity = darkOn * (0.55 + Math.sin(t * 4) * 0.1); bookDark.scale.setScalar(1.1 + Math.sin(t * 3) * 0.12);
+      bookBlue.material.opacity = darkOn * (0.5 + Math.sin(t * 6) * 0.15); bookBlue.scale.setScalar(1.3 + Math.sin(t * 5) * 0.15);
+      // aura hitam-biru menyala di sekitar tubuh (mode pedang) / megah saat ulti water jet
+      const auraK = sword && hug <= 0 ? 1 : jet ? 0.8 : 0;
+      smoke.forEach((sp, i) => {
+        const u = (t * 0.55 + i / smoke.length) % 1, a2 = i * 2.4 + t * 0.7;
+        sp.position.set(Math.sin(a2) * (0.32 + u * 0.15), 0.25 + u * 1.9, Math.cos(a2) * (0.28 + u * 0.12) - 0.05);
+        sp.scale.setScalar((0.55 + u * 0.6) * (jet ? 1.4 : 1));
+        sp.material.opacity = auraK * 0.42 * Math.sin(u * PI);
+      });
+      flames.forEach((sp, i) => {
+        const u = (t * 0.9 + i / flames.length) % 1, a2 = i * 1.9 - t * 1.4;
+        sp.position.set(Math.sin(a2) * 0.38, 0.2 + u * 2.0, Math.cos(a2) * 0.34);
+        sp.scale.setScalar((0.45 + (1 - u) * 0.4) * (jet ? 1.5 : 1));
+        sp.material.opacity = auraK * 0.75 * Math.sin(u * PI);
+      });
       // mantel & pita berkibar mengikuti gerak / ayunan pedang
       swingT = a.k >= 0 ? Math.min(1, swingT + a.dt * 6) : Math.max(0, swingT - a.dt * 2);
       const flap = Math.sin(t * 1.5) * 0.05 + Math.sin(t * 3.1 + ph) * 0.04 * mv;
@@ -3056,7 +3138,7 @@ function firman(): HeroView {
       aura.material.opacity = sword ? 0.18 : grim ? 0.22 : jet ? 0.3 : 0;
       const P = r.root.position, yw = r.root.rotation.y;
       if (open > 0.6 && Math.random() < 0.35) emit(10, P.x + Math.sin(yw) * 0.4 + (Math.random() - 0.5) * 0.4, P.y + by, P.z + Math.cos(yw) * 0.4, 1, 0.6, -0.4, 0.8, 0.1);
-      if (sword && Math.random() < 0.4) emit(10, P.x + (Math.random() - 0.5) * 1.2, P.y + 0.4 + Math.random() * 1.4, P.z + (Math.random() - 0.5) * 1.2, 1, 0.5, 0.6, 0.7, 0.12);
+      if (sword && Math.random() < 0.4) emit(Math.random() < 0.5 ? 2 : 10, P.x + (Math.random() - 0.5) * 1.2, P.y + 0.4 + Math.random() * 1.4, P.z + (Math.random() - 0.5) * 1.2, 1, 0.5, 0.6, 0.7, 0.12);
     },
   };
 }
