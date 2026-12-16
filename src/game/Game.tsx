@@ -18,6 +18,7 @@ import { createBossFx } from "./scene/bossFx";
 import { createRegionFx } from "./scene/regionFx";
 import { createDendroFx } from "./scene/dendroFx";
 import { createHydroFx } from "./scene/hydroFx";
+import { createPyroFx } from "./scene/pyroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -63,6 +64,8 @@ const NUM_COLORS = [
   "#7ccd2a",
   // 10: Firman (Air) — BIRU AIR
   "#38a6ff",
+  // 11: Xbalaque (Pyro) — JINGGA API
+  "#ff7a1f",
 ];
 const _proj = new THREE.Vector3();
 /** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
@@ -194,6 +197,9 @@ function syncHud() {
     arthurSeals: g.arthurSeals ?? 0,
     akasha: g.rukkha.akasha ? Math.max(0, g.rukkha.akasha.dur - g.rukkha.akasha.t) : 0,
     sanctuary: g.rukkha.link?.t ?? 0,
+    // REVISI: sisa mode Pedang Hitam Firman (tombol skill terkunci rantai) & Aura Api Xbalaque
+    firmanSword: g.firman.swordT,
+    xbalAura: g.xbal.auraT,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
     envLabel,
@@ -223,9 +229,11 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const dendroFx = useMemo(createDendroFx, []);
   // REVISI: efek air Firman sebelumnya TIDAK pernah dipasang ke scene (skill Firman tak terlihat) — sekarang dirender
   const hydroFx = useMemo(createHydroFx, []);
+  const pyroFx = useMemo(createPyroFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
+  const xcam = useRef(0);
   const rideCine = useRef(0);
   const pierroCam = useRef(0);
   const pierroLook = useMemo(() => new THREE.Vector3(), []);
@@ -297,11 +305,14 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const bossFraming = worldBoss ? Math.max(0, 1 - bossDistance / 32) : 0;
     const k = 1 - Math.exp(-CAM_FOLLOW * dt);
     tgt.current.x += (p.x - tgt.current.x) * k;
-    tgt.current.y += (p.y + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * k;
+    // HERO BARU Xbalaque: saat ulti meteor kamera ikut naik cepat ke luar angkasa & mundur supaya meteor raksasa terlihat utuh
+    const xbalSky = game.active === 10 && !!game.xbal.meteor;
+    xcam.current += ((xbalSky ? 1 : 0) - xcam.current) * (1 - Math.exp(-3 * dt));
+    tgt.current.y += (p.y + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * (xbalSky ? 1 - Math.exp(-14 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
     const portrait = st.size.height > st.size.width;
-    const dist = CAM_DIST * (portrait ? 1.25 : 1) * Math.max(cam.zoom, worldBoss ? 1.65 : 1);
+    const dist = CAM_DIST * (portrait ? 1.25 : 1) * Math.max(cam.zoom, worldBoss ? 1.65 : 1) * (1 + xcam.current * 1.1);
     const cp = Math.cos(cam.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
@@ -436,13 +447,14 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
     // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
     ents.root.visible = !lobby || game.enemies.length === 0;
-    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = dendroFx.root.visible = hydroFx.root.visible = !lobby;
+    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = dendroFx.root.visible = hydroFx.root.visible = pyroFx.root.visible = !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
     guard("bossFx", () => bossFx.update(game, t));
     guard("regionFx", () => regionFx.update(game, t, c));
     guard("dendroFx", () => dendroFx.update(game, t, c));
     guard("hydroFx", () => hydroFx.update(game, t, c));
+    guard("pyroFx", () => pyroFx.update(game, t, c));
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -465,7 +477,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
           el.textContent = `${n.crit ? "✦ " : ""}${n.v}`;
           el.dataset["crit"] = String(n.crit);
           el.style.color = NUM_COLORS[n.c] ?? "var(--foreground)";
-          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : n.c === 9 ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88" : n.c === 10 ? "0 0 3px #062a5a, 1px 1px 0 #062a5a, 0 0 8px #6fd0ff99" : "";
+          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : n.c === 9 ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88" : n.c === 10 ? "0 0 3px #062a5a, 1px 1px 0 #062a5a, 0 0 8px #6fd0ff99" : n.c === 11 ? "0 0 3px #4a0f02, 1px 1px 0 #4a0f02, 0 0 8px #ffb04a99" : "";
           el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
@@ -495,6 +507,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={regionFx.root} />
       <primitive object={dendroFx.root} />
       <primitive object={hydroFx.root} />
+      <primitive object={pyroFx.root} />
     </>
   );
 }
