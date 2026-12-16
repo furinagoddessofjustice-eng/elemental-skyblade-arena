@@ -114,14 +114,19 @@ export function addLance(lp: PB) {
     .add(cyl(0.05, 0.045, 2.5, 8), ICE, [0, -0.05, 0], Z, 1, "ice");
   for (const y of [-0.9, -0.3, 0.35]) lp.add(tor(0.055, 0.014, TAU, 10), GLW, [0, y, 0], [PI / 2, 0, 0], 1, "glow").aim(crystal(0.02, 0.1, 4, 0.3), GLW, [0, y, 0.04], [0.2, 0.4, 1], 1, "glow");
   // bilah lebar bermata satu (bidang XY), punggung lurus di x<0, mata melengkung di x>0, ujung runcing di y=3.45
-  const blade: [number, number][] = [[-0.07, 0], [0.12, 0.08], [0.24, 0.32], [0.27, 0.7], [0.22, 1.15], [0.13, 1.6], [0.04, 2.05], [-0.02, 2.4], [-0.05, 1.9], [-0.09, 1.2], [-0.11, 0.5]];
-  lp.add(plate(blade, 0.05, 0.012), ICE, [0, 1.05, 0], Z, 1, "ice")
-    .add(plate(blade.map(([x, y]) => [x * 0.55 + 0.02, y * 0.94 + 0.06] as [number, number]), 0.07, 0.006), GLW, [0, 1.05, 0], Z, 1, "glow")
-    .add(plate(blade.map(([x, y]) => [x * 0.18 - 0.03, y * 0.9 + 0.1] as [number, number]), 0.085, 0.004), 0xffffff, [0, 1.05, 0], Z, 1, "glow");
-  // gerigi kristal di mata bilah
+  // REVISI: mata tombak PADAT & BERVOLUME (bukan pelat pipih) — kristal es 6 sisi tebal berlapis:
+  // cangkang es luar → lapisan cahaya → inti putih, ujung runcing penuh di y≈3.45. Dipakai juga oleh tombak ulti.
+  const BL0 = 1.05, BLEN = 2.42, BW = 0.25, BB = 0.26;
+  lp.aim(crystal(BW, BLEN, 6, BB, 0.62), ICE, [0, BL0, 0], [0, 1, 0], 1, "ice")
+    .aim(crystal(BW * 0.7, BLEN * 0.97, 6, BB, 0.7), GLW, [0, BL0 + 0.02, 0], [0, 1, 0], 1, "glow")
+    .aim(crystal(BW * 0.3, BLEN * 0.94, 4, BB, 1), 0xffffff, [0, BL0 + 0.04, 0], [0, 1, 0], 1, "glow")
+    // rusuk tengah menonjol di kedua muka bilah (kesan kristal pejal)
+    .aim(crystal(0.05, BLEN * 0.8, 4, 0.3, 1), MID, [0, BL0 + 0.05, 0.045], [0, 1, 0], 1, "glow")
+    .aim(crystal(0.05, BLEN * 0.8, 4, 0.3, 1), MID, [0, BL0 + 0.05, -0.045], [0, 1, 0], 1, "glow");
+  // gerigi kristal pejal di KEDUA mata bilah, mengikuti siluet
   for (let i = 0; i < 6; i++) {
-    const u = (i + 0.5) / 6, y = 1.05 + 0.25 + u * 1.6, x = 0.27 - u * 0.2;
-    lp.aim(crystal(0.03, 0.16 - u * 0.06, 4, 0.25, 0.4), GLW, [x, y, 0], [1, 0.9, 0], 1, "glow");
+    const u = 0.34 + (i / 6) * 0.48, w = BW * (1 - (u - BB) / (1 - BB)) * 0.98, y = BL0 + u * BLEN;
+    for (const sd of [-1, 1]) lp.aim(crystal(0.032, 0.17 - i * 0.018, 5, 0.25, 0.7), GLW, [sd * w, y, 0], [sd, 0.85, 0], 1, "glow");
   }
   // pangkal bilah: kait-kait bercabang ke belakang & ke samping (seperti tanduk es)
   for (const sd of [-1, 1]) {
@@ -359,50 +364,70 @@ function anastasya(): HeroView {
         .build(arm),
     );
 
-  // REVISI MAHKOTA HALO ES (sesuai referensi E skill, jauh lebih lebar dari kepala):
-  //  · tombak kristal TEGAK di tengah (ujung atas tinggi, ujung bawah runcing menunjuk ke dahi) disilang bintang 4 sudut
-  //    berlengan belah-ketupat lebar + kelopak kristal & permata biru di pusat
-  //  · dua TANDUK/sayap kristal simetris: lengan mendatar dari pusat → lengkung turun ke luar → naik jadi DUA cabang
-  //    runcing tegak (cabang luar lebih tinggi), permata biru di lekuk dalam, duri kecil menggantung di bawah lengkung.
+  // REVISI MAHKOTA SUNGGUHAN (sesuai foto): CINCIN mahkota es BUNDAR melingkari kepala (bukan tempelan pipih),
+  //  · pita lingkar kristal berlapis 3 + permata biru melingkar
+  //  · 18 menara kristal berdiri di sepanjang lingkar — tertinggi di depan & dua "tanduk" bercabang di samping, rendah di belakang
+  //  · ornamen depan: tombak kristal tegak + bintang 4 sudut + permata besar
+  //  · lingkaran halo es tipis melayang di atas mahkota
   const cr = new PB();
-  const gemB = 0x6fb8ff;
-  // tombak tengah
-  cr.aim(crystal(0.065, 0.62, 4, 0.22, 0.4), ICE, [0, 0.28, 0], [0, 1, 0], 1, "ice")
-    .aim(crystal(0.032, 0.6, 4, 0.22, 0.4), GLW, [0, 0.28, 0.008], [0, 1, 0], 1, "glow")
-    .aim(crystal(0.05, 0.4, 4, 0.22, 0.4), ICE, [0, 0.3, 0], [0, -1, 0], 1, "ice")
-    .aim(crystal(0.024, 0.38, 4, 0.22, 0.4), GLW, [0, 0.3, 0.008], [0, -1, 0], 1, "glow");
-  // lengan bintang mendatar (belah ketupat lebar) + kelopak diagonal
-  for (const sd of [-1, 1]) {
-    cr.aim(crystal(0.06, 0.24, 4, 0.4, 0.35), ICE, [sd * 0.02, 0.3, 0], [sd, 0, 0], 1, "ice")
-      .aim(crystal(0.028, 0.22, 4, 0.4, 0.35), GLW, [sd * 0.02, 0.3, 0.008], [sd, 0, 0], 1, "glow");
-    for (const vy of [-1, 1]) cr.aim(crystal(0.03, 0.12, 4, 0.35, 0.4), 0xdff3ff, [sd * 0.015, 0.3 + vy * 0.015, 0.01], [sd * 0.8, vy, 0], 1, "glow");
+  const gemB = 0x6fb8ff, CR = 0.188;
+  cr.add(tor(CR, 0.017, TAU, 48), ICE, Z, [PI / 2, 0, 0], 1, "ice")
+    .add(tor(CR + 0.006, 0.006, TAU, 48), GLW, [0, 0.022, 0], [PI / 2, 0, 0], 1, "glow")
+    .add(tor(CR + 0.002, 0.006, TAU, 48), GLW, [0, -0.02, 0], [PI / 2, 0, 0], 1, "glow");
+  const NS = 18;
+  for (let i = 0; i < NS; i++) {
+    const a = (i / NS) * TAU, fr = Math.max(0, Math.cos(a)), sdk = Math.pow(Math.abs(Math.sin(a)), 6);
+    const h = 0.07 + fr * fr * 0.2 + sdk * 0.16 + (i % 2 ? 0 : 0.035);
+    const px = Math.sin(a) * CR, pz = Math.cos(a) * CR, out = 0.22 + sdk * 0.2;
+    cr.aim(crystal(0.03, h, 4, 0.22, 0.55), ICE, [px, 0.012, pz], [Math.sin(a) * out, 1, Math.cos(a) * out], 1, "ice")
+      .aim(crystal(0.013, h * 0.96, 4, 0.22, 0.6), GLW, [px * 1.01, 0.014, pz * 1.01], [Math.sin(a) * out, 1, Math.cos(a) * out], 1, "glow");
+    if (i % 3 === 1) cr.add(gem(0.014, 0.034), gemB, [Math.sin(a) * (CR + 0.014), 0, Math.cos(a) * (CR + 0.014)], [0, a, 0], 1, "glow");
   }
-  cr.add(gem(0.035, 0.09), gemB, [0, 0.3, 0.02], Z, 1, "glow").add(gem(0.02, 0.05), gemB, [0, 0.2, 0.015], Z, 1, "glow")
-    .add(star4(0.07, 0.01), 0xdff3ff, [0, 0.3, 0.012], [0, 0, PI / 4], 1, "glow");
+  // tanduk samping bercabang (seperti ranting es)
   for (const sd of [-1, 1]) {
-    // tanduk kristal: dari ujung lengan bintang → turun ke luar → naik
-    const arc: V3[] = [[sd * 0.22, 0.3, -0.01], [sd * 0.34, 0.22, -0.02], [sd * 0.5, 0.17, -0.03], [sd * 0.62, 0.22, -0.035], [sd * 0.69, 0.36, -0.04], [sd * 0.7, 0.5, -0.04]];
-    cr.add(taper(arc, 0.05, 0.035, 40, 8), ICE, Z, Z, [1, 1, 0.3], "ice")
-      .add(taper(arc, 0.014, 0.01, 40, 6), GLW, [0, 0, 0.006], Z, 1, "glow");
-    // dua cabang tegak di ujung tanduk (luar lebih tinggi) + cabang dalam
-    cr.aim(crystal(0.05, 0.42, 4, 0.2, 0.35), ICE, [sd * 0.7, 0.46, -0.04], [sd * 0.08, 1, 0], 1, "ice")
-      .aim(crystal(0.022, 0.4, 4, 0.2, 0.35), GLW, [sd * 0.7, 0.46, -0.032], [sd * 0.08, 1, 0], 1, "glow")
-      .aim(crystal(0.04, 0.32, 4, 0.2, 0.35), ICE, [sd * 0.6, 0.4, -0.035], [-sd * 0.05, 1, 0], 1, "ice")
-      .aim(crystal(0.018, 0.3, 4, 0.2, 0.35), GLW, [sd * 0.6, 0.4, -0.028], [-sd * 0.05, 1, 0], 1, "glow")
-      .aim(crystal(0.028, 0.15, 4, 0.25, 0.4), 0xdff3ff, [sd * 0.5, 0.2, -0.03], [sd * 0.3, 1, 0], 1, "glow");
-    // lengkung dalam tipis (rongga di dalam tanduk) + permata biru
-    cr.add(taper([[sd * 0.44, 0.24, -0.02], [sd * 0.55, 0.3, -0.03], [sd * 0.58, 0.42, -0.03]], 0.012, 0.008, 16, 5), 0xdff3ff, Z, Z, 1, "glow")
-      .add(gem(0.03, 0.07), gemB, [sd * 0.62, 0.3, -0.02], [0, 0, sd * 0.4], 1, "glow");
-    // duri menggantung di bawah lengkung
-    for (const [ux, len] of [[0.34, 0.1], [0.5, 0.14], [0.62, 0.09]] as const) cr.aim(crystal(0.016, len, 4, 0.25), GLW, [sd * ux, 0.18, -0.03], [sd * 0.1, -1, 0], 1, "glow");
+    const bx = sd * CR;
+    cr.aim(crystal(0.028, 0.2, 4, 0.22, 0.6), ICE, [bx, 0.1, 0], [sd * 0.9, 1, -0.1], 1, "ice")
+      .aim(crystal(0.012, 0.19, 4, 0.22, 0.6), GLW, [bx, 0.1, 0.004], [sd * 0.9, 1, -0.1], 1, "glow")
+      .aim(crystal(0.022, 0.14, 4, 0.22, 0.6), ICE, [bx * 1.12, 0.06, -0.03], [sd, 0.45, -0.2], 1, "ice");
   }
-  const crown = grp(r.head, 0, 0.2, -0.04);
+  // ornamen depan
+  const FZ = CR + 0.012;
+  cr.aim(crystal(0.05, 0.36, 4, 0.22, 0.5), ICE, [0, 0.01, FZ], [0, 1, 0.12], 1, "ice")
+    .aim(crystal(0.022, 0.35, 4, 0.22, 0.5), GLW, [0, 0.012, FZ + 0.006], [0, 1, 0.12], 1, "glow")
+    .aim(crystal(0.03, 0.09, 4, 0.22, 0.5), ICE, [0, 0.0, FZ], [0, -1, 0.1], 1, "ice")
+    .add(star4(0.06, 0.012), 0xdff3ff, [0, 0.07, FZ + 0.012], [0, 0, PI / 4], 1, "glow")
+    .add(gem(0.03, 0.08), gemB, [0, 0.07, FZ + 0.02], Z, 1, "glow");
+  for (const sd of [-1, 1]) cr.aim(crystal(0.022, 0.16, 4, 0.22, 0.5), GLW, [sd * 0.03, 0.05, FZ], [sd * 0.7, 0.8, 0.1], 1, "glow");
+  // halo es melayang
+  const halo = new PB().add(tor(CR * 1.18, 0.006, TAU, 48), GLW, Z, [PI / 2, 0, 0], 1, "glow").add(tor(CR * 1.05, 0.003, TAU, 48), 0xbfe6ff, [0, 0.01, 0], [PI / 2, 0, 0], 1, "glow");
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; halo.aim(crystal(0.012, 0.05, 4, 0.3), GLW, [Math.sin(a) * CR * 1.18, 0, Math.cos(a) * CR * 1.18], [0, 1, 0], 1, "glow"); }
+  const crown = grp(r.head, 0, 0.115, -0.018);
+  crown.rotation.x = -0.12; // sedikit miring ke belakang, duduk di puncak kepala
   cr.build(crown);
-  crown.scale.setScalar(0.85);
-  const crownGlow = glowSprite(0xbfe6ff, 1.6, 0.5);
-  crownGlow.position.set(0, 0.4, -0.05);
+  const haloG = grp(crown, 0, 0.3, 0);
+  halo.build(haloG);
+  const crownGlow = glowSprite(0xbfe6ff, 1.2, 0.45);
+  crownGlow.position.set(0, 0.16, 0.05);
   crown.add(crownGlow);
   eParts.push(crown);
+  // REVISI mode E dipercantik (sesuai gambar): bahu kristal, kerah es berkilau, jubah-cadar es transparan di punggung,
+  // sabuk biru-emas & rumbai kristal biru di lapisan gaun.
+  const ex = new PB();
+  for (const sd of [-1, 1]) {
+    ex.petal(crystal(0.09, 0.22, 5, 0.3, 0.45), ICE, [sd * 0.2, 0.47, 0], sd > 0 ? PI / 2 : -PI / 2, 1.2, "ice")
+      .petal(crystal(0.05, 0.3, 5, 0.3, 0.45), GLW, [sd * 0.22, 0.46, 0.0], sd > 0 ? PI / 2 : -PI / 2, 1.35, "glow")
+      .add(gem(0.022, 0.06), gemB, [sd * 0.2, 0.5, 0.06], Z, 1, "glow");
+  }
+  for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.32; ex.aim(crystal(0.018, 0.1, 4, 0.3), GLW, [Math.sin(a) * 0.12, 0.56, Math.cos(a) * 0.1], [Math.sin(a) * 0.5, 1, Math.cos(a) * 0.4], 1, "glow"); }
+  ex.add(tor(0.132, 0.012, TAU, 28), BL, [0, 0.02, 0], [PI / 2, 0, 0]).add(tor(0.134, 0.004, TAU, 28), GOLD, [0, 0.04, 0], [PI / 2, 0, 0], 1, "glow").add(gem(0.03, 0.07), gemB, [0, 0.03, 0.135], Z, 1, "glow");
+  eParts.push(ex.build(r.torso));
+  const veil = new PB();
+  for (let i = 0; i < 9; i++) { const a = PI + (i - 4) * 0.2, len = 1.0 + (1 - Math.abs(i - 4) / 4) * 0.45; veil.petal(crystal(0.11, len, 4, 0.18, 0.18), i % 2 ? 0xe6f4ff : 0xcfe6ff, [Math.sin(a) * 0.14, 0.45, Math.cos(a) * 0.12 - 0.02], a, 0.18 + Math.abs(i - 4) * 0.04, "ice"); }
+  const veilG = veil.build(r.torso);
+  eParts.push(veilG);
+  const hemB = new PB();
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; hemB.petal(crystal(0.06, 0.32 + R(i + 40) * 0.18, 4, 0.25, 0.3), i % 2 ? LB : 0x7fb0ff, [Math.sin(a) * 0.36, -0.82, Math.cos(a) * 0.36], a, 0.5, "glow"); }
+  eParts.push(hemB.build(r.hips));
 
   const hold = grp(r.torso);
   hold.rotation.order = "YXZ";
@@ -445,8 +470,10 @@ function anastasya(): HeroView {
         r.body.position.y = Math.sin(a.t * 2.2) * 0.08;
         gown.rotation.x = 0.1 + a.mv * 0.3 + Math.sin(a.t * 1.7) * 0.04;
         gown.rotation.z = Math.sin(a.t * 1.3) * 0.03;
-        crown.rotation.y = Math.sin(a.t * 0.7) * 0.06;
-        crown.position.y = 0.26 + Math.sin(a.t * 1.5) * 0.02;
+        crown.rotation.y = Math.sin(a.t * 0.7) * 0.03;
+        haloG.rotation.y = a.t * 0.6;
+        haloG.position.y = 0.3 + Math.sin(a.t * 1.5) * 0.02;
+        veilG.rotation.x = 0.08 + a.mv * 0.25 + Math.sin(a.t * 1.9) * 0.04;
         const pulse = 1 + Math.sin(a.t * 3) * 0.12;
         crownGlow.scale.setScalar(1.25 * pulse);
         lanceGlow.scale.setScalar(2.4 * pulse);
