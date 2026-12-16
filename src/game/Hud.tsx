@@ -24,6 +24,7 @@ import {
   Shield,
   BookOpen,
   Flame,
+  Footprints,
   Landmark,
   Trees,
   Flower2,
@@ -58,12 +59,13 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Shield, text: "text-[#f0c070]", ring: "border-[#e2b66a]", bg: "bg-[#c99a4a]", title: "Shielder Padang Pasir" },
   { icon: Leaf, text: "text-[#8fdc3a]", ring: "border-[#7ccd2a]", bg: "bg-[#4f9a1c]", title: "Dewi Irminsul · EKSKLUSIF" },
   { icon: Droplets, text: "text-[#5cbcff]", ring: "border-[#3aa8ff]", bg: "bg-[#1d5fa8]", title: "Penyihir Grimoire (Air)" },
+  { icon: Flame, text: "text-[#ff8a3a]", ring: "border-[#ff7a1f]", bg: "bg-[#b8401a]", title: "Penguasa Api Purba (Pyro)" },
 ];
 /** Ikon tombol R & T per hero (yang tidak tercantum pakai ikon rantai). */
-const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen };
-const T_ICON: Record<number, LucideIcon> = { 8: Flower2, 9: Sword };
+const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen, 10: Flame };
+const T_ICON: Record<number, LucideIcon> = { 8: Flower2, 9: Sword, 10: Footprints };
 /** Warna label reaksi (indeks palet). */
-const REACT_TEXT: Record<number, string> = { 0: "text-cryo", 2: "text-obsidian", 3: "text-electro", 4: "text-[#ff7a4a]", 5: "text-emerald-300", 7: "text-[#e2b66a]", 9: "text-[#9be85a]", 10: "text-[#7cc8ff]" };
+const REACT_TEXT: Record<number, string> = { 0: "text-cryo", 2: "text-obsidian", 3: "text-electro", 4: "text-[#ff7a4a]", 5: "text-emerald-300", 7: "text-[#e2b66a]", 9: "text-[#9be85a]", 10: "text-[#7cc8ff]", 11: "text-[#ff8a3a]" };
 const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
 
 /** Seal Thirteen: 13 lambang perisai ksatria Meja Bundar melingkari tombol Excalibur (Q). Menyala satu per satu. */
@@ -372,6 +374,7 @@ function Btn({
   cd = 0,
   max = 1,
   lit = false,
+  locked = false,
   size,
   pos,
   ring,
@@ -384,6 +387,8 @@ function Btn({
   cd?: number;
   max?: number;
   lit?: boolean;
+  /** REVISI Firman: logo RANTAI mengunci skill selama Pedang Hitam dikeluarkan */
+  locked?: boolean;
   size: string;
   pos: string;
   ring: string;
@@ -426,6 +431,14 @@ function Btn({
           }}
         >
           {cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)}
+        </span>
+      )}
+      {locked && (
+        // REVISI Firman: logo rantai mengunci skill selama Pedang Hitam dikeluarkan
+        <span className="absolute inset-0 flex items-center justify-center bg-ink/75">
+          <Link className="absolute size-[78%] rotate-45 text-[#7cc8ff]/55" />
+          <Link className="absolute size-[78%] -rotate-45 text-[#7cc8ff]/55" />
+          <Lock className="relative size-5 text-[#dff1ff] drop-shadow-[0_0_6px_rgba(90,180,255,1)]" />
         </span>
       )}
       {hint && (
@@ -1025,6 +1038,8 @@ export function Hud() {
   const hero = HEROES[s.active] ?? HEROES[0];
   const st = s.heroes[s.active] ?? s.heroes[0];
   const L = LOOK[s.active] ?? LOOK[0];
+  // REVISI Firman: selama Pedang Hitam dikeluarkan semua skill (E/R/T/Q) terkunci rantai
+  const firLock = s.active === 9 && s.firmanSword > 0;
   if (!hero || !st || !L) return null;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
   const party = s.party.length ? s.party : [s.active];
@@ -1236,6 +1251,9 @@ export function Hud() {
         {s.firmanSword > 0 && (
           <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#7cc8ff] drop-shadow">Pedang Hitam · auto kritikal {s.firmanSword.toFixed(1)}s</div>
         )}
+        {s.active === 10 && s.xbalAura > 0 && (
+          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff8a3a] drop-shadow">Aura Api Purba · 7 jurus · reaksi Pyro {s.xbalAura.toFixed(1)}s</div>
+        )}
       </div>
 
       {/* Kontrol sentuh */}
@@ -1250,6 +1268,7 @@ export function Hud() {
         <Btn
           label={s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : `Skill: ${hero.eName}`}
           hint="E"
+          locked={firLock}
           size="size-14"
           pos="right-[7.4rem] bottom-3"
           ring={L.ring}
@@ -1261,7 +1280,7 @@ export function Hud() {
           {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
-        <Btn label={`Burst: ${hero.qName}`} hint="Q" size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+        <Btn label={`Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
           {s.active === 5 ? (
             s.arthurSeals < ARTHUR_SEAL.need ? (
               // Excalibur masih tersegel: pedang redup + gembok
@@ -1287,13 +1306,13 @@ export function Hud() {
         {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
-          <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+          <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
             {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : (() => { const I = R_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
         {/* Skill ke-3 (T / F): Rukkhadevata & Firman */}
         {hero.tName && (
-          <Btn label={`Skill: ${hero.tName}`} hint="T" size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
+          <Btn label={`Skill: ${hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
             {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
