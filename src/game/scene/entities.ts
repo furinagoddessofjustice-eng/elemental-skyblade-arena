@@ -1,6 +1,7 @@
 // FILE: src/game/scene/entities.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/entities.ts)
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
+import { playableEaTip } from "./gilEaFx";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, loversPose, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
@@ -2482,6 +2483,7 @@ export function createEntities() {
     if (eaCharge.visible && eaTip && g.ea) {
       eaTip.updateWorldMatrix(true, false);
       eaTip.getWorldPosition(eaPoint);
+      playableEaTip.x = eaPoint.x; playableEaTip.y = eaPoint.y; playableEaTip.z = eaPoint.z; playableEaTip.ok = true;
       const e = g.ea;
       const T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin;
 
