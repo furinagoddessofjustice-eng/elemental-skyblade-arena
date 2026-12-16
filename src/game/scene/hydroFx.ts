@@ -388,15 +388,31 @@ export function createHydroFx() {
       }
       // ===== AURA AIR mode Pedang Hitam: arus air mengorbit tubuh + tetesan naik + riak di kaki
       const swordOn = st.swordT > 0 && g.active === FIRMAN_HERO;
+      const jetOn = !!st.jet && g.active === FIRMAN_HERO;
       auraMeshes.forEach((m, i) => {
-        m.visible = swordOn;
-        if (!swordOn) return;
-        const k = clamp01(st.swordT / 0.5) * clamp01((FIRMAN.sword.dur - st.swordT) / 0.3 + 0.2);
-        m.position.set(p.x, p.y + 0.45 + i * 0.55 + Math.sin(t * 2 + i) * 0.08, p.z);
+        m.visible = swordOn || jetOn;
+        if (!m.visible) return;
+        const k = jetOn ? 1 : clamp01(st.swordT / 0.5) * clamp01((FIRMAN.sword.dur - st.swordT) / 0.3 + 0.2);
+        m.position.set(p.x, p.y + 0.45 + i * (jetOn ? 0.9 : 0.55) + Math.sin(t * 2 + i) * 0.08, p.z);
         m.rotation.set(0.25 * Math.sin(t + i * 2), t * (2.6 + i * 0.5) * (i % 2 ? -1 : 1), 0.3 * Math.cos(t * 1.3 + i), "YXZ");
-        m.scale.setScalar(0.85 + i * 0.12);
+        m.scale.setScalar((0.85 + i * 0.12) * (jetOn ? 1.9 : 1));
         setU(m, 1.1 * k, 1, 0.55, t);
       });
+      // REVISI ulti MEGAH: pusaran air menjulang (tornado berlapis) + bintang air mengorbit di sekitar Firman
+      if (jetOn) {
+        const J0 = st.jet!, Q0 = FIRMAN.q, tE = Q0.aim + Q0.thrust + Q0.sweep + 0.35;
+        const kk = sstep(0, 0.35, J0.t) * (1 - sstep(tE - 0.35, tE, J0.t));
+        for (let i = 0; i < 3; i++) {
+          o.quaternion.identity(); o.position.set(p.x, 0, p.z); o.rotation.set(0, t * (3 + i) * (i % 2 ? -1 : 1), 0); o.quaternion.setFromEuler(o.rotation);
+          o.scale.set(1.1 + i * 0.55, (5.5 - i * 1.2) * kk + 0.01, 1.1 + i * 0.55); put(column, i === 0 ? FOAM : i === 1 ? AQUA : DEEP, (i === 2 ? 0.7 : 0.9) * kk);
+        }
+        for (let i = 0; i < 40; i++) {
+          const a = t * (1.6 + hash(i) * 1.2) + i * 0.9, rr = 1.4 + hash(i * 3.1) * 2.4, yy = 0.3 + ((t * 0.6 + hash(i * 1.7)) % 1) * 5;
+          billboard(cam, t * 4 + i); o.position.set(p.x + Math.sin(a) * rr, yy, p.z + Math.cos(a) * rr); o.scale.setScalar(0.28 + hash(i) * 0.3); put(i % 3 ? drop : star, i % 2 ? FOAM : CYAN, kk);
+        }
+        billboard(cam); o.position.set(p.x, 1.4, p.z); o.scale.setScalar(5.5); put(glow, AQUA, 0.45 * kk);
+        o.scale.setScalar(3); put(glow, DEEP, 0.5 * kk);
+      }
       if (swordOn) {
         const k = clamp01(st.swordT / 0.5);
         o.position.set(p.x, 0.07, p.z); o.rotation.set(0, t * 1.5, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(3.2 + Math.sin(t * 3) * 0.2); put(ripple, AQUA, 0.8 * k);
@@ -430,19 +446,19 @@ export function createHydroFx() {
           const L = J.len * ext;
           const pulse = 1 + Math.sin(t * 55) * 0.08;
           for (const m of [jetCore, jetMid, jetOuter]) { m.position.set(ox, oy, oz); m.rotation.set(0, J.yaw, 0); }
-          jetCore.scale.set(0.06 * pulse, 0.06 * pulse, L); (jetCore.material as THREE.MeshBasicMaterial).opacity = end;
-          jetMid.scale.set(0.2 * pulse, 0.2 * pulse, L); jetOuter.scale.set(0.42 + Math.sin(t * 30) * 0.04, 0.42, L);
+          jetCore.scale.set(0.022 * pulse, 0.022 * pulse, L); (jetCore.material as THREE.MeshBasicMaterial).opacity = end;
+          jetMid.scale.set(0.06 * pulse, 0.06 * pulse, L); jetOuter.scale.set(0.13 + Math.sin(t * 30) * 0.015, 0.13, L);
           for (const [m, a] of [[jetMid, 1.3], [jetOuter, 0.6]] as const) { const uu = (m.material as THREE.ShaderMaterial).uniforms; uu["uA"]!.value = a * end; uu["uT"]!.value = t; uu["uL"]!.value = L; }
           // spiral air ganda mengelilingi laser
           for (let i = 0; i < 70; i++) {
-            const uu = i / 70, d = uu * L, a = d * 1.6 - t * 18 + (i % 2) * PI, rr = 0.42 + Math.sin(uu * 20 + t * 6) * 0.06;
+            const uu = i / 70, d = uu * L, a = d * 2.2 - t * 18 + (i % 2) * PI, rr = 0.17 + Math.sin(uu * 20 + t * 6) * 0.03;
             billboard(cam); o.position.set(ox + fx * d + rx * Math.cos(a) * rr, oy + Math.sin(a) * rr, oz + fz * d + rz * Math.cos(a) * rr);
-            o.scale.setScalar(0.2 + (i % 3) * 0.05); put(drop, i % 2 ? FOAM : CYAN, end);
+            o.scale.setScalar(0.09 + (i % 3) * 0.03); put(drop, i % 2 ? FOAM : CYAN, end);
           }
           // kabut berkilau sepanjang laser
           for (let i = 0; i < 46; i++) {
             const uu = hash(i * 1.9 + Math.floor(t * 30)), d = uu * L;
-            billboard(cam); o.position.set(ox + fx * d, oy + (hash(i * 3.3) - 0.5) * 0.3, oz + fz * d); o.scale.setScalar(0.5 + hash(i) * 0.6); put(glow, i % 3 ? AQUA : FOAM, 0.55 * end);
+            billboard(cam); o.position.set(ox + fx * d, oy + (hash(i * 3.3) - 0.5) * 0.3, oz + fz * d); o.scale.setScalar(0.22 + hash(i) * 0.25); put(glow, i % 3 ? AQUA : FOAM, 0.5 * end);
           }
           // gelombang kejut cincin sepanjang tusukan
           if (J.t < Q.aim + Q.thrust + 0.2) {
