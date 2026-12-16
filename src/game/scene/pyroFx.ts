@@ -117,11 +117,11 @@ export function createPyroFx() {
     o.updateMatrix(); const i = m.count++; m.setMatrixAt(i, o.matrix); col.set(c); if (k !== 1) col.multiplyScalar(k); m.setColorAt(i, col);
   };
   const glowTex = glowTexture(), ringTex = ringTexture(), crackTex = crackTexture();
-  const glow = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 900, 6);
-  const ring = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), additive(ringTex), 60, 5);
-  const crack = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), additive(crackTex), 16, 4);
-  const ember = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 700, 6);
-  const flames = createFlamePool(900); flames.mesh.renderOrder = 6; root.add(flames.mesh);
+  const glow = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 1300, 6);
+  const ring = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), additive(ringTex), 120, 5);
+  const crack = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), additive(crackTex), 32, 4);
+  const ember = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 1100, 6);
+  const flames = createFlamePool(1600); flames.mesh.renderOrder = 6; root.add(flames.mesh);
   // laser api: inti putih + 2 lapisan arus api
   const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).rotateX(PI / 2).translate(0, 0, 0.5);
   const beamCore = new THREE.Mesh(beamGeo, additive(glowTex, 1));
@@ -169,6 +169,20 @@ export function createPyroFx() {
           const u = (t * 0.7 + hash(i)) % 1, a = hash(i * 3) * TAU + t;
           bill(cam); o.position.set(p.x + Math.sin(a) * (0.3 + u * 0.6), p.y + 0.2 + u * 2.8, p.z + Math.cos(a) * (0.3 + u * 0.6)); o.scale.setScalar(0.12 + (1 - u) * 0.12); put(ember, u < 0.5 ? YEL : ORA, (1 - u) * 1.4 * k);
         }
+      }
+      // ===== REVISI: kejaran kilat api (serangan biasa mengejar musuh) — jejak lidah api di sepanjang lintasan
+      const C = X.chase;
+      if (me && C) {
+        const dx = p.x - C.sx, dz = p.z - C.sz;
+        for (let i = 0; i < 12; i++) { const u = i / 12; flames.put(C.sx + dx * u, 0.05, C.sz + dz * u, 0.7 + u * 0.5, 0.9 + u * 0.9, 0.5 + u * 0.7); }
+        bill(cam); o.position.set(p.x, p.y + 1, p.z); o.scale.setScalar(2.6); put(glow, ORA, 0.9);
+      }
+      // ===== REVISI: AUTO KRITIKAL pasca-meteor — mahkota api putih-emas berputar di tubuh
+      if (me && (X.critT ?? 0) > 0) {
+        const k = clamp01((X.critT ?? 0) / 0.6);
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU - t * 3; flames.put(p.x + Math.sin(a) * 0.75, p.y + 0.2 + Math.sin(t * 4 + i) * 0.2, p.z + Math.cos(a) * 0.75, 0.45, 1.1, 0.9 * k); }
+        flat(p.x, 0.07, p.z, 2.6 + Math.sin(t * 8) * 0.15, -t * 4); put(ring, YEL, 1.2 * k);
+        for (let i = 0; i < 14; i++) { const u = (t * 1.1 + hash(i * 7)) % 1, a = hash(i) * TAU + t * 2; bill(cam); o.position.set(p.x + Math.sin(a) * 0.6, p.y + 0.4 + u * 2.6, p.z + Math.cos(a) * 0.6); o.scale.setScalar(0.16); put(ember, WHITE, (1 - u) * 1.6 * k); }
       }
       // ===== TINJU / TENDANGAN API
       for (const h of X.hits) {
@@ -236,7 +250,17 @@ export function createPyroFx() {
         // pengisian di tanah: api berkumpul di kaki
         if (M.t < t1) { const u = M.t / t1; fireRing(p.x, 0.05, p.z, 2.2 * (1 - u) + 0.5, 16, 1.2 + u, 1, t, 3); bill(cam); o.position.set(p.x, 1, p.z); o.scale.setScalar(2 + u * 3); put(glow, ORA, u); }
         // naik: ekor api panjang ke bawah
-        if (M.t >= t1 && M.t < t2) for (let i = 0; i < 14; i++) flames.put(p.x + (hash(i) - 0.5) * 0.5, p.y - i * 1.4, p.z + (hash(i * 2) - 0.5) * 0.5, 1.4 - i * 0.07, 2.4, 1.2 * (1 - i / 14));
+        // REVISI naik: pilar api roket megah — ekor api tebal, pita api spiral melilit tubuh, cincin panas & semburan bara
+        if (M.t >= t1 && M.t < t2) {
+          const u = (M.t - t1) / Q.rise;
+          for (let i = 0; i < 30; i++) { const v = i / 30, w = 1 + v * 2.2; flames.put(p.x + (hash(i) - 0.5) * w, p.y - v * Math.min(60, p.y + 2), p.z + (hash(i * 2) - 0.5) * w, (2.2 - v * 0.6) * (0.8 + hash(i * 5) * 0.4), 3.4, 1.3 * (1 - v * 0.8)); }
+          for (let s2 = 0; s2 < 3; s2++) for (let i = 0; i < 12; i++) { const v = i / 12, a = s2 * (TAU / 3) + v * 7 + t * 9, rr = 0.9 + v * 0.8; flames.put(p.x + Math.sin(a) * rr, p.y + 1.4 - v * 5, p.z + Math.cos(a) * rr, 0.6, 1.1, 1.1 * (1 - v)); }
+          for (let i = 0; i < 4; i++) { const v = ((t * 1.6 + i / 4) % 1); flat(p.x, p.y - v * 14, p.z, 3 + v * 12, t * 2 + i); put(ring, i % 2 ? ORA : YEL, 1.1 * (1 - v)); }
+          bill(cam); o.position.set(p.x, p.y + 1, p.z); o.scale.setScalar(6 + u * 4); put(glow, YEL, 1.2); o.scale.setScalar(12 + u * 6); put(glow, RED, 0.6);
+          // kolom api di tanah tempat lepas landas
+          fireRing(M.sx, 0.05, M.sz, 3 + u * 2, 22, 3.5 * (1 - u) + 1, 1.1 * (1 - u * 0.6), t, 9);
+          for (let i = 0; i < 34; i++) { const v = (t * 1.3 + hash(i * 3)) % 1, a = hash(i) * TAU; bill(cam); o.position.set(p.x + Math.sin(a) * (1 + v * 5), p.y - v * 18, p.z + Math.cos(a) * (1 + v * 5)); o.scale.setScalar(0.25 + hash(i) * 0.35); put(ember, v < 0.4 ? YEL : ORA, 1.5 * (1 - v)); }
+        }
         // puncak & menukik: aura api RAKSASA lalu meteor
         const grow = sstep(t2, t2 + Q.apex * 0.7, M.t), diving = M.t >= t3 && M.t < t4;
         if (M.t >= t2 && M.t < t4) {
@@ -252,14 +276,23 @@ export function createPyroFx() {
           }
           // ekor meteor (ke atas saat menukik)
           if (diving) {
-            for (let i = 0; i < 30; i++) { const u = i / 30; flames.put(p.x + (hash(i) - 0.5) * R0 * (1 - u), p.y + 1 + u * 45, p.z + (hash(i * 2) - 0.5) * R0 * (1 - u), R0 * 1.6 * (1 - u * 0.7), R0 * 2.8, 1.2 * (1 - u)); }
+            // REVISI: ekor meteor raksasa berlapis — inti putih panas, jubah api jingga melebar, asap-bara merah tua
+            for (let i = 0; i < 50; i++) { const u = i / 50, wob = Math.sin(t * 14 + i * 0.8) * R0 * 0.25 * u; flames.put(p.x + (hash(i) - 0.5) * R0 * (1.2 - u * 0.4) + wob, p.y + 1 + u * 60, p.z + (hash(i * 2) - 0.5) * R0 * (1.2 - u * 0.4) - wob, R0 * (1.9 - u * 0.9), R0 * 3.2, 1.35 * (1 - u * 0.85)); }
+            for (let i = 0; i < 16; i++) { const u = i / 16; bill(cam); o.position.set(p.x, p.y + 1 + u * 34, p.z); o.scale.setScalar(R0 * (1.6 - u * 0.8)); put(glow, u < 0.3 ? WHITE : ORA, 0.9 * (1 - u)); }
+            for (let s2 = 0; s2 < 4; s2++) for (let i = 0; i < 10; i++) { const v = i / 10, a = s2 * (TAU / 4) + v * 5 - t * 12, rr = R0 * (1 + v * 0.9); flames.put(p.x + Math.sin(a) * rr, p.y + 1 + v * 22, p.z + Math.cos(a) * rr, R0 * 0.5, R0 * 0.9, 1.0 * (1 - v)); }
             for (let i = 0; i < 40; i++) { const u = (hash(i) + t * 2) % 1; bill(cam); o.position.set(p.x + (hash(i * 3) - 0.5) * R0 * 2, p.y + 1 + u * 30, p.z + (hash(i * 7) - 0.5) * R0 * 2); o.scale.setScalar(0.4 + hash(i) * 0.5); put(ember, YEL, 1.5 * (1 - u)); }
             // penanda target di tanah
             const dk = sstep(t3, t4, M.t);
             flat(M.tx, 0.08, M.tz, Q.r * 2 * (1.1 - dk * 0.1), -t * 2); put(ring, RED, 1.2);
             flat(M.tx, 0.09, M.tz, Q.r * 2 * dk, t * 3); put(ring, ORA, 0.9);
             bill(cam); o.position.set(M.tx, 0.5, M.tz); o.scale.setScalar(Q.r * dk); put(glow, RED, 0.5 * dk);
+            // tanah memanas: retakan lava menyala & api kecil menyembur di tepi sasaran sebelum tumbukan
+            flat(M.tx, 0.06, M.tz, Q.r * 1.6 * dk, t * 0.3); put(crack, LAVA, 1.2 * dk);
+            fireRing(M.tx, 0.05, M.tz, Q.r * 0.95, 26, 1.2 + dk * 2.4, 0.9 * dk, t, 5);
           } else {
+            // REVISI puncak: KORONA MATAHARI — lidah api surya menjulur & melengkung dari permukaan, cincin surya berputar
+            for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU + t * 0.6, ln = R0 * (1.2 + Math.sin(t * 3 + i * 1.7) * 0.35); for (let j = 0; j < 4; j++) { const v = j / 4, bend = a + v * 0.5; flames.put(p.x + Math.sin(bend) * (R0 * 0.9 + ln * v), p.y + 1 + Math.cos(bend) * (R0 * 0.9 + ln * v) * 0.9, p.z + Math.cos(i * 0.9) * R0 * 0.25, R0 * 0.45 * (1 - v * 0.5), R0 * 0.7, 1.1 * (1 - v * 0.6)); } }
+            for (let i = 0; i < 3; i++) { bill(cam, t * (i % 2 ? 1.2 : -0.9)); o.position.set(p.x, p.y + 1, p.z); o.scale.setScalar(R0 * (3.6 + i * 1.4) * grow); put(ring, i === 0 ? YEL : i === 1 ? ORA : RED, 1.2 - i * 0.25); }
             // spiral api berkumpul di puncak (luar angkasa)
             for (let i = 0; i < 30; i++) { const u = ((t * 0.8 + hash(i)) % 1), a = i * 0.7 + t * 4, rr = (1 - u) * 14 + R0; bill(cam); o.position.set(p.x + Math.sin(a) * rr, p.y + 1 + (hash(i * 9) - 0.5) * 6 * (1 - u), p.z + Math.cos(a) * rr); o.scale.setScalar(0.6 + u * 0.6); put(ember, u > 0.6 ? YEL : ORA, 1.4 * u); }
           }
@@ -299,7 +332,26 @@ export function createPyroFx() {
           for (let i = 0; i < 16; i++) { const v = i / 16; flames.put(b.x + Math.sin(i * 2.3) * 1.5, v * colH, b.z + Math.cos(i * 2.3) * 1.5, 4 - v * 1.5, 5, f * 1.1); }
           for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + t * 0.4; flames.put(b.x + Math.sin(a) * (3 + u * 9), colH, b.z + Math.cos(a) * (3 + u * 9), 5, 4.5, f); }
           bill(cam); o.position.set(b.x, colH, b.z); o.scale.setScalar(14 * fast); put(glow, ORA, 0.8 * f);
+          // REVISI: gelombang kejut api menyapu jauh + 10 pilar api menyembur di sekeliling kawah
+          const sw = sstep(0, 0.9, b.t);
+          flat(b.x, 0.12, b.z, b.r * 2 * (0.4 + sw * 2.4), t); put(ring, WHITE, 1.6 * (1 - sw));
+          flat(b.x, 0.13, b.z, b.r * 2 * (0.3 + sw * 1.9), -t); put(ring, ORA, 1.4 * (1 - sw));
+          for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, rr = b.r * (0.4 + sw * 2.2); flames.put(b.x + Math.sin(a) * rr, 0.03, b.z + Math.cos(a) * rr, 2.2, 3 * (1 - sw) + 0.2, 1.2 * (1 - sw)); }
+          const pk = sstep(0.1, 0.4, b.t) * (1 - sstep(1.8, 3.1, b.t));
+          for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.3, rr = b.r * 0.78; for (let j = 0; j < 7; j++) { const v = j / 7; flames.put(b.x + Math.sin(a) * rr, v * 16 * pk, b.z + Math.cos(a) * rr, 2.4 - v, 3.6, 1.2 * pk * (1 - v * 0.6)); } }
         }
+      }
+      // ===== REVISI: TANAH MEMBARA bekas Meteor / Tendangan (5 dtk) — hamparan api berkobar & lava berdenyut
+      for (const z of g.zones) {
+        if (z.source !== XBAL_HERO || z.t <= 0) continue;
+        const k = clamp01(z.t / 0.8), big = z.r > 8, n = big ? 60 : 18;
+        flat(z.x, 0.05, z.z, z.r * 2.1, z.x); put(crack, LAVA, (0.9 + Math.sin(t * 4) * 0.25) * k);
+        for (let i = 0; i < n; i++) {
+          const a = hash(i * 1.7 + z.x) * TAU, rr = z.r * Math.sqrt(hash(i * 3.1 + z.z)), fl = 0.7 + Math.sin(t * 7 + i * 2.3) * 0.3;
+          flames.put(z.x + Math.sin(a) * rr, 0.03, z.z + Math.cos(a) * rr, (big ? 1.8 : 1.0) * (0.7 + hash(i) * 0.5), (big ? 2.8 : 1.5) * fl, 1.0 * k);
+        }
+        for (let i = 0; i < (big ? 30 : 10); i++) { const u = (t * 0.8 + hash(i * 5)) % 1, a = hash(i) * TAU, rr = z.r * hash(i * 9); bill(cam); o.position.set(z.x + Math.sin(a) * rr, 0.3 + u * (big ? 7 : 3), z.z + Math.cos(a) * rr); o.scale.setScalar(0.2 + hash(i) * 0.25); put(ember, u < 0.5 ? YEL : ORA, (1 - u) * 1.4 * k); }
+        bill(cam); o.position.set(z.x, 1, z.z); o.scale.setScalar(z.r * 1.6); put(glow, RED, 0.35 * k);
       }
       // ===== musuh BURNING
       for (const e of g.enemies) {
