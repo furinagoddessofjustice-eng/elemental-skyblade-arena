@@ -32,7 +32,7 @@ describe("Firman (Air)", () => {
     const { g, input } = arena();
     input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
     expect(g.firman.swordT).toBeGreaterThan(0);
-    run(g, input, 0.6);
+    run(g, input, 1.0);   // pencabutan pedang kini 0.85 dtk (lebih megah)
     input.attack = true; run(g, input, 0.2);
     expect((g.firman.slashes ?? []).length).toBeGreaterThan(0);
   });
