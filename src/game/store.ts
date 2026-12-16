@@ -54,6 +54,8 @@ export interface Hud {
   reactPen: number;
   /** Firman: sisa detik mode Pedang Hitam. */
   firmanSword: number;
+  /** Xbalaque: sisa detik Aura Api Purba. */
+  xbalAura: number;
   /** REVISI Kekasih: tombol tampil hanya saat Firman & Rukkhadevata satu tim. */
   loversOn: boolean;
   loversCd: number;
@@ -101,6 +103,7 @@ export const useHud = create<Hud>(() => ({
   grass: 0,
   reactPen: 0,
   firmanSword: 0,
+  xbalAura: 0,
   loversOn: false,
   loversCd: 0,
   loversActive: false,
