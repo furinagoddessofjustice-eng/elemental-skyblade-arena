@@ -438,6 +438,10 @@ export interface RukkhaState {
 export interface XbalState {
   /** sisa detik Aura Api Purba (E): tato & rambut menyala, 7 jurus, reaksi Pyro terbuka */
   auraT: number;
+  /** REVISI: sisa detik AUTO KRITIKAL setelah Meteor (Q) mendarat */
+  critT?: number;
+  /** REVISI: kejaran kilat api saat serangan biasa (dash ke musuh) */
+  chase?: { t: number; dur: number; sx: number; sz: number; tx: number; tz: number } | null;
   /** semburan api tiap pukulan/tendangan (k: 0 tinju, 1 tinju besar, 2 tendangan sapu, 3 hujan tinju, 4 hantaman tanah) */
   hits: { x: number; y: number; z: number; yaw: number; t: number; k: number; r: number }[];
   /** R: laser api raksasa */
@@ -554,6 +558,9 @@ export interface Game {
   rinCritT?: number;
   /** REVISI skill R Anastasya: sisa waktu halo mahkota (visual). */
   anaCrownT?: number;
+  /** REVISI Anastasya R: sisa detik ARENA BEKU (off-field, 10 dtk) + timer tick damage */
+  anaFrostT?: number;
+  anaFrostTick?: number;
   orbTick: number;
   vortex: { x: number; z: number; t: number; tick: number } | null;
   domain: { t: number; n: number; next: number } | null;
@@ -755,6 +762,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     if (rnd() < 0.45 && g.fx.length < 400) addFx(g, FX.BLOOD, e.x + (rnd() - 0.5) * e.r, 0, e.z + (rnd() - 0.5) * e.r, 3.2, 1.4 + e.r * 0.8 + rnd(), rnd() * TAU, 4, g.nextId % 7);
     puff(g, 4, e.x, e.y + e.r, e.z, 6, 5);
   }
+  // REVISI Xbalaque: setelah Meteor mendarat semua serangannya auto kritikal selama XBAL.q.critDur dtk
+  if (source === XBAL_HERO && (g.xbal.critT ?? 0) > 0) o = { ...o, crit: true };
   const hit = criticalHit(base * (HERO_DAMAGE[source] ?? 1) * asc.dmgMul * battleMul * arthurMul * akashaMul * (0.9 + rnd() * 0.2), g.orbsT > 0 || (g.rinCritT ?? 0) > 0, o.crit ? 0 : rnd());
   if (o.crit && !hit.crit) { hit.damage *= 1 + CRIT.damage; hit.crit = true; }
   // REVISI v7 Qin: kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
@@ -1827,14 +1836,14 @@ function arthurAttack(g: Game) {
   const elem = unsealed ? 1 : 5; // 1 = Holy Gold saat segel dibuka, 5 = Emerald Wind saat tersegel
 
   if (!fin) {
-    meleeArc(g, 6.2, 0.9, dmg * (unsealed ? 1.45 : 1), { c: elem });
+    meleeArc(g, 6.2, 0.9, dmg * (unsealed ? 1.45 : 1), { c: elem, source: 5 });
     addFx(g, FX.SLASH, p.x, p.y + 1.1, p.z, 0.28, 5.8, p.yaw + (s === 1 ? -0.3 : 0.3), elem, s % 2);
     puff(g, elem, p.x + sin * 2.5, p.y + 1.1, p.z + cos * 2.5, 12, 6);
     sfx(g, unsealed ? "arthur_holy_slash" : "arthur_slash");
   } else {
     // Strike Air Finisher
     const blastX = p.x + sin * 6, blastZ = p.z + cos * 6;
-    areaDamage(g, blastX, blastZ, 4.8, dmg * (unsealed ? 1.45 : 1), { c: elem });
+    areaDamage(g, blastX, blastZ, 4.8, dmg * (unsealed ? 1.45 : 1), { c: elem, source: 5 });
     addFx(g, FX.THRUST, p.x, p.y + 1.2, p.z, 0.4, 11, p.yaw, elem, 2);
     addFx(g, FX.RING, blastX, 0.1, blastZ, 0.5, 5.0, 0, elem);
     puff(g, elem, blastX, 1.2, blastZ, 30, 9);
@@ -1889,7 +1898,7 @@ function arthurSkill(g: Game) {
       }
       if (hit.has(e.id)) continue;
       hit.add(e.id);
-      damage(g, e, c.dmg * 0.55, { c: elem, slow: 1.5 });
+      damage(g, e, c.dmg * 0.55, { c: elem, source: 5, slow: 1.5 });
     }
     if (i % 2 === 0) addFx(g, FX.RING, p.x, 0.1, p.z, 0.35, c.w * 0.9, 0, elem);
     puff(g, elem, p.x + sin * 1.6, 1.0, p.z + cos * 1.6, 6, 5);
@@ -1902,7 +1911,7 @@ function arthurSkill(g: Game) {
   // 3) akhir terjangan: AoE sepanjang jalur terjangan
   sched(g, T0 + c.dash + 0.05, () => {
     if (g.active !== 5) return;
-    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * 0.45, { c: elem, slow: 2 });
+    lineDamage(g, x0, z0, end.x, end.z, c.w, c.dmg * 0.45, { c: elem, source: 5, slow: 2 });
     addFx(g, FX.SLASH, end.x, 1.3, end.z, 0.35, 6, p.yaw, elem, 0);
     puff(g, elem, end.x, 1.2, end.z, 20, 8);
     g.shake = Math.max(g.shake, 0.4);
@@ -1914,13 +1923,13 @@ function arthurSkill(g: Game) {
     const k0 = (i - 1) / WS, k1 = i / WS;
     const ax = end.x + (far.x - end.x) * k0, az = end.z + (far.z - end.z) * k0;
     const bx = end.x + (far.x - end.x) * k1, bz = end.z + (far.z - end.z) * k1;
-    lineDamage(g, ax, az, bx, bz, c.waveW, c.waveDmg / WS * 1.6, { c: elem, slow: 2 });
+    lineDamage(g, ax, az, bx, bz, c.waveW, c.waveDmg / WS * 1.6, { c: elem, source: 5, slow: 2 });
     addFx(g, FX.RING, bx, 0.1, bz, 0.4, c.waveW * (0.9 + k1 * 0.4), 0, elem);
     puff(g, elem, bx, 1.1, bz, 8, 6);
   });
   // 5) ujung terjauh: ledakan pusaran angin
   sched(g, reachT + 0.05, () => {
-    areaDamage(g, far.x, far.z, c.r, c.dmg * 0.6, { c: elem });
+    areaDamage(g, far.x, far.z, c.r, c.dmg * 0.6, { c: elem, source: 5 });
     addFx(g, FX.RING, far.x, 0.1, far.z, 0.5, c.r, 0, elem);
     addFx(g, FX.RING, far.x, 0.1, far.z, 0.35, c.r * 0.6, 0, 6);
     puff(g, elem, far.x, 1.2, far.z, 30, 9);
@@ -1973,7 +1982,7 @@ function arthurSeal(g: Game) {
         hit.add(e.id);
         e.shredT = Math.max(e.shredT, ARTHUR_R.shredDur);
         if (e.shield > 0) e.shield = Math.max(0, e.shield * 0.5);
-        damage(g, e, ARTHUR_R.dmg * (last ? ARTHUR_R.lastMul : 1), { c: gold ? 1 : 5 });
+        damage(g, e, ARTHUR_R.dmg * (last ? ARTHUR_R.lastMul : 1), { c: gold ? 1 : 5, source: 5 });
         addFx(g, FX.SLASH, e.x, e.r + 0.6, e.z, 0.25, 3.5, p.yaw + Math.PI * 0.5, gold ? 1 : 5);
         puff(g, gold ? 1 : 5, e.x, e.r, e.z, 12, 6);
       }
@@ -2084,7 +2093,7 @@ function arthurBurst(g: Game) {
       if (e.spawnT > 0) continue;
       const side = Math.abs(dx * cos - dz * sin);
       if (along < -1 || along > reach + 3 || side > ARTHUR_Q.width * 0.5 + e.r) continue;
-      damage(g, e, ARTHUR_Q.nuke * 0.2, { c: 1 });
+      damage(g, e, ARTHUR_Q.nuke * 0.2, { c: 1, source: 5 });
       if (e.dead || (e.kind === 2 && e.boss >= 3)) continue;
       const a = Math.random() * Math.PI * 2, rr = Math.random() * 2.2;
       dragged.push({ e, x0: e.x, z0: e.z, ox: Math.cos(a) * rr, oz: Math.sin(a) * rr });
@@ -2131,7 +2140,7 @@ function arthurBurst(g: Game) {
         if (!inBlast && !inLane) continue;
         if (e.spawnT > 0) e.spawnT = 0;
         hitIds.add(e.id);
-        damage(g, e, inBlast ? ARTHUR_Q.nuke : ARTHUR_Q.nuke * 0.6, { c: 1 });
+        damage(g, e, inBlast ? ARTHUR_Q.nuke : ARTHUR_Q.nuke * 0.6, { c: 1, source: 5 });
         // yang selamat terpental keluar dari pusat ledakan
         if (!e.dead && !(e.kind === 2 && e.boss >= 3)) {
           const dx = e.x - hitX, dz = e.z - hitZ, l = Math.hypot(dx, dz) || 1;
@@ -2158,7 +2167,7 @@ function exRepel(g: Game, r: number, push: number, dmgFrac: number, fx: boolean)
     if (l > r + e.r) continue;
     any = true;
     if (e.spawnT > 0) e.spawnT = 0;
-    if (dmgFrac > 0) damage(g, e, ARTHUR_Q.nuke * dmgFrac, { c: 1 });
+    if (dmgFrac > 0) damage(g, e, ARTHUR_Q.nuke * dmgFrac, { c: 1, source: 5 });
     if (e.dead || (e.kind === 2 && e.boss >= 3)) continue;
     const ux = l > 0.01 ? dx / l : Math.sin(p.yaw), uz = l > 0.01 ? dz / l : Math.cos(p.yaw);
     const dist = Math.max(push, r + 1.5 - l);
@@ -2952,7 +2961,13 @@ function anaCrown(g: Game, h: Game["heroes"][number]) {
     for (let k = 0; k < n; k++) { const a = (k / n) * TAU + i * 0.4, rr = w.r * (0.55 + rnd() * 0.4); addFx(g, FX.ICESHATTER, cx + Math.sin(a) * rr, 0, cz + Math.cos(a) * rr, 0.9, 1.2 + i * 0.5 + rnd() * 0.6, rnd() * TAU, 0); }
     addFx(g, FX.ICESHATTER, cx, 0, cz, 1.0, 2.2 + i, rnd() * TAU, 0);
     addFx(g, FX.RING, cx, 0.1, cz, 0.6, w.r * 2, 0, i === 2 ? 6 : 0);
-    if (i === 2) { addFx(g, FX.DOME, cx, 0, cz, 0.8, w.r, 0, 0); heal(g, g.maxHp * 0.06); }
+    if (i === 2) {
+      addFx(g, FX.DOME, cx, 0, cz, 0.8, w.r, 0, 0); heal(g, g.maxHp * 0.06);
+      // REVISI: ARENA BEKU — seluruh arena & musuh membeku 10 dtk, tetap berjalan walau Anastasya off-field
+      g.anaFrostT = R.frost.dur; g.anaFrostTick = 0;
+      addFx(g, FX.RING, cx, 0.1, cz, 1.2, ARENA_R * 2, 0, 0);
+      g.banner = { text: `ARENA BEKU — SEMUA MUSUH MEMBEKU ${R.frost.dur} DTK (OFF-FIELD)`, t: 1.8 };
+    }
     puff(g, 0, cx, 1, cz, 30 + i * 20, 8 + i * 3);
     g.shake = Math.max(g.shake, 0.3 + i * 0.2);
     sfx(g, i === 2 ? "ice_boom" : "ice_big");
@@ -7029,6 +7044,19 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     }
   }
   g.rinCritT = max0((g.rinCritT ?? 0) - dt); g.anaCrownT = max0((g.anaCrownT ?? 0) - dt);
+  // REVISI Anastasya R: ARENA BEKU off-field — mob/elite terkunci es, boss diperlambat berat, tick Cryo tiap detik
+  if ((g.anaFrostT ?? 0) > 0) {
+    const F = ANA_R.frost;
+    g.anaFrostT = max0((g.anaFrostT ?? 0) - dt);
+    g.anaFrostTick = (g.anaFrostTick ?? 0) - dt;
+    const tick = g.anaFrostTick <= 0;
+    if (tick) g.anaFrostTick += F.tick;
+    for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      if (e.kind === 2) e.slowT = Math.max(e.slowT, 0.3); else e.freezeT = Math.max(e.freezeT, 0.3);
+      if (tick) { damage(g, e, F.dmg, { c: 0, source: 0, reaction: false }); if (rnd() < 0.5) addFx(g, FX.ICESHATTER, e.x, 0, e.z, 0.7, 0.8 + e.r * 0.6, rnd() * TAU, 0); }
+    }
+  }
   // Rinnedottir: healing is continuous, independent of enemies and the active hero.
   if (g.orbsT > 0) {
     const healDt = Math.min(dt, g.orbsT);
@@ -9018,7 +9046,33 @@ function xbalHit(g: Game, k: number, d: number, r: number, y = 1.25) {
 }
 function xbalBurn(e: Enemy, t: number) { e.burnT = Math.max(e.burnT ?? 0, t); e.burnTick ??= 0; }
 /** Serang biasa: kuda-kuda boxing. Tanpa aura: jab–straight–hook–uppercut. Dengan Aura Api: 7 jurus tinju & bela diri. */
+/** REVISI: serangan biasa Xbalaque (tangan kosong) otomatis MENGEJAR musuh terdekat: melesat berjejak api lalu memukul. */
 function xbalAttack(g: Game, s: number) {
+  const p = g.p, A = XBAL.atk, X = g.xbal;
+  let best: Enemy | null = null, bd = A.chase * A.chase;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const d = d2(p.x, p.z, e.x, e.z);
+    if (d < bd) { bd = d; best = e; }
+  }
+  const reach = 2.2;
+  if (best && Math.sqrt(bd) > reach + best.r) {
+    const d = Math.sqrt(bd), stop = reach + best.r * 0.8, ux = (best.x - p.x) / d, uz = (best.z - p.z) / d;
+    const q = constrainTerrain(g.wave, p.x + ux * (d - stop), p.z + uz * (d - stop));
+    p.yaw = Math.atan2(ux, uz);
+    const dur = Math.min(0.22, A.chaseT + d * 0.008);
+    X.chase = { t: 0, dur, sx: p.x, sz: p.z, tx: q.x, tz: q.z };
+    p.iframe = Math.max(p.iframe, dur);
+    sfx(g, "xbal_dash");
+    sched(g, dur, () => { X.chase = null; if (g.active === XBAL_HERO) xbalAttackBody(g, s); });
+    return dur + xbalAttackDur(g, s);
+  }
+  return xbalAttackBody(g, s);
+}
+function xbalAttackDur(g: Game, s: number) {
+  return g.xbal.auraT > 0 ? (XBAL.aura.dur7[(s % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6] ?? 0.35) : (XBAL.atk.dur[(s % 4) as 0 | 1 | 2 | 3] ?? 0.26);
+}
+function xbalAttackBody(g: Game, s: number) {
   const p = g.p, X = g.xbal, fwd = (d: number) => ({ x: p.x + Math.sin(p.yaw) * d, z: p.z + Math.cos(p.yaw) * d });
   const step = (d: number) => { const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d); p.x = q.x; p.z = q.z; };
   if (X.auraT > 0) {
@@ -9088,6 +9142,7 @@ function xbalAura(g: Game, h: Game["heroes"][number]) {
   const p = g.p, A = XBAL.aura, X = g.xbal;
   X.auraT = A.dur; h.eT = A.dur;
   p.atkStep = 0;
+  h.qCd = max0(h.qCd - XBAL.q.cdCut);
   areaDamage(g, p.x, p.z, A.openR, A.openDmg, XBAL_HIT);
   X.booms.push({ x: p.x, z: p.z, t: 0, r: A.openR, k: 0 });
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, A.openR, 0, 11);
@@ -9100,6 +9155,7 @@ function xbalAura(g: Game, h: Game["heroes"][number]) {
 function xbalBeam(g: Game, h: Game["heroes"][number]) {
   const R = XBAL.r, p = g.p;
   h.rCd = HEROES[XBAL_HERO]?.rCd ?? 9;
+  h.qCd = max0(h.qCd - XBAL.q.cdCut);
   lockTarget(g, R.len);
   g.xbal.beam = { t: 0, yaw: p.yaw, tick: 0 };
   p.castT = R.charge + R.dur; p.atkT = 0; p.iframe = Math.max(p.iframe, 0.4);
@@ -9109,6 +9165,7 @@ function xbalBeam(g: Game, h: Game["heroes"][number]) {
 function xbalKick(g: Game, h: Game["heroes"][number]) {
   const T = XBAL.t, p = g.p;
   h.tCd = HEROES[XBAL_HERO]?.tCd ?? 8;
+  h.qCd = max0(h.qCd - XBAL.q.cdCut);
   const t = lockTarget(g, T.range);
   const tx = t ? t.x : p.x + Math.sin(p.yaw) * 7, tz = t ? t.z : p.z + Math.cos(p.yaw) * 7;
   const q = constrainTerrain(g.wave, tx, tz);
@@ -9135,6 +9192,15 @@ function xbalMeteor(g: Game, h: Game["heroes"][number]) {
 function xbalUpdate(g: Game, dt: number) {
   const X = g.xbal, p = g.p;
   if (X.auraT > 0) { X.auraT = max0(X.auraT - dt); const h = g.heroes[XBAL_HERO]; if (h) h.eT = X.auraT; }
+  if ((X.critT ?? 0) > 0) X.critT = max0((X.critT ?? 0) - dt);
+  // kejaran kilat: melesat ke musuh dengan jejak api
+  const C = X.chase;
+  if (C && g.active === XBAL_HERO) {
+    C.t += dt;
+    const u = Math.min(1, C.t / C.dur), e2 = 1 - (1 - u) * (1 - u);
+    p.x = C.sx + (C.tx - C.sx) * e2; p.z = C.sz + (C.tz - C.sz) * e2;
+    if (rnd() < 0.7) puff(g, 11, p.x, 0.6 + rnd(), p.z, 3, 3);
+  } else if (C) X.chase = null;
   for (const f of X.hits) f.t += dt;
   if (X.hits.length && X.hits[0]!.t > 0.6) X.hits = X.hits.filter((f) => f.t <= 0.6);
   for (const b of X.booms) b.t += dt;
@@ -9206,11 +9272,11 @@ function xbalUpdate(g: Game, dt: number) {
       p.y = 0;
       if (prev <= 0.02) { X.cracks.push({ x: p.x, z: p.z, t: 0, r: 5.5, yaw: p.yaw }); g.shake = Math.max(g.shake, 0.7); }
     } else if (M.t < t2) {
-      if (prev < t1) { X.booms.push({ x: p.x, z: p.z, t: 0, r: 4, k: 0 }); puff(g, 11, p.x, 0.3, p.z, 40, 10); g.shake = 1; sfx(g, "xbal_launch"); }
+      if (prev < t1) { X.booms.push({ x: p.x, z: p.z, t: 0, r: 4, k: 0 }); puff(g, 11, p.x, 0.3, p.z, 40, 10); g.shake = 1; sfx(g, "xbal_launch"); sfx(g, "xbal_flame"); }
       const u = (M.t - t1) / Q.rise; p.y = Q.height * u * u * (3 - 2 * u);
     } else if (M.t < t3) {
       p.y = Q.height;
-      if (prev < t2) sfx(g, "xbal_meteor");
+      if (prev < t2) { sfx(g, "xbal_meteor"); sfx(g, "xbal_flame"); }
       g.dark = Math.max(g.dark, 0.25);
     } else if (M.t < t4) {
       const u = (M.t - t3) / Q.dive;
@@ -9218,10 +9284,14 @@ function xbalUpdate(g: Game, dt: number) {
       const q = constrainTerrain(g.wave, M.sx + (M.tx - M.sx) * u, M.sz + (M.tz - M.sz) * u); p.x = q.x; p.z = q.z;
       g.dark = Math.max(g.dark, 0.25 * (1 - u));
       g.shake = Math.max(g.shake, 0.3 * u);
+      if (prev < t3) sfx(g, "xbal_dive");
     } else if (!M.done) {
       M.done = true; p.y = 0; p.x = M.tx; p.z = M.tz;
-      areaDamage(g, p.x, p.z, Q.r, Q.dmg, XBAL_HIT);
-      areaDamage(g, p.x, p.z, Q.coreR, Q.dmg * (Q.coreMul - 1), { ...XBAL_HIT, reaction: false });
+      // REVISI: nuke ±150.000 auto kritikal, lalu buff auto kritikal 8 dtk
+      areaDamage(g, p.x, p.z, Q.r, Q.dmg, { ...XBAL_HIT, crit: true });
+      areaDamage(g, p.x, p.z, Q.coreR, Q.dmg * (Q.coreMul - 1), { ...XBAL_HIT, reaction: false, crit: true });
+      X.critT = Q.critDur;
+      g.banner = { text: `AUTO KRITIKAL ${Q.critDur} DTK — TANAH MEMBARA ${Q.zoneT} DTK`, t: 1.8 };
       for (const e of g.enemies) if (!e.dead && d2(p.x, p.z, e.x, e.z) <= (Q.r + e.r) ** 2) xbalBurn(e, Q.burn);
       g.zones.push({ x: p.x, z: p.z, r: Q.r * 0.7, t: Q.zoneT, tick: 0.5, interval: 0.5, dmg: Q.zoneDmg, c: 11, source: XBAL_HERO });
       X.booms.push({ x: p.x, z: p.z, t: 0, r: Q.r, k: 2 });
@@ -9232,7 +9302,7 @@ function xbalUpdate(g: Game, dt: number) {
       puff(g, 4, p.x, 3, p.z, 70, 14);
       g.shake = 1.6;
       g.hitstop = 0.08;
-      sfx(g, "xbal_nuke");
+      sfx(g, "xbal_nuke"); sfx(g, "xbal_inferno");
     }
     if (M.t >= t4 + Q.after) X.meteor = null;
   }
