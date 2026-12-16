@@ -2,11 +2,20 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7] as const;
+export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7, 7] as const;
 export const COMBAT = { aura: 5, reactionCd: 1, shred: 0.4, shredDur: 8, shatter: 2.5, resonance: 1.2, extend: 2, staggerDur: 4.5, staggerRecovery: 6, hitstop: 0.04, worldHp: 3.5, bossHp: 1.8 };
 export function elementalReaction(aura: number, incoming: number) {
   if (aura < 0 || aura === incoming) return null;
   if (aura === 4 || incoming === 4) return "resonance" as const;
+  // HERO BARU Xbalaque (Pyro, indeks 10): + Dendro = BURNING · + Air = VAPORIZE · + Cryo = MELT · + Electro = SUPERCONDUCT
+  if (aura === PYRO_EL || incoming === PYRO_EL) {
+    const other = aura === PYRO_EL ? incoming : aura;
+    if (other === 8) return "burning" as const;
+    if (other === 9) return "vaporize" as const;
+    if (other === 0) return "melt" as const;
+    if (other === 3) return "superconduct" as const;
+    return null;
+  }
   if ((aura === 0 && incoming === 3) || (aura === 3 && incoming === 0)) return "superconduct" as const;
   if ((aura === 1 && incoming === 2) || (aura === 2 && incoming === 1)) return "shatter" as const;
   // REVISI Rukkhadevata (Dendro, indeks 8) — reaksi Dendro khusus per elemen pasangan:
@@ -34,6 +43,8 @@ export function elementalReaction(aura: number, incoming: number) {
 }
 /** Elemen Air (Firman). Elemen = indeks hero yang memukul. */
 export const HYDRO_EL = 9;
+/** Elemen Api / Pyro (Xbalaque). */
+export const PYRO_EL = 10;
 /** Elemen Api — belum ada hero Api di roster; reaksi BURGEON otomatis aktif begitu hero Api ditambahkan ke daftar ini. */
 export const FIRE_ELEMENTS: readonly number[] = [];
 /** Nama & warna label tiap reaksi (c = indeks palet). */
@@ -41,6 +52,7 @@ export const REACTION_LABEL: Record<string, { text: string; c: number }> = {
   superconduct: { text: "SUPERCONDUCT", c: 3 }, shatter: { text: "DIVINE SHATTER", c: 2 }, resonance: { text: "SOVEREIGN RESONANCE", c: 1 },
   bloom: { text: "DENDRO BLOOM", c: 9 }, spread: { text: "SPREAD", c: 9 }, lunarBloom: { text: "LUNAR BLOOM", c: 10 },
   burgeon: { text: "BURGEON", c: 4 }, stellarSwirl: { text: "STELLAR SWIRL", c: 5 }, lunarCrystal: { text: "LUNAR CRYSTALLIZE", c: 7 },
+  burning: { text: "BURNING", c: 11 }, vaporize: { text: "VAPORIZE", c: 11 }, melt: { text: "MELT", c: 11 },
   frozen: { text: "FROZEN", c: 0 }, electroCharged: { text: "ELECTRO-CHARGED", c: 3 }, hydroSwirl: { text: "HYDRO SWIRL", c: 10 }, torrent: { text: "TORRENT", c: 10 },
 };
 /**
@@ -436,6 +448,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
   { name: "Rukkhadevata", element: "Dendro", eName: "Sanctuary of Skandha", qName: "Heart of Irminsul", eCd: 5, qCd: 25, rName: "Taman Sumeru", rCd: 14, tName: "Jerat Akar Kusuma", tCd: 16 },
   { name: "Firman", element: "Air", eName: "Rantai Abyss", qName: "Tebasan Water Jet", eCd: 4, qCd: 12, rName: "Grimoire Bintang Biru", rCd: 6, tName: "Pedang Hitam Grimoire", tCd: 12 },
+  { name: "Xbalaque", element: "Pyro", eName: "Aura Api Purba", qName: "Meteor Matahari Purba", eCd: 14, qCd: 24, rName: "Sinar Api Natlan", rCd: 9, tName: "Tendangan Elang Api", tCd: 8 },
 ];
 /** Indeks hero baru di HEROES. */
 export const GHOST_HERO = 6;
@@ -498,6 +511,39 @@ export const FIRMAN = {
   couple: { bloomMul: 1.25 },
   /** REVISI Kekasih (khusus Firman + Rukkhadevata satu tim): berpelukan lalu 3 serangan bersama. */
   lovers: { cd: 25, hug: 1.5, gap: 0.62, hits: [900, 1100, 1800] as const, r: [8, 9, 12] as const },
+};
+/** HERO BARU: Xbalaque — Penguasa Api Purba (Pyro), petarung tangan kosong suku Natlan. */
+export const XBAL_HERO = 10;
+/**
+ * Xbalaque (Pyro). Damage dikali HERO_DAMAGE[10].
+ *  - Serang biasa: kuda-kuda tinju — jab, straight, hook, uppercut api (4 pukulan, pukulan ke-4 ledakan api kecil).
+ *  - E "Aura Api Purba" (12 dtk): tato & rambut menyala, aura api menyelimuti tubuh, serang biasa jadi 7 jurus
+ *    tinju & bela diri berapi. Selama aura aktif reaksi Pyro TERBUKA: + Dendro BURNING, + Air VAPORIZE,
+ *    + Cryo MELT, + Electro SUPERCONDUCT. (Di luar aura pukulannya tidak menempelkan/memicu reaksi.)
+ *  - R "Sinar Api Natlan": laser api raksasa lurus ke depan, membakar (Burning) semua yang dilewati.
+ *  - T "Tendangan Elang Api": lompat tinggi lalu tendangan terbang menukik → ledakan api + tanah terbakar.
+ *  - Q "Meteor Matahari Purba": tanah retak saat ia melompat, terbang menembus langit sampai luar angkasa,
+ *    diselimuti aura api raksasa lalu menukik sebagai METEOR → nuke area super sakit. Mengorbankan 70% HP saat ini
+ *    (tidak bisa membunuh Xbalaque sendiri).
+ */
+export const XBAL = {
+  atk: { dmg: [64, 68, 78, 150] as const, range: 3.6, half: 0.95, dur: [0.24, 0.24, 0.32, 0.5] as const, waveLen: 5.5, blastR: 3 },
+  /** 7 jurus selama Aura Api: jab ganda, straight api, backfist putar, tendangan memutar, lutut + uppercut, 100 tinju, tendangan kapak naga api. */
+  aura: {
+    dur: 12, openDmg: 140, openR: 6,
+    dmg: [95, 150, 165, 190, 230, 60, 520] as const,
+    dur7: [0.28, 0.34, 0.38, 0.42, 0.46, 0.75, 0.66] as const,
+    range: [3.8, 6.5, 4.6, 5.2, 4.4, 4.2, 6.5] as const,
+    flurry: 7, finR: 6.5,
+  },
+  /** Reaksi Pyro. */
+  react: { melt: 2.0, vaporize: 1.8, burning: 1.2, burnDur: 6, burnTick: 0.5, burnDmg: 38 },
+  r: { charge: 0.4, dur: 1.3, len: 30, w: 1.7, tick: 0.12, dmg: 72, burn: 5 },
+  t: { rise: 0.45, hang: 0.12, dive: 0.22, height: 7, range: 14, dmg: 560, r: 6.5, zoneT: 4, zoneDmg: 40 },
+  q: {
+    crouch: 0.5, rise: 1.0, apex: 1.0, dive: 0.85, after: 0.9, height: 80,
+    hpCost: 0.7, dmg: 3400, r: 19, coreR: 8, coreMul: 1.5, zoneT: 5, zoneDmg: 70, burn: 6,
+  },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
