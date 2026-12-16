@@ -19,6 +19,8 @@ import { createRegionFx } from "./scene/regionFx";
 import { createDendroFx } from "./scene/dendroFx";
 import { createHydroFx } from "./scene/hydroFx";
 import { createPyroFx } from "./scene/pyroFx";
+import { createAnaFrostFx } from "./scene/anaFrostFx";
+import { createGilEaFx } from "./scene/gilEaFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -230,6 +232,10 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   // REVISI: efek air Firman sebelumnya TIDAK pernah dipasang ke scene (skill Firman tak terlihat) — sekarang dirender
   const hydroFx = useMemo(createHydroFx, []);
   const pyroFx = useMemo(createPyroFx, []);
+  // REVISI Anastasya R: ARENA BEKU off-field 10 dtk
+  const anaFrostFx = useMemo(createAnaFrostFx, []);
+  // REVISI Gilgamesh playable: Enuma Elish dengan sinematik setara World Boss Gilgamesh
+  const gilEaFx = useMemo(createGilEaFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -455,6 +461,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("dendroFx", () => dendroFx.update(game, t, c));
     guard("hydroFx", () => hydroFx.update(game, t, c));
     guard("pyroFx", () => pyroFx.update(game, t, c));
+    guard("gilEaFx", () => { if (lobby) gilEaFx.root.visible = false; else gilEaFx.update(game, t, c); });
+    guard("anaFrostFx", () => { if (lobby) anaFrostFx.root.visible = false; else anaFrostFx.update(game, t, c); });
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -508,6 +516,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={dendroFx.root} />
       <primitive object={hydroFx.root} />
       <primitive object={pyroFx.root} />
+      <primitive object={anaFrostFx.root} />
+      <primitive object={gilEaFx.root} />
     </>
   );
 }
