@@ -91,3 +91,27 @@ describe("Firman (Air)", () => {
     expect(g.loversCd).toBeGreaterThan(0);
   });
 });
+describe("Revisi: skill R baru 4 hero utama & kunci mode pedang", () => {
+  for (const hero of [0, 1, 2, 3]) {
+    it(`hero ${hero} punya skill R yang memberi damage & masuk cooldown`, () => {
+      const { g, input } = arena([hero, FIRMAN_HERO, RUKKHA_HERO]);
+      g.active = hero;
+      const e = g.enemies.find((x) => !x.dead)!;
+      e.x = g.p.x; e.z = g.p.z + 3;
+      const hp0 = e.hp;
+      expect(HEROES[hero]!.rName).toBeTruthy();
+      input.skill2 = true; step(g, input, 1 / 60); input.skill2 = false;
+      run(g, input, 2.5);
+      expect(e.hp).toBeLessThan(hp0);
+      expect(g.heroes[hero]!.rCd).toBeGreaterThan(0);
+    });
+  }
+  it("saat Pedang Hitam aktif ultimate Q juga terkunci", () => {
+    const { g, input } = arena();
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    run(g, input, 0.6);
+    g.heroes[FIRMAN_HERO]!.qCd = 0;
+    input.burst = true; step(g, input, 1 / 60); input.burst = false;
+    expect(g.firman.jet).toBeFalsy();
+  });
+});
