@@ -34,7 +34,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.1, rukkha_q: 2.6, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -368,15 +368,29 @@ const SOUNDS: Record<string, () => void> = {
   rukkha_hit: () => { noise(0.1, 0.1, "bandpass", 1400, 700, 2); crackle(2, 0.05, 0.12, 500, 1100); tone(1175, 0.18, "sine", 0.03, 1568); },
   rukkha_creak: () => { creak(0.5, 0.22, 170, 420); crackle(6, 0.4, 0.12, 400, 1200); },
   rukkha_root: () => { tone(68, 0.55, "sine", 0.4, 36); noise(0.32, 0.22, "lowpass", 900, 120, 1); crackle(12, 0.35, 0.14, 350, 1500); noise(0.45, 0.06, "highpass", 4200, 7000, 1, 0.08); },
-  rukkha_e: () => { [659, 988, 1319, 1976].forEach((f, i) => tone(f, 0.9, "sine", 0.045, f * 1.002, i * 0.05)); noise(0.9, 0.08, "bandpass", 2800, 6200, 1.2); creak(0.7, 0.16, 140, 300, 0.05); crackle(10, 0.7, 0.1, 400, 1400, 0.05); },
+  // REVISI audio MEGAH Rukkhadevata: paduan suara (sine+triangle sedikit detune), petikan harpa naik, gong bumi rendah
+  rukkha_e: () => {
+    [[523, 0], [659, 0.04], [784, 0.08]].forEach(([f, d]) => { tone(f!, 1.6, "sine", 0.04, f! * 1.001, d!); tone(f! * 1.006, 1.6, "triangle", 0.022, f! * 1.004, d! + 0.02); tone(f! * 0.5, 1.5, "sine", 0.03, f! * 0.5, d!); });
+    [1047, 1175, 1319, 1568, 1760, 2093].forEach((f, i) => tone(f, 0.55, "triangle", 0.035, f, 0.05 + i * 0.055));
+    noise(1.1, 0.07, "bandpass", 2800, 6200, 1.2); creak(0.7, 0.12, 140, 300, 0.05); crackle(10, 0.7, 0.08, 400, 1400, 0.05);
+    tone(65, 1.2, "sine", 0.3, 49); noise(0.6, 0.1, "lowpass", 400, 90, 1);
+  },
   rukkha_chain: () => { tone(1319, 0.3, "triangle", 0.045, 1760); tone(1976, 0.22, "sine", 0.025, 2637, 0.03); crackle(5, 0.12, 0.12, 500, 1600); },
   rukkha_needle: () => { [2637, 2349, 1976].forEach((f, i) => tone(f, 0.45, "sine", 0.03, f * 0.5, i * 0.07)); noise(0.5, 0.07, "highpass", 3800, 1800, 1); },
   rukkha_q: () => {
-    creak(2.3, 0.22, 90, 260); creak(1.6, 0.14, 210, 120, 0.5);
-    crackle(30, 2.2, 0.12, 300, 1600);
-    [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 2.4, "sine", 0.045, f, 0.3 + i * 0.12));
-    noise(2.5, 0.08, "bandpass", 1800, 5200, 0.9, 0.2);
-    tone(55, 2.0, "sine", 0.32, 82, 0.1);
+    // gong bumi + gemuruh akar
+    tone(49, 3.0, "sine", 0.4, 41); tone(98, 2.4, "sine", 0.14, 82, 0.05); noise(1.4, 0.16, "lowpass", 600, 80, 1);
+    creak(2.3, 0.16, 90, 260); creak(1.6, 0.1, 210, 120, 0.5); crackle(26, 2.4, 0.09, 300, 1600);
+    // paduan suara suci dua akor (C mayor → F mayor add9) dengan detune lembut = efek "choir"
+    [[262, 330, 392, 523], [349, 440, 523, 784]].forEach((ch, c) => ch.forEach((f, i) => {
+      const d = 0.25 + c * 1.3 + i * 0.03;
+      tone(f, 1.7, "sine", 0.045, f, d); tone(f * 1.005, 1.7, "triangle", 0.025, f * 1.005, d + 0.015); tone(f * 0.995, 1.7, "sine", 0.025, f * 0.995, d + 0.03);
+    }));
+    // harpa: arpeggio naik lalu turun
+    [523, 659, 784, 1047, 1319, 1568, 2093, 1568, 1319, 1047].forEach((f, i) => tone(f, 0.7, "triangle", 0.035, f, 0.3 + i * 0.09));
+    // kilau kristal Irminsul di puncak
+    [2637, 3136, 3520].forEach((f, i) => tone(f, 1.2, "sine", 0.02, f * 1.002, 1.5 + i * 0.08));
+    noise(3.0, 0.06, "bandpass", 1800, 5200, 0.9, 0.2);
   },
   rukkha_chime: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.8, "triangle", 0.035, f, i * 0.06)); noise(0.6, 0.04, "highpass", 5000, 8000, 1, 0.1); },
   rukkha_grove: () => { [[523, 527], [659, 664], [784, 789]].forEach(([a, b], i) => { tone(a!, 2.0, "sine", 0.035, a!, i * 0.15); tone(b!, 2.0, "sine", 0.03, b!, i * 0.15 + 0.02); }); noise(2.0, 0.05, "bandpass", 1500, 3800, 0.8); },
