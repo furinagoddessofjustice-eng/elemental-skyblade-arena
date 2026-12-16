@@ -34,7 +34,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 1.7, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -404,6 +404,16 @@ const SOUNDS: Record<string, () => void> = {
   firman_chain: () => { for (let i = 0; i < 6; i++) { tone(1900 - i * 120, 0.12, "triangle", 0.03, 1500 - i * 100, i * 0.05); noise(0.08, 0.08, "highpass", 3500, 2500, 1, i * 0.05); } tone(65, 0.7, "sine", 0.3, 40, 0.3); noise(0.6, 0.14, "bandpass", 500, 1600, 1, 0.25); },
   firman_page: () => { for (let i = 0; i < 5; i++) noise(0.12, 0.08, "bandpass", 2400 + i * 300, 1200, 1.5, i * 0.07); [311, 370, 466, 554].forEach((f, i) => tone(f, 1.8, "sine", 0.05, f * 0.94, 0.3 + i * 0.1)); tone(55, 2.0, "sawtooth", 0.05, 46, 0.3); [1865, 2217, 2489].forEach((f, i) => tone(f, 0.5, "sine", 0.02, f * 1.5, 0.5 + i * 0.15)); },
   firman_draw: () => { tone(2400, 0.5, "triangle", 0.04, 1600); noise(0.6, 0.14, "bandpass", 3000, 900, 1.2); tone(98, 0.8, "sine", 0.25, 62, 0.1); noise(0.5, 0.1, "bandpass", 800, 2400, 1, 0.2); },
+  // HERO BARU Xbalaque (Pyro): tinju berat, deru api, retakan tanah, meteor & ledakan nuke
+  xbal_punch: () => { noise(0.12, 0.22, "lowpass", 900, 300, 1, 0); tone(140, 0.12, "sine", 0.2, 60); noise(0.18, 0.08, "bandpass", 2400, 900, 1.2, 0.02); },
+  xbal_heavy: () => { tone(110, 0.25, "sine", 0.3, 45); noise(0.3, 0.24, "lowpass", 1200, 250, 1); noise(0.4, 0.1, "bandpass", 1800, 600, 1.4, 0.04); },
+  xbal_aura: () => { noise(0.9, 0.2, "lowpass", 400, 2200, 1.2); tone(70, 1.0, "sawtooth", 0.06, 140); tone(55, 1.0, "sine", 0.26, 90, 0.05); noise(0.7, 0.1, "bandpass", 2600, 1200, 1, 0.3); },
+  xbal_beam: () => { tone(220, 0.6, "sawtooth", 0.05, 660); noise(1.6, 0.18, "bandpass", 700, 1500, 0.9, 0.5); tone(58, 1.4, "sine", 0.24, 44, 0.5); noise(1.3, 0.08, "highpass", 3200, 4800, 0.8, 0.55); },
+  xbal_crack: () => { noise(0.35, 0.28, "lowpass", 2600, 300, 1); tone(80, 0.4, "sine", 0.28, 38); noise(0.25, 0.12, "bandpass", 3600, 1400, 2, 0.05); },
+  xbal_boom: () => { tone(72, 0.7, "sine", 0.34, 30); noise(0.8, 0.3, "lowpass", 1600, 160, 1); noise(0.6, 0.12, "bandpass", 900, 300, 1, 0.08); },
+  xbal_launch: () => { tone(60, 0.5, "sine", 0.3, 120); noise(1.1, 0.22, "bandpass", 300, 3200, 0.9); noise(0.9, 0.08, "highpass", 4000, 7000, 0.8, 0.2); },
+  xbal_meteor: () => { noise(2.0, 0.2, "lowpass", 300, 1400, 1.1); tone(48, 2.0, "sawtooth", 0.05, 70); tone(40, 2.0, "sine", 0.26, 55); noise(1.6, 0.1, "bandpass", 2200, 700, 1, 0.4); },
+  xbal_nuke: () => { tone(52, 1.6, "sine", 0.42, 22); noise(2.2, 0.34, "lowpass", 2400, 90, 0.9); noise(1.6, 0.14, "bandpass", 700, 160, 1, 0.12); tone(90, 0.9, "triangle", 0.12, 30, 0.05); },
   firman_sword: () => { noise(0.18, 0.2, "bandpass", 2600, 1200, 1.4); noise(0.2, 0.1, "bandpass", 1100, 2600, 2, 0.05); tone(1500, 0.08, "triangle", 0.03, 900); },
   firman_sword_heavy: () => { noise(0.3, 0.26, "bandpass", 2200, 700, 1.2); tone(80, 0.5, "sine", 0.35, 40, 0.04); noise(0.5, 0.18, "bandpass", 700, 2200, 0.9, 0.06); },
   firman_jet: () => { tone(1760, 0.45, "sine", 0.03, 3520); noise(2.2, 0.16, "highpass", 5200, 7400, 0.8, 0.45); noise(2.0, 0.12, "bandpass", 1800, 3200, 1.5, 0.45); tone(62, 1.8, "sine", 0.22, 48, 0.45); },
