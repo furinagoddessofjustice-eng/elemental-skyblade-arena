@@ -24,7 +24,7 @@ import {
   KING_HERO,
   GHOST, ALI, GHOST_HERO, ALI_HERO, HOSTILE_ATK, CRIT,
   RUKKHA, RUKKHA_HERO, arenaEdgeR,
-  FIRMAN, FIRMAN_HERO, REACTION_LABEL,
+  FIRMAN, FIRMAN_HERO, REACTION_LABEL, XBAL, XBAL_HERO,
   HEROES,
   MOVE_SPEED,
   SWITCH_CD,
@@ -149,6 +149,8 @@ export interface Enemy {
   defDownT?: number;
   /** Firman: rantai berduri pada boss — damage berkala + slow. */
   thornT?: number; thornTick?: number;
+  /** HERO BARU Xbalaque: status BURNING (api menempel, damage berkala). */
+  burnT?: number; burnTick?: number;
   id: number;
   kind: 0 | 1 | 2 | 3 | 4 | 5; // slime, goblin, boss, bat, brute, shaman
   /** 0..2 mini-bosses, 3..6 World Bosses; 0 for normal enemies */
@@ -432,6 +434,23 @@ export interface RukkhaState {
   bindBuff: number;
 }
 /** HERO BARU Firman (Air) — state skill. Murni data (dirender oleh scene/hydroFx.ts). */
+/** HERO BARU Xbalaque (Pyro) — state skill & efek (dibaca xbalFx). */
+export interface XbalState {
+  /** sisa detik Aura Api Purba (E): tato & rambut menyala, 7 jurus, reaksi Pyro terbuka */
+  auraT: number;
+  /** semburan api tiap pukulan/tendangan (k: 0 tinju, 1 tinju besar, 2 tendangan sapu, 3 hujan tinju, 4 hantaman tanah) */
+  hits: { x: number; y: number; z: number; yaw: number; t: number; k: number; r: number }[];
+  /** R: laser api raksasa */
+  beam: { t: number; yaw: number; tick: number } | null;
+  /** T: tendangan elang api (lompat → menukik) */
+  kick: { t: number; sx: number; sz: number; tx: number; tz: number; done: boolean } | null;
+  /** Q: meteor matahari purba */
+  meteor: { t: number; sx: number; sz: number; tx: number; tz: number; done: boolean } | null;
+  /** ledakan api (k: 0 kecil, 1 tendangan, 2 METEOR) */
+  booms: { x: number; z: number; t: number; r: number; k: number }[];
+  /** retakan tanah bercahaya lava */
+  cracks: { x: number; z: number; t: number; r: number; yaw: number }[];
+}
 export interface FirmanState {
   bullets: { x: number; y: number; z: number; vx: number; vy: number; vz: number; tid: number; life: number; dmg: number; age: number }[];
   /** k: 0 pilar air (hit ke-4), 1 cipratan pedang, 2 kena peluru, 3 tusukan rantai */
@@ -493,6 +512,7 @@ export interface Game {
   ghostW: number;
   rukkha: RukkhaState;
   firman: FirmanState;
+  xbal: XbalState;
   /** REVISI Kekasih: pelukan + 3 serangan bersama Firman × Rukkhadevata (khusus bila keduanya satu tim). */
   lovers: { t: number; x: number; z: number; yaw: number; hits: number } | null;
   loversCd: number;
@@ -565,6 +585,7 @@ export function createGame(): Game {
     arthurSeals: 0,
     rukkha: { leaves: [], roots: [], link: null, waves: [], bursts: [], akasha: null, needles: [], grass: null, vines: null, bindBuff: 0 },
     firman: { bullets: [], splashes: [], chains: [], grim: null, swordT: 0, jet: null, slashes: [] },
+    xbal: { auraT: 0, hits: [], beam: null, kick: null, meteor: null, booms: [], cracks: [] },
     lovers: null, loversCd: 0,
     ghostW: 0, ghostRage: 0, ghostCurse: 0, shield: 0, shieldMax: 0, shieldT: 0, taunt: null, tauntOn: false,
     bossKills: 0,
@@ -681,7 +702,7 @@ const sfx = (g: Game, s: string) => g.sfx.push(s);
  *  0 Anastasya (es kristal), 1 Rinnedottir (cahaya), 2 Il Capitano (es ber-bass berat), 3 Pierro (dentuman petir),
  *  4 Gilgamesh (percikan senjata Gate of Babylon), 6 Ghost (jeritan hantu). */
 const HERO_VOICE: Record<number, [string, string]> = {
-  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"], 8: ["rukkha_chime", "rukkha_grove"], 9: ["firman_page", "firman_jet"],
+  0: ["ana_e", "ana_q"], 1: ["rinne_e", "rinne_q"], 2: ["cap_e", "cap_q"], 3: ["pierro_e", "pierro_q"], 4: ["gil_e", "gil_q"], 6: ["ghost_haunt", "ghost_haunt"], 8: ["rukkha_chime", "rukkha_grove"], 9: ["firman_page", "firman_jet"], 10: ["xbal_aura", "xbal_meteor"],
 };
 function heroVoice(g: Game, k: "e" | "q") { const v = HERO_VOICE[g.active]; if (v) sfx(g, k === "e" ? v[0] : v[1]); }
 const puff = (g: Game, c: number, x: number, y: number, z: number, n: number, sp: number) => g.puffs.push({ c, x, y, z, n, sp });
@@ -716,7 +737,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const element = source;
   // Ghost (tanpa elemen) tidak memicu/menempelkan reaksi. Ali (Tanah) HANYA bereaksi dengan aura Dendro → LUNAR CRYSTALLIZE.
   const aliDendro = source === ALI_HERO && e.aura === RUKKHA_HERO && e.auraT > 0;
-  const neutral = source === GHOST_HERO || (source === ALI_HERO && !aliDendro);
+  // Xbalaque: pukulan apinya baru menempel/memicu reaksi Pyro saat Aura Api Purba (E) aktif
+  const neutral = source === GHOST_HERO || (source === ALI_HERO && !aliDendro) || (source === XBAL_HERO && g.xbal.auraT <= 0);
   const reaction = !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0 ? elementalReaction(e.aura, element) : null;
   // REVISI: reaksi apa pun yang melibatkan Firman (Air) dengan Dendro = LUNAR BLOOM, selalu kritikal
   if (reaction === "lunarBloom") o = { ...o, crit: true };
@@ -775,6 +797,17 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       g.rukkha.bursts.push({ x: e.x, z: e.z, t: 0, k: 6, r: 2.4 + e.r });
       bolt(g, e.x - 1.2, e.r + 0.6, e.z, e.x + 1.2, e.r + 0.2, e.z + 0.6, 3);
       puff(g, 9, e.x, e.r + 0.4, e.z, 16, 6); puff(g, 3, e.x, e.r + 0.4, e.z, 10, 6);
+    } else if (reaction === "melt" || reaction === "vaporize" || reaction === "burning") {
+      // REAKSI PYRO (Xbalaque): MELT es mencair, VAPORIZE uap mendidih, BURNING api menjalar
+      const XR = XBAL.react;
+      if (reaction === "melt") { hit.damage *= XR.melt; puff(g, 0, e.x, e.r + 0.4, e.z, 18, 7); }
+      else if (reaction === "vaporize") { hit.damage *= XR.vaporize; puff(g, 6, e.x, e.r + 0.6, e.z, 26, 6); g.firman.splashes.push({ x: e.x, z: e.z, t: 0, r: 2.8, k: 2 }); }
+      else {
+        hit.damage *= XR.burning;
+        for (const other of g.enemies) if (!other.dead && d2(e.x, e.z, other.x, other.z) <= 25) { other.burnT = Math.max(other.burnT ?? 0, XR.burnDur); other.burnTick ??= 0; }
+      }
+      g.xbal.booms.push({ x: e.x, z: e.z, t: 0, r: 2.2 + e.r, k: 0 });
+      puff(g, 11, e.x, e.r + 0.4, e.z, 20, 8);
     } else if (reaction === "lunarBloom") {
       // LUNAR BLOOM (Firman × Rukkhadevata): teratai bulan dari air & cahaya daun mekar, semua ledakannya kritikal
       hit.damage *= RX.lunarBloom * (couple ? FIRMAN.couple.bloomMul : 1); hit.crit = true;
@@ -1331,6 +1364,8 @@ function doAttack(g: Game) {
     dur = rukkhaAttack(g, s);
   } else if (g.active === FIRMAN_HERO) {
     dur = firmanAttack(g, s);
+  } else if (g.active === XBAL_HERO) {
+    dur = xbalAttack(g, s);
   } else {
 
     // chain lightning
@@ -1364,7 +1399,7 @@ function doAttack(g: Game) {
   dur /= akashaSpeed(g);
   p.atkT = p.atkDur = dur;
   p.comboT = dur + 0.8;
-  p.atkStep = (s + 1) % (g.active === FIRMAN_HERO && g.firman.swordT > 0 ? FIRMAN.sword.steps : 4);
+  p.atkStep = (s + 1) % (g.active === FIRMAN_HERO && g.firman.swordT > 0 ? FIRMAN.sword.steps : g.active === XBAL_HERO && g.xbal.auraT > 0 ? 7 : 4);
 }
 
 function doSkill(g: Game) {
@@ -1426,6 +1461,8 @@ function doSkill(g: Game) {
     rukkhaSkill(g, h);
   } else if (g.active === FIRMAN_HERO) {
     firmanChains(g, h);
+  } else if (g.active === XBAL_HERO) {
+    xbalAura(g, h);
   } else {
     const c = aimPoint(g, 7);
     g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
@@ -1582,6 +1619,8 @@ function doBurst(g: Game) {
     rukkhaBurst(g, h);
   } else if (g.active === FIRMAN_HERO) {
     firmanJet(g, h);
+  } else if (g.active === XBAL_HERO) {
+    xbalMeteor(g, h);
   } else {
     // Pilar Mata Fatui: 5 pilar beruntun (4 besar + 1 super raksasa)
     const Q = PIERRO_Q, total = (Q.count - 1) * Q.gap + Q.warnLast + Q.fall + 0.6;
@@ -3133,8 +3172,10 @@ function firmanSword(g: Game, h: Game["heroes"][number]) {
   const st = g.firman;
   h.tCd = HEROES[FIRMAN_HERO]?.tCd ?? 18;
   st.swordT = FIRMAN.sword.dur;
-  g.p.castT = 0.5; g.p.atkStep = 0;
+  // REVISI: pencabutan pedang MEGAH — pose mengangkat pedang ke langit, pilar air + gelombang kejut + rantai pecah
+  g.p.castT = 0.85; g.p.atkStep = 0;
   firmanSplash(g, g.p.x, g.p.z, 2.4, 1);
+  sched(g, 0.35, () => { firmanSplash(g, g.p.x, g.p.z, 3.2, 0); firmanSplash(g, g.p.x, g.p.z, 6.5, 1); g.shake = Math.max(g.shake, 0.55); addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 0.6, 7, 0, 10); puff(g, 10, g.p.x, 1.5, g.p.z, 40, 9); });
   g.banner = { text: "PEDANG HITAM GRIMOIRE — SERANGAN AUTO KRITIKAL · SKILL TERKUNCI 10 DTK", t: 1.8 };
   sfx(g, "firman_draw");
 }
@@ -6812,7 +6853,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
   g.loversCd = max0(g.loversCd - dt);
   if (loversIn) startLovers(g);
-  const arthurLocked = (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) || (g.active === FIRMAN_HERO && !!g.firman.jet) || !!g.lovers;
+  const arthurLocked = (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) || (g.active === FIRMAN_HERO && !!g.firman.jet) || !!g.lovers || xbalBusy(g);
   // Ali berlutut menancapkan Zulfikar selama taunt: diam di tempat (tetap bisa ganti hero)
   const aliPlanted = g.active === ALI_HERO && !!g.taunt;
 
@@ -6837,7 +6878,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       p.castT = 0;
       p.comboT = 0;
       sfx(g, "switch");
-      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9, 10][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9, 10, 11][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
     }
   }
   const h = g.heroes[g.active];
@@ -6854,7 +6895,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const anaUp = g.active === 0 && (g.anaSky ?? 0) > 0;
   const flyY = qinGround ? 0 : anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gate ? GIL_E.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
   // REVISI v8: penutup busur Anastasya melesat lebih tinggi & cepat ke langit
-  if (!g.plunge && !g.ea) p.y += (flyY - p.y) * (1 - Math.exp(-(anaUp ? 10 : 6) * dt));
+  if (!g.plunge && !g.ea && !xbalBusy(g)) p.y += (flyY - p.y) * (1 - Math.exp(-(anaUp ? 10 : 6) * dt));
   if (!flying && !g.ea && p.y < 0.02) p.y = 0;
   // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
   const frost = g.active === 0 && h.eT > 0;
@@ -6927,6 +6968,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === RUKKHA_HERO && skill3 && h.tCd <= 0) { rukkhaVines(g, h); heroVoice(g, "e"); }
     else if (g.active === FIRMAN_HERO && skill2 && h.rCd <= 0) firmanGrimoire(g, h);
     else if (g.active === FIRMAN_HERO && skill3 && h.tCd <= 0) firmanSword(g, h);
+    else if (g.active === XBAL_HERO && skill2 && h.rCd <= 0) xbalBeam(g, h);
+    else if (g.active === XBAL_HERO && skill3 && h.tCd <= 0) xbalKick(g, h);
     else if (g.active === 0 && skill2 && h.rCd <= 0) anaCrown(g, h);
     else if (g.active === 1 && skill2 && h.rCd <= 0) rinJudgment(g, h);
     else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
@@ -6961,6 +7004,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   rukkhaUpdate(g, dt);
   rukkhaExtraUpdate(g, dt);
   firmanUpdate(g, dt);
+  xbalUpdate(g, dt);
   loversUpdate(g, dt);
 
   // Capitano E2: an aimed, invulnerable plunge, followed by one real ground impact.
@@ -8957,4 +9001,241 @@ function regionMiniSkill(g: Game, e: Enemy, id: number, skill: number, W: WarnFn
   }
   e.wind = wind;
   e.atkCd = 1.0 + rnd() * 0.8;
+}
+
+// ================================================================ HERO BARU: Xbalaque — Penguasa Api Purba (Pyro)
+const XBAL_HIT: HitOpt = { c: 11, source: XBAL_HERO };
+/** true selama Xbalaque melompat / menembak laser / meteor (tidak bisa jalan, dash, atau ganti hero). */
+export function xbalBusy(g: Game) {
+  const x = g.xbal;
+  return g.active === XBAL_HERO && (!!x.kick || !!x.meteor || !!x.beam);
+}
+function xbalHit(g: Game, k: number, d: number, r: number, y = 1.25) {
+  const p = g.p, h = { x: p.x + Math.sin(p.yaw) * d, y: p.y + y, z: p.z + Math.cos(p.yaw) * d, yaw: p.yaw, t: 0, k, r };
+  g.xbal.hits.push(h);
+  if (g.xbal.hits.length > 24) g.xbal.hits.shift();
+  return h;
+}
+function xbalBurn(e: Enemy, t: number) { e.burnT = Math.max(e.burnT ?? 0, t); e.burnTick ??= 0; }
+/** Serang biasa: kuda-kuda boxing. Tanpa aura: jab–straight–hook–uppercut. Dengan Aura Api: 7 jurus tinju & bela diri. */
+function xbalAttack(g: Game, s: number) {
+  const p = g.p, X = g.xbal, fwd = (d: number) => ({ x: p.x + Math.sin(p.yaw) * d, z: p.z + Math.cos(p.yaw) * d });
+  const step = (d: number) => { const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d); p.x = q.x; p.z = q.z; };
+  if (X.auraT > 0) {
+    const A = XBAL.aura, k = s % 7, dmg = A.dmg[k as 0 | 1 | 2 | 3 | 4 | 5 | 6] ?? 120, rg = A.range[k as 0 | 1 | 2 | 3 | 4 | 5 | 6] ?? 4;
+    faceTarget(g, rg + 4);
+    if (k === 0) {
+      // jab ganda kiri-kanan
+      for (const dl of [0, 0.12]) sched(g, dl, () => { meleeArc(g, rg, 0.8, dmg, XBAL_HIT); xbalHit(g, 0, 1.4, 1.4); sfx(g, "xbal_punch"); });
+      step(0.5);
+    } else if (k === 1) {
+      // straight api: gelombang kejut api lurus ke depan
+      meleeArc(g, rg, 0.42, dmg, XBAL_HIT); xbalHit(g, 1, 2.6, 2.6); step(0.8);
+      g.shake = Math.max(g.shake, 0.22); sfx(g, "xbal_heavy");
+    } else if (k === 2) {
+      // backfist berputar 360°
+      sched(g, 0.12, () => { meleeArc(g, rg, Math.PI, dmg, XBAL_HIT); xbalHit(g, 2, 0, rg, 1.2); sfx(g, "xbal_heavy"); });
+    } else if (k === 3) {
+      // tendangan memutar (roundhouse)
+      sched(g, 0.14, () => { meleeArc(g, rg, 1.5, dmg, XBAL_HIT); xbalHit(g, 2, 0.4, rg, 1.0); sfx(g, "xbal_heavy"); });
+      step(0.4);
+    } else if (k === 4) {
+      // lutut + uppercut api (musuh kecil terlempar ke atas)
+      meleeArc(g, rg * 0.7, 0.9, dmg * 0.45, XBAL_HIT); xbalHit(g, 0, 1, 1.4, 0.9);
+      sched(g, 0.2, () => { meleeArc(g, rg, 0.9, dmg, XBAL_HIT); xbalHit(g, 1, 1.6, 2.2, 1.9); g.shake = Math.max(g.shake, 0.3); sfx(g, "xbal_heavy"); });
+      step(0.6);
+    } else if (k === 5) {
+      // hujan tinju api (7 pukulan super cepat)
+      for (let i = 0; i < A.flurry; i++) sched(g, i * 0.075, () => { meleeArc(g, rg, 0.7, dmg, XBAL_HIT); const h = xbalHit(g, 3, 1.4 + Math.random() * 1.4, 1.1); h.y += (Math.random() - 0.5) * 0.6; if (i % 2 === 0) sfx(g, "xbal_punch"); });
+    } else {
+      // penutup: tendangan kapak naga api — lompat lalu menghantam tanah
+      sched(g, 0.34, () => {
+        const f = fwd(2.2);
+        areaDamage(g, f.x, f.z, A.finR, dmg, XBAL_HIT);
+        for (const e of g.enemies) if (!e.dead && d2(f.x, f.z, e.x, e.z) <= A.finR ** 2) xbalBurn(e, 3);
+        xbalHit(g, 4, 2.2, A.finR, 0.2);
+        X.booms.push({ x: f.x, z: f.z, t: 0, r: A.finR, k: 0 });
+        X.cracks.push({ x: f.x, z: f.z, t: 0, r: 3.5, yaw: p.yaw });
+        g.shake = Math.max(g.shake, 0.6); sfx(g, "xbal_boom");
+      });
+      step(1.2);
+    }
+    puff(g, 11, p.x + Math.sin(p.yaw) * 1.5, p.y + 1.2, p.z + Math.cos(p.yaw) * 1.5, 10, 6);
+    return A.dur7[k as 0 | 1 | 2 | 3 | 4 | 5 | 6] ?? 0.35;
+  }
+  const A = XBAL.atk, k = s % 4, dmg = A.dmg[k as 0 | 1 | 2 | 3] ?? 64;
+  faceTarget(g, A.range + 4);
+  if (k < 3) {
+    meleeArc(g, A.range, A.half, dmg, XBAL_HIT);
+    xbalHit(g, 0, 1.3, 1.1);
+    step(0.35);
+    sfx(g, "xbal_punch");
+  } else {
+    // uppercut api + ledakan kecil di depan
+    meleeArc(g, A.range, A.half, dmg, XBAL_HIT);
+    const f = fwd(2);
+    areaDamage(g, f.x, f.z, A.blastR, dmg * 0.4, { ...XBAL_HIT, reaction: false });
+    xbalHit(g, 1, 1.6, 2, 1.8);
+    X.booms.push({ x: f.x, z: f.z, t: 0, r: A.blastR, k: 0 });
+    g.shake = Math.max(g.shake, 0.2);
+    sfx(g, "xbal_heavy");
+  }
+  puff(g, 11, p.x + Math.sin(p.yaw) * 1.2, p.y + 1.2, p.z + Math.cos(p.yaw) * 1.2, 6, 4);
+  return A.dur[k as 0 | 1 | 2 | 3] ?? 0.26;
+}
+/** E "Aura Api Purba": tato & rambut menyala, aura api di seluruh tubuh, 7 jurus & reaksi Pyro terbuka. */
+function xbalAura(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, A = XBAL.aura, X = g.xbal;
+  X.auraT = A.dur; h.eT = A.dur;
+  p.atkStep = 0;
+  areaDamage(g, p.x, p.z, A.openR, A.openDmg, XBAL_HIT);
+  X.booms.push({ x: p.x, z: p.z, t: 0, r: A.openR, k: 0 });
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, A.openR, 0, 11);
+  puff(g, 11, p.x, 1.2, p.z, 50, 9);
+  g.shake = Math.max(g.shake, 0.45);
+  g.banner = { text: "AURA API PURBA — 7 JURUS · REAKSI PYRO TERBUKA", t: 1.8 };
+  sfx(g, "xbal_aura");
+}
+/** R "Sinar Api Natlan": laser api raksasa lurus ke depan + Burning. */
+function xbalBeam(g: Game, h: Game["heroes"][number]) {
+  const R = XBAL.r, p = g.p;
+  h.rCd = HEROES[XBAL_HERO]?.rCd ?? 9;
+  lockTarget(g, R.len);
+  g.xbal.beam = { t: 0, yaw: p.yaw, tick: 0 };
+  p.castT = R.charge + R.dur; p.atkT = 0; p.iframe = Math.max(p.iframe, 0.4);
+  sfx(g, "xbal_beam");
+}
+/** T "Tendangan Elang Api": lompat tinggi lalu tendangan terbang menukik → ledakan api. */
+function xbalKick(g: Game, h: Game["heroes"][number]) {
+  const T = XBAL.t, p = g.p;
+  h.tCd = HEROES[XBAL_HERO]?.tCd ?? 8;
+  const t = lockTarget(g, T.range);
+  const tx = t ? t.x : p.x + Math.sin(p.yaw) * 7, tz = t ? t.z : p.z + Math.cos(p.yaw) * 7;
+  const q = constrainTerrain(g.wave, tx, tz);
+  g.xbal.kick = { t: 0, sx: p.x, sz: p.z, tx: q.x, tz: q.z, done: false };
+  p.castT = T.rise + T.hang + T.dive + 0.25; p.atkT = 0; p.iframe = Math.max(p.iframe, p.castT + 0.2);
+  g.xbal.cracks.push({ x: p.x, z: p.z, t: 0, r: 1.6, yaw: p.yaw });
+  puff(g, 11, p.x, 0.3, p.z, 20, 6);
+  sfx(g, "xbal_crack");
+}
+/** Q "Meteor Matahari Purba": tanah retak → terbang ke luar angkasa → menukik sebagai meteor raksasa. Biaya 70% HP. */
+function xbalMeteor(g: Game, h: Game["heroes"][number]) {
+  const Q = XBAL.q, p = g.p;
+  const t = lockTarget(g, 40);
+  const tx = t ? t.x : p.x + Math.sin(p.yaw) * 9, tz = t ? t.z : p.z + Math.cos(p.yaw) * 9;
+  const q = constrainTerrain(g.wave, tx, tz);
+  g.xbal.meteor = { t: 0, sx: p.x, sz: p.z, tx: q.x, tz: q.z, done: false };
+  g.hp = Math.max(1, g.hp * (1 - Q.hpCost));
+  const total = Q.crouch + Q.rise + Q.apex + Q.dive + Q.after;
+  p.castT = total; p.atkT = 0; p.iframe = Math.max(p.iframe, total + 0.3);
+  g.banner = { text: "METEOR MATAHARI PURBA — MENGORBANKAN 70% HP", t: 2.2 };
+  g.shake = Math.max(g.shake, 0.5);
+  sfx(g, "xbal_crack");
+}
+function xbalUpdate(g: Game, dt: number) {
+  const X = g.xbal, p = g.p;
+  if (X.auraT > 0) { X.auraT = max0(X.auraT - dt); const h = g.heroes[XBAL_HERO]; if (h) h.eT = X.auraT; }
+  for (const f of X.hits) f.t += dt;
+  if (X.hits.length && X.hits[0]!.t > 0.6) X.hits = X.hits.filter((f) => f.t <= 0.6);
+  for (const b of X.booms) b.t += dt;
+  if (X.booms.length && X.booms.some((b) => b.t > (b.k === 2 ? 3.2 : 1.4))) X.booms = X.booms.filter((b) => b.t <= (b.k === 2 ? 3.2 : 1.4));
+  for (const c of X.cracks) c.t += dt;
+  if (X.cracks.some((c) => c.t > 5)) X.cracks = X.cracks.filter((c) => c.t <= 5);
+  if (X.cracks.length > 10) X.cracks.splice(0, X.cracks.length - 10);
+  // BURNING: api menempel di musuh, damage berkala
+  const XR = XBAL.react;
+  for (const e of g.enemies) {
+    if (e.dead || !(e.burnT && e.burnT > 0)) continue;
+    e.burnT = max0(e.burnT - dt);
+    e.burnTick = (e.burnTick ?? 0) - dt;
+    if (e.burnTick <= 0) { e.burnTick += XR.burnTick; damage(g, e, XR.burnDmg, { ...XBAL_HIT, reaction: false }); }
+  }
+  // R: laser api
+  const B = X.beam;
+  if (B) {
+    const R = XBAL.r;
+    B.t += dt;
+    if (g.active === XBAL_HERO) p.yaw = B.yaw;
+    if (B.t >= R.charge) {
+      B.tick -= dt;
+      if (B.tick <= 0) {
+        B.tick += R.tick;
+        const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw);
+        for (const e of g.enemies) {
+          if (e.dead || e.spawnT > 0) continue;
+          const dx = e.x - p.x, dz = e.z - p.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+          if (along < -0.5 || along > R.len + e.r || side > R.w + e.r) continue;
+          damage(g, e, R.dmg, XBAL_HIT); xbalBurn(e, R.burn);
+        }
+        g.shake = Math.max(g.shake, 0.18);
+      }
+    }
+    if (B.t >= R.charge + R.dur) X.beam = null;
+  }
+  // T: tendangan elang api
+  const K = X.kick;
+  if (K) {
+    const T = XBAL.t;
+    K.t += dt;
+    const t1 = T.rise, t2 = t1 + T.hang, t3 = t2 + T.dive;
+    if (K.t < t1) { const u = K.t / t1; p.y = T.height * (1 - (1 - u) * (1 - u)); const q = constrainTerrain(g.wave, K.sx + (K.tx - K.sx) * 0.2 * u, K.sz + (K.tz - K.sz) * 0.2 * u); p.x = q.x; p.z = q.z; }
+    else if (K.t < t2) p.y = T.height;
+    else if (K.t < t3) { const u = (K.t - t2) / T.dive; p.y = T.height * (1 - u * u); const q = constrainTerrain(g.wave, K.sx + (K.tx - K.sx) * (0.2 + 0.8 * u), K.sz + (K.tz - K.sz) * (0.2 + 0.8 * u)); p.x = q.x; p.z = q.z; }
+    else if (!K.done) {
+      K.done = true; p.y = 0; p.x = K.tx; p.z = K.tz;
+      areaDamage(g, p.x, p.z, T.r, T.dmg, XBAL_HIT);
+      for (const e of g.enemies) if (!e.dead && d2(p.x, p.z, e.x, e.z) <= (T.r + e.r) ** 2) xbalBurn(e, 4);
+      g.zones.push({ x: p.x, z: p.z, r: T.r * 0.65, t: T.zoneT, tick: 0.5, interval: 0.5, dmg: T.zoneDmg, c: 11, source: XBAL_HERO });
+      X.booms.push({ x: p.x, z: p.z, t: 0, r: T.r, k: 1 });
+      X.cracks.push({ x: p.x, z: p.z, t: 0, r: 4.5, yaw: p.yaw });
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, T.r * 1.3, 0, 11);
+      puff(g, 11, p.x, 0.5, p.z, 60, 12);
+      g.shake = Math.max(g.shake, 0.9);
+      sfx(g, "xbal_boom");
+    }
+    if (K.t >= t3 + 0.25) X.kick = null;
+  }
+  // Q: meteor
+  const M = X.meteor;
+  if (M) {
+    const Q = XBAL.q;
+    M.t += dt;
+    const t1 = Q.crouch, t2 = t1 + Q.rise, t3 = t2 + Q.apex, t4 = t3 + Q.dive;
+    const prev = M.t - dt;
+    if (M.t < t1) {
+      p.y = 0;
+      if (prev <= 0.02) { X.cracks.push({ x: p.x, z: p.z, t: 0, r: 5.5, yaw: p.yaw }); g.shake = Math.max(g.shake, 0.7); }
+    } else if (M.t < t2) {
+      if (prev < t1) { X.booms.push({ x: p.x, z: p.z, t: 0, r: 4, k: 0 }); puff(g, 11, p.x, 0.3, p.z, 40, 10); g.shake = 1; sfx(g, "xbal_launch"); }
+      const u = (M.t - t1) / Q.rise; p.y = Q.height * u * u * (3 - 2 * u);
+    } else if (M.t < t3) {
+      p.y = Q.height;
+      if (prev < t2) sfx(g, "xbal_meteor");
+      g.dark = Math.max(g.dark, 0.25);
+    } else if (M.t < t4) {
+      const u = (M.t - t3) / Q.dive;
+      p.y = Q.height * (1 - u * u);
+      const q = constrainTerrain(g.wave, M.sx + (M.tx - M.sx) * u, M.sz + (M.tz - M.sz) * u); p.x = q.x; p.z = q.z;
+      g.dark = Math.max(g.dark, 0.25 * (1 - u));
+      g.shake = Math.max(g.shake, 0.3 * u);
+    } else if (!M.done) {
+      M.done = true; p.y = 0; p.x = M.tx; p.z = M.tz;
+      areaDamage(g, p.x, p.z, Q.r, Q.dmg, XBAL_HIT);
+      areaDamage(g, p.x, p.z, Q.coreR, Q.dmg * (Q.coreMul - 1), { ...XBAL_HIT, reaction: false });
+      for (const e of g.enemies) if (!e.dead && d2(p.x, p.z, e.x, e.z) <= (Q.r + e.r) ** 2) xbalBurn(e, Q.burn);
+      g.zones.push({ x: p.x, z: p.z, r: Q.r * 0.7, t: Q.zoneT, tick: 0.5, interval: 0.5, dmg: Q.zoneDmg, c: 11, source: XBAL_HERO });
+      X.booms.push({ x: p.x, z: p.z, t: 0, r: Q.r, k: 2 });
+      for (let i = 0; i < 3; i++) X.cracks.push({ x: p.x, z: p.z, t: 0, r: 9 + i * 3.5, yaw: i * 2.1 });
+      addFx(g, FX.RING, p.x, 0.1, p.z, 1.0, Q.r * 1.4, 0, 11);
+      addFx(g, FX.DOME, p.x, 0, p.z, 0.9, Q.r * 0.9, 0, 4);
+      puff(g, 11, p.x, 1, p.z, 140, 18);
+      puff(g, 4, p.x, 3, p.z, 70, 14);
+      g.shake = 1.6;
+      g.hitstop = 0.08;
+      sfx(g, "xbal_nuke");
+    }
+    if (M.t >= t4 + Q.after) X.meteor = null;
+  }
+  // ganti hero / mati: hentikan skill udara
+  if (g.active !== XBAL_HERO && (X.kick || X.meteor || X.beam)) { X.kick = null; X.meteor = null; X.beam = null; p.y = 0; }
 }
