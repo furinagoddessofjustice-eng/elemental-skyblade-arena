@@ -397,6 +397,18 @@ export function criticalHit(base: number, buffed: boolean, roll: number) {
 }
 /** Pegasus cycles between diving, a feather tempest and sun beams; expiry always triggers a nova. */
 export const PEGASUS = { dur: 14, rise: 0.8, dive: 0.75, high: 7.5, back: 5, dmg: 540, r: 5, entry: 320, entryR: 8, radiance: 1.1, beams: 6, beamDmg: 440, beamR: 2.6, tempest: 380, tempestR: 8, nova: 900, novaR: 12 };
+/**
+ * REVISI: SKILL BARU (tombol R) untuk 4 hero utama agar bisa bersaing dengan hero baru.
+ *  - Anastasya "Mahkota Bintang Beku": halo kristal raksasa turun, 3 gelombang kristal es meledak berlapis (makin luas),
+ *    mob membeku, boss slow, semua musuh terkena Cryo-shred (RES turun) & tim mendapat lifesteal tombak.
+ *  - Rinnedottir "Tombak Penghakiman Suci": tombak cahaya jatuh ke ≤8 musuh + ledakan suci, heal tim, buff kritikal.
+ *  - Il Capitano "Tebasan Gletser Hitam": menerjang lurus (kebal), tebasan sabit obsidian lalu duri es meletus di sepanjang jalur.
+ *  - Pierro "Penjara Petir Fatui": petir berantai melompat ke ≤10 musuh (stun mob), lalu sambaran petir susulan di tiap target.
+ */
+export const ANA_R = { warn: 0.45, waves: [{ r: 4.5, dmg: 260 }, { r: 7.5, dmg: 300 }, { r: 11, dmg: 520 }] as const, gap: 0.32, freeze: 2.2, slow: 4, shredDur: 6 };
+export const RIN_R = { targets: 8, range: 24, delay: 0.55, gap: 0.08, dmg: 520, r: 3.2, heal: 0.12, critDur: 5, nova: 380, novaR: 7 };
+export const CAP_R = { len: 11, w: 3.2, dash: 0.24, dmg: 640, spikeDelay: 0.35, spikes: 6, spikeDmg: 320, spikeR: 2.8, slow: 3 };
+export const PIERRO_R = { range: 22, jumps: 10, hop: 9, dmg: 120, stun: 1.4, strikeDelay: 0.55, strike: 160, strikeR: 3 };
 /** Seconds a floating damage number stays on screen. */
 export const DMG_NUM_LIFE = 0.9;
 
@@ -414,10 +426,10 @@ export interface HeroDef {
   tCd?: number;
 }
 export const HEROES: readonly HeroDef[] = [
-  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 13, qCd: 17 },
-  { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18 },
-  { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12 },
-  { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16 },
+  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 13, qCd: 17, rName: "Mahkota Bintang Beku", rCd: 9 },
+  { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18, rName: "Tombak Penghakiman Suci", rCd: 10 },
+  { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12, rName: "Tebasan Gletser Hitam", rCd: 8 },
+  { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16, rName: "Penjara Petir Fatui", rCd: 9 },
   { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
