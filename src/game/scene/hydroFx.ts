@@ -221,6 +221,7 @@ export function createHydroFx() {
   const mkMesh = (geo: THREE.BufferGeometry, mat: THREE.ShaderMaterial, order: number) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.visible = false; m.renderOrder = order; root.add(m); return m; };
   const slashMeshes = Array.from({ length: 8 }, () => mkMesh(arcGeo, crescentMat(), 7));
   const slashInner = Array.from({ length: 8 }, () => { const mm = crescentMat(); mm.uniforms["uC2"]!.value.set(CYAN); return mkMesh(arcGeo, mm, 7); });
+  const slashOuter = Array.from({ length: 8 }, () => { const mm = crescentMat(); mm.uniforms["uC1"]!.value.set(ICEB); mm.uniforms["uC2"]!.value.set(DEEP); mm.uniforms["uC3"]!.value.set(0x0a2a66); return mkMesh(arcGeo, mm, 6); });
   const fullMeshes = Array.from({ length: 3 }, () => mkMesh(ringGeo, crescentMat(), 7));
   const auraMeshes = Array.from({ length: 3 }, () => mkMesh(ringGeo, crescentMat(), 6));
   // ---- laser water jet: inti putih + arus air (shader) + selubung luar + sigil air raksasa
@@ -318,11 +319,18 @@ export function createHydroFx() {
         } else {
           const m = slashMeshes[si], mi = slashInner[si]; si++; if (!m || !mi) continue;
           const side = s.s % 2 ? -1 : 1, tilt = (s.s === 2 ? 0.55 : 0.28) * side;
-          for (const [mm, sc, a] of [[m, 1, 1.7], [mi, 0.78, 1.1]] as const) {
-            mm.visible = true; mm.position.set(s.x + Math.sin(s.yaw) * 0.3, 1.05, s.z + Math.cos(s.yaw) * 0.3);
-            mm.rotation.set(0, s.yaw, tilt, "YXZ"); mm.scale.set(side * s.r * sc, s.r * sc, s.r * sc * (0.9 + u * 0.15));
-            setU(mm, a * fade, head, 0.8, t);
+          const mo = slashOuter[si - 1];
+          for (const [mm, sc, a, lag] of [[m, 1, 1.9, 0], [mi, 0.78, 1.25, 0], [mo, 1.18, 0.9, 0.12]] as const) {
+            if (!mm) continue;
+            // REVISI: lapisan ke-3 (bayangan arus air biru tua) sedikit tertinggal → tebasan lebih tebal, panjang & megah
+            mm.visible = true; mm.position.set(s.x + Math.sin(s.yaw) * 0.3, 1.05 - lag, s.z + Math.cos(s.yaw) * 0.3);
+            mm.rotation.set(0, s.yaw - side * lag, tilt * (1 + lag), "YXZ"); mm.scale.set(side * s.r * sc, s.r * sc, s.r * sc * (0.9 + u * 0.2));
+            setU(mm, a * fade, Math.max(0, head - lag), 0.85, t);
           }
+          // kilatan di kepala tebasan + kabut air
+          const ha = s.yaw + side * (-1.25 + 2.5 * head);
+          billboard(cam); o.position.set(s.x + Math.sin(ha) * s.r * 0.95, 1.05, s.z + Math.cos(ha) * s.r * 0.95); o.scale.setScalar(1.6 * fade); put(glow, FOAM, 1.1 * fade);
+          o.scale.setScalar(2.8 * fade); put(glow, AQUA, 0.6 * fade);
         }
         // tetes air terlempar di sepanjang lengkung
         const arc = s.full ? TAU : 2.5, n = s.full ? 26 : 14;
@@ -332,7 +340,7 @@ export function createHydroFx() {
           put(drop, k % 2 ? FOAM : ICEB, (1 - u) * 1.3);
         }
       }
-      for (; si < slashMeshes.length; si++) { slashMeshes[si]!.visible = false; slashInner[si]!.visible = false; }
+      for (; si < slashMeshes.length; si++) { slashMeshes[si]!.visible = false; slashInner[si]!.visible = false; slashOuter[si]!.visible = false; }
       for (; fi < fullMeshes.length; fi++) fullMeshes[fi]!.visible = false;
       // ===== Rantai Abyss
       const E = FIRMAN.e;
@@ -398,6 +406,34 @@ export function createHydroFx() {
         m.scale.setScalar((0.85 + i * 0.12) * (jetOn ? 1.9 : 1));
         setU(m, 1.1 * k, 1, 0.55, t);
       });
+      // ===== REVISI PENCABUTAN PEDANG MEGAH (0–1.6 dtk pertama mode Pedang Hitam):
+      // pusaran air naik ke langit dari ujung pedang, sigil air di lantai, gelombang kejut berlapis, rantai hitam PECAH beterbangan
+      const drawU = swordOn ? FIRMAN.sword.dur - st.swordT : 9;
+      if (drawU < 1.6) {
+        const rise = sstep(0, 0.35, drawU), fade = 1 - sstep(0.9, 1.6, drawU), burst = sstep(0.3, 1.1, drawU);
+        o.quaternion.identity();
+        for (let c2 = 0; c2 < 3; c2++) {
+          const hh = (4 + c2 * 3.5) * rise;
+          o.position.set(p.x, 0, p.z); o.rotation.set(0, t * (4 + c2) * (c2 % 2 ? -1 : 1), 0); o.quaternion.setFromEuler(o.rotation);
+          o.scale.set(1.5 - c2 * 0.35 + burst * 0.6, hh + 0.01, 1.5 - c2 * 0.35 + burst * 0.6); put(column, c2 === 0 ? DEEP : c2 === 1 ? AQUA : FOAM, 1.1 * fade);
+        }
+        o.position.set(p.x, 0.08, p.z); o.rotation.set(0, t * 1.2, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(4 + burst * 6); put(floorSigil, AQUA, 1.4 * fade);
+        o.rotation.set(0, -t * 2, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(2 + burst * 9); put(floorSigil, STAR, 0.9 * fade);
+        for (let w2 = 0; w2 < 3; w2++) {
+          const u2 = clamp01((drawU - 0.3 - w2 * 0.15) / 0.8); if (u2 <= 0) continue;
+          o.rotation.set(0, w2 + t, 0); o.quaternion.setFromEuler(o.rotation); o.position.set(p.x, 0.07 + w2 * 0.01, p.z); o.scale.setScalar(2 + u2 * 16); put(ripple, w2 % 2 ? CYAN : FOAM, 1.3 * (1 - u2));
+        }
+        // rantai hitam pecah terlempar keluar
+        for (let c3 = 0; c3 < 8; c3++) {
+          const a3 = (c3 / 8) * TAU + 0.3, r0 = 0.6 + burst * 5.5, r1 = r0 + 1.4, y0 = 1.2 + Math.sin(c3 * 2.1) * 0.5 + burst * 1.2 - burst * burst * 1.8;
+          chainLine(p.x + Math.sin(a3) * r0, Math.max(0.2, y0), p.z + Math.cos(a3) * r0, p.x + Math.sin(a3 + 0.15) * r1, Math.max(0.2, y0 + 0.4), p.z + Math.cos(a3 + 0.15) * r1, fade * (1 - burst * 0.5), false, c3, t);
+        }
+        // semburan tetes & kilau di ujung pedang (di atas kepala)
+        spray(cam, p.x, 2.6, p.z, 30, clamp01(drawU / 1.3), 6, 5, 7.7, FOAM, 0.5);
+        billboard(cam); o.position.set(p.x, p.y + 3.2 * rise, p.z); o.scale.setScalar(4.5 * fade * (0.6 + rise * 0.6)); put(glow, FOAM, 1.2 * fade);
+        o.scale.setScalar(8 * fade * burst); put(glow, AQUA, 0.7 * fade);
+        for (let k4 = 0; k4 < 24; k4++) { billboard(cam, t * 3 + k4); const a4 = hash(k4) * TAU, rr = burst * (3 + hash(k4 + 4) * 6); o.position.set(p.x + Math.sin(a4) * rr, 0.6 + hash(k4 * 2) * 4 * rise, p.z + Math.cos(a4) * rr); o.scale.setScalar(0.35 + hash(k4 * 5) * 0.4); put(star, k4 % 3 ? CYAN : FOAM, fade); }
+      }
       // REVISI ulti MEGAH: pusaran air menjulang (tornado berlapis) + bintang air mengorbit di sekitar Firman
       if (jetOn) {
         const J0 = st.jet!, Q0 = FIRMAN.q, tE = Q0.aim + Q0.thrust + Q0.sweep + 0.35;
