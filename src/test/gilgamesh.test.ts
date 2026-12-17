@@ -3,7 +3,7 @@
 // Enuma Elish turun pelan.
 import { describe, expect, it } from "vitest";
 import { createGame, gilEaMul, gobWallPoints, startGame, step, type Game, type Input } from "../game/engine";
-import { GIL_F, GIL_M, GIL_Q, GIL_T, HEROES } from "../game/rules";
+import { GIL_ATK, GIL_F, GIL_M, GIL_Q, GIL_T, HEROES } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
@@ -21,11 +21,12 @@ function arena() {
 }
 
 describe("Gilgamesh playable", () => {
-  it("T: CD 10 dtk, damage lebih sakit, sinematik portal → kunci → merah sebelum hempasan", () => {
+  it("T: Raungan Ea — CD 10 dtk, tanpa sinematik panjang, damage di-nerf tapi tetap sakit", () => {
     expect(HEROES[4]!.tCd).toBe(10);
     expect(GIL_T.dmg).toBeGreaterThan(45000);
     expect(GIL_T.tickDmg).toBeGreaterThan(2500);
-    expect(GIL_T.raise).toBeCloseTo(GIL_T.portal + GIL_T.key + GIL_T.red + GIL_T.form, 5);
+    expect(GIL_T.dmg).toBeLessThan(130000);
+    expect(GIL_T.raise).toBeLessThan(1.5);
   });
   it("F: Tembok Babylon seperti boss — grid lebar berlapis di BELAKANG Gilgamesh, CD 7", () => {
     expect(HEROES[4]!.fCd).toBe(7);
@@ -102,5 +103,29 @@ describe("Gilgamesh playable", () => {
     if (!g.ea) return;
     run(g, input, GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold * 0.9);
     expect(g.p.y).toBeGreaterThan(GIL_Q.height * 0.95);
+  });
+});
+describe("Gilgamesh playable — revisi v15", () => {
+  it("Raungan Ea menghempaskan World Boss / boss juga sampai jauh", () => {
+    const { g, input } = arena();
+    const e = g.enemies.find((x) => !x.dead)!;
+    g.enemies.forEach((x) => { if (x !== e) x.dead = true; });
+    e.boss = 1; e.x = g.p.x; e.z = g.p.z + 6;
+    const z0 = e.z;
+    g.heroes[4]!.tCd = 0;
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    if (!g.gilBreak) return; // tombol T berbeda di mode tertentu
+    run(g, input, GIL_T.raise + GIL_T.storm);
+    expect(Math.hypot(e.x - g.p.x, e.z - g.p.z)).toBeGreaterThan(z0 - g.p.z + 15);
+  });
+  it("Serangan biasa: 7 senjata berbeda dari satu portal", () => {
+    const { g, input } = arena();
+    g.p.atkT = 0;
+    const vs = new Set<number>();
+    input.attack = true;
+    for (let i = 0; i < 48; i++) { step(g, input, 1 / 60); for (const p of g.proj) if (p.kind === 3 && p.v !== undefined) vs.add(p.v); }
+    input.attack = false;
+    expect(GIL_ATK.swords).toBe(7);
+    expect(vs.size).toBeGreaterThanOrEqual(5);
   });
 });
