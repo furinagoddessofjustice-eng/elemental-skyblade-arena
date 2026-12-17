@@ -341,20 +341,26 @@ export const ANA_Q = { nuke: 1450, radius: 11 };
 
 /** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
 export const GIL_ATK = { swords: 3, dmg: 120, interval: 0.4, speed: 34 };
-export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 250, hitR: 1.7, rMin: 18, rMax: 25, yMin: 4, yMax: 16, spacing: 3.5, speed: 48, hover: 5, stuck: 0.6 };
+export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 250, hitR: 1.7, rMin: 18, rMax: 25, yMin: 7, yMax: 20, spacing: 3.5, speed: 48, hover: 9, stuck: 0.6 };
 export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
+/** SKILL BARU Gilgamesh playable (T) "Hempasan Aura Ea" — seperti Break Fase 3 World Boss (Fate/Zero, Gilgamesh vs Iskandar):
+ *  Gilgamesh melayang, mengangkat Ea yang berputar (garis merah mengalir ke Ea), lalu MENGHEMPASKAN topan aura merah-hitam
+ *  berlistrik ke depan. Kerucut sepanjang `len` (sudut ±`half` rad): hantaman inti `dmg` + gelombang topan `tickDmg` tiap `tick` dtk
+ *  selama `storm` dtk, mob terdorong jauh `push`. Kebal selama skill. */
+export const GIL_T = { cd: 16, raise: 0.95, storm: 1.5, len: 34, half: 0.62, dmg: 45000, tick: 0.25, tickDmg: 2500, push: 16, height: 5 };
 export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
 export const GIL_Q = {
   cost: 100,
   cd: 26,
-  rise: 0.9,
-  spin: 1.1,
+  rise: 1.2,
+  spin: 1.4,
   strike: 0.45,
-  /** REVISI v8: Enuma Elish playable dibuff (25000 → 34000). */
-  nuke: 34000,
+  /** REVISI: Enuma Elish playable dibuff jadi ±100.000 damage. */
+  nuke: 100000,
   slow: 0.5,
   slowScale: 0.3,
-  height: 14,
+  /** REVISI: Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
+  height: 30,
   text: "ENUMA ELISH",
 };
 
@@ -395,8 +401,9 @@ export const ARTHUR_R = { cd: 3, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5
  *  Tiap dash Seal Thirteen (R) = 1 segel. Segel habis dipakai saat Excalibur dilepaskan. */
 /** REVISI v8: skill E juga memberi 2 segel. */
 export const ARTHUR_SEAL = { need: 13, fromE: 2, knights: ["Bedivere", "Gareth", "Lamorak", "Gawain", "Kay", "Palamedes", "Agravain", "Tristan", "Mordred", "Lancelot", "Galahad", "Percival", "Arthur"] as const };
-/** REVISI v8: Excalibur dinerf lagi (16000 → 10000); ledakan tetap luas (radius 15). */
-export const ARTHUR_Q = { cd: 12, nuke: 10000, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8, blast: 15 };
+/** REVISI: Excalibur memakai pengali damage Arthur sendiri (x5, bug pengali x8 Rinnedottir dihapus).
+ *  Ledakan inti 12.500 x5 x1,45 (buff segel terbuka) = ±90.000 — sedikit di bawah Enuma Elish (100.000). */
+export const ARTHUR_Q = { cd: 12, nuke: 12500, buffDur: 10, dmgBuff: 0.45, range: 38, width: 8, blast: 15 };
 
 export const CRIT = { rate: 0.05, damage: 0.50 };
 export function criticalStats(buffed: boolean) {
@@ -417,7 +424,10 @@ export const PEGASUS = { dur: 14, rise: 0.8, dive: 0.75, high: 7.5, back: 5, dmg
  *  - Il Capitano "Tebasan Gletser Hitam": menerjang lurus (kebal), tebasan sabit obsidian lalu duri es meletus di sepanjang jalur.
  *  - Pierro "Penjara Petir Fatui": petir berantai melompat ke ≤10 musuh (stun mob), lalu sambaran petir susulan di tiap target.
  */
-export const ANA_R = { warn: 0.45, waves: [{ r: 4.5, dmg: 260 }, { r: 7.5, dmg: 300 }, { r: 11, dmg: 520 }] as const, gap: 0.32, freeze: 2.2, slow: 4, shredDur: 6 };
+export const ANA_R = { warn: 0.45, waves: [{ r: 4.5, dmg: 260 }, { r: 7.5, dmg: 300 }, { r: 11, dmg: 520 }] as const, gap: 0.32, freeze: 2.2, slow: 4, shredDur: 6,
+  /** REVISI: setelah mahkota meledak, SELURUH ARENA membeku 10 dtk secara OFF-FIELD (tetap jalan walau ganti hero):
+   *  lantai jadi es, semua mob & elite membeku di tempat, boss diperlambat berat, damage Cryo berkala tiap detik. */
+  frost: { dur: 10, tick: 1, dmg: 70, bossSlow: 0.6 } };
 export const RIN_R = { targets: 8, range: 24, delay: 0.55, gap: 0.08, dmg: 520, r: 3.2, heal: 0.12, critDur: 5, nova: 380, novaR: 7 };
 export const CAP_R = { len: 11, w: 3.2, dash: 0.24, dmg: 640, spikeDelay: 0.35, spikes: 6, spikeDmg: 320, spikeR: 2.8, slow: 3 };
 export const PIERRO_R = { range: 22, jumps: 10, hop: 9, dmg: 120, stun: 1.4, strikeDelay: 0.55, strike: 160, strikeR: 3 };
@@ -438,17 +448,17 @@ export interface HeroDef {
   tCd?: number;
 }
 export const HEROES: readonly HeroDef[] = [
-  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 13, qCd: 17, rName: "Mahkota Bintang Beku", rCd: 9 },
+  { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 8, qCd: 17, rName: "Mahkota Bintang Beku", rCd: 9 },
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18, rName: "Tombak Penghakiman Suci", rCd: 10 },
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12, rName: "Tebasan Gletser Hitam", rCd: 8 },
   { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16, rName: "Penjara Petir Fatui", rCd: 9 },
-  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7 },
+  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7, tName: "Hempasan Aura Ea", tCd: 16 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
   { name: "Rukkhadevata", element: "Dendro", eName: "Sanctuary of Skandha", qName: "Heart of Irminsul", eCd: 5, qCd: 25, rName: "Taman Sumeru", rCd: 14, tName: "Jerat Akar Kusuma", tCd: 16 },
   { name: "Firman", element: "Air", eName: "Rantai Abyss", qName: "Tebasan Water Jet", eCd: 4, qCd: 12, rName: "Grimoire Bintang Biru", rCd: 6, tName: "Pedang Hitam Grimoire", tCd: 12 },
-  { name: "Xbalaque", element: "Pyro", eName: "Aura Api Purba", qName: "Meteor Matahari Purba", eCd: 14, qCd: 24, rName: "Sinar Api Natlan", rCd: 9, tName: "Tendangan Elang Api", tCd: 8 },
+  { name: "Xbalaque", element: "Pyro", eName: "Aura Api Purba", qName: "Meteor Matahari Purba", eCd: 14, qCd: 15, rName: "Sinar Api Natlan", rCd: 9, tName: "Tendangan Elang Api", tCd: 8 },
 ];
 /** Indeks hero baru di HEROES. */
 export const GHOST_HERO = 6;
@@ -527,11 +537,12 @@ export const XBAL_HERO = 10;
  *    (tidak bisa membunuh Xbalaque sendiri).
  */
 export const XBAL = {
-  atk: { dmg: [64, 68, 78, 150] as const, range: 3.6, half: 0.95, dur: [0.24, 0.24, 0.32, 0.5] as const, waveLen: 5.5, blastR: 3 },
+  /** REVISI: serangan biasa dibuff & SEMUA pukulan otomatis mengejar musuh (tangan kosong) sejauh `chase`. */
+  atk: { dmg: [110, 118, 132, 250] as const, range: 3.6, half: 0.95, dur: [0.24, 0.24, 0.32, 0.5] as const, waveLen: 5.5, blastR: 3, chase: 12, chaseT: 0.12 },
   /** 7 jurus selama Aura Api: jab ganda, straight api, backfist putar, tendangan memutar, lutut + uppercut, 100 tinju, tendangan kapak naga api. */
   aura: {
     dur: 12, openDmg: 140, openR: 6,
-    dmg: [95, 150, 165, 190, 230, 60, 520] as const,
+    dmg: [135, 210, 230, 265, 320, 85, 720] as const,
     dur7: [0.28, 0.34, 0.38, 0.42, 0.46, 0.75, 0.66] as const,
     range: [3.8, 6.5, 4.6, 5.2, 4.4, 4.2, 6.5] as const,
     flurry: 7, finR: 6.5,
@@ -542,7 +553,9 @@ export const XBAL = {
   t: { rise: 0.45, hang: 0.12, dive: 0.22, height: 7, range: 14, dmg: 560, r: 6.5, zoneT: 4, zoneDmg: 40 },
   q: {
     crouch: 0.5, rise: 1.0, apex: 1.0, dive: 0.85, after: 0.9, height: 80,
-    hpCost: 0.7, dmg: 3400, r: 19, coreR: 8, coreMul: 1.5, zoneT: 5, zoneDmg: 70, burn: 6,
+    /** REVISI: nuke ±150.000 (auto kritikal), tanah bekas meteor terbakar 5 dtk, setelah mendarat semua serangan
+     *  auto kritikal 8 dtk. CD 15 dtk & tiap skill khusus (E/R/T) memotong CD meteor `cdCut` dtk. */
+    hpCost: 0.7, dmg: 9500, r: 19, coreR: 8, coreMul: 1.5, zoneT: 5, zoneDmg: 90, burn: 5, critDur: 8, cdCut: 1.5,
   },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
