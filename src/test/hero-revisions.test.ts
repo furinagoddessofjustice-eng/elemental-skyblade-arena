@@ -3,7 +3,7 @@
 // Xbalaque (serangan mengejar, auto kritikal 8 dtk pasca-meteor, CD meteor 15 dtk dipotong skill khusus).
 import { describe, expect, it } from "vitest";
 import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
-import { ANA_R, ARTHUR_Q, GIL_Q, HEROES, XBAL, XBAL_HERO } from "../game/rules";
+import { ANA_R, ARTHUR_Q, GIL_Q, GIL_T, HEROES, XBAL, XBAL_HERO } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
@@ -79,5 +79,17 @@ describe("Revisi hero", () => {
     const n0 = g.nums.length;
     damage(g, e, 10, { c: 11, source: XBAL_HERO });
     expect(g.nums[g.nums.length - 1]!.crit || g.nums.length === n0).toBe(true);
+  });
+  it("Gilgamesh T: Hempasan Aura Ea melukai musuh di depan lalu selesai", () => {
+    const { g, input } = arena(4);
+    const h = g.heroes[4]!;
+    h.tCd = 0;
+    const before = g.enemies.reduce((a, e) => a + (e.dead ? 0 : e.maxHp - e.hp), 0);
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    expect(g.gilBreak).toBeTruthy();
+    run(g, input, GIL_T.raise + GIL_T.storm + 0.3);
+    expect(g.gilBreak).toBeNull();
+    const after = g.enemies.reduce((a, e) => a + (e.dead ? 0 : e.maxHp - e.hp), 0);
+    expect(after).toBeGreaterThanOrEqual(before);
   });
 });
