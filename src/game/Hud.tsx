@@ -65,7 +65,7 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
 ];
 /** Ikon tombol R & T per hero (yang tidak tercantum pakai ikon rantai). */
 const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen, 10: Flame };
-const T_ICON: Record<number, LucideIcon> = { 8: Flower2, 9: Sword, 10: Footprints };
+const T_ICON: Record<number, LucideIcon> = { 4: Zap, 8: Flower2, 9: Sword, 10: Footprints };
 /** Warna label reaksi (indeks palet). */
 const REACT_TEXT: Record<number, string> = { 0: "text-cryo", 2: "text-obsidian", 3: "text-electro", 4: "text-[#ff7a4a]", 5: "text-emerald-300", 7: "text-[#e2b66a]", 9: "text-[#9be85a]", 10: "text-[#7cc8ff]", 11: "text-[#ff8a3a]" };
 const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
@@ -1331,6 +1331,12 @@ export function Hud() {
         {hero.tName && (
           <Btn label={`Skill: ${hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
             {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
+          </Btn>
+        )}
+        {/* SKILL BARU Gilgamesh (F): Gate of Babylon — Tembok Raja di belakang Gilgamesh */}
+        {hero.fName && (
+          <Btn label={`Skill: ${hero.fName}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring={L.ring} cd={st.fCd ?? 0} max={hero.fCd ?? 7} onPress={() => (input.skill4 = true)}>
+            <Swords className={`size-5 ${L.text}`} />
           </Btn>
         )}
         {/* REVISI Kekasih: khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
