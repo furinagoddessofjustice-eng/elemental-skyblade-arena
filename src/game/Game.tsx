@@ -182,7 +182,7 @@ function syncHud() {
     left: g.enemies.length,
     kills: g.kills,
     active: g.active,
-    heroes: g.heroes.map((h) => ({ rCd: h.rCd, tCd: h.tCd ?? 0, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
+    heroes: g.heroes.map((h) => ({ rCd: h.rCd, tCd: h.tCd ?? 0, fCd: h.fCd ?? 0, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
     switchCd: g.switchCd,
     loversOn: loversReady(g),
     loversCd: g.loversCd,
@@ -318,7 +318,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     xcam.current += ((xbalSky ? 1 : 0) - xcam.current) * (1 - Math.exp(-3 * dt));
     const gilSky = game.active === 4 && !!game.ea;
     gcam.current += ((gilSky ? 1 : 0) - gcam.current) * (1 - Math.exp(-2.5 * dt));
-    tgt.current.y += (p.y * (1 - 0.4 * gcam.current) + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * (xbalSky ? 1 - Math.exp(-14 * dt) : k);
+    // REVISI: saat Enuma Elish kamera IKUT Gilgamesh naik & turun (target = tinggi tubuhnya), sedikit mundur agar Ea & hempasan terlihat
+    tgt.current.y += (p.y * (1 - 0.1 * gcam.current) + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * (xbalSky ? 1 - Math.exp(-14 * dt) : gilSky ? 1 - Math.exp(-9 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
     const portrait = st.size.height > st.size.width;
@@ -579,6 +580,8 @@ export default function GameScreen() {
       if (c === "KeyE") input.skill = true;
       else if (c === "KeyR") input.skill2 = true;
       else if (c === "KeyG") input.lovers = true;
+      else if (c === "KeyT") input.skill3 = true;
+      else if (c === "KeyF") input.skill4 = true;
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
