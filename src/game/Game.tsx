@@ -21,6 +21,7 @@ import { createHydroFx } from "./scene/hydroFx";
 import { createPyroFx } from "./scene/pyroFx";
 import { createAnaFrostFx } from "./scene/anaFrostFx";
 import { createGilEaFx } from "./scene/gilEaFx";
+import { createGilMeroFx } from "./scene/gilMeroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
@@ -236,6 +237,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const anaFrostFx = useMemo(createAnaFrostFx, []);
   // REVISI Gilgamesh playable: Enuma Elish dengan sinematik setara World Boss Gilgamesh
   const gilEaFx = useMemo(createGilEaFx, []);
+  const gilMeroFx = useMemo(createGilMeroFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
@@ -467,6 +469,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("hydroFx", () => hydroFx.update(game, t, c));
     guard("pyroFx", () => pyroFx.update(game, t, c));
     guard("gilEaFx", () => { if (lobby) gilEaFx.root.visible = false; else gilEaFx.update(game, t, c); });
+    guard("gilMeroFx", () => { if (lobby) gilMeroFx.root.visible = false; else gilMeroFx.update(game, t); });
     guard("anaFrostFx", () => { if (lobby) anaFrostFx.root.visible = false; else anaFrostFx.update(game, t, c); });
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
@@ -523,6 +526,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={pyroFx.root} />
       <primitive object={anaFrostFx.root} />
       <primitive object={gilEaFx.root} />
+      <primitive object={gilMeroFx.root} />
     </>
   );
 }
