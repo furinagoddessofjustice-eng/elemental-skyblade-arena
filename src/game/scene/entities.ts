@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { playableEaTip } from "./gilEaFx";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, loversPose, type Fx, type Game } from "../engine";
-import { CAP_Q, PEGASUS, GIL_E, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
+import { CAP_Q, PEGASUS, GIL_E, GIL_F, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
 import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, RUKKHA_HERO } from "../rules";
@@ -633,12 +633,16 @@ export function createEntities() {
   const GOLD=0xffd257,PALE=0xfff4c8,DEEP=0xd99a2a;
   const geoOf=(b:PB,kind:"lit"|"glow"="lit")=>{const geo=b.geometry(kind);if(!geo)throw new Error("Missing Gilgamesh geometry");return geo;};
   // Harta GOB yang sama dengan boss Gilgamesh (pedang, tombak, flamberge, kapak ganda) — lihat treasury.ts
-  const weaponGeos=treasureGeometries().slice(0,4);
-  // Worst-case RNG may select the same weapon for all 250 shots.
-  const blades=weaponGeos.map(geo=>inst(geo,m.lit,GIL_E.weapons));
+  // REVISI: 10 jenis harta (pedang, tombak, flamberge, kapak + 6 senjata pusaka) — 4 pertama dipakai E, semua dipakai Tembok Raja (F)
+  const weaponGeos=treasureGeometries().slice(0,GIL_F.variants);
+  // Worst-case RNG may select the same weapon for all shots (E 250 + F 140).
+  const bladeCap=weaponGeos.map((_,i)=>i<4?GIL_E.weapons+GIL_F.weapons:GIL_F.weapons);
+  /** Senjata pusaka (indeks ≥4) lebih panjang — diperkecil agar seimbang dengan pedang harta. */
+  const bladeScale=weaponGeos.map((_,i)=>i<4?1:0.78);
+  const blades=weaponGeos.map((geo,i)=>inst(geo,m.lit,bladeCap[i]!));
   // Aura emas membungkus setiap senjata harta (seperti Gate of Babylon raksasa)
   const gobAuraMat=goldAuraMaterial(0.4);
-  const bladeAura=weaponGeos.map(geo=>inst(geo,gobAuraMat,GIL_E.weapons));
+  const bladeAura=weaponGeos.map((geo,i)=>inst(geo,gobAuraMat,bladeCap[i]!));
   const swordGeo=weaponGeos[0];if(!swordGeo)throw new Error("Missing golden sword");
   const goldSwords=inst(swordGeo,m.lit,24);
   const goldSwordAura=inst(swordGeo,gobAuraMat,24);
@@ -2542,9 +2546,15 @@ export function createEntities() {
     };
     const gate=g.gate;
     if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
-    const nbl=[0,0,0,0];
-    for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=GIL_E.weapons)continue;
-      o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar(b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1);o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
+    // SKILL BARU F Tembok Raja: portal sejajar rapi di belakang Gilgamesh, semuanya menghadap arah yang SAMA (bidang datar)
+    const wall=g.gobWall;
+    if(wall){const wx=wall.fx-g.p.x,wz=wall.fz-g.p.z,wl=Math.hypot(wx,wz)||1,ux=wx/wl,uz=wz/wl;
+      const close=Math.min(1,Math.max(0,(GIL_F.dur-wall.t)/0.35));
+      wall.pts.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(wall.t-(i%GIL_F.cols)*0.03-Math.floor(i/GIL_F.cols)*0.05)/GIL_F.open));
+        portal(q.x,q.y,q.z,q.x+ux*10,q.y,q.z+uz*10,1.05*open*close*(1+Math.sin(t*6+i)*0.04));});}
+    const nbl=weaponGeos.map(()=>0);
+    for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=(bladeCap[b.v]??0))continue;
+      o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar((b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1)*(bladeScale[b.v]??1));o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
       o.scale.set(o.scale.x*1.35,o.scale.y*1.35,o.scale.z*1.08);o.updateMatrix();bladeAura[b.v]?.setMatrixAt(n,o.matrix);
     }
     blades.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
