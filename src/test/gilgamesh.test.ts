@@ -2,8 +2,8 @@
 // Revisi Gilgamesh playable: T sinematik (CD 10, damage naik), F Tembok Raja di belakang (CD 7, portal sejajar, senjata bervariasi),
 // Enuma Elish turun pelan.
 import { describe, expect, it } from "vitest";
-import { createGame, gobWallPoints, startGame, step, type Game, type Input } from "../game/engine";
-import { GIL_F, GIL_Q, GIL_T, HEROES } from "../game/rules";
+import { createGame, gilEaMul, gobWallPoints, startGame, step, type Game, type Input } from "../game/engine";
+import { GIL_F, GIL_M, GIL_Q, GIL_T, HEROES } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
@@ -27,32 +27,61 @@ describe("Gilgamesh playable", () => {
     expect(GIL_T.tickDmg).toBeGreaterThan(2500);
     expect(GIL_T.raise).toBeCloseTo(GIL_T.portal + GIL_T.key + GIL_T.red + GIL_T.form, 5);
   });
-  it("F: Tembok Raja — portal sejajar rapi di BELAKANG Gilgamesh, jarak sedang, CD 7", () => {
+  it("F: Tembok Babylon seperti boss — grid lebar berlapis di BELAKANG Gilgamesh, CD 7", () => {
     expect(HEROES[4]!.fCd).toBe(7);
-    const pts = gobWallPoints(0, 0, 0, 0, 20);
+    expect(HEROES[4]!.fName).toContain("Enkidu");
+    const pts = gobWallPoints(0, GIL_F.hover, 0, 0, 20);
     expect(pts.length).toBe(GIL_F.cols * GIL_F.rows);
-    // semua portal di bidang yang sama (z sama) di belakang (z < 0), tidak terlalu jauh/dekat
-    for (const q of pts) { expect(q.z).toBeCloseTo(-GIL_F.back, 5); expect(q.y).toBeGreaterThan(1); }
-    expect(GIL_F.back).toBeGreaterThan(1.5); expect(GIL_F.back).toBeLessThan(5);
-    // jarak antar portal dalam satu baris seragam (sejajar)
-    const row = pts.slice(0, GIL_F.cols).map((q) => q.x).sort((a, b) => a - b);
-    for (let i = 1; i < row.length; i++) expect(row[i]! - row[i - 1]!).toBeCloseTo(GIL_F.gapX, 5);
+    expect(pts.length).toBeGreaterThanOrEqual(40);
+    for (const q of pts) { expect(q.z).toBeLessThan(0); expect(q.y).toBeGreaterThan(GIL_F.hover); }
+    const xs = pts.map((q) => q.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(25);
   });
-  it("F: menembakkan senjata bervariasi, melukai musuh, lalu selesai & terkena cooldown", () => {
+  it("F: terbang, rantai Enkidu mengejar & menjerat DULU, baru Tembok Babylon terbuka & menembak", () => {
     const { g, input } = arena();
     const e = g.enemies.find((x) => !x.dead)!;
-    e.x = g.p.x; e.z = g.p.z + 10;
+    g.enemies.forEach((x) => { if (x !== e) x.dead = true; });
+    e.x = g.p.x; e.z = g.p.z + 14;
     const hp0 = e.hp;
     g.heroes[4]!.fCd = 0;
     input.skill4 = true; step(g, input, 1 / 60); input.skill4 = false;
     expect(g.gobWall).toBeTruthy();
+    expect(g.chains).toBeTruthy();
+    expect(g.gobWall!.on).toBe(false);
     expect(g.heroes[4]!.fCd).toBeGreaterThan(6.5);
+    let opened = false, caughtFirst = false;
     const kinds = new Set<number>();
-    for (let i = 0; i < 60 * 2; i++) { step(g, input, 1 / 60); g.blades.forEach((b) => kinds.add(b.v)); }
+    for (let i = 0; i < 60 * 3; i++) {
+      step(g, input, 1 / 60);
+      if (g.gobWall?.on && !opened) { opened = true; caughtFirst = !!g.chains?.caught; }
+      g.blades.forEach((b) => kinds.add(b.v));
+    }
+    expect(opened).toBe(true);
+    expect(caughtFirst).toBe(true);
+    expect(g.p.y).toBeGreaterThan(3);
     expect(kinds.size).toBeGreaterThan(4);
-    run(g, input, GIL_F.dur);
+    run(g, input, GIL_F.dur + GIL_F.wait);
     expect(g.gobWall).toBeNull();
     expect(e.hp).toBeLessThan(hp0);
+  });
+  it("R: Merodach bisa di-spam 3x, tiap kena menambah damage Ea, lalu cooldown", () => {
+    expect(HEROES[4]!.rName).toBe("Merodach");
+    const { g, input } = arena();
+    const e = g.enemies.find((x) => !x.dead)!;
+    g.enemies.forEach((x) => { if (x !== e) x.dead = true; });
+    const h = g.heroes[4]!;
+    h.rCd = 0;
+    for (let n = 0; n < GIL_M.charges; n++) {
+      e.x = g.p.x; e.z = g.p.z + 5;
+      input.skill2 = true; step(g, input, 1 / 60); input.skill2 = false;
+      run(g, input, GIL_M.gap + 0.1);
+    }
+    expect(g.gilMero!.stacks).toBe(GIL_M.charges);
+    expect(gilEaMul(g)).toBeCloseTo(1 + GIL_M.charges * GIL_M.eaBuff, 5);
+    expect(h.rCd).toBeGreaterThan(GIL_M.cd - 2);
+    expect(g.gilMero!.charges).toBe(0);
+    run(g, input, GIL_M.cd + 0.2);
+    expect(g.gilMero!.charges).toBe(GIL_M.charges);
   });
   it("Q: Enuma Elish turun pelan (tidak jatuh dalam 1 dtk)", () => {
     expect(GIL_Q.descend).toBeGreaterThan(1.5);
@@ -64,5 +93,14 @@ describe("Gilgamesh playable", () => {
     run(g, input, GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + 1);
     expect(g.ea).toBeTruthy();
     expect(g.p.y).toBeGreaterThan(2);
+  });
+  it("Q: Gilgamesh tetap melayang sampai efek Ea habis, baru turun", () => {
+    const { g, input } = arena();
+    g.heroes[4]!.qCd = 0;
+    (g as unknown as { energy: number }).energy = 999;
+    input.burst = true; step(g, input, 1 / 60); input.burst = false;
+    if (!g.ea) return;
+    run(g, input, GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold * 0.9);
+    expect(g.p.y).toBeGreaterThan(GIL_Q.height * 0.95);
   });
 });
