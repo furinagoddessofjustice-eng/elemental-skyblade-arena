@@ -35,6 +35,7 @@ import {
   Sprout,
   Eye,
   type LucideIcon,
+  createLucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
 import { useSettings, type Quality } from "./settings";
@@ -65,7 +66,20 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
 ];
 /** Ikon tombol R & T per hero (yang tidak tercantum pakai ikon rantai). */
 const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen, 10: Flame };
-const T_ICON: Record<number, LucideIcon> = { 4: Zap, 8: Flower2, 9: Sword, 10: Footprints };
+/** REVISI v15: ikon "Raungan Ea" — Ea (tiga ruas silinder + gagang) dengan tiga busur gelombang raungan di depannya. */
+const EaRoar = createLucideIcon("ea-roar", [
+  ["path", { d: "M4 21.5h6", key: "p0" }],
+  ["path", { d: "M7 21.5v-3", key: "p1" }],
+  ["path", { d: "M3.5 18.5h7", key: "p2" }],
+  ["path", { d: "M5 18.5v-5h4v5", key: "p3" }],
+  ["path", { d: "M5.4 13.5v-4.5h3.2v4.5", key: "p4" }],
+  ["path", { d: "M5.8 9v-4h2.4v4", key: "p5" }],
+  ["path", { d: "M7 5v-3", key: "p6" }],
+  ["path", { d: "M12 7a4.5 4.5 0 0 1 0 6.5", key: "p7" }],
+  ["path", { d: "M15 4.2a8.5 8.5 0 0 1 0 12", key: "p8" }],
+  ["path", { d: "M18 1.8a12 12 0 0 1 0 16.8", key: "p9" }],
+]) as LucideIcon;
+const T_ICON: Record<number, LucideIcon> = { 4: EaRoar, 8: Flower2, 9: Sword, 10: Footprints };
 /** Warna label reaksi (indeks palet). */
 const REACT_TEXT: Record<number, string> = { 0: "text-cryo", 2: "text-obsidian", 3: "text-electro", 4: "text-[#ff7a4a]", 5: "text-emerald-300", 7: "text-[#e2b66a]", 9: "text-[#9be85a]", 10: "text-[#7cc8ff]", 11: "text-[#ff8a3a]" };
 const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
