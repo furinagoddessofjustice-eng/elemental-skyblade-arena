@@ -25,9 +25,13 @@ function sigilTexture() {
   const ring = (r: number, w: number) => { x.lineWidth = w; x.beginPath(); x.arc(c, c, r, 0, TAU); x.stroke(); };
   ring(122, 6); ring(108, 2); ring(70, 3); ring(30, 2);
   for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; x.save(); x.translate(c + Math.cos(a) * 90, c + Math.sin(a) * 90); x.rotate(a); x.fillRect(-2, -8, 4, 16); x.restore(); }
-  x.lineWidth = 2; x.beginPath();
-  for (let i = 0; i <= 12; i++) { const a = (i / 12) * TAU * 5, px = c + Math.cos(a) * 104, py = c + Math.sin(a) * 104; i ? x.lineTo(px, py) : x.moveTo(px, py); }
-  x.stroke();
+  // REVISI (tanpa pentagram): lambang Gerbang Babylon — 12 baji paku (cuneiform) + cincin bunga matahari Uruk
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU; x.save(); x.translate(c + Math.cos(a) * 50, c + Math.sin(a) * 50); x.rotate(a);
+    x.beginPath(); x.moveTo(-14, -7); x.lineTo(14, 0); x.lineTo(-14, 7); x.closePath(); x.fill(); x.restore();
+  }
+  x.lineWidth = 2;
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + TAU / 24; x.beginPath(); x.arc(c + Math.cos(a) * 104, c + Math.sin(a) * 104, 5, 0, TAU); x.stroke(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
