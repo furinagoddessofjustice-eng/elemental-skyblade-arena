@@ -129,6 +129,12 @@ export function createGilEaFx() {
   const brkWind = inst(new THREE.CylinderGeometry(0.06, 0.3, 1, 4).rotateX(PI / 2), add(0xff4a28, 0.9), BWIND);
   const brkScarMat = new THREE.MeshBasicMaterial({ map: glowMap, color: 0xff1a08, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const brkScar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), brkScarMat); brkScar.renderOrder = 2; brk.add(brkScar);
+  // REVISI: bekas PARIT TOPAN milik T sendiri (merah-emas memanjang searah hempasan + garis angin), bukan retakan/galaksi Enuma Elish
+  const scarRoot = new THREE.Group(); scarRoot.visible = false;
+  const scarMat = new THREE.MeshBasicMaterial({ map: glowMap, color: 0xff5a1e, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const scarGold = new THREE.MeshBasicMaterial({ color: 0xffc84a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  const scarBed = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), scarMat); scarBed.renderOrder = 2; scarRoot.add(scarBed);
+  const scarLines = [-2, -1, 0, 1, 2].map((k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1).rotateX(-PI / 2).translate(0, 0.02, 0.5), scarGold); m.userData["k"] = k; m.renderOrder = 3; scarRoot.add(m); return m; });
   const brkFlash = glowSprite(0xffd0b0, 30, 0); root.add(brkFlash);
   // ===== REVISI T: sinematik pra-hempasan seperti Break Fase 3 boss — portal emas → KUNCI Ea (belum jadi) → langit merah & tirai merah → Ea terbentuk
   const cine = new THREE.Group(); root.add(cine); cine.visible = false;
@@ -357,6 +363,18 @@ export function createGilEaFx() {
       drawBolts(0.55 + Math.random() * 0.45, (0.3 + ch * 0.6) * pre, (0.12 + ch * 0.35) * pre);
     }
   }
+  const drawScar = (g: Game, t: number) => {
+    const sc = g.gilScar, b = g.gilBreak, blasting = !!b && b.t >= GIL_T.raise;
+    if (!sc || g.active !== 4 || blasting) { scarRoot.visible = false; return; }
+    const age = Math.max(0, sc.t - GIL_T.storm), k = Math.max(0, 1 - age / 1.6);
+    scarRoot.visible = k > 0; if (!scarRoot.visible) return;
+    if (!scarRoot.parent) root.parent?.add(scarRoot);
+    const L = 6 + GIL_T.len, W = Math.tan(GIL_T_HALF) * L;
+    scarRoot.position.set(sc.x, 0.1, sc.z); scarRoot.rotation.set(0, Math.atan2(sc.dx, sc.dz), 0);
+    scarBed.scale.set(W * 1.4, 1, L); scarMat.opacity = 0.55 * k * (0.85 + Math.sin(t * 9) * 0.15);
+    scarLines.forEach((m) => { const kk = m.userData["k"] as number; m.position.x = kk * W * 0.22; m.rotation.y = -kk * GIL_T_HALF * 0.35; m.scale.set(1, 1, L * (0.75 + 0.05 * Math.abs(kk))); });
+    scarGold.opacity = 0.7 * k;
+  };
   const hideAll = () => { root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = 0; };
   let lastT = 0;
   return {
@@ -365,6 +383,7 @@ export function createGilEaFx() {
       void cam;
       const dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
       const ea = g.ea;
+      drawScar(g, t);
       if (g.gilBreak && !ea && g.active === 4) {
         root.visible = true;
         clouds.forEach((c) => { c.s.visible = false; }); galaxy.visible = false; skyFlash.material.opacity = 0;
@@ -378,7 +397,7 @@ export function createGilEaFx() {
       root.visible = true;
       clouds.forEach((c) => { c.s.visible = true; });
       const p = g.p, T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin, T3 = T2 + GIL_Q.strike;
-      const ch = Math.min(1, ea.t / T3), struck = ea.t >= T3, u = struck ? Math.min(1, (ea.t - T3) / 0.9) : 0;
+      const ch = Math.min(1, ea.t / T3), struck = ea.t >= T3, u = struck ? Math.min(1, (ea.t - T3) / (GIL_Q.hold * 0.92)) : 0;
       const T = playableEaTip.ok ? playableEaTip : null;
       const cx = p.x, cy = p.y + 1.3, cz = p.z, tipX = T ? T.x : p.x, tipY = T ? T.y : p.y + 3.8, tipZ = T ? T.z : p.z, feetY = p.y;
       // awan badai
