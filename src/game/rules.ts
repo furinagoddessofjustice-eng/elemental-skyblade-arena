@@ -350,7 +350,9 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** REVISI: T kini memakai sinematik Break Fase 3 boss sebelum hempasan — portal emas terbuka → KUNCI Ea (belum jadi) keluar & diputar
  *  → langit memerah, tirai/garis merah turun dari langit menyatu ke kunci → Ea terbentuk → hempasan. `raise` = total sinematik.
  *  CD 16 → 10 dtk, damage dinaikkan (45.000 → 90.000, tick 2.500 → 5.000). */
-export const GIL_T = { cd: 10, portal: 0.55, key: 0.75, red: 1.2, form: 0.6, raise: 3.1, storm: 1.6, len: 36, half: 0.66, dmg: 90000, tick: 0.25, tickDmg: 5000, push: 16, height: 5 };
+export const GIL_T = { cd: 10, portal: 0.55, key: 0.75, red: 1.2, form: 0.6, raise: 3.1, storm: 2.8, len: 36, half: 0.85, dmg: 130000, tick: 0.25, tickDmg: 7000, push: 60, height: 5 };
+/** REVISI v13 T: jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
+ *  topan lebih lama (2.8 dtk), damage 90.000→130.000 & tick 5.000→7.000, mob terpental sampai tepi arena (`push` 60 m/dtk). */
 /** REVISI F "Enkidu: Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
  *  Gilgamesh TERBANG (`hover`), rantai Enkidu (jumlah = GIL_R.chains) melesat dari portal di sekeliling musuh & MENGEJAR
  *  lebih agresif (`chase`/`accel`), menjerat, lalu TEMBOK BABYLON raksasa (grid `cols`×`rows`, lebar `spread`, berlapis ke
