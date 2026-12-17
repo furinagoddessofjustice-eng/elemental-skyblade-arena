@@ -137,21 +137,33 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
     .add(lathe(torsoProf, 26), c.top, Z, Z, [1, 1, f ? 0.74 : 0.7])
     .add(new THREE.CylinderGeometry(0.039, 0.046, 0.18, 16), c.skin, [0, 0.52, 0.003]);
   if (f) tp.add(sph(0.062, 16, 12), c.top, [0.055, 0.31, 0.06]).add(sph(0.062, 16, 12), c.top, [-0.055, 0.31, 0.06]);
+  // REVISI ANATOMI: bahu menyatu ke badan (bukan bola engsel melayang) — otot trapezius melandai dari leher ke bahu
+  // + topi bahu (deltoid) tetap di badan yang menutup celah antara badan & pangkal lengan, untuk semua hero.
+  const ap = r.armL.position, sx = Math.abs(ap.x) || 0.2, sy = ap.y || 0.44;
+  const sh = new PB();
+  for (const s of [-1, 1]) {
+    sh.add(taper([[s * 0.035, sy + 0.06, -0.004], [s * (sx * 0.55), sy + 0.035, -0.004], [s * (sx * 0.92), sy + 0.005, 0]], 0.042 * w, 0.05 * w, 12, 14), arm)
+      .add(sph(0.06 * w, 18, 14), arm, [s * (sx * 0.84), sy - 0.004, 0], Z, [1.15, 0.92, f ? 0.82 : 0.88]);
+  }
+  sh.build(r.torso as THREE.Group);
   tp.build(r.torso as THREE.Group);
   const joints: Joints = { fore: [], shin: [] };
   for (const a of [r.armL, r.armR]) {
     if (c.jointed) {
       new PB()
-        .add(sph(0.058 * w, 16, 12), arm, [0, -0.01, 0])
+        .add(sph(0.06 * w, 18, 14), arm, [0, -0.01, 0])
+        // deltoid: pangkal lengan atas meruncing halus dari bahu (tidak patah dari bola ke tabung)
+        .add(new THREE.CylinderGeometry(0.045 * w, 0.059 * w, 0.16, 18), arm, [0, -0.08, 0])
         .add(capsule(0.044 * w, 0.2), arm, [0, -0.15, 0])
-        .add(sph(0.041 * w, 14, 10), arm, [0, -0.3, 0])
+        .add(sph(0.042 * w, 16, 12), arm, [0, -0.3, 0])
         .build(a as THREE.Group);
       const fore = new THREE.Group();
       fore.position.set(0, -0.3, 0);
       a.add(fore);
       new PB()
-        .add(sph(0.039 * w, 14, 10), arm, [0, 0, 0])
-        .add(new THREE.CylinderGeometry(0.04 * w, 0.032 * w, 0.24, 14), arm, [0, -0.13, 0])
+        .add(sph(0.041 * w, 16, 12), arm, [0, 0, 0])
+        // siku: pangkal lengan bawah sedikit masuk ke lengan atas agar tekukan tetap menyambung
+        .add(new THREE.CylinderGeometry(0.041 * w, 0.032 * w, 0.27, 16), arm, [0, -0.115, 0])
         .add(sph(0.04 * w, 14, 10), hand, [0, -0.3, 0.004], Z, [0.82, 1.15, 0.62])
         .add(capsule(0.012, 0.03, 8), hand, [0.026, -0.28, 0.016], [0.3, 0, -0.6])
         .build(fore);
@@ -159,7 +171,8 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
       continue;
     }
     new PB()
-      .add(sph(0.058 * w, 16, 12), arm, [0, -0.01, 0])
+      .add(sph(0.06 * w, 18, 14), arm, [0, -0.01, 0])
+      .add(new THREE.CylinderGeometry(0.045 * w, 0.059 * w, 0.16, 18), arm, [0, -0.08, 0])
       .add(capsule(0.044 * w, 0.2), arm, [0, -0.15, 0])
       .add(sph(0.04 * w, 14, 10), arm, [0, -0.3, 0])
       .add(new THREE.CylinderGeometry(0.04 * w, 0.032 * w, 0.24, 14), arm, [0, -0.43, 0])
