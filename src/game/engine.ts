@@ -219,6 +219,8 @@ export interface BFx { k: number; x: number; y: number; z: number; x2: number; y
 export interface Proj {
   source?: number;
   kind: 0 | 1 | 2 | 3; // golden sword, arrow, giant arrow, holy orb
+  /** REVISI v15: jenis senjata harta Gilgamesh (0-6) untuk serangan biasa beruntun. */
+  v?: number;
   x: number;
   y: number;
   z: number;
@@ -492,7 +494,7 @@ export interface Game {
   chains: Chains | null;
   ea: Ea | null;
   /** SKILL BARU Gilgamesh (T) "Hempasan Aura Ea": t = waktu berjalan, dx/dz = arah hempasan (dikunci saat dilepas), boom = hantaman inti sudah, tick = jeda gelombang topan. */
-  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number; mul?: number; len?: number } | null;
+  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number; mul?: number; len?: number; hitIds?: number[] } | null;
   /** SKILL BARU Gilgamesh F (Tembok Raja). */
   gobWall?: GobWall | null;
   gilMero?: GilMero | null;
@@ -1661,15 +1663,23 @@ function doBurst(g: Game) {
 }
 
 // ---------------------------------------------------------------- Gilgamesh
+/** REVISI v15: SATU portal emas terbuka di belakang bahu kanan, lalu 7 senjata BERBEDA melesat beruntun dari portal itu
+ *  (pedang → tombak → flamberge → kapak → pedang raksasa → tombak sabit → tombak api), cepat berganti-ganti. */
 function gilVolley(g: Game) {
-  const p = g.p, target = nearest(g, p.x, p.z, 22);
-  for (let i=0;i<GIL_ATK.swords;i++) sched(g,i*0.11,()=>{
-    const side=i===0?1:i===1?-1:0, cx=Math.cos(p.yaw), sx=Math.sin(p.yaw);
-    const x=p.x+cx*side*1.3-sx*0.6, z=p.z-sx*side*1.3-cx*0.6, y=p.y+(side===0?2.9:2);
-    const tx=target&&!target.dead?target.x:p.x+sx*14, tz=target&&!target.dead?target.z:p.z+cx*14;
+  const p = g.p, target = nearest(g, p.x, p.z, 24);
+  const cx0=Math.cos(p.yaw), sx0=Math.sin(p.yaw);
+  const px=p.x+cx0*1.1-sx0*0.7, pz=p.z-sx0*1.1-cx0*0.7, py=p.y+2.5;
+  const N=GIL_ATK.swords;
+  addFx(g,FX.GATE,px,py,pz,GIL_ATK.gap*N+0.3,1.15,p.yaw,1);
+  for (let i=0;i<N;i++) sched(g,0.05+i*GIL_ATK.gap,()=>{
+    if (g.active!==4) return;
+    const tg=target&&!target.dead?target:nearest(g,p.x,p.z,24);
+    // sedikit menyebar di mulut portal agar rentetan terlihat berganti senjata, bukan satu garis
+    const a=i*2.39, jx=Math.cos(a)*0.32, jy=Math.sin(a)*0.28;
+    const x=px+cx0*jx, z=pz-sx0*jx, y=py+jy;
+    const tx=tg?tg.x:p.x+sx0*14, tz=tg?tg.z:p.z+cx0*14;
     const l=Math.hypot(tx-x,tz-z)||1;
-    addFx(g,FX.GATE,x,y,z,0.5,0.55,Math.atan2(tx-x,tz-z),1);
-    g.proj.push({kind:3,source:4,x,y,z,vx:(tx-x)/l*GIL_ATK.speed,vz:(tz-z)/l*GIL_ATK.speed,life:1.1,dmg:GIL_ATK.dmg,pierce:false,r:0.55,hit:[],home:target&&!target.dead?target:null});
+    g.proj.push({kind:3,source:4,v:i%7,x,y,z,vx:(tx-x)/l*GIL_ATK.speed,vz:(tz-z)/l*GIL_ATK.speed,life:1.1,dmg:GIL_ATK.dmg,pierce:false,r:0.6,hit:[],home:tg});
     sfx(g,"gil_shot");
   });
 }
@@ -1766,7 +1776,7 @@ function gilBreakCast(g: Game, h: Game["heroes"][number]) {
   g.gilBreak = { t: 0, dx: dx / l, dz: dz / l, boom: false, tick: 0, len: gilBreakLen(g) };
   p.yaw = Math.atan2(dx, dz);
   p.castT = T.raise + T.storm + 0.3; p.atkT = 0; p.iframe = Math.max(p.iframe, p.castT + 0.2);
-  g.banner = { text: "HEMPASAN AURA EA", t: 1.6 };
+  g.banner = { text: "RAUNGAN EA", t: 1.4 };
   g.shake = Math.max(g.shake, 0.4);
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, 7, 0, 4);
   sfx(g, "ea_spin"); sfx(g, "gil_gate");
@@ -1778,16 +1788,11 @@ function gilBreakUpdate(g: Game, dt: number) {
   b.t += dt;
   if (g.active !== 4) { g.gilBreak = null; return; }
   if (b.t < T.raise) {
-    // Sinematik Break Fase 3: portal → kunci Ea → langit merah → Ea terbentuk (arah hempasan terus membidik target)
-    const k1 = T.portal, k2 = k1 + T.key, k3 = k2 + T.red;
-    const cross = (x: number) => prev < x && b.t >= x;
-    if (cross(k1)) { sfx(g, "gil_gate"); g.shake = Math.max(g.shake, 0.3); }
-    if (cross(k2)) { sfx(g, "ea_spin"); g.banner = { text: "LANGIT MEMERAH — EA TERBANGUN", t: 1.2 }; g.shake = Math.max(g.shake, 0.5); }
-    if (cross(k3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.7); }
+    // REVISI v15: tanpa sinematik kunci/langit merah — Ea langsung diangkat & berputar mengumpulkan raungan
+    if (Math.floor(b.t / 0.3) !== Math.floor(prev / 0.3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.2 + b.t * 0.3); }
     const t = lockTarget(g, T.len);
     if (t) { const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; }
     p.yaw = Math.atan2(b.dx, b.dz);
-    if (b.t > k2 && Math.floor(b.t / 0.22) !== Math.floor(prev / 0.22)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.25 + (b.t - k2) * 0.25); }
     return;
   }
   const LEN = b.len ?? GIL_T.len;
@@ -1801,6 +1806,7 @@ function gilBreakUpdate(g: Game, dt: number) {
     b.boom = true;
     b.mul = gilEaMul(g); gilEaConsume(g);
     for (const e of g.enemies) if (!e.dead && inCone(e, LEN)) damage(g, e, T.dmg * b.mul, { c: 4, source: 4 });
+    b.hitIds = g.enemies.filter((e) => !e.dead && inCone(e, LEN)).map((e) => e.id);
     addFx(g, FX.RING, p.x, 0.1, p.z, 1, 12, 0, 4);
     // REVISI: T memakai efek tanah SENDIRI (parit topan di gilEaFx) — tidak lagi memakai retakan Enuma Elish
     g.gilScar = { x: p.x, z: p.z, dx: b.dx, dz: b.dz, t: 0, len: LEN };
@@ -1817,9 +1823,14 @@ function gilBreakUpdate(g: Game, dt: number) {
     if (rnd() < 0.7) sfx(g, "thunder");
   }
   for (const e of g.enemies) {
-    if (e.dead || e.boss > 0 || e.kind === 2 || !inCone(e, reach)) continue;
-    // REVISI v13: knockback kuat — mob terpental searah hempasan sampai tertahan di TEPI arena
-    const q = constrainTerrain(g.wave, e.x + b.dx * T.push * dt, e.z + b.dz * T.push * dt);
+    if (e.dead || e.spawnT > 0) continue;
+    // REVISI v15: SEMUA musuh di area raungan — termasuk World Boss & boss — terhempas searah raungan sampai TEPI arena
+    // (yang sudah kena tetap terdorong walau sudah keluar kerucut, sampai mentok di tepi)
+    if (!inCone(e, reach) && !(b.hitIds ?? []).includes(e.id)) continue;
+    const ex = e.x - p.x, ez = e.z - p.z, d = Math.hypot(ex, ez) || 1;
+    const ux = b.dx * 0.75 + (ex / d) * 0.25, uz = b.dz * 0.75 + (ez / d) * 0.25, ul = Math.hypot(ux, uz) || 1;
+    const sp = T.push * (1 - Math.min(0.6, u * 0.6));
+    const q = constrainTerrain(g.wave, e.x + (ux / ul) * sp * dt, e.z + (uz / ul) * sp * dt);
     e.x = q.x; e.z = q.z;
   }
   if (b.t >= T.raise + T.storm) g.gilBreak = null;
