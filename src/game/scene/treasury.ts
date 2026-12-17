@@ -127,3 +127,39 @@ export function treasureGeometries(): THREE.BufferGeometry[] {
 export function goldAuraMaterial(opacity = 0.4) {
   return new THREE.MeshBasicMaterial({ color: 0xffcf4a, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 }
+/** REVISI v15: MERODACH HD untuk Gilgamesh playable — pedang suci lebar berbentuk daun: bilah putih-emas berlapis dengan
+ *  alur tengah biru bercahaya, tepi emas, crossguard bersayap tiga taji melengkung ke atas, cakram halo emas di belakang
+ *  guard dengan permata merah, gagang berbalut merah tua bercincin emas, pommel bulan sabit berpermata. Bilah ke +Z (±2.9 unit). */
+export function merodachHD(): PB {
+  const W = 0xfff8ea, W2 = 0xe9dcc0, G = 0xf0c24a, G2 = 0xc08a24, G3 = 0x8a5e14, BL = 0x46b8ff, RB = 0xd0182a, WR = 0x5a0c16;
+  // bilah: melebar sedikit di 2/3 atas (bentuk daun) lalu meruncing tajam
+  const prof: [number, number][] = [[0.1, 0.08], [0.115, 0.6], [0.13, 1.3], [0.15, 1.85], [0.13, 2.2], [0.08, 2.55], [0.0, 2.9]];
+  const blade = [...prof, ...prof.slice(0, -1).reverse().map(([x, z]) => [-x, z] as [number, number])];
+  const edge = blade.map(([x, z]) => [x * 1.14, z + (z > 0.2 ? 0.03 : 0)] as [number, number]);
+  const inner = prof.slice(0, -1).map(([x, z]) => [x * 0.62, z * 0.97] as [number, number]);
+  const innerB = [...inner, [0, 2.62] as [number, number], ...inner.slice().reverse().map(([x, z]) => [-x, z] as [number, number])];
+  const fuller: [number, number][] = [[-0.022, 0.2], [0.022, 0.2], [0.03, 1.8], [0, 2.35], [-0.03, 1.8]];
+  const pb = new PB()
+    .add(slabXZ(edge, 0.018), G)               // tepi emas tipis
+    .add(slabXZ(blade, 0.04), W)               // bilah putih
+    .add(slabXZ(innerB, 0.05), W2)             // lapisan tengah krem (bevel)
+    .add(slabXZ(fuller, 0.062), BL, Z0, Z0, 1, "glow"); // alur cahaya biru
+  // ukiran emas di pangkal bilah
+  for (let i = 0; i < 3; i++) pb.add(box(0.2 - i * 0.04, 0.056, 0.03), G, [0, 0, 0.16 + i * 0.09]);
+  // crossguard bersayap: tiga taji tiap sisi, melengkung ke arah bilah
+  const wing = (sd: number): [number, number][] => [[sd * 0.06, -0.06], [sd * 0.34, -0.02], [sd * 0.58, 0.12], [sd * 0.7, 0.4], [sd * 0.6, 0.26], [sd * 0.52, 0.3], [sd * 0.5, 0.16], [sd * 0.38, 0.2], [sd * 0.34, 0.08], [sd * 0.06, 0.08]];
+  for (const sd of [1, -1]) {
+    pb.add(slabXZ(wing(sd), 0.08), G).add(slabXZ(wing(sd).map(([x, z]) => [x * 0.86, z + 0.01] as [number, number]), 0.1), G2);
+    pb.add(sph(0.04, 8, 6), G, [sd * 0.7, 0, 0.4]).add(oct(0.035), RB, [sd * 0.36, 0.05, 0.03]);
+  }
+  // cakram halo emas di belakang guard + permata merah besar
+  pb.add(tor(0.2, 0.025, TAU, 28), G, [0, 0, 0.02], [PI / 2, 0, 0]).add(tor(0.14, 0.012, TAU, 24), G2, [0, 0, 0.02], [PI / 2, 0, 0]);
+  pb.add(oct(0.075), RB, [0, 0.05, 0.02]).add(oct(0.075), RB, [0, -0.05, 0.02]);
+  pb.add(sph(0.06, 10, 8), RB, [0, 0, 0.02], Z0, 1, "glow");
+  // gagang berbalut merah tua + cincin emas
+  pb.add(cyl(0.04, 0.046, 0.5, 10), WR, [0, 0, -0.3], [PI / 2, 0, 0]);
+  for (let i = 0; i < 5; i++) pb.add(tor(0.046, 0.01, TAU, 10), G2, [0, 0, -0.1 - i * 0.1]);
+  // pommel bulan sabit berpermata
+  pb.add(tor(0.09, 0.022, PI * 1.3, 16), G, [0, 0, -0.64], [0, PI / 2, PI * 0.85]).add(oct(0.05), BL, [0, 0, -0.62], Z0, 1, "glow").add(cone(0.03, 0.12, 6), G3, [0, 0, -0.76], [-PI / 2, 0, 0]);
+  return pb;
+}
