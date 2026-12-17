@@ -130,6 +130,92 @@ export function createGilEaFx() {
   const brkScarMat = new THREE.MeshBasicMaterial({ map: glowMap, color: 0xff1a08, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const brkScar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), brkScarMat); brkScar.renderOrder = 2; brk.add(brkScar);
   const brkFlash = glowSprite(0xffd0b0, 30, 0); root.add(brkFlash);
+  // ===== REVISI T: sinematik pra-hempasan seperti Break Fase 3 boss — portal emas → KUNCI Ea (belum jadi) → langit merah & tirai merah → Ea terbentuk
+  const cine = new THREE.Group(); root.add(cine); cine.visible = false;
+  const gold = (c: number, op = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: op < 1, opacity: op, fog: false });
+  const cinePortal = new THREE.Group(); cine.add(cinePortal);
+  const portalRings = [1, 0.74, 0.5].map((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, i ? 0.03 : 0.07, 8, 64), add(i === 1 ? 0xfff2c0 : 0xffc640, 0)); cinePortal.add(m); return m; });
+  const portalCore = new THREE.Mesh(new THREE.CircleGeometry(0.96, 48), add(0xc07a10, 0)); cinePortal.add(portalCore);
+  const portalSpokes = inst(new THREE.BoxGeometry(1, 1, 1), add(0xffe08a, 0), 16); cinePortal.add(portalSpokes);
+  const portalGlow = glowSprite(0xffb640, 3.2, 0); cinePortal.add(portalGlow);
+  // kunci Ea: gagang cincin emas, batang emas berukir, mata kunci berupa 3 ruas hitam bergaris merah (cikal bakal Ea)
+  const key = new THREE.Group(); cine.add(key);
+  const keyBody = new THREE.Group(); key.add(keyBody);
+  const GK = 0xe8b844, GK2 = 0xb8841e;
+  const at = (m: THREE.Mesh, z: number) => { m.position.z = z; return m; };
+  keyBody.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 10, 32), gold(GK)), -0.78));
+  keyBody.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 24), gold(GK2)), -0.78));
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.2, 12).rotateX(PI / 2), gold(GK)); keyBody.add(shaft);
+  for (let i = 0; i < 4; i++) keyBody.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.014, 6, 16), gold(GK2)), -0.45 + i * 0.22));
+  const keyBits: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.16, 14).rotateX(PI / 2), gold(0x0b0a10)); seg.position.z = 0.62 + i * 0.17; keyBody.add(seg); keyBits.push(seg);
+    const line = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.01, 4, 20), add(0xff2414, 0.95)); line.position.z = 0.62 + i * 0.17; keyBody.add(line);
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.08), gold(GK)); tooth.position.set(i % 2 ? 0.1 : -0.1, 0, 0.62 + i * 0.17); keyBody.add(tooth);
+  }
+  const keyGlow = glowSprite(0xff2a14, 2.2, 0); key.add(keyGlow); keyGlow.position.z = 0.75;
+  const keyGold = glowSprite(0xffd257, 2.6, 0); key.add(keyGold);
+  // tirai sirkuit merah turun dari langit (melingkar), seperti Fate/Zero
+  const curtainTex = (() => {
+    const W = 128, H = 512, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d")!;
+    for (let i = 0; i < 9; i++) {
+      const cx = 8 + i * 14 + ((i * 5) % 4); x.fillStyle = `rgba(255,${40 + (i % 3) * 30},30,${0.5 + (i % 2) * 0.4})`; x.fillRect(cx, 0, 2 + (i % 2), H);
+      for (let k = 0; k < 14; k++) { const y = ((k * 97 + i * 41) % H); x.fillRect(cx, y, (k % 2 ? 9 : -9), 2); x.fillRect(cx + (k % 2 ? 9 : -9), y, 2, 16 + (k % 3) * 10); }
+    }
+    const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.15, "rgba(0,0,0,1)"); gr.addColorStop(0.85, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    x.globalCompositeOperation = "destination-in"; x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  })();
+  const CURT = 14;
+  const curtainMat = new THREE.MeshBasicMaterial({ map: curtainTex, color: 0xff3020, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+  const curtains = Array.from({ length: CURT }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), curtainMat); m.renderOrder = 3; cine.add(m); return m; });
+  const redSun = glowSprite(0xff1a0a, 40, 0); cine.add(redSun);
+  const formFlash = glowSprite(0xfff0d8, 9, 0); cine.add(formFlash);
+  const _q = new THREE.Vector3();
+  function updateCine(b: { t: number; dx: number; dz: number }, p: { x: number; y: number; z: number }, t: number) {
+    const k1 = GIL_T.portal, k2 = k1 + GIL_T.key, k3 = k2 + GIL_T.red, R = GIL_T.raise;
+    const on = b.t < R + 0.25; cine.visible = on; if (!on) return null;
+    const yaw = Math.atan2(b.dx, b.dz), fx = b.dx, fz = b.dz;
+    // portal di depan dada Gilgamesh
+    const pOpen = Math.min(1, b.t / k1), pClose = b.t < k2 ? 1 : Math.max(0, 1 - (b.t - k2) / (GIL_T.red * 0.6));
+    const ps = pOpen * pClose;
+    cinePortal.visible = ps > 0.01;
+    cinePortal.position.set(p.x + fx * 1.5, p.y + 1.9, p.z + fz * 1.5); cinePortal.rotation.set(0, yaw, 0); cinePortal.scale.setScalar(0.01 + ps * 0.95);
+    portalRings.forEach((m, i) => { m.rotation.z = t * (i % 2 ? -2.5 : 3); (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * ps; });
+    (portalCore.material as THREE.MeshBasicMaterial).opacity = 0.16 * ps; portalGlow.material.opacity = 0.4 * ps;
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + t * 1.4; o.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); o.rotation.set(0, 0, a); o.scale.set(0.2, 0.025, 0.02); o.updateMatrix(); portalSpokes.setMatrixAt(i, o.matrix); }
+    portalSpokes.count = 16; portalSpokes.instanceMatrix.needsUpdate = true; (portalSpokes.material as THREE.MeshBasicMaterial).opacity = 0.9 * ps;
+    // kunci: keluar dari portal → diputar → naik ke atas kepala & menarik garis merah → lebur menjadi Ea
+    const kOn = b.t >= k1 * 0.6 && b.t < R + 0.05; key.visible = kOn;
+    let tip: { x: number; y: number; z: number } | null = null;
+    if (kOn) {
+      const emerge = Math.min(1, (b.t - k1 * 0.6) / (GIL_T.key * 0.55)), turn = Math.max(0, Math.min(1, (b.t - k1 - GIL_T.key * 0.45) / (GIL_T.key * 0.55)));
+      const lift = b.t < k2 ? 0 : Math.min(1, (b.t - k2) / (GIL_T.red * 0.5)), sl = lift * lift * (3 - 2 * lift);
+      const bx = p.x + fx * (1.5 - emerge * 0.55), by = p.y + 1.9, bz = p.z + fz * (1.5 - emerge * 0.55);
+      const ux = p.x + fx * 0.25, uy = p.y + 4.2, uz = p.z + fz * 0.25;
+      key.position.set(bx + (ux - bx) * sl, by + (uy - by) * sl, bz + (uz - bz) * sl);
+      // menunjuk ke portal, lalu tegak ke langit saat diangkat
+      _q.set(key.position.x + fx * (1 - sl), key.position.y + sl * 1.5, key.position.z + fz * (1 - sl)); key.lookAt(_q);
+      keyBody.rotation.z = turn * PI * 0.5 + (b.t > k2 ? (b.t - k2) * (6 + (b.t - k2) * 14) : 0);
+      const fade = b.t < k3 ? 1 : Math.max(0, 1 - (b.t - k3) / (GIL_T.form * 0.7));
+      key.scale.setScalar((0.35 + emerge * 0.75) * (0.4 + fade * 0.6));
+      keyGlow.material.opacity = (0.4 + lift * 0.6) * fade * (0.8 + Math.sin(t * 30) * 0.2); keyGlow.scale.setScalar(1.5 + lift * 3);
+      keyGold.material.opacity = 0.3 * fade * (1 - lift * 0.5);
+      key.visible = fade > 0.02;
+      tip = { x: key.position.x, y: key.position.y + 0.6 * sl, z: key.position.z };
+    }
+    // langit merah + tirai sirkuit merah turun dari langit
+    const red = b.t < k2 ? 0 : Math.min(1, (b.t - k2) / (GIL_T.red * 0.7)), redFade = b.t < R ? 1 : Math.max(0, 1 - (b.t - R) / 0.25);
+    curtainMat.opacity = 0.85 * red * redFade; curtainTex.offset.y = -t * 0.8;
+    curtains.forEach((m, i) => {
+      const a = (i / CURT) * TAU + t * 0.25, rr = 8.5 + (i % 3) * 1.4, drop = red * (26 + (i % 4) * 3);
+      m.position.set(p.x + Math.cos(a) * rr, p.y + 30, p.z + Math.sin(a) * rr); m.lookAt(p.x, p.y + 30, p.z); m.scale.set(2.4 + (i % 2), Math.max(0.01, drop), 1);
+    });
+    redSun.position.set(p.x, p.y + 34, p.z); redSun.material.opacity = 0.55 * red * redFade; redSun.scale.setScalar(30 + red * 30);
+    formFlash.position.set(p.x + fx * 0.25, p.y + 4.2, p.z + fz * 0.25);
+    const fu = b.t < k3 ? 0 : Math.min(1, (b.t - k3) / GIL_T.form); formFlash.material.opacity = Math.sin(fu * PI) * 0.95; formFlash.scale.setScalar(4 + fu * 9);
+    return { tip, red };
+  }
   let gR = 1, gX = 0, gY = 0, gZ = 0;
 
   /** Petir SIMETRIS: sudut tiap baut dibagi rata mengelilingi ujung Ea (bukan acak berat sebelah). */
@@ -207,9 +293,13 @@ export function createGilEaFx() {
     (redLines.material as THREE.MeshBasicMaterial).opacity = 0.9 * k;
   };
   function updateBreak(g: Game, t: number, dt: number) {
-    const b = g.gilBreak!, p = g.p, R = GIL_T.raise, ch = Math.min(1, b.t / R), blasting = b.t >= R;
+    const b = g.gilBreak!, p = g.p, R = GIL_T.raise, blasting = b.t >= R;
+    const kForm = GIL_T.portal + GIL_T.key + GIL_T.red;
+    // aura & kilat baru menguat setelah langit memerah (fase kunci tetap tenang & berwibawa)
+    const ch = Math.min(1, Math.max(0, (b.t - GIL_T.portal - GIL_T.key) / (R - GIL_T.portal - GIL_T.key)));
     const u = blasting ? Math.min(1, (b.t - R) / GIL_T.storm) : 0, fadeOut = blasting ? 1 - Math.max(0, (u - 0.7) / 0.3) : 1;
-    const T = playableEaTip.ok ? playableEaTip : null;
+    const cs = updateCine(b, p, t);
+    const T = b.t >= kForm && playableEaTip.ok ? playableEaTip : cs?.tip ?? (playableEaTip.ok ? playableEaTip : null);
     const tipX = T ? T.x : p.x, tipY = T ? T.y : p.y + 3.8, tipZ = T ? T.z : p.z, cx = p.x, cy = p.y + 1.3, cz = p.z;
     // aura merah-hitam di tubuh Gilgamesh
     darkAura.position.set(cx, cy, cz); darkAura.scale.set(1.6 + ch, 2.4 + ch, 1.6 + ch);
@@ -221,14 +311,14 @@ export function createGilEaFx() {
       m.scale.setScalar(0.4 + ch * 0.5); (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * ch * fadeOut;
     });
     tipGlow.position.set(tipX, tipY, tipZ); tipGlow.material.opacity = ch * fadeOut; tipGlow.scale.setScalar(3 + ch * 6 + Math.sin(t * 25) * 0.7);
-    skyDome.position.set(cx, 0, cz); skyDomeMat.opacity = 0.32 * ch * fadeOut;
-    if (!blasting) drawRedLines(tipX, tipY, tipZ, t, ch); else redLines.count = 0;
+    skyDome.position.set(cx, 0, cz); skyDomeMat.opacity = Math.max(0.32 * ch, 0.5 * (cs?.red ?? 0)) * fadeOut;
+    if (!blasting && (cs?.red ?? 0) > 0) drawRedLines(tipX, tipY, tipZ, t, Math.max(ch, cs?.red ?? 0)); else redLines.count = 0;
     // garis badai berputar di ujung Ea
     for (let i = 0; i < STREAKS; i++) {
       const a = (i / STREAKS) * TAU + t * 8, rr = 0.9 + (i % 6) * 0.4, yy = tipY - 1 + ((i * 7) % 13) * 0.18;
       o.position.set(tipX + Math.cos(a) * rr, yy, tipZ + Math.sin(a) * rr);
       v.set(tipX + Math.cos(a + 0.5) * rr, yy + 0.3, tipZ + Math.sin(a + 0.5) * rr); o.lookAt(v);
-      o.scale.set(1, 1, (1 + ch * 2.5) * fadeOut + 0.001); o.updateMatrix(); streaks.setMatrixAt(i, o.matrix);
+      o.scale.set(1, 1, (1 + ch * 2.5) * fadeOut * Math.min(1, ch * 4 + (blasting ? 1 : 0)) + 0.001); o.updateMatrix(); streaks.setMatrixAt(i, o.matrix);
     }
     streaks.count = STREAKS; streaks.instanceMatrix.needsUpdate = true;
     // kerucut topan
@@ -263,10 +353,11 @@ export function createGilEaFx() {
       brkWind.count = 0; brkFlash.material.opacity = 0;
       boltT -= dt;
       if (boltT <= 0) { rebuildBolts(tipX, tipY, tipZ, ch * 0.6, false); boltT = 0.06 + Math.random() * 0.05; }
-      drawBolts(0.55 + Math.random() * 0.45, 0.3 + ch * 0.6, 0.12 + ch * 0.35);
+      const pre = Math.min(1, ch * 4);
+      drawBolts(0.55 + Math.random() * 0.45, (0.3 + ch * 0.6) * pre, (0.12 + ch * 0.35) * pre);
     }
   }
-  const hideAll = () => { root.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = 0; };
+  const hideAll = () => { root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = 0; };
   let lastT = 0;
   return {
     root,
@@ -282,7 +373,7 @@ export function createGilEaFx() {
         updateBreak(g, t, dt);
         return;
       }
-      brk.visible = false; brkWind.count = 0; brkFlash.material.opacity = 0;
+      brk.visible = false; brkWind.count = 0; brkFlash.material.opacity = 0; cine.visible = false;
       if (!ea || g.active !== 4) { hideAll(); playableEaTip.ok = false; return; }
       root.visible = true;
       clouds.forEach((c) => { c.s.visible = true; });
