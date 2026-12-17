@@ -78,18 +78,23 @@ function starTexture() {
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU - PI / 2, r = i % 2 ? C * 0.12 : C * 0.98; i ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
   x.closePath(); x.fill(); return new THREE.CanvasTexture(c);
 }
-/** Sigil bintang grimoire (lingkar + bintang 8 + glyph). */
+/** Sigil grimoire AIR (REVISI tanpa bintang/heptagram): lingkar + 8 tetes air melingkar + ombak spiral di tengah. */
 function sigilTexture() {
   const S = 256, { c, x } = canvas(S), C = S / 2;
-  x.strokeStyle = "#fff"; x.lineWidth = 6; x.beginPath(); x.arc(C, C, C - 10, 0, TAU); x.stroke();
+  x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineWidth = 6; x.beginPath(); x.arc(C, C, C - 10, 0, TAU); x.stroke();
   x.lineWidth = 3; x.beginPath(); x.arc(C, C, C - 30, 0, TAU); x.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU - PI / 2;
+    x.save(); x.translate(C + Math.cos(a) * (C - 62), C + Math.sin(a) * (C - 62)); x.rotate(a + PI / 2);
+    x.beginPath(); x.moveTo(0, -18); x.quadraticCurveTo(13, 4, 0, 14); x.quadraticCurveTo(-13, 4, 0, -18); x.fill(); x.restore();
+  }
   x.lineWidth = 4; x.beginPath();
-  for (let i = 0; i <= 8; i++) { const a = (i * 3 / 8) * TAU - PI / 2, r = C - 34; i ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
+  for (let k = 0; k <= 120; k++) { const u = k / 120, a = u * TAU * 2, r = 6 + u * 34; k ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
   x.stroke();
-  x.fillStyle = "#fff"; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; x.beginPath(); x.arc(C + Math.cos(a) * (C - 20), C + Math.sin(a) * (C - 20), 4, 0, TAU); x.fill(); }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; x.beginPath(); x.arc(C + Math.cos(a) * (C - 20), C + Math.sin(a) * (C - 20), 4, 0, TAU); x.fill(); }
   return new THREE.CanvasTexture(c);
 }
-/** Sigil AIR ulti (HD 512): lingkar ganda, ombak melingkar, 12 glyph tetes air, heksagram & mata air di tengah. */
+/** Sigil AIR ulti (HD 512): lingkar ganda, ombak melingkar, 12 glyph tetes air, gelombang melingkar & spiral air di tengah (REVISI: heksagram dihapus). */
 function waterSigilTexture() {
   const S = 512, { c, x } = canvas(S), C = S / 2;
   x.strokeStyle = "#fff"; x.fillStyle = "#fff";
@@ -107,9 +112,10 @@ function waterSigilTexture() {
     x.restore();
   }
   x.lineWidth = 4; x.beginPath(); x.arc(C, C, C - 92, 0, TAU); x.stroke();
-  // heksagram
-  x.lineWidth = 4;
-  for (const off of [0, PI / 3]) { x.beginPath(); for (let i = 0; i <= 3; i++) { const a = off + (i / 3) * TAU - PI / 2, r = C - 96; i ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); } x.stroke(); }
+  // REVISI: heksagram diganti cincin gelombang air (lambang elemen Air)
+  x.lineWidth = 4; x.beginPath();
+  for (let k = 0; k <= 200; k++) { const a = (k / 200) * TAU, r = C - 120 + Math.sin(a * 12) * 9; k ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
+  x.stroke();
   // spiral air di tengah
   x.lineWidth = 5; x.beginPath();
   for (let k = 0; k <= 160; k++) { const u = k / 160, a = u * TAU * 2.5, r = 10 + u * 70; k ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
