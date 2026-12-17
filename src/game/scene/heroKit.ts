@@ -123,15 +123,20 @@ export interface BodyLook {
   w?: number;
   /** REVISI (opsional, hero lain tidak berubah): siku & lutut bersendi → lengan bawah/betis bisa ditekuk (gerak tidak kaku). */
   jointed?: boolean;
+  /** REVISI (opsional): lebar lengan & bahu sendiri (default = w) → bahu ramping untuk hero perempuan langsing. */
+  armW?: number;
+  /** REVISI (opsional): pengali lebar pinggang badan perempuan (default 1) → pinggang ramping. */
+  waist?: number;
 }
 /** Sendi tambahan bila `jointed`: lengan bawah (pangkal di siku, y −0.3) & betis (pangkal di lutut, y −0.43). Urutan [kiri, kanan]. */
 export interface Joints { fore: THREE.Group[]; shin: THREE.Group[] }
 /** Tubuh dasar halus: leher terlihat, dada/pinggang, lengan atas-siku-lengan bawah-tangan, paha-lutut-betis-sepatu. */
 export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D }, c: BodyLook): Joints {
-  const w = c.w ?? 1, f = c.female ?? false;
+  const w0 = c.w ?? 1, f = c.female ?? false;
+  let w = c.armW ?? w0;
   const arm = c.arm ?? c.top, hand = c.hand ?? c.skin;
   const torsoProf: [number, number][] = f
-    ? [[0.105, -0.02], [0.098, 0.08], [0.11, 0.2], [0.13, 0.3], [0.128, 0.38], [0.12, 0.43], [0.07, 0.47], [0.04, 0.48]]
+    ? [[0.105 * (c.waist ?? 1), -0.02], [0.098 * (c.waist ?? 1), 0.08], [0.11 * (0.5 + (c.waist ?? 1) * 0.5), 0.2], [0.13, 0.3], [0.128, 0.38], [0.12, 0.43], [0.07, 0.47], [0.04, 0.48]]
     : [[0.112, -0.02], [0.112, 0.08], [0.125 * w, 0.2], [0.145 * w, 0.32], [0.148 * w, 0.4], [0.125 * w, 0.45], [0.06, 0.48], [0.04, 0.485]];
   const tp = new PB()
     .add(lathe(torsoProf, 26), c.top, Z, Z, [1, 1, f ? 0.74 : 0.7])
@@ -180,6 +185,7 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
       .add(capsule(0.012, 0.03, 8), hand, [0.026, -0.58, 0.016], [0.3, 0, -0.6])
       .build(a as THREE.Group);
   }
+  w = w0;
   for (const l of [r.legL, r.legR]) {
     if (c.jointed) {
       new PB()
