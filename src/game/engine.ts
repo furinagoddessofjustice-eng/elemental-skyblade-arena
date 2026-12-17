@@ -492,12 +492,12 @@ export interface Game {
   chains: Chains | null;
   ea: Ea | null;
   /** SKILL BARU Gilgamesh (T) "Hempasan Aura Ea": t = waktu berjalan, dx/dz = arah hempasan (dikunci saat dilepas), boom = hantaman inti sudah, tick = jeda gelombang topan. */
-  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number; mul?: number } | null;
+  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number; mul?: number; len?: number } | null;
   /** SKILL BARU Gilgamesh F (Tembok Raja). */
   gobWall?: GobWall | null;
   gilMero?: GilMero | null;
   /** Bekas parit topan Hempasan Aura Ea (T) di tanah — efek visual sendiri, memudar. */
-  gilScar?: { x: number; z: number; dx: number; dz: number; t: number } | null;
+  gilScar?: { x: number; z: number; dx: number; dz: number; t: number; len?: number } | null;
   king: King | null;
   /** Hero yang belum terbuka (Gilgamesh terkunci sampai Lantai 101 dimenangkan). */
   heroLocked: boolean[];
@@ -1756,12 +1756,14 @@ function gilChainsUpdate(g: Game, dt: number) {
   if(!c.caught&&(c.anchors.some(a=>a.hit)||c.chase>GIL_F.wait))gilChainsBind(g,c,tx,tz,tgt);
 }
 /** T "Hempasan Aura Ea": Gilgamesh melayang & mengangkat Ea, lalu menghempaskan topan aura merah-hitam ke depan (Break Fase 3 boss). */
+/** REVISI v13: panjang hempasan T = sampai ujung arena dari posisi mana pun (diameter arena), minimal GIL_T.len. */
+export function gilBreakLen(g: Game) { return Math.max(GIL_T.len, arenaEdgeR(g.wave) * 2 + 4); }
 function gilBreakCast(g: Game, h: Game["heroes"][number]) {
   const p = g.p, T = GIL_T;
   h.tCd = HEROES[4]?.tCd ?? T.cd;
   const t = lockTarget(g, T.len);
   const dx = t ? t.x - p.x : Math.sin(p.yaw), dz = t ? t.z - p.z : Math.cos(p.yaw), l = Math.hypot(dx, dz) || 1;
-  g.gilBreak = { t: 0, dx: dx / l, dz: dz / l, boom: false, tick: 0 };
+  g.gilBreak = { t: 0, dx: dx / l, dz: dz / l, boom: false, tick: 0, len: gilBreakLen(g) };
   p.yaw = Math.atan2(dx, dz);
   p.castT = T.raise + T.storm + 0.3; p.atkT = 0; p.iframe = Math.max(p.iframe, p.castT + 0.2);
   g.banner = { text: "HEMPASAN AURA EA", t: 1.6 };
@@ -1788,6 +1790,7 @@ function gilBreakUpdate(g: Game, dt: number) {
     if (b.t > k2 && Math.floor(b.t / 0.22) !== Math.floor(prev / 0.22)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.25 + (b.t - k2) * 0.25); }
     return;
   }
+  const LEN = b.len ?? GIL_T.len;
   const inCone = (e: Enemy, len: number) => {
     const ex = e.x - p.x, ez = e.z - p.z, d = Math.hypot(ex, ez);
     if (d > len + e.r) return false;
@@ -1797,16 +1800,16 @@ function gilBreakUpdate(g: Game, dt: number) {
   if (!b.boom) {
     b.boom = true;
     b.mul = gilEaMul(g); gilEaConsume(g);
-    for (const e of g.enemies) if (!e.dead && inCone(e, T.len)) damage(g, e, T.dmg * b.mul, { c: 4, source: 4 });
+    for (const e of g.enemies) if (!e.dead && inCone(e, LEN)) damage(g, e, T.dmg * b.mul, { c: 4, source: 4 });
     addFx(g, FX.RING, p.x, 0.1, p.z, 1, 12, 0, 4);
     // REVISI: T memakai efek tanah SENDIRI (parit topan di gilEaFx) — tidak lagi memakai retakan Enuma Elish
-    g.gilScar = { x: p.x, z: p.z, dx: b.dx, dz: b.dz, t: 0 };
+    g.gilScar = { x: p.x, z: p.z, dx: b.dx, dz: b.dz, t: 0, len: LEN };
     puff(g, 4, p.x + b.dx * 8, 1.5, p.z + b.dz * 8, 90, 16);
     g.shake = Math.max(g.shake, 1.4); g.hitstop = Math.max(g.hitstop, 0.07);
     sfx(g, "ea_boom"); sfx(g, "king_laser");
   }
   // gelombang topan merah-hitam menjalar ke depan: damage berkala + mendorong mob menjauh
-  const u = Math.min(1, (b.t - T.raise) / T.storm), reach = 6 + u * T.len;
+  const u = Math.min(1, (b.t - T.raise) / T.storm), reach = 6 + Math.min(1, u * 2.2) * LEN;
   b.tick -= dt;
   if (b.tick <= 0) {
     b.tick = T.tick;
@@ -1815,7 +1818,8 @@ function gilBreakUpdate(g: Game, dt: number) {
   }
   for (const e of g.enemies) {
     if (e.dead || e.boss > 0 || e.kind === 2 || !inCone(e, reach)) continue;
-    const q = constrainTerrain(g.wave, e.x + b.dx * T.push * dt * (1 - u * 0.6), e.z + b.dz * T.push * dt * (1 - u * 0.6));
+    // REVISI v13: knockback kuat — mob terpental searah hempasan sampai tertahan di TEPI arena
+    const q = constrainTerrain(g.wave, e.x + b.dx * T.push * dt, e.z + b.dz * T.push * dt);
     e.x = q.x; e.z = q.z;
   }
   if (b.t >= T.raise + T.storm) g.gilBreak = null;
