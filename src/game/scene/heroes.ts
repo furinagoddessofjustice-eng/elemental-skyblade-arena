@@ -2,11 +2,12 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, FIRMAN, GHOST, GIL_Q, GIL_T, XBAL } from "../rules";
+import { ARTHUR_E, FIRMAN, GHOST, GIL_F, GIL_M, GIL_Q, GIL_T, XBAL } from "../rules";
+import { goldAuraMaterial, treasureGeometries } from "./treasury";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
 import type { Game } from "../engine";
-import { addRukkhaFace, addRukkhaSkull } from "./rukkhaFace";
+import { addRukkhaFace, addRukkhaSkull, FIRMAN_STYLE } from "./rukkhaFace";
 import { buildSkinned, boneChain, chainWeights, grad, gradTube, Spring, type SkinPart } from "./skinRig";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 
@@ -1457,6 +1458,12 @@ export function gilgamesh(): HeroView & { rig: Rig } {
   const gateVeil=new THREE.Mesh(sph(1,16,12),new THREE.MeshBasicMaterial({color:0xffcf55,transparent:true,opacity:0.055,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));gateVeil.scale.set(0.85,1.4,0.65);r.torso.add(gateVeil);
   // Ea digenggam tangan kanan (ikut tekukan siku)
   const {ea,segs,glow}=buildEa(fores[1]!,-0.31);
+  // REVISI R Merodach (hero playable): pedang purba dicabut dari portal samping & dipakai menerjang (tak dipakai boss — boss punya sendiri)
+  const meroGrp=new THREE.Group();meroGrp.position.set(0,-0.3,0);fores[1]!.add(meroGrp);
+  const meroGeo=treasureGeometries()[10]!,MS=0.44;
+  const meroMesh=new THREE.Mesh(meroGeo,mats().lit);meroMesh.rotation.x=PI/2;meroMesh.scale.setScalar(MS);meroMesh.position.y=-0.45*MS;
+  const meroAuraMat=goldAuraMaterial(0.3);const meroAura=new THREE.Mesh(meroGeo,meroAuraMat);meroAura.rotation.x=PI/2;meroAura.scale.set(MS*1.35,MS*1.35,MS*1.04);meroAura.position.y=-0.45*MS;
+  meroGrp.add(meroMesh);outline(meroGrp);meroGrp.add(meroAura);meroGrp.visible=false;
   const smJ:THREE.Object3D[]=[r.armL,r.armR,fores[0]!,fores[1]!,r.legL,r.legR,shins[0]!,shins[1]!,r.torso,r.head];
   const smP=new Float32Array(smJ.length*3);let smInit=false;
   const legS=[new Spring(),new Spring()];
@@ -1465,7 +1472,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
   return {root:r.root,rig:r,update(g,a,emit){
     const hero=Array.isArray((g as Partial<Game>).heroes);
     const dt=Math.min(1/30,Math.max(1/240,a.dt||1/60)),t=a.t,mv=a.mv,still=1-Math.min(1,mv*2.5);
-    const inAir=!!g.gate||!!g.ea||!!g.gilBreak||g.p.y>1.8;
+    const inAir=!!g.gate||!!g.ea||!!g.gilBreak||!!g.gobWall||g.p.y>1.8;
     walkPose(r,a,inAir?0.08:0.5,inAir?0.04:0.32);
     // ---- lokomosi angkuh & luwes: lutut menekuk saat kaki terayun, badan memutar berlawanan pinggul, siku santai
     const ph=a.walk,sw=Math.sin(ph)*mv;
@@ -1477,8 +1484,9 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     vim.rotation.y=a.t*0.6;vim.scale.setScalar(1+Math.sin(a.t*3)*0.04);
     aura.material.opacity=g.gate||g.ea||g.gobWall?0.35:0.2+Math.sin(a.t*3.5)*0.06;
     gateAura.visible=gateVeil.visible=!!g.gate;gateAura.material.opacity=0.28+Math.sin(a.t*3)*0.035;gateAura.scale.set(3.4,4.6,1);
-    const e=g.ea,bk=g.gilBreak,wall=g.gobWall;
-    ea.visible=!!e||(!!bk&&bk.t>=K3);
+    const e=g.ea,bk=g.gilBreak,wall=g.gobWall,md=hero?(g as Game).gilMero?.dash??null:null;
+    ea.visible=(!!e||(!!bk&&bk.t>=K3))&&!md;
+    meroGrp.visible=!!md;if(md)meroAuraMat.opacity=0.26+Math.sin(a.t*9)*0.08;
     if(bk&&!e){
       // T: tangan kanan terulur ke portal & memutar kunci → kunci diangkat ke langit (langit merah) → Ea terbentuk → diayunkan
       r.legL.rotation.set(-0.15,0,0.1);r.legR.rotation.set(0.12,0,-0.1);shins[0]!.rotation.x=0.25;shins[1]!.rotation.x=0.2;
@@ -1499,11 +1507,22 @@ export function gilgamesh(): HeroView & { rig: Rig } {
       }
       const fast=e.t<T1?6:40;segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*fast*(i%2?-1:1)*(1+i*0.3);});
       glow.material.opacity=e.t<T1?e.t/T1*0.4:0.75+Math.sin(a.t*40)*0.2;glow.scale.setScalar(e.t<T1?1.6:3.5);
+    }else if(md){
+      // Merodach: raih ke portal samping → kuda-kuda rendah → terjang menusuk lurus → tebasan penutup
+      const M=GIL_M;
+      if(md.t<M.draw){const u=md.t/M.draw;r.armR.rotation.set(-0.3-u*0.3,0,-0.6-u*0.9);fores[1]!.rotation.set(-0.2,0,0);r.armL.rotation.set(0.15,0,0.7);fores[0]!.rotation.x=-1.1;r.head.rotation.set(0,-0.35,0);r.torso.rotation.set(0.1,-0.4,0);
+        r.legL.rotation.set(-0.4,0,0.1);r.legR.rotation.set(0.35,0,-0.1);}
+      else{const u=Math.min(1,(md.t-M.draw)/M.dash);
+        r.legL.rotation.set(-0.8,0,0.08);r.legR.rotation.set(0.65,0,-0.08);shins[0]!.rotation.x=0.5;shins[1]!.rotation.x=0.3;
+        r.torso.rotation.set(0.35,0.12-u*0.3,0);r.armR.rotation.set(-1.55+u*0.2,0,-0.08-(md.n%2?-0.5:0.5)*u);fores[1]!.rotation.set(-0.05,0,0);
+        r.armL.rotation.set(0.6,0,0.6);fores[0]!.rotation.x=-0.4;r.head.rotation.set(-0.08,0,0);}
     }else if(wall){
-      // F Tembok Raja: tangan kanan terangkat ke samping memerintah harta, tangan kiri di pinggang, dagu terangkat
-      const up=Math.min(1,wall.t/0.3);
+      // F Enkidu → Tembok Babylon: melayang, tangan kanan menunjuk musuh (rantai mengejar), lalu terangkat memerintah tembok harta
+      if(!wall.on){r.armR.rotation.set(-1.5,0,-0.15);fores[1]!.rotation.set(-0.1,0,0);r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;r.head.rotation.set(-0.1,0,0);r.torso.rotation.set(-0.04,0,0);}
+      else{const up=Math.min(1,wall.t/0.3);
       r.armR.rotation.set(-1.2-up*0.9,0,-0.55);fores[1]!.rotation.set(-0.15,0,0);
-      r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;r.head.rotation.set(-0.18,0,0);r.torso.rotation.set(-0.06,0,0);
+      r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;r.head.rotation.set(-0.18,0,0);r.torso.rotation.set(-0.06,0,0);}
+      void GIL_F;
     }else if(g.gate){r.armR.rotation.set(-0.95,0,-0.7);r.armL.rotation.set(-0.95,0,0.7);fores[0]!.rotation.x=fores[1]!.rotation.x=-0.3;r.head.rotation.x=-0.15;}
     else if(a.k>=0||a.cast>0){r.armR.rotation.set(-1.15,0,-0.25);fores[1]!.rotation.x=-0.15;r.armL.rotation.set(0.35,0,0.45);fores[0]!.rotation.x=-1.1;r.head.rotation.y=0.05;}
     else{
@@ -1514,7 +1533,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     }
     // ---- haluskan semua sendi (tidak patah-patah) — hanya untuk hero playable (boss mengatur pose sendiri)
     if(hero){
-      const k=1-Math.exp(-(bk||e||wall?16:11)*dt);
+      const k=1-Math.exp(-(md?26:bk||e||wall?16:11)*dt);
       smJ.forEach((o,i)=>{const j=i*3;if(!smInit){smP[j]=o.rotation.x;smP[j+1]=o.rotation.y;smP[j+2]=o.rotation.z;}
         smP[j]=smP[j]!+(o.rotation.x-smP[j]!)*k;smP[j+1]=smP[j+1]!+(o.rotation.y-smP[j+1]!)*k;smP[j+2]=smP[j+2]!+(o.rotation.z-smP[j+2]!)*k;
         o.rotation.set(smP[j]!,smP[j+1]!,smP[j+2]!);});
@@ -2560,6 +2579,7 @@ function rukkhadevata(): HeroView {
   const DR = 0xfdfdf9, DR2 = 0xeef4ec, HEMG = 0xc6e6a6, GOLD = 0xdcb46a, GOLD2 = 0xb58a4a, BRONZE = 0xc99a58;
   const EM = 0x1fbf6a, TEAL = 0x7fe8ff, LEAF = 0xa8d987, LEAF2 = 0x86c873, GEMB = 0x6cc4ff;
   const J = animeBody(r, { skin: SK, top: DR, arm: SK, hand: SK, leg: SK, boot: SK, female: true, w: 0.9, jointed: true });
+  r.head.scale.setScalar(0.9); // REVISI anatomi: kepala sedikit dikecilkan → proporsi dewi dewasa yang jenjang (render referensi)
   const fores = J.fore, shins = J.shin;
   const sm3 = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
   // ===== GAUN strapless: korset putih, tepi atas emas, garis emas V menuju titik pinggang, tato toska di dada
@@ -2593,10 +2613,13 @@ function rukkhadevata(): HeroView {
     const ab = new PB();
     for (let k = 0; k < 3; k++) ab.add(hring(0.05 + k * 0.002, 0.007, TAU, 40), k % 2 ? BRONZE : GOLD, [0, -0.11 - k * 0.018, 0], [PI / 2, 0, 0]);
     for (let k = 0; k < 5; k++) { const an = sd * (PI * 0.35 + k * 0.32); ab.add(cloth(0.016, 0.012, 0.1, 0.002, 0, 2, 3), k % 2 ? GOLD2 : GOLD, [Math.sin(an) * 0.054, -0.15, Math.cos(an) * 0.054], [0, an, 0]); }
-    ab.add(lathe([[0.05, -0.15], [0.072, -0.2], [0.084, -0.26], [0.082, -0.31]], 28), 0xf6fcfa, Z, Z, 1, "ice");
+    // REVISI anatomi (render referensi): lengan sutra tipis MENEMPEL di lengan atas (bukan balon), melebar lembut ke siku
+    ab.add(lathe([[0.047, -0.14], [0.05, -0.2], [0.054, -0.26], [0.058, -0.31]], 28), 0xfbfefd, Z, Z, 1, "ice");
     noInk(ab.build(arm));
+    // lengan bawah: lengan LONCENG sutra transparan yang mengembang & menjuntai melewati pergelangan, tepi emas tipis
     const fp = new PB()
-      .add(lathe([[0.082, 0.01], [0.092, -0.06], [0.088, -0.12], [0.066, -0.17], [0.045, -0.19]], 28), 0xf2fbf7, Z, Z, 1, "ice");
+      .add(lathe([[0.056, 0.01], [0.061, -0.06], [0.068, -0.13], [0.078, -0.2], [0.088, -0.26], [0.092, -0.29]], 32), 0xf8fdfb, [0, 0, -0.01], [0.1, 0, 0], 1, "ice")
+      .add(hring(0.091, 0.003, TAU, 48), GOLD, [0, -0.292, -0.04], [PI / 2 + 0.1, 0, 0]);
     for (let k = 0; k < 3; k++) fp.add(hring(0.038 + k * 0.004, 0.007, TAU, 40), k % 2 ? BRONZE : GOLD, [0, -0.18 - k * 0.018, 0], [PI / 2, 0, 0]);
     // manset kerang: kipas pelat emas di sisi luar pergelangan
     for (let k = 0; k < 5; k++) { const an = (k - 2) * 0.38; fp.add(plate([[0, 0], [0.012, 0.03], [0, 0.05], [-0.012, 0.03]], 0.004, 0.0015), k % 2 ? GOLD2 : GOLD, [sd * 0.045, -0.19, 0], [0, sd * PI / 2, an], 1); }
@@ -2727,12 +2750,11 @@ function rukkhadevata(): HeroView {
     bang([[x0 * 0.6, 0.175, 0.07], [x0 * 0.95, 0.15, 0.14], [x0 * 1.1 + sd * 0.012 * curl, 0.09 - curl * 0.02, 0.168], [x0 * 1.18 + sd * 0.03 * curl, 0.035 - curl * 0.05, 0.165 - curl * 0.02]], 0.026, i === 6 ? MINT : i % 2 ? HAIR2 : HAIR);
   }
   for (const sd of [-1, 1]) bang([[sd * 0.12, 0.1, 0.07], [sd * 0.16, 0.0, 0.09], [sd * 0.165, -0.1, 0.085]], 0.03, HAIR2);
-  lock([[-0.01, 0.2, 0.04], [0.02, 0.29, 0.05], [0.06, 0.3, 0.02]], 0.011);
-  lock([[0.005, 0.2, 0.03], [0.0, 0.27, -0.02], [-0.04, 0.28, -0.05]], 0.009, HAIR2);
-  // mahkota kepang melintang di atas kepala
-  for (let k = 0; k <= 14; k++) {
-    const s = -1 + (k / 14) * 2, x = s * 0.165, y = 0.105 + 0.112 * Math.sqrt(Math.max(0, 1 - s * s)), z = 0.035 - Math.abs(s) * 0.02;
-    hd.add(sph(0.02, 12, 10), k % 2 ? HAIR2 : HAIR, [x, y, z], [0, 0, (k % 2 ? 0.5 : -0.5) + s * 1.2], [1.35, 0.8, 0.9]);
+  void lock;
+  // REVISI: mahkota KEPANG halus (anyaman rapat, bukan butiran besar) melingkar dari pelipis ke pelipis, tanpa ahoge
+  for (let k = 0; k <= 30; k++) {
+    const s = -1 + (k / 30) * 2, x = s * 0.168, y = 0.1 + 0.112 * Math.sqrt(Math.max(0, 1 - s * s)), z = 0.03 - Math.abs(s) * 0.022;
+    hd.add(sph(0.0135, 12, 10), k % 2 ? HAIR2 : HAIR, [x, y, z], [0, 0, (k % 2 ? 0.6 : -0.6) + s * 1.2], [1.7, 0.75, 0.95]);
   }
   // hiasan kepala (sisi kiri): dua daun panjang, daun emas, bunga permata biru, helai toska bercahaya
   const longLeaf: [number, number][] = [[0, 0], [0.035, 0.06], [0.046, 0.16], [0.028, 0.27], [0, 0.34], [-0.028, 0.27], [-0.046, 0.16], [-0.035, 0.06]];
@@ -2764,12 +2786,16 @@ function rukkhadevata(): HeroView {
     strands.push({ bones, ph: strands.length * 1.37, amp, front, s: bones.flatMap(() => [new Spring(), new Spring()]) });
     hairParts.push({ geos: { lit: gradTube(pts, r0, r1, col, 34, 8, flat, radial) }, weigh: chainWeights(pts, bones.map((_, k) => base + k), 0, 0.07) });
   };
-  for (let i = 0; i < 11; i++) {
-    const an = PI + (i - 5) * 0.24, sa = Math.sin(an), ca = Math.cos(an), w = 1 - Math.abs(i - 5) / 5, side = Math.abs(sa);
-    const L = 1.1 + 0.2 * w, tx = Math.cos(an), tz = -Math.sin(an), wv = (k: number) => 0.05 * Math.sin(i * 1.9 + k * 1.7);
-    const pt = (R0: number, y: number, back: number, k: number): V3 => [sa * R0 * (1 - side * 0.1) + tx * wv(k), y, ca * R0 - back * 0.5 - side * 0.07 * Math.min(1, k) + tz * wv(k)];
-    strand([pt(0.145, 0.07, 0, 0), pt(0.18, -0.15, 0.03, 1), pt(0.16, -0.45, 0.0, 2), pt(0.18, -0.74, 0.02, 3), pt(0.2, -0.98, 0.06, 4), pt(0.21, -L, 0.09, 5)],
-      0.048, 0.062, tipCol(i % 2 ? HAIR2 : HAIR), 0.38, [sa, 0, ca], 0, 1);
+  // REVISI (render referensi): rambut panjang BERGELOMBANG yang MENGEMBANG ke bawah (bukan dinding lurus) —
+  // 15 helai lebih ramping berlapis 2, gelombang S lembut bergantian, ujung meruncing ber-gradasi mint
+  for (let i = 0; i < 15; i++) {
+    const c = (i - 7) / 7, an = PI + c * 1.25, sa = Math.sin(an), ca = Math.cos(an), w = 1 - Math.abs(c), side = Math.abs(sa);
+    const L = 1.08 + 0.24 * w - (i % 2) * 0.06, tx = Math.cos(an), tz = -Math.sin(an), ph = i * 2.3;
+    const wv = (k: number) => 0.045 * Math.sin(ph + k * 1.9) * Math.min(1, k * 0.6);
+    const pt = (R0: number, y: number, back: number, k: number): V3 => [sa * R0 * (1 - side * 0.08) + tx * wv(k), y, ca * R0 - back * 0.5 - side * 0.06 * Math.min(1, k) + tz * wv(k)];
+    const inner = i % 2 === 1;
+    strand([pt(0.15, 0.07, 0, 0), pt(0.178, -0.15, 0.02, 1), pt(0.17, -0.42, 0.0, 2), pt(0.2, -0.7, 0.03, 3), pt(0.235, -0.95, 0.07, 4), pt(0.26, -L, 0.1, 5)],
+      inner ? 0.036 : 0.042, inner ? 0.046 : 0.054, tipCol(inner ? HAIR2 : HAIR), 0.34, [sa, 0, ca], 0, 1.1);
   }
   // poni samping panjang di depan bahu: kiri dua helai (satu bergaris toska), kanan satu helai + kepang
   strand([[0.12, 0.05, 0.08], [0.155, -0.1, 0.1], [0.168, -0.32, 0.1], [0.155, -0.55, 0.11], [0.14, -0.74, 0.1]], 0.03, 0.034, tipCol(HAIR), 0.45, [0, 0, 1], 1, 0.6);
@@ -2986,8 +3012,12 @@ function firman(): HeroView {
   // ===== MANTEL-JUBAH besar: panel belakang + dua panel sisi depan (terbuka), lapisan dalam biru
   const cape = grp(r.torso, 0, 0.46, -0.06);
   new PB()
-    .add(cloth(0.42, 0.98, 1.12, -0.1, -0.22, 14, 14), COAT, [0, 0, -0.04])
-    .add(cloth(0.4, 0.95, 1.1, -0.09, -0.21, 14, 14), LINING, [0, -0.01, -0.028])
+    // REVISI (Vanitas): panel belakang dibelah DUA dengan belahan tengah (lapisan biru terlihat), siluet lebih ramping
+    .add(cloth(0.215, 0.43, 1.08, -0.11, -0.23, 8, 14), COAT, [0.104, 0, -0.04], [0, 0, 0.055])
+    .add(cloth(0.215, 0.43, 1.08, -0.11, -0.23, 8, 14), COAT, [-0.104, 0, -0.04], [0, 0, -0.055])
+    .add(cloth(0.4, 0.84, 1.04, -0.06, -0.19, 14, 14), LINING, [0, -0.01, -0.028])
+    // garis jahitan & tepi biru di ujung bawah mantel
+    .add(box(0.86, 0.018, 0.01), LINING, [0, -1.07, -0.25])
     // kapelet bahu berlapis (siluet mantel Vanitas lebih bervolume, tidak datar)
     .add(cloth(0.46, 0.78, 0.46, -0.12, -0.1, 12, 8), COAT, [0, 0.02, -0.07])
     .add(cloth(0.45, 0.77, 0.012, -0.12, -0.1, 12, 1), LINING, [0, -0.445, -0.06])
@@ -3032,8 +3062,9 @@ function firman(): HeroView {
     .add(cloth(0.04, 0.06, 0.38, 0.012, 0.02, 3, 8), SASH, [-0.025, -0.02, 0.0], [0.1, 0.5, 0.2])
     .build(sash);
   // ===== kepala: rambut hitam berantakan (poni panjang menutupi dahi), kuncir kecil tengkuk, anting perak
-  const hd = animeSkull(new PB(), SKIN);
-  hd.add(sph(0.163, 34, 24), HAIR, [0, 0.045, -0.025], Z, [1.03, 0.93, 1.05]);
+  // REVISI HD (Vanitas): tengkorak halus beresolusi tinggi (wajah oval, dagu ramping) + wajah dilukis tekstur 1024²
+  const hd = addRukkhaSkull(new PB(), SKIN, false);
+  hd.add(sph(0.163, 48, 32), HAIR, [0, 0.045, -0.025], Z, [1.03, 0.93, 1.05]);
   const lock = (pts: V3[], r0: number, c = HAIR) => hd.add(taper(pts, r0, 0.004, 18, 10), c);
   for (let i = 0; i < 11; i++) {
     const x = (i - 5) * 0.028, j = R(i + 3) * 0.035;
@@ -3048,9 +3079,11 @@ function firman(): HeroView {
     const a = PI + (i - 3.5) * 0.27;
     lock([[Math.sin(a) * 0.12, 0.06, Math.cos(a) * 0.12 - 0.03], [Math.sin(a) * 0.165, -0.06, Math.cos(a) * 0.165 - 0.06], [Math.sin(a) * 0.15 + (R(i) - 0.5) * 0.05, -0.16, Math.cos(a) * 0.14 - 0.08]], 0.034, i % 2 ? HAIR : HAIR2);
   }
-  for (let i = 0; i < 6; i++) lock([[(i - 2.5) * 0.045, 0.18, 0.0], [(i - 2.5) * 0.06, 0.2, -0.07], [(i - 2.5) * 0.075, 0.16, -0.15]], 0.03, i % 2 ? HAIR2 : HAIR);
-  lock([[-0.02, 0.2, 0.05], [0.02, 0.29, 0.03], [0.07, 0.27, -0.01]], 0.012);   // ahoge
-  for (let i = 0; i < 4; i++) hd.add(taper([[(i - 1.5) * 0.05, 0.18, 0.09], [(i - 1.5) * 0.06, 0.2, 0.115]], 0.006, 0.002, 6, 4), 0x3a4a7a);
+  // REVISI: helai puncak MENEMPEL di kulit kepala (mengikuti lengkung tengkorak) lalu mencuat sedikit di belakang — tidak lagi seperti kaki laba-laba
+  const scalp = (ax: number, el: number, rr: number): V3 => [Math.sin(ax) * Math.cos(el) * rr * 1.03, 0.045 + Math.sin(el) * rr * 0.93, -0.025 + Math.cos(ax) * Math.cos(el) * rr * 1.05];
+  for (let i = 0; i < 6; i++) { const ax = PI + (i - 2.5) * 0.32; lock([scalp(ax * 0 + (i - 2.5) * 0.18, 1.35, 0.168), scalp(ax, 0.95, 0.172), scalp(ax, 0.45, 0.18)], 0.03, i % 2 ? HAIR2 : HAIR); }
+  // kilau rambut biru tipis (tanpa ahoge — rambut Vanitas berantakan tapi rapi di puncak)
+  for (let i = 0; i < 4; i++) hd.add(taper([[(i - 1.5) * 0.05, 0.17, 0.1], [(i - 1.5) * 0.062, 0.13, 0.145]], 0.005, 0.002, 6, 4), 0x34477e);
   // kuncir kecil di tengkuk + ikatan biru
   hd.add(hring(0.018, 0.006), BOW2, [0, -0.12, -0.15], [0.3, 0, 0]);
   lock([[0, -0.12, -0.155], [0.01, -0.25, -0.17], [-0.005, -0.4, -0.16], [0.01, -0.52, -0.14]], 0.024, HAIR);
@@ -3058,7 +3091,9 @@ function firman(): HeroView {
   hd.add(taper([[-0.15, -0.04, 0.0], [-0.152, -0.08, 0.0]], 0.003, 0.003, 4, 4), SILVER).add(gem(0.008, 0.03), 0xbfe8ff, [-0.152, -0.1, 0.0], Z, 1, "glow");
   hd.build(r.head);
   // MATA BIRU terang berlapis (iris biru, bawah cyan bercahaya, pita atas biru tua)
-  buildFace(animeFace(new PB(), { eye: EYE, eye2: 0x9fe4ff, iris3: 0x1c4a9a, irisGlow: true, lash: 0x101018, brow: HAIR, sharp: 0.4, lip: 0xb46e5e, pupil: 0x0a1a3a }), r.head);
+  // REVISI HD: wajah Vanitas — mata biru langit berlapis tajam, alis hitam tegas, senyum miring percaya diri
+  addRukkhaFace(r.head, FIRMAN_STYLE);
+  void EYE;
   // ===== GRIMOIRE MEKANIK
   const book = grp(r.body, 0.42, 1.12, 0.28);
   const bookIn = grp(book);
@@ -3608,6 +3643,19 @@ function xbalaque(): HeroView {
 /** REVISI HD Rukkhadevata: garis tinta lebih tipis & lembut (hijau-abu, bukan biru tua tebal) dan bayangan toon
  *  bergradasi halus 16 tingkat → saat diperdekat di lobby kulit/gaun terlihat lembut, tidak kotak-kotak. */
 let fineLine: THREE.MeshBasicMaterial | null = null, softLit: THREE.MeshToonMaterial | null = null;
+/** REVISI HD Firman: garis tinta TIPIS gelap (bukan garis biru tebal) agar siluet rapi seperti ilustrasi Vanitas. */
+const fineInks = new Map<number, THREE.MeshBasicMaterial>();
+function fineInk(root: THREE.Object3D, color: number) {
+  const m = mats();
+  let ln = fineInks.get(color);
+  if (!ln) {
+    ln = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+    ln.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.004;"); };
+    ln.customProgramCacheKey = () => "fine-ink-" + color;
+    fineInks.set(color, ln);
+  }
+  root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === m.line) me.material = ln!; });
+}
 function hdPolish(root: THREE.Object3D) {
   const m = mats();
   if (!fineLine) {
@@ -3637,11 +3685,13 @@ export function buildHeroView(i: number): HeroView {
   const h = (fns[i] ?? anastasya)();
   outline(h.root);
   if (i === 8) hdPolish(h.root);
+  if (i === 9) fineInk(h.root, 0x1a1d2c);
   return h;
 }
 export function buildHeroes(): HeroView[] {
   const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali(), rukkhadevata(), firman(), xbalaque()];
   for (const h of all) outline(h.root);
   hdPolish(all[8]!.root);
+  fineInk(all[9]!.root, 0x1a1d2c);
   return all;
 }
