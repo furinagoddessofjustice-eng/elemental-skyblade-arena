@@ -181,12 +181,14 @@ function elfEar() {
 
 export interface RukkhaFace { setBlink(open: boolean): void }
 /** Tengkorak HD halus (segmen tinggi) + telinga elf berbentuk daun, ditambahkan ke PB kepala (material toon + garis tinta). */
-export function addRukkhaSkull(hd: PB, skin: number, ears = true) {
+export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.72) {
   hd.add(skullGeometry(), skin);
   if (!ears) return hd;
   const eg = elfEar();
   // shape +X = arah ujung telinga → diputar ke luar-belakang-atas
-  hd.add(eg, skin, [0.138, 0.0, -0.014], [0, 0.85, 0.22], 0.72).add(eg.clone(), skin, [-0.138, 0.0, -0.014], [0, Math.PI - 0.85, 0.22], 0.72);
+  // REVISI v15: skala telinga bisa diatur (Rukkhadevata baru: telinga elf ramping, lebih kecil & lebih menempel)
+  const ez = earScale < 0.6 ? 0.42 : 0.22, ey = earScale < 0.6 ? 1.05 : 0.85;
+  hd.add(eg, skin, [0.14, 0.0, -0.012], [0, ey, ez], earScale).add(eg.clone(), skin, [-0.14, 0.0, -0.012], [0, Math.PI - ey, ez], earScale);
   return hd;
 }
 /** Decal wajah HD (terbuka & terpejam untuk kedip) diproyeksikan ke permukaan tengkorak. */
