@@ -2548,10 +2548,11 @@ export function createEntities() {
     if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
     // SKILL BARU F Tembok Raja: portal sejajar rapi di belakang Gilgamesh, semuanya menghadap arah yang SAMA (bidang datar)
     const wall=g.gobWall;
-    if(wall){const wx=wall.fx-g.p.x,wz=wall.fz-g.p.z,wl=Math.hypot(wx,wz)||1,ux=wx/wl,uz=wz/wl;
-      const close=Math.min(1,Math.max(0,(GIL_F.dur-wall.t)/0.35));
-      wall.pts.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(wall.t-(i%GIL_F.cols)*0.03-Math.floor(i/GIL_F.cols)*0.05)/GIL_F.open));
-        portal(q.x,q.y,q.z,q.x+ux*10,q.y,q.z+uz*10,1.05*open*close*(1+Math.sin(t*6+i)*0.04));});}
+    // REVISI: Tembok Babylon raksasa seperti boss — tiap portal MEMBIDIK target yang dijerat Enkidu, terbuka dari tengah ke tepi
+    if(wall&&wall.on){
+      const close=Math.min(1,Math.max(0,(GIL_F.dur-wall.t)/0.35)),mid=(GIL_F.cols-1)/2;
+      wall.pts.forEach((q,i)=>{const c=i%GIL_F.cols,r=Math.floor(i/GIL_F.cols),open=Math.min(1,Math.max(0,(wall.t-Math.abs(c-mid)*0.025-r*0.05)/GIL_F.open));
+        portal(q.x,q.y,q.z,wall.fx,wall.fy,wall.fz,1.25*open*close*(1+Math.sin(t*6+i)*0.04));});}
     const nbl=weaponGeos.map(()=>0);
     for(const b of g.blades){const im=blades[b.v],n=nbl[b.v]??0;if(!im||n>=(bladeCap[b.v]??0))continue;
       o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar((b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1)*(bladeScale[b.v]??1));o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
