@@ -646,6 +646,12 @@ export function createEntities() {
   const swordGeo=weaponGeos[0];if(!swordGeo)throw new Error("Missing golden sword");
   const goldSwords=inst(swordGeo,m.lit,24);
   const goldSwordAura=inst(swordGeo,gobAuraMat,24);
+  // REVISI v15: serangan biasa Gilgamesh = 7 senjata berbeda dari satu portal (pedang, tombak, flamberge, kapak, pedang raksasa, tombak sabit, tombak api)
+  const BASIC_IDX=[0,1,2,3,4,7,8],BASIC_SC=[1.05,0.8,1,0.85,0.62,0.68,0.68];
+  const allTreasure=treasureGeometries();
+  const basicW=BASIC_IDX.map((k)=>inst(allTreasure[k]!,m.lit,16));
+  const basicA=BASIC_IDX.map((k)=>inst(allTreasure[k]!,gobAuraMat,16));
+  const basicN=new Array<number>(BASIC_IDX.length).fill(0);
   const portalGeo=geoOf(new PB().add(tor(1,0.11,TAU,28),GOLD,Z,Z,1,"glow").add(tor(0.72,0.04,TAU,24),PALE,Z,Z,1,"glow").add(tor(0.45,0.03,TAU,20),GOLD,Z,Z,1,"glow"),"glow");
   const portalDisc=new THREE.CircleGeometry(0.95,24);
   const portals=inst(portalGeo,m.glow,256);
@@ -2730,13 +2736,23 @@ let ni = 0, nshield = 0, nelite = 0;
 
     // ---- projectiles
     let na = 0, nb = 0, no = 0, ngold = 0;
+    basicN.fill(0);
     for (const pr of g.proj) {
       o.position.set(pr.x, pr.y, pr.z);
       o.rotation.set(0, Math.atan2(pr.vx, pr.vz), pr.kind === 1 ? t * 10 : 0);
       o.scale.setScalar(1);
       if (pr.kind === 2) o.rotation.set(t * 4, t * 6, 0);
       o.updateMatrix();
-      if (pr.kind === 3 && ngold < 24) {
+      if (pr.kind === 3 && pr.v !== undefined) {
+        const vi = pr.v % BASIC_IDX.length, n = basicN[vi]!;
+        if (n < 16) {
+          const sc = BASIC_SC[vi]!;
+          o.rotation.set(0, Math.atan2(pr.vx, pr.vz), 0); o.scale.setScalar(sc); o.updateMatrix(); basicW[vi]!.setMatrixAt(n, o.matrix);
+          o.scale.set(sc * 1.3, sc * 1.3, sc * 1.06); o.updateMatrix(); basicA[vi]!.setMatrixAt(n, o.matrix);
+          basicN[vi] = n + 1;
+          halo(pr.x, pr.y, pr.z, 1.3, 1, 0.4);
+        }
+      } else if (pr.kind === 3 && ngold < 24) {
         goldSwords.setMatrixAt(ngold, o.matrix);
         o.scale.set(1.35, 1.35, 1.08); o.updateMatrix(); goldSwordAura.setMatrixAt(ngold++, o.matrix);
         if (ngold <= 8) halo(pr.x, pr.y, pr.z, 1.5, 1, 0.45);
@@ -2767,6 +2783,7 @@ let ni = 0, nshield = 0, nelite = 0;
         if (Math.random() < 0.4) emit(1, o.position.x, o.position.y, o.position.z, 1, 0.4, 0, 0.4, 0.2);
       }
     }
+    basicW.forEach((w,i)=>{w.count=basicA[i]!.count=basicN[i]!;w.instanceMatrix.needsUpdate=basicA[i]!.instanceMatrix.needsUpdate=true;});
     goldSwords.count=goldSwordAura.count=ngold;goldSwords.instanceMatrix.needsUpdate=goldSwordAura.instanceMatrix.needsUpdate=true;
     arrows.count = na;
     bigArrows.count = nb;
