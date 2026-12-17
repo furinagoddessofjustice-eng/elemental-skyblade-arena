@@ -2,7 +2,7 @@
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
 import {
   COMBAT, HERO_DAMAGE, elementalReaction, mobZone, ZONE_COLORS,
-  GIL_ATK, GIL_E, GIL_R, GIL_Q, babylonPortals, divinePunishment, shieldActive,
+  GIL_ATK, GIL_E, GIL_R, GIL_Q, GIL_T, babylonPortals, divinePunishment, shieldActive,
   ARTHUR_ATK, ARTHUR_E, ARTHUR_R, ARTHUR_Q, ARTHUR_SEAL,
   ANA_E, ANA_COMBO,
   ANA_Q,
@@ -478,6 +478,8 @@ export interface Game {
   blades: Blade[];
   chains: Chains | null;
   ea: Ea | null;
+  /** SKILL BARU Gilgamesh (T) "Hempasan Aura Ea": t = waktu berjalan, dx/dz = arah hempasan (dikunci saat dilepas), boom = hantaman inti sudah, tick = jeda gelombang topan. */
+  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number } | null;
   king: King | null;
   /** Hero yang belum terbuka (Gilgamesh terkunci sampai Lantai 101 dimenangkan). */
   heroLocked: boolean[];
@@ -579,7 +581,7 @@ export interface Game {
 export function createGame(): Game {
   return {
     hitstop: 0, impactCd: 0, reactions: [],
-    gate: null, blades: [], chains: null, ea: null, king: null, heroLocked: HEROES.map(() => false), unlockHero: -1, party: [], slowmo: 0,
+    gate: null, blades: [], chains: null, ea: null, gilBreak: null, king: null, heroLocked: HEROES.map(() => false), unlockHero: -1, party: [], slowmo: 0,
     phase: "menu",
     bossTest: false,
     chapterEnd: 0,
@@ -1735,6 +1737,64 @@ function gilChainsUpdate(g: Game, dt: number) {
   }
   if(!c.caught&&(c.anchors.some(a=>a.hit)||c.chase>2.2))gilChainsBind(g,c,tx,tz,tgt);
 }
+/** T "Hempasan Aura Ea": Gilgamesh melayang & mengangkat Ea, lalu menghempaskan topan aura merah-hitam ke depan (Break Fase 3 boss). */
+function gilBreakCast(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, T = GIL_T;
+  h.tCd = HEROES[4]?.tCd ?? T.cd;
+  const t = lockTarget(g, T.len);
+  const dx = t ? t.x - p.x : Math.sin(p.yaw), dz = t ? t.z - p.z : Math.cos(p.yaw), l = Math.hypot(dx, dz) || 1;
+  g.gilBreak = { t: 0, dx: dx / l, dz: dz / l, boom: false, tick: 0 };
+  p.yaw = Math.atan2(dx, dz);
+  p.castT = T.raise + T.storm + 0.3; p.atkT = 0; p.iframe = Math.max(p.iframe, p.castT + 0.2);
+  g.banner = { text: "HEMPASAN AURA EA", t: 1.6 };
+  g.shake = Math.max(g.shake, 0.4);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, 7, 0, 4);
+  sfx(g, "ea_spin"); sfx(g, "gil_gate");
+}
+function gilBreakUpdate(g: Game, dt: number) {
+  const b = g.gilBreak;
+  if (!b) return;
+  const T = GIL_T, p = g.p, prev = b.t;
+  b.t += dt;
+  if (g.active !== 4) { g.gilBreak = null; return; }
+  if (b.t < T.raise) {
+    // Ea terangkat & berputar: arah hempasan terus membidik target
+    const t = lockTarget(g, T.len);
+    if (t) { const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; }
+    p.yaw = Math.atan2(b.dx, b.dz);
+    if (Math.floor(b.t / 0.18) !== Math.floor(prev / 0.18)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.25 + b.t * 0.3); }
+    return;
+  }
+  const inCone = (e: Enemy, len: number) => {
+    const ex = e.x - p.x, ez = e.z - p.z, d = Math.hypot(ex, ez);
+    if (d > len + e.r) return false;
+    if (d < 2.5) return true;
+    return Math.acos(Math.max(-1, Math.min(1, (ex * b.dx + ez * b.dz) / d))) <= T.half;
+  };
+  if (!b.boom) {
+    b.boom = true;
+    for (const e of g.enemies) if (!e.dead && inCone(e, T.len)) damage(g, e, T.dmg, { c: 4, source: 4 });
+    addFx(g, FX.RING, p.x, 0.1, p.z, 1, 12, 0, 4);
+    addFx(g, FX.CRACKS, p.x + b.dx * 6, 0, p.z + b.dz * 6, 2.2, 1, Math.atan2(b.dx, b.dz), 4);
+    puff(g, 4, p.x + b.dx * 8, 1.5, p.z + b.dz * 8, 90, 16);
+    g.shake = Math.max(g.shake, 1.4); g.hitstop = Math.max(g.hitstop, 0.07);
+    sfx(g, "ea_boom"); sfx(g, "king_laser");
+  }
+  // gelombang topan merah-hitam menjalar ke depan: damage berkala + mendorong mob menjauh
+  const u = Math.min(1, (b.t - T.raise) / T.storm), reach = 6 + u * T.len;
+  b.tick -= dt;
+  if (b.tick <= 0) {
+    b.tick = T.tick;
+    for (const e of g.enemies) if (!e.dead && inCone(e, reach)) damage(g, e, T.tickDmg, { c: 4, source: 4 });
+    if (rnd() < 0.7) sfx(g, "thunder");
+  }
+  for (const e of g.enemies) {
+    if (e.dead || e.boss > 0 || e.kind === 2 || !inCone(e, reach)) continue;
+    const q = constrainTerrain(g.wave, e.x + b.dx * T.push * dt * (1 - u * 0.6), e.z + b.dz * T.push * dt * (1 - u * 0.6));
+    e.x = q.x; e.z = q.z;
+  }
+  if (b.t >= T.raise + T.storm) g.gilBreak = null;
+}
 function gilUpdate(g: Game, dt: number, real: number) {
   const gate=g.gate;
   if(gate){
@@ -1765,6 +1825,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
   }
   g.blades=g.blades.filter(b=>b.t>=-GIL_E.stuck);
   gilChainsUpdate(g,dt);
+  gilBreakUpdate(g,dt);
     const ea = g.ea;
   if (ea) {
     const p = g.p;
@@ -6908,7 +6969,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     if (g.anaLunge.t <= 0) g.anaLunge = null;
   }
   const anaUp = g.active === 0 && (g.anaSky ?? 0) > 0;
-  const flyY = qinGround ? 0 : anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gate ? GIL_E.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
+  const flyY = qinGround ? 0 : anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gilBreak ? GIL_T.height : g.active === 4 && g.gate ? GIL_E.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
   // REVISI v8: penutup busur Anastasya melesat lebih tinggi & cepat ke langit
   if (!g.plunge && !g.ea && !xbalBusy(g)) p.y += (flyY - p.y) * (1 - Math.exp(-(anaUp ? 10 : 6) * dt));
   if (!flying && !g.ea && p.y < 0.02) p.y = 0;
@@ -6990,6 +7051,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
     else if (g.active === 3 && skill2 && h.rCd <= 0) pierroPrison(g, h);
     else if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
+    else if (g.active === 4 && skill3 && h.tCd <= 0 && !g.gilBreak) gilBreakCast(g, h);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && g.active === 5 && h.qCd <= 0 && (g.arthurSeals ?? 0) < ARTHUR_SEAL.need) {
       // Excalibur masih tersegel: kumpulkan 13 segel dengan Seal Thirteen (R)
