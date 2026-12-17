@@ -68,7 +68,7 @@ describe("Xbalaque (Pyro)", () => {
     const e = g.enemies[0]!;
     e.x = g.p.x; e.z = g.p.z + 5;
     const hp0 = g.hp, eh = e.hp;
-    g.energy = 999; g.heroes[XBAL_HERO]!.qCd = 0;
+    (g as unknown as { energy: number }).energy = 999; g.heroes[XBAL_HERO]!.qCd = 0;
     input.burst = true; step(g, input, 1 / 60); input.burst = false;
     expect(g.xbal.meteor).toBeTruthy();
     expect(g.hp).toBeCloseTo(hp0 * 0.3, 0);
