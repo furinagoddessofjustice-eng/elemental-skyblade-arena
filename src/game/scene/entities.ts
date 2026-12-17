@@ -2467,7 +2467,9 @@ export function createEntities() {
       playableEaTip.x = eaPoint.x; playableEaTip.y = eaPoint.y; playableEaTip.z = eaPoint.z; playableEaTip.ok = true;
     }
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
-    eaCharge.visible = !!g.ea && g.active === 4;
+    // REVISI v13: petir Ea memudar selama `hold` & HILANG sebelum Gilgamesh turun (tidak ikut terbawa ke bawah)
+    const eaEnd = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold;
+    eaCharge.visible = !!g.ea && g.active === 4 && g.ea.t < eaEnd;
     if (eaCharge.visible && eaTip && g.ea) {
       eaTip.updateWorldMatrix(true, false);
       eaTip.getWorldPosition(eaPoint);
@@ -2531,11 +2533,12 @@ export function createEntities() {
             core.set(eaPoint.x, eaPoint.y, eaPoint.z, tx, curY, tz, 0.5, 0.07);
             glow.set(eaPoint.x, eaPoint.y, eaPoint.z, tx, curY, tz, 0.7, 0.3);
           }
-          matOf(core.mesh).opacity = 0.95;
-          matOf(glow.mesh).opacity = 0.8;
+          const fadeE = Math.max(0, 1 - Math.max(0, e.t - (T2 + GIL_Q.strike)) / (GIL_Q.hold * 0.9));
+          matOf(core.mesh).opacity = 0.95 * fadeE;
+          matOf(glow.mesh).opacity = 0.8 * fadeE;
         });
-
-              halo(eaPoint.x, eaPoint.y, eaPoint.z, 9, 4, 0.85);
+        const fadeH = Math.max(0, 1 - Math.max(0, e.t - (T2 + GIL_Q.strike)) / (GIL_Q.hold * 0.9));
+        if (fadeH > 0.02) halo(eaPoint.x, eaPoint.y, eaPoint.z, 9 * fadeH, 4, 0.85 * fadeH);
       }
     }
     let np=0;
