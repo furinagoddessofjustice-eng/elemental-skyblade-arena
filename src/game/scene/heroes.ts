@@ -2,10 +2,11 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, FIRMAN, GHOST, GIL_Q, XBAL } from "../rules";
+import { ARTHUR_E, FIRMAN, GHOST, GIL_Q, GIL_T, XBAL } from "../rules";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
 import type { Game } from "../engine";
+import { addRukkhaFace, addRukkhaSkull } from "./rukkhaFace";
 import { buildSkinned, boneChain, chainWeights, grad, gradTube, Spring, type SkinPart } from "./skinRig";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 
@@ -60,7 +61,8 @@ function makeRig(scale: number): Rig {
   body.scale.setScalar(scale);
   const hips = grp(body, 0, 0.92, 0);
   const torso = grp(hips);
-  return { root, body, hips, torso, head: grp(torso, 0, 0.62, 0), armL: grp(torso, 0.2, 0.44, 0), armR: grp(torso, -0.2, 0.44, 0), legL: grp(hips, 0.08, 0, 0), legR: grp(hips, -0.08, 0, 0) };
+  const head = grp(torso, 0, 0.62, 0); head.name = "hero-head";
+  return { root, body, hips, torso, head, armL: grp(torso, 0.2, 0.44, 0), armR: grp(torso, -0.2, 0.44, 0), legL: grp(hips, 0.08, 0, 0), legR: grp(hips, -0.08, 0, 0) };
 }
 interface Look {
   skin: number;
@@ -153,7 +155,7 @@ export function addLance(lp: PB) {
   return lp;
 }
 const STAR_DIRS: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
-/** Six-pointed volumetric star. */
+/** Kristal salju 6 lengan (lambang elemen Cryo — bukan bintang/heksagram). */
 function star(pb: PB, p: V3, up: number, side: number, color: number, w = 0.03, down = side) {
   pb.aim(crystal(w, up, 6, 0.2), color, p, [0, 1, 0], 1, "glow").aim(crystal(w, down, 6, 0.2), color, p, [0, -1, 0], 1, "glow");
   for (const d of STAR_DIRS) pb.aim(crystal(w * 0.8, side, 6, 0.2), color, p, d, 1, "glow");
@@ -1432,8 +1434,14 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     vim.rotation.y=a.t*0.6;vim.scale.setScalar(1+Math.sin(a.t*3)*0.04);
     aura.material.opacity=g.gate||g.ea?0.35:0.2+Math.sin(a.t*3.5)*0.06;
     gateAura.visible=gateVeil.visible=!!g.gate;gateAura.material.opacity=0.28+Math.sin(a.t*3)*0.035;gateAura.scale.set(3.4,4.6,1);
-    const e=g.ea;ea.visible=!!e;
-    if(e){
+    const e=g.ea,bk=g.gilBreak;ea.visible=!!e||!!bk;
+    if(bk&&!e){
+      // T "Hempasan Aura Ea": Ea diangkat tinggi & berputar → diayunkan ke depan menghempaskan topan aura
+      if(bk.t<GIL_T.raise){r.armR.rotation.set(-PI+0.12,0,-0.12);r.armL.rotation.set(0.25,0,0.5);r.head.rotation.x=-0.3;r.torso.rotation.x=-0.08;}
+      else{r.armR.rotation.set(-1.55,0,-0.05);r.armL.rotation.set(0.45,0,0.55);r.head.rotation.x=0.1;r.torso.rotation.x=0.22;}
+      const fast=bk.t<GIL_T.raise?10+bk.t*30:45;segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*fast*(i%2?-1:1)*(1+i*0.3);});
+      glow.material.opacity=0.8+Math.sin(a.t*40)*0.2;glow.scale.setScalar(bk.t<GIL_T.raise?2.2:4);
+    }else if(e){
       const T1=GIL_Q.rise,T2=T1+GIL_Q.spin;
       if(e.t<T1){r.armR.rotation.set(-1.4,0,-0.1);r.armL.rotation.set(0.2,0,0.45);}
       else if(e.t<T2){r.armR.rotation.set(-PI+0.15,0,-0.1);r.armL.rotation.set(0.2,0,0.45);r.head.rotation.x=-0.35;}
@@ -2470,7 +2478,7 @@ function rukkhadevata(): HeroView {
   // ===== GAUN strapless: korset putih, tepi atas emas, garis emas V menuju titik pinggang, tato toska di dada
   const bod = new PB()
     .add(lathe([[0.127, 0.355], [0.126, 0.4], [0.112, 0.44], [0.075, 0.468], [0.043, 0.49]], 40), SK, Z, Z, [1.012, 1, 0.755])
-    .add(lathe([[0.108, 0.0], [0.103, 0.1], [0.115, 0.21], [0.132, 0.3], [0.134, 0.362]], 48), DR, Z, Z, [1.016, 1, 0.76])
+    .add(lathe([[0.11, 0.0], [0.097, 0.1], [0.112, 0.21], [0.133, 0.3], [0.134, 0.362]], 64), DR, Z, Z, [1.016, 1, 0.76])
     ;
   const trim = new PB()
     .add(hring(0.134, 0.004, TAU, 64), GOLD, [0, 0.362, 0], [PI / 2, 0, 0], [1.016, 0.76, 1])
@@ -2526,7 +2534,9 @@ function rukkhadevata(): HeroView {
   const hemY = (th: number) => { const f0 = (th / TAU) * NP + 0.5, f = f0 - Math.floor(f0), tri = 1 - Math.abs(2 * f - 1); return -0.72 - 0.13 * tri ** 2.2 - 0.05 * (1 - Math.cos(th)) / 2; };
   const surf = (th: number, v: number, grow = 0): V3 => {
     const y = YT + (hemY(th) - YT - grow * 0.6) * v;
-    const rad = (0.113 + 0.235 * v ** 1.15) * (1 + 0.028 * Math.sin(th * 14) * v ** 0.8) * (1 + grow) + grow * 0.01;
+    // REVISI lekuk: pinggul membulat lembut di atas rok sebelum melebar (siluet feminin, tidak kerucut)
+    const hip = 0.03 * Math.sin(Math.min(1, v / 0.28) * PI / 2) * (1 - v * 0.45);
+    const rad = (0.113 + hip + 0.22 * v ** 1.2) * (1 + 0.028 * Math.sin(th * 14) * v ** 0.8) * (1 + grow) + grow * 0.01;
     return [Math.sin(th) * rad, y, Math.cos(th) * rad * (0.8 + 0.15 * v)];
   };
   const skirtGeo = (grow: number, colA: number, colB: number, from: number) => {
@@ -2618,8 +2628,9 @@ function rukkhadevata(): HeroView {
   buildSkinned(r.torso, vlBones, veilParts).meshes.forEach((m) => (m.userData["noOutline"] = true));
 
   // ===== KEPALA statis: tengkorak + telinga elf, poni, mahkota kepang, hiasan daun & permata biru
-  const hd = animeSkull(new PB(), SK, true, 0.95);
-  hd.add(sph(0.17, 36, 26), HAIR, [0, 0.03, -0.02], Z, [1.04, 0.97, 1.06])
+  // REVISI HD: tengkorak halus beresolusi tinggi + telinga elf berbentuk daun (bukan kerucut)
+  const hd = addRukkhaSkull(new PB(), SK);
+  hd.add(sph(0.17, 48, 36), HAIR, [0, 0.035, -0.046], Z, [1.04, 0.97, 1.0])
     .add(sph(0.165, 30, 22), HAIR2, [0, -0.01, -0.06], Z, [1.02, 1.02, 0.95]);
   const lock = (pts: V3[], r0: number, c = HAIR) => hd.add(taper(pts, r0, 0.006, 22, 10), c);
   // poni lembut: helai pipih lebar yang melengkung ke samping (bukan sisir lurus), dibelah sedikit ke kanan
@@ -2647,7 +2658,10 @@ function rukkhadevata(): HeroView {
   hd.add(taper([[0.15, 0.1, -0.02], [0.2, 0.0, -0.08], [0.21, -0.15, -0.12]], 0.008, 0.002, 12, 4), MINT, Z, Z, 1, "glow")
     .add(taper([[0.14, 0.1, -0.04], [0.18, -0.02, -0.12], [0.18, -0.2, -0.17]], 0.006, 0.002, 12, 4), 0xbff7e6, Z, Z, 1, "glow");
   hd.build(r.head);
-  buildFace(animeFace(new PB(), { eye: 0x2fbf62, eye2: 0xb6ffc8, iris3: 0x0a6a3a, irisGlow: true, lash: 0x6a7a70, brow: 0xdfe6de, female: true, lip: 0xe8a0a0, shade: SK2, pupil: 0x053a20 }), r.head);
+  // REVISI HD: wajah dilukis tekstur 1024² (mata zamrud berlapis, bulu mata lentik, senyum lembut) → tetap tajam saat diperdekat
+  const face = addRukkhaFace(r.head);
+  void SK2;
+  let blinkT = 2.5, blinkOn = 0;
 
   // ===== RAMBUT LENTUR (SkinnedMesh): helai belakang bergelombang sampai lutut, poni samping, kepang kanan
   const hairBones: THREE.Bone[] = [new THREE.Bone()];
@@ -2703,6 +2717,9 @@ function rukkhadevata(): HeroView {
   const aura = glowSprite(0x8ee04a, 2.4, 0); aura.position.y = 1.1; r.root.add(aura);
   let seedShow = 0, prevYaw = 0, turn = 0, firstF = true;
   const legS = [new Spring(), new Spring()];
+  const smJ: THREE.Object3D[] = [r.armL, r.armR, fores[0]!, fores[1]!, r.legL, r.legR, r.torso, r.hips, r.head];
+  const smP = new Float32Array(smJ.length * 3);
+  let smInit = false;
   return {
     root: r.root,
     update(g, a, emit) {
@@ -2772,6 +2789,23 @@ function rukkhadevata(): HeroView {
         r.legR.rotation.x = mix(r.legR.rotation.x, 0.25, h); shins[1]!.rotation.x = mix(shins[1]!.rotation.x, 1.1, h);
         show = 0;
       }
+      // ---- REVISI gerak HALUS & LEMBUT: setiap sendi mengejar pose target dengan peredam eksponensial
+      // (pergantian pose serangan/rapal/diam tidak lagi patah-patah; anggun seperti menari)
+      {
+        const rate = a.k >= 0 ? 24 : a.cast > 0 ? 15 : 9, al = 1 - Math.exp(-rate * dt), alL = 1 - Math.exp(-28 * dt);
+        for (let j = 0; j < smJ.length; j++) {
+          const o = smJ[j]!, k = j * 3, aj = j >= 4 && j <= 5 ? alL : al;
+          if (!smInit) { smP[k] = o.rotation.x; smP[k + 1] = o.rotation.y; smP[k + 2] = o.rotation.z; continue; }
+          smP[k]! += (o.rotation.x - smP[k]!) * aj; smP[k + 1]! += (o.rotation.y - smP[k + 1]!) * aj; smP[k + 2]! += (o.rotation.z - smP[k + 2]!) * aj;
+          o.rotation.set(smP[k]!, smP[k + 1]!, smP[k + 2]!);
+        }
+        smInit = true;
+      }
+      // ---- kedip mata alami (kadang kedip ganda), mata terpejam lembut saat berpelukan
+      blinkT -= dt;
+      if (blinkT <= 0) { blinkOn = 0.12; blinkT = 2.6 + Math.random() * 3.2; if (Math.random() < 0.2) blinkT = 0.28; }
+      if (blinkOn > 0) blinkOn -= dt;
+      face.setBlink(!(blinkOn > 0 || hug > 0.6));
       seedShow += (show - seedShow) * (1 - Math.exp(-10 * dt));
       seed.visible = seedShow > 0.02;
       seed.scale.setScalar(Math.max(0.001, seedShow));
@@ -3484,8 +3518,43 @@ function xbalaque(): HeroView {
   };
 }
 
+/** REVISI HD Rukkhadevata: garis tinta lebih tipis & lembut (hijau-abu, bukan biru tua tebal) dan bayangan toon
+ *  bergradasi halus 16 tingkat → saat diperdekat di lobby kulit/gaun terlihat lembut, tidak kotak-kotak. */
+let fineLine: THREE.MeshBasicMaterial | null = null, softLit: THREE.MeshToonMaterial | null = null;
+function hdPolish(root: THREE.Object3D) {
+  const m = mats();
+  if (!fineLine) {
+    fineLine = new THREE.MeshBasicMaterial({ color: 0x6f8279, side: THREE.BackSide });
+    fineLine.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.0034;"); };
+    const N = 16, d = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { const u = i / (N - 1), k = Math.min(1, Math.max(0, (u - 0.22) / 0.4)); d[i] = Math.round(150 + 105 * k * k * (3 - 2 * k)); }
+    const gt = new THREE.DataTexture(d, N, 1, THREE.RedFormat); gt.minFilter = gt.magFilter = THREE.LinearFilter; gt.needsUpdate = true;
+    softLit = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gt, side: THREE.DoubleSide });
+    softLit.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `float rimK = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+      outgoingLight += vec3(0.75, 1.0, 0.85) * smoothstep(0.6, 0.8, rimK) * 0.22;
+      #include <opaque_fragment>`);
+    };
+    softLit.customProgramCacheKey = () => "rukkha-softlit";
+  }
+  root.traverse((o) => {
+    const me = o as THREE.Mesh;
+    if (!me.isMesh) return;
+    if (me.material === m.line) me.material = fineLine!;
+    else if (me.material === m.lit) me.material = softLit!;
+  });
+}
+/** REVISI LOBBY: bangun SATU hero untuk penampil detail (perdekat/putar) di lobby, siap dengan garis tinta & polesan HD. */
+export function buildHeroView(i: number): HeroView {
+  const fns = [anastasya, rinnedottir, capitano, pierro, gilgamesh, arthur, ghost, ali, rukkhadevata, firman, xbalaque];
+  const h = (fns[i] ?? anastasya)();
+  outline(h.root);
+  if (i === 8) hdPolish(h.root);
+  return h;
+}
 export function buildHeroes(): HeroView[] {
   const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali(), rukkhadevata(), firman(), xbalaque()];
   for (const h of all) outline(h.root);
+  hdPolish(all[8]!.root);
   return all;
 }
