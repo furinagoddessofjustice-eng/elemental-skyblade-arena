@@ -331,7 +331,7 @@ export function createGilEaFx() {
     brk.visible = blasting;
     const yaw = Math.atan2(b.dx, b.dz);
     if (blasting) {
-      const grow = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3), L = 6 + grow * GIL_T.len, W = Math.tan(GIL_T_HALF) * L;
+      const grow = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3), L = 6 + grow * (b.len ?? GIL_T.len), W = Math.tan(GIL_T_HALF) * L;
       brk.position.set(tipX, Math.max(1.2, tipY - 0.6), tipZ); brk.rotation.set(0, yaw, 0);
       // kerucut sedikit menunduk ke tanah agar topan menyapu lantai
       const tilt = Math.atan2(Math.max(0.5, tipY - 1.2), L) * 0.85;
@@ -369,7 +369,7 @@ export function createGilEaFx() {
     const age = Math.max(0, sc.t - GIL_T.storm), k = Math.max(0, 1 - age / 1.6);
     scarRoot.visible = k > 0; if (!scarRoot.visible) return;
     if (!scarRoot.parent) root.parent?.add(scarRoot);
-    const L = 6 + GIL_T.len, W = Math.tan(GIL_T_HALF) * L;
+    const L = 6 + (sc.len ?? GIL_T.len), W = Math.tan(GIL_T_HALF) * L;
     scarRoot.position.set(sc.x, 0.1, sc.z); scarRoot.rotation.set(0, Math.atan2(sc.dx, sc.dz), 0);
     scarBed.scale.set(W * 1.4, 1, L); scarMat.opacity = 0.55 * k * (0.85 + Math.sin(t * 9) * 0.15);
     scarLines.forEach((m) => { const kk = m.userData["k"] as number; m.position.x = kk * W * 0.22; m.rotation.y = -kk * GIL_T_HALF * 0.35; m.scale.set(1, 1, L * (0.75 + 0.05 * Math.abs(kk))); });
@@ -394,6 +394,8 @@ export function createGilEaFx() {
       }
       brk.visible = false; brkWind.count = 0; brkFlash.material.opacity = 0; cine.visible = false;
       if (!ea || g.active !== 4) { hideAll(); playableEaTip.ok = false; return; }
+      // REVISI v13: semua efek Ea HABIS di udara (selama `hold`) — saat Gilgamesh mulai turun, efek sudah tidak ada
+      if (ea.t >= GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold) { hideAll(); return; }
       root.visible = true;
       clouds.forEach((c) => { c.s.visible = true; });
       const p = g.p, T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin, T3 = T2 + GIL_Q.strike;
@@ -401,8 +403,8 @@ export function createGilEaFx() {
       const T = playableEaTip.ok ? playableEaTip : null;
       const cx = p.x, cy = p.y + 1.3, cz = p.z, tipX = T ? T.x : p.x, tipY = T ? T.y : p.y + 3.8, tipZ = T ? T.z : p.z, feetY = p.y;
       // awan badai
-      cloudMat.opacity = Math.min(0.85, ch * 1.3) * (struck ? 1 - u * 0.6 : 1);
-      cloudRed.opacity = (0.18 + ch * 0.4) * (0.6 + Math.random() * 0.4) + (struck ? (1 - u) * 0.5 : 0);
+      cloudMat.opacity = Math.min(0.85, ch * 1.3) * (struck ? 1 - u : 1);
+      cloudRed.opacity = ((0.18 + ch * 0.4) * (0.6 + Math.random() * 0.4) + (struck ? (1 - u) * 0.5 : 0)) * (struck ? 1 - u : 1);
       clouds.forEach((c, i) => {
         const a = c.a + t * (0.12 + (i % 3) * 0.05);
         c.s.position.set(cx + Math.cos(a) * c.r * (0.5 + ch * 0.6), tipY + 3 + c.h, cz + Math.sin(a) * c.r * (0.5 + ch * 0.6));
@@ -461,10 +463,10 @@ export function createGilEaFx() {
       }
       boltCore.count = boltGlow.count = nb;
       boltCore.instanceMatrix.needsUpdate = boltGlow.instanceMatrix.needsUpdate = true;
-      (boltCore.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.4 + ch) * flick * (struck ? 1 - u * 0.7 : 1);
-      (boltGlow.material as THREE.MeshBasicMaterial).opacity = Math.min(0.55, 0.15 + ch * 0.45) * flick * (struck ? 1 - u * 0.7 : 1);
+      (boltCore.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.4 + ch) * flick * (struck ? 1 - u : 1);
+      (boltGlow.material as THREE.MeshBasicMaterial).opacity = Math.min(0.55, 0.15 + ch * 0.45) * flick * (struck ? 1 - u : 1);
       skyFlash.position.set(tipX, tipY + 6, tipZ);
-      skyFlash.material.opacity = Math.random() < 0.08 + ch * 0.12 ? 0.25 + ch * 0.25 : skyFlash.material.opacity * 0.8;
+      skyFlash.material.opacity = (Math.random() < 0.08 + ch * 0.12 ? 0.25 + ch * 0.25 : skyFlash.material.opacity * 0.8) * (struck ? 1 - u : 1);
       // pelepasan: pilar merah + gelombang kejut berlapis
       pillar.visible = pillarCore.visible = shock.visible = shock2.visible = shock3.visible = flash.visible = struck;
       subPillars.forEach((m) => { m.visible = struck; });
