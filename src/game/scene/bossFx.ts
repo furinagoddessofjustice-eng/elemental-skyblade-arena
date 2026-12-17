@@ -241,12 +241,14 @@ export function createBossFx() {
   const gjGeo = gjPB.geometry("lit")!.translate(0, GJ, 0);
   const goujian = inst(gjGeo, vtoon(), 24);
   const gjAura = inst(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), add(0.6), 48);
-  const glyph = (() => {      // segel kaisar: cincin ganda + 8 tanda + bintang delapan sudut, datar di lantai
+  const glyph = (() => {      // segel kaisar: cincin ganda + 8 tanda + bunga awan 8 kelopak (REVISI: bintang dihapus), datar di lantai
     const gs: THREE.BufferGeometry[] = [];
     gs.push(new THREE.RingGeometry(0.92, 1, 64), new THREE.RingGeometry(0.7, 0.74, 64));
     for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; gs.push(new THREE.PlaneGeometry(0.05, 0.2).rotateZ(-a).translate(Math.sin(a) * 0.82, Math.cos(a) * 0.82, 0)); }
-    const st = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, r = i % 2 ? 0.28 : 0.62; if (i) st.lineTo(Math.sin(a) * r, Math.cos(a) * r); else st.moveTo(Math.sin(a) * r, Math.cos(a) * r); }
-    const sg = new THREE.ShapeGeometry(st); const inner = new THREE.RingGeometry(0.2, 0.26, 32);
+    // REVISI (tanpa bintang): lambang ANGIN/Kaisar — 8 kelopak awan melengkung + cakram giok di tengah
+    const st = new THREE.Shape(); for (let i = 0; i <= 96; i++) { const a = (i / 96) * TAU, r = 0.42 + Math.abs(Math.sin(a * 4)) * 0.16; if (i) st.lineTo(Math.sin(a) * r, Math.cos(a) * r); else st.moveTo(Math.sin(a) * r, Math.cos(a) * r); }
+    const hole = new THREE.Path(); hole.absarc(0, 0, 0.34, 0, TAU, true); st.holes.push(hole);
+    const sg = new THREE.ShapeGeometry(st); const inner = new THREE.RingGeometry(0.12, 0.26, 32);
     gs.push(sg, inner);
     const all = gs.map((g) => g.index ? g.toNonIndexed() : g);
     let n = 0; for (const g of all) n += g.getAttribute("position").count;
