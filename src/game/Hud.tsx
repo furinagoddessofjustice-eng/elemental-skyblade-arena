@@ -33,6 +33,7 @@ import {
   Leaf,
   Droplets,
   Sprout,
+  Eye,
   type LucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
@@ -46,6 +47,7 @@ import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopL
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
+import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
 
 const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: string }[] = [
@@ -559,8 +561,16 @@ function PartyPicker() {
     // party penuh: hero terakhir digantikan agar tetap 3
     commit(members.length >= PARTY_SIZE ? [...members.slice(0, PARTY_SIZE - 1), i] : [...members, i]);
   };
+  // REVISI LOBBY: penampil detail hero 3D (perdekat sampai wajah, putar, ganti pose)
+  const [view, setView] = useState<number | null>(null);
+  const firstOpen = HEROES.findIndex((_, i) => !isLocked(i));
   return (
     <div className="w-full rounded-2xl border border-holy/30 bg-ink/90 p-3 text-left shadow-xl">
+      {view !== null && <HeroViewer start={view} allowed={(i) => !isLocked(i)} onClose={() => setView(null)} />}
+      <button type="button" onClick={() => setView(members[0] ?? Math.max(0, firstOpen))}
+        className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-holy/60 bg-holy/15 py-2 font-display text-[11px] font-black tracking-[0.2em] text-holy active:scale-[0.98]">
+        <Eye className="size-4" /> LIHAT DETAIL HERO (PERDEKAT 3D)
+      </button>
       <div className="mb-2 flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-display text-xs font-black tracking-[0.2em] text-holy">
           <Users className="size-3.5" /> PARTY ({members.length}/{PARTY_SIZE})
@@ -604,14 +614,14 @@ function PartyPicker() {
           if (!L) return null;
           const locked = isLocked(i), inParty = members.includes(i);
           return (
+            <div key={h.name} className="relative">
             <button
-              key={h.name}
               type="button"
               disabled={locked}
               onClick={() => (inParty ? kick(i) : join(i))}
               aria-pressed={inParty}
               aria-label={locked ? "Hero terkunci" : inParty ? `Keluarkan ${h.name}` : `Masukkan ${h.name}`}
-              className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-1 py-1 transition-all active:scale-95 ${
+              className={`flex min-h-12 w-full flex-col items-center justify-center rounded-lg border px-1 py-1 transition-all active:scale-95 ${
                 inParty ? `${L.ring} bg-primary-foreground/10` : "border-primary-foreground/15 bg-ink/50"
               } ${locked ? "opacity-50" : ""}`}
             >
@@ -621,6 +631,13 @@ function PartyPicker() {
                 {locked ? `Lantai ${SECRET_STAGE}` : inParty ? "DI PARTY" : "MASUK"}
               </span>
             </button>
+            {!locked && (
+              <button type="button" onClick={() => setView(i)} aria-label={`Lihat detail ${h.name}`}
+                className="absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full border border-holy/50 bg-ink/90 text-holy active:scale-90">
+                <Eye className="size-3" />
+              </button>
+            )}
+            </div>
           );
         })}
       </div>
