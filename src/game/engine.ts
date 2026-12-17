@@ -2,7 +2,7 @@
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
 import {
   COMBAT, HERO_DAMAGE, elementalReaction, mobZone, ZONE_COLORS,
-  GIL_ATK, GIL_E, GIL_F, GIL_R, GIL_Q, GIL_T, babylonPortals, divinePunishment, shieldActive,
+  GIL_ATK, GIL_E, GIL_F, GIL_R, GIL_M, GIL_Q, GIL_T, babylonPortals, divinePunishment, shieldActive,
   ARTHUR_ATK, ARTHUR_E, ARTHUR_R, ARTHUR_Q, ARTHUR_SEAL,
   ANA_E, ANA_COMBO,
   ANA_Q,
@@ -338,7 +338,12 @@ export interface Blade { x: number; y: number; z: number; vx: number; vy: number
   /** Damage & radius khusus (Tembok Raja F); default GIL_E. */
   d?: number; hr?: number; }
 /** SKILL BARU Gilgamesh F: dinding portal sejajar di belakang Gilgamesh. `pts` = posisi dunia portal (diperbarui tiap frame). */
-export interface GobWall { t: number; fired: number; fx: number; fy: number; fz: number; pts: { x: number; y: number; z: number }[] }
+export interface GobWall { t: number; fired: number; fx: number; fy: number; fz: number; pts: { x: number; y: number; z: number }[];
+  /** REVISI: tembok baru terbuka setelah rantai Enkidu menjerat (on) — `w` = lama menunggu rantai, `salvo` = salvo serentak terpakai. */
+  on?: boolean; w?: number; salvo?: number; acc?: number; }
+/** REVISI R Merodach (Gilgamesh playable): charge spam 3x, terjangan aktif, stack buff damage Ea. */
+export interface GilMero { charges: number; win: number; locked: boolean; stacks: number; stackT: number;
+  dash: { t: number; sx: number; sz: number; dx: number; dz: number; hit: number[]; landed: boolean; n: number } | null; }
 export interface Gate { t: number; fired: number; acc: number; portals: {x:number;y:number;z:number}[]; fx: number; fz: number;
   /** Ketinggian titik bidik (musuh terbang tinggi → GOB ikut membidik ke atas). */
   fy?: number; }
@@ -487,9 +492,12 @@ export interface Game {
   chains: Chains | null;
   ea: Ea | null;
   /** SKILL BARU Gilgamesh (T) "Hempasan Aura Ea": t = waktu berjalan, dx/dz = arah hempasan (dikunci saat dilepas), boom = hantaman inti sudah, tick = jeda gelombang topan. */
-  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number } | null;
+  gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number; mul?: number } | null;
   /** SKILL BARU Gilgamesh F (Tembok Raja). */
   gobWall?: GobWall | null;
+  gilMero?: GilMero | null;
+  /** Bekas parit topan Hempasan Aura Ea (T) di tanah — efek visual sendiri, memudar. */
+  gilScar?: { x: number; z: number; dx: number; dz: number; t: number } | null;
   king: King | null;
   /** Hero yang belum terbuka (Gilgamesh terkunci sampai Lantai 101 dimenangkan). */
   heroLocked: boolean[];
@@ -1625,7 +1633,7 @@ function doBurst(g: Game) {
       sfx(g, "ice_boom");
     });
     } else if (g.active === 4) {
-    h.qT = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + 1;
+    h.qT = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold + GIL_Q.descend;
     p.castT = h.qT;
     g.ea = { t: 0, x: p.x, z: p.z, boom: false };
     g.slowmo = GIL_Q.slow;
@@ -1675,22 +1683,20 @@ function enemyAimY(e: Enemy) {
   if (e.boss === KING_BOSS) return Math.max(0, e.y) * KING.modelScale + 2.2;
   return Math.max(0, e.y) + Math.min(2.4, 0.4 + e.r * 0.6);
 }
+/** REVISI: Rantai Enkidu kini bagian dari skill F (seperti boss): portal jangkar terbuka MENGELILINGI musuh pada jarak
+ *  `spawnR` & di sekitar Gilgamesh yang melayang, rantai bertombak melesat lalu MENGEJAR target lebih agresif. */
 function gilChains(g: Game) {
-  const h=g.heroes[4]; if(!h)return;
-  h.rCd=HEROES[4]?.rCd??7; g.p.castT=0.5;
-  // Portal jangkar terbuka di sekeliling Gilgamesh & di sekitar target (mengikuti ketinggian target bila ia terbang).
-  // Rantai bertombak melesat lalu MENGEJAR target meliuk seperti ular (seperti versi boss), lalu MENJERAT melilit tubuhnya.
-  const f=gilFocus(g), anchors:Chains["anchors"]=[], p=g.p;
+  const f=gilFocus(g), anchors:Chains["anchors"]=[], p=g.p, F=GIL_F, base=rnd()*TAU;
   for(let i=0;i<GIL_R.chains;i++){
-    const a=i*TAU/GIL_R.chains+rnd()*0.3, near=i%2===0;
-    const cx=near?p.x:f.x, cz=near?p.z:f.z, rr=near?3+rnd()*2:7+rnd()*3;
-    const baseY=near?3:Math.max(3,f.y);
-    const x=cx+Math.cos(a)*rr, y=baseY+rnd()*4, z=cz+Math.sin(a)*rr;
-    anchors.push({x,y,z,ex:f.x,ez:f.z,hx:x,hy:y,hz:z,d:(i%5)*0.07+Math.floor(i/5)*0.05,a:a+Math.PI,hit:false});
+    const a=base+i*TAU/GIL_R.chains+(rnd()-0.5)*0.35, near=i%3===0;
+    const cx=near?p.x:f.x, cz=near?p.z:f.z, rr=near?2.5+rnd()*2:F.spawnR+(i%3)*1.6;
+    const baseY=near?p.y+2:Math.max(2.6,f.y);
+    const x=cx+Math.cos(a)*rr, y=baseY+(i%4)*1.3, z=cz+Math.sin(a)*rr;
+    anchors.push({x,y,z,ex:f.x,ez:f.z,hx:x,hy:y,hz:z,d:(i%3)*0.1+Math.floor(i/3)*0.05,a:a+Math.PI,hit:false});
   }
   g.chains={x:f.x,z:f.z,t:GIL_R.fade,tid:f.e?f.e.id:-1,caught:false,chase:0,anchors};
   addFx(g,FX.SIGIL,f.x,0,f.z,1.2,GIL_R.r*0.6,0,1);
-  g.banner={text:"Chains of Enkidu",t:1.1};sfx(g,"chain");
+  sfx(g,"chain");
 }
 /** Rantai Enkidu menangkap target: jerat & damage di sekitar target (dipanggil sekali saat rantai pertama mengenai). */
 function gilChainsBind(g: Game, c: Chains, x: number, z: number, main: Enemy | null) {
@@ -1709,7 +1715,8 @@ function gilChainsBind(g: Game, c: Chains, x: number, z: number, main: Enemy | n
   addFx(g,FX.RING,x,hy,z,0.6,(main?.r??1.5)*1.8,0,1);
   addFx(g,FX.SIGIL,x,0,z,GIL_R.bind,GIL_R.r*0.8,0,1);
   puff(g,1,x,hy,z,50,9);g.shake=Math.max(g.shake,0.5);
-  g.banner={text:"Divine Punishment",t:1.4};sfx(g,"chain");
+  g.banner={text:"TERJERAT ENKIDU — TEMBOK BABYLON DIBUKA!",t:1.6};sfx(g,"chain");
+  if(g.gobWall&&!g.gobWall.on)gilWallOpen(g,g.gobWall);
 }
 /** Gerak rantai Enkidu: mengejar target (meliuk seperti ular, ikut naik bila target terbang), lalu melilit & menjerat. */
 function gilChainsUpdate(g: Game, dt: number) {
@@ -1721,7 +1728,8 @@ function gilChainsUpdate(g: Game, dt: number) {
   const tx=tgt?tgt.x:c.x, tz=tgt?tgt.z:c.z, ty=tgt?enemyAimY(tgt):0.6, reach=tgt?tgt.r*0.85:0.8;
   const bodyH=tgt?(tgt.boss===KING_BOSS?2.6:Math.min(2.2,0.6+tgt.r*0.5)):1;
   if(tgt){c.x=tx;c.z=tz;}
-  const SPEED=24;
+  // REVISI: rantai mengejar lebih agresif (lebih cepat & makin cepat seiring waktu)
+  const SPEED=GIL_F.chase;
   for(const [i,an] of c.anchors.entries()){
     if(c.chase<an.d)continue;
     if(c.caught){
@@ -1739,13 +1747,13 @@ function gilChainsUpdate(g: Game, dt: number) {
     }else{
       // mengejar: melesat ke target (termasuk ke atas bila target terbang) dengan liukan seperti ular
       const dx=tx-an.hx, dy=ty-an.hy, dz=tz-an.hz, l=Math.hypot(dx,dy,dz)||1;
-      const wig=Math.sin(c.chase*12+i*1.7)*0.7, sx=-dz/l, sz=dx/l, step=Math.min(l,SPEED*dt*(1+c.chase*0.6));
+      const wig=Math.sin(c.chase*12+i*1.7)*0.55*Math.min(1,l/6), sx=-dz/l, sz=dx/l, step=Math.min(l,(SPEED+GIL_F.accel*c.chase)*dt);
       an.hx+=dx/l*step+sx*wig*step*0.4; an.hy+=dy/l*step+Math.cos(c.chase*10+i)*wig*step*0.2; an.hz+=dz/l*step+sz*wig*step*0.4;
       if(l<reach+0.8)an.hit=true;
     }
     an.ex=an.hx; an.ez=an.hz;
   }
-  if(!c.caught&&(c.anchors.some(a=>a.hit)||c.chase>2.2))gilChainsBind(g,c,tx,tz,tgt);
+  if(!c.caught&&(c.anchors.some(a=>a.hit)||c.chase>GIL_F.wait))gilChainsBind(g,c,tx,tz,tgt);
 }
 /** T "Hempasan Aura Ea": Gilgamesh melayang & mengangkat Ea, lalu menghempaskan topan aura merah-hitam ke depan (Break Fase 3 boss). */
 function gilBreakCast(g: Game, h: Game["heroes"][number]) {
@@ -1788,9 +1796,11 @@ function gilBreakUpdate(g: Game, dt: number) {
   };
   if (!b.boom) {
     b.boom = true;
-    for (const e of g.enemies) if (!e.dead && inCone(e, T.len)) damage(g, e, T.dmg, { c: 4, source: 4 });
+    b.mul = gilEaMul(g); gilEaConsume(g);
+    for (const e of g.enemies) if (!e.dead && inCone(e, T.len)) damage(g, e, T.dmg * b.mul, { c: 4, source: 4 });
     addFx(g, FX.RING, p.x, 0.1, p.z, 1, 12, 0, 4);
-    addFx(g, FX.CRACKS, p.x + b.dx * 6, 0, p.z + b.dz * 6, 2.2, 1, Math.atan2(b.dx, b.dz), 4);
+    // REVISI: T memakai efek tanah SENDIRI (parit topan di gilEaFx) — tidak lagi memakai retakan Enuma Elish
+    g.gilScar = { x: p.x, z: p.z, dx: b.dx, dz: b.dz, t: 0 };
     puff(g, 4, p.x + b.dx * 8, 1.5, p.z + b.dz * 8, 90, 16);
     g.shake = Math.max(g.shake, 1.4); g.hitstop = Math.max(g.hitstop, 0.07);
     sfx(g, "ea_boom"); sfx(g, "king_laser");
@@ -1800,7 +1810,7 @@ function gilBreakUpdate(g: Game, dt: number) {
   b.tick -= dt;
   if (b.tick <= 0) {
     b.tick = T.tick;
-    for (const e of g.enemies) if (!e.dead && inCone(e, reach)) damage(g, e, T.tickDmg, { c: 4, source: 4 });
+    for (const e of g.enemies) if (!e.dead && inCone(e, reach)) damage(g, e, T.tickDmg * (b.mul ?? 1), { c: 4, source: 4 });
     if (rnd() < 0.7) sfx(g, "thunder");
   }
   for (const e of g.enemies) {
@@ -1810,52 +1820,150 @@ function gilBreakUpdate(g: Game, dt: number) {
   }
   if (b.t >= T.raise + T.storm) g.gilBreak = null;
 }
-/** Posisi portal Tembok Raja: grid sejajar rapi di BELAKANG Gilgamesh, menghadap arah bidik (`fx,fz`). */
+/** REVISI Posisi portal Tembok Babylon (sama seperti boss): grid lebar berlapis di BELAKANG Gilgamesh (menghadap target),
+ *  tiap baris makin jauh ke belakang (`rowGap`) & makin tinggi (`rowH`), baris ganjil digeser setengah kolom. */
 export function gobWallPoints(px: number, py: number, pz: number, fx: number, fz: number) {
   const F = GIL_F, dx = fx - px, dz = fz - pz, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   const out: { x: number; y: number; z: number }[] = [];
+  const step = F.spread / (F.cols - 1);
   for (let r = 0; r < F.rows; r++) for (let c = 0; c < F.cols; c++) {
-    const side = (c - (F.cols - 1) / 2) * F.gapX;
-    out.push({ x: px - ux * F.back + uz * side, y: py + F.baseY + r * F.gapY, z: pz - uz * F.back - ux * side });
+    const side = (c / (F.cols - 1) - 0.5) * F.spread + (r % 2 ? step / 2 : 0), back = F.back + r * F.rowGap;
+    out.push({ x: px - ux * back + uz * side, y: Math.max(0.8, py + F.baseY + r * F.rowH + Math.abs(side) * 0.1), z: pz - uz * back - ux * side });
   }
   return out;
 }
-/** SKILL BARU F "Gate of Babylon: Tembok Raja" (vs Berserker, Fate/Zero). */
+/** REVISI F "Enkidu: Tembok Babylon": terbang → rantai Enkidu mengejar & menjerat → Tembok Babylon dibuka & menembak serentak. */
 function gilWallCast(g: Game, h: Game["heroes"][number]) {
   const p = g.p, F = GIL_F;
   h.fCd = HEROES[4]?.fCd ?? F.cd;
   const t = lockTarget(g, F.range);
   const fx = t ? t.x : p.x + Math.sin(p.yaw) * 20, fz = t ? t.z : p.z + Math.cos(p.yaw) * 20;
-  g.gobWall = { t: 0, fired: 0, fx, fy: t ? enemyAimY(t) : 0, fz, pts: gobWallPoints(p.x, p.y, p.z, fx, fz) };
+  g.gobWall = { t: 0, fired: 0, fx, fy: t ? enemyAimY(t) : 0, fz, pts: [], on: false, w: 0, salvo: 0, acc: 0 };
+  gilChains(g);
   p.castT = Math.max(p.castT, 0.5);
-  g.banner = { text: "GATE OF BABYLON — TEMBOK RAJA", t: 1.4 };
+  g.banner = { text: "RANTAI ENKIDU — PERBURUAN", t: 1.3 };
   g.shake = Math.max(g.shake, 0.3);
   sfx(g, "gil_gate");
+}
+function gilWallOpen(g: Game, w: GobWall) {
+  const p = g.p;
+  w.on = true; w.t = 0;
+  w.pts = gobWallPoints(p.x, GIL_F.hover, p.z, w.fx, w.fz);
+  g.shake = Math.max(g.shake, 0.8);
+  sfx(g, "king_portal"); sfx(g, "gil_gate");
 }
 function gilWallUpdate(g: Game, dt: number) {
   const w = g.gobWall;
   if (!w) return;
-  if (g.active !== 4) { g.gobWall = null; return; }
+  if (g.active !== 4) { g.gobWall = null; if (g.chains) g.chains.t = Math.min(g.chains.t, 1.7); return; }
   const F = GIL_F, p = g.p;
-  w.t += dt;
   const alive = g.enemies.filter(e => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) < F.range * F.range);
-  const boss = alive.find(e => e.kind === 2);
+  const c = g.chains, bound = c && c.caught && c.tid >= 0 ? g.enemies.find(e => e.id === c.tid && !e.dead) : undefined;
+  const boss = bound ?? alive.find(e => e.kind === 2);
   const focus = boss ?? nearest(g, p.x, p.z, F.range);
   if (focus) { const k = 1 - Math.exp(-5 * dt); w.fx += (focus.x - w.fx) * k; w.fz += (focus.z - w.fz) * k; w.fy += (enemyAimY(focus) - w.fy) * k; }
+  if (!w.on) {
+    w.w = (w.w ?? 0) + dt;
+    // rantai tidak ada / gagal → tembok tetap dibuka setelah batas tunggu
+    if (!c || w.w > F.wait + 0.3) gilWallOpen(g, w);
+    return;
+  }
+  w.t += dt;
   w.pts = gobWallPoints(p.x, p.y, p.z, w.fx, w.fz);
-  const fireT = F.dur - F.open - 0.35;
-  const want = w.t <= F.open ? 0 : Math.min(F.weapons, Math.floor(((w.t - F.open) / fireT) * F.weapons));
-  while (w.fired < want) {
-    const pt = w.pts[(w.fired * 7 + Math.floor(rnd() * 3)) % w.pts.length]; if (!pt) break;
+  const n = w.pts.length;
+  const fire = (pt: { x: number; y: number; z: number }) => {
+    if (w.fired >= F.weapons) return;
     w.fired++;
     const tgt = boss ?? alive[Math.floor(rnd() * alive.length)];
-    const a = rnd() * TAU, r = Math.sqrt(rnd()) * (tgt ? tgt.r * 0.7 : 6);
+    const a = rnd() * TAU, r = Math.sqrt(rnd()) * (tgt ? tgt.r * 0.7 : 5);
     const tx = (tgt?.x ?? w.fx) + Math.cos(a) * r, tz = (tgt?.z ?? w.fz) + Math.sin(a) * r, ty = tgt ? enemyAimY(tgt) + (rnd() - 0.5) * 0.6 : 0;
     const dx = tx - pt.x, dy = ty - pt.y, dz = tz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
     g.blades.push({ x: pt.x, y: pt.y, z: pt.z, vx: dx / l * F.speed, vy: dy / l * F.speed, vz: dz / l * F.speed, t: l / F.speed, v: Math.floor(rnd() * F.variants), d: F.dmg, hr: F.hitR });
-    if (w.fired % 3 === 0) sfx(g, "gil_shot");
+  };
+  // dua salvo SERENTAK dari semua portal (seperti boss), lalu rentetan tanpa henti sampai tembok menutup
+  const sv = w.salvo ?? 0;
+  if ((sv === 0 && w.t >= F.delay) || (sv === 1 && w.t >= F.delay + F.volleyGap)) {
+    w.salvo = sv + 1;
+    for (const pt of w.pts) fire(pt);
+    sfx(g, "gil_shot"); sfx(g, "gil_gate");
+    g.shake = Math.max(g.shake, 0.9);
+  } else if (sv >= 2 && n && w.t < F.dur - 0.35) {
+    w.acc = (w.acc ?? 0) + dt;
+    while (w.acc >= F.stream) { w.acc -= F.stream; fire(w.pts[Math.floor(rnd() * n)]!); }
+    if (rnd() < dt * 8) sfx(g, "gil_shot");
   }
-  if (w.t >= F.dur) g.gobWall = null;
+  if (w.t >= F.dur) { g.gobWall = null; if (g.chains) g.chains.t = Math.min(g.chains.t, 1.7); }
+}
+/** Pengali damage Ea dari stack "Restu Merodach". */
+export function gilEaMul(g: Game) {
+  const m = g.gilMero;
+  return m && m.stackT > 0 ? 1 + m.stacks * GIL_M.eaBuff : 1;
+}
+function gilEaConsume(g: Game) { if (g.gilMero) { g.gilMero.stacks = 0; g.gilMero.stackT = 0; } }
+/** REVISI R "Merodach": portal di samping → cabut Merodach → terjang menusuk lurus (kritikal). Spam 3x. */
+function gilMerodach(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, M = GIL_M;
+  const m = g.gilMero ?? (g.gilMero = { charges: M.charges, win: 0, locked: false, stacks: 0, stackT: 0, dash: null });
+  if (m.locked || m.charges <= 0 || m.dash) return;
+  const n = M.charges - m.charges;
+  m.charges--;
+  if (n === 0) m.win = M.window;
+  const t = lockTarget(g, M.len + 8);
+  const dx = t ? t.x - p.x : Math.sin(p.yaw), dz = t ? t.z - p.z : Math.cos(p.yaw), l = Math.hypot(dx, dz) || 1;
+  m.dash = { t: 0, sx: p.x, sz: p.z, dx: dx / l, dz: dz / l, hit: [], landed: false, n };
+  p.yaw = Math.atan2(dx / l, dz / l);
+  p.castT = M.draw + M.dash + 0.12; p.atkT = 0; p.iframe = Math.max(p.iframe, M.draw + M.dash + 0.15);
+  if (m.charges <= 0) { m.locked = true; h.rCd = M.cd; } else h.rCd = M.gap;
+  // portal emas terbuka di samping kanan, gagang Merodach dicabut
+  const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+  addFx(g, FX.GATE, p.x + rx * 1.4, 1.6, p.z + rz * 1.4, 0.45, 1.1, p.yaw + PI / 2, 1);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, 2.6, 0, 1);
+  g.banner = { text: `MERODACH ${n + 1}/${M.charges}`, t: 0.9 };
+  sfx(g, "gil_gate"); sfx(g, "gil_shot");
+}
+function gilMeroUpdate(g: Game, dt: number) {
+  const m = g.gilMero;
+  if (!m) return;
+  const M = GIL_M, p = g.p, h = g.heroes[4];
+  if (m.stackT > 0) { m.stackT = max0(m.stackT - dt); if (m.stackT <= 0) m.stacks = 0; }
+  if (!m.locked && m.charges < M.charges) {
+    m.win = max0(m.win - dt);
+    if (m.win <= 0 && !m.dash) { m.locked = true; if (h) h.rCd = Math.max(h.rCd, M.cd); }
+  }
+  if (m.locked && h && h.rCd <= 0) { m.locked = false; m.charges = M.charges; }
+  const d = m.dash;
+  if (!d) return;
+  if (g.active !== 4) { m.dash = null; return; }
+  const prev = d.t; d.t += dt;
+  if (d.t < M.draw) return;
+  const u0 = Math.max(0, Math.min(1, (prev - M.draw) / M.dash)), u1 = Math.min(1, (d.t - M.draw) / M.dash);
+  const e0 = 1 - (1 - u0) * (1 - u0), e1 = 1 - (1 - u1) * (1 - u1);
+  const ox = d.sx + d.dx * M.len * e0, oz = d.sz + d.dz * M.len * e0;
+  const q = constrainTerrain(g.wave, d.sx + d.dx * M.len * e1, d.sz + d.dz * M.len * e1);
+  p.x = q.x; p.z = q.z;
+  if (prev < M.draw) { sfx(g, "king_laser"); g.shake = Math.max(g.shake, 0.35); addFx(g, FX.SLASH, p.x, 1.2, p.z, 0.3, 3, p.yaw, 1, d.n % 2); }
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0 || d.hit.includes(e.id)) continue;
+    if (kingSegDist2(e.x, e.z, ox, oz, p.x, p.z) > (M.w + e.r) ** 2) continue;
+    d.hit.push(e.id);
+    damage(g, e, M.dmg * (1 + d.n * 0.15), { c: 1, source: 4, crit: true });
+    addFx(g, FX.SLASH, e.x, enemyAimY(e), e.z, 0.35, 4 + e.r, p.yaw + 0.4, 1, d.n % 2);
+    puff(g, 1, e.x, enemyAimY(e), e.z, 24, 9);
+    g.hitstop = Math.max(g.hitstop, 0.05); sfx(g, "gil_hit");
+    if (!d.landed) {
+      d.landed = true;
+      m.stacks = Math.min(M.charges, m.stacks + 1); m.stackT = M.buffDur;
+      g.banner = { text: `RESTU MERODACH — DAMAGE EA +${Math.round(m.stacks * M.eaBuff * 100)}%`, t: 1.3 };
+    }
+  }
+  if (rnd() < dt * 40) puff(g, 1, p.x, 0.8, p.z, 4, 5);
+  if (u1 >= 1) {
+    addFx(g, FX.SLASH, p.x, 1.4, p.z, 0.45, 6, p.yaw, 1, 1);
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 4, 0, 1);
+    puff(g, 1, p.x, 1.2, p.z, 26, 8);
+    g.shake = Math.max(g.shake, 0.5);
+    m.dash = null;
+  }
 }
 function gilUpdate(g: Game, dt: number, real: number) {
   const gate=g.gate;
@@ -1889,6 +1997,8 @@ function gilUpdate(g: Game, dt: number, real: number) {
   gilChainsUpdate(g,dt);
   gilBreakUpdate(g,dt);
   gilWallUpdate(g,dt);
+  gilMeroUpdate(g,dt);
+  if(g.gilScar){g.gilScar.t+=dt;if(g.gilScar.t>GIL_T.storm+1.6)g.gilScar=null;}
     const ea = g.ea;
   if (ea) {
     const p = g.p;
@@ -1900,7 +2010,9 @@ function gilUpdate(g: Game, dt: number, real: number) {
     const rise = Math.min(1, ea.t / T1);
     p.y = GIL_Q.height * (rise * rise * (3 - 2 * rise));
     // REVISI: turun pelan & berwibawa (ease-in-out selama `descend` dtk), bukan jatuh cepat
-    if (ea.t > T3) { const u = Math.min(1, (ea.t - T3) / GIL_Q.descend); p.y = GIL_Q.height * (1 - u * u * (3 - 2 * u)); }
+    // REVISI: tetap melayang angkuh sampai SEMUA efek Ea habis (`hold`), baru turun pelan
+    const TD = T3 + GIL_Q.hold;
+    if (ea.t > TD) { const u = Math.min(1, (ea.t - TD) / GIL_Q.descend); p.y = GIL_Q.height * (1 - u * u * (3 - 2 * u)); }
 
     // Suara petir bergemuruh berkala selama Ea berputar
     if (ea.t > T1 && ea.t < T2 && Math.floor(ea.t / 0.16) !== Math.floor((ea.t - real) / 0.16)) {
@@ -1920,10 +2032,11 @@ function gilUpdate(g: Game, dt: number, real: number) {
 
     if (ea.t >= T3 && !ea.boom) {
       ea.boom = true;
-      areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke, { c: 4, source: 4 });
-      addFx(g, FX.CRACKS, ea.x, 0, ea.z, 2.4, 1, rnd() * 6, 4);
-      // DoT listrik merah 75 DMG per 0.4 detik selama 4.5 detik
-      g.zones.push({ x: ea.x, z: ea.z, r: 15, t: 4.5, tick: 0.4, interval: 0.4, dmg: 75, c: 4, source: 4 });
+      areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke * gilEaMul(g), { c: 4, source: 4 });
+      gilEaConsume(g);
+      addFx(g, FX.CRACKS, ea.x, 0, ea.z, GIL_Q.hold, 1, rnd() * 6, 4);
+      // DoT listrik merah — kini habis BERSAMAAN dengan efek lain (sebelum Gilgamesh turun); damage/tik dinaikkan agar total sama
+      g.zones.push({ x: ea.x, z: ea.z, r: 15, t: GIL_Q.hold, tick: 0.4 * GIL_Q.hold / 4.5, interval: 0.4 * GIL_Q.hold / 4.5, dmg: 75, c: 4, source: 4 });
 
       addFx(g, FX.DOME, ea.x, 0, ea.z, 1.2, 22, 0, 4);
       addFx(g, FX.RING, ea.x, 0.1, ea.z, 1, ARENA_R + 4, 0, 4);
@@ -1936,7 +2049,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       sfx(g, "ea_boom");
     }
 
-        if (ea.t >= T3 + GIL_Q.descend + 0.15) {
+        if (ea.t >= T3 + GIL_Q.hold + GIL_Q.descend + 0.15) {
       g.ea = null;
       p.y = 0;
       p.castT = 0;
@@ -7036,7 +7149,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     if (g.anaLunge.t <= 0) g.anaLunge = null;
   }
   const anaUp = g.active === 0 && (g.anaSky ?? 0) > 0;
-  const flyY = qinGround ? 0 : anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gilBreak ? GIL_T.height : g.active === 4 && g.gate ? GIL_E.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
+  const flyY = qinGround ? 0 : anaUp ? ANA_COMBO.bow.sky : g.active === 4 && g.gilBreak ? GIL_T.height : g.active === 4 && g.gate ? GIL_E.hover : g.active === 4 && g.gobWall ? GIL_F.hover : flying ? (g.active === 0 ? 1.3 : 2.4) : 0;
   // REVISI v8: penutup busur Anastasya melesat lebih tinggi & cepat ke langit
   if (!g.plunge && !g.ea && !xbalBusy(g)) p.y += (flyY - p.y) * (1 - Math.exp(-(anaUp ? 10 : 6) * dt));
   if (!flying && !g.ea && p.y < 0.02) p.y = 0;
@@ -7117,7 +7230,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === 1 && skill2 && h.rCd <= 0) rinJudgment(g, h);
     else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
     else if (g.active === 3 && skill2 && h.rCd <= 0) pierroPrison(g, h);
-    else if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
+    else if (g.active === 4 && skill2 && h.rCd <= 0) gilMerodach(g, h);
     else if (g.active === 4 && skill3 && h.tCd <= 0 && !g.gilBreak) gilBreakCast(g, h);
     else if (g.active === 4 && skill4 && (h.fCd ?? 0) <= 0 && !g.gobWall) gilWallCast(g, h);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
