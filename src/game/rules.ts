@@ -347,7 +347,13 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
  *  Gilgamesh melayang, mengangkat Ea yang berputar (garis merah mengalir ke Ea), lalu MENGHEMPASKAN topan aura merah-hitam
  *  berlistrik ke depan. Kerucut sepanjang `len` (sudut ±`half` rad): hantaman inti `dmg` + gelombang topan `tickDmg` tiap `tick` dtk
  *  selama `storm` dtk, mob terdorong jauh `push`. Kebal selama skill. */
-export const GIL_T = { cd: 16, raise: 0.95, storm: 1.5, len: 34, half: 0.62, dmg: 45000, tick: 0.25, tickDmg: 2500, push: 16, height: 5 };
+/** REVISI: T kini memakai sinematik Break Fase 3 boss sebelum hempasan — portal emas terbuka → KUNCI Ea (belum jadi) keluar & diputar
+ *  → langit memerah, tirai/garis merah turun dari langit menyatu ke kunci → Ea terbentuk → hempasan. `raise` = total sinematik.
+ *  CD 16 → 10 dtk, damage dinaikkan (45.000 → 90.000, tick 2.500 → 5.000). */
+export const GIL_T = { cd: 10, portal: 0.55, key: 0.75, red: 1.2, form: 0.6, raise: 3.1, storm: 1.6, len: 36, half: 0.66, dmg: 90000, tick: 0.25, tickDmg: 5000, push: 16, height: 5 };
+/** SKILL BARU Gilgamesh (F) "Gate of Babylon: Tembok Raja" — seperti vs Berserker (Fate/Zero): dinding portal emas yang SEJAJAR rapi
+ *  (grid `cols`×`rows`) HANYA di belakang Gilgamesh pada jarak sedang (`back`), lalu senjata harta bervariasi (10 jenis) dihujamkan ke musuh. */
+export const GIL_F = { cd: 7, dur: 3.4, open: 0.45, cols: 9, rows: 3, back: 2.6, gapX: 1.55, gapY: 1.35, baseY: 1.7, weapons: 140, dmg: 600, hitR: 1.6, speed: 52, range: 42, variants: 10 };
 export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
 export const GIL_Q = {
   cost: 100,
@@ -355,6 +361,8 @@ export const GIL_Q = {
   rise: 1.2,
   spin: 1.4,
   strike: 0.45,
+  /** REVISI: turun pelan & megah setelah hempasan (sebelumnya 1 dtk jatuh cepat). */
+  descend: 2.4,
   /** REVISI: Enuma Elish playable dibuff jadi ±100.000 damage. */
   nuke: 100000,
   slow: 0.5,
@@ -446,13 +454,16 @@ export interface HeroDef {
   /** Skill ke-3 (tombol T / F). */
   tName?: string;
   tCd?: number;
+  /** Skill ke-4 (tombol F) — khusus Gilgamesh. */
+  fName?: string;
+  fCd?: number;
 }
 export const HEROES: readonly HeroDef[] = [
   { name: "Anastasya", element: "Cryo", eName: "Tombak Es", qName: "Cryo Burst", eCd: 8, qCd: 17, rName: "Mahkota Bintang Beku", rCd: 9 },
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18, rName: "Tombak Penghakiman Suci", rCd: 10 },
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12, rName: "Tebasan Gletser Hitam", rCd: 8 },
   { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16, rName: "Penjara Petir Fatui", rCd: 9 },
-  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7, tName: "Hempasan Aura Ea", tCd: 16 },
+  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Chains of Enkidu", rCd: 7, tName: "Hempasan Aura Ea", tCd: 10, fName: "Gate of Babylon: Tembok Raja", fCd: 7 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
