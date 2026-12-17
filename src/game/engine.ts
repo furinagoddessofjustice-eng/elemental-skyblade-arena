@@ -2,7 +2,7 @@
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
 import {
   COMBAT, HERO_DAMAGE, elementalReaction, mobZone, ZONE_COLORS,
-  GIL_ATK, GIL_E, GIL_R, GIL_Q, GIL_T, babylonPortals, divinePunishment, shieldActive,
+  GIL_ATK, GIL_E, GIL_F, GIL_R, GIL_Q, GIL_T, babylonPortals, divinePunishment, shieldActive,
   ARTHUR_ATK, ARTHUR_E, ARTHUR_R, ARTHUR_Q, ARTHUR_SEAL,
   ANA_E, ANA_COMBO,
   ANA_Q,
@@ -272,6 +272,8 @@ export interface HeroState {
   rCd: number;
   /** Cooldown skill ke-3 (tombol T / F). */
   tCd: number;
+  /** Cooldown skill ke-4 (tombol F, khusus Gilgamesh). */
+  fCd?: number;
   eCd: number;
   qCd: number;
   eT: number;
@@ -286,6 +288,8 @@ export interface Input {
   skill2?: boolean;
   /** Skill ke-3 (tombol T / F). */
   skill3?: boolean;
+  /** Skill ke-4 (tombol F) — Gilgamesh: Tembok Raja. */
+  skill4?: boolean;
   /** REVISI Kekasih: tombol khusus Firman × Rukkhadevata (tombol G). */
   lovers?: boolean;
   burst: boolean;
@@ -330,7 +334,11 @@ export interface Peg {
   tx: number;
   tz: number;
 }
-export interface Blade { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; v: number; }
+export interface Blade { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; v: number;
+  /** Damage & radius khusus (Tembok Raja F); default GIL_E. */
+  d?: number; hr?: number; }
+/** SKILL BARU Gilgamesh F: dinding portal sejajar di belakang Gilgamesh. `pts` = posisi dunia portal (diperbarui tiap frame). */
+export interface GobWall { t: number; fired: number; fx: number; fy: number; fz: number; pts: { x: number; y: number; z: number }[] }
 export interface Gate { t: number; fired: number; acc: number; portals: {x:number;y:number;z:number}[]; fx: number; fz: number;
   /** Ketinggian titik bidik (musuh terbang tinggi → GOB ikut membidik ke atas). */
   fy?: number; }
@@ -480,6 +488,8 @@ export interface Game {
   ea: Ea | null;
   /** SKILL BARU Gilgamesh (T) "Hempasan Aura Ea": t = waktu berjalan, dx/dz = arah hempasan (dikunci saat dilepas), boom = hantaman inti sudah, tick = jeda gelombang topan. */
   gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number } | null;
+  /** SKILL BARU Gilgamesh F (Tembok Raja). */
+  gobWall?: GobWall | null;
   king: King | null;
   /** Hero yang belum terbuka (Gilgamesh terkunci sampai Lantai 101 dimenangkan). */
   heroLocked: boolean[];
@@ -581,7 +591,7 @@ export interface Game {
 export function createGame(): Game {
   return {
     hitstop: 0, impactCd: 0, reactions: [],
-    gate: null, blades: [], chains: null, ea: null, gilBreak: null, king: null, heroLocked: HEROES.map(() => false), unlockHero: -1, party: [], slowmo: 0,
+    gate: null, blades: [], chains: null, ea: null, gilBreak: null, gobWall: null, king: null, heroLocked: HEROES.map(() => false), unlockHero: -1, party: [], slowmo: 0,
     phase: "menu",
     bossTest: false,
     chapterEnd: 0,
@@ -602,7 +612,7 @@ export function createGame(): Game {
     kills: 0,
     active: 0,
     switchCd: 0,
-    heroes: HEROES.map(() => ({ eCd: 0, qCd: 0, rCd: 0, tCd: 0, eT: 0, qT: 0 })),
+    heroes: HEROES.map(() => ({ eCd: 0, qCd: 0, rCd: 0, tCd: 0, fCd: 0, eT: 0, qT: 0 })),
     enemies: [],
     proj: [],
     fx: [],
@@ -1758,11 +1768,16 @@ function gilBreakUpdate(g: Game, dt: number) {
   b.t += dt;
   if (g.active !== 4) { g.gilBreak = null; return; }
   if (b.t < T.raise) {
-    // Ea terangkat & berputar: arah hempasan terus membidik target
+    // Sinematik Break Fase 3: portal → kunci Ea → langit merah → Ea terbentuk (arah hempasan terus membidik target)
+    const k1 = T.portal, k2 = k1 + T.key, k3 = k2 + T.red;
+    const cross = (x: number) => prev < x && b.t >= x;
+    if (cross(k1)) { sfx(g, "gil_gate"); g.shake = Math.max(g.shake, 0.3); }
+    if (cross(k2)) { sfx(g, "ea_spin"); g.banner = { text: "LANGIT MEMERAH — EA TERBANGUN", t: 1.2 }; g.shake = Math.max(g.shake, 0.5); }
+    if (cross(k3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.7); }
     const t = lockTarget(g, T.len);
     if (t) { const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; }
     p.yaw = Math.atan2(b.dx, b.dz);
-    if (Math.floor(b.t / 0.18) !== Math.floor(prev / 0.18)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.25 + b.t * 0.3); }
+    if (b.t > k2 && Math.floor(b.t / 0.22) !== Math.floor(prev / 0.22)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.25 + (b.t - k2) * 0.25); }
     return;
   }
   const inCone = (e: Enemy, len: number) => {
@@ -1795,6 +1810,53 @@ function gilBreakUpdate(g: Game, dt: number) {
   }
   if (b.t >= T.raise + T.storm) g.gilBreak = null;
 }
+/** Posisi portal Tembok Raja: grid sejajar rapi di BELAKANG Gilgamesh, menghadap arah bidik (`fx,fz`). */
+export function gobWallPoints(px: number, py: number, pz: number, fx: number, fz: number) {
+  const F = GIL_F, dx = fx - px, dz = fz - pz, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+  const out: { x: number; y: number; z: number }[] = [];
+  for (let r = 0; r < F.rows; r++) for (let c = 0; c < F.cols; c++) {
+    const side = (c - (F.cols - 1) / 2) * F.gapX;
+    out.push({ x: px - ux * F.back + uz * side, y: py + F.baseY + r * F.gapY, z: pz - uz * F.back - ux * side });
+  }
+  return out;
+}
+/** SKILL BARU F "Gate of Babylon: Tembok Raja" (vs Berserker, Fate/Zero). */
+function gilWallCast(g: Game, h: Game["heroes"][number]) {
+  const p = g.p, F = GIL_F;
+  h.fCd = HEROES[4]?.fCd ?? F.cd;
+  const t = lockTarget(g, F.range);
+  const fx = t ? t.x : p.x + Math.sin(p.yaw) * 20, fz = t ? t.z : p.z + Math.cos(p.yaw) * 20;
+  g.gobWall = { t: 0, fired: 0, fx, fy: t ? enemyAimY(t) : 0, fz, pts: gobWallPoints(p.x, p.y, p.z, fx, fz) };
+  p.castT = Math.max(p.castT, 0.5);
+  g.banner = { text: "GATE OF BABYLON — TEMBOK RAJA", t: 1.4 };
+  g.shake = Math.max(g.shake, 0.3);
+  sfx(g, "gil_gate");
+}
+function gilWallUpdate(g: Game, dt: number) {
+  const w = g.gobWall;
+  if (!w) return;
+  if (g.active !== 4) { g.gobWall = null; return; }
+  const F = GIL_F, p = g.p;
+  w.t += dt;
+  const alive = g.enemies.filter(e => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) < F.range * F.range);
+  const boss = alive.find(e => e.kind === 2);
+  const focus = boss ?? nearest(g, p.x, p.z, F.range);
+  if (focus) { const k = 1 - Math.exp(-5 * dt); w.fx += (focus.x - w.fx) * k; w.fz += (focus.z - w.fz) * k; w.fy += (enemyAimY(focus) - w.fy) * k; }
+  w.pts = gobWallPoints(p.x, p.y, p.z, w.fx, w.fz);
+  const fireT = F.dur - F.open - 0.35;
+  const want = w.t <= F.open ? 0 : Math.min(F.weapons, Math.floor(((w.t - F.open) / fireT) * F.weapons));
+  while (w.fired < want) {
+    const pt = w.pts[(w.fired * 7 + Math.floor(rnd() * 3)) % w.pts.length]; if (!pt) break;
+    w.fired++;
+    const tgt = boss ?? alive[Math.floor(rnd() * alive.length)];
+    const a = rnd() * TAU, r = Math.sqrt(rnd()) * (tgt ? tgt.r * 0.7 : 6);
+    const tx = (tgt?.x ?? w.fx) + Math.cos(a) * r, tz = (tgt?.z ?? w.fz) + Math.sin(a) * r, ty = tgt ? enemyAimY(tgt) + (rnd() - 0.5) * 0.6 : 0;
+    const dx = tx - pt.x, dy = ty - pt.y, dz = tz - pt.z, l = Math.hypot(dx, dy, dz) || 1;
+    g.blades.push({ x: pt.x, y: pt.y, z: pt.z, vx: dx / l * F.speed, vy: dy / l * F.speed, vz: dz / l * F.speed, t: l / F.speed, v: Math.floor(rnd() * F.variants), d: F.dmg, hr: F.hitR });
+    if (w.fired % 3 === 0) sfx(g, "gil_shot");
+  }
+  if (w.t >= F.dur) g.gobWall = null;
+}
 function gilUpdate(g: Game, dt: number, real: number) {
   const gate=g.gate;
   if(gate){
@@ -1820,12 +1882,13 @@ function gilUpdate(g: Game, dt: number, real: number) {
   for(const b of g.blades){
     if(b.t>0){
       const travel=Math.min(dt,b.t); b.x+=b.vx*travel;b.y+=b.vy*travel;b.z+=b.vz*travel;b.t-=dt;
-      if(b.t<=0){if(b.y<0.8)b.y=0;areaDamage(g,b.x,b.z,GIL_E.hitR,GIL_E.dmg,{c:1,source:4});puff(g,1,b.x,Math.max(0.3,b.y),b.z,7,6);g.shake=Math.max(g.shake,0.12);sfx(g,"gil_hit");}
+      if(b.t<=0){if(b.y<0.8)b.y=0;areaDamage(g,b.x,b.z,b.hr??GIL_E.hitR,b.d??GIL_E.dmg,{c:1,source:4});puff(g,1,b.x,Math.max(0.3,b.y),b.z,7,6);g.shake=Math.max(g.shake,0.12);sfx(g,"gil_hit");}
     }else b.t-=dt;
   }
   g.blades=g.blades.filter(b=>b.t>=-GIL_E.stuck);
   gilChainsUpdate(g,dt);
   gilBreakUpdate(g,dt);
+  gilWallUpdate(g,dt);
     const ea = g.ea;
   if (ea) {
     const p = g.p;
@@ -1836,7 +1899,8 @@ function gilUpdate(g: Game, dt: number, real: number) {
     // Karakter melayang ke udara
     const rise = Math.min(1, ea.t / T1);
     p.y = GIL_Q.height * (rise * rise * (3 - 2 * rise));
-    if (ea.t > T3) p.y = GIL_Q.height * Math.max(0, 1 - (ea.t - T3));
+    // REVISI: turun pelan & berwibawa (ease-in-out selama `descend` dtk), bukan jatuh cepat
+    if (ea.t > T3) { const u = Math.min(1, (ea.t - T3) / GIL_Q.descend); p.y = GIL_Q.height * (1 - u * u * (3 - 2 * u)); }
 
     // Suara petir bergemuruh berkala selama Ea berputar
     if (ea.t > T1 && ea.t < T2 && Math.floor(ea.t / 0.16) !== Math.floor((ea.t - real) / 0.16)) {
@@ -1872,7 +1936,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       sfx(g, "ea_boom");
     }
 
-        if (ea.t >= T3 + 1) {
+        if (ea.t >= T3 + GIL_Q.descend + 0.15) {
       g.ea = null;
       p.y = 0;
       p.castT = 0;
@@ -6864,6 +6928,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const burst = inp.burst && !stunnedByQin;
   const skill2 = inp.skill2 && !stunnedByQin;
   const skill3 = !!inp.skill3 && !stunnedByQin;
+  const skill4 = !!inp.skill4 && !stunnedByQin;
   const loversIn = !!inp.lovers && !stunnedByQin;
   const dash = inp.dash && !stunnedByQin;
   if (stunnedByQin) inp.attack = false;
@@ -6871,6 +6936,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   inp.skill = inp.burst = inp.dash = false;
   inp.skill2 = false;
   inp.skill3 = false;
+  inp.skill4 = false;
   inp.lovers = false;
   inp.switchTo = -1;
   for (const f of g.fx) f.t += dt;
@@ -6897,6 +6963,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     h.qCd = max0(h.qCd - cdDt);
     h.rCd = max0(h.rCd - cdDt);
     h.tCd = max0((h.tCd ?? 0) - cdDt);
+    h.fCd = max0((h.fCd ?? 0) - cdDt);
     h.eT = max0(h.eT - dt);
     h.qT = max0(h.qT - dt);
   }
@@ -7038,7 +7105,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     // Firman mode Pedang Hitam: E & R terkunci
     const firmanLock = g.active === FIRMAN_HERO && g.firman.swordT > 0;
     // REVISI: saat Pedang Hitam dihunus SEMUA skill lain terkunci (E, R, T, termasuk ultimate Q)
-    if (firmanLock && (skill || skill2 || skill3 || burst)) g.banner = { text: `SKILL TERKUNCI — MODE PEDANG HITAM ${Math.ceil(g.firman.swordT)} DTK`, t: 0.9 };
+    if (firmanLock && (skill || skill2 || skill3 || skill4 || burst)) g.banner = { text: `SKILL TERKUNCI — MODE PEDANG HITAM ${Math.ceil(g.firman.swordT)} DTK`, t: 0.9 };
     if (firmanLock) { if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g); }
     else if (g.active === RUKKHA_HERO && skill2 && h.rCd <= 0) { rukkhaGrass(g, h); heroVoice(g, "e"); }
     else if (g.active === RUKKHA_HERO && skill3 && h.tCd <= 0) { rukkhaVines(g, h); heroVoice(g, "e"); }
@@ -7052,6 +7119,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === 3 && skill2 && h.rCd <= 0) pierroPrison(g, h);
     else if (g.active === 4 && skill2 && h.rCd <= 0) gilChains(g);
     else if (g.active === 4 && skill3 && h.tCd <= 0 && !g.gilBreak) gilBreakCast(g, h);
+    else if (g.active === 4 && skill4 && (h.fCd ?? 0) <= 0 && !g.gobWall) gilWallCast(g, h);
     else if (g.active === 5 && skill2 && h.rCd <= 0) arthurSeal(g);
     else if (burst && g.active === 5 && h.qCd <= 0 && (g.arthurSeals ?? 0) < ARTHUR_SEAL.need) {
       // Excalibur masih tersegel: kumpulkan 13 segel dengan Seal Thirteen (R)
