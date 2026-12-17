@@ -240,6 +240,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
   const xcam = useRef(0);
+  /** REVISI: Enuma Elish Gilgamesh terbang lebih tinggi — kamera mundur agar Gilgamesh & ledakan terlihat utuh. */
+  const gcam = useRef(0);
   const rideCine = useRef(0);
   const pierroCam = useRef(0);
   const pierroLook = useMemo(() => new THREE.Vector3(), []);
@@ -314,11 +316,13 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // HERO BARU Xbalaque: saat ulti meteor kamera ikut naik cepat ke luar angkasa & mundur supaya meteor raksasa terlihat utuh
     const xbalSky = game.active === 10 && !!game.xbal.meteor;
     xcam.current += ((xbalSky ? 1 : 0) - xcam.current) * (1 - Math.exp(-3 * dt));
-    tgt.current.y += (p.y + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * (xbalSky ? 1 - Math.exp(-14 * dt) : k);
+    const gilSky = game.active === 4 && !!game.ea;
+    gcam.current += ((gilSky ? 1 : 0) - gcam.current) * (1 - Math.exp(-2.5 * dt));
+    tgt.current.y += (p.y * (1 - 0.4 * gcam.current) + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * (xbalSky ? 1 - Math.exp(-14 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
     const portrait = st.size.height > st.size.width;
-    const dist = CAM_DIST * (portrait ? 1.25 : 1) * Math.max(cam.zoom, worldBoss ? 1.65 : 1) * (1 + xcam.current * 1.1);
+    const dist = CAM_DIST * (portrait ? 1.25 : 1) * Math.max(cam.zoom, worldBoss ? 1.65 : 1) * (1 + xcam.current * 1.1) * (1 + gcam.current * 0.85);
     const cp = Math.cos(cam.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
