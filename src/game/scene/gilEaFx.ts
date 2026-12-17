@@ -9,7 +9,8 @@
 // Murni membaca g.ea (Gilgamesh playable); pool instanced & dibatasi.
 import * as THREE from "three";
 import type { Game } from "../engine";
-import { GIL_Q } from "../rules";
+import { GIL_Q, GIL_T } from "../rules";
+const GIL_T_HALF = GIL_T.half;
 import { glowSprite } from "./builders";
 
 const PI = Math.PI, TAU = PI * 2;
@@ -84,6 +85,51 @@ export function createGilEaFx() {
   const shock2Mat = add(0xffd890, 0), shock2 = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96).rotateX(-PI / 2), shock2Mat); root.add(shock2);
   const shock3Mat = add(0xff2010, 0), shock3 = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 96).rotateX(-PI / 2), shock3Mat); root.add(shock3);
   const flash = glowSprite(0xffe6c0, 60, 0); root.add(flash);
+  // REVISI MEGAH: kubah langit merah-hitam yang menggelapkan dunia selama Ea diisi
+  const skyDomeMat = new THREE.MeshBasicMaterial({ color: 0x2a0004, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, fog: false });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(140, 32, 16), skyDomeMat); skyDome.renderOrder = -2; root.add(skyDome);
+  // REVISI MEGAH: 4 pilar sekunder simetris + topan spiral merah mengelilingi pilar utama
+  const subPillarMat = add(0xff2a10, 0);
+  const subPillars = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.2, 120, 16, 1, true), subPillarMat); root.add(m); return m; });
+  const HELIX = 120;
+  const helix = inst(new THREE.CylinderGeometry(0.08, 0.35, 1, 4).rotateX(PI / 2), add(0xff3a1e, 0.85), HELIX);
+  const helixDark = inst(new THREE.CylinderGeometry(0.12, 0.5, 1, 4).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: 0x140006, transparent: true, opacity: 0.7, depthWrite: false, fog: false }), HELIX);
+  // garis-garis merah (sirkuit cahaya) mengalir dari langit ke Ea saat diisi — seperti Fate/Zero
+  const LINES = 24;
+  const redLines = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), add(0xff2a18, 0), LINES);
+
+  // ===== SKILL T "Hempasan Aura Ea" (Break Fase 3 versi playable): topan aura merah-hitam berbentuk kerucut ke depan
+  const swirlTex = (() => {
+    const W = 256, H = 256, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const x = cv.getContext("2d")!;
+    for (let i = 0; i < 28; i++) {
+      const y0 = (i / 28) * H, w = 2 + ((i * 7) % 5) * 3, al = 0.25 + ((i * 13) % 7) / 10;
+      const gr = x.createLinearGradient(0, 0, W, 0);
+      gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.3, `rgba(255,255,255,${al})`); gr.addColorStop(0.7, `rgba(255,255,255,${al})`); gr.addColorStop(1, "rgba(255,255,255,0)");
+      x.strokeStyle = gr; x.lineWidth = w;
+      x.beginPath(); x.moveTo(0, y0); x.bezierCurveTo(W * 0.33, y0 + 40, W * 0.66, y0 - 40, W, y0 + 20); x.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  })();
+  const brk = new THREE.Group(); root.add(brk);
+  const coneGeo = (r: number) => new THREE.ConeGeometry(r, 1, 40, 1, true).rotateX(-PI / 2).translate(0, 0, 0.5);
+  const mkCone = (color: number, opacity: number, dark = false) => {
+    const m = new THREE.MeshBasicMaterial({ color, map: swirlTex.clone(), transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: dark ? THREE.NormalBlending : THREE.AdditiveBlending, fog: false });
+    if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.needsUpdate = true; }
+    return m;
+  };
+  const brkCones = [
+    new THREE.Mesh(coneGeo(1), mkCone(0x1a0006, 0, true)),
+    new THREE.Mesh(coneGeo(0.86), mkCone(0xff2414, 0)),
+    new THREE.Mesh(coneGeo(0.62), mkCone(0xff7a50, 0)),
+    new THREE.Mesh(coneGeo(0.35), mkCone(0xfff0e0, 0)),
+  ];
+  brkCones.forEach((m, i) => { m.renderOrder = 4 + i; brk.add(m); });
+  const BWIND = 140;
+  const brkWind = inst(new THREE.CylinderGeometry(0.06, 0.3, 1, 4).rotateX(PI / 2), add(0xff4a28, 0.9), BWIND);
+  const brkScarMat = new THREE.MeshBasicMaterial({ map: glowMap, color: 0xff1a08, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const brkScar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), brkScarMat); brkScar.renderOrder = 2; brk.add(brkScar);
+  const brkFlash = glowSprite(0xffd0b0, 30, 0); root.add(brkFlash);
   let gR = 1, gX = 0, gY = 0, gZ = 0;
 
   /** Petir SIMETRIS: sudut tiap baut dibagi rata mengelilingi ujung Ea (bukan acak berat sebelah). */
@@ -111,7 +157,116 @@ export function createGilEaFx() {
       boltN++;
     }
   }
-  const hideAll = () => { root.visible = false; streaks.count = boltCore.count = boltGlow.count = 0; };
+  /** Petir hempasan: dari ujung Ea menjalar ke depan sepanjang kerucut topan (simetris kiri-kanan). */
+  function rebuildBreakBolts(tx: number, ty: number, tz: number, dx: number, dz: number, reach: number) {
+    boltN = 0; boltSeed += 0.37;
+    const want = 28, sx = -dz, sz = dx;
+    for (let b = 0; b < want; b++) {
+      const side = b % 2 ? 1 : -1, k = Math.floor(b / 2) / (want / 2), d = reach * (0.35 + k * 0.65);
+      const spread = Math.tan(GIL_T_HALF) * d * (0.3 + ((b * 7) % 5) / 6);
+      const ax = tx, ay = ty, az = tz;
+      const bx = tx + dx * d + sx * spread * side, by = Math.max(0, ty - d * 0.18 + (((b * 5) % 7) - 3) * 0.6), bz = tz + dz * d + sz * spread * side;
+      const len = Math.hypot(bx - ax, by - ay, bz - az), jag = Math.min(3.5, len * 0.12);
+      for (let i = 0; i <= SEG; i++) {
+        const u = i / SEG, j = i === 0 || i === SEG ? 0 : jag, o3 = (b * (SEG + 1) + i) * 3;
+        boltPts[o3] = ax + (bx - ax) * u + (Math.random() - 0.5) * j;
+        boltPts[o3 + 1] = ay + (by - ay) * u + (Math.random() - 0.5) * j;
+        boltPts[o3 + 2] = az + (bz - az) * u + (Math.random() - 0.5) * j;
+      }
+      boltW[b] = b < 6 ? 0.3 : 0.16; boltN++;
+    }
+  }
+  const drawBolts = (flick: number, aCore: number, aGlow: number) => {
+    let nb = 0;
+    for (let b = 0; b < boltN; b++) for (let i = 0; i < SEG; i++) {
+      const o3 = (b * (SEG + 1) + i) * 3;
+      o.position.set(boltPts[o3]!, boltPts[o3 + 1]!, boltPts[o3 + 2]!);
+      v.set(boltPts[o3 + 3]!, boltPts[o3 + 4]!, boltPts[o3 + 5]!);
+      const len = o.position.distanceTo(v); o.lookAt(v);
+      o.scale.set(boltW[b]!, boltW[b]!, len); o.updateMatrix(); boltCore.setMatrixAt(nb, o.matrix);
+      o.scale.set(boltW[b]! * 4, boltW[b]! * 4, len); o.updateMatrix(); boltGlow.setMatrixAt(nb, o.matrix);
+      nb++;
+    }
+    boltCore.count = boltGlow.count = nb;
+    boltCore.instanceMatrix.needsUpdate = boltGlow.instanceMatrix.needsUpdate = true;
+    (boltCore.material as THREE.MeshBasicMaterial).opacity = aCore * flick;
+    (boltGlow.material as THREE.MeshBasicMaterial).opacity = aGlow * flick;
+  };
+  /** Garis merah mengalir dari langit menuju ujung Ea (simetris). */
+  const drawRedLines = (tipX: number, tipY: number, tipZ: number, t: number, k: number) => {
+    for (let i = 0; i < LINES; i++) {
+      const a = (i / LINES) * TAU + t * 0.6, r = 14 + (i % 3) * 5, ph = (t * 1.6 + i * 0.37) % 1;
+      const sx = tipX + Math.cos(a) * r, sy = tipY + 18 + (i % 4) * 3, sz = tipZ + Math.sin(a) * r;
+      // segmen pendek bergerak dari langit ke Ea
+      const u0 = ph, u1 = Math.min(1, ph + 0.35);
+      o.position.set(sx + (tipX - sx) * u0, sy + (tipY - sy) * u0, sz + (tipZ - sz) * u0);
+      v.set(sx + (tipX - sx) * u1, sy + (tipY - sy) * u1, sz + (tipZ - sz) * u1);
+      const len = o.position.distanceTo(v); o.lookAt(v); o.scale.set(0.09, 0.09, len); o.updateMatrix(); redLines.setMatrixAt(i, o.matrix);
+    }
+    redLines.count = LINES; redLines.instanceMatrix.needsUpdate = true;
+    (redLines.material as THREE.MeshBasicMaterial).opacity = 0.9 * k;
+  };
+  function updateBreak(g: Game, t: number, dt: number) {
+    const b = g.gilBreak!, p = g.p, R = GIL_T.raise, ch = Math.min(1, b.t / R), blasting = b.t >= R;
+    const u = blasting ? Math.min(1, (b.t - R) / GIL_T.storm) : 0, fadeOut = blasting ? 1 - Math.max(0, (u - 0.7) / 0.3) : 1;
+    const T = playableEaTip.ok ? playableEaTip : null;
+    const tipX = T ? T.x : p.x, tipY = T ? T.y : p.y + 3.8, tipZ = T ? T.z : p.z, cx = p.x, cy = p.y + 1.3, cz = p.z;
+    // aura merah-hitam di tubuh Gilgamesh
+    darkAura.position.set(cx, cy, cz); darkAura.scale.set(1.6 + ch, 2.4 + ch, 1.6 + ch);
+    (darkAura.material as THREE.MeshBasicMaterial).opacity = 0.35 * ch * fadeOut;
+    redAura.position.set(cx, cy, cz); redAura.material.opacity = 0.85 * ch * (0.75 + Math.sin(t * 17) * 0.25) * fadeOut; redAura.scale.setScalar(6 + ch * 6);
+    redAura2.position.set(cx, cy, cz); redAura2.material.opacity = 0.4 * ch * fadeOut; redAura2.scale.setScalar(12 + ch * 10);
+    auraRings.forEach((m, i) => {
+      m.position.set(tipX, tipY - 0.4 + i * 0.4, tipZ); m.rotation.set(PI / 2 + Math.sin(t * 1.3 + i) * 0.3, t * (i % 2 ? -3 : 3.5), 0);
+      m.scale.setScalar(0.4 + ch * 0.5); (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * ch * fadeOut;
+    });
+    tipGlow.position.set(tipX, tipY, tipZ); tipGlow.material.opacity = ch * fadeOut; tipGlow.scale.setScalar(3 + ch * 6 + Math.sin(t * 25) * 0.7);
+    skyDome.position.set(cx, 0, cz); skyDomeMat.opacity = 0.32 * ch * fadeOut;
+    if (!blasting) drawRedLines(tipX, tipY, tipZ, t, ch); else redLines.count = 0;
+    // garis badai berputar di ujung Ea
+    for (let i = 0; i < STREAKS; i++) {
+      const a = (i / STREAKS) * TAU + t * 8, rr = 0.9 + (i % 6) * 0.4, yy = tipY - 1 + ((i * 7) % 13) * 0.18;
+      o.position.set(tipX + Math.cos(a) * rr, yy, tipZ + Math.sin(a) * rr);
+      v.set(tipX + Math.cos(a + 0.5) * rr, yy + 0.3, tipZ + Math.sin(a + 0.5) * rr); o.lookAt(v);
+      o.scale.set(1, 1, (1 + ch * 2.5) * fadeOut + 0.001); o.updateMatrix(); streaks.setMatrixAt(i, o.matrix);
+    }
+    streaks.count = STREAKS; streaks.instanceMatrix.needsUpdate = true;
+    // kerucut topan
+    brk.visible = blasting;
+    const yaw = Math.atan2(b.dx, b.dz);
+    if (blasting) {
+      const grow = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3), L = 6 + grow * GIL_T.len, W = Math.tan(GIL_T_HALF) * L;
+      brk.position.set(tipX, Math.max(1.2, tipY - 0.6), tipZ); brk.rotation.set(0, yaw, 0);
+      // kerucut sedikit menunduk ke tanah agar topan menyapu lantai
+      const tilt = Math.atan2(Math.max(0.5, tipY - 1.2), L) * 0.85;
+      brkCones.forEach((m, i) => {
+        m.rotation.set(tilt, 0, t * (i % 2 ? -6 : 7)); m.scale.set(W, W * 0.8, L * (1 - i * 0.08));
+        const mat = m.material as THREE.MeshBasicMaterial; if (mat.map) mat.map.offset.set(t * (1.5 + i * 0.6) * (i % 2 ? -1 : 1), -t * (2 + i));
+        mat.opacity = (i === 0 ? 0.55 : i === 3 ? 0.55 * (1 - u) : 0.75) * fadeOut;
+      });
+      brkScar.position.set(0, 0.12 - brk.position.y, 0); brkScar.scale.set(W * 1.6, 1, L * 1.05); brkScarMat.opacity = 0.75 * fadeOut;
+      // pusaran angin heliks melaju sepanjang kerucut
+      const sx = -b.dz, sz = b.dx;
+      for (let i = 0; i < BWIND; i++) {
+        const ph = (i / BWIND + t * 0.9) % 1, d = ph * L, rad = Math.tan(GIL_T_HALF) * d * (0.55 + (i % 4) * 0.13), a = ph * 18 + i * 0.7 + t * 9;
+        const yy = brk.position.y - Math.tan(tilt) * d + Math.sin(a) * rad * 0.6;
+        o.position.set(tipX + b.dx * d + sx * Math.cos(a) * rad, Math.max(0.2, yy), tipZ + b.dz * d + sz * Math.cos(a) * rad);
+        v.set(tipX + b.dx * (d + 1.2) + sx * Math.cos(a + 0.6) * rad, Math.max(0.2, yy + 0.3), tipZ + b.dz * (d + 1.2) + sz * Math.cos(a + 0.6) * rad);
+        o.lookAt(v); o.scale.set(1, 1, (1.6 + (i % 3)) * fadeOut + 0.001); o.updateMatrix(); brkWind.setMatrixAt(i, o.matrix);
+      }
+      brkWind.count = BWIND; brkWind.instanceMatrix.needsUpdate = true;
+      brkFlash.position.set(tipX + b.dx * 3, tipY, tipZ + b.dz * 3); brkFlash.material.opacity = Math.max(0, 1 - u * 3) * 0.9;
+      boltT -= dt;
+      if (boltT <= 0) { rebuildBreakBolts(tipX, tipY, tipZ, b.dx, b.dz, L); boltT = 0.05 + Math.random() * 0.04; }
+      drawBolts(0.55 + Math.random() * 0.45, fadeOut, 0.55 * fadeOut);
+    } else {
+      brkWind.count = 0; brkFlash.material.opacity = 0;
+      boltT -= dt;
+      if (boltT <= 0) { rebuildBolts(tipX, tipY, tipZ, ch * 0.6, false); boltT = 0.06 + Math.random() * 0.05; }
+      drawBolts(0.55 + Math.random() * 0.45, 0.3 + ch * 0.6, 0.12 + ch * 0.35);
+    }
+  }
+  const hideAll = () => { root.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = 0; };
   let lastT = 0;
   return {
     root,
@@ -119,8 +274,18 @@ export function createGilEaFx() {
       void cam;
       const dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
       const ea = g.ea;
+      if (g.gilBreak && !ea && g.active === 4) {
+        root.visible = true;
+        clouds.forEach((c) => { c.s.visible = false; }); galaxy.visible = false; skyFlash.material.opacity = 0;
+        pillar.visible = pillarCore.visible = shock.visible = shock2.visible = shock3.visible = flash.visible = false;
+        subPillars.forEach((m) => { m.visible = false; }); helix.count = helixDark.count = 0;
+        updateBreak(g, t, dt);
+        return;
+      }
+      brk.visible = false; brkWind.count = 0; brkFlash.material.opacity = 0;
       if (!ea || g.active !== 4) { hideAll(); playableEaTip.ok = false; return; }
       root.visible = true;
+      clouds.forEach((c) => { c.s.visible = true; });
       const p = g.p, T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin, T3 = T2 + GIL_Q.strike;
       const ch = Math.min(1, ea.t / T3), struck = ea.t >= T3, u = struck ? Math.min(1, (ea.t - T3) / 0.9) : 0;
       const T = playableEaTip.ok ? playableEaTip : null;
@@ -146,6 +311,8 @@ export function createGilEaFx() {
         m.scale.setScalar(0.6 + ch * 0.6);
         (m.material as THREE.MeshBasicMaterial).opacity = Math.min(i === 1 ? 0.7 : 0.85, ch * 1.4) * fadeA;
       });
+      skyDome.position.set(cx, 0, cz); skyDomeMat.opacity = Math.min(0.45, ch * 0.6) * (struck ? 1 - u : 1);
+      if (!struck) drawRedLines(tipX, tipY, tipZ, t, Math.min(1, ch * 1.6)); else redLines.count = 0;
       tipGlow.position.set(tipX, tipY, tipZ); tipGlow.material.opacity = Math.min(1, ch * 1.5) * fadeA; tipGlow.scale.setScalar(3 + ch * 5 + Math.sin(t * 25) * 0.6);
       // garis badai berputar mengelilingi ujung Ea
       for (let i = 0; i < STREAKS; i++) {
@@ -156,7 +323,7 @@ export function createGilEaFx() {
       }
       streaks.count = STREAKS; streaks.instanceMatrix.needsUpdate = true;
       // galaksi di bawah kaki
-      gR = 2.2 + ch * 6.5 + Math.sin(t * 3) * 0.15; gY = Math.max(0.12, feetY - 0.12); gX = p.x; gZ = p.z;
+      gR = 2.6 + ch * 10 + Math.sin(t * 3) * 0.2; gY = Math.max(0.12, feetY - 0.12); gX = p.x; gZ = p.z;
       const galOn = !struck || u < 1;
       galaxy.visible = galOn;
       if (galOn) {
@@ -190,7 +357,26 @@ export function createGilEaFx() {
       skyFlash.material.opacity = Math.random() < 0.08 + ch * 0.12 ? 0.25 + ch * 0.25 : skyFlash.material.opacity * 0.8;
       // pelepasan: pilar merah + gelombang kejut berlapis
       pillar.visible = pillarCore.visible = shock.visible = shock2.visible = shock3.visible = flash.visible = struck;
+      subPillars.forEach((m) => { m.visible = struck; });
+      if (!struck) helix.count = helixDark.count = 0;
       if (struck) {
+        // 4 pilar sekunder simetris menghantam sekeliling titik ledakan
+        subPillars.forEach((m, i) => {
+          const a = (i / 4) * TAU + PI / 4 + u * 0.8, rr = 6 + u * 16;
+          m.position.set(ea.x + Math.cos(a) * rr, 60, ea.z + Math.sin(a) * rr); m.scale.set(1.5 + u * 3, 1, 1.5 + u * 3);
+        });
+        subPillarMat.opacity = (1 - u) * 0.7;
+        // topan spiral merah-hitam naik mengelilingi pilar
+        for (let i = 0; i < HELIX; i++) {
+          const ph = (i / HELIX + t * 0.7) % 1, a = ph * TAU * 5 + t * 6 + (i % 2) * PI, rr = 3 + ph * 9 + u * 6, yy = ph * 46;
+          o.position.set(ea.x + Math.cos(a) * rr, yy, ea.z + Math.sin(a) * rr);
+          v.set(ea.x + Math.cos(a + 0.4) * rr, yy + 1.2, ea.z + Math.sin(a + 0.4) * rr); o.lookAt(v);
+          const L = (3 + (i % 3)) * (1 - u) + 0.001, dark = i % 3 === 0;
+          o.scale.set(1.4, 1.4, dark ? 0.0001 : L); o.updateMatrix(); helix.setMatrixAt(i, o.matrix);
+          o.scale.set(1.4, 1.4, dark ? L : 0.0001); o.updateMatrix(); helixDark.setMatrixAt(i, o.matrix);
+        }
+        helix.count = helixDark.count = HELIX; helix.instanceMatrix.needsUpdate = helixDark.instanceMatrix.needsUpdate = true;
+        (helix.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - u); (helixDark.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - u);
         const top = Math.max(tipY, feetY + 1) + 40;
         pillar.position.set(ea.x, top / 2, ea.z); pillarCore.position.set(ea.x, top / 2, ea.z);
         pillar.scale.set(4 + u * 9, top / 160, 4 + u * 9); pillarCore.scale.set(3 + u * 4, top / 160, 3 + u * 4); pillar.rotation.y = t * 4;
