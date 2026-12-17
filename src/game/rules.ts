@@ -340,8 +340,11 @@ export const RIN_E = { dur: 14, healPerSecond: 0.03, critRate: 0.30, critDamage:
 export const ANA_Q = { nuke: 1450, radius: 11 };
 
 /** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
-export const GIL_ATK = { swords: 3, dmg: 120, interval: 0.4, speed: 34 };
-export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 250, hitR: 1.7, rMin: 18, rMax: 25, yMin: 7, yMax: 20, spacing: 3.5, speed: 48, hover: 9, stuck: 0.6 };
+/** REVISI v15: serangan biasa = 7 senjata BERBEDA beruntun dari SATU portal (pedang, tombak, flamberge, kapak, pedang
+ *  raksasa, tombak sabit, tombak api) — `gap` jeda antar senjata, `interval` jeda antar rentetan. */
+export const GIL_ATK = { swords: 7, dmg: 95, interval: 0.78, speed: 38, gap: 0.075 };
+/** REVISI v15: Gilgamesh terbang LEBIH TINGGI saat Gate of Babylon (hover 9 → 14) & damage per senjata di-nerf (250 → 165). */
+export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 165, hitR: 1.7, rMin: 18, rMax: 25, yMin: 7, yMax: 20, spacing: 3.5, speed: 48, hover: 14, stuck: 0.6 };
 export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** SKILL BARU Gilgamesh playable (T) "Hempasan Aura Ea" — seperti Break Fase 3 World Boss (Fate/Zero, Gilgamesh vs Iskandar):
  *  Gilgamesh melayang, mengangkat Ea yang berputar (garis merah mengalir ke Ea), lalu MENGHEMPASKAN topan aura merah-hitam
@@ -350,7 +353,10 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** REVISI: T kini memakai sinematik Break Fase 3 boss sebelum hempasan — portal emas terbuka → KUNCI Ea (belum jadi) keluar & diputar
  *  → langit memerah, tirai/garis merah turun dari langit menyatu ke kunci → Ea terbentuk → hempasan. `raise` = total sinematik.
  *  CD 16 → 10 dtk, damage dinaikkan (45.000 → 90.000, tick 2.500 → 5.000). */
-export const GIL_T = { cd: 10, portal: 0.55, key: 0.75, red: 1.2, form: 0.6, raise: 3.1, storm: 2.8, len: 36, half: 0.85, dmg: 130000, tick: 0.25, tickDmg: 7000, push: 60, height: 5 };
+/** REVISI v15 "RAUNGAN EA": sinematik kunci/tirai merah DIHAPUS — Ea langsung diangkat & berputar (`raise` 1,1 dtk) lalu MERAUNG:
+ *  gelombang suara-angin merah-hitam ke depan dengan petir TIPIS di area raungan (petir besar menyebar dihapus). Semua musuh di
+ *  area — TERMASUK World Boss — terhempas sampai ujung arena. CD 10 dtk, damage di-nerf (130.000 → 65.000, tick 7.000 → 2.800). */
+export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, raise: 1.1, storm: 1.8, len: 36, half: 0.85, dmg: 65000, tick: 0.25, tickDmg: 2800, push: 70, height: 6 };
 /** REVISI v13 T: jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
  *  topan lebih lama (2.8 dtk), damage 90.000→130.000 & tick 5.000→7.000, mob terpental sampai tepi arena (`push` 60 m/dtk). */
 /** REVISI F "Enkidu: Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
@@ -358,14 +364,16 @@ export const GIL_T = { cd: 10, portal: 0.55, key: 0.75, red: 1.2, form: 0.6, rai
  *  lebih agresif (`chase`/`accel`), menjerat, lalu TEMBOK BABYLON raksasa (grid `cols`×`rows`, lebar `spread`, berlapis ke
  *  belakang `rowGap` & ke atas `rowH`) terbuka di belakang Gilgamesh dan menembak SERENTAK 2 salvo + rentetan.
  *  `wait` = batas tunggu rantai sebelum tembok tetap dibuka. */
-export const GIL_F = { cd: 7, dur: 3.2, open: 0.45, hover: 6, wait: 1.6, chase: 32, accel: 26, spawnR: 13,
+/** REVISI v15: F terbang lebih tinggi (hover 6 → 12) & damage di-nerf (520 → 330). */
+export const GIL_F = { cd: 7, dur: 3.2, open: 0.45, hover: 12, wait: 1.6, chase: 32, accel: 26, spawnR: 13,
   cols: 12, rows: 4, spread: 30, back: 3, rowGap: 1.6, rowH: 3.0, baseY: 0.6,
-  delay: 0.55, volleyGap: 0.4, stream: 0.03, weapons: 200, dmg: 520, hitR: 1.7, speed: 70, range: 42, variants: 10 };
+  delay: 0.55, volleyGap: 0.4, stream: 0.03, weapons: 200, dmg: 330, hitR: 1.7, speed: 70, range: 42, variants: 10 };
 /** REVISI R "Merodach" (menggantikan Chains of Enkidu): portal di samping → cabut Merodach → TERJANG menusuk (kritikal).
  *  Bisa di-SPAM 3x (`charges`, jeda `gap`), lalu cooldown `cd`. Tiap terjangan yang kena menambah 1 stack
  *  "Restu Merodach": damage Ea (Enuma Elish & Hempasan Aura Ea) +`eaBuff` per stack (maks `charges`), bertahan `buffDur` dtk,
  *  habis dipakai saat Ea dilepaskan. `window` = batas waktu menghabiskan 3 charge sebelum cooldown berjalan. */
-export const GIL_M = { charges: 3, cd: 7, gap: 0.42, window: 4.5, draw: 0.16, dash: 0.22, len: 11, w: 2.6, dmg: 2400, eaBuff: 0.25, buffDur: 15 };
+/** REVISI v15: animasi Merodach diperlambat (cabut 0,16 → 0,34 dtk, terjang 0,22 → 0,4 dtk) agar terlihat jelas & berwibawa. */
+export const GIL_M = { charges: 3, cd: 7, gap: 0.8, window: 6, draw: 0.34, dash: 0.4, len: 11, w: 2.6, dmg: 2400, eaBuff: 0.25, buffDur: 15 };
 export const GIL_R = { chains: 10, bind: 5, fade: 8, r: 7, vuln: 0.25, dmgMin: 300, dmgMax: 500 };
 export const GIL_Q = {
   cost: 100,
@@ -477,7 +485,7 @@ export const HEROES: readonly HeroDef[] = [
   { name: "Rinnedottir", element: "Holy", eName: "Covenant Suci", qName: "Pegasus", eCd: 12, qCd: 18, rName: "Tombak Penghakiman Suci", rCd: 10 },
   { name: "Il Capitano", element: "Obsidian", eName: "Obsidian Flight", qName: "Gunung Es", eCd: 9, qCd: 12, rName: "Tebasan Gletser Hitam", rCd: 8 },
   { name: "Pierro", element: "Electro", eName: "Pusaran Void", qName: "Pilar Mata Fatui", eCd: 7, qCd: 16, rName: "Penjara Petir Fatui", rCd: 9 },
-  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Merodach", rCd: 7, tName: "Hempasan Aura Ea", tCd: 10, fName: "Enkidu: Tembok Babylon", fCd: 7 },
+  { name: "Gilgamesh", element: "Sovereign", eName: "Gate of Babylon", qName: "Enuma Elish", eCd: GIL_E_CD, qCd: 15, rName: "Merodach", rCd: 7, tName: "Raungan Ea", tCd: 10, fName: "Enkidu: Tembok Babylon", fCd: 7 },
   { name: "Arthur", element: "Wind", eName: "Invisible Air", qName: "Excalibur Proto", eCd: 5, qCd: 12, rName: "Seal Thirteen", rCd: 3 },
   { name: "Ghost", element: "Arwah", eName: "Teknik Senjata Arwah", qName: "Kutukan Darah", eCd: 7, qCd: 10, rName: "Ganti Senjata", rCd: 0.5 },
   { name: "Ali", element: "Tanah", eName: "Perisai Pasir", qName: "Tantangan Zulfikar", eCd: 11, qCd: 14 },
