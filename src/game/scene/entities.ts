@@ -1360,7 +1360,7 @@ export function createEntities() {
     emit(3, f.x + Math.cos(a) * reach, 0.3 + Math.random() * 2, f.z + Math.sin(a) * reach, 2, 1.5, 0, 0.6, 0.36);
   });
   // ================= Pierro (REVISI) =================
-  /** Lingkaran sihir rune Fatui (referensi): cincin berlapis, pita glyph, bintang-silang & simpul belah ketupat. */
+  /** Lingkaran petir Electro Pierro (REVISI tanpa glyph okultis): cincin berlapis, pita kilat, jari-jari & simpul belah ketupat. */
   const runeCircleTex = (() => {
     const S = 512, c = S / 2;
     const cv = document.createElement("canvas"); cv.width = cv.height = S;
@@ -1369,19 +1369,11 @@ export function createEntities() {
     x.shadowColor = "rgba(200,150,255,1)"; x.shadowBlur = 8;
     const ring = (r: number, w: number) => { x.lineWidth = w; x.beginPath(); x.arc(c, c, r, 0, TAU); x.stroke(); };
     ring(250, 6); ring(236, 2); ring(178, 3); ring(166, 1.5); ring(108, 4); ring(60, 2);
-    // pita glyph antara cincin 178..236
-    let sd = 11; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    // REVISI (tanpa glyph okultis): pita kilat Electro antara cincin 178..236
     for (let i = 0; i < 30; i++) {
       const a = (i / 30) * TAU, gx = c + Math.cos(a) * 206, gy = c + Math.sin(a) * 206;
-      x.save(); x.translate(gx, gy); x.rotate(a + PI / 2); x.lineWidth = 2.4;
-      x.beginPath();
-      for (let k = 0; k < 3; k++) {
-        const t = rr();
-        if (t < 0.33) { x.moveTo(-8 + rr() * 6, -12); x.lineTo(-8 + rr() * 16, 12); }
-        else if (t < 0.66) { x.moveTo(-9, -6 + rr() * 12); x.lineTo(9, -6 + rr() * 12); }
-        else { x.moveTo(6, -10); x.arc(0, -2 + rr() * 6, 7, 0, PI * (1 + rr())); }
-      }
-      x.stroke(); x.restore();
+      x.save(); x.translate(gx, gy); x.rotate(a + PI / 2); x.lineWidth = 3; x.lineJoin = "round";
+      x.beginPath(); x.moveTo(-3, -13); x.lineTo(5, -2); x.lineTo(-3, 0); x.lineTo(5, 13); x.stroke(); x.restore();
     }
     // simpul belah ketupat di cincin luar & dalam
     for (let i = 0; i < 8; i++) {
@@ -1513,7 +1505,7 @@ export function createEntities() {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   /** Garis rune portal (additive, putih → diwarnai): cincin ganda berhuruf rune, 6 lingkaran satelit bersigil,
-   *  bintang 8 sudut & "mata" Fatui di pusat — seperti portal di gambar referensi. */
+   *  lambang kilat Electro di pusat (REVISI: bintang 8 sudut & "mata" dihapus). */
   const fatuiRuneTex = (() => {
     const S = 1024, c = S / 2;
     const cv = document.createElement("canvas"); cv.width = cv.height = S;
@@ -1521,36 +1513,23 @@ export function createEntities() {
     x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineCap = "round";
     const circ = (r: number, w: number, cx = c, cy = c) => { x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke(); };
     circ(c * 0.985, 7); circ(c * 0.94, 3); circ(c * 0.8, 3); circ(c * 0.76, 6); circ(c * 0.5, 4); circ(c * 0.46, 2); circ(c * 0.2, 5);
-    // pita huruf rune di antara cincin luar
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * TAU;
-      x.save(); x.translate(c + Math.cos(a) * c * 0.87, c + Math.sin(a) * c * 0.87); x.rotate(a + PI / 2);
-      x.lineWidth = 4;
-      x.beginPath();
-      const v = i % 5;
-      if (v === 0) { x.moveTo(-10, -18); x.lineTo(0, 18); x.lineTo(10, -18); }
-      else if (v === 1) { x.moveTo(-10, -18); x.lineTo(-10, 18); x.moveTo(-10, 0); x.lineTo(10, -12); x.moveTo(-10, 0); x.lineTo(10, 12); }
-      else if (v === 2) { x.moveTo(0, -18); x.lineTo(0, 18); x.moveTo(-10, -8); x.lineTo(10, 8); }
-      else if (v === 3) { x.moveTo(-10, 18); x.lineTo(-10, -18); x.lineTo(10, -6); x.lineTo(-10, 4); }
-      else { x.rect(-8, -14, 16, 28); x.moveTo(-8, 0); x.lineTo(8, 0); }
-      x.stroke(); x.restore();
-    }
-    // jari-jari & segitiga suci
+    // REVISI (tanpa rune/heksagram/bintang/mata okultis): lambang elemen ELECTRO — kilat zig-zag
+    const bolt = (px: number, py: number, rot: number, sc: number, w: number) => {
+      x.save(); x.translate(px, py); x.rotate(rot); x.scale(sc, sc); x.lineWidth = w / sc; x.lineJoin = "round";
+      x.beginPath(); x.moveTo(-4, -20); x.lineTo(6, -4); x.lineTo(-4, -2); x.lineTo(6, 20); x.stroke(); x.restore();
+    };
+    for (let i = 0; i < 48; i++) { const a = (i / 48) * TAU; bolt(c + Math.cos(a) * c * 0.87, c + Math.sin(a) * c * 0.87, a + PI / 2, 1, 4); }
+    // jari-jari petir
     x.lineWidth = 3;
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; x.beginPath(); x.moveTo(c + Math.cos(a) * c * 0.5, c + Math.sin(a) * c * 0.5); x.lineTo(c + Math.cos(a) * c * 0.76, c + Math.sin(a) * c * 0.76); x.stroke(); }
-    for (const off of [0, PI]) { x.lineWidth = 4; x.beginPath(); for (let i = 0; i <= 3; i++) { const a = off + (i / 3) * TAU - PI / 2; const px = c + Math.cos(a) * c * 0.76, py = c + Math.sin(a) * c * 0.76; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
-    // 6 lingkaran satelit bersigil silang
+    // 6 lingkaran satelit berisi kilat
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU + PI / 6, sx = c + Math.cos(a) * c * 0.63, sy = c + Math.sin(a) * c * 0.63, rr = c * 0.105;
-      circ(rr, 4, sx, sy); circ(rr * 0.72, 2, sx, sy);
-      x.lineWidth = 4; x.beginPath(); x.moveTo(sx - rr * 0.5, sy - rr * 0.5); x.lineTo(sx + rr * 0.5, sy + rr * 0.5); x.moveTo(sx + rr * 0.5, sy - rr * 0.5); x.lineTo(sx - rr * 0.5, sy + rr * 0.5); x.stroke();
+      circ(rr, 4, sx, sy); circ(rr * 0.72, 2, sx, sy); bolt(sx, sy, 0, rr / 26, 5);
     }
-    // bintang 8 sudut + mata Fatui di pusat
-    x.lineWidth = 5; x.beginPath();
-    for (let i = 0; i <= 16; i++) { const a = (i / 16) * TAU, r = i % 2 ? c * 0.24 : c * 0.44; const px = c + Math.cos(a) * r, py = c + Math.sin(a) * r; i ? x.lineTo(px, py) : x.moveTo(px, py); }
-    x.stroke();
-    x.lineWidth = 6; x.beginPath(); x.moveTo(c - c * 0.16, c); x.quadraticCurveTo(c, c - c * 0.13, c + c * 0.16, c); x.quadraticCurveTo(c, c + c * 0.13, c - c * 0.16, c); x.stroke();
-    x.beginPath(); x.arc(c, c, c * 0.045, 0, TAU); x.fill();
+    // pusat: lambang Electro (kilat besar dalam cincin ganda)
+    circ(c * 0.36, 5); circ(c * 0.3, 2);
+    bolt(c, c, 0.2, c * 0.012, 9);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   /** Kabut merah menyala di sekeliling portal (langit merah-hitam di referensi). */
@@ -2478,6 +2457,11 @@ export function createEntities() {
     }
     if (p.dashT > 0) emit([0, 1, 2, 3, 1, 5, 6, 7, 9, 10][g.active] ?? 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
+    // T "Hempasan Aura Ea": kirim posisi ujung Ea ke gilEaFx
+    if (g.gilBreak && !g.ea && g.active === 4 && eaTip) {
+      eaTip.updateWorldMatrix(true, false); eaTip.getWorldPosition(eaPoint);
+      playableEaTip.x = eaPoint.x; playableEaTip.y = eaPoint.y; playableEaTip.z = eaPoint.z; playableEaTip.ok = true;
+    }
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
     eaCharge.visible = !!g.ea && g.active === 4;
     if (eaCharge.visible && eaTip && g.ea) {
