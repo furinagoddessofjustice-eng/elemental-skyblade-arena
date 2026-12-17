@@ -1506,7 +1506,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
         r.legL.rotation.x=-0.25;r.legR.rotation.x=0.1;shins[0]!.rotation.x=0.45;shins[1]!.rotation.x=0.2;
       }
       const fast=e.t<T1?6:40;segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*fast*(i%2?-1:1)*(1+i*0.3);});
-      glow.material.opacity=e.t<T1?e.t/T1*0.4:0.75+Math.sin(a.t*40)*0.2;glow.scale.setScalar(e.t<T1?1.6:3.5);
+      const gF=e.t>T3+GIL_Q.hold?0.15:1;glow.material.opacity=(e.t<T1?e.t/T1*0.4:0.75+Math.sin(a.t*40)*0.2)*gF;glow.scale.setScalar(e.t<T1?1.6:3.5*gF+0.5);
     }else if(md){
       // Merodach: raih ke portal samping → kuda-kuda rendah → terjang menusuk lurus → tebasan penutup
       const M=GIL_M;
@@ -2574,18 +2574,27 @@ function ali(): HeroView {
 /** Tanpa garis tinta (ornamen tipis emas/kain tipis jadi bersih, tidak bergaris biru tebal). */
 function noInk(o: THREE.Object3D) { o.traverse((m) => (m.userData["noOutline"] = true)); return o; }
 function rukkhadevata(): HeroView {
-  const r = makeRig(1.03);
+  // REVISI v13 (lembar depan-samping-belakang terbaru): badan lebih jenjang, rok lebih ramping & ujung runcing lebih dalam
+  // (betis & sandal terlihat), daun hati besar menggantung di tiap ujung, rambut lebih bergelombang & mengembang dengan
+  // gradasi hijau lebih tebal, ahoge kecil, panel emas berpermata biru pindah ke sisi bawah rok belakang.
+  const r = makeRig(1.06);
   const SK = 0xfff0e8, SK2 = 0xf2d6c8, HAIR = 0xf7f9f5, HAIR2 = 0xe6ede8, MINT = 0x93e6cf, TIPG = 0xa9dca0, TIPG2 = 0x7dc98a;
   const DR = 0xfdfdf9, DR2 = 0xeef4ec, HEMG = 0xc6e6a6, GOLD = 0xdcb46a, GOLD2 = 0xb58a4a, BRONZE = 0xc99a58;
   const EM = 0x1fbf6a, TEAL = 0x7fe8ff, LEAF = 0xa8d987, LEAF2 = 0x86c873, GEMB = 0x6cc4ff;
-  const J = animeBody(r, { skin: SK, top: DR, arm: SK, hand: SK, leg: SK, boot: SK, female: true, w: 0.9, jointed: true });
-  r.head.scale.setScalar(0.9); // REVISI anatomi: kepala sedikit dikecilkan → proporsi dewi dewasa yang jenjang (render referensi)
+  // REVISI v14 BAHU: pangkal lengan digeser ke dalam & diturunkan + lengan lebih ramping → bahu landai feminin,
+  // leher jenjang terlihat (sebelumnya bahu setinggi leher, lebar & bertonjolan kotak seperti bahu pria).
+  r.armL.position.set(0.168, 0.4, -0.005); r.armR.position.set(-0.168, 0.4, -0.005);
+  // paha dirapatkan sedikit agar pangkal paha tidak menembus pinggul rok (dulu tampak bercak kulit di pinggul)
+  r.legL.position.x = 0.062; r.legR.position.x = -0.062;
+  const J = animeBody(r, { skin: SK, top: DR, arm: SK, hand: SK, leg: SK, boot: SK, female: true, w: 0.9, armW: 0.78, waist: 0.86, jointed: true });
+  r.head.scale.setScalar(0.85); // REVISI anatomi: kepala sedikit dikecilkan → proporsi dewi dewasa yang jenjang (render referensi)
   const fores = J.fore, shins = J.shin;
   const sm3 = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
   // ===== GAUN strapless: korset putih, tepi atas emas, garis emas V menuju titik pinggang, tato toska di dada
   const bod = new PB()
     .add(lathe([[0.127, 0.355], [0.126, 0.4], [0.112, 0.44], [0.075, 0.468], [0.043, 0.49]], 40), SK, Z, Z, [1.012, 1, 0.755])
-    .add(lathe([[0.11, 0.0], [0.097, 0.1], [0.112, 0.21], [0.133, 0.3], [0.134, 0.362]], 64), DR, Z, Z, [1.016, 1, 0.76])
+    // REVISI v14 BADAN: pinggang dirampingkan (jam pasir), dada sedikit lebih berisi → tidak lagi seperti tiang lurus
+    .add(lathe([[0.104, 0.0], [0.087, 0.1], [0.104, 0.2], [0.131, 0.29], [0.135, 0.362]], 64), DR, Z, Z, [1.016, 1, 0.78])
     ;
   const trim = new PB()
     .add(hring(0.134, 0.004, TAU, 64), GOLD, [0, 0.362, 0], [PI / 2, 0, 0], [1.016, 0.76, 1])
@@ -2611,10 +2620,10 @@ function rukkhadevata(): HeroView {
   for (const [i, arm] of [r.armL, r.armR].entries()) {
     const sd = i === 0 ? 1 : -1;
     const ab = new PB();
-    for (let k = 0; k < 3; k++) ab.add(hring(0.05 + k * 0.002, 0.007, TAU, 40), k % 2 ? BRONZE : GOLD, [0, -0.11 - k * 0.018, 0], [PI / 2, 0, 0]);
-    for (let k = 0; k < 5; k++) { const an = sd * (PI * 0.35 + k * 0.32); ab.add(cloth(0.016, 0.012, 0.1, 0.002, 0, 2, 3), k % 2 ? GOLD2 : GOLD, [Math.sin(an) * 0.054, -0.15, Math.cos(an) * 0.054], [0, an, 0]); }
+    for (let k = 0; k < 3; k++) ab.add(hring(0.04 + k * 0.0015, 0.0055, TAU, 40), k % 2 ? BRONZE : GOLD, [0, -0.13 - k * 0.015, 0], [PI / 2, 0, 0]);
+    for (let k = 0; k < 5; k++) { const an = sd * (PI * 0.35 + k * 0.32); ab.add(cloth(0.013, 0.01, 0.08, 0.002, 0, 2, 3), k % 2 ? GOLD2 : GOLD, [Math.sin(an) * 0.043, -0.165, Math.cos(an) * 0.043], [0, an, 0]); }
     // REVISI anatomi (render referensi): lengan sutra tipis MENEMPEL di lengan atas (bukan balon), melebar lembut ke siku
-    ab.add(lathe([[0.047, -0.14], [0.05, -0.2], [0.054, -0.26], [0.058, -0.31]], 28), 0xfbfefd, Z, Z, 1, "ice");
+    ab.add(lathe([[0.038, -0.16], [0.041, -0.21], [0.045, -0.26], [0.049, -0.31]], 28), 0xfbfefd, Z, Z, 1, "ice");
     noInk(ab.build(arm));
     // lengan bawah: lengan LONCENG sutra transparan yang mengembang & menjuntai melewati pergelangan, tepi emas tipis
     const fp = new PB()
@@ -2640,13 +2649,13 @@ function rukkhadevata(): HeroView {
   }
 
   // ===== ROK A-LINE LENTUR (SkinnedMesh): gradasi putih → hijau pucat, ujung runcing berhias daun hati
-  const NP = 9, KS = 12, YT = 0.045;
-  const hemY = (th: number) => { const f0 = (th / TAU) * NP + 0.5, f = f0 - Math.floor(f0), tri = 1 - Math.abs(2 * f - 1); return -0.72 - 0.13 * tri ** 2.2 - 0.05 * (1 - Math.cos(th)) / 2; };
+  const NP = 8, KS = 12, YT = 0.045;
+  const hemY = (th: number) => { const f0 = (th / TAU) * NP + 0.5, f = f0 - Math.floor(f0), tri = 1 - Math.abs(2 * f - 1); return -0.6 - 0.22 * tri ** 1.8 - 0.05 * (1 - Math.cos(th)) / 2; };
   const surf = (th: number, v: number, grow = 0): V3 => {
     const y = YT + (hemY(th) - YT - grow * 0.6) * v;
     // REVISI lekuk: pinggul membulat lembut di atas rok sebelum melebar (siluet feminin, tidak kerucut)
-    const hip = 0.03 * Math.sin(Math.min(1, v / 0.28) * PI / 2) * (1 - v * 0.45);
-    const rad = (0.113 + hip + 0.22 * v ** 1.2) * (1 + 0.028 * Math.sin(th * 14) * v ** 0.8) * (1 + grow) + grow * 0.01;
+    const hip = 0.045 * Math.sin(Math.min(1, v / 0.22) * PI / 2) * (1 - v * 0.55);
+    const rad = (0.113 + hip + 0.155 * v ** 1.15) * (1 + 0.028 * Math.sin(th * 14) * v ** 0.8) * (1 + grow) + grow * 0.01;
     return [Math.sin(th) * rad, y, Math.cos(th) * rad * (0.8 + 0.15 * v)];
   };
   const skirtGeo = (grow: number, colA: number, colB: number, from: number) => {
@@ -2685,8 +2694,9 @@ function rukkhadevata(): HeroView {
   // daun hati di setiap ujung runcing + daun kecil di antaranya
   const heart: [number, number][] = [[0, -0.1], [0.055, -0.045], [0.07, 0.0], [0.05, 0.032], [0.02, 0.03], [0, 0.012], [-0.02, 0.03], [-0.05, 0.032], [-0.07, 0.0], [-0.055, -0.045]];
   for (let i = 0; i < NP * 2; i++) {
-    const th = (i / (NP * 2)) * TAU, big = i % 2 === 0, p = surf(th, 1.0), s = big ? 0.85 : 0.55;
-    skDeco.add(plate(heart, 0.006, 0.002), big ? LEAF : LEAF2, [p[0] * 1.015, p[1] + (big ? 0.03 : 0.045), p[2] * 1.015], [0.12, th, 0], s * 0.8);
+    // daun hati BESAR menggantung tepat di ujung runcing (seperti lembar referensi), daun kecil di lekuk antaranya
+    const th = (i / (NP * 2)) * TAU, big = i % 2 === 0, p = surf(th, 1.0), s = big ? 1.15 : 0.7;
+    skDeco.add(plate(heart, 0.006, 0.002), big ? LEAF : LEAF2, [p[0] * 1.02, p[1] + (big ? -0.035 : 0.035), p[2] * 1.02], [0.08, th, 0], s * 0.8);
   }
   // motif emas berlian & garis pita hijau di depan, pita toska bercahaya mengalir
   const onSk = (pts: [number, number][], out = 0.006): V3[] => pts.map(([th, v]) => { const p = surf(th, v); const l = Math.hypot(p[0], p[2]) || 1; return [p[0] + (p[0] / l) * out, p[1], p[2] + (p[2] / l) * out]; });
@@ -2696,12 +2706,15 @@ function rukkhadevata(): HeroView {
     skDeco.add(taper(onSk([[sd * 0.45, 0.05], [sd * 0.43, 0.4], [sd * 0.4, 0.8]]), 0.006, 0.004, 24, 5), 0xd5ecbf)
       .add(taper(onSk([[sd * 0.5, 0.05], [sd * 0.49, 0.4], [sd * 0.47, 0.78]]), 0.0025, 0.0025, 24, 4), GOLD)
       // panel emas berpermata biru di belakang (referensi tampak belakang)
-      .add(taper(onSk([[PI + sd * 0.55, 0.32], [PI + sd * 0.68, 0.58], [PI + sd * 0.55, 0.88], [PI + sd * 0.42, 0.58], [PI + sd * 0.55, 0.32]], 0.008), 0.005, 0.005, 40, 5), GOLD)
-      .add(gem(0.02, 0.06), GEMB, onSk([[PI + sd * 0.55, 0.58]], 0.014)[0]!, [0, PI + sd * 0.55, 0], 1, "glow")
+      .add(taper(onSk([[PI + sd * 0.95, 0.45], [PI + sd * 1.1, 0.68], [PI + sd * 0.95, 0.95], [PI + sd * 0.8, 0.68], [PI + sd * 0.95, 0.45]], 0.008), 0.006, 0.006, 40, 5), GOLD)
+      .add(taper(onSk([[PI + sd * 0.95, 0.52], [PI + sd * 1.04, 0.68], [PI + sd * 0.95, 0.87], [PI + sd * 0.86, 0.68], [PI + sd * 0.95, 0.52]], 0.01), 0.0035, 0.0035, 32, 4), GOLD2)
+      .add(gem(0.026, 0.08), GEMB, onSk([[PI + sd * 0.95, 0.68]], 0.016)[0]!, [0, PI + sd * 0.95, 0], 1, "glow")
       .add(taper(onSk([[sd * 0.95, 0.04], [sd * 0.35, 0.35], [-sd * 0.15, 0.62], [-sd * 0.35, 0.95]], 0.01), 0.0045, 0.003, 48, 5), 0x9ff4ff, Z, Z, 1, "glow");
   }
+  skDeco.add(taper(onSk([[PI - 0.16, 0.02], [PI, 0.2], [PI + 0.16, 0.02]]), 0.004, 0.004, 24, 5), GOLD)
+    .add(gem(0.016, 0.05), GEMB, onSk([[PI, 0.24]], 0.012)[0]!, [0, PI, 0], 1, "glow");
   buildSkinned(r.hips, skBones, [
-    { geos: { lit: skirtGeo(0, DR, HEMG, 0.42), ice: skirtGeo(0.035, 0xf4fff8, 0xb9ecc6, 0.3) }, weigh: skWeigh },
+    { geos: { lit: skirtGeo(0, DR, HEMG, 0.36), ice: skirtGeo(0.035, 0xf4fff8, 0xb9ecc6, 0.3) }, weigh: skWeigh },
     { pb: skDeco, weigh: skWeigh, ink: false },
   ]);
 
@@ -2756,6 +2769,8 @@ function rukkhadevata(): HeroView {
     const s = -1 + (k / 30) * 2, x = s * 0.168, y = 0.1 + 0.112 * Math.sqrt(Math.max(0, 1 - s * s)), z = 0.03 - Math.abs(s) * 0.022;
     hd.add(sph(0.0135, 12, 10), k % 2 ? HAIR2 : HAIR, [x, y, z], [0, 0, (k % 2 ? 0.6 : -0.6) + s * 1.2], [1.7, 0.75, 0.95]);
   }
+  // REVISI v13: ahoge kecil melengkung di puncak kepala (ada di lembar referensi terbaru)
+  hd.add(taper([[0.0, 0.2, 0.0], [0.012, 0.245, 0.02], [0.004, 0.275, 0.05], [-0.018, 0.268, 0.068]], 0.011, 0.002, 14, 6), HAIR);
   // hiasan kepala (sisi kiri): dua daun panjang, daun emas, bunga permata biru, helai toska bercahaya
   const longLeaf: [number, number][] = [[0, 0], [0.035, 0.06], [0.046, 0.16], [0.028, 0.27], [0, 0.34], [-0.028, 0.27], [-0.046, 0.16], [-0.035, 0.06]];
   hd.add(plate(longLeaf, 0.007, 0.003), LEAF, [0.13, 0.15, 0.02], [-0.5, 0.3, -0.45], 0.6)
@@ -2778,7 +2793,7 @@ function rukkhadevata(): HeroView {
   const strands: { bones: THREE.Bone[]; ph: number; amp: number; front: number; s: Spring[] }[] = [];
   const tipCol = (base: number) => {
     const A = new THREE.Color(base), B = new THREE.Color(TIPG), C = new THREE.Color(TIPG2);
-    return (u: number, out: THREE.Color) => u < 0.5 ? out.copy(A) : u < 0.86 ? out.copy(A).lerp(B, sm3((u - 0.5) / 0.36)) : out.copy(B).lerp(C, sm3((u - 0.86) / 0.14));
+    return (u: number, out: THREE.Color) => u < 0.42 ? out.copy(A) : u < 0.86 ? out.copy(A).lerp(B, sm3((u - 0.42) / 0.44)) : out.copy(B).lerp(C, sm3((u - 0.86) / 0.14));
   };
   const strand = (pts: V3[], r0: number, r1: number, col: (u: number, o: THREE.Color) => THREE.Color, flat: number, radial: V3, front: number, amp: number) => {
     const bones = boneChain(hairBones[0]!, pts.slice(0, pts.length - 1), hairBones);
@@ -2791,11 +2806,11 @@ function rukkhadevata(): HeroView {
   for (let i = 0; i < 15; i++) {
     const c = (i - 7) / 7, an = PI + c * 1.25, sa = Math.sin(an), ca = Math.cos(an), w = 1 - Math.abs(c), side = Math.abs(sa);
     const L = 1.08 + 0.24 * w - (i % 2) * 0.06, tx = Math.cos(an), tz = -Math.sin(an), ph = i * 2.3;
-    const wv = (k: number) => 0.045 * Math.sin(ph + k * 1.9) * Math.min(1, k * 0.6);
+    const wv = (k: number) => 0.075 * Math.sin(ph + k * 1.9) * Math.min(1, k * 0.6);
     const pt = (R0: number, y: number, back: number, k: number): V3 => [sa * R0 * (1 - side * 0.08) + tx * wv(k), y, ca * R0 - back * 0.5 - side * 0.06 * Math.min(1, k) + tz * wv(k)];
     const inner = i % 2 === 1;
-    strand([pt(0.15, 0.07, 0, 0), pt(0.178, -0.15, 0.02, 1), pt(0.17, -0.42, 0.0, 2), pt(0.2, -0.7, 0.03, 3), pt(0.235, -0.95, 0.07, 4), pt(0.26, -L, 0.1, 5)],
-      inner ? 0.036 : 0.042, inner ? 0.046 : 0.054, tipCol(inner ? HAIR2 : HAIR), 0.34, [sa, 0, ca], 0, 1.1);
+    strand([pt(0.15, 0.07, 0, 0), pt(0.178, -0.15, 0.02, 1), pt(0.17, -0.42, 0.0, 2), pt(0.215, -0.7, 0.03, 3), pt(0.26, -0.95, 0.08, 4), pt(0.3, -L, 0.12, 5)],
+      inner ? 0.038 : 0.044, inner ? 0.052 : 0.062, tipCol(inner ? HAIR2 : HAIR), 0.34, [sa, 0, ca], 0, 1.1);
   }
   // poni samping panjang di depan bahu: kiri dua helai (satu bergaris toska), kanan satu helai + kepang
   strand([[0.12, 0.05, 0.08], [0.155, -0.1, 0.1], [0.168, -0.32, 0.1], [0.155, -0.55, 0.11], [0.14, -0.74, 0.1]], 0.03, 0.034, tipCol(HAIR), 0.45, [0, 0, 1], 1, 0.6);
