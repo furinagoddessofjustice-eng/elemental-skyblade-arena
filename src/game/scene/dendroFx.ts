@@ -18,6 +18,28 @@ const EMERALD = 0x52ff9a, LEAF = 0x8ee04a, MINT = 0xa8ffe0, GOLD = 0xffd860, CYA
 function additive(map: THREE.Texture | null = null, opacity = 1) {
   return new THREE.MeshBasicMaterial({ color: 0xffffff, map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 }
+/** REVISI: uniform bersama untuk efek Irminsul MENGHILANG dari atas ke bawah (uCut = tinggi dunia; di atasnya dibuang). */
+const DISSOLVE = { uCut: { value: 1e5 }, uBand: { value: 5 } };
+/** Salin material lalu sisipkan pemotongan ketinggian dunia + tepi bercahaya zamrud (debu Dendro) di garis potong. */
+function dissolveMat(src: THREE.Material) {
+  const m = src.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms["uCut"] = DISSOLVE.uCut; sh.uniforms["uBand"] = DISSOLVE.uBand;
+    sh.vertexShader = "varying float vDisY;\n" + sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+      #ifdef USE_INSTANCING
+        vDisY = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;
+      #else
+        vDisY = (modelMatrix * vec4(transformed, 1.0)).y;
+      #endif`);
+    sh.fragmentShader = "varying float vDisY;\nuniform float uCut;\nuniform float uBand;\n" + sh.fragmentShader
+      .replace("void main() {", "void main() {\n  if (vDisY > uCut) discard;")
+      .replace("#include <dithering_fragment>", `#include <dithering_fragment>
+        float disB = 1.0 - smoothstep(0.0, uBand, uCut - vDisY);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.55, 1.0, 0.62), disB * 0.85) + vec3(0.25, 0.9, 0.45) * disB * disB;`);
+  };
+  m.customProgramCacheKey = () => "irminsul-dissolve";
+  return m;
+}
 function canvas(S: number) {
   const c = document.createElement("canvas"); c.width = c.height = S;
   return { c, x: c.getContext("2d")! };
@@ -34,13 +56,16 @@ function runeTexture() {
   x.strokeStyle = "#fff"; x.fillStyle = "#fff";
   const ring = (r: number, w: number, a = 1) => { x.globalAlpha = a; x.lineWidth = w; x.beginPath(); x.arc(C, C, r, 0, TAU); x.stroke(); x.globalAlpha = 1; };
   ring(C - 10, 10); ring(C - 34, 4, 0.8); ring(C * 0.66, 6); ring(C * 0.6, 3, 0.7); ring(C * 0.3, 5);
-  // glyph di antara cincin luar (rune "Akasha": garis + titik + lengkung)
-  x.font = "bold 34px serif"; x.textAlign = "center"; x.textBaseline = "middle";
-  const glyphs = "ᚱᚢᚲᚺᚨᛞᛖᚹᚨᛏᚨ✧ᛁᚱᛗᛁᚾᛊᚢᛚ✦ᛋᚴᚨᚾᛞᚺᚨ✧";
+  // REVISI (tanpa lambang/rune okultis): tunas daun Dendro kecil di antara cincin luar
+  const sprout = (px: number, py: number, rot: number, sc: number) => {
+    x.save(); x.translate(px, py); x.rotate(rot); x.scale(sc, sc); x.globalAlpha = 0.85;
+    x.lineWidth = 3; x.lineCap = "round"; x.beginPath(); x.moveTo(0, 12); x.quadraticCurveTo(2, 0, 0, -10); x.stroke();
+    for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(0, -2); x.bezierCurveTo(sd * 8, -10, sd * 16, -6, sd * 15, 2); x.bezierCurveTo(sd * 10, 4, sd * 4, 2, 0, -2); x.fill(); }
+    x.restore();
+  };
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * TAU, r = C - 22 - 0;
-    x.save(); x.translate(C + Math.cos(a) * (C - 56), C + Math.sin(a) * (C - 56)); x.rotate(a + PI / 2);
-    x.globalAlpha = 0.85; x.fillText(glyphs[i % glyphs.length]!, 0, 0); x.restore();
+    sprout(C + Math.cos(a) * (C - 56), C + Math.sin(a) * (C - 56), a + PI / 2, 1.1);
     if (i % 4 === 0) { x.globalAlpha = 1; x.beginPath(); x.arc(C + Math.cos(a) * r, C + Math.sin(a) * r, 6, 0, TAU); x.fill(); }
   }
   // daun-daun berpasangan mengelilingi lingkar tengah
@@ -60,10 +85,14 @@ function runeTexture() {
     x.lineWidth = 7; x.beginPath(); x.moveTo(C + Math.cos(a) * C * 0.1, C + Math.sin(a) * C * 0.1); x.lineTo(px, py); x.stroke();
     for (const s of [-1, 1]) { x.lineWidth = 4; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(C + Math.cos(a + s * 0.15) * C * 0.42, C + Math.sin(a + s * 0.15) * C * 0.42, C + Math.cos(a + s * 0.3) * C * 0.56, C + Math.sin(a + s * 0.3) * C * 0.56); x.stroke(); }
   }
-  // bintang benih di tengah
-  x.beginPath();
-  for (let i = 0; i <= 12; i++) { const a = (i / 12) * TAU - PI / 2, r = i % 2 ? C * 0.05 : C * 0.13; i ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
-  x.closePath(); x.fill();
+  // REVISI: lambang Dendro di tengah — benih bulat dengan satu daun bertulang (bukan bintang)
+  x.beginPath(); x.arc(C, C, C * 0.12, 0, TAU); x.fill();
+  x.globalCompositeOperation = "destination-out";
+  x.save(); x.translate(C, C); x.rotate(-0.6);
+  x.beginPath(); x.moveTo(0, -C * 0.09); x.bezierCurveTo(C * 0.06, -C * 0.05, C * 0.06, C * 0.04, 0, C * 0.09); x.bezierCurveTo(-C * 0.06, C * 0.04, -C * 0.06, -C * 0.05, 0, -C * 0.09); x.fill();
+  x.restore(); x.globalCompositeOperation = "source-over";
+  x.save(); x.translate(C, C); x.rotate(-0.6); x.lineWidth = 3;
+  x.beginPath(); x.moveTo(0, -C * 0.07); x.lineTo(0, C * 0.08); x.stroke(); x.restore();
   x.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
@@ -74,24 +103,29 @@ function softRingTexture() {
   x.fillStyle = g; x.fillRect(0, 0, S, S);
   return new THREE.CanvasTexture(c);
 }
-/** Segel Irminsul: heksagram daun dalam lingkaran dengan "mata" benih di tengah. */
+/** Segel Irminsul (REVISI tanpa heksagram): mandala bunga 6 kelopak daun dalam lingkaran dengan benih bulat di tengah. */
 function sealTexture() {
   const S = 256, { c, x } = canvas(S), C = S / 2;
   x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineWidth = 8;
   x.beginPath(); x.arc(C, C, C - 10, 0, TAU); x.stroke();
   x.lineWidth = 3; x.beginPath(); x.arc(C, C, C - 26, 0, TAU); x.stroke();
-  for (let k = 0; k < 2; k++) {
-    x.lineWidth = 6; x.beginPath();
-    for (let i = 0; i <= 3; i++) { const a = (i / 3) * TAU + k * PI / 3 - PI / 2, r = C - 30; i ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); }
-    x.stroke();
-  }
+  // 6 kelopak daun besar membentuk bunga (lengkung lembut, tidak bersudut)
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU - PI / 2;
-    x.save(); x.translate(C + Math.cos(a) * C * 0.42, C + Math.sin(a) * C * 0.42); x.rotate(a + PI / 2);
-    x.beginPath(); x.moveTo(0, -18); x.bezierCurveTo(12, -8, 10, 8, 0, 16); x.bezierCurveTo(-10, 8, -12, -8, 0, -18); x.fill(); x.restore();
+    x.save(); x.translate(C, C); x.rotate(a + PI / 2); x.globalAlpha = 0.75;
+    x.beginPath(); x.moveTo(0, -12); x.bezierCurveTo(30, -34, 26, -82, 0, -96); x.bezierCurveTo(-26, -82, -30, -34, 0, -12); x.fill();
+    x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(0, -18); x.lineTo(0, -88); x.stroke();
+    for (let k = 0; k < 3; k++) { const y = -34 - k * 16; for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(0, y); x.lineTo(sd * 10, y - 10); x.stroke(); } }
+    x.globalCompositeOperation = "source-over"; x.restore();
   }
-  x.beginPath(); x.ellipse(C, C, 22, 13, 0, 0, TAU); x.fill();
-  x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc(C, C, 7, 0, TAU); x.fill();
+  // tunas kecil di antara kelopak
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU;
+    x.save(); x.translate(C + Math.cos(a) * C * 0.62, C + Math.sin(a) * C * 0.62); x.rotate(a + PI / 2);
+    x.beginPath(); x.moveTo(0, -14); x.bezierCurveTo(9, -6, 8, 6, 0, 12); x.bezierCurveTo(-8, 6, -9, -6, 0, -14); x.fill(); x.restore();
+  }
+  x.beginPath(); x.arc(C, C, 16, 0, TAU); x.fill();
   return new THREE.CanvasTexture(c);
 }
 /** Daun zamrud (+Z ke depan, rata di bidang XZ), tulang daun dibuat dengan lekukan tepi. */
@@ -314,11 +348,22 @@ export function createDendroFx() {
     heart.renderOrder = 6; heart.scale.setScalar(34); heart.position.set(0, 40, 6); group.add(heart);
     group.visible = false;
     root.add(group);
+    // REVISI: semua material pohon bisa "larut" dari atas ke bawah saat Irminsul berakhir
+    const cache = new Map<THREE.Material, THREE.Material>();
+    group.traverse((ob) => {
+      const me = ob as THREE.Mesh;
+      if (!me.isMesh || me === heart) return;
+      const src = me.material as THREE.Material;
+      let d = cache.get(src); if (!d) { d = dissolveMat(src); cache.set(src, d); }
+      me.material = d;
+    });
     o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1);
     return { group, canopy, heart, veinMat: veinMat ?? null };
   };
 
   let lastT = 0;
+  const DIS_DUR = 3.6;
+  let dis: { t: number; tx: number; tz: number } | null = null, lastA: { tx: number; tz: number } | null = null;
   return {
     root,
     update(g: Game, t: number, cam: THREE.Camera) {
@@ -558,9 +603,47 @@ export function createDendroFx() {
       // ===== HEART OF IRMINSUL
       const edge = arenaEdgeR(g.wave);
       let k = 0;
-      if (A) {
-        const grow = sstep(0, 2.0, A.t), fade = 1 - sstep(A.dur - 1.4, A.dur, A.t);
-        k = grow * fade;
+      // REVISI: saat durasi habis Irminsul TIDAK tenggelam — ia larut perlahan dari PUNCAK ke AKAR disertai debu Dendro
+      if (A) { dis = null; lastA = { tx: A.tx, tz: A.tz }; DISSOLVE.uCut.value = 1e5; }
+      else if (lastA && tree && tree.group.visible && !dis) dis = { t: 0, tx: lastA.tx, tz: lastA.tz };
+      if (!A && dis && tree) {
+        dis.t += dt;
+        const u = clamp01(dis.t / DIS_DUR), tr = tree, sc = tr.group.scale.x;
+        const top = 62 * sc, bottom = -14, cut = top - (top - bottom) * (u * u * (3 - 2 * u) * 0.85 + u * 0.15);
+        DISSOLVE.uCut.value = cut; DISSOLVE.uBand.value = 5 * sc;
+        tr.group.visible = true;
+        (tr.canopy.material as THREE.MeshBasicMaterial).opacity = 0.9;
+        (tr.heart.material as THREE.MeshBasicMaterial).opacity = 0.6 * clamp01(1 - u * 2.5); tr.heart.quaternion.copy(cam.quaternion);
+        // debu Dendro: butir cahaya zamrud-emas terlepas di garis larut lalu melayang naik & tersebar angin
+        const ry = tr.group.rotation.y, cs = Math.cos(ry), sn = Math.sin(ry), gx = tr.group.position.x, gz = tr.group.position.z;
+        for (let i = 0; i < 260; i++) {
+          const life = 1.6 + hash(i) * 1.4, ph = ((dis.t + hash(i + 7) * life) % life) / life;
+          const yRel = cut + ph * (5 + hash(i + 3) * 7) * sc;
+          // jari-jari pohon kira-kira: batang ~8 di bawah 22, kanopi lebar 40-60 di atas
+          const hy = cut / Math.max(0.01, sc), R = (hy > 22 ? 18 + Math.min(1, (hy - 22) / 14) * 34 : 6 + Math.max(0, hy) * 0.08) * sc;
+          const a = hash(i + 11) * TAU + ph * 1.5, rr = Math.sqrt(hash(i + 13)) * R + ph * 4 * sc;
+          const lx = Math.sin(a) * rr + Math.sin(t * 0.7 + i) * ph * 2, lz = 4 * sc + Math.cos(a) * rr;
+          billboard(cam);
+          o.position.set(gx + lx * cs + lz * sn, yRel, gz - lx * sn + lz * cs);
+          o.scale.setScalar((0.6 + hash(i + 17) * 1.4) * (1 - ph * 0.6) * Math.max(0.6, sc));
+          put(glow, i % 5 === 0 ? GOLD : i % 3 === 0 ? MINT : EMERALD, (1 - ph) * (u < 0.92 ? 1 : (1 - u) / 0.08));
+        }
+        for (let i = 0; i < 70; i++) {
+          const ph = ((dis.t * 0.6 + hash(i + 31)) % 1), a = hash(i + 33) * TAU, rr = (6 + hash(i + 35) * 40) * sc;
+          o.position.set(gx + Math.sin(a) * rr, cut - 4 + ph * 14 * sc, gz + Math.cos(a) * rr);
+          o.rotation.set(t * (1 + hash(i)) + i, a + ph * 3, 0.6); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(0.9 * sc + 0.3);
+          put(leafSolid, i % 2 ? LEAF : GOLD, (1 - ph) * (1 - u));
+        }
+        // aurora & rune lantai ikut memudar
+        const k2 = 1 - u;
+        aurora.visible = floorRune.visible = floorRune2.visible = k2 > 0.01;
+        auroraMat.uniforms["uT"]!.value = t; auroraMat.uniforms["uA"]!.value = k2 * 0.8;
+        (floorRune.material as THREE.MeshBasicMaterial).opacity = 0.42 * k2 * k2; (floorRune2.material as THREE.MeshBasicMaterial).opacity = 0.5 * k2 * k2;
+        motes.visible = false;
+        if (u >= 1) { dis = null; lastA = null; tr.group.visible = false; DISSOLVE.uCut.value = 1e5; aurora.visible = floorRune.visible = floorRune2.visible = false; }
+      } else if (A) {
+        const grow = sstep(0, 2.0, A.t), fade = 1;
+        k = grow * (1 - sstep(A.dur - 1.0, A.dur, A.t) * 0.3);
         if (!tree) tree = buildTree();
         const tr = tree;
         tr.group.visible = true;
@@ -615,6 +698,7 @@ export function createDendroFx() {
       } else {
         if (tree) tree.group.visible = false;
         aurora.visible = floorRune.visible = floorRune2.visible = motes.visible = false;
+        lastA = null;
       }
       for (const m of pools) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
       void k;
