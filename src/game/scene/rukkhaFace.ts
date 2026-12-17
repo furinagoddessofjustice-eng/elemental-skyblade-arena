@@ -8,7 +8,8 @@ import type { PB } from "./builders";
 const R = 0.155;
 // tengkorak = gabungan dua elipsoid (sama dengan animeSkull agar rambut/hiasan lama tetap pas)
 const SKULL = { c: [0, 0, 0], r: [R * 0.97, R, R * 0.98] } as const;
-const JAW = { c: [0, -0.062, 0.032], r: [0.118 * 0.84, 0.118 * 0.9, 0.118 * 0.88] } as const;
+// REVISI wajah cantik: rahang lebih ramping & dagu lancip lembut (wajah oval, tidak bulat/tembem)
+const JAW = { c: [0, -0.07, 0.03], r: [0.118 * 0.74, 0.118 * 0.92, 0.118 * 0.86] } as const;
 const frontZ = (e: { c: readonly number[]; r: readonly number[] }, x: number, y: number) => {
   const dx = (x - e.c[0]!) / e.r[0]!, dy = (y - e.c[1]!) / e.r[1]!, k = 1 - dx * dx - dy * dy;
   return k <= 0 ? -1 : e.c[2]! + e.r[2]! * Math.sqrt(k);
@@ -52,9 +53,17 @@ function decalGeometry() {
 }
 
 type Ctx = CanvasRenderingContext2D;
+/** Gaya wajah HD: Rukkhadevata (zamrud, lembut) atau Firman (gaya Vanitas: biru langit tajam, alis hitam, senyum miring). */
+export interface FaceStyle { iris: [string, string, string, string]; ring: string; glow: string; pupil: string; leaf: boolean; lash: string; lash2: string;
+  brow: string; brow2: string; blush: number; male: boolean; mouth: string; w: number; h: number }
+export const RUKKHA_STYLE: FaceStyle = { iris: ["#0b4f31", "#178a4c", "#3fcf6e", "#b8ffc9"], ring: "rgba(6,52,30,0.9)", glow: "rgba(170,255,190,0.55)", pupil: "#03291a", leaf: true,
+  lash: "#33413b", lash2: "#56655c", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.26, male: false, mouth: "#c97a78", w: 126, h: 136 };
+export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff", "#c9f2ff"], ring: "rgba(8,22,70,0.95)", glow: "rgba(150,225,255,0.6)", pupil: "#04112e", leaf: false,
+  lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
+let ST: FaceStyle = RUKKHA_STYLE;
 function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   // s = +1 mata kanan layar (sisi kiri karakter), −1 kiri; sudut luar = cx + s*w
-  const w = 118, h = 122, LASH = "#33413b", LASH2 = "#56655c";
+  const w = ST.w, h = ST.h, LASH = ST.lash, LASH2 = ST.lash2;
   x.save();
   if (closed) {
     // mata terpejam lembut: lengkung bulan sabit ke bawah + bulu mata
@@ -79,18 +88,18 @@ function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   // iris besar tinggi: gradasi zamrud → hijau daun → hijau muda bercahaya
   const ix = cx + s * 6, iy = cy + 8, irx = 64, iry = 84;
   const ig = x.createLinearGradient(0, iy - iry, 0, iy + iry);
-  ig.addColorStop(0, "#0b4f31"); ig.addColorStop(0.35, "#178a4c"); ig.addColorStop(0.7, "#3fcf6e"); ig.addColorStop(1, "#b8ffc9");
+  ig.addColorStop(0, ST.iris[0]); ig.addColorStop(0.35, ST.iris[1]); ig.addColorStop(0.7, ST.iris[2]); ig.addColorStop(1, ST.iris[3]);
   x.fillStyle = ig; x.beginPath(); x.ellipse(ix, iy, irx, iry, 0, 0, Math.PI * 2); x.fill();
   // cincin tepi iris + serat halus
-  x.strokeStyle = "rgba(6,52,30,0.9)"; x.lineWidth = 6; x.stroke();
+  x.strokeStyle = ST.ring; x.lineWidth = 6; x.stroke();
   x.strokeStyle = "rgba(190,255,205,0.28)"; x.lineWidth = 2;
   for (let k = 0; k < 28; k++) { const a = (k / 28) * Math.PI * 2; x.beginPath(); x.moveTo(ix + Math.cos(a) * irx * 0.42, iy + Math.sin(a) * iry * 0.42); x.lineTo(ix + Math.cos(a) * irx * 0.9, iy + Math.sin(a) * iry * 0.9); x.stroke(); }
   // cincin dalam terang (pantulan Dendro) + pupil lembut
-  x.strokeStyle = "rgba(170,255,190,0.55)"; x.lineWidth = 5; x.beginPath(); x.ellipse(ix, iy + 10, irx * 0.6, iry * 0.58, 0, 0, Math.PI * 2); x.stroke();
-  const pg = x.createRadialGradient(ix, iy - 4, 2, ix, iy - 4, 36); pg.addColorStop(0, "#03291a"); pg.addColorStop(1, "rgba(5,60,34,0.0)");
+  x.strokeStyle = ST.glow; x.lineWidth = 5; x.beginPath(); x.ellipse(ix, iy + 10, irx * 0.6, iry * 0.58, 0, 0, Math.PI * 2); x.stroke();
+  const pg = x.createRadialGradient(ix, iy - 4, 2, ix, iy - 4, 36); pg.addColorStop(0, ST.pupil); pg.addColorStop(1, "rgba(5,60,34,0.0)");
   x.fillStyle = pg; x.beginPath(); x.ellipse(ix, iy - 4, 30, 40, 0, 0, Math.PI * 2); x.fill();
   // motif daun kecil di pupil (khas Dendro — bukan bintang)
-  x.fillStyle = "rgba(150,255,180,0.75)";
+  x.fillStyle = ST.leaf ? "rgba(150,255,180,0.75)" : "rgba(0,0,0,0)";
   x.beginPath(); x.moveTo(ix, iy - 26); x.quadraticCurveTo(ix + 15, iy - 4, ix, iy + 18); x.quadraticCurveTo(ix - 15, iy - 4, ix, iy - 26); x.fill();
   // bayangan kelopak atas di bola mata
   const sh = x.createLinearGradient(0, top, 0, top + 70); sh.addColorStop(0, "rgba(20,50,40,0.55)"); sh.addColorStop(1, "rgba(20,50,40,0)");
@@ -111,7 +120,7 @@ function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   x.bezierCurveTo(cx + s * w * 0.5, top - 6, cx - s * w * 0.72, top + 2, cx - s * w * 1.0, cy + 10);
   x.closePath(); x.fill();
   x.strokeStyle = LASH; x.lineCap = "round"; x.lineWidth = 7;
-  for (let k = 0; k < 3; k++) { const bx = cx + s * w * (0.55 + k * 0.2), by = top - 14 + k * 14; x.beginPath(); x.moveTo(bx, by + 6); x.quadraticCurveTo(bx + s * 18, by - 10, bx + s * (30 + k * 6), by - 16 + k * 4); x.stroke(); }
+  for (let k = 0; k < (ST.male ? 0 : 3); k++) { const bx = cx + s * w * (0.55 + k * 0.2), by = top - 14 + k * 14; x.beginPath(); x.moveTo(bx, by + 6); x.quadraticCurveTo(bx + s * 18, by - 10, bx + s * (30 + k * 6), by - 16 + k * 4); x.stroke(); }
   // lipatan kelopak
   x.strokeStyle = "rgba(170,120,110,0.55)"; x.lineWidth = 4;
   x.beginPath(); x.moveTo(cx - s * w * 0.6, top - 34); x.quadraticCurveTo(cx + s * w * 0.2, top - 56, cx + s * w * 0.95, top - 24); x.stroke();
@@ -120,33 +129,37 @@ function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   x.beginPath(); x.moveTo(cx + s * w * 0.85, cy + h * 0.2); x.quadraticCurveTo(cx + s * w * 0.4, bot + 4, cx - s * w * 0.1, bot - 2); x.stroke();
   x.restore();
 }
-function paint(closed: boolean) {
+function paint(closed: boolean, st: FaceStyle = RUKKHA_STYLE) {
+  ST = st;
   const c = document.createElement("canvas"); c.width = c.height = S;
   const x = c.getContext("2d")!;
   x.clearRect(0, 0, S, S);
   // rona pipi lembut + garis malu tipis
   for (const s of [-1, 1]) {
     const bx = px(s * 0.078), by = py(-0.042);
-    const bg = x.createRadialGradient(bx, by, 4, bx, by, 95); bg.addColorStop(0, "rgba(255,150,150,0.38)"); bg.addColorStop(1, "rgba(255,160,160,0)");
+    const bg = x.createRadialGradient(bx, by, 4, bx, by, 95); bg.addColorStop(0, `rgba(255,160,165,${ST.blush})`); bg.addColorStop(1, "rgba(255,160,160,0)");
     x.fillStyle = bg; x.beginPath(); x.ellipse(bx, by, 100, 62, 0, 0, Math.PI * 2); x.fill();
-    x.strokeStyle = "rgba(235,120,120,0.35)"; x.lineWidth = 3;
-    for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(bx - 30 + k * 22, by + 12); x.lineTo(bx - 18 + k * 22, by - 10); x.stroke(); }
+
   }
   // mata (karakter menghadap +Z → x positif tampil di kanan layar)
-  for (const s of [-1, 1]) eye(x, px(s * 0.057), py(-0.008), s, closed);
+  for (const s of [-1, 1]) eye(x, px(s * 0.056), py(-0.004), s, closed);
   // alis tipis putih-keperakan melengkung lembut
   for (const s of [-1, 1]) {
-    x.strokeStyle = "#b9c7bf"; x.lineCap = "round"; x.lineWidth = 10;
-    x.beginPath(); x.moveTo(px(s * 0.028), py(0.056)); x.quadraticCurveTo(px(s * 0.06), py(0.071), px(s * 0.092), py(0.058)); x.stroke();
-    x.strokeStyle = "rgba(140,160,150,0.6)"; x.lineWidth = 4; x.stroke();
+    x.strokeStyle = ST.brow; x.lineCap = "round"; x.lineWidth = ST.male ? 13 : 10;
+    // pria: alis lurus tegas sedikit menukik ke dalam; wanita: melengkung lembut
+    if (ST.male) { x.beginPath(); x.moveTo(px(s * 0.024), py(0.05)); x.quadraticCurveTo(px(s * 0.06), py(0.066), px(s * 0.098), py(0.06)); x.stroke(); }
+    else { x.beginPath(); x.moveTo(px(s * 0.028), py(0.056)); x.quadraticCurveTo(px(s * 0.06), py(0.071), px(s * 0.092), py(0.058)); x.stroke(); }
+    x.strokeStyle = ST.brow2; x.lineWidth = 4; x.stroke();
   }
   // hidung: bayangan kecil lembut
   x.strokeStyle = "rgba(205,140,125,0.7)"; x.lineWidth = 5; x.lineCap = "round";
   x.beginPath(); x.moveTo(px(0.004), py(-0.036)); x.quadraticCurveTo(px(-0.002), py(-0.046), px(-0.006), py(-0.05)); x.stroke();
   x.fillStyle = "rgba(255,255,255,0.5)"; x.beginPath(); x.ellipse(px(0.002), py(-0.03), 5, 9, 0, 0, Math.PI * 2); x.fill();
   // senyum lembut tertutup
-  x.strokeStyle = "#c97a78"; x.lineWidth = 6;
-  x.beginPath(); x.moveTo(px(-0.018), py(-0.08)); x.quadraticCurveTo(px(0), py(-0.088), px(0.018), py(-0.08)); x.stroke();
+  x.strokeStyle = ST.mouth; x.lineWidth = 5;
+  if (ST.male) { // senyum miring percaya diri khas Vanitas
+    x.beginPath(); x.moveTo(px(-0.016), py(-0.084)); x.quadraticCurveTo(px(0.002), py(-0.088), px(0.018), py(-0.078)); x.stroke();
+  } else { x.beginPath(); x.moveTo(px(-0.013), py(-0.082)); x.quadraticCurveTo(px(0), py(-0.089), px(0.013), py(-0.082)); x.stroke(); }
   x.strokeStyle = "rgba(220,140,140,0.5)"; x.lineWidth = 4;
   x.beginPath(); x.moveTo(px(-0.008), py(-0.094)); x.quadraticCurveTo(px(0), py(-0.097), px(0.008), py(-0.094)); x.stroke();
   const t = new THREE.CanvasTexture(c);
@@ -168,18 +181,19 @@ function elfEar() {
 
 export interface RukkhaFace { setBlink(open: boolean): void }
 /** Tengkorak HD halus (segmen tinggi) + telinga elf berbentuk daun, ditambahkan ke PB kepala (material toon + garis tinta). */
-export function addRukkhaSkull(hd: PB, skin: number) {
+export function addRukkhaSkull(hd: PB, skin: number, ears = true) {
   hd.add(skullGeometry(), skin);
+  if (!ears) return hd;
   const eg = elfEar();
   // shape +X = arah ujung telinga → diputar ke luar-belakang-atas
   hd.add(eg, skin, [0.138, 0.0, -0.014], [0, 0.85, 0.22], 0.72).add(eg.clone(), skin, [-0.138, 0.0, -0.014], [0, Math.PI - 0.85, 0.22], 0.72);
   return hd;
 }
 /** Decal wajah HD (terbuka & terpejam untuk kedip) diproyeksikan ke permukaan tengkorak. */
-export function addRukkhaFace(head: THREE.Object3D): RukkhaFace {
+export function addRukkhaFace(head: THREE.Object3D, st: FaceStyle = RUKKHA_STYLE): RukkhaFace {
   const geo = decalGeometry();
   const mk = (closed: boolean) => {
-    const m = new THREE.MeshBasicMaterial({ map: paint(closed), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const m = new THREE.MeshBasicMaterial({ map: paint(closed, st), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const me = new THREE.Mesh(geo, m); me.renderOrder = 2; me.userData["noOutline"] = true; head.add(me); return me;
   };
   const open = mk(false), shut = mk(true); shut.visible = false;
