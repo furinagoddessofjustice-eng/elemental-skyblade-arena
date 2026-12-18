@@ -12,7 +12,7 @@ import type { Game } from "../engine";
 import { GIL_Q, GIL_T } from "../rules";
 const GIL_T_HALF = GIL_T.half;
 import { glowSprite } from "./builders";
-import { createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
+import { createCircuitColumn, createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
 
 const PI = Math.PI, TAU = PI * 2;
 /** Posisi dunia ujung Ea pada model Gilgamesh (diisi entities.ts tiap frame saat Enuma Elish). */
@@ -231,7 +231,9 @@ export function createGilEaFx() {
   const tipFunMats = [mkCone(0xff2a14, 0), mkCone(0x1a0006, 0, true)];
   const tipFunnel = tipFunMats.map((m, i) => { const me = new THREE.Mesh(coneGeo(1), m); me.renderOrder = 8 - i; me.visible = false; root.add(me); return me; });
   // ===== REVISI v17 HD: petir alami bercabang + pusaran shader ala Enuma Elish vs Iskandar (Fate/Zero)
-  const bolt = createLightningHD(80); root.add(bolt.mesh);
+  const bolt = createLightningHD(160); root.add(bolt.mesh);
+  const circuit = createCircuitColumn(); root.add(circuit.root);
+  let qAimed = false;
   let hdBoltT = 0, hdSkyT = 0, hdGroundT = 0;
   type Layer = { me: THREE.Mesh; m: VortexMat; w: number; op: number; r0: number; pw: number };
   const mkLayers = (defs: { m: VortexMat; w: number; op: number; r0: number; pw: number }[], order: number) => defs.map((d, i) => {
@@ -253,11 +255,12 @@ export function createGilEaFx() {
   ], 6);
   // T — topan Ea horizontal raksasa: pita spiral merah-hitam tebal melilit, garis angin halus, inti putih panas
   const tVortex = mkLayers([
-    { m: vortexMaterial({ color: 0x12000a, color2: 0x000000, bands: 3, twist: 6, speed: -1.5, flow: 2, rim: 0.3, dark: true, hard: 0.7 }), w: 1.12, op: 0.62, r0: 0.05, pw: 0.7 },
-    { m: vortexMaterial({ color: 0xff1e10, color2: 0x500006, bands: 3, twist: 4, speed: 2.2, flow: 2.5, rim: 0.75, hard: 0.8 }), w: 1, op: 0.95, r0: 0.05, pw: 0.7 },
-    { m: vortexMaterial({ color: 0xff4a22, color2: 0x900010, bands: 9, twist: 12, speed: 3.6, flow: 4, rim: 0.6 }), w: 0.8, op: 0.7, r0: 0.05, pw: 0.7 },
-    { m: vortexMaterial({ color: 0xffa060, color2: 0xff2010, bands: 6, twist: 9, speed: 5, flow: 5, rim: 0.5 }), w: 0.48, op: 0.6, r0: 0.06, pw: 0.75 },
-    { m: vortexMaterial({ color: 0xfff0e0, color2: 0xff5030, bands: 2, twist: 3, speed: 7, flow: 7, rim: 0.1, hard: 0.15 }), w: 0.17, op: 0.85, r0: 0.25, pw: 0.8 },
+    { m: vortexMaterial({ color: 0x0c0006, color2: 0x000000, bands: 3, twist: 6, speed: -1.5, flow: 2, rim: 0.2, dark: true, hard: 0.85 }), w: 1.12, op: 0.85, r0: 0.05, pw: 0.7 },
+    { m: vortexMaterial({ color: 0xff1408, color2: 0x7a0006, bands: 3, twist: 4, speed: 2.2, flow: 2.5, rim: 0.55, hard: 0.95, gain: 1.5 }), w: 1, op: 1, r0: 0.05, pw: 0.7 },
+    { m: vortexMaterial({ color: 0x1a0008, color2: 0x000000, bands: 5, twist: 7, speed: 2.8, flow: 3, rim: 0.3, dark: true, hard: 0.9 }), w: 0.9, op: 0.55, r0: 0.05, pw: 0.7 },
+    { m: vortexMaterial({ color: 0xff3a1a, color2: 0xb00010, bands: 9, twist: 12, speed: 3.6, flow: 4, rim: 0.5, hard: 0.85, gain: 1.4 }), w: 0.8, op: 0.9, r0: 0.05, pw: 0.7 },
+    { m: vortexMaterial({ color: 0xffa060, color2: 0xff2010, bands: 6, twist: 9, speed: 5, flow: 5, rim: 0.45, hard: 0.8, gain: 1.3 }), w: 0.48, op: 0.8, r0: 0.06, pw: 0.75 },
+    { m: vortexMaterial({ color: 0xfff0e0, color2: 0xff5030, bands: 2, twist: 3, speed: 7, flow: 7, rim: 0.1, hard: 0.15, gain: 1.2 }), w: 0.17, op: 0.9, r0: 0.25, pw: 0.8 },
   ], 6);
   // T — corong penghisap angin di ujung Ea saat diangkat (angin mengalir MASUK ke Ea)
   const tGather = mkLayers([
@@ -473,13 +476,10 @@ export function createGilEaFx() {
     tipFunnel.forEach((m) => { m.visible = false; });
     brkScar.visible = false;
     brk.visible = false;
-    // corong penghisap (saat Ea diangkat & sesaat setelah dilepas)
-    const gOn = blasting ? Math.max(0, 1 - (b.t - R) / 0.25) : Math.min(1, ch * 1.4);
-    tGather.forEach((l, i) => {
-      l.me.position.set(tipX, tipY, tipZ); l.me.lookAt(tipX, tipY + 10, tipZ);
-      const W = (0.7 + ch * 1.5) * l.w, L = 2.2 + ch * 3.2;
-      l.me.scale.set(W, W, L); showLayer(l, t, l.op * 0.7 * gOn);
-    });
+    // REVISI v18: sebelum raungan — kolom garis sirkuit merah-pink naik dari ujung Ea ke langit (bukan topan)
+    hideLayers(tGather);
+    const cOp = blasting ? Math.max(0, 1 - (b.t - R) / 0.5) : Math.min(1, ch * 2);
+    circuit.set(tipX, tipY + 0.2, tipZ, blasting ? 1 : Math.min(1, ch * 1.25), cOp, t);
     if (blasting) {
       const LEN = b.len ?? GIL_T.len, k0 = b.t - R;
       const grow = 1 - Math.pow(1 - Math.min(1, k0 / 0.4), 3);
@@ -536,14 +536,21 @@ export function createGilEaFx() {
       brkFlash.position.set(ox, oy, oz); brkFlash.material.opacity = Math.max(0.2, 1 - k0 * 3) * 0.6 * fadeOut; brkFlash.scale.setScalar(4 + Math.sin(t * 30) * 0.6);
       tipGlow.material.opacity = 0.75 * fadeOut; tipGlow.scale.setScalar(3 + Math.sin(t * 25) * 0.5);
       // petir TIPIS alami menyambar di dalam topan (bercabang, berkedip lalu padam)
-      hdBoltT -= dt;
-      if (hdBoltT <= 0 && fadeOut > 0.15) {
-        hdBoltT = 0.04 + Math.random() * 0.05;
-        const f0 = 0.05 + Math.random() * Math.max(0.05, grow * 0.8), f1 = Math.min(1, f0 + 0.1 + Math.random() * 0.15);
-        const a0 = Math.random() * TAU, a1 = a0 + (Math.random() - 0.5) * 2, r0 = rAt(f0) * Math.random() * 0.6, r1 = rAt(f1) * Math.random() * 0.6;
-        const P = (f: number, a: number, r: number) => [ox + ax * len3 * f + sxp * Math.cos(a) * r, Math.max(0.3, oy + ay * len3 * f + Math.sin(a) * r * 0.8), oz + az * len3 * f + szp * Math.cos(a) * r] as const;
+      hdBoltT -= dt; hdSkyT -= dt;
+      const P = (f: number, a: number, r: number) => [ox + ax * len3 * f + sxp * Math.cos(a) * r, Math.max(0.3, oy + ay * len3 * f + Math.sin(a) * r * 0.8), oz + az * len3 * f + szp * Math.cos(a) * r] as const;
+      while (hdBoltT <= 0 && fadeOut > 0.12) {
+        hdBoltT += 0.012 + Math.random() * 0.014;
+        const f0 = 0.03 + Math.random() * Math.max(0.05, grow * 0.85), f1 = Math.min(1, f0 + 0.08 + Math.random() * 0.16);
+        const a0 = Math.random() * TAU, a1 = a0 + (Math.random() - 0.5) * 2.2, r0 = rAt(f0) * Math.random() * 0.85, r1 = rAt(f1) * Math.random() * 0.85;
         const A = P(f0, a0, r0), B = P(f1, a1, r1);
-        bolt.strike(A[0], A[1], A[2], B[0], B[1], B[2], 0.2 + Math.random() * 0.14, 0.14 + Math.random() * 0.08, 1, 0.14);
+        bolt.strike(A[0], A[1], A[2], B[0], B[1], B[2], 0.34 + Math.random() * 0.24, 0.13 + Math.random() * 0.09, 1 + (Math.random() < 0.5 ? 1 : 0), 0.15);
+      }
+      // sambaran panjang menjalar di sepanjang topan
+      if (hdSkyT <= 0 && fadeOut > 0.2) {
+        hdSkyT = 0.08 + Math.random() * 0.06;
+        const f0 = Math.random() * 0.2, f1 = Math.min(grow, f0 + 0.35 + Math.random() * 0.3), a0 = Math.random() * TAU;
+        const A = P(f0, a0, rAt(f0) * 0.5), B = P(f1, a0 + (Math.random() - 0.5) * 3, rAt(f1) * 0.7);
+        bolt.strike(A[0], A[1], A[2], B[0], B[1], B[2], 0.55, 0.2, 3, 0.12);
       }
     } else {
       hideLayers(tVortex);
@@ -570,7 +577,7 @@ export function createGilEaFx() {
     scarLines.forEach((m) => { const kk = m.userData["k"] as number; m.position.x = kk * W * 0.22; m.rotation.y = -kk * GIL_T_HALF * 0.35; m.scale.set(1, 1, L * (0.75 + 0.05 * Math.abs(kk))); });
     scarGold.opacity = 0.7 * k;
   };
-  const hideAll = () => { hideCrater(); bolt.clear(); hideLayers(qSpin); hideLayers(qBeam); hideLayers(tVortex); hideLayers(tGather); tipShock.visible = tipShock2.visible = false; root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; tipFunnel.forEach((m) => { m.visible = false; }); };
+  const hideAll = () => { hideCrater(); bolt.clear(); circuit.hide(); qAimed = false; hideLayers(qSpin); hideLayers(qBeam); hideLayers(tVortex); hideLayers(tGather); tipShock.visible = tipShock2.visible = false; root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; tipFunnel.forEach((m) => { m.visible = false; }); };
   let lastT = 0;
   return {
     root,
@@ -591,7 +598,7 @@ export function createGilEaFx() {
         return;
       }
       brk.visible = false; brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; brkFlash.material.opacity = 0; cine.visible = false; tipFunnel.forEach((m) => { m.visible = false; });
-      hideLayers(tVortex); hideLayers(tGather);
+      hideLayers(tVortex); hideLayers(tGather); circuit.hide();
       if (!ea || g.active !== 4) { hideAll(); playableEaTip.ok = false; return; }
       // REVISI v13: semua efek Ea HABIS di udara (selama `hold`) — saat Gilgamesh mulai turun, efek sudah tidak ada
       if (ea.t >= GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold) { hideAll(); return; }
@@ -622,7 +629,10 @@ export function createGilEaFx() {
       redLines.count = 0; streaks.count = 0;
       tipGlow.position.set(tipX, tipY, tipZ); tipGlow.material.opacity = Math.min(0.7, ch * 0.9) * fadeA; tipGlow.scale.setScalar(1.8 + ch * 2.2 + Math.sin(t * 25) * 0.4);
       // pusaran angin melilit Ea saat diputar (menghadap ke atas), memudar saat Ea diarahkan ke bawah
-      const spinOn = aiming ? Math.max(0, 1 - sp * 1.6) : Math.min(1, ea.t / T1);
+      // REVISI v18: saat Ea dilancarkan ke bawah, pusaran atas & petir langit langsung hilang (tidak ada lagi efek berlebih di atas Ea)
+      if (aiming && !qAimed) bolt.clear();
+      qAimed = aiming;
+      const spinOn = aiming ? 0 : Math.min(1, ea.t / T1);
       qSpin.forEach((l) => {
         l.me.position.set(tipX, tipY - 0.6, tipZ); l.me.lookAt(tipX, tipY + 10, tipZ);
         const W = (0.9 + spinOn * 2.4) * l.w, L = 3 + spinOn * 6; l.me.scale.set(W, W, L);
