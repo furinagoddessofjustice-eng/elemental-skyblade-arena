@@ -56,6 +56,10 @@ export interface Hud {
   firmanSword: number;
   /** REVISI: kunci Ea Gilgamesh terbuka (Raungan Ea sudah dilepas) → Enuma Elish bisa dipakai. */
   gilEaKey: boolean;
+  /** PASIF Ea Terbangun: energi Ea 0..100 — Enuma Elish (Q) butuh energi PENUH. */
+  gilEaEnergy: number;
+  /** ARENA LATIHAN (bukan story): papan damage & status samsak/duel Enkidu. null = bukan arena latihan. */
+  practice: PracticeHud | null;
   /** Xbalaque: sisa detik Aura Api Purba. */
   xbalAura: number;
   /** REVISI Kekasih: tombol tampil hanya saat Firman & Rukkhadevata satu tim. */
@@ -77,6 +81,13 @@ export interface Hud {
   party: number[];
   kingWin: boolean;
   reactions: {text: string; c: number; t: number}[];
+}
+export interface PracticeHud {
+  mode: "dummy" | "duel";
+  total: number; hits: number; crits: number; maxHit: number; time: number;
+  dps: number; dps5: number;
+  top: { hero: number; dmg: number }[];
+  wins: number; losses: number; gil: boolean; respawn: number;
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
@@ -106,6 +117,8 @@ export const useHud = create<Hud>(() => ({
   reactPen: 0,
   firmanSword: 0,
   gilEaKey: false,
+  gilEaEnergy: 0,
+  practice: null,
   xbalAura: 0,
   loversOn: false,
   loversCd: 0,
