@@ -28,11 +28,27 @@ describe("Gilgamesh v13", () => {
   it("Q: Gilgamesh masih di puncak saat efek berakhir, baru turun", () => {
     const { g, input } = arena();
     g.heroes[4]!.qCd = 0;
+    // REVISI: tanpa Raungan Ea (T) dulu, Enuma Elish terkunci
+    input.burst = true; step(g, input, 1 / 60); input.burst = false;
+    expect(g.ea).toBeFalsy();
+    g.gilEaKey = true;
     input.burst = true; step(g, input, 1 / 60); input.burst = false;
     expect(g.ea).toBeTruthy();
+    expect(g.gilEaKey).toBe(false); // kunci terpakai
     const end = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold;
     run(g, input, end - 0.05);
     expect(g.p.y).toBeGreaterThan(GIL_Q.height * 0.95);
     expect(g.zones.filter((z) => z.source === 4).every((z) => z.t < 0.2)).toBe(true);
+  });
+  it("F: selama Enkidu → Tembok Babylon Gilgamesh diam di tempat (tidak bisa jalan/dash)", () => {
+    const { g, input } = arena();
+    g.p.x = 0; g.p.z = 0;
+    g.heroes[4]!.fCd = 0;
+    input.skill4 = true; step(g, input, 1 / 60); input.skill4 = false;
+    expect(g.gobWall).toBeTruthy();
+    const x0 = g.p.x, z0 = g.p.z;
+    input.mx = 1; input.my = 1; input.dash = true;
+    run(g, input, 1.5);
+    expect(Math.hypot(g.p.x - x0, g.p.z - z0)).toBeLessThan(0.05);
   });
 });
