@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
 import { useSettings, type Quality } from "./settings";
-import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
 import { Lock, LockOpen, KeyRound } from "lucide-react";
@@ -48,7 +48,7 @@ import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopL
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
-import { EaEnergyRing, PracticeMeter, PracticePanel } from "./PracticeHud";
+import { BossTrainingPanel, EaEnergyRing, PracticeMeter, PracticePanel } from "./PracticeHud";
 import { beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
@@ -1231,6 +1231,7 @@ export function Hud() {
 
       {!s.practice && <BossTestMenu compact />}
       {s.practice && <PracticeMeter p={s.practice} />}
+      {s.practice && <BossTrainingPanel p={s.practice} />}
 
       {/* Bar Boss: ringkas di atas tengah, peringatan satu baris kecil (tidak menutupi layar) */}
       {s.boss && (
@@ -1359,14 +1360,14 @@ export function Hud() {
         </Btn>
         {/* Skill E */}
         <Btn
-          label={s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : `Skill: ${hero.eName}`}
+          label={s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.e.name}` : `Skill: ${hero.eName}`}
           hint="E"
           locked={firLock}
           size="size-14"
           pos="right-[7.4rem] bottom-3"
           ring={L.ring}
           cd={s.active === 2 && st.eT > 0 ? 0 : st.eCd}
-          max={hero.eCd}
+          max={s.active === 4 && s.gilEaKey ? GIL_EA_SK.e.cd : hero.eCd}
           lit={st.eT > 0}
           onPress={() => (input.skill = true)}
         >
@@ -1405,7 +1406,7 @@ export function Hud() {
         {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
-          <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+          <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.r.name}` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
             {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : (() => { const I = R_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
@@ -1417,7 +1418,7 @@ export function Hud() {
         )}
         {/* SKILL BARU Gilgamesh (F): Gate of Babylon — Tembok Raja di belakang Gilgamesh */}
         {hero.fName && (
-          <Btn label={`Skill: ${hero.fName}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring={L.ring} cd={st.fCd ?? 0} max={hero.fCd ?? 7} onPress={() => (input.skill4 = true)}>
+          <Btn label={s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.f.name}` : `Skill: ${hero.fName}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring={L.ring} cd={st.fCd ?? 0} max={s.active === 4 && s.gilEaKey ? GIL_EA_SK.f.cd : hero.fCd ?? 7} onPress={() => (input.skill4 = true)}>
             <Swords className={`size-5 ${L.text}`} />
           </Btn>
         )}
