@@ -48,6 +48,8 @@ import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopL
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
+import { EaEnergyRing, PracticeMeter, PracticePanel } from "./PracticeHud";
+import { beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
 
@@ -714,7 +716,7 @@ function PartyPicker() {
   );
 }
 
-type MenuPanel = "home" | "chapter" | "party" | "settings";
+type MenuPanel = "home" | "chapter" | "party" | "settings" | "practice";
 
 const QUALITY_LABEL = ["RENDAH", "SEDANG", "TINGGI"] as const;
 const QUALITY_HINT = [
@@ -794,7 +796,7 @@ function MainMenu() {
       stopLobbyMusic(0.8);
     };
   }, []);
-  const title = panel === "chapter" ? "PILIH CHAPTER / WILAYAH" : panel === "party" ? "KARAKTER & PARTY" : panel === "settings" ? "PENGATURAN" : "";
+  const title = panel === "practice" ? "ARENA LATIHAN" : panel === "chapter" ? "PILIH CHAPTER / WILAYAH" : panel === "party" ? "KARAKTER & PARTY" : panel === "settings" ? "PENGATURAN" : "";
   const item = (id: MenuPanel, icon: ReactNode, label: string, sub?: string) => (
     <button type="button" onClick={() => { initAudio(); setPanel(panel === id ? "home" : id); }}
       className={`lobby-item group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left active:scale-[0.98] ${panel === id ? "border-holy bg-holy/20" : "border-primary-foreground/15 bg-ink/55 hover:border-holy/50"}`}>
@@ -832,6 +834,7 @@ function MainMenu() {
         </button>
         <nav className="flex flex-col gap-1.5">
           {item("party", <Users className="size-4" />, "KARAKTER & PARTY", partyNames)}
+          {item("practice", <Swords className="size-4" />, "ARENA LATIHAN", "Oasis malam · Samsak & duel Enkidu")}
           {item("settings", <Settings2 className="size-4" />, "PENGATURAN", "Grafis · Penerangan · Suara · FPS")}
           <div className="[&>button]:w-full [&>button]:justify-start [&>button]:rounded-xl [&>button]:py-5 [&>button]:font-display [&>button]:text-xs [&>button]:tracking-[0.18em]">
             <BossTestMenu />
@@ -853,6 +856,7 @@ function MainMenu() {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
             {panel === "party" && <PartyPicker />}
             {panel === "settings" && <SettingsPanel />}
+            {panel === "practice" && <PracticePanel />}
             {panel === "chapter" && (
               <>
           <div className="lobby-chapters lobby-chapter-row w-full gap-2.5">
@@ -971,7 +975,7 @@ export function Hud() {
   }, [s.phase, isPaused]);
 
   useEffect(() => {
-    if (s.phase === "playing" && s.wave > 1) {
+    if (s.phase === "playing" && s.wave > 1 && !game.practice) {
       saveOfflineWave(s.wave);
     }
   }, [s.phase, s.wave]);
@@ -996,6 +1000,7 @@ export function Hud() {
     initAudio();
     setIsPaused(false);
     useHud.setState({ paused: false });
+    if (game.practice) { beginPractice(game.practice.mode); return; }
     begin(game.wave, game.chapterEnd);
   };
 
@@ -1003,6 +1008,7 @@ export function Hud() {
     initAudio();
     startLobbyMusic(); // kembali ke lobby → musik lobby menyala lagi
     setIsPaused(false);
+    if (game.practice) leavePractice();
     game.phase = "menu";
     useHud.setState({ phase: "menu", paused: false });
   };
@@ -1037,7 +1043,7 @@ export function Hud() {
 
         <div className="rounded-2xl border border-primary-foreground/20 bg-ink/60 px-6 py-2.5 text-xs text-primary-foreground/80">
           <p>
-            Pertarungan: <strong className="text-holy">Wave {s.wave}</strong> · Sisa Musuh: <strong>{s.left}</strong>
+            {s.practice ? <>Arena Latihan · <strong className="text-holy">{s.practice.mode === "dummy" ? "Samsak Enkidu" : "Duel Enkidu"}</strong></> : <>Pertarungan: <strong className="text-holy">Wave {s.wave}</strong> · Sisa Musuh: <strong>{s.left}</strong></>}
           </p>
           <p className="mt-1">
             Pahlawan: <strong>{HEROES[s.active]?.name}</strong> ({HEROES[s.active]?.element})
@@ -1071,7 +1077,7 @@ export function Hud() {
             className="flex w-full items-center justify-center gap-2 rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-semibold text-primary-foreground hover:bg-ink active:scale-95"
           >
             <RotateCcw className="size-4" />
-            <span>ULANGI STAGE {s.wave}</span>
+            <span>{s.practice ? "ULANGI LATIHAN" : `ULANGI STAGE ${s.wave}`}</span>
           </Button>
 
           <Button
@@ -1223,7 +1229,8 @@ export function Hud() {
         </div>
       )}
 
-      <BossTestMenu compact />
+      {!s.practice && <BossTestMenu compact />}
+      {s.practice && <PracticeMeter p={s.practice} />}
 
       {/* Bar Boss: ringkas di atas tengah, peringatan satu baris kecil (tidak menutupi layar) */}
       {s.boss && (
@@ -1366,7 +1373,7 @@ export function Hud() {
           {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
-        <Btn label={s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+        <Btn label={s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : s.active === 4 && s.gilEaEnergy < 100 && st.qT <= 0 ? `Burst: ${hero.qName} (Energi Ea ${Math.floor(s.gilEaEnergy)}% — serang dulu)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
           {s.active === 5 ? (
             s.arthurSeals < ARTHUR_SEAL.need ? (
               // Excalibur masih tersegel: pedang redup + gembok
@@ -1382,14 +1389,14 @@ export function Hud() {
               </span>
             )
           ) : s.active === 4 ? (
-            <GilEaIcon unlocked={!!s.gilEaKey || st.qT > 0} icon={<L.icon className="size-7" />} />
+            <GilEaIcon unlocked={!!s.gilEaKey || st.qT > 0} icon={<L.icon className={`size-7 ${s.gilEaKey && s.gilEaEnergy < 100 && st.qT <= 0 ? "opacity-60 saturate-50" : ""}`} />} />
           ) : (
             <L.icon className={`size-7 ${L.text}`} />
           )}
         </Btn>
         {s.active === 4 && (s.gilEaKey || st.qT > 0) && (
-          // REVISI v19: kunci Enuma Elish terlepas → tombol ulti dikelilingi cahaya emas berdenyut
-          <span className="pointer-events-none absolute right-[6.6rem] bottom-[5.6rem] size-16 animate-pulse rounded-full ring-2 ring-[#ffd257] shadow-[0_0_18px_6px_rgba(255,200,70,0.85),inset_0_0_12px_rgba(255,210,90,0.6)]" />
+          // PASIF Ea Terbangun: cincin Energi Ea mengisi saat serangan dasar Ea kena; PENUH → aura emas & merah + petir hitam
+          <EaEnergyRing energy={st.qT > 0 ? 100 : s.gilEaEnergy} unlocked pos="right-[6.6rem] bottom-[5.6rem]" />
         )}
         {s.active === 5 && s.arthurSeals >= ARTHUR_SEAL.need && (
           // cahaya emas berdenyut mengelilingi tombol ulti begitu 13 segel terbuka
