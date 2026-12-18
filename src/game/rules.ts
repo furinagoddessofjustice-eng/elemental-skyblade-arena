@@ -1136,20 +1136,37 @@ export const ENKIDU = {
   sparWarn: 1.4,
   /** Overdrive (setelah Skill 6): kecepatan portal/rantai ×2 */
   od: 2,
-  s1: { portals: 24, portalsGil: 32, waves: 3, gap: 0.6, ring: 17, warn: 0.6, dmg: 0.7, w: 0.9 },
+  /** REVISI "Age of Babylon": portal di TANAH sekeliling pemain + portal udara di BELAKANG Enkidu. Tiap portal melepas SATU
+   *  senjata/rantai per gelombang (bukan bertumpuk) yang MELESAT KE ATAS/keluar portal dulu (`rise` dtk sejauh `rh`) baru
+   *  berbelok mengejar pemain — juga saat pemain terbang (Gilgamesh di udara = saat Enkidu paling suka memakainya). */
+  s1: { portals: 24, portalsGil: 40, back: 8, backGil: 14, waves: 3, gap: 0.6, ring: 13, warn: 0.6, dmg: 0.55, rise: 0.45, rh: 5.5, speed: 30, turn: 2.6, r: 1.25, life: 3.2 },
   s2: { dashes: 3, gap: 0.8, len: 15, w: 2.4, dmg: 1.15, fissW: 1.3, fissWarn: 0.4, fissDmg: 0.6 },
-  s3: { n: 15, gap: 0.09, r: 1.9, warn: 0.55, dmg: 0.85, step: 1.6 },
-  /** REVISI: Skill 4 = rantai pemburu (bukan serigala): kepala rantai mengejar, menjerat `bind` dtk lalu senjata menyembur dari bawah. */
-  s4: { n: 4, life: 6, speed: 10, turn: 3.2, range: 24, r: 1.1, bind: 1.1, dmg: 0.5, burstR: 2.2, burstWarn: 0.5, burstDmg: 0.9 },
+  /** REVISI: tiap portal tanah melepas SATU senjata yang melesat ke atas lalu menghujam ke pemain. */
+  s3: { n: 15, gap: 0.09, r: 1.9, warn: 0.55, dmg: 0.85, step: 1.6, rise: 0.35, rh: 3.6, speed: 30, turn: 1.4, hitR: 1.2, life: 2.4 },
+  /** REVISI: Skill 4 = rantai pemburu dari portal tanah & portal udara di belakang Enkidu: melesat keluar dulu, lalu MENGEJAR
+   *  & MENUSUK berulang (`stabs`), tusukan pertama menjerat `bind` dtk. */
+  s4: { n: 6, nGil: 9, life: 6, speed: 17, turn: 3.2, range: 24, r: 1.1, bind: 1.1, dmg: 0.5, stabs: 3, rise: 0.5, rh: 5, rhAir: 2, burstR: 2.2, burstWarn: 0.5, burstDmg: 0.9 },
   s5: { dur: 2, r: 7.5, dmg: 1.4 },
   s6: { dur: 7, regen: 0.035, shield: 0.12, stun: 4 },
-  s7: { n: 22, gap: 0.07, len: 24, w: 1.1, warn: 0.45, dmg: 0.45 },
-  s8: { n: 12, life: 2.4, speed: 11, turn: 2.4, r: 2.3, warn: 0.45, dmg: 0.8 },
+  /** REVISI: rantai keluar bertubi-tubi dari busur portal udara di BELAKANG Enkidu, menerjang & menusuk ke pemain. */
+  s7: { n: 22, gap: 0.07, len: 24, w: 1.1, warn: 0.45, dmg: 0.45, rise: 0.25, rh: 1.6, speed: 34, turn: 4, r: 1.1, life: 1.7 },
+  s8: { n: 12, life: 2.4, speed: 11, turn: 2.4, r: 2.3, warn: 0.45, dmg: 0.8, rh: 4, rise: 0.35, hitR: 1.2, strike: 26 },
   s9: { lines: 14, warn: 1.0, w: 0.8, dmg: 1.0, span: 44, gapW: 3.2 },
   s10: { r: 7, delay: 1.2, spokes: 28, dmg: 1.6 },
-  s11: { n: 26, gap: 0.08, r: 2.3, warn: 0.6, dmg: 0.9, spread: 15 },
+  /** REVISI: rantai keluar dari portal tanah, MELESAT KE ATAS (`rh`) dulu baru menukik mengejar pemain. */
+  s11: { n: 26, gap: 0.08, r: 2.3, warn: 0.6, dmg: 0.9, spread: 15, rise: 0.5, rh: 8, speed: 30, turn: 3, hitR: 1.2, life: 2.6 },
   /** REVISI Enuma Elish: lompat tinggi → jadi ujung rantai emas raksasa → meteor mengejar pemain → AoE tanaman. */
   s12: { portals: 36, leap: 1.0, charge: 2.0, fall: 0.9, height: 34, homing: 7.5, r: 6.5, ring: 15, dmg: 3.4, ringDmg: 1.1, weapons: 14, plants: 34, plantR: 8, plantTick: 0.5, plantDmg: 0.16, first: 22, cd: 32, cdGil: 20, recover: 2.4, vuln: 1.3 },
-  names: ["", "Gate of Babylon: Gerbang Bumi", "Transfigurasi: Bilah Tulang", "Erupsi Senjata Bawah Tanah", "Rantai Surgawi: Perburuan", "Kuda-kuda Aegis", "Consummated Shape — Overdrive",
+  names: ["", "Age of Babylon", "Transfigurasi: Bilah Tulang", "Erupsi Senjata Bawah Tanah", "Rantai Surgawi: Perburuan", "Kuda-kuda Aegis", "Consummated Shape — Overdrive",
     "Cambuk Rantai Bumi", "Rantai Ular Melata", "Chains of Heaven — Jaring Rantai", "Implosi Kubah Rantai", "Hujan Rantai Bumi", "Enuma Elish: Meteor Rantai Surgawi"],
+  /** Proyektil hidup Enkidu: rantai memudar `chainFade` dtk DULU, baru portalnya menutup `portalFade` dtk. */
+  boltFade: { chainFade: 0.55, portalFade: 0.45, max: 260 },
+  /** REVISI GYM MODE (khusus Gilgamesh): ADU KEKUATAN ala Fate/strange Fake.
+   *  1) Enkidu menantang (tombol ADU GATE muncul, `wait` dtk) → Gilgamesh terbang setinggi `height`, ribuan portal Gate of Babylon
+   *     di belakangnya beradu dengan Age of Babylon Enkidu dari tanah selama `gate` dtk; senjata saling bertabrakan lalu MENANCAP
+   *     di tanah (aura hilang). Tekan tombol berulang = dorongan (`mash`).
+   *  2) Enkidu menantang Enuma Elish (tombol ENUMA ELISH) → Ea full power dari langit vs Enuma Elish Enkidu dari tanah:
+   *     `charge` dtk mengisi, `push` dtk beradu, lalu LEDAKAN dahsyat seluas arena (`boom` dtk, radius `boomR`). */
+  clash: { hp: 0.6, cd: 75, wait: 8, rise: 1.4, height: 24, gate: 7, portalsGil: 1100, portalsEnk: 900, rate: 150, fly: 0.55,
+    charge: 2.6, push: 2.8, boom: 2.6, boomR: 80, dmg: 0.22, mash: 0.04, maxPower: 1 },
 };
