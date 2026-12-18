@@ -1311,7 +1311,7 @@ export function Hud() {
           {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
-        <Btn label={`Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+        <Btn label={s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock || (s.active === 4 && !s.gilEaKey && !(st.qT > 0))} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
           {s.active === 5 ? (
             s.arthurSeals < ARTHUR_SEAL.need ? (
               // Excalibur masih tersegel: pedang redup + gembok
