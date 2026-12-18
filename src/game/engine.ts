@@ -64,7 +64,7 @@ import {
   legacyWave,
   bossStackGain,
   WORLD_BOSS_EVERY,
-  GAJAH_BOSS, ODA_BOSS, GAJAH, ODA, NUSA_MOB_ATK, JAPAN_MOB_ATK, isWideRegionStage, ANA_R, RIN_R, CAP_R, PIERRO_R } from "./rules";
+  GAJAH_BOSS, ODA_BOSS, GAJAH, ODA, NUSA_MOB_ATK, JAPAN_MOB_ATK, isWideRegionStage, ANA_R, RIN_R, CAP_R, PIERRO_R, gilQPhase, gilTPhase } from "./rules";
 
 export const FX = {
   SLASH: 0,
@@ -1385,8 +1385,7 @@ function doAttack(g: Game) {
     p.x += sin() * 0.5;
     p.z += cos() * 0.5;
   } else if (g.active === 4) {
-    gilVolley(g);
-    dur = GIL_ATK.interval;
+    dur = gilAttack(g, s % GIL_ATK.steps);
   } else if (g.active === 5) {
     arthurAttack(g);
     dur = (s === 3) ? 0.42 : 0.28;
@@ -1433,7 +1432,7 @@ function doAttack(g: Game) {
   dur /= akashaSpeed(g);
   p.atkT = p.atkDur = dur;
   p.comboT = dur + 0.8;
-  p.atkStep = (s + 1) % (g.active === FIRMAN_HERO && g.firman.swordT > 0 ? FIRMAN.sword.steps : g.active === XBAL_HERO && g.xbal.auraT > 0 ? 7 : 4);
+  p.atkStep = (s + 1) % (g.active === 4 ? GIL_ATK.steps : g.active === FIRMAN_HERO && g.firman.swordT > 0 ? FIRMAN.sword.steps : g.active === XBAL_HERO && g.xbal.auraT > 0 ? 7 : 4);
 }
 
 function doSkill(g: Game) {
@@ -1667,25 +1666,79 @@ function doBurst(g: Game) {
 }
 
 // ---------------------------------------------------------------- Gilgamesh
-/** REVISI v15: SATU portal emas terbuka di belakang bahu kanan, lalu 7 senjata BERBEDA melesat beruntun dari portal itu
- *  (pedang → tombak → flamberge → kapak → pedang raksasa → tombak sabit → tombak api), cepat berganti-ganti. */
-function gilVolley(g: Game) {
-  const p = g.p, target = nearest(g, p.x, p.z, 24);
-  const cx0=Math.cos(p.yaw), sx0=Math.sin(p.yaw);
-  const px=p.x+cx0*1.1-sx0*0.7, pz=p.z-sx0*1.1-cx0*0.7, py=p.y+2.5;
-  const N=GIL_ATK.swords;
-  addFx(g,FX.GATE,px,py,pz,GIL_ATK.gap*N+0.3,1.15,p.yaw,1);
-  for (let i=0;i<N;i++) sched(g,0.05+i*GIL_ATK.gap,()=>{
-    if (g.active!==4) return;
-    const tg=target&&!target.dead?target:nearest(g,p.x,p.z,24);
-    // sedikit menyebar di mulut portal agar rentetan terlihat berganti senjata, bukan satu garis
-    const a=i*2.39, jx=Math.cos(a)*0.32, jy=Math.sin(a)*0.28;
-    const x=px+cx0*jx, z=pz-sx0*jx, y=py+jy;
-    const tx=tg?tg.x:p.x+sx0*14, tz=tg?tg.z:p.z+cx0*14;
-    const l=Math.hypot(tx-x,tz-z)||1;
-    g.proj.push({kind:3,source:4,v:i%7,x,y,z,vx:(tx-x)/l*GIL_ATK.speed,vz:(tz-z)/l*GIL_ATK.speed,life:1.1,dmg:GIL_ATK.dmg,pierce:false,r:0.6,hit:[],home:tg});
-    sfx(g,"gil_shot");
+/** REVISI v19 "Raja Pahlawan": serangan biasa 5 gerakan. Tiap gerakan SATU portal emas terbuka di posisi berbeda
+ *  (belakang bahu, samping, atas kepala, bawah depan, samping kiri), Gilgamesh sendiri MENCABUT & MEMEGANG senjatanya:
+ *  0 pedang — tebasan mendatar lebar, 1 tombak — tusukan jauh menembus, 2 kapak — melompat lalu menghujam dari atas,
+ *  3 keris — tebasan naik dari bawah ke atas (mengangkat musuh sebentar), 4 busur emas — laser emas tipis + knockback. */
+function gilAttack(g: Game, s: number): number {
+  const p = g.p, A = GIL_ATK;
+  const dur = A.dur[s] ?? 0.5, at = dur * (A.hit[s] ?? 0.5), base = A.combo[s] ?? 500, reach = A.reach[s] ?? 5;
+  const tgt = faceTarget(g, s === 4 ? reach : reach + 4);
+  const yaw = p.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
+  const hit: HitOpt = { c: 1, source: 4 };
+  // portal tempat senjata dicabut — posisinya beda tiap gerakan
+  const gate: [number, number, number, number][] = [
+    [-fx * 0.6 + rx * 0.9, 2.6, -fz * 0.6 + rz * 0.9, yaw],          // pedang: dari belakang bahu kanan
+    [rx * 1.35, 1.6, rz * 1.35, yaw + PI / 2],                         // tombak: dari samping kanan
+    [fx * 0.2, 4.3, fz * 0.2, yaw],                                     // kapak: dari atas kepala
+    [fx * 0.8 + rx * 0.75, 0.55, fz * 0.8 + rz * 0.75, yaw],           // keris: dari bawah depan
+    [-rx * 1.35, 1.7, -rz * 1.35, yaw - PI / 2],                       // busur: dari samping kiri
+  ];
+  const q = gate[s]!;
+  addFx(g, FX.GATE, p.x + q[0], p.y + q[1], p.z + q[2], Math.min(0.42, dur * 0.7), 0.85, q[3], 1);
+  puff(g, 1, p.x + q[0], p.y + q[1], p.z + q[2], 10, 3);
+  sfx(g, "gil_gate");
+  sched(g, at, () => {
+    if (g.active !== 4 || g.ea) return;
+    const x = p.x, z = p.z, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
+    if (s === 0) {
+      meleeArc(g, reach, 1.35, base, hit);
+      lineDamage(g, x, z, x + sn * 8, z + cs * 8, 1.1, base * 0.3, hit);
+      addFx(g, FX.SLASH, x, p.y + 1.15, z, 0.3, reach + 0.6, p.yaw, 1, 0);
+      addFx(g, FX.CRESCENT, x + sn * 0.8, p.y + 1.1, z + cs * 0.8, 0.34, 1.8, p.yaw, 1, 8);
+      puff(g, 1, x + sn * 2.4, p.y + 1, z + cs * 2.4, 12, 6);
+      g.shake = Math.max(g.shake, 0.18); sfx(g, "gil_sword");
+    } else if (s === 1) {
+      lineDamage(g, x, z, x + sn * reach, z + cs * reach, 1.2, base, hit);
+      const f = addFx(g, FX.LASER, x + sn * 0.6, p.y + 1.25, z + cs * 0.6, 0.22, 0.14, p.yaw, 1); f.x2 = x + sn * reach; f.y2 = p.y + 1.2; f.z2 = z + cs * reach;
+      addFx(g, FX.RING, x + sn * reach, p.y + 1.2, z + cs * reach, 0.3, 1.4, 0, 1);
+      puff(g, 1, x + sn * reach, p.y + 1.2, z + cs * reach, 14, 6);
+      p.x += sn * 0.9; p.z += cs * 0.9;
+      g.shake = Math.max(g.shake, 0.2); sfx(g, "gil_spear");
+    } else if (s === 2) {
+      const cx = x + sn * 2.6, cz = z + cs * 2.6;
+      areaDamage(g, cx, cz, reach, base, hit);
+      addFx(g, FX.SLASH, x, p.y + 1.6, z, 0.3, 4.6, p.yaw, 1, 1);
+      addFx(g, FX.RING, cx, 0.1, cz, 0.55, reach + 1, 0, 1);
+      addFx(g, FX.QUAKE, cx, 0, cz, 0.7, 2.4, 0, 1);
+      puff(g, 1, cx, 0.4, cz, 30, 9); puff(g, 2, cx, 0.3, cz, 18, 6);
+      g.shake = Math.max(g.shake, 0.55); g.hitstop = Math.max(g.hitstop, 0.05); sfx(g, "gil_axe");
+    } else if (s === 3) {
+      meleeArc(g, reach, 1.0, base, hit);
+      for (const e of g.enemies) if (!e.dead && e.kind !== 2 && d2(x, z, e.x, e.z) < (reach + e.r) ** 2) e.slowT = Math.max(e.slowT, 0.6);
+      addFx(g, FX.SLASH, x, p.y + 0.9, z, 0.3, reach + 0.4, p.yaw, 1, 1);
+      addFx(g, FX.CRESCENT, x + sn, p.y + 1.4, z + cs, 0.32, 1.6, p.yaw, 1, 11);
+      puff(g, 1, x + sn * 2, p.y + 1.5, z + cs * 2, 12, 6);
+      g.shake = Math.max(g.shake, 0.18); sfx(g, "gil_keris");
+    } else {
+      const len = tgt ? Math.min(reach, Math.hypot(tgt.x - x, tgt.z - z) + 6) : reach;
+      const ex = x + sn * len, ez = z + cs * len;
+      lineDamage(g, x, z, ex, ez, 0.9, base, hit);
+      // knockback: semua yang dilewati laser terdorong searah tembakan
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        if (segDist(e.x, e.z, x, z, ex, ez) > 0.9 + e.r) continue;
+        const k = e.kind === 2 ? 0.25 : 1, qq = constrainTerrain(g.wave, e.x + sn * A.push * k, e.z + cs * A.push * k);
+        e.x = qq.x; e.z = qq.z;
+      }
+      const f = addFx(g, FX.LASER, x + sn * 0.7, p.y + 1.45, z + cs * 0.7, 0.32, 0.09, p.yaw, 1); f.x2 = ex; f.y2 = p.y + 1.3; f.z2 = ez;
+      addFx(g, FX.RING, x + sn * 0.9, p.y + 1.45, z + cs * 0.9, 0.3, 1.2, 0, 1);
+      addFx(g, FX.RING, ex, 0.2, ez, 0.4, 2.2, 0, 1);
+      puff(g, 1, ex, 1, ez, 16, 7);
+      g.shake = Math.max(g.shake, 0.3); sfx(g, "gil_bow");
+    }
   });
+  return dur;
 }
 function gilFocus(g: Game) {
   const e=g.enemies.find(e=>e.kind===2&&!e.dead&&e.spawnT<=0)??nearest(g,g.p.x,g.p.z,40);
@@ -1773,7 +1826,7 @@ function gilChainsUpdate(g: Game, dt: number) {
 /** REVISI v13: panjang hempasan T = sampai ujung arena dari posisi mana pun (diameter arena), minimal GIL_T.len. */
 export function gilBreakLen(g: Game) { return Math.max(GIL_T.len, arenaEdgeR(g.wave) * 2 + 4); }
 function gilBreakCast(g: Game, h: Game["heroes"][number]) {
-  g.gilEaKey = true; // REVISI: Raungan Ea membuka kunci ultimate Enuma Elish
+  // REVISI v19: kunci Enuma Elish baru TERLEPAS saat raungan benar-benar dilepaskan (lihat gilBreakUpdate)
   const p = g.p, T = GIL_T;
   h.tCd = HEROES[4]?.tCd ?? T.cd;
   const t = lockTarget(g, T.len);
@@ -1784,7 +1837,7 @@ function gilBreakCast(g: Game, h: Game["heroes"][number]) {
   g.banner = { text: "RAUNGAN EA", t: 1.4 };
   g.shake = Math.max(g.shake, 0.4);
   addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, 7, 0, 4);
-  sfx(g, "ea_spin"); sfx(g, "gil_gate");
+  sfx(g, "gil_gate");
 }
 function gilBreakUpdate(g: Game, dt: number) {
   const b = g.gilBreak;
@@ -1793,8 +1846,16 @@ function gilBreakUpdate(g: Game, dt: number) {
   b.t += dt;
   if (g.active !== 4) { g.gilBreak = null; return; }
   if (b.t < T.raise) {
-    // REVISI v15: tanpa sinematik kunci/langit merah — Ea langsung diangkat & berputar mengumpulkan raungan
-    if (Math.floor(b.t / 0.3) !== Math.floor(prev / 0.3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.2 + Math.min(1.1, b.t * 0.35)); }
+    // REVISI v19: portal samping → kunci Ea dicabut → diangkat → garis merah → bola emas → portal → Ea keluar
+    const TP = gilTPhase(), cr = (x: number) => b.t >= x && prev < x;
+    if (cr(TP.P1 * 0.6)) sfx(g, "king_portal");
+    if (cr(TP.P2)) { sfx(g, "gil_grab"); g.shake = Math.max(g.shake, 0.25); }
+    if (cr(TP.P3)) { sfx(g, "king_chain"); sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.45); }
+    if (b.t > TP.P3 && b.t < TP.P4 && Math.floor(b.t / 0.35) !== Math.floor(prev / 0.35)) sfx(g, "elec_shot");
+    if (cr(TP.P4)) sfx(g, "ascend");
+    if (cr(TP.P5)) { sfx(g, "gil_unlock"); g.shake = Math.max(g.shake, 0.5); }
+    if (cr(TP.P6)) { sfx(g, "gil_gate"); sfx(g, "ea_spin"); }
+    if (b.t > TP.P6 && Math.floor(b.t / 0.3) !== Math.floor(prev / 0.3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.4 + Math.min(0.9, (b.t - TP.P6) * 0.8)); }
     const t = lockTarget(g, T.len);
     if (t) { const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; }
     p.yaw = Math.atan2(b.dx, b.dz);
@@ -1809,6 +1870,7 @@ function gilBreakUpdate(g: Game, dt: number) {
   };
   if (!b.boom) {
     b.boom = true;
+    g.gilEaKey = true; // REVISI v19: raungan dilepaskan → kunci Enuma Elish terlepas, ikon menyala emas
     b.mul = gilEaMul(g); gilEaConsume(g);
     for (const e of g.enemies) if (!e.dead && inCone(e, LEN)) damage(g, e, T.dmg * b.mul, { c: 4, source: 4 });
     b.hitIds = g.enemies.filter((e) => !e.dead && inCone(e, LEN)).map((e) => e.id);
@@ -2034,15 +2096,18 @@ function gilUpdate(g: Game, dt: number, real: number) {
     const TD = T3 + GIL_Q.hold;
     if (ea.t > TD) { const u = Math.min(1, (ea.t - TD) / GIL_Q.descend); p.y = GIL_Q.height * (1 - u * u * (3 - 2 * u)); }
 
-    // Suara petir bergemuruh berkala selama Ea berputar
-    if (ea.t > T1 && ea.t < T2 && Math.floor(ea.t / 0.16) !== Math.floor((ea.t - real) / 0.16)) {
-      sfx(g, "thunder");
-    }
-    // REVISI: 2 petir langit menyambar & MENYATU di ujung Ea → cahaya emas terang
-    const B1 = T1 + GIL_Q.spin * GIL_Q.bolt1, B2 = T1 + GIL_Q.spin * GIL_Q.bolt2, BM = T1 + GIL_Q.spin * GIL_Q.merge;
-    for (const bt of [B1, B2]) if (ea.t >= bt && ea.t - real < bt) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.7); }
-    if (ea.t >= BM && ea.t - real < BM) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.5); }
-
+    // REVISI v19: urutan baru — portal emas di antara kaki → Ea naik keluar → digenggam & diangkat → petir & badai dari
+    // langit perlahan masuk ke pucuk Ea (kekuatan emas) → diam sebentar → petir emas tipis saat Ea mulai berputar → hempaskan
+    const QP = gilQPhase();
+    const cross = (tt: number) => ea.t >= tt && ea.t - real < tt;
+    if (cross(QP.A)) { sfx(g, "gil_gate"); g.shake = Math.max(g.shake, 0.3); }
+    if (cross(QP.A + GIL_Q.portal * 0.55)) sfx(g, "king_portal");
+    if (cross(QP.B)) { sfx(g, "gil_grab"); g.shake = Math.max(g.shake, 0.35); }
+    if (cross(QP.C)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.6); }
+    if (ea.t > QP.C && ea.t < QP.D && Math.floor(ea.t / 0.42) !== Math.floor((ea.t - real) / 0.42)) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.25 + 0.35 * (ea.t - QP.C) / GIL_Q.gather); }
+    if (cross(QP.D)) { sfx(g, "gil_unlock"); g.shake = Math.max(g.shake, 0.7); }
+    if (cross(QP.E)) sfx(g, "ea_spin");
+    if (ea.t > QP.E && ea.t < QP.F && Math.floor(ea.t / 0.2) !== Math.floor((ea.t - real) / 0.2)) { sfx(g, "elec_shot"); g.shake = Math.max(g.shake, 0.2 + 0.5 * (ea.t - QP.E) / GIL_Q.spinUp); }
     // REVISI: Ea diarahkan → titik hantaman LURUS searah bidikan Ea (target terkunci di depan, jarak dibatasi)
     if (ea.t >= T2 - 0.5 && !ea.aimed) {
       ea.aimed = true;
