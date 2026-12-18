@@ -190,8 +190,8 @@ export function createLightningHD(maxBolts = 64, glow = 0xff2412, core = 0xfff2e
 // ===================================================================== KOLOM SIRKUIT EA (sebelum Raungan Ea)
 // REVISI v18: ala Fate/Zero — saat Ea diangkat, ratusan garis sirkuit merah-pink-magenta bersudut siku
 // mengalir NAIK dari ujung Ea ke langit, melebar ke atas seperti air terjun terbalik, dengan percikan cahaya.
-export interface CircuitColumn { root: THREE.Group; set(x: number, y: number, z: number, reveal: number, op: number, t: number): void; hide(): void }
-export function createCircuitColumn(traces = 110, height = 22): CircuitColumn {
+export interface CircuitColumn { root: THREE.Group; set(x: number, y: number, z: number, reveal: number, op: number, t: number, collapse?: number): void; hide(): void }
+export function createCircuitColumn(traces = 130, height = 22): CircuitColumn {
   const root = new THREE.Group(); root.visible = false;
   type Seg = { s: number; m: THREE.Matrix4; mg: THREE.Matrix4; c: THREE.Color };
   const segs: Seg[] = [];
@@ -203,22 +203,33 @@ export function createCircuitColumn(traces = 110, height = 22): CircuitColumn {
     const m = o.matrix.clone(); o.scale.set(w * 5, w * 5, len); o.updateMatrix();
     segs.push({ s, m, mg: o.matrix.clone(), c });
   };
+  // REVISI v10: kerucut terbalik — semua garis berawal dari SATU titik di kunci/ujung Ea (r≈0),
+  // lalu melebar lebar ke atas (radius puncak ±RTOP). Tidak ada "batang" lurus panjang di bawah.
+  const RTOP = height * 0.48;
   for (let k = 0; k < traces; k++) {
     const th = Math.random() * Math.PI * 2, rx = Math.cos(th), rz = Math.sin(th), tx = -rz, tz = rx;
-    const spread = 0.25 + Math.random() * 0.75, H = height * (0.45 + Math.random() * 0.55);
+    const spread = 0.35 + Math.random() * 0.65, H = height * (0.5 + Math.random() * 0.5);
     const c = new THREE.Color(PAL[k % PAL.length]!).multiplyScalar(0.45 + Math.random() * 0.4);
-    const w = 0.03 + Math.random() * 0.035;
-    let r = 0.1 + Math.random() * 0.5, y = 0, tang = 0, s = Math.random() * 0.08;
+    const w = 0.028 + Math.random() * 0.034;
+    let r = 0.02, y = 0, s = Math.random() * 0.05;
     A.set(rx * r, 0, rz * r);
+    let first = true;
     while (y < H) {
-      // segmen vertikal panjang
-      const dy = 0.35 + Math.random() * 1.5; y += dy;
-      B.set(A.x, y, A.z); push(A, B, s, w, c); s += dy / height; A.copy(B);
-      // belokan siku: keluar (radial) atau menyamping (tangensial) → kolom melebar ke atas
-      const jog = (0.12 + Math.random() * 0.55) * (0.4 + (y / height) * 1.6) * spread;
-      if (Math.random() < 0.7) { r += jog; B.set(A.x + rx * jog, y, A.z + rz * jog); }
-      else { const sg = Math.random() < 0.5 ? -1 : 1; tang += jog * sg; B.set(A.x + tx * jog * sg, y, A.z + tz * jog * sg); }
-      push(A, B, s, w, c); s += jog / height; A.copy(B);
+      // segmen vertikal: pendek di dekat Ea agar langsung mekar, makin panjang di atas
+      const f = y / height;
+      const dy = (first ? 0.12 : 0.25 + Math.random() * 1.1) * (0.6 + f * 1.2); first = false; y += dy;
+      B.set(A.x, y, A.z); push(A, B, s, w * (0.7 + f * 0.6), c); s += dy / height; A.copy(B);
+      // belokan siku menuju radius kerucut target di ketinggian ini
+      const target = RTOP * spread * Math.pow(Math.min(1, y / height), 0.75);
+      const need = target - r;
+      if (need > 0.05 && Math.random() < 0.8) {
+        const jog = Math.min(need, need * (0.6 + Math.random() * 0.6) + 0.05);
+        r += jog; B.set(A.x + rx * jog, y, A.z + rz * jog);
+      } else {
+        const sg = Math.random() < 0.5 ? -1 : 1, jog = (0.15 + Math.random() * 0.6) * (0.3 + f * 1.5);
+        B.set(A.x + tx * jog * sg, y, A.z + tz * jog * sg);
+      }
+      push(A, B, s, w * (0.7 + f * 0.6), c); s += A.distanceTo(B) / height; A.copy(B);
     }
   }
   segs.sort((a, b) => a.s - b.s);
@@ -237,17 +248,32 @@ export function createCircuitColumn(traces = 110, height = 22): CircuitColumn {
   const gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,170,210,0.8)"); gr.addColorStop(1, "rgba(255,40,120,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32);
   const spMat = new THREE.PointsMaterial({ size: 0.32, map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; root.add(sparks);
+  // REVISI v10: satu garis cahaya tunggal — muncul saat kolom runtuh & turun masuk ke kunci Ea
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, 0.5, 0);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd0e6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const beamGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2a5a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(beamGeo, beamMat), beamGlow = new THREE.Mesh(beamGeo, beamGlowMat);
+  beam.renderOrder = beamGlow.renderOrder = 10; beam.frustumCulled = beamGlow.frustumCulled = false;
+  const beamRoot = new THREE.Group(); beamRoot.add(beam, beamGlow); root.add(beamRoot);
   return {
     root,
-    set(x, y, z, reveal, op, t) {
+    set(x, y, z, reveal, op, t, collapse = 0) {
       root.visible = op > 0.003; root.position.set(x, y, z); root.rotation.y = t * 0.15;
-      const n = Math.max(0, Math.min(N, Math.floor(N * reveal)));
+      // runtuh: garis hilang dari ATAS (urutan s), kolom menyempit ke sumbu & memendek turun ke kunci
+      const cs = collapse * collapse * (3 - 2 * collapse);
+      const wide = 1 - Math.min(1, cs * 1.25) * 0.97, tall = 1 - cs;
+      root.scale.set(wide, 1, wide);
+      const n = Math.max(0, Math.min(N, Math.floor(N * reveal * (1 - Math.min(1, cs * 1.15)))));
+      const bOn = collapse > 0 ? Math.min(1, collapse / 0.2) : 0, bLen = Math.max(0.01, height * 0.9 * tall);
+      beamRoot.visible = bOn > 0.01; beamRoot.scale.set(1 / Math.max(0.03, wide), 1, 1 / Math.max(0.03, wide));
+      beam.scale.set(0.07, bLen, 0.07); beamGlow.scale.set(0.3, bLen, 0.3);
+      beamMat.opacity = op * bOn * (0.85 + Math.sin(t * 41) * 0.15); beamGlowMat.opacity = op * bOn * 0.35;
       core.count = glow.count = n;
       const fl = 0.85 + Math.sin(t * 37) * 0.1 + Math.sin(t * 13.7) * 0.05;
       (core.material as THREE.MeshBasicMaterial).opacity = op * 0.6 * fl; (glow.material as THREE.MeshBasicMaterial).opacity = op * 0.1 * fl;
-      const top = height * Math.min(1, reveal * 1.05);
+      const top = height * Math.min(1, reveal * 1.05) * tall;
       for (let i = 0; i < SP; i++) {
-        const [a, b, c] = spSeed[i]!, h = ((b + t * (0.15 + c * 0.25)) % 1) * top, ang = a * Math.PI * 2 + t * 0.4, rr = (0.2 + c * 0.8) * (0.3 + (h / height) * 7);
+        const [a, b, c] = spSeed[i]!, h = ((b + t * (0.15 + c * 0.25)) % 1) * top, ang = a * Math.PI * 2 + t * 0.4, rr = (0.15 + c * 0.85) * RTOP * Math.pow(h / height, 0.75);
         spPos[i * 3] = Math.cos(ang) * rr; spPos[i * 3 + 1] = h; spPos[i * 3 + 2] = Math.sin(ang) * rr;
       }
       spGeo.attributes["position"]!.needsUpdate = true; spMat.opacity = op * 0.9;
