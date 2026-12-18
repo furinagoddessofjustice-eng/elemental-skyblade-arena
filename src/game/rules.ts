@@ -417,7 +417,9 @@ export const GIL_Q = {
   /** REVISI: turun pelan & megah setelah hempasan (sebelumnya 1 dtk jatuh cepat). */
   descend: 2.4,
   /** REVISI: Enuma Elish playable dibuff jadi ±100.000 damage. */
-  nuke: 80000,
+  /** REVISI: damage ulti DISETARAKAN dengan ulti Xbalaque di inti meteor: 9.500 × pengali hero Xbalaque 7 × inti 1,5 = 99.750,
+   *  lalu sama-sama AUTO KRITIKAL (pengali hero Gilgamesh = 1, jadi angka dasarnya langsung 99.750). */
+  nuke: 99750,
   slow: 0.5,
   slowScale: 0.3,
   /** REVISI: Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
@@ -1100,8 +1102,10 @@ export const GIL_EA = {
 // Semua jurus Ea mengisi Energi Ea (lebih cepat dari serangan dasar).
 // ================================================================
 export const GIL_EA_SK = {
-  e: { name: "Ea: Sumbu Badai Dunia", cd: 6, charge: 0.55, dur: 2.9, len: 36, w: 2.4, tick: 0.12, dmg: 2100, turn: 1.6, hover: 2.6, push: 7, gain: 1.6 },
-  r: { name: "Ea: Bor Dimensi", dmg: 5200, w: 2.4, len: 16, gain: 7 },
+  /** REVISI: E = LASER Ea lurus sangat panjang (tidak berbelok setelah ditembakkan), petir hitam-putih & aura hitam-putih. */
+  e: { name: "Ea: Laser Pemutus Dunia", cd: 6, charge: 0.5, dur: 2.6, len: 64, w: 2.2, tick: 0.12, dmg: 5200, turn: 0, hover: 2.6, push: 7, gain: 1.6 },
+  /** REVISI: R = terjangan PUSARAN Ea beruntun (gaya pusaran Arthur, lebih megah: topan merah-hitam + petir). Satu tekan = `dashes` terjangan. */
+  r: { name: "Ea: Terjangan Pusaran Badai", cd: 7, dashes: 5, draw: 0.22, gap: 0.08, dash: 0.3, len: 12, dmg: 6400, w: 3.2, gain: 5, zig: 0.55 },
   f: { name: "Ea: Pilar Pemisah Langit", cd: 8, open: 0.75, n: 8, gap: 0.2, fall: 0.35, r: 4.4, dmg: 7600, bigR: 9, bigDmg: 24000, range: 42, gain: 4, bigGain: 12 },
 };
 // ================================================================
@@ -1135,7 +1139,8 @@ export const ENKIDU = {
   s1: { portals: 24, portalsGil: 32, waves: 3, gap: 0.6, ring: 17, warn: 0.6, dmg: 0.7, w: 0.9 },
   s2: { dashes: 3, gap: 0.8, len: 15, w: 2.4, dmg: 1.15, fissW: 1.3, fissWarn: 0.4, fissDmg: 0.6 },
   s3: { n: 15, gap: 0.09, r: 1.9, warn: 0.55, dmg: 0.85, step: 1.6 },
-  s4: { n: 4, life: 8, speed: 9.5, reach: 4.5, r: 2, warn: 0.4, dmg: 0.6, cd: 1.2 },
+  /** REVISI: Skill 4 = rantai pemburu (bukan serigala): kepala rantai mengejar, menjerat `bind` dtk lalu senjata menyembur dari bawah. */
+  s4: { n: 4, life: 6, speed: 10, turn: 3.2, range: 24, r: 1.1, bind: 1.1, dmg: 0.5, burstR: 2.2, burstWarn: 0.5, burstDmg: 0.9 },
   s5: { dur: 2, r: 7.5, dmg: 1.4 },
   s6: { dur: 7, regen: 0.035, shield: 0.12, stun: 4 },
   s7: { n: 22, gap: 0.07, len: 24, w: 1.1, warn: 0.45, dmg: 0.45 },
@@ -1143,7 +1148,8 @@ export const ENKIDU = {
   s9: { lines: 14, warn: 1.0, w: 0.8, dmg: 1.0, span: 44, gapW: 3.2 },
   s10: { r: 7, delay: 1.2, spokes: 28, dmg: 1.6 },
   s11: { n: 26, gap: 0.08, r: 2.3, warn: 0.6, dmg: 0.9, spread: 15 },
-  s12: { portals: 40, charge: 3.2, fall: 0.6, r: 10, ring: 28, dmg: 3.4, ringDmg: 1.1, pillars: 14, first: 22, cd: 32, cdGil: 20, recover: 2.2, vuln: 1.3 },
-  names: ["", "Babylon Rain", "Transfigurasi: Pedang Kembar Tanah Liat", "Erupsi Tombak Bawah Tanah", "Transfigurasi: Kawanan Serigala Tanah Liat", "Kuda-kuda Aegis", "Consummated Shape — Overdrive",
-    "Amukan Cambuk Rantai Babylonia", "Rantai Ular Melata", "Chains of Heaven — Jaring Laser", "Implosi Kubah Rantai", "Hujan Rantai Penembus Langit", "Enuma Elish: Pilar Penciptaan"],
+  /** REVISI Enuma Elish: lompat tinggi → jadi ujung rantai emas raksasa → meteor mengejar pemain → AoE tanaman. */
+  s12: { portals: 36, leap: 1.0, charge: 2.0, fall: 0.9, height: 34, homing: 7.5, r: 6.5, ring: 15, dmg: 3.4, ringDmg: 1.1, weapons: 14, plants: 34, plantR: 8, plantTick: 0.5, plantDmg: 0.16, first: 22, cd: 32, cdGil: 20, recover: 2.4, vuln: 1.3 },
+  names: ["", "Gate of Babylon: Gerbang Bumi", "Transfigurasi: Bilah Tulang", "Erupsi Senjata Bawah Tanah", "Rantai Surgawi: Perburuan", "Kuda-kuda Aegis", "Consummated Shape — Overdrive",
+    "Cambuk Rantai Bumi", "Rantai Ular Melata", "Chains of Heaven — Jaring Rantai", "Implosi Kubah Rantai", "Hujan Rantai Bumi", "Enuma Elish: Meteor Rantai Surgawi"],
 };
