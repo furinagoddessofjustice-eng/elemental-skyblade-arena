@@ -54,6 +54,8 @@ export interface Hud {
   reactPen: number;
   /** Firman: sisa detik mode Pedang Hitam. */
   firmanSword: number;
+  /** REVISI: kunci Ea Gilgamesh terbuka (Raungan Ea sudah dilepas) → Enuma Elish bisa dipakai. */
+  gilEaKey: boolean;
   /** Xbalaque: sisa detik Aura Api Purba. */
   xbalAura: number;
   /** REVISI Kekasih: tombol tampil hanya saat Firman & Rukkhadevata satu tim. */
@@ -103,6 +105,7 @@ export const useHud = create<Hud>(() => ({
   grass: 0,
   reactPen: 0,
   firmanSword: 0,
+  gilEaKey: false,
   xbalAura: 0,
   loversOn: false,
   loversCd: 0,
