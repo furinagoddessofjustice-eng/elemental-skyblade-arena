@@ -1096,6 +1096,7 @@ function kill(g: Game, e: Enemy) {
 function hurt(g: Game, amt: number, ground: boolean) {
   const p = g.p;
   if (p.iframe > 0 || g.phase !== "playing") return;
+  if (g.practice?.clash && g.practice.clash.ph > 0) return; // adu kekuatan: tidak ada damage luar
   if (ground && p.y > 0.8) return;
   const guard = g.enemies.some((enemy) => enemy.kind === 2 && !enemy.dead && !enemy.eliteMini) ? 1 - BOSS_BLESSING.reduction : 1;
   let dmg = amt * guard;
@@ -1520,11 +1521,11 @@ function doSkill(g: Game) {
   } else if (g.active === 4) {
     h.eT = GIL_E.dur;
     const f = gilFocus(g);
-    // REVISI: Gate of Babylon dipasang DIAM di BELAKANG Gilgamesh, menghadap ke depan (arah bidikan), menembak ke depan sampai habis
-    const fdx = f.e ? f.x - p.x : Math.sin(p.yaw), fdz = f.e ? f.z - p.z : Math.cos(p.yaw), fl = Math.hypot(fdx, fdz) || 1;
-    const ux = fdx / fl, uz = fdz / fl;
-    p.yaw = Math.atan2(ux, uz);
-    g.gate = { t: GIL_E.dur, fired: 0, acc: 0, portals: gateBehindPortals(p.x, p.z, ux, uz), fx: f.e ? f.x : p.x + ux * 20, fz: f.e ? f.z : p.z + uz * 20, fy: f.y, cx: p.x, cz: p.z, ux, uz };
+    // REVISI (dikembalikan seperti dulu): portal Gate of Babylon MENGELILINGI musuh yang dibidik (lingkar radius 18–25,
+    // tinggi 7–20), semuanya menghadap ke musuh & terus mengikuti bidikan.
+    const cx = f.e ? f.x : p.x, cz = f.e ? f.z : p.z;
+    const ring = babylonPortals(rnd).map((q) => ({ x: q.x + cx, y: q.y, z: q.z + cz }));
+    g.gate = { t: GIL_E.dur, fired: 0, acc: 0, portals: ring, fx: f.x, fz: f.z, fy: f.y };
     sfx(g, "gil_gate"); sfx(g, "king_portal");
   } else if (g.active === 5) {
     arthurSkill(g);
@@ -2039,20 +2040,6 @@ export function gilEaMul(g: Game) {
   return m && m.stackT > 0 ? 1 + m.stacks * GIL_M.eaBuff : 1;
 }
 function gilEaConsume(g: Game) { if (g.gilMero) { g.gilMero.stacks = 0; g.gilMero.stackT = 0; } }
-/** REVISI: posisi portal Gate of Babylon — busur berlapis DIAM di BELAKANG titik pasang (menghadap arah depan ux/uz). */
-function gateBehindPortals(cx: number, cz: number, ux: number, uz: number) {
-  const out: { x: number; y: number; z: number }[] = [], back = Math.atan2(-uz, -ux), SP = 3.3, arc = 2.3;
-  for (const r of [7, 10.5, 14, 17.5]) {
-    const n = Math.max(3, Math.floor((arc * r) / SP));
-    for (let y = 3.5, row = 0; y <= 19 && out.length < GIL_E.portals; y += SP, row++) {
-      for (let i = 0; i < n && out.length < GIL_E.portals; i++) {
-        const a = back + ((i + (row % 2 ? 0.5 : 0)) / (n - 0.5) - 0.5) * arc;
-        out.push({ x: cx + Math.cos(a) * r, y: y + (r - 7) * 0.25, z: cz + Math.sin(a) * r });
-      }
-    }
-  }
-  return out;
-}
 // =====================================================================================================
 // REVISI: JURUS EA (setelah Raungan Ea) — E "Sumbu Badai Dunia", F "Pilar Pemisah Langit" (R = Bor Dimensi di gilMerodach).
 // =====================================================================================================
@@ -2272,19 +2259,15 @@ function gilUpdate(g: Game, dt: number, real: number) {
   const gate=g.gate;
   if(gate){
     const elapsed=Math.min(dt,Math.max(0,gate.t)); gate.t-=dt;
-    // REVISI: portal DIAM di belakang titik pasang; hanya membidik musuh di DEPAN gerbang
-    const cx=gate.cx??g.p.x, cz=gate.cz??g.p.z, ux=gate.ux??Math.sin(g.p.yaw), uz=gate.uz??Math.cos(g.p.yaw);
-    const inFront=(e:Enemy)=>(e.x-cx)*ux+(e.z-cz)*uz>0;
-    const f=gilFocus(g), fe=f.e&&inFront(f.e)?f.e:null, follow=1-Math.exp(-4*dt);
-    const fx=fe?f.x:cx+ux*20, fz=fe?f.z:cz+uz*20, fy=fe?f.y:1;
-    gate.fx+=(fx-gate.fx)*follow;gate.fz+=(fz-gate.fz)*follow;gate.fy=(gate.fy??fy)+(fy-(gate.fy??fy))*follow;
+    const f=gilFocus(g), follow=f.e?.kind===2?1:1-Math.exp(-4*dt);
+    gate.fx+=(f.x-gate.fx)*follow;gate.fz+=(f.z-gate.fz)*follow;gate.fy=(gate.fy??f.y)+(f.y-(gate.fy??f.y))*follow;
     gate.acc+=elapsed*(GIL_E.weapons/GIL_E.dur);
     const required=gate.t<=1e-8?GIL_E.weapons:Math.floor((GIL_E.dur-gate.t)*GIL_E.weapons/GIL_E.dur+1e-8);
-    const alive=g.enemies.filter(e=>!e.dead&&e.spawnT<=0&&inFront(e)), boss=alive.find(e=>e.kind===2);
+    const alive=g.enemies.filter(e=>!e.dead&&e.spawnT<=0), boss=alive.find(e=>e.kind===2);
     while(gate.fired<required){
       const pt=gate.portals[Math.floor(rnd()*gate.portals.length)]; if(!pt)break;
       gate.fired++;gate.acc=Math.max(0,gate.acc-1);
-      const tgt=boss??alive[Math.floor(rnd()*alive.length)], a=rnd()*TAU, r=Math.sqrt(rnd())*(tgt?tgt.r*0.8:6);
+      const tgt=boss??alive[Math.floor(rnd()*alive.length)], a=rnd()*TAU, r=Math.sqrt(rnd())*(tgt?tgt.r*0.8:9);
       const tx=(tgt?.x??gate.fx)+Math.cos(a)*r,tz=(tgt?.z??gate.fz)+Math.sin(a)*r;
       // bidik ke BADAN musuh: bila musuh terbang tinggi, senjata melesat ke atas mengikuti ketinggiannya
       const ty=tgt?enemyAimY(tgt)+(rnd()-0.5)*0.8:0;
@@ -7519,7 +7502,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const wx = fX * my - fZ * mx;
   const wz = fZ * my + fX * mx;
   const qinStun = (g.qin?.stunT ?? 0) > 0 || regionStunned(g) || regionRooted(g);
-  const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0 || qinStun || (g.practice?.bindT ?? 0) > 0;
+  const clashLock = (g.practice?.clash?.ph ?? 0) > 0;
+  const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0 || qinStun || (g.practice?.bindT ?? 0) > 0 || clashLock;
   // REVISI: selama Enkidu → Tembok Babylon (F) Gilgamesh DIAM di tempat (tidak bisa jalan/dash)
   const gilPlanted = g.active === 4 && (!!g.gobWall || g.gilEaSk?.k === 0);
   p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted && !gilPlanted;
@@ -7551,7 +7535,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
 
     // Ghost: ganti senjata kapan saja (termasuk saat dash / menyerang)
   if (g.active === GHOST_HERO && skill2 && h.rCd <= 0) ghostSwap(g, h);
-  if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun) {
+  if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun && !clashLock) {
     // Firman mode Pedang Hitam: E & R terkunci
     const firmanLock = g.active === FIRMAN_HERO && g.firman.swordT > 0;
     // REVISI: saat Pedang Hitam dihunus SEMUA skill lain terkunci (E, R, T, termasuk ultimate Q)
@@ -9991,7 +9975,24 @@ function gilEaAttack(g: Game, s: number): number {
 //  · Gilgamesh di arena ini FULL POWER; Enkidu jauh lebih tebal & agresif bila bertemu Gilgamesh.
 // =====================================================================================================
 export interface PracticeVfx { k: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; t: number; dur: number; r: number; yaw: number; s: number }
-export interface EnkiduSkill { k: number; t: number; n: number; tx: number; tz: number; yaw: number; dur: number; hit?: boolean }
+export interface EnkiduSkill { k: number; t: number; n: number; tx: number; tz: number; yaw: number; dur: number; hit?: boolean;
+  /** REVISI Age of Babylon: portal tanah (ny = 1) & portal udara di belakang Enkidu (normal menghadap pemain) */
+  pts?: { x: number; y: number; z: number; nx: number; ny: number; nz: number }[] }
+/** REVISI GYM: proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
+ *  (tanah / udara di belakang Enkidu), MELESAT KELUAR dulu (`rise` dtk sejauh `rh` searah normal portal) baru mengejar pemain
+ *  dalam 3D (kena juga saat pemain terbang). Rantai bisa menusuk berulang (`stabs`). Saat selesai (`end` ≥ 0): rantai memudar
+ *  DULU, baru portalnya menutup. Senjata yang meleset MENANCAP di tanah. */
+export interface EnkBolt {
+  kind: 0 | 1; v: number;
+  ox: number; oy: number; oz: number; nx: number; ny: number; nz: number;
+  x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  t: number; rise: number; rh: number; sp: number; turn: number; life: number;
+  dmg: number; r: number; stabs: number; pull: number; bind: boolean;
+  end: number; own: boolean; pr: number; stuck: boolean;
+}
+/** REVISI GYM: ADU KEKUATAN Gilgamesh vs Enkidu (lihat ENKIDU.clash). ph 0 = tantangan Gate (tunggu tombol), 1 = Gate vs Age,
+ *  2 = tantangan Enuma Elish (tunggu tombol), 3 = mengisi Enuma Elish, 4 = beradu, 5 = ledakan dahsyat. */
+export interface PracticeClash { ph: 0 | 1 | 2 | 3 | 4 | 5; t: number; power: number; gx: number; gz: number; ex: number; ez: number; seed: number }
 /** REVISI Gym Mode: serigala tanah liat (Skill 4) & rantai ular (Skill 8) — entitas hidup yang mengejar pemain. */
 export interface EnkWolf { x: number; z: number; yaw: number; t: number; cd: number; jump: number; jx: number; jz: number; sx: number; sz: number }
 export interface EnkSnake { ox: number; oz: number; x: number; z: number; yaw: number; t: number; trail: number[]; lunge: number }
@@ -10004,6 +10005,7 @@ export interface EnkiduState {
   /** Skill 6 sudah dipakai → Overdrive Fase 2 (portal/rantai ×2) */
   od: boolean; odUsed: boolean;
   wolves: EnkWolf[]; snakes: EnkSnake[];
+  bolts: EnkBolt[];
 }
 export type PracticeAI = "passive" | "spar" | "rival";
 export interface Practice {
@@ -10021,13 +10023,15 @@ export interface Practice {
   fightT: number;
   /** REVISI Boss Training Panel: status AI, garis telegraph merah ON/OFF */
   ai: PracticeAI; tele: boolean;
+  /** REVISI: adu kekuatan khusus Gilgamesh vs Enkidu */
+  clash: PracticeClash | null; clashCd: number;
 }
 const PR_DUEL_TIME = 0;
 function newEnkiduState(): EnkiduState {
-  return { sk: null, cd: 2.2, ult: ENKIDU.s12.first, guardT: 0, guardCd: 0, bladeT: 0, form: 0, warn: "", warnT: 0, vulnT: 0, last: -1, parryMsg: 0, strafe: 1, od: false, odUsed: false, wolves: [], snakes: [] };
+  return { sk: null, cd: 2.2, ult: ENKIDU.s12.first, guardT: 0, guardCd: 0, bladeT: 0, form: 0, warn: "", warnT: 0, vulnT: 0, last: -1, parryMsg: 0, strafe: 1, od: false, odUsed: false, wolves: [], snakes: [], bolts: [] };
 }
 function newPractice(mode: "dummy" | "duel", prev?: Practice | null): Practice {
-  return { mode, total: 0, hits: 0, crits: 0, maxHit: 0, first: -1, last: -1, win: [], bySrc: {}, wins: prev?.wins ?? 0, losses: prev?.losses ?? 0, respawn: 0, bindT: 0, gil: false, scaled: false, enk: newEnkiduState(), vfx: [], fightT: PR_DUEL_TIME, ai: prev?.ai ?? "rival", tele: prev?.tele ?? false };
+  return { mode, total: 0, hits: 0, crits: 0, maxHit: 0, first: -1, last: -1, win: [], bySrc: {}, wins: prev?.wins ?? 0, losses: prev?.losses ?? 0, respawn: 0, bindT: 0, gil: false, scaled: false, enk: newEnkiduState(), vfx: [], fightT: PR_DUEL_TIME, ai: prev?.ai ?? "rival", tele: prev?.tele ?? false, clash: null, clashCd: 20 };
 }
 export function startPractice(g: Game, mode: "dummy" | "duel") {
   const prev = g.practice;
@@ -10113,7 +10117,8 @@ export function practiceStats(g: Game) {
   const e = g.enemies.find((x) => x.boss === ENKIDU_BOSS && !x.dead);
   return { mode: pr.mode, total: pr.total, hits: pr.hits, crits: pr.crits, maxHit: pr.maxHit, time: dur, dps: dur > 0 ? pr.total / dur : 0, dps5: live ? w / span : 0, top, wins: pr.wins, losses: pr.losses, gil: pr.gil, respawn: pr.respawn,
     ai: pr.ai, tele: pr.tele, phase: e?.phase ?? 1, od: pr.enk.od, skill: pr.enk.sk ? pr.enk.sk.k : 0,
-    shield: e && e.maxShield > 0 ? e.shield / e.maxShield : 0 };
+    shield: e && e.maxShield > 0 ? e.shield / e.maxShield : 0,
+    clash: pr.clash ? { ph: pr.clash.ph, t: pr.clash.t, power: pr.clash.power } : null, canClash: g.active === 4 && !!e && !pr.clash };
 }
 function practiceLog(g: Game, d: number, crit: boolean, source: number) {
   const pr = g.practice;
@@ -10204,10 +10209,107 @@ function updatePractice(g: Game, dt: number) {
       g.banner = { text: pr.mode === "duel" ? "ENKIDU BANGKIT LAGI — DUEL BERIKUTNYA" : "ENKIDU KEMBALI", t: 2 };
     }
   }
+  pr.clashCd = max0(pr.clashCd - dt);
+  if (pr.clash) updateClash(g, dt);
+  else if (e && pr.mode === "duel" && g.active === 4 && pr.ai !== "passive" && pr.clashCd <= 0 && !pr.enk.sk && e.spawnT <= 0 && e.staggerT <= 0 && !g.ea &&
+    (e.lives < e.maxLives || e.hp <= e.maxHp * ENKIDU.clash.hp)) clashStart(g, e);
   if (e && pr.mode === "duel") enkMinions(g, e, pr.enk, dt);
-  else { pr.enk.wolves = []; pr.enk.snakes = []; }
+  else { pr.enk.wolves = []; pr.enk.snakes = []; pr.enk.bolts = []; }
   // Samsak: tak pernah ada serangan; HP pemain selalu pulih
   if (pr.mode === "dummy") { g.hp = g.maxHp; g.tele = g.tele.filter((t) => { const o = g.enemies.find((x) => x.id === t.owner); return !o || o.boss !== ENKIDU_BOSS; }); }
+}
+// =====================================================================================================
+// REVISI GYM MODE — ADU KEKUATAN Gilgamesh vs Enkidu (ala Fate/strange Fake). Hanya saat Gilgamesh dimainkan di Duel.
+//  0 Enkidu menantang → tombol ADU GATE · 1 Gate of Babylon (ribuan portal, Gilgamesh terbang) vs Age of Babylon (dari tanah)
+//  2 Enkidu menantang Enuma Elish → tombol ENUMA ELISH · 3 mengisi · 4 beradu · 5 ledakan dahsyat seluas arena.
+// =====================================================================================================
+const clashEnk = (g: Game) => g.enemies.find((x) => x.boss === ENKIDU_BOSS && !x.dead);
+const smooth = (x: number) => { const u = Math.max(0, Math.min(1, x)); return u * u * (3 - 2 * u); };
+function clashStart(g: Game, e: Enemy) {
+  const pr = g.practice!, p = g.p;
+  let dx = e.x - p.x, dz = e.z - p.z;
+  if (Math.hypot(dx, dz) < 2) { dx = Math.sin(p.yaw) || 0.001; dz = Math.cos(p.yaw); }
+  const l = Math.hypot(dx, dz) || 1, D = 26;
+  let q = constrainTerrain(g.wave, p.x + (dx / l) * D, p.z + (dz / l) * D);
+  // dekat tepi arena: Enkidu pindah ke sisi berlawanan agar tetap berjarak
+  if (Math.hypot(q.x - p.x, q.z - p.z) < D * 0.6) q = constrainTerrain(g.wave, p.x - (dx / l) * D, p.z - (dz / l) * D);
+  pr.clash = { ph: 0, t: 0, power: 0, gx: p.x, gz: p.z, ex: q.x, ez: q.z, seed: Math.floor(rnd() * 1e6) };
+  const k = pr.enk;
+  k.sk = null; k.form = 0; k.bolts = []; k.snakes = []; k.wolves = [];
+  e.y = 0; e.wind = 0; e.shield = e.maxShield = 0;
+  g.tele = g.tele.filter((t) => t.owner !== e.id);
+  g.banner = { text: "ENKIDU MENANTANG ADU KEKUATAN — TEKAN \"ADU GATE OF BABYLON\"!", t: 2.6 };
+  sfx(g, "king_chain"); sfx(g, "boss");
+}
+/** Panel latihan: panggil tantangan adu kekuatan sekarang (khusus Gilgamesh). */
+export function practiceClash(g: Game) {
+  if (!g.practice || g.active !== 4) return false;
+  if (g.practice.mode !== "duel") setPracticeMode(g, "duel");
+  const pr = g.practice!, e = clashEnk(g);
+  if (!e || pr.clash) return false;
+  e.spawnT = 0; e.staggerT = 0;
+  clashStart(g, e);
+  return true;
+}
+/** Tombol khusus adu kekuatan: terima tantangan / tekan berulang untuk mendorong. */
+export function practiceClashPress(g: Game) {
+  const c = g.practice?.clash, C = ENKIDU.clash;
+  if (!c) return;
+  if (c.ph === 0) {
+    c.ph = 1; c.t = 0; g.gate = null; g.gobWall = null;
+    g.banner = { text: "GATE OF BABYLON vs AGE OF BABYLON!", t: 2.2 };
+    sfx(g, "gil_gate"); sfx(g, "king_portal");
+  } else if (c.ph === 2) {
+    c.ph = 3; c.t = 0;
+    g.banner = { text: "ENUMA ELISH vs ENUMA ELISH!", t: 2.2 };
+    sfx(g, "ea_sky"); sfx(g, "king_chain");
+  } else if (c.ph === 1 || c.ph === 3 || c.ph === 4) c.power = Math.min(C.maxPower, c.power + C.mash);
+}
+/** tinggi Gilgamesh selama adu kekuatan (dipakai engine & kamera) */
+export function clashHeight(c: PracticeClash) {
+  const C = ENKIDU.clash;
+  if (c.ph === 0) return 0;
+  if (c.ph === 1) return C.height * smooth(c.t / C.rise);
+  if (c.ph === 5) return C.height * (1 - smooth((c.t - C.boom * 0.45) / (C.boom * 0.55)));
+  return C.height;
+}
+function updateClash(g: Game, dt: number) {
+  const pr = g.practice!, c = pr.clash!, C = ENKIDU.clash, p = g.p, e = clashEnk(g);
+  if (!e || g.active !== 4 || pr.mode !== "duel" || g.phase === "dead") { pr.clash = null; pr.clashCd = C.cd * 0.5; return; }
+  const before = c.t;
+  c.t += dt;
+  const at = (tt: number) => before < tt && c.t >= tt;
+  e.x = c.ex; e.z = c.ez; e.y = 0; e.wind = 0; e.yaw = Math.atan2(c.gx - c.ex, c.gz - c.ez);
+  if (c.ph === 0) {
+    if (c.t > C.wait) { pr.clash = null; pr.clashCd = C.cd * 0.5; g.banner = { text: "TANTANGAN ENKIDU BERLALU", t: 1.2 }; }
+    return;
+  }
+  p.x = c.gx; p.z = c.gz; p.yaw = Math.atan2(c.ex - c.gx, c.ez - c.gz);
+  p.y = clashHeight(c); p.iframe = Math.max(p.iframe, 0.3); p.moving = false;
+  if (c.ph === 1) {
+    if (Math.floor(c.t / 0.11) !== Math.floor(before / 0.11) && c.t > C.rise) { sfx(g, Math.floor(c.t / 0.11) % 2 ? "gil_shot" : "king_chain"); g.shake = Math.max(g.shake, 0.25); }
+    if (at(C.rise)) { g.banner = { text: "RIBUAN PORTAL BERADU — TEKAN BERULANG UNTUK MENDORONG!", t: 2 }; sfx(g, "king_portal"); }
+    if (c.t >= C.rise + C.gate + 0.6) { c.ph = 2; c.t = 0; g.banner = { text: "ENKIDU MEMANGGIL ENUMA ELISH DARI BUMI — TEKAN \"ENUMA ELISH\"!", t: 2.6 }; sfx(g, "boss"); }
+  } else if (c.ph === 2) {
+    if (c.t > C.wait) practiceClashPress(g);
+  } else if (c.ph === 3) {
+    if (rnd() < dt * 12) g.shake = Math.max(g.shake, 0.3 + (c.t / C.charge) * 0.4);
+    if (c.t >= C.charge) { c.ph = 4; c.t = 0; sfx(g, "holy_boom"); sfx(g, "ea_thunder_big"); }
+  } else if (c.ph === 4) {
+    g.shake = Math.max(g.shake, 0.6);
+    if (c.t >= C.push) {
+      c.ph = 5; c.t = 0;
+      const dmg = e.maxHp * C.dmg * (1 + c.power);
+      const hit = Math.min(dmg, Math.max(0, e.hp - e.maxHp * 0.02));
+      e.hp -= hit; practiceLog(g, hit, true, 4);
+      g.shake = 1.8; g.banner = { text: "LEDAKAN DAHSYAT — ARENA BERGUNCANG!", t: 2.2 };
+      sfx(g, "holy_boom"); sfx(g, "boom"); sfx(g, "break");
+      addFx(g, FX.RING, (c.gx + c.ex) / 2, 0.1, (c.gz + c.ez) / 2, 1.6, C.boomR, 0, 9);
+      addFx(g, FX.QUAKE, (c.gx + c.ex) / 2, 0, (c.gz + c.ez) / 2, 1.6, 10, 0, 9);
+    }
+  } else if (c.ph === 5) {
+    if (c.t >= C.boom) { pr.clash = null; pr.clashCd = C.cd; p.y = 0; pr.enk.cd = 2.5; e.staggerT = 2; g.banner = { text: "ADU KEKUATAN SELESAI", t: 1.4 }; }
+  }
 }
 /** Enkidu: Kuda-kuda Aegis (Skill 5) memantulkan SEMUA pukulan → ledakan balik; Consummated Shape (6) dilindungi perisai bumi. */
 function enkiduDefend(g: Game, e: Enemy, d: number, source: number, c?: number) {
@@ -10278,6 +10380,78 @@ function enkTeleLine(g: Game, e: Enemy, x1: number, z1: number, x2: number, z2: 
   const L = Math.hypot(x2 - x1, z2 - z1) || 1;
   enkTele(g, e, 1, x1, z1, Math.atan2(x2 - x1, z2 - z1), L, Math.atan(w / L), dur, 0);
 }
+/** REVISI GYM: lepaskan satu proyektil hidup Enkidu dari portal (o = posisi portal, n = arah keluar). */
+function enkBolt(k: EnkiduState, kind: 0 | 1, o: { x: number; y: number; z: number; nx: number; ny: number; nz: number },
+  opt: { delay?: number; rise: number; rh: number; sp: number; turn: number; life: number; dmg: number; r: number; stabs?: number; bind?: boolean; own?: boolean; pr?: number; v?: number }) {
+  if (k.bolts.length >= ENKIDU.boltFade.max) return null;
+  const b: EnkBolt = { kind, v: opt.v ?? 0, ox: o.x, oy: o.y, oz: o.z, nx: o.nx, ny: o.ny, nz: o.nz, x: o.x, y: o.y, z: o.z,
+    vx: o.nx * opt.sp, vy: o.ny * opt.sp, vz: o.nz * opt.sp, t: -(opt.delay ?? 0), rise: opt.rise, rh: opt.rh, sp: opt.sp, turn: opt.turn,
+    life: opt.life, dmg: opt.dmg, r: opt.r, stabs: opt.stabs ?? 1, pull: 0, bind: !!opt.bind, end: -1, own: opt.own ?? true, pr: opt.pr ?? 1.2, stuck: false };
+  k.bolts.push(b);
+  return b;
+}
+/** portal udara di BELAKANG Enkidu (busur), menghadap ke pemain */
+function enkBackPortal(g: Game, e: Enemy, i: number, n: number, spread = 7, h0 = 2.4, h1 = 7) {
+  const p = g.p, fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), sx = fz, sz = -fx;
+  const u = n > 1 ? i / (n - 1) - 0.5 : 0, row = i % 3;
+  const x = e.x - fx * (2.2 + Math.abs(u) * 1.5) + sx * u * spread * 2, z = e.z - fz * (2.2 + Math.abs(u) * 1.5) + sz * u * spread * 2;
+  const y = h0 + (h1 - h0) * (row / 2) + Math.sin(i * 1.7) * 0.5;
+  const dx = p.x - x, dy = p.y + 1 - y, dz = p.z - z, l = Math.hypot(dx, dy, dz) || 1;
+  return { x, y, z, nx: dx / l, ny: dy / l, nz: dz / l };
+}
+const enkGround = (x: number, z: number) => ({ x, y: 0.05, z, nx: 0, ny: 1, nz: 0 });
+/** gerak & hitbox semua proyektil hidup Enkidu */
+function enkBolts(g: Game, e: Enemy, k: EnkiduState, dt: number) {
+  if (!k.bolts.length) return;
+  const p = g.p, pr = g.practice!, F = ENKIDU.boltFade, od = k.od ? 1.25 : 1;
+  for (const b of k.bolts) {
+    b.t += dt;
+    if (b.end >= 0) { b.end += dt; continue; }
+    if (b.t < 0) continue;
+    if (b.t < b.rise) {
+      // MELESAT KELUAR portal dulu (ke atas untuk portal tanah) — belum mengejar
+      const u = b.t / b.rise, ez = 1 - (1 - u) * (1 - u);
+      b.x = b.ox + b.nx * b.rh * ez; b.y = b.oy + b.ny * b.rh * ez; b.z = b.oz + b.nz * b.rh * ez;
+      b.vx = b.nx * b.sp; b.vy = b.ny * b.sp; b.vz = b.nz * b.sp;
+      continue;
+    }
+    if (b.pull > 0) {
+      // tarik mundur sebentar lalu menusuk lagi
+      b.pull -= dt;
+      b.x -= b.vx * 0.35 * dt; b.y -= b.vy * 0.35 * dt; b.z -= b.vz * 0.35 * dt;
+      if (b.y < 0.3) b.y = 0.3;
+      continue;
+    }
+    const tx = p.x, ty = p.y + 1, tz = p.z;
+    let dx = tx - b.x, dy = ty - b.y, dz = tz - b.z;
+    const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+    const vl = Math.hypot(b.vx, b.vy, b.vz) || 1;
+    let ux = b.vx / vl, uy = b.vy / vl, uz = b.vz / vl;
+    const kk = Math.min(1, b.turn * dt * (b.t < b.rise + 0.15 ? 2.2 : 1));
+    ux += (dx - ux) * kk; uy += (dy - uy) * kk; uz += (dz - uz) * kk;
+    const ul = Math.hypot(ux, uy, uz) || 1, sp = b.sp * od;
+    b.vx = (ux / ul) * sp; b.vy = (uy / ul) * sp; b.vz = (uz / ul) * sp;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    const hitP = p.iframe <= 0 && Math.hypot(p.x - b.x, p.y + 1 - b.y, p.z - b.z) < b.r;
+    if (hitP) {
+      hurt(g, e.atk * b.dmg, false);
+      if (b.bind && pr.bindT <= 0) { pr.bindT = ENKIDU.s4.bind; b.bind = false; g.banner = { text: "TERJERAT RANTAI SURGAWI!", t: 1 }; sfx(g, "king_chain"); }
+      puff(g, 7, b.x, b.y, b.z, 6, 5);
+      b.stabs--;
+      if (b.kind === 0 && b.stabs > 0) { b.pull = 0.3; continue; }
+      b.end = 0; continue;
+    }
+    if (b.y <= 0.05 && b.t > b.rise + 0.05) {
+      // menghujam tanah: senjata MENANCAP, rantai berhenti
+      b.y = 0.05; b.stuck = b.kind === 1; b.end = 0;
+      puff(g, 9, b.x, 0.3, b.z, 5, 4);
+      continue;
+    }
+    if (b.t > b.life) b.end = 0;
+  }
+  const done = F.chainFade + F.portalFade + 0.05;
+  if (k.bolts.some((b) => b.end > done)) k.bolts = k.bolts.filter((b) => b.end <= done);
+}
 function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
   const p = g.p, S4 = ENKIDU.s4, S8 = ENKIDU.s8, od = k.od ? 1.5 : 1, pr = g.practice!;
   // REVISI Skill 4 "Rantai Surgawi: Perburuan" (pengganti serigala): rantai hidup keluar dari portal tanah lalu MENGEJAR pemain.
@@ -10317,13 +10491,14 @@ function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
     const q = constrainTerrain(g.wave, s.x + Math.sin(s.yaw) * sp * dt, s.z + Math.cos(s.yaw) * sp * dt); s.x = q.x; s.z = q.z;
     if (Math.floor(s.t / 0.07) !== Math.floor((s.t - dt) / 0.07)) { s.trail.push(s.x, s.z); if (s.trail.length > 48) s.trail.splice(0, 2); }
     if (s.t >= S8.life) {
+      // REVISI: rantai ular berhenti merayap, MELESAT KE ATAS dari tanah lalu menukik menusuk pemain
       s.lunge = 0.001;
-      const x = s.x, z = s.z;
-      enkTele(g, e, 0, x, z, 0, S8.r, 0, S8.warn * enkW(g), e.atk * S8.dmg);
-      sched(g, S8.warn * enkW(g), () => { practiceVfx(g, 1, x, 0, z, { dur: 0.9, r: S8.r, s: 0, yaw: rnd() * TAU }); puff(g, 7, x, 0.4, z, 10, 6); });
+      enkBolt(k, 0, enkGround(s.x, s.z), { rise: S8.rise, rh: S8.rh, sp: S8.strike, turn: 3.2, life: 2, dmg: S8.dmg, r: S8.hitR, pr: 1 });
+      puff(g, 7, s.x, 0.4, s.z, 8, 5);
     }
   }
-  if (k.snakes.length) k.snakes = k.snakes.filter((s) => s.lunge < 1.2);
+  if (k.snakes.length) k.snakes = k.snakes.filter((s) => s.lunge < 0.35);
+  enkBolts(g, e, k, dt);
 }
 function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const pr = g.practice;
@@ -10331,6 +10506,7 @@ function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   const k = pr.enk, p = g.p, A = ENKIDU;
   const face = (rate: number) => { e.yaw += angDiff(Math.atan2(p.x - e.x, p.z - e.z), e.yaw) * (1 - Math.exp(-rate * dt)); };
   if (pr.mode === "dummy") { face(3); e.y = 0; k.sk = null; k.form = 0; return; }
+  if (pr.clash) return; // adu kekuatan: posisi & arah diatur updateClash
   const gil = g.active === 4;
   const rage = 1 + (e.phase - 1) * 0.15;
   const cdMul = (gil ? A.cdGil : 1) / rage / (k.od ? 1.5 : 1) * (A.aiCd[pr.ai] ?? 1);
@@ -10358,8 +10534,10 @@ function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   let pick: number;
   if (e.phase >= 3 && k.ult <= 0) { pick = 12; k.ult = A.s12.cd; }
   else {
-    const pool = (A.pools[Math.min(2, e.phase - 1)] ?? A.pools[0]!).filter((x) => x !== k.last && !(x === 4 && k.wolves.length) && !(x === 5 && (k.guardCd > 0 || d > 9)));
+    const pool = (A.pools[Math.min(2, e.phase - 1)] ?? A.pools[0]!).filter((x) => x !== k.last && !(x === 4 && k.bolts.some((b) => b.bind && b.end < 0)) && !(x === 5 && (k.guardCd > 0 || d > 9)));
     if (d < 5 && rnd() < 0.35 && k.last !== 2) pick = 2;
+    // REVISI: Gilgamesh terbang (GOB/Tembok Babylon/Enuma Elish) = saat yang tepat untuk Age of Babylon dari bawah
+    else if (gil && p.y > 3 && k.last !== 1 && rnd() < 0.7) pick = 1;
     else pick = pool[Math.floor(rnd() * pool.length)] ?? 1;
   }
   k.last = pick;
@@ -10375,21 +10553,32 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
   const alive = () => g.practice?.enk.sk === sk;
   if (sk.k !== 12 && sk.k !== 6 && sk.k !== 2) e.yaw += angDiff(yawTo(e.x, e.z), e.yaw) * (1 - Math.exp(-6 * dt));
   if (sk.k === 1) {
-    // REVISI "Gate of Babylon: Gerbang Bumi": portal emas-hijau terbuka DI TANAH mengelilingi pemain, berbagai senjata harta
-    // melesat keluar dari portal tanah bergelombang (tidak ada portal di belakang/udara).
-    const S = A.s1, N = gil ? S.portalsGil : S.portals;
-    if (at(0.01)) for (let i = 0; i < N; i++) { const a = (i / N) * TAU; practiceVfx(g, 0, sk.tx + Math.cos(a) * S.ring, 0, sk.tz + Math.sin(a) * S.ring, { dur: sk.dur, r: 1.5, s: i % 2 }); }
-    for (let wv = 0; wv < S.waves; wv++) if (at(0.25 + (wv * S.gap) / od)) {
-      const cx = p.x, cz = p.z;
-      for (let i = wv % 3; i < N; i += 3) {
-        const a = (i / N) * TAU, ox = sk.tx + Math.cos(a) * S.ring, oz = sk.tz + Math.sin(a) * S.ring;
-        const tx = cx + (rnd() - 0.5) * 1.6, tz = cz + (rnd() - 0.5) * 1.6, yaw = Math.atan2(tx - ox, tz - oz), L = Math.hypot(tx - ox, tz - oz) + 4;
-        const ex = ox + Math.sin(yaw) * L, ez = oz + Math.cos(yaw) * L, wt = S.warn * W;
-        enkTeleLine(g, e, ox, oz, ex, ez, S.w, wt);
-        practiceVfx(g, 1, ox, 0, oz, { dur: wt + 0.1, r: 0.9, s: i, yaw });
-        sched(g, wt, () => { practiceVfx(g, 2, ox, 0.4, oz, { x2: ex, y2: 0.7, z2: ez, dur: 0.38, r: 1, s: i, yaw }); enkLine(g, e, ox, oz, ex, ez, S.w, e.atk * S.dmg); });
+    // REVISI "AGE OF BABYLON": portal emas-giok terbuka DI TANAH mengelilingi pemain + portal udara berjajar di BELAKANG Enkidu.
+    // Tiap gelombang, SETIAP portal melepas SATU senjata / rantai (bergiliran, tidak bertumpuk) yang melesat KE ATAS / keluar
+    // portal dulu, baru berbelok mengejar pemain — tetap mengenai pemain yang terbang (Gilgamesh di udara).
+    const S = A.s1, N = gil ? S.portalsGil : S.portals, NB = gil ? S.backGil : S.back, wt = S.warn * W;
+    if (at(0.01)) {
+      const pts: NonNullable<EnkiduSkill["pts"]> = [];
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * TAU + rnd() * 0.12, rr = S.ring * (0.75 + (i % 3) * 0.17);
+        const q = constrainTerrain(g.wave, p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr);
+        pts.push(enkGround(q.x, q.z));
       }
-      sfx(g, "gil_spear");
+      for (let i = 0; i < NB; i++) pts.push(enkBackPortal(g, e, i, NB, 6.5, 2.6, 7.5));
+      sk.pts = pts;
+      const life = wt + (S.waves * S.gap) / od + S.life + ENKIDU.boltFade.chainFade + 0.3;
+      pts.forEach((q, i) => {
+        if (q.ny > 0.9) practiceVfx(g, 0, q.x, 0, q.z, { dur: life, r: 1.45, s: i % 2 });
+        else practiceVfx(g, 20, q.x, q.y, q.z, { x2: q.nx, y2: q.ny, z2: q.nz, dur: life, r: 1.35, s: i });
+      });
+    }
+    for (let wv = 0; wv < S.waves; wv++) if (at(wt + (wv * S.gap) / od) && sk.pts) {
+      sk.pts.forEach((q, i) => {
+        const chain = (i + wv) % 3 === 0, air = q.ny < 0.9;
+        enkBolt(k, chain ? 0 : 1, q, { delay: (i % 10) * 0.035, rise: air ? 0.18 : S.rise, rh: air ? 1.4 : S.rh * (0.8 + (i % 4) * 0.12), sp: S.speed * (chain ? 0.85 : 1),
+          turn: chain ? S.turn * 1.3 : S.turn, life: S.life, dmg: S.dmg, r: S.r, own: false, v: i + wv * 3 });
+      });
+      sfx(g, wv % 2 ? "gil_spear" : "king_chain"); sfx(g, "gil_shot");
     }
   } else if (sk.k === 2) {
     // PEDANG KEMBAR TANAH LIAT: 3 dash kilat menyilang arena, meninggalkan celah bumi yang meletus
@@ -10410,29 +10599,29 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           puff(g, 9, q.x, 0.5, q.z, 16, 7); sfx(g, "gil_sword");
           const fw = S.fissWarn * W;
           enkTeleLine(g, e, x1, z1, q.x, q.z, S.fissW, fw);
-          sched(g, fw, () => { enkLine(g, e, x1, z1, q.x, q.z, S.fissW, e.atk * S.fissDmg); for (let j = 0; j < 4; j++) { const f = (j + 0.5) / 4; practiceVfx(g, 1, x1 + (q.x - x1) * f, 0, z1 + (q.z - z1) * f, { dur: 0.9, r: 1.1, s: j + i * 4, yaw: ang + j }); } sfx(g, "boom"); });
+          sched(g, fw, () => { enkLine(g, e, x1, z1, q.x, q.z, S.fissW, e.atk * S.fissDmg); for (let j = 0; j < 4; j++) { const f = (j + 0.5) / 4; practiceVfx(g, 7, x1 + (q.x - x1) * f, 0, z1 + (q.z - z1) * f, { dur: 0.7, r: 2.4, s: 1 }); practiceVfx(g, 9, x1 + (q.x - x1) * f, 0.8, z1 + (q.z - z1) * f, { dur: 0.4, r: 1 }); } sfx(g, "boom"); });
         });
       }
     }
   } else if (sk.k === 3) {
-    // ERUPSI TOMBAK BAWAH TANAH: 15 celah bumi mengikuti jalur pemain, meletus berantai jadi duri kristal
-    const S = A.s3, gap = S.gap / od, wt = S.warn * W;
+    // REVISI ERUPSI SENJATA BAWAH TANAH: portal tanah mengikuti jalur pemain; tiap portal melepas SATU senjata harta yang
+    // melesat ke atas lalu menghujam ke pemain (seperti Gate of Babylon, satu per satu — tidak bertumpuk).
+    const S = A.s3, gap = S.gap / od;
     for (let i = 0; i < S.n; i++) if (at(0.05 + i * gap)) {
-      const lead = 1.2 + (i % 3) * 0.6;
-      const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * lead * (i % 2 ? 1 : 0.5) + (rnd() - 0.5), p.z + Math.cos(p.yaw) * lead * (i % 2 ? 1 : 0.5) + (rnd() - 0.5));
-      practiceVfx(g, 0, q.x, 0, q.z, { dur: wt + 0.9, r: S.r * 1.1, s: 1 });
-      enkTele(g, e, 0, q.x, q.z, 0, S.r, 0, wt, e.atk * S.dmg);
-      sched(g, wt, () => { practiceVfx(g, 1, q.x, 0, q.z, { dur: 1.1, r: S.r, s: i, yaw: rnd() * TAU }); puff(g, 9, q.x, 0.5, q.z, 8, 6); if (i % 3 === 0) sfx(g, "gil_spear"); });
+      const lead = 1.2 + (i % 3) * 0.6, side = (i % 2 ? 1 : -1) * (2 + (i % 4));
+      const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * lead * 2 + Math.cos(p.yaw) * side, p.z + Math.cos(p.yaw) * lead * 2 - Math.sin(p.yaw) * side);
+      enkBolt(k, 1, enkGround(q.x, q.z), { delay: S.warn * W * 0.5, rise: S.rise, rh: S.rh, sp: S.speed, turn: S.turn, life: S.life, dmg: S.dmg, r: S.hitR, pr: 1.15, v: i });
+      if (i % 3 === 0) sfx(g, "gil_spear");
     }
   } else if (sk.k === 4) {
-    // REVISI "Rantai Surgawi: Perburuan": portal emas-hijau terbuka di tanah sekitar pemain, rantai hidup bermata tombak keluar
-    // & MENGEJAR pemain lalu menjerat (lihat enkMinions). Dash untuk lolos.
+    // REVISI "RANTAI SURGAWI: PERBURUAN": portal tanah & portal udara di belakang Enkidu; rantai bermata tombak melesat keluar,
+    // lalu MENGEJAR & MENUSUK pemain berulang kali. Tusukan pertama menjerat. Dash untuk lolos.
     if (at(0.3)) {
-      const n = A.s4.n + (gil ? 2 : 0);
+      const S = A.s4, n = gil ? S.nGil : S.n;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * TAU + rnd() * 0.4, rr = 7 + rnd() * 4, q = constrainTerrain(g.wave, p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr);
-        practiceVfx(g, 0, q.x, 0, q.z, { dur: 1.4, r: 1.5, s: 1 });
-        k.wolves.push({ x: q.x, z: q.z, yaw: Math.atan2(p.x - q.x, p.z - q.z), t: -i * 0.12, cd: 0, jump: 0, jx: 0, jz: 0, sx: q.x, sz: q.z });
+        const air = i % 2 === 1;
+        const o = air ? enkBackPortal(g, e, i, n, 5, 3, 7) : (() => { const a = (i / n) * TAU + rnd() * 0.4, rr = 3 + rnd() * 3, q = constrainTerrain(g.wave, e.x + Math.cos(a) * rr, e.z + Math.sin(a) * rr); return enkGround(q.x, q.z); })();
+        enkBolt(k, 0, o, { delay: i * 0.12, rise: S.rise, rh: air ? S.rhAir : S.rh, sp: S.speed, turn: S.turn, life: S.life, dmg: S.dmg, r: S.r + 0.3, stabs: S.stabs, bind: true, pr: 1.3 });
       }
       sfx(g, "king_chain");
     }
@@ -10454,17 +10643,14 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     }
     if (sk.t >= sk.dur) { e.shield = e.maxShield = 0; k.od = true; g.banner = { text: "FASE 2 OVERDRIVE — PORTAL & RANTAI ×2!", t: 2 }; practiceVfx(g, 7, e.x, 0, e.z, { dur: 1.4, r: 16, s: 0 }); sfx(g, "boss"); }
   } else if (sk.k === 7) {
-    // AMUKAN CAMBUK RANTAI: 20+ rantai bermata tombak dari portal udara di belakang, mencambuk ke depan bertubi-tubi
-    const S = A.s7, N = Math.round(S.n * (gil ? 1.4 : 1)), gap = S.gap / od, wt = S.warn * W;
+    // REVISI CAMBUK RANTAI: busur portal udara di BELAKANG Enkidu; rantai bermata tombak menerjang keluar satu per satu,
+    // MENGEJAR & menusuk ke pemain bertubi-tubi (tanpa garis serangan).
+    const S = A.s7, N = Math.round(S.n * (gil ? 1.4 : 1)), gap = S.gap / od;
     for (let i = 0; i < N; i++) if (at(0.1 + i * gap)) {
-      // REVISI: portal di TANAH berjajar di depan & samping Enkidu (bukan portal udara di belakang)
-      const off = ((i * 7) % 9 - 4) * 0.9, fw = 1.6 + (i % 3) * 0.8;
-      const ox = e.x + Math.sin(e.yaw) * fw + Math.cos(e.yaw) * off, oz = e.z + Math.cos(e.yaw) * fw - Math.sin(e.yaw) * off;
-      practiceVfx(g, 0, ox, 0, oz, { dur: wt + 0.7, r: 1, s: 1 });
-      const yaw = Math.atan2(p.x + (rnd() - 0.5) * 3 - ox, p.z + (rnd() - 0.5) * 3 - oz);
-      const ex = ox + Math.sin(yaw) * S.len, ez = oz + Math.cos(yaw) * S.len;
-      enkTeleLine(g, e, ox, oz, ex, ez, S.w, wt);
-      sched(g, wt, () => { practiceVfx(g, 16, ox, 0.1, oz, { x2: ex, y2: 0.6, z2: ez, dur: 0.55, r: 1, s: i }); practiceVfx(g, 15, ox, 0, oz, { x2: ex, z2: ez, dur: 1.4, r: 0.5, s: i }); enkLine(g, e, ox, oz, ex, ez, S.w, e.atk * S.dmg); if (i % 3 === 0) sfx(g, "king_chain"); });
+      const o = i % 4 === 3 ? (() => { const off = ((i * 7) % 9 - 4) * 0.9, q = constrainTerrain(g.wave, e.x + Math.sin(e.yaw) * 2 + Math.cos(e.yaw) * off, e.z + Math.cos(e.yaw) * 2 - Math.sin(e.yaw) * off); return enkGround(q.x, q.z); })()
+        : enkBackPortal(g, e, (i * 5) % 11, 11, 7, 2.2, 7.5);
+      enkBolt(k, 0, o, { rise: S.rise, rh: o.ny > 0.9 ? 4 : S.rh, sp: S.speed, turn: S.turn, life: S.life, dmg: S.dmg, r: S.r, pr: 1.05 });
+      if (i % 3 === 0) sfx(g, "king_chain");
     }
   } else if (sk.k === 8) {
     // RANTAI ULAR MELATA: 12 rantai hidup merayap di lantai mengikuti pemain lalu melompat serentak
@@ -10513,15 +10699,14 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       g.shake = Math.max(g.shake, 0.7); sfx(g, "holy_boom");
     }
   } else if (sk.k === 11) {
-    // REVISI "Hujan Rantai Bumi": portal emas-hijau terbuka di tanah sekitar pemain, rantai bermata tombak MENUSUK KE ATAS dari portal
-    const S = A.s11, N = Math.round(S.n * (gil ? 1.4 : 1)), gap = S.gap / od, wt = S.warn * W;
+    // REVISI "HUJAN RANTAI BUMI": portal tanah terbuka di sekitar pemain; rantai MELESAT KE ATAS dulu, baru menukik mengejar pemain
+    const S = A.s11, N = Math.round(S.n * (gil ? 1.4 : 1)), gap = S.gap / od;
     if (at(0.05)) { practiceVfx(g, 0, e.x, 0, e.z, { dur: sk.dur, r: 2.6, s: 1 }); sfx(g, "king_chain"); }
     for (let i = 0; i < N; i++) if (at(0.4 + i * gap)) {
-      const r = i % 4 === 0 ? 0 : 2 + rnd() * S.spread, a = rnd() * TAU;
+      const r = 3 + rnd() * S.spread, a = rnd() * TAU;
       const q = constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
-      practiceVfx(g, 0, q.x, 0, q.z, { dur: wt + 0.6, r: S.r * 0.9, s: 1 });
-      enkTele(g, e, 0, q.x, q.z, 0, S.r, 0, wt, e.atk * S.dmg);
-      sched(g, wt, () => { practiceVfx(g, 3, q.x, -0.6, q.z, { x2: q.x + (rnd() - 0.5) * 1.2, y2: 6.5 + rnd() * 2.5, z2: q.z + (rnd() - 0.5) * 1.2, dur: 0.6, r: 1.25, s: 1 }); practiceVfx(g, 7, q.x, 0, q.z, { dur: 0.5, r: S.r * 1.2, s: 1 }); puff(g, 9, q.x, 0.3, q.z, 8, 5); if (i % 3 === 0) sfx(g, "gil_spear"); });
+      enkBolt(k, 0, enkGround(q.x, q.z), { rise: S.rise, rh: S.rh + rnd() * 2, sp: S.speed, turn: S.turn, life: S.life, dmg: S.dmg, r: S.hitR, pr: S.r * 0.6 });
+      if (i % 3 === 0) sfx(g, "gil_spear");
     }
   } else if (sk.k === 12) {
     // REVISI ENUMA ELISH (Enkidu): banyak portal emas-hijau terbuka di tanah → Enkidu MELOMPAT sangat tinggi bersama rantainya →
@@ -10558,7 +10743,8 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       practiceVfx(g, 7, x, 0, z, { dur: 1.6, r: U.ring, s: 0 });
       practiceVfx(g, 19, x, 0, z, { dur: U.recover + 1.4, r: U.plantR, s: 0 });
       practiceVfx(g, 0, x, 0, z, { dur: U.recover + 0.8, r: U.r, s: 1 });
-      for (let i = 0; i < U.weapons; i++) { const a = (i / U.weapons) * TAU, r = U.r * (0.5 + rnd() * 0.7); practiceVfx(g, 1, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, { dur: 1.4, r: 1.3, s: i, yaw: a }); }
+      // REVISI: tanpa portal "senjata muncul saja" — diganti gelombang kejut emas berlapis
+      for (let i = 0; i < 3; i++) practiceVfx(g, 21, x, 0, z, { dur: 1.2 + i * 0.35, r: U.ring * (1 + i * 0.45), s: i });
       for (let i = 0; i < U.plants; i++) { const a = rnd() * TAU, r = 1.5 + Math.sqrt(rnd()) * (U.plantR - 1.5); practiceVfx(g, 8, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, { dur: U.recover + 3.5, r: 0.8 + rnd() * 0.8, s: i }); }
       addFx(g, FX.RING, x, 0.1, z, 1, U.ring, 0, 9);
       addFx(g, FX.QUAKE, x, 0, z, 1, 6, 0, 9);
