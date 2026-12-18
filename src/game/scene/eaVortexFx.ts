@@ -1,0 +1,315 @@
+// REVISI — Efek "Ea: Terjangan Pusaran Badai" (R Gilgamesh setelah Raungan Ea).
+// Gaya pusaran Arthur tapi lebih megah: topan berlapis merah-hitam berdiri membungkus Gilgamesh selama terjangan beruntun,
+// cincin tekanan angin, puing angin berputar, petir MERAH & HITAM menyambar di sekeliling topan, ledakan di tiap ujung terjangan.
+// Murni membaca g.gilMero.dash (ea = true); pool tetap, tanpa alokasi per frame.
+import * as THREE from "three";
+import type { Game } from "../engine";
+import { GIL_EA_SK } from "../rules";
+import { glowSprite } from "./builders";
+import { createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
+
+const PI = Math.PI,
+  TAU = PI * 2;
+const add = (color: number, opacity = 0) =>
+  new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+
+export function createEaVortexFx() {
+  const root = new THREE.Group();
+  root.name = "ea-vortex-fx";
+  root.visible = false;
+  type Layer = { me: THREE.Mesh; m: VortexMat; w: number; op: number };
+  const layers: Layer[] = [
+    {
+      m: vortexMaterial({
+        color: 0x0a0004,
+        color2: 0x000000,
+        bands: 3,
+        twist: 5,
+        speed: -2.6,
+        flow: 3,
+        rim: 0.25,
+        dark: true,
+        hard: 0.85,
+      }),
+      w: 1.15,
+      op: 0.8,
+    },
+    {
+      m: vortexMaterial({
+        color: 0xff1408,
+        color2: 0x6a0006,
+        bands: 4,
+        twist: 6,
+        speed: 4.2,
+        flow: 3.5,
+        rim: 0.6,
+        hard: 0.9,
+        gain: 1.5,
+      }),
+      w: 1,
+      op: 1,
+    },
+    {
+      m: vortexMaterial({
+        color: 0x1a0008,
+        color2: 0x000000,
+        bands: 6,
+        twist: 9,
+        speed: 5.5,
+        flow: 4,
+        rim: 0.3,
+        dark: true,
+        hard: 0.9,
+      }),
+      w: 0.82,
+      op: 0.55,
+    },
+    {
+      m: vortexMaterial({
+        color: 0xff6a30,
+        color2: 0xff1a08,
+        bands: 8,
+        twist: 12,
+        speed: 7,
+        flow: 5,
+        rim: 0.5,
+        gain: 1.3,
+      }),
+      w: 0.6,
+      op: 0.8,
+    },
+    {
+      m: vortexMaterial({
+        color: 0xfff0e0,
+        color2: 0xff5030,
+        bands: 2,
+        twist: 3,
+        speed: 9,
+        flow: 7,
+        rim: 0.12,
+        hard: 0.15,
+        gain: 1.2,
+      }),
+      w: 0.22,
+      op: 0.85,
+    },
+  ].map((d, i) => {
+    const me = new THREE.Mesh(funnelGeometry(0.22, 0.7, 48, 32), d.m);
+    me.renderOrder = 7 + i;
+    me.frustumCulled = false;
+    me.visible = false;
+    me.userData["noOutline"] = true;
+    root.add(me);
+    return { me, m: d.m, w: d.w, op: d.op };
+  });
+  const RINGS = 10;
+  const rings = new THREE.InstancedMesh(
+    new THREE.TorusGeometry(1, 0.035, 4, 48),
+    add(0xff3a24, 0.5),
+    RINGS,
+  );
+  rings.frustumCulled = false;
+  rings.count = 0;
+  root.add(rings);
+  const DEB = 60;
+  const debris = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.03, 0.09, 1, 4).rotateX(PI / 2),
+    add(0xff4a22, 0.5),
+    DEB,
+  );
+  debris.frustumCulled = false;
+  debris.count = 0;
+  root.add(debris);
+  const debrisDark = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.04, 0.12, 1, 4).rotateX(PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: 0x080002,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      fog: false,
+    }),
+    DEB,
+  );
+  debrisDark.frustumCulled = false;
+  debrisDark.count = 0;
+  root.add(debrisDark);
+  const ground = new THREE.Mesh(new THREE.RingGeometry(0.3, 1, 64).rotateX(-PI / 2), add(0xff2412));
+  ground.renderOrder = 3;
+  root.add(ground);
+  const glow = glowSprite(0xff2412, 9, 0),
+    core = glowSprite(0xfff0e0, 3, 0);
+  root.add(glow, core);
+  const burst = Array.from({ length: 4 }, () => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64).rotateX(-PI / 2), add(0xffa080));
+    m.visible = false;
+    root.add(m);
+    return { m, x: 0, z: 0, t: 9 };
+  });
+  const red = createLightningHD(48, 0xff1608, 0xffd6c8);
+  root.add(red.mesh);
+  const black = createLightningHD(40, 0x52000a, 0x040001);
+  root.add(black.mesh);
+  (black.mesh.material as THREE.ShaderMaterial).blending = THREE.NormalBlending;
+  black.mesh.renderOrder = 12;
+  const o = new THREE.Object3D(),
+    v = new THREE.Vector3();
+  let on = 0,
+    boltT = 0,
+    lastN = -1,
+    lx = 0,
+    lz = 0,
+    bi = 0;
+  return {
+    root,
+    update(g: Game, t: number, dt: number, cam: THREE.Camera) {
+      const d = g.active === 4 ? (g.gilMero?.dash ?? null) : null,
+        ea = !!d?.ea,
+        p = g.p;
+      on = Math.max(0, Math.min(1, on + (ea ? dt * 7 : -dt * 3.5)));
+      // ledakan cincin di ujung tiap terjangan
+      if (ea && d!.n !== lastN) {
+        if (lastN >= 0) {
+          const B = burst[bi++ % burst.length]!;
+          B.x = lx;
+          B.z = lz;
+          B.t = 0;
+        }
+        lastN = d!.n;
+      }
+      if (!ea && lastN >= 0) {
+        const B = burst[bi++ % burst.length]!;
+        B.x = p.x;
+        B.z = p.z;
+        B.t = 0;
+        lastN = -1;
+      }
+      lx = p.x;
+      lz = p.z;
+      let anyBurst = false;
+      for (const B of burst) {
+        B.t += dt;
+        const k = B.t / 0.55;
+        B.m.visible = k < 1;
+        if (k < 1) {
+          anyBurst = true;
+          B.m.position.set(B.x, 0.12, B.z);
+          B.m.scale.setScalar(1.5 + k * 9);
+          (B.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * (1 - k) * 0.9;
+        }
+      }
+      if (on <= 0.01 && !anyBurst) {
+        if (root.visible) {
+          red.clear();
+          black.clear();
+        }
+        root.visible = false;
+        return;
+      }
+      root.visible = true;
+      const K = GIL_EA_SK.r,
+        R = K.w * 1.05 * (0.6 + 0.4 * on),
+        H = 7.5 * (0.5 + 0.5 * on),
+        y0 = Math.max(0, p.y - 0.3);
+      layers.forEach((l, i) => {
+        l.me.visible = on > 0.01;
+        l.me.position.set(p.x, y0, p.z);
+        l.me.rotation.set(-PI / 2, 0, t * (i % 2 ? -3 : 4));
+        l.me.scale.set(R * l.w, R * l.w, H * (1 - i * 0.04));
+        l.m.uniforms.uTime.value = t;
+        l.m.uniforms.uOp.value = l.op * on * (i === 1 ? 0.85 + Math.sin(t * 30) * 0.15 : 1);
+        l.m.uniforms.uEnd.value = 1;
+        l.m.uniforms.uStart.value = 0;
+      });
+      const rAt = (f: number) => R * (0.22 + 0.78 * Math.pow(f, 0.7));
+      let n = 0;
+      for (let i = 0; i < RINGS; i++) {
+        const f = (t * 1.6 + i / RINGS) % 1;
+        o.position.set(p.x, y0 + f * H, p.z);
+        o.rotation.set(PI / 2 + Math.sin(t * 3 + i) * 0.12, 0, t * 6 + i);
+        const rr = rAt(f) * 1.02;
+        o.scale.set(rr, rr, rr);
+        o.updateMatrix();
+        rings.setMatrixAt(n++, o.matrix);
+      }
+      rings.count = on > 0.01 ? n : 0;
+      rings.instanceMatrix.needsUpdate = true;
+      (rings.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
+      for (let i = 0; i < DEB; i++) {
+        const f = (i * 0.618 + t * 0.9) % 1,
+          a = i * 2.4 + t * (7 + (i % 3)),
+          rr = rAt(f) * (0.8 + (i % 4) * 0.12);
+        o.position.set(p.x + Math.cos(a) * rr, y0 + f * H, p.z + Math.sin(a) * rr);
+        v.set(p.x + Math.cos(a + 0.35) * rr, y0 + f * H + 0.15, p.z + Math.sin(a + 0.35) * rr);
+        o.lookAt(v);
+        o.scale.set(1, 1, 0.8 + f * 2.2);
+        o.updateMatrix();
+        debris.setMatrixAt(i, o.matrix);
+        debrisDark.setMatrixAt(i, o.matrix);
+      }
+      debris.count = debrisDark.count = on > 0.01 ? DEB : 0;
+      debris.instanceMatrix.needsUpdate = debrisDark.instanceMatrix.needsUpdate = true;
+      (debris.material as THREE.MeshBasicMaterial).opacity = 0.55 * on;
+      (debrisDark.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
+      ground.position.set(p.x, 0.1, p.z);
+      ground.rotation.y = t * 5;
+      ground.scale.setScalar(R * 1.6);
+      (ground.material as THREE.MeshBasicMaterial).opacity = 0.45 * on;
+      glow.position.set(p.x, y0 + 1.6, p.z);
+      glow.material.opacity = 0.45 * on;
+      glow.scale.setScalar(R * 3.2 + Math.sin(t * 20) * 0.4);
+      core.position.set(p.x, y0 + 1.3, p.z);
+      core.material.opacity = 0.35 * on;
+      // petir merah & hitam menyambar di sekeliling topan
+      boltT -= dt;
+      while (boltT <= 0 && on > 0.3) {
+        boltT += 0.025 + Math.random() * 0.03;
+        const f0 = Math.random() * 0.7,
+          f1 = Math.min(1, f0 + 0.15 + Math.random() * 0.3),
+          a0 = Math.random() * TAU,
+          a1 = a0 + (Math.random() - 0.5) * 2.4;
+        const r0 = rAt(f0) * (1 + Math.random() * 0.35),
+          r1 = rAt(f1) * (1 + Math.random() * 0.35),
+          dark = Math.random() < 0.45;
+        (dark ? black : red).strike(
+          p.x + Math.cos(a0) * r0,
+          y0 + f0 * H,
+          p.z + Math.sin(a0) * r0,
+          p.x + Math.cos(a1) * r1,
+          y0 + f1 * H,
+          p.z + Math.sin(a1) * r1,
+          dark ? 0.32 : 0.24,
+          0.12,
+          1,
+          0.14,
+        );
+        if (Math.random() < 0.15) {
+          const a = Math.random() * TAU,
+            rr = R * (1.5 + Math.random());
+          red.strike(
+            p.x,
+            y0 + 0.5,
+            p.z,
+            p.x + Math.cos(a) * rr,
+            0.1,
+            p.z + Math.sin(a) * rr,
+            0.3,
+            0.2,
+            2,
+            0.12,
+          );
+        }
+      }
+      red.update(dt, cam, 1);
+      black.update(dt, cam, 1);
+    },
+  };
+}
