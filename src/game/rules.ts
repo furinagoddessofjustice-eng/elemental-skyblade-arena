@@ -344,7 +344,7 @@ export const ANA_Q = { nuke: 1450, radius: 11 };
  *  raksasa, tombak sabit, tombak api) — `gap` jeda antar senjata, `interval` jeda antar rentetan. */
 export const GIL_ATK = { swords: 7, dmg: 95, interval: 0.78, speed: 38, gap: 0.075 };
 /** REVISI v15: Gilgamesh terbang LEBIH TINGGI saat Gate of Babylon (hover 9 → 14) & damage per senjata di-nerf (250 → 165). */
-export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 165, hitR: 1.7, rMin: 18, rMax: 25, yMin: 7, yMax: 20, spacing: 3.5, speed: 48, hover: 14, stuck: 0.6 };
+export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 110, hitR: 1.7, rMin: 18, rMax: 25, yMin: 7, yMax: 20, spacing: 3.5, speed: 48, hover: 14, stuck: 0.6 };
 export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** SKILL BARU Gilgamesh playable (T) "Hempasan Aura Ea" — seperti Break Fase 3 World Boss (Fate/Zero, Gilgamesh vs Iskandar):
  *  Gilgamesh melayang, mengangkat Ea yang berputar (garis merah mengalir ke Ea), lalu MENGHEMPASKAN topan aura merah-hitam
@@ -356,7 +356,10 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** REVISI v15 "RAUNGAN EA": sinematik kunci/tirai merah DIHAPUS — Ea langsung diangkat & berputar (`raise` 1,1 dtk) lalu MERAUNG:
  *  gelombang suara-angin merah-hitam ke depan dengan petir TIPIS di area raungan (petir besar menyebar dihapus). Semua musuh di
  *  area — TERMASUK World Boss — terhempas sampai ujung arena. CD 10 dtk, damage di-nerf (130.000 → 65.000, tick 7.000 → 2.800). */
-export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, raise: 1.1, storm: 1.8, len: 36, half: 0.85, dmg: 65000, tick: 0.25, tickDmg: 2800, push: 70, height: 6 };
+/** REVISI v16: Raungan Ea kini topan berputar dari ujung Ea (seperti Break Fase 3 boss); damage di-nerf lagi
+ *  (65.000 → 42.000, tick 2.800 → 1.800). Gate of Babylon 165 → 110 per senjata, Enkidu: Tembok Babylon 330 → 220,
+ *  Enuma Elish 100.000 → 80.000. */
+export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, raise: 1.1, storm: 1.8, len: 36, half: 0.85, dmg: 42000, tick: 0.25, tickDmg: 1800, push: 70, height: 6 };
 /** REVISI v13 T: jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
  *  topan lebih lama (2.8 dtk), damage 90.000→130.000 & tick 5.000→7.000, mob terpental sampai tepi arena (`push` 60 m/dtk). */
 /** REVISI F "Enkidu: Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
@@ -367,7 +370,7 @@ export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, raise: 1.1, s
 /** REVISI v15: F terbang lebih tinggi (hover 6 → 12) & damage di-nerf (520 → 330). */
 export const GIL_F = { cd: 7, dur: 3.2, open: 0.45, hover: 12, wait: 1.6, chase: 32, accel: 26, spawnR: 13,
   cols: 12, rows: 4, spread: 30, back: 3, rowGap: 1.6, rowH: 3.0, baseY: 0.6,
-  delay: 0.55, volleyGap: 0.4, stream: 0.03, weapons: 200, dmg: 330, hitR: 1.7, speed: 70, range: 42, variants: 10 };
+  delay: 0.55, volleyGap: 0.4, stream: 0.03, weapons: 200, dmg: 220, hitR: 1.7, speed: 70, range: 42, variants: 10 };
 /** REVISI R "Merodach" (menggantikan Chains of Enkidu): portal di samping → cabut Merodach → TERJANG menusuk (kritikal).
  *  Bisa di-SPAM 3x (`charges`, jeda `gap`), lalu cooldown `cd`. Tiap terjangan yang kena menambah 1 stack
  *  "Restu Merodach": damage Ea (Enuma Elish & Hempasan Aura Ea) +`eaBuff` per stack (maks `charges`), bertahan `buffDur` dtk,
@@ -386,7 +389,7 @@ export const GIL_Q = {
   /** REVISI: turun pelan & megah setelah hempasan (sebelumnya 1 dtk jatuh cepat). */
   descend: 2.4,
   /** REVISI: Enuma Elish playable dibuff jadi ±100.000 damage. */
-  nuke: 100000,
+  nuke: 80000,
   slow: 0.5,
   slowScale: 0.3,
   /** REVISI: Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
