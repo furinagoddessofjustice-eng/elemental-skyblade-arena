@@ -385,7 +385,9 @@ export const GIL_T = { cd: 10, portal: 0.45, key: 0.6, lift: 0.6, red: 0, form: 
  *  belakang `rowGap` & ke atas `rowH`) terbuka di belakang Gilgamesh dan menembak SERENTAK 2 salvo + rentetan.
  *  `wait` = batas tunggu rantai sebelum tembok tetap dibuka. */
 /** REVISI v15: F terbang lebih tinggi (hover 6 → 12) & damage di-nerf (520 → 330). */
-export const GIL_F = { cd: 7, dur: 3.2, open: 0.45, hover: 12, wait: 1.6, chase: 32, accel: 26, spawnR: 13,
+/** REVISI rantai: semua portal jangkar SEJAJAR (satu lingkar, radius & jeda sama), rantai lebih PANJANG (`chainMax`) dengan
+ *  jarak mata rantai tetap (`linkGap`, tidak melar). Lewat `chainMax` tanpa kena = MELESET (tidak ada jerat otomatis). */
+export const GIL_F = { cd: 7, dur: 3.2, open: 0.45, hover: 12, wait: 1.6, chase: 32, accel: 26, spawnR: 13, chainMax: 34, linkGap: 0.3, links: 116,
   cols: 12, rows: 4, spread: 30, back: 3, rowGap: 1.6, rowH: 3.0, baseY: 0.6,
   delay: 0.55, volleyGap: 0.4, stream: 0.03, weapons: 200, dmg: 220, hitR: 1.7, speed: 70, range: 42, variants: 10 };
 /** REVISI R "Merodach" (menggantikan Chains of Enkidu): portal di samping → cabut Merodach → TERJANG menusuk (kritikal).
@@ -1081,12 +1083,27 @@ export const GIL_EA = {
   dmg: [980, 1150, 1060, 2300] as readonly number[],
   reach: [5.6, 9.5, 5.8, 5] as readonly number[],
   half: [1.25, 0, 1.45, 0] as readonly number[],
-  /** energi per serangan yang mengenai (≈6 rangkaian combo Ea sampai penuh) */
-  gain: [3, 4, 3, 6] as readonly number[],
+  /** REVISI: energi per serangan yang mengenai — DIPERCEPAT ×2 (≈3 rangkaian combo Ea sampai penuh) */
+  gain: [6, 8, 6, 12] as readonly number[],
+  /** REVISI: energi Ea dari SKILL (setelah Raungan Ea) — Raungan T yang mengenai, E/R/F versi Ea */
+  roarGain: 25,
   /** petir merah tipis menjalar ke musuh terdekat lain */
   bolt: 0.22, boltN: 2, boltR: 7,
 };
 
+// ================================================================
+// REVISI: SKILL EA (setelah Raungan Ea dilepas) — E / R / F Gilgamesh berganti menjadi jurus Ea (T tetap Raungan Ea).
+//  E "Ea: Sumbu Badai Dunia"   — Gilgamesh melayang, Ea diarahkan ke depan: berkas bor badai spiral merah-hitam menembus
+//                                lurus & perlahan mengikuti target (damage beruntun + dorongan).
+//  R "Ea: Bor Dimensi"         — 3 terjangan (seperti Merodach): Ea berputar di depan, menembus barisan musuh dalam garis.
+//  F "Ea: Pilar Pemisah Langit"— langit di atas terbelah: pilar badai Ea menghujam bergiliran ke musuh, ditutup satu pilar raksasa.
+// Semua jurus Ea mengisi Energi Ea (lebih cepat dari serangan dasar).
+// ================================================================
+export const GIL_EA_SK = {
+  e: { name: "Ea: Sumbu Badai Dunia", cd: 6, charge: 0.55, dur: 2.9, len: 36, w: 2.4, tick: 0.12, dmg: 2100, turn: 1.6, hover: 2.6, push: 7, gain: 1.6 },
+  r: { name: "Ea: Bor Dimensi", dmg: 5200, w: 2.4, len: 16, gain: 7 },
+  f: { name: "Ea: Pilar Pemisah Langit", cd: 8, open: 0.75, n: 8, gap: 0.2, fall: 0.35, r: 4.4, dmg: 7600, bigR: 9, bigDmg: 24000, range: 42, gain: 4, bigGain: 12 },
+};
 // ================================================================
 // ARENA LATIHAN (bukan story): padang pasir oasis malam berbintang, 5× luas arena biasa.
 // Enkidu bisa jadi SAMSAK (HP tidak berkurang, damage dihitung) atau diajak DUEL.
@@ -1103,19 +1120,30 @@ export const PRACTICE = {
 };
 export const ENKIDU = {
   modelScale: 1.25,
-  /** HP per bar & jumlah bar saat duel (jauh lebih tebal dari World Boss). Lawan Gilgamesh: ×hpGil */
-  hp: 260000, lives: 3, hpGil: 1.5,
+  /** REVISI: HP per bar = 10× bar World Boss terkuat (1,68 jt) → 16,8 jt × 3 bar. Lawan Gilgamesh: ×hpGil */
+  hp: 16800000, lives: 3, hpGil: 1.5,
   atk: 430,
-  /** Lawan Gilgamesh: lebih agresif — cooldown ×cdGil, gerak ×speedGil, serangan lebih banyak */
-  cdGil: 0.55, speedGil: 1.3,
-  /** Age of Babylon: portal muncul dari TANAH, senjata Enkidu menyembur ke atas lalu melesat */
-  age: { portals: 7, portalsGil: 11, r: 2.1, warn: 1.0, gap: 0.12, dmg: 0.9, volley: 1.7, shots: 5, shotsGil: 9, shotDmg: 0.75, len: 24 },
-  /** Rantai Surgawi: rantai dari portal di sekeliling pemain — kena = terikat */
-  chain: { n: 5, nGil: 8, spawnR: 10, warn: 0.75, dmg: 0.8, bind: 1.1, width: 0.85 },
-  /** Bilah Tulang: tangan berubah bilah, menebas beruntun mengikuti gerakan; bisa menangkis Gate of Babylon */
-  blade: { slashes: 3, slashesGil: 5, gap: 0.42, reach: 4.8, half: 1.1, dash: 4.2, dmg: 1.05, parry: 0.15 },
-  /** Enuma Elish: terbang tinggi + ribuan rantai, berubah jadi rantai raksasa menghantam dari atas */
-  enuma: { rise: 1.4, chains: 2.0, fall: 0.8, recover: 2.2, height: 16, r: 9, ring: 18, dmg: 3.2, ringDmg: 1.0, first: 22, cd: 30, cdGil: 18, vuln: 1.3 },
-  /** Kuda-kuda tangkis tanah liat (khusus lawan Gilgamesh saat Gate of Babylon terbuka) */
-  guard: { dur: 1.6, mul: 0.15 },
+  /** Lawan Gilgamesh: JAUH lebih agresif — cooldown ×cdGil, gerak ×speedGil, jumlah portal/rantai lebih banyak */
+  cdGil: 0.5, speedGil: 1.4,
+  /** Fase = bar nyawa. Fase 2 memicu Skill 6 di 50% total HP; Fase 3 membuka seluruh jurus + Enuma Elish */
+  pools: [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 7, 8, 9], [1, 2, 3, 4, 5, 7, 8, 9, 10, 11]] as number[][],
+  /** status AI papan latihan: cooldown × */
+  aiCd: { passive: 99, spar: 1.7, rival: 0.65 } as Record<string, number>,
+  sparWarn: 1.4,
+  /** Overdrive (setelah Skill 6): kecepatan portal/rantai ×2 */
+  od: 2,
+  s1: { portals: 24, portalsGil: 32, waves: 3, gap: 0.6, ring: 17, warn: 0.6, dmg: 0.7, w: 0.9 },
+  s2: { dashes: 3, gap: 0.8, len: 15, w: 2.4, dmg: 1.15, fissW: 1.3, fissWarn: 0.4, fissDmg: 0.6 },
+  s3: { n: 15, gap: 0.09, r: 1.9, warn: 0.55, dmg: 0.85, step: 1.6 },
+  s4: { n: 4, life: 8, speed: 9.5, reach: 4.5, r: 2, warn: 0.4, dmg: 0.6, cd: 1.2 },
+  s5: { dur: 2, r: 7.5, dmg: 1.4 },
+  s6: { dur: 7, regen: 0.035, shield: 0.12, stun: 4 },
+  s7: { n: 22, gap: 0.07, len: 24, w: 1.1, warn: 0.45, dmg: 0.45 },
+  s8: { n: 12, life: 2.4, speed: 11, turn: 2.4, r: 2.3, warn: 0.45, dmg: 0.8 },
+  s9: { lines: 14, warn: 1.0, w: 0.8, dmg: 1.0, span: 44, gapW: 3.2 },
+  s10: { r: 7, delay: 1.2, spokes: 28, dmg: 1.6 },
+  s11: { n: 26, gap: 0.08, r: 2.3, warn: 0.6, dmg: 0.9, spread: 15 },
+  s12: { portals: 40, charge: 3.2, fall: 0.6, r: 10, ring: 28, dmg: 3.4, ringDmg: 1.1, pillars: 14, first: 22, cd: 32, cdGil: 20, recover: 2.2, vuln: 1.3 },
+  names: ["", "Babylon Rain", "Transfigurasi: Pedang Kembar Tanah Liat", "Erupsi Tombak Bawah Tanah", "Transfigurasi: Kawanan Serigala Tanah Liat", "Kuda-kuda Aegis", "Consummated Shape — Overdrive",
+    "Amukan Cambuk Rantai Babylonia", "Rantai Ular Melata", "Chains of Heaven — Jaring Laser", "Implosi Kubah Rantai", "Hujan Rantai Penembus Langit", "Enuma Elish: Pilar Penciptaan"],
 };
