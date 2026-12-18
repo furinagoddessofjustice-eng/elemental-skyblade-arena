@@ -1,8 +1,9 @@
 // ARENA LATIHAN (bukan story) — panel lobby, papan damage di layar, dan cincin Energi Ea Gilgamesh.
-import { Activity, Dumbbell, LogOut, Moon, RotateCcw, Swords, Target, Zap } from "lucide-react";
-import { HEROES } from "./rules";
+import { useState } from "react";
+import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
+import { ENKIDU, HEROES } from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginPractice, leavePractice, practiceMode, practiceReset } from "./Game";
+import { beginPractice, leavePractice, practiceAI, practiceBossReset, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
 import { withLoading } from "./loading";
 
 const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
@@ -39,7 +40,7 @@ export function PracticePanel() {
         <Swords className="size-6 shrink-0 text-red-300" />
         <span className="min-w-0">
           <span className="block font-display text-sm font-black tracking-wider">AJAK DUEL ENKIDU</span>
-          <span className="block text-[10px] text-primary-foreground/70">Age of Babylon · Rantai Surgawi · Bilah Tulang · Enuma Elish. 3 bar nyawa.</span>
+          <span className="block text-[10px] text-primary-foreground/70">Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 10× World Boss.</span>
         </span>
       </button>
     </div>
@@ -91,6 +92,68 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
         </button>
       </div>
       {p.gil && <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold text-[#ffd257]"><Zap className="size-3" /> GILGAMESH FULL POWER</p>}
+    </div>
+  );
+}
+
+/** REVISI Gym Mode: "Boss Training Panel" yang bisa dilipat di pojok kanan atas. */
+export function BossTrainingPanel({ p }: { p: PracticeHud }) {
+  const [open, setOpen] = useState(true);
+  const AIS: { id: PracticeHud["ai"]; label: string }[] = [
+    { id: "passive", label: "Passive Dummy" }, { id: "spar", label: "Telegraphed Sparring" }, { id: "rival", label: "Rival Overdrive" },
+  ];
+  const duel = p.mode === "duel";
+  return (
+    <div className="pointer-events-auto absolute right-2 top-24 z-20 w-56 rounded-xl border border-emerald-400/40 bg-ink/80 text-primary-foreground shadow-xl backdrop-blur-sm">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 px-2 py-1.5 font-display text-[10px] font-black tracking-[0.18em] text-emerald-200">
+        <span className="flex items-center gap-1"><Dumbbell className="size-3.5" /> BOSS TRAINING PANEL</span>
+        {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 border-t border-emerald-400/20 p-2">
+          <div className="flex items-center justify-between text-[9px] font-bold">
+            <span className="text-primary-foreground/70">FASE {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}</span>
+            {p.skill > 0 && <span className="truncate pl-2 text-[#F59E0B]">{p.skill}. {ENKIDU.names[p.skill]}</span>}
+          </div>
+          {p.shield > 0 && (
+            <div>
+              <p className="flex items-center gap-1 text-[9px] font-bold text-[#F59E0B]"><Shield className="size-3" /> PERISAI BUMI</p>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/15"><div className="h-full bg-linear-to-r from-[#10B981] to-[#F59E0B]" style={{ width: `${Math.round(p.shield * 100)}%` }} /></div>
+            </div>
+          )}
+          <div>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">Status AI Boss</p>
+            <div className="flex flex-col gap-1">
+              {AIS.map((a) => (
+                <button key={a.id} type="button" onClick={() => practiceAI(a.id)}
+                  className={`rounded-md border px-2 py-1 text-left text-[10px] font-bold active:scale-95 ${duel && p.ai === a.id ? "border-emerald-300 bg-emerald-500/25 text-emerald-100" : "border-primary-foreground/20 bg-ink/50 text-primary-foreground/80"}`}>
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">Uji Skill</p>
+            <div className="grid grid-cols-6 gap-1">
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                <button key={n} type="button" title={ENKIDU.names[n]} onClick={() => practiceSkill(n)}
+                  className={`rounded-md border py-1 text-[10px] font-black tabular-nums active:scale-90 ${n === 12 ? "border-[#F59E0B]/70 bg-[#F59E0B]/20 text-[#ffd98a]" : "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"} ${p.skill === n ? "ring-1 ring-white" : ""}`}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            <button type="button" onClick={() => practiceTele(!p.tele)}
+              className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.tele ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-primary-foreground/20 text-primary-foreground/70"}`}>
+              {p.tele ? <Eye className="size-3" /> : <EyeOff className="size-3" />} TELEGRAPH {p.tele ? "ON" : "OFF"}
+            </button>
+            <button type="button" onClick={practiceBossReset} className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95">
+              <RefreshCw className="size-3" /> RESET BOSS
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
