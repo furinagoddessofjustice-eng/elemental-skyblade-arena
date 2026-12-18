@@ -3,7 +3,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createGame, startGame, startWorldBossTest, step, FX, loversReady } from "./engine";
+import { createGame, startGame, startWorldBossTest, step, FX, loversReady, startPractice, setPracticeMode, resetPracticeMeter, practiceStats } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
 import { initAudio, play, setMasterVolume, setMusicEnabled, updateChapterBgm, stopGameplayMusic } from "./audio";
@@ -21,6 +21,8 @@ import { createHydroFx } from "./scene/hydroFx";
 import { createPyroFx } from "./scene/pyroFx";
 import { createAnaFrostFx } from "./scene/anaFrostFx";
 import { createGilEaFx } from "./scene/gilEaFx";
+import { createEaStrikeFx } from "./scene/eaStrikeFx";
+import { createEnkiduFx } from "./scene/enkiduFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
@@ -170,6 +172,23 @@ export function beginWorldBoss(stage: number) {
   syncHud();
 }
 
+/** ARENA LATIHAN (bukan story): masuk arena oasis — Enkidu sebagai samsak atau lawan duel. */
+export function beginPractice(mode: "dummy" | "duel" = "dummy") {
+  initAudio();
+  startPractice(game, mode);
+  applyLocks();
+  held.mouse = held.key = held.touch = false;
+  keys.clear(); joy.x = joy.y = 0;
+  Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, skill2: false, burst: false, dash: false, switchTo: -1 });
+  cam.yaw = 0; cam.pitch = 0.38; cam.zoom = 1.3;
+  useHud.setState({ phase: "playing" });
+  syncHud();
+}
+export function practiceMode(mode: "dummy" | "duel") { setPracticeMode(game, mode); syncHud(); }
+export function practiceReset() { resetPracticeMeter(game); syncHud(); }
+/** Keluar dari arena latihan tanpa menyentuh simpanan story. */
+export function leavePractice() { game.practice = null; game.enemies = []; game.tele = []; game.bfx = []; game.timed = []; game.phase = "menu"; useHud.setState({ phase: "menu", practice: null, paused: false }); }
+
 function syncHud() {
   const g = game;
   const boss = g.enemies.find((e) => e.kind === 2 && !e.dead);
@@ -203,6 +222,8 @@ function syncHud() {
     // REVISI: sisa mode Pedang Hitam Firman (tombol skill terkunci rantai) & Aura Api Xbalaque
     firmanSword: g.firman.swordT,
     gilEaKey: !!g.gilEaKey,
+    gilEaEnergy: g.gilEaEnergy ?? 0,
+    practice: practiceStats(g),
     xbalAura: g.xbal.auraT,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
@@ -238,6 +259,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const anaFrostFx = useMemo(createAnaFrostFx, []);
   // REVISI Gilgamesh playable: Enuma Elish dengan sinematik setara World Boss Gilgamesh
   const gilEaFx = useMemo(createGilEaFx, []);
+  const eaStrikeFx = useMemo(createEaStrikeFx, []);
+  const enkiduFx = useMemo(createEnkiduFx, []);
   const gilMeroFx = useMemo(createGilMeroFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
@@ -304,7 +327,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const isPaused = useHud.getState().paused;
     if (game.phase === "playing" && !isPaused) {
       const hasWorldBoss = game.enemies.some((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
-      updateChapterBgm(game.wave, hasWorldBoss);
+      // ARENA LATIHAN: ambien gurun (zona Persia); drum tempur hanya saat duel
+      updateChapterBgm(game.practice ? 55 : game.wave, hasWorldBoss && game.practice?.mode !== "dummy");
     } else {
       stopGameplayMusic(0.6);
     }
@@ -470,6 +494,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("hydroFx", () => hydroFx.update(game, t, c));
     guard("pyroFx", () => pyroFx.update(game, t, c));
     guard("gilEaFx", () => { if (lobby) gilEaFx.root.visible = false; else gilEaFx.update(game, t, c); });
+    guard("eaStrikeFx", () => { eaStrikeFx.root.visible = !lobby; if (!lobby) eaStrikeFx.update(game, t); });
+    guard("enkiduFx", () => { enkiduFx.root.visible = !lobby && !!game.practice; if (!lobby) enkiduFx.update(game, t, dt); });
     guard("gilMeroFx", () => { if (lobby) gilMeroFx.root.visible = false; else gilMeroFx.update(game, t); });
     guard("anaFrostFx", () => { if (lobby) anaFrostFx.root.visible = false; else anaFrostFx.update(game, t, c); });
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
@@ -527,6 +553,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={pyroFx.root} />
       <primitive object={anaFrostFx.root} />
       <primitive object={gilEaFx.root} />
+      <primitive object={eaStrikeFx.root} />
+      <primitive object={enkiduFx.root} />
       <primitive object={gilMeroFx.root} />
     </>
   );
