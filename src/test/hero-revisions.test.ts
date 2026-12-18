@@ -3,7 +3,7 @@
 // Xbalaque (serangan mengejar, auto kritikal 8 dtk pasca-meteor, CD meteor 15 dtk dipotong skill khusus).
 import { describe, expect, it } from "vitest";
 import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
-import { ANA_R, ARTHUR_Q, GIL_Q, GIL_T, HEROES, XBAL, XBAL_HERO } from "../game/rules";
+import { ANA_R, ARTHUR_Q, GIL_Q, GIL_T, HERO_DAMAGE, HEROES, XBAL, XBAL_HERO } from "../game/rules";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function run(g: Game, input: Input, seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60); }
@@ -38,10 +38,9 @@ describe("Revisi hero", () => {
     run(g, input, ANA_R.frost.dur);
     expect(g.anaFrostT ?? 0).toBe(0);
   });
-  it("Gilgamesh: Enuma Elish di-nerf ke 80.000 (REVISI v16)", () => {
-    expect(GIL_Q.nuke).toBe(80000);
-    const arthurCore = ARTHUR_Q.nuke * 5 * (1 + ARTHUR_Q.dmgBuff);
-    expect(arthurCore).toBeGreaterThan(GIL_Q.nuke * 0.8);
+  it("Gilgamesh: Enuma Elish setara inti ulti Xbalaque (REVISI)", () => {
+    expect(GIL_Q.nuke * HERO_DAMAGE[4]).toBe(XBAL.q.dmg * HERO_DAMAGE[XBAL_HERO] * XBAL.q.coreMul);
+    void ARTHUR_Q;
   });
   it("Arthur: damage memakai pengali Arthur sendiri, bukan x8 Rinnedottir", () => {
     const { g } = arena(5);
