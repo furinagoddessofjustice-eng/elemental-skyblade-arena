@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
 import { ENKIDU, HEROES } from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginPractice, leavePractice, practiceAI, practiceBossReset, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
+import { beginPractice, leavePractice, practiceAI, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
 import { withLoading } from "./loading";
 
 const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
@@ -143,6 +143,12 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               ))}
             </div>
           </div>
+          {p.gil && p.canClash && (
+            <button type="button" onClick={practiceClashStart}
+              className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95">
+              ⚔ ADU KEKUATAN vs ENKIDU
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-1">
             <button type="button" onClick={() => practiceTele(!p.tele)}
               className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.tele ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-primary-foreground/20 text-primary-foreground/70"}`}>
@@ -152,6 +158,40 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               <RefreshCw className="size-3" /> RESET BOSS
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CLASH_CSS = `
+@keyframes clashPulse{0%,100%{transform:scale(1);box-shadow:0 0 18px 6px rgba(255,210,80,.7),0 0 40px 14px rgba(16,185,129,.45)}50%{transform:scale(1.07);box-shadow:0 0 30px 12px rgba(255,230,140,.95),0 0 60px 22px rgba(220,30,30,.55)}}`;
+/** REVISI GYM: peringatan & tombol khusus ADU KEKUATAN (Gate of Babylon vs Age of Babylon → Enuma Elish vs Enuma Elish). */
+export function ClashPrompt({ p }: { p: PracticeHud }) {
+  const c = p.clash;
+  if (!c) return null;
+  const C = ENKIDU.clash;
+  const ask = c.ph === 0 || c.ph === 2;
+  const mash = c.ph === 1 || c.ph === 3 || c.ph === 4;
+  if (!ask && !mash) return null;
+  const left = Math.max(0, Math.ceil(C.wait - c.t));
+  const enuma = c.ph >= 2;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-40 z-30 flex flex-col items-center gap-2">
+      <style>{CLASH_CSS}</style>
+      {ask && (
+        <p className="rounded-lg border border-red-400/70 bg-red-950/80 px-3 py-1 text-center font-display text-[11px] font-black tracking-wider text-red-100 shadow-lg">
+          {c.ph === 0 ? "⚠ ENKIDU MENGAJAK ADU KEKUATAN!" : "⚠ ENKIDU MENARIK ENUMA ELISH DARI BUMI!"} · {left} DTK
+        </p>
+      )}
+      <button type="button" onPointerDown={(ev) => { ev.preventDefault(); practiceClashButton(); }}
+        style={{ animation: "clashPulse 0.9s ease-in-out infinite" }}
+        className={`pointer-events-auto rounded-full border-2 px-6 py-3 font-display text-sm font-black tracking-[0.15em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}>
+        {c.ph === 0 ? "ADU GATE OF BABYLON" : c.ph === 2 ? "ENUMA ELISH" : "TEKAN BERULANG!"}
+      </button>
+      {mash && (
+        <div className="h-2 w-48 overflow-hidden rounded-full border border-[#ffd257]/50 bg-ink/70">
+          <div className="h-full bg-linear-to-r from-[#ffd257] to-red-500" style={{ width: `${Math.round((c.power / C.maxPower) * 100)}%` }} />
         </div>
       )}
     </div>
