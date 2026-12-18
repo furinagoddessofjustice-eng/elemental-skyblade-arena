@@ -25,9 +25,19 @@ function surfR(d: number[]) {
   const a = rayE(SKULL, d), b = rayE(JAW, d), k = 0.014, h = Math.max(0, Math.min(1, 0.5 + (b - a) / (2 * k)));
   return a * (1 - h) + b * h + k * h * (1 - h);
 }
-function skullGeometry() {
+/** REVISI v17: wajah wanita lebih ramping — pipi bawah & rahang menyempit, dagu sedikit lebih pendek (bentuk V lembut,
+ *  bukan wajah bulat lebar). Dipakai bersama oleh tengkorak & decal wajah agar tekstur tetap menempel pas. */
+function slimP(x: number, y: number, z: number): [number, number, number] {
+  const u = Math.max(0, Math.min(1, (-0.005 - y) / 0.15)), s = u * u * (3 - 2 * u);
+  const k = 1 - 0.26 * s, fz = z > 0 ? 1 - 0.05 * s : 1;
+  return [x * k, y * (1 - 0.08 * s), z * fz];
+}
+function skullGeometry(slim = false) {
   const g = new THREE.SphereGeometry(1, 112, 84), p = g.getAttribute("position") as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) { const d = [p.getX(i), p.getY(i), p.getZ(i)], r = surfR(d); p.setXYZ(i, d[0]! * r, d[1]! * r, d[2]! * r); }
+  for (let i = 0; i < p.count; i++) {
+    const d = [p.getX(i), p.getY(i), p.getZ(i)], r = surfR(d);
+    if (slim) { const q = slimP(d[0]! * r, d[1]! * r, d[2]! * r); p.setXYZ(i, q[0], q[1], q[2]); } else p.setXYZ(i, d[0]! * r, d[1]! * r, d[2]! * r);
+  }
   g.computeVertexNormals();
   return g;
 }
@@ -35,13 +45,13 @@ function skullGeometry() {
 const X0 = -0.13, X1 = 0.13, Y0 = -0.16, Y1 = 0.1, S = 1024, PX = S / (X1 - X0);
 const px = (x: number) => (x - X0) * PX, py = (y: number) => (Y1 - y) * PX;
 
-function decalGeometry() {
+function decalGeometry(slim = false) {
   const N = 72, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const u = i / N, v = j / N, x = X0 + (X1 - X0) * u, y = Y0 + (Y1 - Y0) * v;
     const z = Math.max(frontZ(SKULL, x, y), frontZ(JAW, x, y));
     if (z < 0) pos.push(x, y, 0);
-    else { const l = Math.hypot(x, y, z), d = [x / l, y / l, z / l], r = surfR(d) + 0.0012; pos.push(d[0]! * r, d[1]! * r, d[2]! * r); }
+    else { const l = Math.hypot(x, y, z), d = [x / l, y / l, z / l], r = surfR(d) + 0.0012; if (slim) pos.push(...slimP(d[0]! * r, d[1]! * r, d[2]! * r)); else pos.push(d[0]! * r, d[1]! * r, d[2]! * r); }
     uv.push(u, v);
   }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -59,7 +69,7 @@ export interface FaceStyle { iris: [string, string, string, string]; ring: strin
   /** REVISI v16 (opsional): posisi mata (x, y kepala) & ukuran iris — default = nilai lama (dipakai Firman). */
   ex?: number; ey?: number; irx?: number; iry?: number }
 export const RUKKHA_STYLE: FaceStyle = { iris: ["#0b4f31", "#178a4c", "#3fcf6e", "#b8ffc9"], ring: "rgba(6,52,30,0.9)", glow: "rgba(170,255,190,0.55)", pupil: "#03291a", leaf: true,
-  lash: "#33413b", lash2: "#56655c", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.26, male: false, mouth: "#c97a78", w: 140, h: 152, ex: 0.053, ey: -0.009, irx: 72, iry: 94 };
+  lash: "#26332d", lash2: "#4d5d54", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.3, male: false, mouth: "#c97a78", w: 152, h: 166, ex: 0.051, ey: -0.017, irx: 80, iry: 104 };
 export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff", "#c9f2ff"], ring: "rgba(8,22,70,0.95)", glow: "rgba(150,225,255,0.6)", pupil: "#04112e", leaf: false,
   lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
 let ST: FaceStyle = RUKKHA_STYLE;
@@ -150,7 +160,7 @@ function paint(closed: boolean, st: FaceStyle = RUKKHA_STYLE) {
     x.strokeStyle = ST.brow; x.lineCap = "round"; x.lineWidth = ST.male ? 13 : 10;
     // pria: alis lurus tegas sedikit menukik ke dalam; wanita: melengkung lembut
     if (ST.male) { x.beginPath(); x.moveTo(px(s * 0.024), py(0.05)); x.quadraticCurveTo(px(s * 0.06), py(0.066), px(s * 0.098), py(0.06)); x.stroke(); }
-    else { x.beginPath(); x.moveTo(px(s * 0.028), py(0.056)); x.quadraticCurveTo(px(s * 0.06), py(0.071), px(s * 0.092), py(0.058)); x.stroke(); }
+    else { x.beginPath(); x.moveTo(px(s * 0.026), py(0.044)); x.quadraticCurveTo(px(s * 0.058), py(0.06), px(s * 0.09), py(0.047)); x.stroke(); }
     x.strokeStyle = ST.brow2; x.lineWidth = 4; x.stroke();
   }
   // hidung: bayangan kecil lembut
@@ -192,8 +202,8 @@ function elfEar() {
 
 export interface RukkhaFace { setBlink(open: boolean): void }
 /** Tengkorak HD halus (segmen tinggi) + telinga elf berbentuk daun, ditambahkan ke PB kepala (material toon + garis tinta). */
-export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.72) {
-  hd.add(skullGeometry(), skin);
+export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.72, slim = false) {
+  hd.add(skullGeometry(slim), skin);
   if (!ears) return hd;
   const eg = elfEar();
   // shape +X = arah ujung telinga → diputar ke luar-belakang-atas
@@ -204,7 +214,7 @@ export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.7
 }
 /** Decal wajah HD (terbuka & terpejam untuk kedip) diproyeksikan ke permukaan tengkorak. */
 export function addRukkhaFace(head: THREE.Object3D, st: FaceStyle = RUKKHA_STYLE): RukkhaFace {
-  const geo = decalGeometry();
+  const geo = decalGeometry(!st.male);
   const mk = (closed: boolean) => {
     const m = new THREE.MeshBasicMaterial({ map: paint(closed, st), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const me = new THREE.Mesh(geo, m); me.renderOrder = 2; me.userData["noOutline"] = true; head.add(me); return me;
