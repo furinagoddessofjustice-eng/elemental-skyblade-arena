@@ -342,7 +342,16 @@ export const ANA_Q = { nuke: 1450, radius: 11 };
 /** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
 /** REVISI v15: serangan biasa = 7 senjata BERBEDA beruntun dari SATU portal (pedang, tombak, flamberge, kapak, pedang
  *  raksasa, tombak sabit, tombak api) — `gap` jeda antar senjata, `interval` jeda antar rentetan. */
-export const GIL_ATK = { swords: 7, dmg: 95, interval: 0.78, speed: 38, gap: 0.075 };
+export const GIL_ATK = { swords: 7, dmg: 95, interval: 0.78, speed: 38, gap: 0.075,
+  /** REVISI v19 "Raja Pahlawan": combo 5 gerakan — tiap gerakan SATU portal terbuka (posisi berbeda), Gilgamesh sendiri
+   *  mencabut & memegang senjatanya: 1 pedang tebas, 2 tombak tusuk, 3 kapak lompat hujam, 4 keris tebas naik,
+   *  5 busur emas → laser emas tipis + knockback. `dur` = lama tiap gerakan, `hit` = fraksi saat damage, `dmg` per gerakan. */
+  steps: 5,
+  dur: [0.5, 0.55, 0.72, 0.5, 0.78] as readonly number[],
+  hit: [0.42, 0.5, 0.62, 0.45, 0.55] as readonly number[],
+  combo: [520, 560, 820, 600, 900] as readonly number[],
+  reach: [5.2, 7.5, 4.6, 4.8, 30] as readonly number[],
+  push: 4.5 };
 /** REVISI v15: Gilgamesh terbang LEBIH TINGGI saat Gate of Babylon (hover 9 → 14) & damage per senjata di-nerf (250 → 165). */
 export const GIL_E = { portals: 150, weapons: 250, dur: 6, cd: 1.5, dmg: 110, hitR: 1.7, rMin: 18, rMax: 25, yMin: 7, yMax: 20, spacing: 3.5, speed: 48, hover: 14, stuck: 0.6 };
 export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
@@ -360,7 +369,9 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
  *  (65.000 → 42.000, tick 2.800 → 1.800). Gate of Babylon 165 → 110 per senjata, Enkidu: Tembok Babylon 330 → 220,
  *  Enuma Elish 100.000 → 80.000. */
 // REVISI v10: kolom sirkuit naik (col) → runtuh dari atas jadi 1 garis ke kunci (fall) → portal emas, Ea jadi keluar (gate) → raungan
-export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, col: 1.8, fall: 0.7, gate: 0.7, raise: 3.2, storm: 1.8, len: 36, half: 0.85, dmg: 42000, tick: 0.25, tickDmg: 1800, push: 70, height: 6 };
+/** REVISI v19 T: portal di SAMPING (portal) → kunci Ea keluar (key) → digenggam & DIANGKAT (lift) → baru garis merah keluar (col)
+ *  → semua menyusut jadi BOLA EMAS terang (fall) → bola berubah jadi PORTAL (form) → Ea keluar dari portal emas (gate) → raungan. */
+export const GIL_T = { cd: 10, portal: 0.45, key: 0.6, lift: 0.6, red: 0, form: 0.45, col: 1.4, fall: 0.7, gate: 0.7, raise: 4.9, storm: 1.8, len: 36, half: 0.85, dmg: 42000, tick: 0.25, tickDmg: 1800, push: 70, height: 6 };
 /** REVISI v13 T: jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
  *  topan lebih lama (2.8 dtk), damage 90.000→130.000 & tick 5.000→7.000, mob terpental sampai tepi arena (`push` 60 m/dtk). */
 /** REVISI F "Enkidu: Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
@@ -384,8 +395,12 @@ export const GIL_Q = {
   cd: 26,
   rise: 1.2,
   /** REVISI: Gilgamesh lebih LAMA di atas (1,4 → 3,2 dtk): Ea diangkat, 2 petir menyambar & menyatu di ujung Ea jadi cahaya emas. */
-  spin: 3.2,
-  /** Waktu (fraksi `spin`) petir ke-1 & ke-2 menyambar ujung Ea, dan saat keduanya menyatu jadi cahaya emas. */
+  /** REVISI v19: urutan baru di udara (total `spin`): portal emas terbuka DI ANTARA KAKI → Ea naik keluar dari portal (portal)
+   *  → digenggam & diangkat (grab) → petir & badai dari langit perlahan MASUK & menyatu ke pucuk Ea jadi kekuatan emas (gather)
+   *  → diam sebentar (still) → petir emas tipis menjalar di pucuk saat Ea mulai berputar makin cepat (spinUp) → dihempaskan. */
+  portal: 0.9, grab: 0.8, gather: 2.8, still: 0.8, spinUp: 1.3,
+  spin: 6.6,
+  /** (lama, tidak dipakai lagi) */
   bolt1: 0.18, bolt2: 0.4, merge: 0.62,
   /** Jarak titik hantaman di depan Gilgamesh (lurus searah bidikan Ea). */
   reach: 20, reachMin: 8,
@@ -1032,4 +1047,14 @@ export function worldArena(wave: number) {
 /** Regular-stage weather index (0..4) advances after each World Boss defeat. */
 export function weatherIndex(worldKills: number) {
   return Math.max(0, Math.min(WEATHER_NAMES.length - 1, worldKills));
+}
+/** REVISI v19: titik waktu kumulatif sinematik Raungan Ea (T). */
+export function gilTPhase() {
+  const T = GIL_T, P1 = T.portal, P2 = P1 + T.key, P3 = P2 + T.lift, P4 = P3 + T.col, P5 = P4 + T.fall, P6 = P5 + T.form, P7 = P6 + T.gate;
+  return { P1, P2, P3, P4, P5, P6, P7 };
+}
+/** REVISI v19: titik waktu kumulatif Enuma Elish (Q) — relatif terhadap awal (termasuk `rise`). */
+export function gilQPhase() {
+  const Q = GIL_Q, A = Q.rise, B = A + Q.portal, C = B + Q.grab, D = C + Q.gather, E = D + Q.still, F = E + Q.spinUp;
+  return { A, B, C, D, E, F };
 }
