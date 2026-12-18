@@ -663,8 +663,9 @@ export function createEntities() {
   const portalBlooms=inst(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:bloomSource.material.map,color:GOLD,transparent:true,opacity:0.48,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false}),256);bloomSource.material.dispose();
   const linkMat=new THREE.MeshToonMaterial({color:0xe8dcb0,gradientMap:m.grad,transparent:true,opacity:1});
   const linkGeo=new THREE.TorusGeometry(0.16,0.045,5,10);
-  const links=inst(linkGeo,linkMat,GIL_R.chains*48);
-  const linkAura=inst(linkGeo,goldAuraMaterial(0.35),GIL_R.chains*48);
+  // REVISI: rantai lebih panjang — kapasitas GIL_F.links mata rantai per rantai (jarak mata rantai tetap, tidak melar)
+  const links=inst(linkGeo,linkMat,GIL_R.chains*GIL_F.links);
+  const linkAura=inst(linkGeo,goldAuraMaterial(0.35),GIL_R.chains*GIL_F.links);
   // Lilitan Enkidu (REVISI): rantai melilit spiral di tubuh target + segel cahaya emas di tiap lilitan
   const COIL_MAX=900;
   const coilLinks=inst(linkGeo,linkMat,COIL_MAX);
@@ -2593,8 +2594,8 @@ export function createEntities() {
       for(const an of chn.anchors){portal(an.x,an.y,an.z,an.hx,an.hy,an.hz,0.75*Math.min(1,el/0.25)*portalVis);
         if(chainVis<=0.01||el<an.d)continue;
         const dx=an.hx-an.x,dy=an.hy-an.y,dz=an.hz-an.z,len=Math.hypot(dx,dy,dz)||1;
-        const spacing=Math.max(0.27,len/47),N=Math.min(48,Math.floor(len/spacing)+1),slack=chn.caught?0.06:0.3;
-        for(let i=0;i<N&&nl<GIL_R.chains*48;i++){const u=Math.min(1,i*spacing/len),sag=Math.sin(u*PI)*slack;
+        const spacing=GIL_F.linkGap,N=Math.min(GIL_F.links,Math.floor(len/spacing)+1),slack=chn.caught?0.06:an.miss?0.5:0.3;
+        for(let i=0;i<N&&nl<GIL_R.chains*GIL_F.links;i++){const u=Math.min(1,i*spacing/len),sag=Math.sin(u*PI)*slack;
           o.position.set(an.x+dx*u,an.y+dy*u-sag,an.z+dz*u);direction.set(an.hx,an.hy,an.hz);o.lookAt(direction);o.rotateY(PI/2);o.rotateX(i%2?PI/2:0);o.scale.setScalar(1);o.updateMatrix();links.setMatrixAt(nl,o.matrix);o.scale.setScalar(1.45);o.updateMatrix();linkAura.setMatrixAt(nl++,o.matrix);
         }
         if(nsp<GIL_R.chains){o.position.set(an.hx,an.hy,an.hz);direction.set(an.hx+dx/len,an.hy+dy/len,an.hz+dz/len);o.lookAt(direction);o.scale.setScalar(1.2);o.updateMatrix();spears.setMatrixAt(nsp++,o.matrix);}
