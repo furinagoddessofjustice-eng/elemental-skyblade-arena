@@ -17,6 +17,8 @@ import { createCircuitColumn, createLightningHD, funnelGeometry, vortexMaterial,
 const PI = Math.PI, TAU = PI * 2;
 /** Posisi dunia ujung Ea pada model Gilgamesh (diisi entities.ts tiap frame saat Enuma Elish). */
 export const playableEaTip = { x: 0, y: 0, z: 0, ok: false };
+/** REVISI v10: posisi genggaman Ea (tangan kanan Gilgamesh) — tempat kunci & portal emas muncul. */
+export const playableEaGrip = { x: 0, y: 0, z: 0, ok: false };
 const add = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
 /** Pusaran galaksi merah-hitam (sama dengan pijakan Enuma Elish boss). */
@@ -478,8 +480,42 @@ export function createGilEaFx() {
     brk.visible = false;
     // REVISI v18: sebelum raungan — kolom garis sirkuit merah-pink naik dari ujung Ea ke langit (bukan topan)
     hideLayers(tGather);
-    const cOp = blasting ? Math.max(0, 1 - (b.t - R) / 0.5) : Math.min(1, ch * 2);
-    circuit.set(tipX, tipY + 0.2, tipZ, blasting ? 1 : Math.min(1, ch * 1.25), cOp, t);
+    // REVISI v10: urutan pra-raungan
+    //  1) COL  : kunci Ea di tangan, kolom sirkuit lebar mekar ke langit dari ujung kunci (lebih lama)
+    //  2) FALL : kolom menghilang perlahan dari ATAS, menyempit jadi SATU garis yang turun masuk ke kunci
+    //  3) GATE : portal emas bersinar terbuka di genggaman, kunci tenggelam, Ea yang sudah jadi keluar dari portal
+    const C1 = GIL_T.col, C2 = C1 + GIL_T.fall, C3 = C2 + GIL_T.gate;
+    const G = playableEaGrip.ok ? playableEaGrip : { x: p.x, y: p.y + 2.6, z: p.z };
+    const keyTipY = G.y + 1.15;
+    const colRev = Math.min(1, b.t / (C1 * 0.7)), coll = b.t < C1 ? 0 : Math.min(1, (b.t - C1) / GIL_T.fall);
+    const cOp = b.t < C2 ? Math.min(1, b.t / 0.25) : 0;
+    if (cOp > 0) circuit.set(G.x, keyTipY, G.z, colRev, cOp, t, coll); else circuit.hide();
+    const gk = b.t < C2 ? 0 : Math.min(1, (b.t - C2) / GIL_T.gate);
+    const eaIn = Math.max(0, Math.min(1, (gk - 0.2) / 0.65));
+    cine.visible = !blasting && b.t < C3 + 0.05;
+    if (cine.visible) {
+      // kunci tegak di genggaman; saat portal terbuka, kunci tenggelam & mengecil ke dalam portal
+      const sink = Math.min(1, gk / 0.3);
+      key.visible = sink < 0.98;
+      key.position.set(G.x, G.y + 0.55 - sink * 0.5, G.z); _q.set(G.x, G.y + 5, G.z); key.lookAt(_q);
+      keyBody.rotation.z = t * (b.t < C1 ? 1.5 : 6);
+      key.scale.setScalar(1.05 * (1 - sink * 0.9));
+      keyGlow.material.opacity = (0.5 + coll * 0.5) * (1 - sink) * (0.8 + Math.sin(t * 30) * 0.2); keyGlow.scale.setScalar(1.6 + coll * 2.4);
+      keyGold.material.opacity = 0.35 * (1 - sink);
+      // portal emas horizontal di genggaman, Ea tumbuh keluar menembus portal
+      const ps = gk <= 0 ? 0 : Math.min(1, gk / 0.22) * (gk > 0.85 ? Math.max(0, 1 - (gk - 0.85) / 0.15) : 1);
+      cinePortal.visible = ps > 0.01;
+      cinePortal.position.set(G.x, G.y + 0.05, G.z); cinePortal.rotation.set(-PI / 2, 0, 0); cinePortal.scale.setScalar(0.01 + ps * 1.15);
+      portalRings.forEach((m, i) => { m.rotation.z = t * (i % 2 ? -2.5 : 3); (m.material as THREE.MeshBasicMaterial).opacity = 0.9 * ps; });
+      (portalCore.material as THREE.MeshBasicMaterial).opacity = 0.1 * ps; portalGlow.material.opacity = 0.42 * ps; portalGlow.scale.setScalar(3.2 + eaIn * 2);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + t * 1.4; o.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); o.rotation.set(0, 0, a); o.scale.set(0.2, 0.025, 0.02); o.updateMatrix(); portalSpokes.setMatrixAt(i, o.matrix); }
+      portalSpokes.count = 16; portalSpokes.instanceMatrix.needsUpdate = true; (portalSpokes.material as THREE.MeshBasicMaterial).opacity = 0.95 * ps;
+      // kilatan emas saat Ea selesai keluar
+      formFlash.position.set(tipX, tipY, tipZ); formFlash.material.opacity = Math.sin(Math.min(1, Math.max(0, (gk - 0.6) / 0.4)) * PI) * 0.5; formFlash.scale.setScalar(2.5 + gk * 3.5);
+      curtainMat.opacity = 0; redSun.material.opacity = 0;
+    }
+    const eaLive = blasting ? 1 : eaIn;
+    tipGlow.material.opacity *= eaLive;
     if (blasting) {
       const LEN = b.len ?? GIL_T.len, k0 = b.t - R;
       const grow = 1 - Math.pow(1 - Math.min(1, k0 / 0.4), 3);
@@ -558,7 +594,7 @@ export function createGilEaFx() {
       brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; brkFlash.material.opacity = 0;
       // listrik kecil alami berkeretak di sekitar ujung Ea saat diangkat
       hdBoltT -= dt;
-      if (hdBoltT <= 0 && ch > 0.25) {
+      if (hdBoltT <= 0 && eaLive > 0.6) {
         hdBoltT = 0.08 + Math.random() * 0.07;
         const a = Math.random() * TAU, r = 1.2 + Math.random() * 1.8 * ch;
         bolt.strike(tipX, tipY, tipZ, tipX + Math.cos(a) * r, tipY + (Math.random() - 0.2) * 2, tipZ + Math.sin(a) * r, 0.14, 0.12, 1, 0.18);
