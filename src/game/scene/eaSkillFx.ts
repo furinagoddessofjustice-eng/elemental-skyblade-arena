@@ -63,19 +63,25 @@ export function createEaSkillFx() {
   const red = createLightningHD(64, 0xff1608, 0xffd6c8); root.add(red.mesh);
   const black = createLightningHD(48, 0x52000a, 0x040001); root.add(black.mesh);
   (black.mesh.material as THREE.ShaderMaterial).blending = THREE.NormalBlending; black.mesh.renderOrder = 11;
+  // REVISI E "Laser Pemutus Dunia": petir PUTIH (berpasangan dengan petir hitam) + aura hitam-putih menyelimuti Gilgamesh
+  const white = createLightningHD(64, 0xc8d6ff, 0xffffff); root.add(white.mesh);
+  const auraW = glowSprite(0xf4f6ff, 5, 0), auraW2 = glowSprite(0xffffff, 9, 0); root.add(auraW, auraW2);
+  const auraD = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x050507, transparent: true, opacity: 0, depthWrite: false, fog: false })); auraD.userData["noOutline"] = true; root.add(auraD);
+  const auraRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 64), add(0xffffff)); root.add(auraRing);
   let boltT = 0;
 
   const hideAll = () => {
     hide(beam); rings.count = 0; scarMat.opacity = 0; muzzle.material.opacity = muzzleCore.material.opacity = endGlow.material.opacity = 0; shock.visible = false;
     clouds.forEach((c) => { c.sp.visible = false; }); rift.material.opacity = riftCore.material.opacity = 0;
     warns.forEach((w) => { w.visible = false; }); pillars.forEach((p) => { p.g.visible = false; hide(p.ls); p.flash.material.opacity = 0; p.ring.visible = false; });
+    auraW.material.opacity = auraW2.material.opacity = 0; (auraD.material as THREE.MeshBasicMaterial).opacity = 0; auraRing.visible = false;
   };
   return {
     root,
     update(g: Game, t: number, dt: number, cam: THREE.Camera) {
       const s = g.gilEaSk;
       if (!s || g.active !== 4) {
-        if (root.visible) { hideAll(); red.clear(); black.clear(); }
+        if (root.visible) { hideAll(); red.clear(); black.clear(); white.clear(); }
         root.visible = false; return;
       }
       root.visible = true;
@@ -88,11 +94,18 @@ export function createEaSkillFx() {
         const ox = tip.x + s.dx * 0.3, oy = tip.y, oz = tip.z + s.dz * 0.3;
         const ch = sm(s.t / K.charge), on = s.t >= K.charge, k0 = s.t - K.charge;
         const grow = on ? 1 - Math.pow(1 - Math.min(1, k0 / 0.3), 3) : 0, fade = s.t > end - 0.35 ? Math.max(0, (end - s.t) / 0.35) : 1;
+        // aura hitam-putih membungkus Gilgamesh selama laser
+        const ak = ch * fade, cy = p.y + 1.2;
+        auraW.position.set(p.x, cy, p.z); auraW.material.opacity = 0.35 * ak * (0.85 + Math.sin(t * 17) * 0.15); auraW.scale.setScalar(4.5 + Math.sin(t * 9) * 0.4);
+        auraW2.position.set(p.x, cy, p.z); auraW2.material.opacity = 0.12 * ak; auraW2.scale.setScalar(9);
+        auraD.position.set(p.x, cy, p.z); auraD.scale.set(1.25, 1.9, 1.25); (auraD.material as THREE.MeshBasicMaterial).opacity = 0.16 * ak;
+        auraRing.visible = ak > 0.02; auraRing.position.set(p.x, p.y + 0.15, p.z); auraRing.rotation.set(PI / 2, 0, t * 3); auraRing.scale.setScalar(2.2 + Math.sin(t * 6) * 0.2); (auraRing.material as THREE.MeshBasicMaterial).opacity = 0.55 * ak;
+        if (boltT <= 0 && ak > 0.2 && Math.random() < 0.5) { const a = Math.random() * TAU, h0 = Math.random() * 2.2; (Math.random() < 0.5 ? white : black).strike(p.x + Math.cos(a) * 0.7, p.y + h0, p.z + Math.sin(a) * 0.7, p.x + Math.cos(a + 0.9) * 1.8, p.y + h0 + (Math.random() - 0.5) * 1.6, p.z + Math.sin(a + 0.9) * 1.8, 0.22, 0.1, 1, 0.14); }
         muzzle.position.set(ox, oy, oz); muzzle.material.opacity = (0.35 + ch * 0.5) * fade; muzzle.scale.setScalar(3 + ch * 4 + Math.sin(t * 30) * 0.6);
         muzzleCore.position.set(ox, oy, oz); muzzleCore.material.opacity = ch * 0.9 * fade; muzzleCore.scale.setScalar(1.4 + ch * 1.8);
         if (!on) {
           // pengisian: listrik merah-hitam berkeretak menyedot ke ujung Ea
-          if (boltT <= 0) { boltT = 0.03; const a = Math.random() * TAU, r = 2 + Math.random() * 3; (Math.random() < 0.5 ? red : black).strike(ox + Math.cos(a) * r, oy + (Math.random() - 0.3) * 3, oz + Math.sin(a) * r, ox, oy, oz, 0.3, 0.12, 1, 0.2); }
+          if (boltT <= 0) { boltT = 0.03; const a = Math.random() * TAU, r = 2 + Math.random() * 3; (Math.random() < 0.5 ? white : black).strike(ox + Math.cos(a) * r, oy + (Math.random() - 0.3) * 3, oz + Math.sin(a) * r, ox, oy, oz, 0.3, 0.12, 1, 0.2); }
         } else {
           const LEN = K.len, ex = ox + s.dx * LEN, ey = 1.2, ez = oz + s.dz * LEN;
           const L3 = Math.hypot(ex - ox, ey - oy, ez - oz), ax = (ex - ox) / L3, ay = (ey - oy) / L3, az = (ez - oz) / L3;
@@ -114,8 +127,8 @@ export function createEaSkillFx() {
           while (boltT <= 0 && fade > 0.1) {
             boltT += 0.02 + Math.random() * 0.02;
             const f0 = Math.random() * grow * 0.9, f1 = Math.min(grow, f0 + 0.1 + Math.random() * 0.2), a0 = Math.random() * TAU;
-            const A = P(f0, a0), B = P(f1, a0 + (Math.random() - 0.5) * 2.4), dark = Math.random() < 0.4;
-            (dark ? black : red).strike(A[0], A[1], A[2], B[0], B[1], B[2], dark ? 0.5 : 0.38, 0.14, 1, 0.16);
+            const A = P(f0, a0), B = P(f1, a0 + (Math.random() - 0.5) * 2.4), dark = Math.random() < 0.45;
+            (dark ? black : white).strike(A[0], A[1], A[2], B[0], B[1], B[2], dark ? 0.5 : 0.38, 0.14, 1, 0.16);
           }
         }
       } else {
@@ -152,7 +165,7 @@ export function createEaSkillFx() {
         });
         if (boltT <= 0 && skyK > 0.3) { boltT = 0.06 + Math.random() * 0.06; const a = Math.random() * TAU, r = 4 + Math.random() * 20; (Math.random() < 0.5 ? red : black).strike(sx + Math.cos(a) * r, sy, sz + Math.sin(a) * r, sx + Math.cos(a + 0.8) * (r * 0.6), sy + (Math.random() - 0.5) * 4, sz + Math.sin(a + 0.8) * (r * 0.6), 0.5, 0.2, 2, 0.2); }
       }
-      red.update(dt, cam, 1); black.update(dt, cam, 1);
+      red.update(dt, cam, 1); black.update(dt, cam, 1); white.update(dt, cam, 1);
     },
   };
 }
