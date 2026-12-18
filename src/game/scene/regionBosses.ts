@@ -12,6 +12,7 @@ import { PB, box, cone, cyl, glowSprite, outline, sph, tor, type V3 } from "./bu
 import { animeBody, animeFace, animeSkull, cloth, lathe, plate, taper } from "./heroKit";
 import type { BossRig } from "./bosses";
 import { GAJAH, ODA } from "../rules";
+import { enkiduView } from "./enkiduView";
 
 const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
@@ -822,3 +823,112 @@ export function orochiHD(): BossRig {
     am.opacity = b ? 0.25 + Math.sin(t * 6) * 0.06 : 0.06;
   } };
 }
+// ══════════════════════════════ ARENA LATIHAN: ENKIDU ══════════════════════════════
+/** Enkidu — senjata hidup dari tanah liat para dewa, sahabat Gilgamesh. Sesuai gambar referensi: rambut hijau sangat panjang
+ *  (sampai lutut), mata ungu, jubah putih panjang berlengan lebar terbelah di samping, tali hitam menyilang berujung emas,
+ *  celana abu-abu, bertelanjang kaki. Elemen: TANAH/ALAM (Dendro) — rantai suci, tanaman tumbuh, tangan berubah bilah tulang,
+ *  dan saat Enuma Elish tubuhnya larut menjadi rantai. */
+export function enkiduHD(): BossRig {
+  const SKIN = 0xf3dccb, HAIR = 0x9fd24a, HAIR2 = 0x5fae2e, ROBE = 0xeeeaf4, ROBE2 = 0xc9c3d8, PANTS = 0x7c7590, CORD = 0x1c1a20, GOLD = 0xd8b048, EYE = 0x8a68e0;
+  const CHAIN = 0xd9d2b0, GLOW = 0x9dffb0, BONE = 0xf4f0e2;
+  const r = human({ skin: SKIN, top: ROBE, arm: ROBE, hand: SKIN, leg: PANTS, boot: SKIN, w: 0.98 }, 0.17);
+  // jubah: badan panjang sampai betis, terbelah di samping, kerah tinggi berlapis
+  const tp = new PB()
+    .add(lathe([[0.15, 0.56], [0.19, 0.42], [0.2, 0.2], [0.2, 0.0]], 30), ROBE, Z, Z, [1.05, 1, 0.86])
+    .add(lathe([[0.072, 0.66], [0.095, 0.6], [0.11, 0.55]], 22), ROBE2, Z, Z, [1, 1, 0.92])
+    .add(sph(0.012, 8, 6), 0xffffff, [0, 0.55, 0.11]);
+  // tali hitam menyilang dari leher ke pinggang & berujung bandul emas (seperti gambar)
+  tp.add(taper([[0.06, 0.6, 0.08], [0.04, 0.35, 0.17], [-0.02, 0.0, 0.2], [-0.03, -0.18, 0.2]], 0.008, 0.008, 12, 5), CORD)
+    .add(taper([[-0.07, 0.6, 0.08], [-0.05, 0.3, 0.17], [-0.04, 0.0, 0.2]], 0.008, 0.008, 10, 5), CORD)
+    .add(cone(0.014, 0.05, 6), GOLD, [-0.03, -0.21, 0.2], [PI, 0, 0]);
+  tp.build(r.torso);
+  const skirt = new PB()
+    .add(lathe([[0.2, 0.06], [0.24, -0.25], [0.28, -0.55], [0.3, -0.72]], 30, 0.25, PI - 0.5), ROBE, Z, Z, [1, 1, 0.9])
+    .add(lathe([[0.2, 0.06], [0.24, -0.25], [0.28, -0.55], [0.3, -0.72]], 30, PI + 0.25, PI - 0.5), ROBE, Z, Z, [1, 1, 0.9])
+    .add(lathe([[0.19, 0.06], [0.23, -0.25], [0.27, -0.55], [0.29, -0.7]], 30, PI - 0.25, 0.5), ROBE2, Z, Z, [1, 1, 0.9])
+    .add(taper([[-0.03, 0.0, 0.2], [-0.035, -0.4, 0.24], [-0.04, -0.62, 0.27]], 0.008, 0.008, 10, 5), CORD)
+    .add(cone(0.018, 0.07, 6), GOLD, [-0.04, -0.67, 0.27], [PI, 0, 0]);
+  skirt.build(r.hips);
+  // lengan jubah lebar menjuntai (lonceng) + ujung lengan
+  for (const arm of [r.armL, r.armR]) new PB()
+    .add(lathe([[0.075, 0.02], [0.1, -0.2], [0.15, -0.42], [0.17, -0.5]], 18), ROBE, Z, Z, [1, 1, 1])
+    .add(lathe([[0.165, -0.49], [0.17, -0.51]], 18), ROBE2, Z, Z).build(arm);
+  // kepala: wajah lembut bermata ungu + rambut hijau sangat panjang
+  head(r, SKIN, HAIR, EYE, { female: true, sharp: 0.35, noCap: true, lip: 0xd8a8a0 });
+  const hb = new PB();
+  longHair(hb, HAIR, HAIR2, { len: 1.45, bangs: 7, back: 11, wave: 0.02, part: true });
+  hb.build(r.head);
+  // BILAH TULANG: tangan berubah wujud jadi bilah tulang melengkung (sembunyi, muncul saat menebas / menangkis)
+  const bladeOf = (hand: THREE.Object3D) => {
+    const g = grp(hand, 0, -0.04, 0);
+    const pb = new PB().add(taper([[0, 0, 0], [0.03, -0.35, 0.04], [0.02, -0.75, 0.12], [-0.04, -1.05, 0.24]], 0.06, 0.006, 18, 6), BONE, Z, Z, [1, 1, 0.45]);
+    for (let i = 0; i < 5; i++) pb.add(cone(0.025, 0.12, 4), BONE, [0.045, -0.2 - i * 0.17, 0.02 + i * 0.035], [0, 0, -0.9 - i * 0.05]);
+    pb.add(taper([[0, 0, 0], [0.03, -0.35, 0.04], [0.02, -0.75, 0.12], [-0.04, -1.05, 0.24]], 0.07, 0.012, 18, 6), GLOW, Z, Z, [1.25, 1, 0.55], "glow");
+    pb.build(g); g.visible = false; return g;
+  };
+  const bladeR = bladeOf(r.handR), bladeL = bladeOf(r.handL);
+  // rantai suci mengorbit (keluar dari lengan & punggung) — tanda elemen rantai
+  const orbit = grp(r.root, 0, 1.15, 0);
+  {
+    const pb = new PB();
+    for (let c = 0; c < 2; c++) for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * TAU, rr = 1.0 + c * 0.25, y = Math.sin(a * 2 + c) * 0.25 + (c - 0.5) * 0.4;
+      pb.add(tor(0.034, 0.009, TAU, 10), CHAIN, [Math.cos(a) * rr, y, Math.sin(a) * rr], [i % 2 ? PI / 2 : 0, -a, 0]);
+    }
+    pb.build(orbit);
+  }
+  // wujud rantai (Enuma Elish): spiral rantai raksasa membungkus tubuh
+  const chainForm = grp(r.root, 0, 0, 0);
+  {
+    const pb = new PB();
+    for (let i = 0; i < 70; i++) { const u = i / 70, a = u * TAU * 5, rr = 0.55 - u * 0.25; pb.add(tor(0.09, 0.024, TAU, 10), CHAIN, [Math.cos(a) * rr, 0.1 + u * 2.4, Math.sin(a) * rr], [i % 2 ? PI / 2 : 0, -a, 0.3]); }
+    pb.add(cyl(0.3, 0.12, 2.6, 16), GLOW, [0, 1.3, 0], Z, 1, "glow");
+    pb.build(chainForm);
+  }
+  chainForm.visible = false;
+  const am = aura(r.root, 0x9dffb0, 3.4, 1.2);
+  const ground = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.5, 40), new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  ground.rotation.x = -PI / 2; ground.position.y = 0.03; r.root.add(ground);
+  outline(r.root, 150);
+  const move = mover();
+  // ENKIDU tanpa sepatu → tutup sepatu animeBody dengan warna kulit (sudah di-set boot: SKIN)
+  void plate; void box;
+  let ct = 0, lastK = -2;
+  return {
+    root: r.root, scale: ENKIDU_SCALE,
+    update(e, t, dt) {
+      const V = enkiduView, m = move(e, dt);
+      r.root.position.y = e.y;
+      if (V.k !== lastK) { ct = 0; lastK = V.k; } else ct += dt;
+      const k = V.on ? V.k : -1;
+      walk(r, k === 5 ? 0 : m, e.anim * 6, dt, k === 3 || k === 4 ? 0.8 : 0);
+      const idle = Math.sin(t * 1.4) * 0.05, swg = Math.sin(r.st.ph) * Math.min(1, r.st.m);
+      // idle: lengan kanan terulur santai ke samping (pose gambar), kiri menggantung
+      let rx = -0.15 + swg * 0.3 + idle, rz = -0.75, lx = -0.1 - swg * 0.3, lz = 0.12, tw = 0, lean = 0, kk = 8;
+      if (V.dummy) { rz = -1.15; rx = -0.35; }
+      if (k === 0) { const u = sm(ct / 0.4), f = ct > 0.45 ? sm((ct - 0.45) / 0.15) : 0; rx = -1.3; rz = 0.4 + 1.4 * u - 2.0 * f; lx = -0.3; tw = 0.6 * u - 0.9 * f; kk = 18; }
+      else if (k === 1) { const p = Math.sin(t * 5) * 0.1; rx = -2.4 + p; lx = -2.4 - p; rz = 0.6; lz = -0.6; lean = -0.15; kk = 12; }
+      else if (k === 2) { rx = -1.6; rz = 0.25; lx = -1.6; lz = -0.25; tw = Math.sin(t * 8) * 0.12; lean = 0.15; kk = 16; }
+      else if (k === 3) { const ph = (ct % 0.42) / 0.42, side = Math.floor(ct / 0.42) % 2 ? 1 : -1, w = ph < 0.6 ? sm(ph / 0.6) : 1 - sm((ph - 0.6) / 0.4);
+        if (side > 0) { rx = -1.9 + 0.8 * w; rz = 1.3 - 2.0 * w; lx = -0.6; lz = -0.4; } else { lx = -1.9 + 0.8 * w; lz = -1.3 + 2.0 * w; rx = -0.6; rz = 0.4; }
+        tw = side * (0.7 - 1.3 * w); lean = 0.25; kk = 26; }
+      else if (k === 4) { rx = -1.45; rz = 0.4; lx = -1.45; lz = -0.4; lean = 0.1; kk = 18; }
+      else if (k === 5) { rx = -2.9; rz = 0.5; lx = -2.9; lz = -0.5; lean = -0.2; kk = 8; }
+      arms(r, dt, rx, rz, lx, lz, kk);
+      r.st.tw = ease(r.st.tw, tw, 12, dt); r.torso.rotation.y = r.st.tw;
+      r.st.lean = ease(r.st.lean, lean, 10, dt);
+      r.head.rotation.y = ease(r.head.rotation.y, -r.st.tw * 0.5 + Math.sin(t * 0.4) * 0.1, 6, dt);
+      const blade = k === 3 || k === 4 || V.guard > 0;
+      bladeR.visible = bladeL.visible = blade;
+      // Enuma Elish: tubuh larut menjadi rantai
+      const f = V.form;
+      chainForm.visible = f > 0.05; chainForm.scale.set(1 + f * 0.6, 0.4 + f * 1.4, 1 + f * 0.6); chainForm.rotation.y += dt * (2 + f * 9);
+      r.lift.visible = f < 0.85; r.lift.scale.setScalar(1 - f * 0.4);
+      orbit.visible = !V.dummy || k >= 0; orbit.rotation.y += dt * (k === 2 ? 5 : 1.2); orbit.scale.setScalar(k === 2 ? 1.35 : 1);
+      am.opacity = V.vuln > 0 ? 0.05 : k >= 0 ? 0.32 + Math.sin(t * 7) * 0.07 : 0.14;
+      (ground.material as THREE.MeshBasicMaterial).opacity = k === 1 ? 0.45 + Math.sin(t * 9) * 0.1 : V.guard > 0 ? 0.35 : 0.08;
+      ground.scale.setScalar(1 + (k === 1 ? Math.sin(ct * 4) * 0.2 + 0.6 : 0));
+    },
+  };
+}
+const ENKIDU_SCALE = 1.25;
