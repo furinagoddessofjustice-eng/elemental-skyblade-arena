@@ -353,7 +353,8 @@ export interface Gate { t: number; fired: number; acc: number; portals: {x:numbe
  *  hx/hy/hz = posisi ujung tombak rantai (dikejar tiap frame), d = jeda lepas tiap rantai, a = sudut jerat. */
 export interface Chains { x: number; z: number; t: number; tid: number; caught: boolean; chase: number;
   anchors: {x:number;y:number;z:number;ex:number;ez:number;hx:number;hy:number;hz:number;d:number;a:number;hit:boolean}[]; }
-export interface Ea { t: number; x: number; z: number; boom: boolean; rup?: Fx | null; }
+/** gx/gz = titik hantaman di tanah, LURUS searah bidikan Ea (dikunci saat Ea mulai diarahkan). */
+export interface Ea { t: number; x: number; z: number; boom: boolean; rup?: Fx | null; gx?: number; gz?: number; aimed?: boolean; }
 /** Secret Final Boss Gilgamesh: portal GOB, senjata yang ditembakkan, jerat Enkidu dan Enuma Elish. */
 export interface KingPortal { x: number; y: number; z: number; ax: number; ay: number; az: number; open: number;
   /** Opsional: pengali ukuran portal (portal raksasa GOB dari Vimana). */
@@ -497,6 +498,8 @@ export interface Game {
   gilBreak?: { t: number; dx: number; dz: number; boom: boolean; tick: number; mul?: number; len?: number; hitIds?: number[] } | null;
   /** SKILL BARU Gilgamesh F (Tembok Raja). */
   gobWall?: GobWall | null;
+  /** REVISI: Enuma Elish (Q) terkunci sampai Raungan Ea (T) dilepaskan; true = kunci Ea sudah terbuka. */
+  gilEaKey?: boolean;
   gilMero?: GilMero | null;
   /** Bekas parit topan Hempasan Aura Ea (T) di tanah — efek visual sendiri, memudar. */
   gilScar?: { x: number; z: number; dx: number; dz: number; t: number; len?: number } | null;
@@ -1635,6 +1638,7 @@ function doBurst(g: Game) {
       sfx(g, "ice_boom");
     });
     } else if (g.active === 4) {
+    g.gilEaKey = false; // REVISI: kunci Ea (dari Raungan Ea) terpakai oleh Enuma Elish
     h.qT = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold + GIL_Q.descend;
     p.castT = h.qT;
     g.ea = { t: 0, x: p.x, z: p.z, boom: false };
@@ -1769,6 +1773,7 @@ function gilChainsUpdate(g: Game, dt: number) {
 /** REVISI v13: panjang hempasan T = sampai ujung arena dari posisi mana pun (diameter arena), minimal GIL_T.len. */
 export function gilBreakLen(g: Game) { return Math.max(GIL_T.len, arenaEdgeR(g.wave) * 2 + 4); }
 function gilBreakCast(g: Game, h: Game["heroes"][number]) {
+  g.gilEaKey = true; // REVISI: Raungan Ea membuka kunci ultimate Enuma Elish
   const p = g.p, T = GIL_T;
   h.tCd = HEROES[4]?.tCd ?? T.cd;
   const t = lockTarget(g, T.len);
@@ -1884,7 +1889,7 @@ function gilWallUpdate(g: Game, dt: number) {
     return;
   }
   w.t += dt;
-  w.pts = gobWallPoints(p.x, p.y, p.z, w.fx, w.fz);
+  // REVISI: tembok TETAP di posisi saat dibuka (tidak ikut bergeser)
   const n = w.pts.length;
   const fire = (pt: { x: number; y: number; z: number }) => {
     if (w.fired >= F.weapons) return;
@@ -2033,9 +2038,25 @@ function gilUpdate(g: Game, dt: number, real: number) {
     if (ea.t > T1 && ea.t < T2 && Math.floor(ea.t / 0.16) !== Math.floor((ea.t - real) / 0.16)) {
       sfx(g, "thunder");
     }
+    // REVISI: 2 petir langit menyambar & MENYATU di ujung Ea → cahaya emas terang
+    const B1 = T1 + GIL_Q.spin * GIL_Q.bolt1, B2 = T1 + GIL_Q.spin * GIL_Q.bolt2, BM = T1 + GIL_Q.spin * GIL_Q.merge;
+    for (const bt of [B1, B2]) if (ea.t >= bt && ea.t - real < bt) { sfx(g, "thunder"); g.shake = Math.max(g.shake, 0.7); }
+    if (ea.t >= BM && ea.t - real < BM) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.5); }
 
+    // REVISI: Ea diarahkan → titik hantaman LURUS searah bidikan Ea (target terkunci di depan, jarak dibatasi)
+    if (ea.t >= T2 - 0.5 && !ea.aimed) {
+      ea.aimed = true;
+      const tg = lockTarget(g, 40);
+      let dx = tg ? tg.x - p.x : Math.sin(p.yaw), dz = tg ? tg.z - p.z : Math.cos(p.yaw);
+      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const D = tg ? Math.max(GIL_Q.reachMin, Math.min(GIL_Q.reach, l)) : GIL_Q.reach;
+      p.yaw = Math.atan2(dx, dz);
+      const q = constrainTerrain(g.wave, p.x + dx * D, p.z + dz * D);
+      ea.gx = q.x; ea.gz = q.z;
+    }
+    const gx = ea.gx ?? ea.x, gz = ea.gz ?? ea.z;
     if (ea.t >= T2 && ea.t - real < T2) {
-      const rupture = addFx(g, FX.RUPTURE, ea.x, 0, ea.z, GIL_Q.strike + 2, 1, 0, 4);
+      const rupture = addFx(g, FX.RUPTURE, gx, 0, gz, GIL_Q.strike + 2, 1, 0, 4);
       rupture.x2 = p.x;
       rupture.y2 = p.y + 3.8;
       rupture.z2 = p.z;
@@ -2047,18 +2068,18 @@ function gilUpdate(g: Game, dt: number, real: number) {
 
     if (ea.t >= T3 && !ea.boom) {
       ea.boom = true;
-      areaDamage(g, ea.x, ea.z, ARENA_R * 2.2, GIL_Q.nuke * gilEaMul(g), { c: 4, source: 4 });
+      areaDamage(g, gx, gz, ARENA_R * 2.2, GIL_Q.nuke * gilEaMul(g), { c: 4, source: 4 });
       gilEaConsume(g);
-      addFx(g, FX.CRACKS, ea.x, 0, ea.z, GIL_Q.hold, 1, rnd() * 6, 4);
+      addFx(g, FX.CRACKS, gx, 0, gz, GIL_Q.hold, 1, rnd() * 6, 4);
       // DoT listrik merah — kini habis BERSAMAAN dengan efek lain (sebelum Gilgamesh turun); damage/tik dinaikkan agar total sama
-      g.zones.push({ x: ea.x, z: ea.z, r: 15, t: GIL_Q.hold, tick: 0.4 * GIL_Q.hold / 4.5, interval: 0.4 * GIL_Q.hold / 4.5, dmg: 75, c: 4, source: 4 });
+      g.zones.push({ x: gx, z: gz, r: 15, t: GIL_Q.hold, tick: 0.4 * GIL_Q.hold / 4.5, interval: 0.4 * GIL_Q.hold / 4.5, dmg: 75, c: 4, source: 4 });
 
-      addFx(g, FX.DOME, ea.x, 0, ea.z, 1.2, 22, 0, 4);
-      addFx(g, FX.RING, ea.x, 0.1, ea.z, 1, ARENA_R + 4, 0, 4);
-      sched(g, 0.2, () => addFx(g, FX.RING, ea.x, 0.1, ea.z, 1.1, ARENA_R + 8, 0, 6));
-      addFx(g, FX.ERUPTION, ea.x, 0, ea.z, 1, 14, 0, 4);
-      puff(g, 4, ea.x, 1, ea.z, 160, 22);
-      puff(g, 2, ea.x, 3, ea.z, 90, 14);
+      addFx(g, FX.DOME, gx, 0, gz, 1.2, 22, 0, 4);
+      addFx(g, FX.RING, gx, 0.1, gz, 1, ARENA_R + 4, 0, 4);
+      sched(g, 0.2, () => addFx(g, FX.RING, gx, 0.1, gz, 1.1, ARENA_R + 8, 0, 6));
+      addFx(g, FX.ERUPTION, gx, 0, gz, 1, 14, 0, 4);
+      puff(g, 4, gx, 1, gz, 160, 22);
+      puff(g, 2, gx, 3, gz, 90, 14);
       g.shake = 1.6;
       g.banner = { text: "ENUMA ELISH", t: 2 };
       sfx(g, "ea_boom");
@@ -7200,9 +7221,11 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   const wz = fZ * my + fX * mx;
   const qinStun = (g.qin?.stunT ?? 0) > 0 || regionStunned(g) || regionRooted(g);
   const bound = (g.king?.enkidu?.bind ?? 0) > 0 || (g.king?.hunt?.bind ?? 0) > 0 || qinStun;
-  p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted;
+  // REVISI: selama Enkidu → Tembok Babylon (F) Gilgamesh DIAM di tempat (tidak bisa jalan/dash)
+  const gilPlanted = g.active === 4 && !!g.gobWall;
+  p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted && !gilPlanted;
   const arthurE = g.active === 5 && h.eT > 0;
-  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked && !bound && !aliPlanted) {
+  if (dash && p.dashCd <= 0 && !g.ea && !arthurLocked && !bound && !aliPlanted && !gilPlanted) {
     const l = Math.hypot(wx, wz);
     p.dx = p.moving ? wx / l : Math.sin(p.yaw);
     p.dz = p.moving ? wz / l : Math.cos(p.yaw);
@@ -7252,6 +7275,9 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     else if (burst && g.active === 5 && h.qCd <= 0 && (g.arthurSeals ?? 0) < ARTHUR_SEAL.need) {
       // Excalibur masih tersegel: kumpulkan 13 segel dengan Seal Thirteen (R)
       g.banner = { text: `EXCALIBUR TERSEGEL — ${g.arthurSeals ?? 0}/${ARTHUR_SEAL.need} SEGEL (PAKAI SEAL THIRTEEN)`, t: 1.3 };
+    }
+    else if (burst && g.active === 4 && h.qCd <= 0 && !g.gilEaKey) {
+      g.banner = { text: "ENUMA ELISH TERKUNCI — LEPASKAN RAUNGAN EA (T) DULU", t: 1.3 };
     }
     else if (burst && h.qCd <= 0) { doBurst(g); heroVoice(g, "q"); }
     else if (skill && g.active === 2 && h.eT > 0 && !g.plunge) {
