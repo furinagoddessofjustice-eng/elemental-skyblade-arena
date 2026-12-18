@@ -31,7 +31,7 @@ describe("Gilgamesh v13", () => {
     // REVISI: tanpa Raungan Ea (T) dulu, Enuma Elish terkunci
     input.burst = true; step(g, input, 1 / 60); input.burst = false;
     expect(g.ea).toBeFalsy();
-    g.gilEaKey = true;
+    g.gilEaKey = true; g.gilEaEnergy = 100;
     input.burst = true; step(g, input, 1 / 60); input.burst = false;
     expect(g.ea).toBeTruthy();
     expect(g.gilEaKey).toBe(false); // kunci terpakai
