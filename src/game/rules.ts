@@ -359,7 +359,8 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
 /** REVISI v16: Raungan Ea kini topan berputar dari ujung Ea (seperti Break Fase 3 boss); damage di-nerf lagi
  *  (65.000 → 42.000, tick 2.800 → 1.800). Gate of Babylon 165 → 110 per senjata, Enkidu: Tembok Babylon 330 → 220,
  *  Enuma Elish 100.000 → 80.000. */
-export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, raise: 1.1, storm: 1.8, len: 36, half: 0.85, dmg: 42000, tick: 0.25, tickDmg: 1800, push: 70, height: 6 };
+// REVISI v10: kolom sirkuit naik (col) → runtuh dari atas jadi 1 garis ke kunci (fall) → portal emas, Ea jadi keluar (gate) → raungan
+export const GIL_T = { cd: 10, portal: 0, key: 0, red: 0, form: 0, col: 1.8, fall: 0.7, gate: 0.7, raise: 3.2, storm: 1.8, len: 36, half: 0.85, dmg: 42000, tick: 0.25, tickDmg: 1800, push: 70, height: 6 };
 /** REVISI v13 T: jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
  *  topan lebih lama (2.8 dtk), damage 90.000→130.000 & tick 5.000→7.000, mob terpental sampai tepi arena (`push` 60 m/dtk). */
 /** REVISI F "Enkidu: Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
