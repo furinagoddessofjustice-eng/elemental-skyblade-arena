@@ -1789,7 +1789,7 @@ function gilBreakUpdate(g: Game, dt: number) {
   if (g.active !== 4) { g.gilBreak = null; return; }
   if (b.t < T.raise) {
     // REVISI v15: tanpa sinematik kunci/langit merah — Ea langsung diangkat & berputar mengumpulkan raungan
-    if (Math.floor(b.t / 0.3) !== Math.floor(prev / 0.3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.2 + b.t * 0.3); }
+    if (Math.floor(b.t / 0.3) !== Math.floor(prev / 0.3)) { sfx(g, "ea_spin"); g.shake = Math.max(g.shake, 0.2 + Math.min(1.1, b.t * 0.35)); }
     const t = lockTarget(g, T.len);
     if (t) { const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; }
     p.yaw = Math.atan2(b.dx, b.dz);
