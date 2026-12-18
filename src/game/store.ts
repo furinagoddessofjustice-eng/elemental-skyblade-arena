@@ -90,6 +90,8 @@ export interface PracticeHud {
   wins: number; losses: number; gil: boolean; respawn: number;
   /** REVISI Gym Mode: status AI, telegraph merah, fase, overdrive, skill aktif (0 = tidak ada), perisai 0..1 */
   ai: "passive" | "spar" | "rival"; tele: boolean; phase: number; od: boolean; skill: number; shield: number;
+  /** REVISI: adu kekuatan Gilgamesh vs Enkidu (null = tidak aktif), canClash = tombol panggil tersedia */
+  clash: { ph: number; t: number; power: number } | null; canClash: boolean;
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
