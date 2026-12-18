@@ -73,7 +73,7 @@ export function createGilMeroFx() {
     root,
     update(g: Game, t: number) {
       const dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
-      const d = g.active === 4 ? g.gilMero?.dash ?? null : null, p = g.p, M = GIL_M;
+      const d0 = g.active === 4 ? g.gilMero?.dash ?? null : null, d = d0 && !d0.ea ? d0 : null, p = g.p, M = GIL_M; // REVISI: terjangan pusaran Ea tak memakai efek Merodach
       if (d) {
         const k = `${d.n}:${d.sx.toFixed(2)}:${d.sz.toFixed(2)}`;
         if (last.key !== k) { last.key = k; last.age = 0; }
