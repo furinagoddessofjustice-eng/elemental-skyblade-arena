@@ -74,9 +74,9 @@ describe("combined combat revision",()=>{
     damage(g,e,100,{source:4,c:4});expect(g.tele.some(t=>t.c===4&&t.v===2&&t.dur===1)).toBe(true);
   });
   it("the complete Ea cast produces its red ground zone",()=>{
-    const {g,e}=prepare();g.active=4;e.hp=e.maxHp=1e8;
+    const {g,e}=prepare();g.active=4;e.hp=e.maxHp=1e8;g.gilEaKey=true; // Raungan Ea sudah dilepas → Enuma Elish terbuka
     const input=idle();input.burst=true;
-    for(let i=0;i<200;i++)step(g,input,1/60);
+    for(let i=0;i<400;i++)step(g,input,1/60);
     expect(g.zones.some(z=>z.source===4&&z.c===4&&z.dmg===75)).toBe(true);
     expect(g.fx.some(f=>f.kind===FX.CRACKS)).toBe(true);
   });
