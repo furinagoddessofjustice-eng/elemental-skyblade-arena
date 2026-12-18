@@ -23,9 +23,9 @@ function arena() {
 describe("Gilgamesh playable", () => {
   it("T: Raungan Ea — CD 10 dtk, tanpa sinematik panjang, damage di-nerf tapi tetap sakit", () => {
     expect(HEROES[4]!.tCd).toBe(10);
-    expect(GIL_T.dmg).toBeGreaterThan(45000);
-    expect(GIL_T.tickDmg).toBeGreaterThan(2500);
-    expect(GIL_T.dmg).toBeLessThan(130000);
+    expect(GIL_T.dmg).toBeGreaterThan(30000);
+    expect(GIL_T.tickDmg).toBeGreaterThan(1200);
+    expect(GIL_T.dmg).toBeLessThan(65000);
     expect(GIL_T.raise).toBeLessThan(1.5);
   });
   it("F: Tembok Babylon seperti boss — grid lebar berlapis di BELAKANG Gilgamesh, CD 7", () => {
