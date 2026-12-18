@@ -69,7 +69,7 @@ export interface FaceStyle { iris: [string, string, string, string]; ring: strin
   /** REVISI v16 (opsional): posisi mata (x, y kepala) & ukuran iris — default = nilai lama (dipakai Firman). */
   ex?: number; ey?: number; irx?: number; iry?: number }
 export const RUKKHA_STYLE: FaceStyle = { iris: ["#0b4f31", "#178a4c", "#3fcf6e", "#b8ffc9"], ring: "rgba(6,52,30,0.9)", glow: "rgba(170,255,190,0.55)", pupil: "#03291a", leaf: true,
-  lash: "#26332d", lash2: "#4d5d54", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.3, male: false, mouth: "#c97a78", w: 152, h: 166, ex: 0.051, ey: -0.017, irx: 80, iry: 104 };
+  lash: "#26332d", lash2: "#4d5d54", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.17, male: false, mouth: "#c97a78", w: 130, h: 134, ex: 0.05, ey: -0.015, irx: 68, iry: 88 }; // REVISI: mata lebih anggun (tidak terlalu besar), rona tipis
 export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff", "#c9f2ff"], ring: "rgba(8,22,70,0.95)", glow: "rgba(150,225,255,0.6)", pupil: "#04112e", leaf: false,
   lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
 let ST: FaceStyle = RUKKHA_STYLE;
@@ -111,8 +111,14 @@ function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   const pg = x.createRadialGradient(ix, iy - 4, 2, ix, iy - 4, 36); pg.addColorStop(0, ST.pupil); pg.addColorStop(1, "rgba(5,60,34,0.0)");
   x.fillStyle = pg; x.beginPath(); x.ellipse(ix, iy - 4, 30, 40, 0, 0, Math.PI * 2); x.fill();
   // motif daun kecil di pupil (khas Dendro — bukan bintang)
-  x.fillStyle = ST.leaf ? "rgba(150,255,180,0.75)" : "rgba(0,0,0,0)";
-  x.beginPath(); x.moveTo(ix, iy - 26); x.quadraticCurveTo(ix + 15, iy - 4, ix, iy + 18); x.quadraticCurveTo(ix - 15, iy - 4, ix, iy - 26); x.fill();
+  // REVISI (render referensi): kilau BINTANG 4 sudut hijau-muda di pupil
+  if (ST.leaf) {
+    x.fillStyle = "rgba(205,255,215,0.85)";
+    const sy = iy - 2, R1 = 24, R0 = 6;
+    x.beginPath();
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 - Math.PI / 2, rr = k % 2 ? R0 : R1 * (k % 4 === 0 ? 1.15 : 0.8); x.lineTo(ix + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+    x.closePath(); x.fill();
+  }
   // bayangan kelopak atas di bola mata
   const sh = x.createLinearGradient(0, top, 0, top + 70); sh.addColorStop(0, "rgba(20,50,40,0.55)"); sh.addColorStop(1, "rgba(20,50,40,0)");
   x.fillStyle = sh; x.fillRect(cx - w * 1.2, top - 10, w * 2.4, 80);
@@ -132,7 +138,7 @@ function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   x.bezierCurveTo(cx + s * w * 0.5, top - 6, cx - s * w * 0.72, top + 2, cx - s * w * 1.0, cy + 10);
   x.closePath(); x.fill();
   x.strokeStyle = LASH; x.lineCap = "round"; x.lineWidth = 7;
-  for (let k = 0; k < (ST.male ? 0 : 3); k++) { const bx = cx + s * w * (0.55 + k * 0.2), by = top - 14 + k * 14; x.beginPath(); x.moveTo(bx, by + 6); x.quadraticCurveTo(bx + s * 18, by - 10, bx + s * (30 + k * 6), by - 16 + k * 4); x.stroke(); }
+  for (let k = 0; k < (ST.male || ST.leaf ? 0 : 3); k++) { const bx = cx + s * w * (0.55 + k * 0.2), by = top - 14 + k * 14; x.beginPath(); x.moveTo(bx, by + 6); x.quadraticCurveTo(bx + s * 18, by - 10, bx + s * (30 + k * 6), by - 16 + k * 4); x.stroke(); }
   // lipatan kelopak
   x.strokeStyle = "rgba(170,120,110,0.55)"; x.lineWidth = 4;
   x.beginPath(); x.moveTo(cx - s * w * 0.6, top - 34); x.quadraticCurveTo(cx + s * w * 0.2, top - 56, cx + s * w * 0.95, top - 24); x.stroke();
