@@ -1502,7 +1502,10 @@ export function gilgamesh(): HeroView & { rig: Rig } {
       const T1=GIL_Q.rise,T2=T1+GIL_Q.spin,T3=T2+GIL_Q.strike;
       if(e.t<T1){r.armR.rotation.set(-1.4,0,-0.1);r.armL.rotation.set(0.2,0,0.45);fores[1]!.rotation.x=-0.3;}
       else if(e.t<T2){r.armR.rotation.set(-PI+0.15,0,-0.1);fores[1]!.rotation.x=-0.05;r.armL.rotation.set(0.2,0,0.45);r.head.rotation.x=-0.35;}
-      else if(e.t<T3+0.3){r.armR.rotation.set(-0.45,0,-0.15);fores[1]!.rotation.x=-0.1;r.armL.rotation.set(0.3,0,0.3);r.head.rotation.x=0.25;r.torso.rotation.x=0.2;}
+      else if(e.t<T3+0.3){
+        // REVISI: Ea dibidik LURUS ke titik hantaman (gx,gz) — sudut lengan dihitung dari tinggi & jarak target
+        const ge=e as {gx?:number;gz?:number},D=ge.gx!==undefined?Math.hypot(ge.gx-g.p.x,(ge.gz??0)-g.p.z):0,aimA=Math.atan2(D,g.p.y+2.6);
+        r.armR.rotation.set(-Math.max(0.05,aimA-0.2),0,-0.15);fores[1]!.rotation.x=-0.1;r.armL.rotation.set(0.3,0,0.3);r.head.rotation.x=0.25;r.torso.rotation.x=0.2;}
       else{
         // turun pelan & berwibawa: Ea diturunkan ke samping, tangan kiri di pinggang, jubah berkibar ke atas
         r.armR.rotation.set(-0.35,0,-0.35);fores[1]!.rotation.x=-0.25;r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.2;r.head.rotation.set(0.15,0,0);
@@ -2613,11 +2616,13 @@ function rukkhadevata(): HeroView {
   // REVISI v16 dada BULAT penuh (bukan tonjolan gaussian yang lancip): kubah elips — bagian bawah penuh & membulat
   // (lipatan bawah jelas), bagian atas melandai halus ke tulang selangka, sedikit mengarah ke luar.
   const bust = (x: number, y: number) => {
-    const ax = Math.abs(x), cy0 = 0.312, dx = (ax - 0.061) / 0.058, dy = (y - cy0) / (y < cy0 ? 0.052 : 0.078);
+    // REVISI v19: dada lebih TERANGKAT (pusat 0.312 → 0.33), lebih penuh & SIMETRIS sempurna (|x|),
+    // dua kubah hampir bertemu di tengah → lekuk belahan dada yang jelas di antara keduanya
+    const ax = Math.abs(x), cy0 = 0.33, dx = (ax - 0.058) / 0.056, dy = (y - cy0) / (y < cy0 ? 0.05 : 0.072);
     const d2 = dx * dx + dy * dy;
     if (d2 >= 1) return 0;
-    const k = 1 - d2, shape = y < cy0 ? k ** 0.55 : k ** 1.25;
-    return 0.063 * shape * (1 - 0.15 * Math.max(0, -dx));
+    const k = 1 - d2, shape = y < cy0 ? k ** 0.5 : k ** 1.15;
+    return 0.07 * shape * (1 - 0.12 * Math.max(0, -dx));
   };
   const tSurf = (th: number, y: number, off = 0): V3 => {
     const s = Math.sin(th), c = Math.cos(th), sx = Math.sign(s) * Math.abs(s) ** EXP, cz = Math.sign(c) * Math.abs(c) ** EXP;
@@ -2628,7 +2633,8 @@ function rukkhadevata(): HeroView {
   // garis leher sweetheart: naik menutup dada, menukik lembut di tengah, lebih rendah di punggung
   const neckY = (th: number) => {
     const s = Math.sin(th), c = Math.cos(th), x = tX(0.37) * Math.sign(s) * Math.abs(s) ** EXP, ax = Math.abs(x);
-    const fr = 0.37 + 0.014 * Math.exp(-(((ax - 0.057) / 0.03) ** 2)) - 0.03 * Math.exp(-((x / 0.022) ** 2));
+    // REVISI v19: bustier SWEETHEART — tepi gaun melengkung di atas tiap dada lalu menukik DALAM di tengah (belahan dada terlihat)
+    const fr = 0.36 + 0.017 * Math.exp(-(((ax - 0.058) / 0.034) ** 2)) - 0.042 * Math.exp(-((x / 0.019) ** 2));
     return 0.335 + (fr - 0.335) * sm3((c + 0.25) / 0.75);
   };
   {
@@ -2671,6 +2677,17 @@ function rukkhadevata(): HeroView {
   dec.add(taper(belt(0, 0.006), 0.0085, 0.0085, 120, 6), GOLD).add(taper(belt(-0.017, 0.005), 0.0045, 0.0045, 120, 5), BRONZE)
     .add(plate([[0, 0.02], [0.018, -0.004], [0, -0.042], [-0.018, -0.004]], 0.005, 0.002), GOLD, onT(0, 0.045, 0.012))
     .add(gem(0.009, 0.026), EM, onT(0, 0.043, 0.018), Z, 1, "glow");
+  // REVISI v19 KALUNG (render referensi): choker emas ganda di leher + kerah emas berbentuk V dengan permata toska,
+  // dan rantai tipis yang menjuntai simetris ke tulang selangka
+  dec.add(hring(0.0335, 0.0052, TAU, 48), GOLD, [0, 0.548, 0], [PI / 2, 0, 0])
+    .add(hring(0.0325, 0.0032, TAU, 48), BRONZE, [0, 0.534, 0], [PI / 2, 0, 0])
+    .add(plate([[-0.02, 0.004], [0.02, 0.004], [0.011, -0.016], [0, -0.034], [-0.011, -0.016]], 0.004, 0.0015), GOLD, [0, 0.54, 0.031], [-0.18, 0, 0])
+    .add(gem(0.0065, 0.016), TEAL, [0, 0.526, 0.037], Z, 1, "glow");
+  for (const sd of [-1, 1]) {
+    dec.add(taper([[sd * 0.03, 0.536, 0.014], onT(sd * 0.045, 0.495, 0.004), onT(sd * 0.03, 0.47, 0.004), onT(0, 0.455, 0.005)], 0.0022, 0.0022, 20, 5), GOLD)
+      .add(plate([[0, 0.006], [0.007, -0.004], [0, -0.016], [-0.007, -0.004]], 0.003, 0.001), GOLD, onT(sd * 0.05, 0.5, 0.007));
+  }
+  dec.add(gem(0.0055, 0.014), EM, onT(0, 0.45, 0.009), Z, 1, "glow");
   noInk(dec.build(r.torso));
   // tato daun toska bercahaya di dada atas & tulang selangka
   const tat = new PB();
