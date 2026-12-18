@@ -1240,7 +1240,7 @@ function buildEa(parent: THREE.Object3D, y = -0.62) {
   // dengan ukiran biru yang menyapu ke arah gagang, gagang emas tipis, pommel kapak kecil, ujung bilah kecil & ramping.
   // Ukuran diperkecil (total ±1.45 unit, sebelumnya ±2.2) agar proporsional dengan tubuh Gilgamesh.
   const ea = grp(parent, 0, y, 0);
-  ea.rotation.x = PI;
+  ea.rotation.x = PI; ea.name = "ea-grip";
   const BLADE0 = 0.36, SEG_H = 0.24, RR = 0.043, BLADE1 = BLADE0 + SEG_H * 3;
   const tip = grp(ea, 0, BLADE1 + 0.09, 0);
   tip.name = "ea-charge-tip";
@@ -1486,7 +1486,9 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     aura.material.opacity=g.gate||g.ea||g.gobWall?0.35:0.2+Math.sin(a.t*3.5)*0.06;
     gateAura.visible=gateVeil.visible=!!g.gate;gateAura.material.opacity=0.28+Math.sin(a.t*3)*0.035;gateAura.scale.set(3.4,4.6,1);
     const e=g.ea,bk=g.gilBreak,wall=g.gobWall,md=hero?(g as Game).gilMero?.dash??null:null;
-    ea.visible=(!!e||(!!bk&&bk.t>=K3))&&!md;
+    // REVISI v10: saat T, Ea BELUM ada selama kolom sirkuit — baru keluar dari portal emas (tumbuh dari genggaman)
+    const eaG0=GIL_T.col+GIL_T.fall+GIL_T.gate*0.2,eaGrow=bk&&!e?Math.max(0,Math.min(1,(bk.t-eaG0)/(GIL_T.gate*0.65))):1;
+    ea.visible=(!!e||(!!bk&&bk.t>=K3&&eaGrow>0.01))&&!md;ea.scale.setScalar(0.02+0.98*eaGrow*eaGrow*(3-2*eaGrow));
     meroGrp.visible=!!md;if(md)meroAuraMat.opacity=0.18+Math.sin(a.t*6)*0.06;
     if(bk&&!e){
       // T: tangan kanan terulur ke portal & memutar kunci → kunci diangkat ke langit (langit merah) → Ea terbentuk → diayunkan
