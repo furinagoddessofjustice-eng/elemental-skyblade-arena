@@ -234,6 +234,13 @@ export function createGilEaFx() {
   const tipFunnel = tipFunMats.map((m, i) => { const me = new THREE.Mesh(coneGeo(1), m); me.renderOrder = 8 - i; me.visible = false; root.add(me); return me; });
   // ===== REVISI v17 HD: petir alami bercabang + pusaran shader ala Enuma Elish vs Iskandar (Fate/Zero)
   const bolt = createLightningHD(160); root.add(bolt.mesh);
+  // REVISI Q: 2 petir EMAS raksasa dari langit menyambar ujung Ea lalu MENYATU jadi bola cahaya emas terang
+  const goldBolt = createLightningHD(24, 0xffb52a, 0xfffbe6); root.add(goldBolt.mesh);
+  const goldOrb = glowSprite(0xffcf4a, 6, 0), goldOrbCore = glowSprite(0xfffbe8, 2.4, 0), goldHalo = glowSprite(0xffa820, 14, 0);
+  root.add(goldOrb, goldOrbCore, goldHalo);
+  const goldRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 64), add(0xffe08a, 0)); root.add(goldRing);
+  // titik asal tiap petir di langit (kiri & kanan, tinggi) — relatif terhadap ujung Ea
+  const BOLT_SRC = [[-11, 16, 4], [12, 17, -5]] as const;
   const circuit = createCircuitColumn(); root.add(circuit.root);
   let qAimed = false;
   let hdBoltT = 0, hdSkyT = 0, hdGroundT = 0;
@@ -288,17 +295,43 @@ export function createGilEaFx() {
   const keyBody = new THREE.Group(); key.add(keyBody);
   const GK = 0xe8b844, GK2 = 0xb8841e;
   const at = (m: THREE.Mesh, z: number) => { m.position.z = z; return m; };
-  keyBody.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 10, 32), gold(GK)), -0.78));
-  keyBody.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 24), gold(GK2)), -0.78));
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.2, 12).rotateX(PI / 2), gold(GK)); keyBody.add(shaft);
-  for (let i = 0; i < 4; i++) keyBody.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.014, 6, 16), gold(GK2)), -0.45 + i * 0.22));
-  const keyBits: THREE.Mesh[] = [];
-  for (let i = 0; i < 3; i++) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.16, 14).rotateX(PI / 2), gold(0x0b0a10)); seg.position.z = 0.62 + i * 0.17; keyBody.add(seg); keyBits.push(seg);
-    const line = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.01, 4, 20), add(0xff2414, 0.95)); line.position.z = 0.62 + i * 0.17; keyBody.add(line);
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.08), gold(GK)); tooth.position.set(i % 2 ? 0.1 : -0.1, 0, 0.62 + i * 0.17); keyBody.add(tooth);
+  // REVISI (gambar referensi Fate/Zero): kunci Ea emas logam — gagang SILINDER berukir balok-balok mekanis, piringan
+  // pelindung bundar ber-bingkai, lalu bilah PIPIH lebar bergerigi (anak tangga & celah persegi, takik bundar di sisi).
+  // Ukuran dibuat lebih ringkas (±1,25 unit) agar tidak terlalu besar di genggaman.
+  const metal = (c: number, em: number) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.75, roughness: 0.26, emissive: em, emissiveIntensity: 0.55, fog: false });
+  const KG = metal(0xf3c14a, 0x6a4200), KG2 = metal(0xcf951f, 0x4a2c00), KHOLE = new THREE.MeshBasicMaterial({ color: 0x4a2c06, fog: false });
+  const kb = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); keyBody.add(me); return me; };
+  // gagang silinder + kelompok balok mekanis di permukaannya
+  kb(new THREE.CylinderGeometry(0.12, 0.12, 0.34, 20).rotateX(PI / 2), KG2, 0, 0, -0.5);
+  kb(new THREE.CylinderGeometry(0.135, 0.135, 0.04, 20).rotateX(PI / 2), KG, 0, 0, -0.66);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU + (i % 2) * 0.2, rr = 0.12 + (i % 3) * 0.012, z = -0.62 + (i % 4) * 0.075;
+    const bx = kb(new THREE.BoxGeometry(0.06 + (i % 3) * 0.015, 0.05 + (i % 2) * 0.02, 0.07 + (i % 4) * 0.012), i % 3 ? KG : KG2, Math.cos(a) * rr, Math.sin(a) * rr, z);
+    bx.rotation.z = a;
   }
-  const keyGlow = glowSprite(0xff2a14, 2.2, 0); key.add(keyGlow); keyGlow.position.z = 0.75;
+  // piringan pelindung bundar + bingkai ganda
+  kb(new THREE.CylinderGeometry(0.22, 0.22, 0.035, 36).rotateX(PI / 2), KG, 0, 0, -0.3);
+  kb(new THREE.TorusGeometry(0.22, 0.018, 8, 40), KG2, 0, 0, -0.29);
+  kb(new THREE.TorusGeometry(0.15, 0.01, 6, 36), KG2, 0, 0, -0.275);
+  // leher pendek & bilah pipih lebar
+  kb(new THREE.BoxGeometry(0.11, 0.07, 0.12), KG, 0.02, 0, -0.22);
+  kb(new THREE.BoxGeometry(0.3, 0.055, 0.74), KG, 0, 0, 0.2);
+  // takik bundar di kedua sisi bilah (dekat pangkal & ujung) — tampak seperti lubang
+  for (const [x, z] of [[0.15, 0.0], [-0.15, 0.05], [0.15, 0.46], [-0.15, 0.5]] as const) {
+    kb(new THREE.CylinderGeometry(0.045, 0.045, 0.058, 16), KHOLE, x, 0, z);
+  }
+  // gerigi "anak tangga" di permukaan atas + celah persegi gelap di antaranya
+  for (let i = 0; i < 6; i++) {
+    const z = 0.04 + i * 0.075, w = 0.12 + ((i * 3) % 4) * 0.03;
+    kb(new THREE.BoxGeometry(w, 0.035, 0.034), KG2, (i % 2 ? 0.04 : -0.03), 0.04, z);
+    if (i % 2 === 0 && i < 5) kb(new THREE.BoxGeometry(0.05, 0.058, 0.04), KHOLE, i % 4 ? -0.07 : 0.07, 0, z + 0.037);
+  }
+  // ujung bilah berundak (gigi kunci)
+  kb(new THREE.BoxGeometry(0.2, 0.055, 0.06), KG, 0.05, 0, 0.6);
+  kb(new THREE.BoxGeometry(0.09, 0.055, 0.05), KG, -0.09, 0, 0.59);
+  kb(new THREE.BoxGeometry(0.06, 0.07, 0.04), KG2, 0.12, 0, 0.66);
+  void GK; void GK2; void at;
+  const keyGlow = glowSprite(0xff2a14, 1.8, 0); key.add(keyGlow); keyGlow.position.z = 0.45;
   const keyGold = glowSprite(0xffd257, 2.6, 0); key.add(keyGold);
   // tirai sirkuit merah turun dari langit (melingkar), seperti Fate/Zero
   const curtainTex = (() => {
@@ -486,7 +519,7 @@ export function createGilEaFx() {
     //  3) GATE : portal emas bersinar terbuka di genggaman, kunci tenggelam, Ea yang sudah jadi keluar dari portal
     const C1 = GIL_T.col, C2 = C1 + GIL_T.fall, C3 = C2 + GIL_T.gate;
     const G = playableEaGrip.ok ? playableEaGrip : { x: p.x, y: p.y + 2.6, z: p.z };
-    const keyTipY = G.y + 1.15;
+    const keyTipY = G.y + 0.5 + 0.66 * 0.8; // REVISI: ujung kunci baru (lebih ringkas)
     const colRev = Math.min(1, b.t / (C1 * 0.7)), coll = b.t < C1 ? 0 : Math.min(1, (b.t - C1) / GIL_T.fall);
     const cOp = b.t < C2 ? Math.min(1, b.t / 0.25) : 0;
     if (cOp > 0) circuit.set(G.x, keyTipY, G.z, colRev, cOp, t, coll); else circuit.hide();
@@ -497,9 +530,9 @@ export function createGilEaFx() {
       // kunci tegak di genggaman; saat portal terbuka, kunci tenggelam & mengecil ke dalam portal
       const sink = Math.min(1, gk / 0.3);
       key.visible = sink < 0.98;
-      key.position.set(G.x, G.y + 0.55 - sink * 0.5, G.z); _q.set(G.x, G.y + 5, G.z); key.lookAt(_q);
+      key.position.set(G.x, G.y + 0.5 - sink * 0.45, G.z); _q.set(G.x, G.y + 5, G.z); key.lookAt(_q);
       keyBody.rotation.z = t * (b.t < C1 ? 1.5 : 6);
-      key.scale.setScalar(1.05 * (1 - sink * 0.9));
+      key.scale.setScalar(0.8 * (1 - sink * 0.9));
       keyGlow.material.opacity = (0.5 + coll * 0.5) * (1 - sink) * (0.8 + Math.sin(t * 30) * 0.2); keyGlow.scale.setScalar(1.6 + coll * 2.4);
       keyGold.material.opacity = 0.35 * (1 - sink);
       // portal emas horizontal di genggaman, Ea tumbuh keluar menembus portal
@@ -613,7 +646,7 @@ export function createGilEaFx() {
     scarLines.forEach((m) => { const kk = m.userData["k"] as number; m.position.x = kk * W * 0.22; m.rotation.y = -kk * GIL_T_HALF * 0.35; m.scale.set(1, 1, L * (0.75 + 0.05 * Math.abs(kk))); });
     scarGold.opacity = 0.7 * k;
   };
-  const hideAll = () => { hideCrater(); bolt.clear(); circuit.hide(); qAimed = false; hideLayers(qSpin); hideLayers(qBeam); hideLayers(tVortex); hideLayers(tGather); tipShock.visible = tipShock2.visible = false; root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; tipFunnel.forEach((m) => { m.visible = false; }); };
+  const hideAll = () => { hideCrater(); bolt.clear(); goldBolt.clear(); goldOrb.material.opacity = goldOrbCore.material.opacity = goldHalo.material.opacity = 0; (goldRing.material as THREE.MeshBasicMaterial).opacity = 0; circuit.hide(); qAimed = false; hideLayers(qSpin); hideLayers(qBeam); hideLayers(tVortex); hideLayers(tGather); tipShock.visible = tipShock2.visible = false; root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; tipFunnel.forEach((m) => { m.visible = false; }); };
   let lastT = 0;
   return {
     root,
@@ -666,7 +699,7 @@ export function createGilEaFx() {
       tipGlow.position.set(tipX, tipY, tipZ); tipGlow.material.opacity = Math.min(0.7, ch * 0.9) * fadeA; tipGlow.scale.setScalar(1.8 + ch * 2.2 + Math.sin(t * 25) * 0.4);
       // pusaran angin melilit Ea saat diputar (menghadap ke atas), memudar saat Ea diarahkan ke bawah
       // REVISI v18: saat Ea dilancarkan ke bawah, pusaran atas & petir langit langsung hilang (tidak ada lagi efek berlebih di atas Ea)
-      if (aiming && !qAimed) bolt.clear();
+      if (aiming && !qAimed) { bolt.clear(); goldBolt.clear(); }
       qAimed = aiming;
       const spinOn = aiming ? 0 : Math.min(1, ea.t / T1);
       qSpin.forEach((l) => {
@@ -688,7 +721,7 @@ export function createGilEaFx() {
         galCore.material.opacity = 0.8 * fade; galCore.scale.setScalar(2 + ch * 3);
       }
       // ===== BERKAS Ea: dari UJUNG Ea lurus ke titik hantaman di tanah (tumbuh ke bawah saat Ea diarahkan)
-      const gx = ea.x, gz = ea.z, bLen = Math.max(1, Math.hypot(tipX - gx, tipY, tipZ - gz));
+      const gx = ea.gx ?? ea.x, gz = ea.gz ?? ea.z, bLen = Math.max(1, Math.hypot(tipX - gx, tipY, tipZ - gz));
       const beamOn = aiming ? (struck ? Math.max(0, 1 - Math.max(0, (u - 0.6) / 0.4)) : 1) : 0;
       const beamEnd = aiming ? Math.max(0.02, struck ? 1 : sp * sp) : 0;
       qBeam.forEach((l, i) => {
@@ -710,10 +743,16 @@ export function createGilEaFx() {
       hdBoltT -= dt; hdSkyT -= dt; hdGroundT -= dt;
       if (!aiming) {
         // saat Ea diputar: sambaran bercabang dari ujung Ea naik ke awan badai + percikan kecil di bilah Ea
-        if (hdSkyT <= 0 && ch > 0.15) {
-          hdSkyT = 0.1 + Math.random() * 0.12;
-          const a = Math.random() * TAU, r = 3 + Math.random() * 8;
-          bolt.strike(tipX, tipY + 0.3, tipZ, tipX + Math.cos(a) * r, tipY + 8 + Math.random() * 7, tipZ + Math.sin(a) * r, 0.42, 0.22, 3, 0.17);
+        // REVISI: TEPAT 2 petir besar dari langit — petir 1, lalu petir 2 — terus mengalir masuk ke ujung Ea sampai menyatu
+        const sT = ea.t - T1, S = GIL_Q.spin;
+        for (let k = 0; k < 2; k++) {
+          const on = sT >= S * (k ? GIL_Q.bolt2 : GIL_Q.bolt1) && sT < S * GIL_Q.merge + 0.15;
+          if (!on) continue;
+          const first = Math.abs(sT - S * (k ? GIL_Q.bolt2 : GIL_Q.bolt1)) < dt * 1.5;
+          if (first || Math.random() < dt * 22) {
+            const [ox, oy, oz] = BOLT_SRC[k]!;
+            goldBolt.strike(tipX + ox, tipY + oy, tipZ + oz, tipX, tipY + 0.2, tipZ, first ? 0.9 : 0.55, first ? 0.32 : 0.14, first ? 4 : 2, 0.2);
+          }
         }
         if (hdBoltT <= 0 && ch > 0.1) {
           hdBoltT = 0.06 + Math.random() * 0.06;
@@ -744,6 +783,23 @@ export function createGilEaFx() {
         }
       }
       bolt.update(dt, cam, struck ? Math.max(0, 1 - u * 0.9) : 1);
+      goldBolt.update(dt, cam, 1);
+      // bola cahaya emas di ujung Ea: tumbuh saat 2 petir masuk, MEMBESAR & menyilaukan saat menyatu, lalu dilancarkan
+      {
+        const S = GIL_Q.spin, sT = ea.t - T1;
+        const g1 = sT < S * GIL_Q.bolt1 ? 0 : Math.min(1, (sT - S * GIL_Q.bolt1) / (S * (GIL_Q.merge - GIL_Q.bolt1)));
+        const mg = sT < S * GIL_Q.merge ? 0 : Math.min(1, (sT - S * GIL_Q.merge) / 0.35);
+        const rel = aiming ? Math.max(0, 1 - (ea.t - T2) / (GIL_Q.strike + 0.4)) : 1;
+        const k = (0.35 * g1 + 0.65 * mg) * rel, fl = 0.85 + Math.sin(t * 38) * 0.15;
+        for (const m of [goldOrb, goldOrbCore, goldHalo]) m.position.set(tipX, tipY, tipZ);
+        goldOrb.material.opacity = Math.min(1, k * 1.1) * fl; goldOrb.scale.setScalar(1 + g1 * 2 + mg * 3.5);
+        goldOrbCore.material.opacity = Math.min(1, k * 1.3); goldOrbCore.scale.setScalar(0.6 + g1 + mg * 1.6);
+        goldHalo.material.opacity = 0.45 * mg * rel; goldHalo.scale.setScalar(8 + mg * 10 + Math.sin(t * 6) * 0.8);
+        // cincin kejut emas saat kedua petir menyatu
+        const rk = sT < S * GIL_Q.merge ? -1 : (sT - S * GIL_Q.merge) / 0.6;
+        goldRing.visible = rk >= 0 && rk < 1;
+        if (goldRing.visible) { goldRing.position.set(tipX, tipY, tipZ); goldRing.lookAt(cam.position); goldRing.scale.setScalar(0.5 + rk * 9); (goldRing.material as THREE.MeshBasicMaterial).opacity = (1 - rk) * 0.9; }
+      }
       skyFlash.position.set(tipX, tipY + 6, tipZ);
       skyFlash.material.opacity = (Math.random() < 0.04 + ch * 0.06 ? 0.1 + ch * 0.1 : skyFlash.material.opacity * 0.8) * fadeA;
       // hantaman: kawah + gelombang kejut berlapis di tanah, topan spiral melilit BERKAS (antara ujung Ea dan tanah)
