@@ -2595,7 +2595,7 @@ function rukkhadevata(): HeroView {
   const EM = 0x1fbf6a, TEAL = 0x7fe8ff, LEAF = 0xa8d987, LEAF2 = 0x86c873, GEMB = 0x6cc4ff;
   // ---- proporsi baru: pinggul lebih tinggi (kaki jenjang), leher lebih panjang, kepala lebih kecil
   r.hips.position.y = 1.0;
-  r.head.position.y = 0.66; r.head.scale.setScalar(0.8);
+  r.head.position.y = 0.66; r.head.scale.set(0.775, 0.8, 0.8); // REVISI v16: wajah sedikit lebih ramping (oval)
   r.armL.position.set(0.142, 0.418, -0.004); r.armR.position.set(-0.142, 0.418, -0.004);
   r.legL.position.set(0.058, 0, 0); r.legR.position.set(-0.058, 0, 0);
   const sm3 = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
@@ -2603,13 +2603,19 @@ function rukkhadevata(): HeroView {
 
   // ===== BADAN: satu permukaan parametrik (superelips per ketinggian) + dada dibentuk langsung di permukaan
   // y, setengah-lebar X, kedalaman depan Zf, kedalaman belakang Zb — bahu melandai halus ke leher (otot trapezius)
-  const TK = [[-0.07, 0.112, 0.08, 0.085], [0.04, 0.09, 0.066, 0.072], [0.14, 0.095, 0.069, 0.07], [0.24, 0.113, 0.078, 0.073],
+  // REVISI v16 lekuk: pinggang lebih ramping (0.095 → 0.083) & lebih tipis dari samping, pinggul tetap → siluet jam pasir
+  const TK = [[-0.07, 0.114, 0.08, 0.088], [0.04, 0.088, 0.062, 0.07], [0.135, 0.083, 0.06, 0.06], [0.24, 0.108, 0.074, 0.07],
     [0.33, 0.124, 0.08, 0.072], [0.4, 0.137, 0.072, 0.068], [0.438, 0.146, 0.06, 0.062], [0.468, 0.126, 0.05, 0.054],
     [0.495, 0.082, 0.045, 0.046], [0.515, 0.05, 0.042, 0.042], [0.535, 0.043, 0.04, 0.04]] as const;
   const tX = profileCurve(TK, 1), tZf = profileCurve(TK, 2), tZb = profileCurve(TK, 3), EXP = 2 / 2.35;
+  // REVISI v16 dada BULAT penuh (bukan tonjolan gaussian yang lancip): kubah elips — bagian bawah penuh & membulat
+  // (lipatan bawah jelas), bagian atas melandai halus ke tulang selangka, sedikit mengarah ke luar.
   const bust = (x: number, y: number) => {
-    const ax = Math.abs(x), gy = y < 0.318 ? Math.exp(-(((y - 0.318) / 0.04) ** 2)) : Math.exp(-(((y - 0.318) / 0.064) ** 2));
-    return 0.066 * gy * Math.exp(-(((ax - 0.058) / 0.047) ** 2));
+    const ax = Math.abs(x), cy0 = 0.312, dx = (ax - 0.061) / 0.058, dy = (y - cy0) / (y < cy0 ? 0.052 : 0.078);
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= 1) return 0;
+    const k = 1 - d2, shape = y < cy0 ? k ** 0.55 : k ** 1.25;
+    return 0.063 * shape * (1 - 0.15 * Math.max(0, -dx));
   };
   const tSurf = (th: number, y: number, off = 0): V3 => {
     const s = Math.sin(th), c = Math.cos(th), sx = Math.sign(s) * Math.abs(s) ** EXP, cz = Math.sign(c) * Math.abs(c) ** EXP;
