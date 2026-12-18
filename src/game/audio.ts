@@ -29,7 +29,7 @@ const IS_MOBILE = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|
 const MAX_VOICES = IS_MOBILE ? 18 : 26;
 /** REVISI v9: lama bunyi (detik) untuk SFX panjang — slot suara baru dibebaskan setelah bunyinya benar-benar selesai. */
 const SOUND_LEN: Record<string, number> = {
-  ea_spin: 2.3, king_laser: 3.5, ea_boom: 2.9, pillar: 1.7, holy_q: 2.1, qin_gong: 2.7, persia_horn: 1.9, ice_boom: 0.8,
+  ea_spin: 2.3, king_laser: 3.5, gil_axe: 0.7, gil_bow: 0.6, gil_grab: 1.0, gil_unlock: 1.4, ea_boom: 2.9, pillar: 1.7, holy_q: 2.1, qin_gong: 2.7, persia_horn: 1.9, ice_boom: 0.8,
   boss: 1.6, king_portal: 1.2, king_chain: 0.8, gil_gate: 1.1, ascend: 1.4, over: 1.4, thunder: 1.0, chain: 0.8, obs_boom: 0.7,
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
@@ -137,6 +137,14 @@ const SOUNDS: Record<string, () => void> = {
   reaction: () => { tone(1047,.18,"triangle",.1,523);noise(.16,.09,"highpass",2800,800); },
   gil_shot: () => { tone(1800, 0.12, "triangle", 0.06, 700); noise(0.12, 0.08, "highpass", 3000, 6000, 1); },
   gil_hit: () => {tone(1250,.18,"triangle",.06,900);tone(2500,.08,"sine",.035,1700);noise(.05,.07,"bandpass",4200,1600,2);},
+  // REVISI v19 Gilgamesh: suara tiap senjata combo Raja Pahlawan + genggam Ea + kunci Enuma Elish terbuka
+  gil_sword: () => { noise(0.22, 0.2, "bandpass", 5200, 1400, 1.6); tone(1568, 0.25, "sine", 0.05, 1046); tone(2093, 0.18, "triangle", 0.03, 1568, 0.03); },
+  gil_spear: () => { noise(0.18, 0.22, "highpass", 3000, 7000, 1.2); tone(880, 0.16, "sawtooth", 0.04, 1760); tone(1318, 0.3, "sine", 0.05, 1318, 0.05); },
+  gil_axe: () => { tone(70, 0.6, "sine", 0.45, 32); noise(0.35, 0.32, "lowpass", 1800, 160, 1); noise(0.2, 0.18, "bandpass", 3200, 900, 1.4); tone(659, 0.5, "sine", 0.04, 523, 0.04); },
+  gil_keris: () => { noise(0.2, 0.18, "bandpass", 3800, 7600, 2); tone(1175, 0.22, "triangle", 0.045, 2349); },
+  gil_bow: () => { noise(0.08, 0.15, "lowpass", 900, 300, 1); tone(2637, 0.4, "sine", 0.06, 1318, 0.04); tone(110, 0.3, "sine", 0.25, 55, 0.04); noise(0.3, 0.16, "highpass", 4000, 9000, 1, 0.04); [1568, 2093, 2637].forEach((f, i) => tone(f, 0.5, "sine", 0.025, f, 0.08 + i * 0.03)); },
+  gil_grab: () => { tone(98, 0.9, "sine", 0.35, 60); noise(0.4, 0.2, "lowpass", 900, 120, 1); [523, 659, 784].forEach((f, i) => tone(f, 0.8, "sine", 0.04, f, i * 0.05)); },
+  gil_unlock: () => { noise(0.12, 0.25, "bandpass", 3000, 800, 2); tone(196, 1.2, "sine", 0.3, 98); [784, 1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 1.0, "sine", 0.05, f, 0.06 + i * 0.07)); },
   gil_gate: () => [523, 784, 1047, 1568].forEach((f,i) => tone(f,0.9,"sine",0.1,f*1.01,i*0.07)),
   chain: () => { for(let i=0;i<8;i++) tone(1400+Math.random()*900,0.08,"square",0.04,1000,i*0.05); noise(0.5,0.12,"bandpass",2500,900,3); },
   ea_spin: () => { tone(220,2.2,"sawtooth",0.08,1800); tone(330,2.2,"square",0.04,2600,0.1); noise(2.2,0.1,"bandpass",800,6000,6); },
