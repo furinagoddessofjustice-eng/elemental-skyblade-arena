@@ -42,7 +42,7 @@ import { useSettings, type Quality } from "./settings";
 import { DASH, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
-import { Lock } from "lucide-react";
+import { Lock, LockOpen, KeyRound } from "lucide-react";
 import { held, input, joy } from "./input";
 import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopLobbyMusic } from "./audio";
 import { begin, game } from "./Game";
@@ -381,6 +381,61 @@ function LandscapePrompt() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** REVISI v19: ikon ulti Gilgamesh. Terkunci = ikon redup dililit rantai emas + gembok emas berukir.
+ *  Saat Raungan Ea dilepaskan: gembok TERBUKA & terlempar ke atas, rantai putus ke dua sisi, kilatan emas,
+ *  lalu ikon Enuma Elish menyala emas terus-menerus. */
+const GIL_ICON_CSS = `
+@keyframes gilLockFly{0%{transform:translate(-50%,-50%) scale(1);opacity:1}30%{transform:translate(-50%,-70%) scale(1.25) rotate(-12deg);opacity:1}100%{transform:translate(-50%,-260%) scale(.6) rotate(-40deg);opacity:0}}
+@keyframes gilChainL{0%{transform:translateX(0) rotate(-35deg);opacity:1}100%{transform:translateX(-26px) rotate(-70deg);opacity:0}}
+@keyframes gilChainR{0%{transform:translateX(0) rotate(35deg);opacity:1}100%{transform:translateX(26px) rotate(70deg);opacity:0}}
+@keyframes gilBurst{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.6);opacity:0}}
+@keyframes gilGlow{0%,100%{filter:drop-shadow(0 0 4px #ffd257) drop-shadow(0 0 10px rgba(255,190,60,.8))}50%{filter:drop-shadow(0 0 8px #fff1b0) drop-shadow(0 0 18px rgba(255,200,70,1))}}`;
+function GilEaIcon({ unlocked, icon }: { unlocked: boolean; icon: ReactNode }) {
+  const prev = useRef(unlocked);
+  const [burst, setBurst] = useState(0);
+  useEffect(() => {
+    if (unlocked && !prev.current) setBurst((k) => k + 1);
+    prev.current = unlocked;
+  }, [unlocked]);
+  const [anim, setAnim] = useState(false);
+  useEffect(() => {
+    if (!burst) return;
+    setAnim(true);
+    const id = window.setTimeout(() => setAnim(false), 1100);
+    return () => window.clearTimeout(id);
+  }, [burst]);
+  return (
+    <span className="relative flex size-10 items-center justify-center">
+      <style>{GIL_ICON_CSS}</style>
+      {unlocked ? (
+        <>
+          <span className="relative text-[#ffd257]" style={{ animation: "gilGlow 1.4s ease-in-out infinite" }}>{icon}</span>
+          {anim && (
+            <span key={burst} className="pointer-events-none absolute inset-0">
+              <span className="absolute inset-0 rounded-full border-2 border-[#ffe08a]" style={{ animation: "gilBurst .7s ease-out forwards" }} />
+              <span className="absolute inset-1 rounded-full bg-[#ffd257]/50" style={{ animation: "gilBurst .9s ease-out forwards" }} />
+              <span className="absolute left-0 top-1/2 h-[3px] w-1/2 rounded bg-gradient-to-r from-[#b8862a] to-[#ffe08a]" style={{ animation: "gilChainL .8s ease-out forwards" }} />
+              <span className="absolute right-0 top-1/2 h-[3px] w-1/2 rounded bg-gradient-to-l from-[#b8862a] to-[#ffe08a]" style={{ animation: "gilChainR .8s ease-out forwards" }} />
+              <LockOpen className="absolute left-1/2 top-1/2 size-5 text-[#ffe08a] drop-shadow-[0_0_6px_rgba(255,210,90,1)]" style={{ animation: "gilLockFly 1s ease-out forwards" }} />
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="text-[#c9a24a] opacity-30">{icon}</span>
+          {/* rantai emas menyilang */}
+          <span className="pointer-events-none absolute left-0 top-1/2 h-[3px] w-full -translate-y-1/2 rotate-[35deg] rounded bg-[repeating-linear-gradient(90deg,#ffd257_0_5px,#8a5e14_5px_7px)] opacity-90" />
+          <span className="pointer-events-none absolute left-0 top-1/2 h-[3px] w-full -translate-y-1/2 -rotate-[35deg] rounded bg-[repeating-linear-gradient(90deg,#ffd257_0_5px,#8a5e14_5px_7px)] opacity-90" />
+          <span className="absolute flex size-6 items-center justify-center rounded-md border border-[#ffe08a] bg-gradient-to-b from-[#ffe08a] to-[#b8862a] shadow-[0_0_8px_rgba(255,200,70,0.7)]">
+            <Lock className="size-3.5 text-[#4a2c06]" />
+          </span>
+          <KeyRound className="absolute -bottom-1 -right-1 size-3.5 text-[#ffd257] opacity-80" />
+        </>
+      )}
+    </span>
   );
 }
 
@@ -1311,7 +1366,7 @@ export function Hud() {
           {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
-        <Btn label={s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock || (s.active === 4 && !s.gilEaKey && !(st.qT > 0))} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+        <Btn label={s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
           {s.active === 5 ? (
             s.arthurSeals < ARTHUR_SEAL.need ? (
               // Excalibur masih tersegel: pedang redup + gembok
@@ -1326,10 +1381,16 @@ export function Hud() {
                 <Sword className="relative size-7 -rotate-45 text-holy drop-shadow-[0_0_8px_rgba(255,216,102,1)]" />
               </span>
             )
+          ) : s.active === 4 ? (
+            <GilEaIcon unlocked={!!s.gilEaKey || st.qT > 0} icon={<L.icon className="size-7" />} />
           ) : (
             <L.icon className={`size-7 ${L.text}`} />
           )}
         </Btn>
+        {s.active === 4 && (s.gilEaKey || st.qT > 0) && (
+          // REVISI v19: kunci Enuma Elish terlepas → tombol ulti dikelilingi cahaya emas berdenyut
+          <span className="pointer-events-none absolute right-[6.6rem] bottom-[5.6rem] size-16 animate-pulse rounded-full ring-2 ring-[#ffd257] shadow-[0_0_18px_6px_rgba(255,200,70,0.85),inset_0_0_12px_rgba(255,210,90,0.6)]" />
+        )}
         {s.active === 5 && s.arthurSeals >= ARTHUR_SEAL.need && (
           // cahaya emas berdenyut mengelilingi tombol ulti begitu 13 segel terbuka
           <span className="pointer-events-none absolute right-[6.6rem] bottom-[5.6rem] size-16 animate-pulse rounded-full ring-2 ring-holy shadow-[0_0_18px_6px_rgba(255,216,102,0.85),inset_0_0_12px_rgba(255,216,102,0.6)]" />
