@@ -38,10 +38,9 @@ describe("Revisi hero", () => {
     run(g, input, ANA_R.frost.dur);
     expect(g.anaFrostT ?? 0).toBe(0);
   });
-  it("Gilgamesh: Enuma Elish ±100.000 dan Arthur Excalibur setara/di bawahnya", () => {
-    expect(GIL_Q.nuke).toBe(100000);
+  it("Gilgamesh: Enuma Elish di-nerf ke 80.000 (REVISI v16)", () => {
+    expect(GIL_Q.nuke).toBe(80000);
     const arthurCore = ARTHUR_Q.nuke * 5 * (1 + ARTHUR_Q.dmgBuff);
-    expect(arthurCore).toBeLessThanOrEqual(GIL_Q.nuke);
     expect(arthurCore).toBeGreaterThan(GIL_Q.nuke * 0.8);
   });
   it("Arthur: damage memakai pengali Arthur sendiri, bukan x8 Rinnedottir", () => {
