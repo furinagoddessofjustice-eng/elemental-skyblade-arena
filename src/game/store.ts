@@ -88,6 +88,8 @@ export interface PracticeHud {
   dps: number; dps5: number;
   top: { hero: number; dmg: number }[];
   wins: number; losses: number; gil: boolean; respawn: number;
+  /** REVISI Gym Mode: status AI, telegraph merah, fase, overdrive, skill aktif (0 = tidak ada), perisai 0..1 */
+  ai: "passive" | "spar" | "rival"; tele: boolean; phase: number; od: boolean; skill: number; shield: number;
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
