@@ -3,7 +3,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createGame, startGame, startWorldBossTest, step, FX, loversReady, startPractice, setPracticeMode, resetPracticeMeter, practiceStats, setPracticeAI, setPracticeTele, practiceResetBoss, practiceCast, type PracticeAI } from "./engine";
+import { createGame, startGame, startWorldBossTest, step, FX, loversReady, startPractice, setPracticeMode, resetPracticeMeter, practiceStats, setPracticeAI, setPracticeTele, practiceResetBoss, practiceCast, practiceClash, practiceClashPress, clashHeight, type PracticeAI } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
 import { initAudio, play, setMasterVolume, setMusicEnabled, updateChapterBgm, stopGameplayMusic } from "./audio";
@@ -23,6 +23,8 @@ import { createAnaFrostFx } from "./scene/anaFrostFx";
 import { createGilEaFx } from "./scene/gilEaFx";
 import { createEaStrikeFx } from "./scene/eaStrikeFx";
 import { createEnkiduFx } from "./scene/enkiduFx";
+import { createGobStormFx } from "./scene/gobStormFx";
+import { createClashFx } from "./scene/clashFx";
 import { createGilMeroFx } from "./scene/gilMeroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
@@ -191,6 +193,9 @@ export function practiceAI(ai: PracticeAI) { setPracticeAI(game, ai); syncHud();
 export function practiceTele(on: boolean) { setPracticeTele(game, on); syncHud(); }
 export function practiceBossReset() { practiceResetBoss(game); syncHud(); }
 export function practiceSkill(n: number) { practiceCast(game, n); syncHud(); }
+/** REVISI Gym: panggil tantangan adu kekuatan Enkidu / tekan tombol khusus adu kekuatan */
+export function practiceClashStart() { practiceClash(game); syncHud(); }
+export function practiceClashButton() { practiceClashPress(game); syncHud(); }
 /** Keluar dari arena latihan tanpa menyentuh simpanan story. */
 export function leavePractice() { game.practice = null; game.enemies = []; game.tele = []; game.bfx = []; game.timed = []; game.phase = "menu"; useHud.setState({ phase: "menu", practice: null, paused: false }); }
 
@@ -266,6 +271,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const gilEaFx = useMemo(createGilEaFx, []);
   const eaStrikeFx = useMemo(createEaStrikeFx, []);
   const enkiduFx = useMemo(createEnkiduFx, []);
+  const gobStormFx = useMemo(createGobStormFx, []);
+  const clashFx = useMemo(createClashFx, []);
   const gilMeroFx = useMemo(createGilMeroFx, []);
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
@@ -277,7 +284,9 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
   const pierroCam = useRef(0);
   const pierroLook = useMemo(() => new THREE.Vector3(), []);
   const cineLook = useMemo(() => new THREE.Vector3(), []);
+  const clashWant = useMemo(() => new THREE.Vector3(), []);
   const exCam = useRef(0);
+  const clashCam = useRef(0);
   const exLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -471,7 +480,20 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       );
       c.lookAt(cineLook);
     }
-    const wantFov = 55 + exCam.current * (1 - cine.current) * 8 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8 + pierroCam.current * (1 - cine.current) * 20;
+    // REVISI GYM: kamera sinematik lebar ADU KEKUATAN Gilgamesh (langit) vs Enkidu (tanah)
+    const clash = game.practice?.clash;
+    clashCam.current += ((clash && clash.ph > 0 ? 1 : 0) - clashCam.current) * (1 - Math.exp(-2.2 * dt));
+    if (clash && clashCam.current > 0.002) {
+      const w = clashCam.current * clashCam.current * (3 - 2 * clashCam.current);
+      const gy = clashHeight(clash), mx = (clash.gx + clash.ex) / 2, mz = (clash.gz + clash.ez) / 2;
+      const lx = clash.ex - clash.gx, lz = clash.ez - clash.gz, ll = Math.hypot(lx, lz) || 1, sx = -lz / ll, sz = lx / ll;
+      const boom = clash.ph === 5 ? 1 - Math.min(1, clash.t / 0.6) * 0.4 : 1, sh5 = game.shake * 0.5;
+      const want = clashWant.set(mx + sx * 66 * boom - (lx / ll) * 8 + (Math.random() - 0.5) * sh5, 13 + gy * 0.5 + (Math.random() - 0.5) * sh5, mz + sz * 66 * boom - (lz / ll) * 8);
+      c.position.lerp(want, w);
+      cineLook.set(mx, gy * 0.5 + 2, mz);
+      c.lookAt(cineLook);
+    }
+    const wantFov = 55 + clashCam.current * 10 + exCam.current * (1 - cine.current) * 8 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8 + pierroCam.current * (1 - cine.current) * 20;
     if (Math.abs(c.fov - wantFov) > 0.01) { c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); }
 
     // 5. scene
@@ -501,6 +523,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("gilEaFx", () => { if (lobby) gilEaFx.root.visible = false; else gilEaFx.update(game, t, c); });
     guard("eaStrikeFx", () => { eaStrikeFx.root.visible = !lobby; if (!lobby) eaStrikeFx.update(game, t); });
     guard("enkiduFx", () => { enkiduFx.root.visible = !lobby && !!game.practice; if (!lobby) enkiduFx.update(game, t, dt, c); });
+    guard("gobStormFx", () => { if (lobby) gobStormFx.root.visible = false; else gobStormFx.update(game, t, dt, c); });
+    guard("clashFx", () => { if (lobby || !game.practice) clashFx.root.visible = false; else clashFx.update(game, t, dt, c); });
     guard("gilMeroFx", () => { if (lobby) gilMeroFx.root.visible = false; else gilMeroFx.update(game, t); });
     guard("anaFrostFx", () => { if (lobby) anaFrostFx.root.visible = false; else anaFrostFx.update(game, t, c); });
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
@@ -560,6 +584,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       <primitive object={gilEaFx.root} />
       <primitive object={eaStrikeFx.root} />
       <primitive object={enkiduFx.root} />
+      <primitive object={gobStormFx.root} />
+      <primitive object={clashFx.root} />
       <primitive object={gilMeroFx.root} />
     </>
   );
