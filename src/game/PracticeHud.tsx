@@ -1,0 +1,136 @@
+// ARENA LATIHAN (bukan story) — panel lobby, papan damage di layar, dan cincin Energi Ea Gilgamesh.
+import { Activity, Dumbbell, LogOut, Moon, RotateCcw, Swords, Target, Zap } from "lucide-react";
+import { HEROES } from "./rules";
+import { useHud, type PracticeHud } from "./store";
+import { beginPractice, leavePractice, practiceMode, practiceReset } from "./Game";
+import { withLoading } from "./loading";
+
+const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
+
+/** Isi panel "ARENA LATIHAN" di lobby. */
+export function PracticePanel() {
+  const party = useHud((s) => s.party);
+  const gil = party.includes(4);
+  const go = (mode: "dummy" | "duel") => withLoading("Arena Latihan · Oasis Malam", mode === "dummy" ? "Enkidu · Samsak" : "Enkidu · Duel", () => beginPractice(mode));
+  return (
+    <div className="flex flex-col gap-3 text-primary-foreground">
+      <div className="rounded-2xl border border-emerald-300/30 bg-linear-to-br from-emerald-900/50 via-ink/70 to-indigo-950/70 p-3">
+        <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-emerald-200 uppercase"><Moon className="size-3.5" /> Padang Pasir · Oasis Malam</p>
+        <p className="mt-1 font-display text-base font-black leading-tight">Enkidu — Rantai Surgawi</p>
+        <p className="mt-1 text-[11px] leading-snug text-primary-foreground/75">
+          Arena kosong 5× lebih luas dari arena biasa. Bukan bagian story — progres chapter tidak berubah. Semua hero bisa menguji damage maksimalnya di sini.
+        </p>
+        {gil && (
+          <p className="mt-2 rounded-lg border border-[#ffd257]/50 bg-[#ffd257]/10 px-2 py-1.5 text-[10px] font-bold text-[#ffe08a]">
+            Gilgamesh di party: FULL POWER (damage ×1.5, cooldown & Energi Ea lebih cepat). Enkidu jauh lebih tebal dan agresif saat duel.
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={() => go("dummy")}
+        className="flex items-center gap-3 rounded-xl border border-holy/60 bg-holy/15 px-3 py-3 text-left active:scale-[0.98]">
+        <Target className="size-6 shrink-0 text-holy" />
+        <span className="min-w-0">
+          <span className="block font-display text-sm font-black tracking-wider">SAMSAK ENKIDU</span>
+          <span className="block text-[10px] text-primary-foreground/70">Enkidu diam. Damage dihitung, HP-nya tidak berkurang.</span>
+        </span>
+      </button>
+      <button type="button" onClick={() => go("duel")}
+        className="flex items-center gap-3 rounded-xl border border-red-400/60 bg-red-500/15 px-3 py-3 text-left active:scale-[0.98]">
+        <Swords className="size-6 shrink-0 text-red-300" />
+        <span className="min-w-0">
+          <span className="block font-display text-sm font-black tracking-wider">AJAK DUEL ENKIDU</span>
+          <span className="block text-[10px] text-primary-foreground/70">Age of Babylon · Rantai Surgawi · Bilah Tulang · Enuma Elish. 3 bar nyawa.</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** Papan damage di layar selama arena latihan. */
+export function PracticeMeter({ p }: { p: PracticeHud }) {
+  const critRate = p.hits ? Math.round((p.crits / p.hits) * 100) : 0;
+  const row = (label: string, value: string, strong = false) => (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-[9px] tracking-wider text-primary-foreground/60 uppercase">{label}</span>
+      <span className={`font-display tabular-nums ${strong ? "text-sm font-black text-holy" : "text-[11px] font-bold"}`}>{value}</span>
+    </div>
+  );
+  return (
+    <div className="practice-meter pointer-events-auto absolute left-2 top-24 z-20 w-44 rounded-xl border border-holy/30 bg-ink/75 p-2 text-primary-foreground shadow-xl backdrop-blur-sm">
+      <p className="mb-1 flex items-center gap-1 font-display text-[10px] font-black tracking-[0.2em] text-holy">
+        <Activity className="size-3.5" /> PAPAN DAMAGE
+      </p>
+      {row("Total", fmt(p.total), true)}
+      {row("DPS", fmt(p.dps))}
+      {row("DPS 5 dtk", fmt(p.dps5))}
+      {row("Hit terbesar", fmt(p.maxHit))}
+      {row("Jumlah hit", `${p.hits}`)}
+      {row("Kritikal", `${p.crits} · ${critRate}%`)}
+      {row("Waktu", `${p.time.toFixed(1)} dtk`)}
+      {p.top.length > 1 && (
+        <div className="mt-1 border-t border-primary-foreground/10 pt-1">
+          {p.top.map((t) => (
+            <div key={t.hero} className="flex justify-between text-[9px]">
+              <span className="truncate text-primary-foreground/75">{HEROES[t.hero]?.name ?? "?"}</span>
+              <span className="tabular-nums">{p.total ? Math.round((t.dmg / p.total) * 100) : 0}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {p.mode === "duel" && <p className="mt-1 text-center text-[9px] text-primary-foreground/70">Menang {p.wins} · Kalah {p.losses}</p>}
+      <div className="mt-1.5 grid grid-cols-2 gap-1">
+        <button type="button" onClick={practiceReset} className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95">
+          <RotateCcw className="size-3" /> RESET
+        </button>
+        <button type="button" onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
+          className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}>
+          {p.mode === "dummy" ? <><Swords className="size-3" /> DUEL</> : <><Dumbbell className="size-3" /> SAMSAK</>}
+        </button>
+        <button type="button" onClick={leavePractice} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
+          <LogOut className="size-3" /> KELUAR ARENA
+        </button>
+      </div>
+      {p.gil && <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold text-[#ffd257]"><Zap className="size-3" /> GILGAMESH FULL POWER</p>}
+    </div>
+  );
+}
+
+const EA_RING_CSS = `
+@keyframes eaAura{0%,100%{box-shadow:0 0 14px 4px rgba(255,200,70,.85),0 0 26px 10px rgba(220,20,30,.55),inset 0 0 12px rgba(255,210,90,.6)}50%{box-shadow:0 0 22px 8px rgba(255,225,120,1),0 0 38px 16px rgba(255,30,40,.75),inset 0 0 16px rgba(255,80,60,.7)}}
+@keyframes eaSpin{to{transform:rotate(360deg)}}
+@keyframes eaBolt{0%,100%{opacity:0}8%,22%{opacity:1}30%{opacity:.2}38%{opacity:.95}50%{opacity:0}}`;
+/** Cincin Energi Ea di sekeliling tombol Q Gilgamesh. Mengisi merah-emas; penuh = aura emas & merah + petir hitam. */
+export function EaEnergyRing({ energy, unlocked, pos }: { energy: number; unlocked: boolean; pos: string }) {
+  const f = Math.max(0, Math.min(1, energy / 100));
+  const full = unlocked && f >= 1;
+  const R = 36, C = 2 * Math.PI * R;
+  return (
+    <span className={`pointer-events-none absolute ${pos} size-16`} aria-label={unlocked ? `Energi Ea ${Math.floor(f * 100)}%` : "Energi Ea terkunci"}>
+      <style>{EA_RING_CSS}</style>
+      {full && <span className="absolute inset-0 rounded-full ring-2 ring-[#ffd257]" style={{ animation: "eaAura 1.1s ease-in-out infinite" }} />}
+      <svg viewBox="0 0 80 80" className="absolute -inset-2 size-20 -rotate-90 overflow-visible">
+        <circle cx="40" cy="40" r={R} fill="none" stroke="rgba(0,0,0,.55)" strokeWidth="5" />
+        {unlocked && <circle cx="40" cy="40" r={R} fill="none" stroke="url(#eaGrad)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${C * f} ${C}`} style={{ filter: "drop-shadow(0 0 3px rgba(255,40,40,.9))" }} />}
+        <defs>
+          <linearGradient id="eaGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ff2a2a" /><stop offset="60%" stopColor="#ff7a2a" /><stop offset="100%" stopColor="#ffd257" />
+          </linearGradient>
+        </defs>
+      </svg>
+      {full && (
+        <svg viewBox="0 0 80 80" className="absolute -inset-3 size-22 overflow-visible" style={{ animation: "eaSpin 6s linear infinite" }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <g key={i} transform={`rotate(${i * 60} 40 40)`} style={{ animation: `eaBolt ${0.9 + (i % 3) * 0.25}s ${i * 0.17}s steps(1) infinite` }}>
+              <polyline points="40,-2 36,6 43,10 37,17 42,21" fill="none" stroke="#050005" strokeWidth="2.6" strokeLinejoin="bevel" />
+              <polyline points="40,-2 36,6 43,10 37,17 42,21" fill="none" stroke="#ff2a35" strokeWidth="0.8" strokeLinejoin="bevel" />
+            </g>
+          ))}
+        </svg>
+      )}
+      {unlocked && !full && (
+        <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-1.5 text-[9px] font-black tabular-nums text-red-300">EA {Math.floor(f * 100)}%</span>
+      )}
+      {full && <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-1.5 text-[9px] font-black text-[#ffd257]">EA PENUH</span>}
+    </span>
+  );
+}
