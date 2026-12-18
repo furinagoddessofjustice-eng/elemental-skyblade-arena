@@ -34,7 +34,7 @@ float pnoise(vec2 p, float P){
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }`;
 
-export interface VortexOpts { color: number; color2?: number; bands: number; twist: number; speed: number; flow?: number; rim?: number; dark?: boolean; hard?: number; opacity?: number }
+export interface VortexOpts { color: number; color2?: number; bands: number; twist: number; speed: number; flow?: number; rim?: number; dark?: boolean; hard?: number; opacity?: number; gain?: number }
 export type VortexMat = THREE.ShaderMaterial & { uniforms: { uTime: { value: number }; uOp: { value: number }; uEnd: { value: number }; uStart: { value: number } } };
 /** Shader pusaran: pita spiral (bands × twist) yang berputar (speed) + noise mengalir (flow), tepi silinder bercahaya (rim). */
 export function vortexMaterial(o: VortexOpts): VortexMat {
@@ -42,7 +42,7 @@ export function vortexMaterial(o: VortexOpts): VortexMat {
     uniforms: {
       uTime: { value: 0 }, uOp: { value: o.opacity ?? 0 }, uEnd: { value: 1 }, uStart: { value: 0 },
       uBands: { value: o.bands }, uTwist: { value: o.twist }, uSpeed: { value: o.speed }, uFlow: { value: o.flow ?? 2 },
-      uRim: { value: o.rim ?? 0.6 }, uHard: { value: o.hard ?? 0.5 },
+      uRim: { value: o.rim ?? 0.6 }, uHard: { value: o.hard ?? 0.5 }, uGain: { value: o.gain ?? 1 },
       uCol: { value: new THREE.Color(o.color) }, uCol2: { value: new THREE.Color(o.color2 ?? o.color) },
     },
     vertexShader: /* glsl */ `
@@ -55,7 +55,7 @@ export function vortexMaterial(o: VortexOpts): VortexMat {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uOp, uEnd, uStart, uBands, uTwist, uSpeed, uFlow, uRim, uHard;
+      uniform float uTime, uOp, uEnd, uStart, uBands, uTwist, uSpeed, uFlow, uRim, uHard, uGain;
       uniform vec3 uCol, uCol2;
       varying vec2 vUv; varying float vF;
       ${NOISE}
@@ -71,7 +71,10 @@ export function vortexMaterial(o: VortexOpts): VortexMat {
         float ends = smoothstep(uStart, uStart + 0.05, L) * (1.0 - smoothstep(uEnd - 0.12, uEnd, L));
         float rim = mix(1.0, pow(1.0 - vF, 1.3) * 1.5 + 0.12, uRim);
         float a = clamp(band * ends * rim * uOp, 0.0, 1.0);
-        vec3 col = mix(uCol2, uCol, band) * (1.0 + n2 * 0.35);
+        // garis tipis tajam di tepi pita (detail HD) + gain warna
+        float edge = smoothstep(0.08, 0.0, abs(stripe - 0.62)) * 0.6;
+        vec3 col = (mix(uCol2, uCol, band) * (1.0 + n2 * 0.35) + uCol * edge) * uGain;
+        a = clamp(a + edge * ends * uOp * 0.5, 0.0, 1.0);
         gl_FragColor = vec4(col, a);
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -182,5 +185,73 @@ export function createLightningHD(maxBolts = 64, glow = 0xff2412, core = 0xfff2e
       pA.needsUpdate = true; aA.needsUpdate = true;
     },
     clear() { bolts.forEach((b) => (b.on = false)); alpha.fill(0); aA.needsUpdate = true; },
+  };
+}
+// ===================================================================== KOLOM SIRKUIT EA (sebelum Raungan Ea)
+// REVISI v18: ala Fate/Zero — saat Ea diangkat, ratusan garis sirkuit merah-pink-magenta bersudut siku
+// mengalir NAIK dari ujung Ea ke langit, melebar ke atas seperti air terjun terbalik, dengan percikan cahaya.
+export interface CircuitColumn { root: THREE.Group; set(x: number, y: number, z: number, reveal: number, op: number, t: number): void; hide(): void }
+export function createCircuitColumn(traces = 110, height = 22): CircuitColumn {
+  const root = new THREE.Group(); root.visible = false;
+  type Seg = { s: number; m: THREE.Matrix4; mg: THREE.Matrix4; c: THREE.Color };
+  const segs: Seg[] = [];
+  const PAL = [0xff1e2e, 0xff2a5a, 0xff3f9a, 0xd24cff, 0xff6a2a, 0xffc0dc, 0xff1450];
+  const o = new THREE.Object3D(), A = new THREE.Vector3(), B = new THREE.Vector3();
+  const push = (a: THREE.Vector3, b: THREE.Vector3, s: number, w: number, c: THREE.Color) => {
+    const len = a.distanceTo(b); if (len < 1e-3) return;
+    o.position.copy(a).add(b).multiplyScalar(0.5); o.lookAt(b); o.scale.set(w, w, len); o.updateMatrix();
+    const m = o.matrix.clone(); o.scale.set(w * 5, w * 5, len); o.updateMatrix();
+    segs.push({ s, m, mg: o.matrix.clone(), c });
+  };
+  for (let k = 0; k < traces; k++) {
+    const th = Math.random() * Math.PI * 2, rx = Math.cos(th), rz = Math.sin(th), tx = -rz, tz = rx;
+    const spread = 0.25 + Math.random() * 0.75, H = height * (0.45 + Math.random() * 0.55);
+    const c = new THREE.Color(PAL[k % PAL.length]!).multiplyScalar(0.45 + Math.random() * 0.4);
+    const w = 0.03 + Math.random() * 0.035;
+    let r = 0.1 + Math.random() * 0.5, y = 0, tang = 0, s = Math.random() * 0.08;
+    A.set(rx * r, 0, rz * r);
+    while (y < H) {
+      // segmen vertikal panjang
+      const dy = 0.35 + Math.random() * 1.5; y += dy;
+      B.set(A.x, y, A.z); push(A, B, s, w, c); s += dy / height; A.copy(B);
+      // belokan siku: keluar (radial) atau menyamping (tangensial) → kolom melebar ke atas
+      const jog = (0.12 + Math.random() * 0.55) * (0.4 + (y / height) * 1.6) * spread;
+      if (Math.random() < 0.7) { r += jog; B.set(A.x + rx * jog, y, A.z + rz * jog); }
+      else { const sg = Math.random() < 0.5 ? -1 : 1; tang += jog * sg; B.set(A.x + tx * jog * sg, y, A.z + tz * jog * sg); }
+      push(A, B, s, w, c); s += jog / height; A.copy(B);
+    }
+  }
+  segs.sort((a, b) => a.s - b.s);
+  const N = segs.length, box = new THREE.BoxGeometry(1, 1, 1);
+  const mk = (op: number) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const im = new THREE.InstancedMesh(box, mat, N); im.frustumCulled = false; im.userData["noOutline"] = true; im.renderOrder = 9; root.add(im); return im;
+  };
+  const core = mk(1), glow = mk(0.18);
+  segs.forEach((sg, i) => { core.setMatrixAt(i, sg.m); glow.setMatrixAt(i, sg.mg); core.setColorAt(i, sg.c); glow.setColorAt(i, sg.c); });
+  core.instanceMatrix.needsUpdate = glow.instanceMatrix.needsUpdate = true;
+  // percikan cahaya di dalam kolom
+  const SP = 260, spPos = new Float32Array(SP * 3), spSeed = Array.from({ length: SP }, () => [Math.random(), Math.random(), Math.random()] as const);
+  const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute("position", new THREE.BufferAttribute(spPos, 3).setUsage(THREE.DynamicDrawUsage));
+  const cv = document.createElement("canvas"); cv.width = cv.height = 32; const cx = cv.getContext("2d")!;
+  const gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,170,210,0.8)"); gr.addColorStop(1, "rgba(255,40,120,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32);
+  const spMat = new THREE.PointsMaterial({ size: 0.32, map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+  const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; root.add(sparks);
+  return {
+    root,
+    set(x, y, z, reveal, op, t) {
+      root.visible = op > 0.003; root.position.set(x, y, z); root.rotation.y = t * 0.15;
+      const n = Math.max(0, Math.min(N, Math.floor(N * reveal)));
+      core.count = glow.count = n;
+      const fl = 0.85 + Math.sin(t * 37) * 0.1 + Math.sin(t * 13.7) * 0.05;
+      (core.material as THREE.MeshBasicMaterial).opacity = op * 0.6 * fl; (glow.material as THREE.MeshBasicMaterial).opacity = op * 0.1 * fl;
+      const top = height * Math.min(1, reveal * 1.05);
+      for (let i = 0; i < SP; i++) {
+        const [a, b, c] = spSeed[i]!, h = ((b + t * (0.15 + c * 0.25)) % 1) * top, ang = a * Math.PI * 2 + t * 0.4, rr = (0.2 + c * 0.8) * (0.3 + (h / height) * 7);
+        spPos[i * 3] = Math.cos(ang) * rr; spPos[i * 3 + 1] = h; spPos[i * 3 + 2] = Math.sin(ang) * rr;
+      }
+      spGeo.attributes["position"]!.needsUpdate = true; spMat.opacity = op * 0.9;
+    },
+    hide() { root.visible = false; },
   };
 }
