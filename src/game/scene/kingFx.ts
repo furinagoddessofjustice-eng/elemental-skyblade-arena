@@ -6,6 +6,7 @@ import { KING, organicArenaRadius, SECRET_STAGE } from "../rules";
 import { PB, box, cone, crystal, cyl, glowSprite, mats, oct, shard, sph, tor } from "./builders";
 import { kingAnchor } from "./worldBosses";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
+import { createGobPortalSet } from "./gobPortal";
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -186,12 +187,8 @@ export function createKingFx() {
   const Z0: [number, number, number] = [0, 0, 0];
   const geoOf = (b: PB, kind: "lit" | "glow" = "lit") => { const geo = b.geometry(kind); if (!geo) throw new Error("Missing Gilgamesh geometry"); return geo; };
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; root.add(m); return m; };
-  const portalGeo = geoOf(new PB().add(tor(1, 0.11, TAU, 28), GOLD, Z0, Z0, 1, "glow").add(tor(0.72, 0.04, TAU, 24), PALE, Z0, Z0, 1, "glow").add(tor(0.45, 0.03, TAU, 20), GOLD, Z0, Z0, 1, "glow"), "glow");
-  const portalRing = inst(portalGeo, mats().glow, MAX_PORTALS);
-  const portalDisc = inst(new THREE.CircleGeometry(0.95, 24), add(0xffc94a, 0.6), MAX_PORTALS);
-  const bloomSrc = glowSprite(GOLD, 1);
-  const portalCore = inst(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: bloomSrc.material.map, color: GOLD, transparent: true, opacity: 0.48, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), MAX_PORTALS);
-  bloomSrc.material.dispose();
+  // REVISI: portal GOB boss memakai tampilan Fate/Zero yang sama dengan Gilgamesh playable (gobPortal.ts)
+  const gobSet = createGobPortalSet(root, MAX_PORTALS);
 
   // ---------- harta senjata GOB (dibagi dengan Gilgamesh yang bisa dimainkan, lihat treasury.ts) ----------
   // 0 pedang, 1 tombak, 2 flamberge, 3 kapak ganda, 4-9 harta raksasa Vimana, 10 Merodach
@@ -712,15 +709,14 @@ export function createKingFx() {
 
     // portal (gaya in-game: tiga cincin emas + inti + pendar)
     let n = 0;
+    gobSet.begin();
     const portal = (x: number, y: number, z: number, ax: number, ay: number, az: number, sc: number) => {
       if (n >= MAX_PORTALS || sc <= 0.01) return;
       o.position.set(x, y, z);
       v.set(x + ax, y + ay, z + az);
       o.lookAt(v);
-      o.rotateZ(t * 1.5 + n);
-      o.scale.setScalar(sc);
-      o.updateMatrix();
-      portalRing.setMatrixAt(n, o.matrix); portalDisc.setMatrixAt(n, o.matrix); portalCore.setMatrixAt(n, o.matrix);
+      o.scale.setScalar(1);
+      gobSet.add(o, sc, t, n);
       n++;
     };
     k.portals.forEach((p, i) => portal(p.x, p.y, p.z, p.ax, p.ay, p.az, 1.2 * p.open * (p.s ?? 1) * (1 + Math.sin(t * 6 + i) * 0.05)));
@@ -844,7 +840,7 @@ export function createKingFx() {
     }
     spears.count = spearAura.count = nsp; spears.instanceMatrix.needsUpdate = spearAura.instanceMatrix.needsUpdate = true;
     // (Mahkota portal di belakang Gilgamesh saat Enuma Elish dihapus: langit badai & petir menggantikannya)
-    for (const m of [portalRing, portalDisc, portalCore]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+    gobSet.end();
     links.count = linkAura.count = nl; links.instanceMatrix.needsUpdate = linkAura.instanceMatrix.needsUpdate = true;
     linkAuraMat.opacity = 0.3 + Math.sin(t * 8) * 0.08;
 
