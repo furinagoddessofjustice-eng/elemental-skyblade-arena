@@ -12,6 +12,7 @@ import type { Game } from "../engine";
 import { PB, cone, cyl, crystal, glowSprite, mats, shard, sph, tor } from "./builders";
 import { treasureGeometries } from "./treasury";
 import { enkiduView } from "./enkiduView";
+import { ENKIDU } from "../rules";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -33,9 +34,10 @@ const GOLD = 0xffd257,
   PALE = 0xfff4c8,
   JADE = 0x46f08e;
 
-/** Lingkaran Gerbang (gaya sigil Gate of Babylon) — cincin emas, baji paku hijau, inti emas→hijau. */
-function gateTexture() {
-  const S = 256,
+/** REVISI: sigil Gerbang ENKIDU — sangat berbeda dari portal Gate of Babylon (cairan emas): inti hijau-giok gelap berpusar,
+ *  cincin sulur emas berdaun, kelopak teratai giok, untaian rantai kecil & paku huruf baji (cuneiform) di tepi. */
+export function gateTexture() {
+  const S = 512,
     c = S / 2,
     cv = document.createElement("canvas");
   cv.width = cv.height = S;
@@ -47,50 +49,107 @@ function gateTexture() {
     x.arc(c, c, r, 0, TAU);
     x.stroke();
   };
+  // inti: pusaran hijau-giok gelap → pendar emas di tengah
   const bg = x.createRadialGradient(c, c, 0, c, c, c);
-  bg.addColorStop(0, "rgba(255,246,200,0.95)");
-  bg.addColorStop(0.28, "rgba(255,206,80,0.55)");
-  bg.addColorStop(0.55, "rgba(70,240,142,0.28)");
+  bg.addColorStop(0, "rgba(255,250,215,1)");
+  bg.addColorStop(0.12, "rgba(170,255,200,0.85)");
+  bg.addColorStop(0.42, "rgba(20,140,90,0.55)");
+  bg.addColorStop(0.78, "rgba(10,70,50,0.32)");
   bg.addColorStop(1, "rgba(0,0,0,0)");
   x.fillStyle = bg;
   x.fillRect(0, 0, S, S);
-  ring(122, 6, "#ffd257");
-  ring(108, 2, "#7dffb4");
-  ring(70, 3, "#ffd257");
-  ring(30, 2, "#fff4c8");
-  x.fillStyle = "#ffe08a";
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * TAU;
-    x.save();
-    x.translate(c + Math.cos(a) * 90, c + Math.sin(a) * 90);
-    x.rotate(a);
-    x.fillRect(-2, -8, 4, 16);
-    x.restore();
-  }
-  x.fillStyle = "#5dffa0";
+  x.globalCompositeOperation = "lighter";
+  for (let arm = 0; arm < 6; arm++)
+    for (let i = 0; i < 70; i++) {
+      const u = i / 70,
+        a = arm * (TAU / 6) + u * 3.6,
+        rr = 20 + u * 150;
+      x.fillStyle = `rgba(${90 + u * 120},255,${150 + u * 50},${0.1 * (1 - u * 0.6)})`;
+      x.beginPath();
+      x.arc(c + Math.cos(a) * rr, c + Math.sin(a) * rr, 4 + u * 9, 0, TAU);
+      x.fill();
+    }
+  x.globalCompositeOperation = "source-over";
+  // kelopak teratai giok
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU;
     x.save();
-    x.translate(c + Math.cos(a) * 50, c + Math.sin(a) * 50);
+    x.translate(c, c);
     x.rotate(a);
+    const gr = x.createLinearGradient(0, 40, 0, 150);
+    gr.addColorStop(0, "rgba(140,255,190,0.85)");
+    gr.addColorStop(1, "rgba(30,160,100,0.05)");
+    x.fillStyle = gr;
     x.beginPath();
-    x.moveTo(-14, -7);
-    x.lineTo(14, 0);
-    x.lineTo(-14, 7);
-    x.closePath();
+    x.moveTo(0, 40);
+    x.quadraticCurveTo(26, 95, 0, 150);
+    x.quadraticCurveTo(-26, 95, 0, 40);
+    x.fill();
+    x.strokeStyle = "rgba(255,220,120,0.7)";
+    x.lineWidth = 1.5;
+    x.stroke();
+    x.restore();
+  }
+  // cincin sulur emas + daun
+  ring(176, 5, "#ffd257");
+  ring(166, 2, "#b8ffd4");
+  x.strokeStyle = "#ffe08a";
+  x.lineWidth = 3;
+  x.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const a = (i / 240) * TAU,
+      r = 190 + Math.sin(a * 18) * 7;
+    const px = c + Math.cos(a) * r,
+      py = c + Math.sin(a) * r;
+    if (i) x.lineTo(px, py);
+    else x.moveTo(px, py);
+  }
+  x.stroke();
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * TAU + 0.05,
+      r = 190 + Math.sin(a * 18) * 7;
+    x.save();
+    x.translate(c + Math.cos(a) * r, c + Math.sin(a) * r);
+    x.rotate(a + (i % 2 ? 0.9 : -0.9));
+    x.fillStyle = i % 2 ? "#5dffa0" : "#2fd47a";
+    x.beginPath();
+    x.ellipse(0, -9, 4.5, 10, 0, 0, TAU);
     x.fill();
     x.restore();
   }
-  x.strokeStyle = "#ffd257";
-  x.lineWidth = 2;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU + TAU / 24;
+  // untaian rantai kecil (oval bergantian)
+  x.strokeStyle = "#ffe9a8";
+  x.lineWidth = 2.2;
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * TAU;
+    x.save();
+    x.translate(c + Math.cos(a) * 214, c + Math.sin(a) * 214);
+    x.rotate(a + (i % 2 ? PI / 2 : 0));
     x.beginPath();
-    x.arc(c + Math.cos(a) * 104, c + Math.sin(a) * 104, 5, 0, TAU);
+    x.ellipse(0, 0, 9, 4.5, 0, 0, TAU);
     x.stroke();
+    x.restore();
   }
+  // paku cuneiform di tepi luar
+  x.fillStyle = "#ffd257";
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * TAU + 0.04;
+    x.save();
+    x.translate(c + Math.cos(a) * 238, c + Math.sin(a) * 238);
+    x.rotate(a + PI / 2);
+    x.beginPath();
+    x.moveTo(-5, -6);
+    x.lineTo(5, -6);
+    x.lineTo(0, 8);
+    x.closePath();
+    x.fill();
+    if (i % 3 === 0) x.fillRect(-1, 9, 2, 7);
+    x.restore();
+  }
+  ring(248, 3, "#ffd257");
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 /** Hamparan rumput hijau-emas (AoE tanaman Enuma Elish). */
@@ -145,7 +204,7 @@ export function createEnkiduFx() {
   })();
 
   // ---------- PORTAL TANAH (sigil berputar + piringan kontra + pendar + kolom cahaya tipis) ----------
-  const MAXP = 72;
+  const MAXP = 180;
   const discGeo = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2);
   const portalA = inst(
     discGeo,
@@ -155,6 +214,7 @@ export function createEnkiduFx() {
       transparent: true,
       opacity: 0.9,
       depthWrite: false,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       fog: false,
     }),
@@ -168,6 +228,7 @@ export function createEnkiduFx() {
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       fog: false,
     }),
@@ -178,18 +239,13 @@ export function createEnkiduFx() {
     add(GOLD, 0.9),
     MAXP,
   );
-  const portalCol = inst(
-    new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0),
-    add(0x7dffb0, 0.13),
-    MAXP,
-  );
   const portalGlow = inst(
     new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({
       map: glowMap,
       color: 0xffd470,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.28,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       fog: false,
@@ -200,39 +256,47 @@ export function createEnkiduFx() {
   portalA.renderOrder = portalB.renderOrder = 2;
   let np = 0;
   const camQ = new THREE.Quaternion();
-  const portal = (x: number, z: number, r: number, k: number, t: number, spin = 1) => {
+  const pq = new THREE.Quaternion(), pn = new THREE.Vector3();
+  /** REVISI: portal Enkidu berorientasi bebas (tanah: normal +Y, udara di belakang Enkidu: menghadap pemain).
+   *  Tanpa kolom cahaya/tabung — hanya sigil giok-emas berlapis yang berputar berlawanan + pendar lembut. */
+  const portalN = (x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, k: number, t: number, spin = 1) => {
     if (np >= MAXP || k <= 0.01) return;
-    o.position.set(x, 0.05 + (np % 7) * 0.002, z);
-    o.rotation.set(0, t * 1.2 * spin, 0);
-    o.scale.setScalar(r * k);
+    pn.set(nx, ny, nz);
+    if (pn.lengthSq() < 1e-6) pn.set(0, 1, 0);
+    pn.normalize();
+    pq.setFromUnitVectors(up, pn);
+    const open = k < 1 ? 1 - (1 - k) * (1 - k) : 1;
+    o.position.set(x + pn.x * (np % 7) * 0.002, y + pn.y * (np % 7) * 0.002, z + pn.z * (np % 7) * 0.002);
+    o.quaternion.copy(pq);
+    o.rotateY(t * 1.1 * spin);
+    o.scale.setScalar(r * open);
     o.updateMatrix();
     portalA.setMatrixAt(np, o.matrix);
-    o.rotation.set(0, -t * 2 * spin, 0);
-    o.scale.setScalar(r * k * 0.66);
-    o.position.y += 0.01;
+    o.quaternion.copy(pq);
+    o.rotateY(-t * 1.9 * spin);
+    o.position.addScaledVector(pn, 0.012);
+    o.scale.setScalar(r * open * 0.62);
     o.updateMatrix();
     portalB.setMatrixAt(np, o.matrix);
-    o.rotation.set(0, 0, 0);
-    o.scale.set(r * k, r * k, r * k);
-    o.position.y = 0.08;
+    o.quaternion.copy(pq);
+    o.rotateY(t * 0.4);
+    o.position.addScaledVector(pn, 0.02);
+    o.scale.setScalar(r * open * (1.02 + Math.sin(t * 3 + np) * 0.02));
     o.updateMatrix();
     portalRim.setMatrixAt(np, o.matrix);
-    o.scale.set(r * k * 0.72, 2.4 * k, r * k * 0.72);
-    o.position.y = 0;
-    o.updateMatrix();
-    portalCol.setMatrixAt(np, o.matrix);
-    o.position.set(x, 0.6, z);
+    o.position.set(x + pn.x * 0.3, y + pn.y * 0.3, z + pn.z * 0.3);
     o.quaternion.copy(camQ);
-    o.scale.setScalar(r * 2.6 * k);
+    o.scale.setScalar(r * 2.1 * k);
     o.updateMatrix();
     portalGlow.setMatrixAt(np, o.matrix);
     np++;
   };
+  const portal = (x: number, z: number, r: number, k: number, t: number, spin = 1) => portalN(x, 0.05, z, 0, 1, 0, r, k, t, spin);
 
   // ---------- SENJATA HARTA beraura emas + hijau (geometri sama dengan Gate of Babylon) ----------
   const TG = treasureGeometries(),
     WI = [0, 1, 2, 3, 10];
-  const MAXW = 110;
+  const MAXW = 220;
   const wBody = WI.map((i) => inst(TG[i]!, mats().lit, MAXW));
   const wGold = WI.map((i) => inst(TG[i]!, add(0xffcf4a, 0.32), MAXW));
   const wJade = WI.map((i) => inst(TG[i]!, add(JADE, 0.22), MAXW));
@@ -291,7 +355,7 @@ export function createEnkiduFx() {
   };
 
   // ---------- RANTAI emas beraura hijau + UJUNG TOMBAK emas ----------
-  const LINKS = 4600;
+  const LINKS = 7200;
   const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 6, 12);
   const link = inst(
     linkGeo,
@@ -317,7 +381,7 @@ export function createEnkiduFx() {
     dir.divideScalar(L);
     q.setFromUnitVectors(up, dir);
     const step = 0.3 * sc,
-      n = Math.min(260, Math.floor(L / step));
+      n = Math.min(260, Math.max(1, Math.round(L / step)));
     for (let i = 0; i < n && nl < LINKS; i++) {
       const u = (i + 0.5) / n;
       o.position.set(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, z1 + (z2 - z1) * u);
@@ -353,7 +417,7 @@ export function createEnkiduFx() {
     if (!g) throw new Error("tip");
     return g;
   })();
-  const MAXT = 140;
+  const MAXT = 320;
   const tipMat = add(GOLD, 1);
   tipMat.blending = THREE.NormalBlending;
   const tips = inst(tipGeo, tipMat, MAXT),
@@ -458,7 +522,7 @@ export function createEnkiduFx() {
   });
   // ---------- cincin hantaman ----------
   const ringGeo = new THREE.RingGeometry(0.8, 1, 64).rotateX(-PI / 2);
-  const rings = Array.from({ length: 6 }, (_, i) => {
+  const rings = Array.from({ length: 12 }, (_, i) => {
     const m = new THREE.Mesh(ringGeo, add(i % 2 ? 0x9dffc4 : 0xffe08a));
     m.visible = false;
     root.add(m);
@@ -594,6 +658,22 @@ export function createEnkiduFx() {
   meteor.add(meteorGlow);
   const meteorGlow2 = glowSprite(0x7dffb0, 22, 0.35);
   meteor.add(meteorGlow2);
+  // REVISI: aura EMAS megah — api emas memanjang ke atas, cincin emas berputar di pangkal, kilau emas
+  const meteorFlame = Array.from({ length: 5 }, (_, i) => {
+    const sp = glowSprite(i % 2 ? 0xffc23a : 0xfff0b0, 1, 0);
+    meteor.add(sp);
+    return sp;
+  });
+  const meteorRings = Array.from({ length: 3 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05 + i * 0.02, 8, 64), add(i === 1 ? 0xfff2c0 : GOLD, 0));
+    meteor.add(m);
+    return m;
+  });
+  const MOTES = 90;
+  const motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.22, 0), add(0xffe08a, 0.9), MOTES);
+  motes.frustumCulled = false;
+  motes.count = 0;
+  root.add(motes);
   const target = new THREE.Mesh(
     new THREE.CircleGeometry(1, 64).rotateX(-PI / 2),
     new THREE.MeshBasicMaterial({
@@ -645,7 +725,6 @@ export function createEnkiduFx() {
     portalA,
     portalB,
     portalRim,
-    portalCol,
     portalGlow,
     link,
     linkGold,
@@ -683,6 +762,7 @@ export function createEnkiduFx() {
       for (const p of plants) p.visible = false;
       for (const s of sparks) s.visible = false;
       for (const f of fiss) f.visible = false;
+      motes.count = 0;
       dome.visible =
         aegis.visible =
         meteor.visible =
@@ -723,30 +803,14 @@ export function createEnkiduFx() {
               );
               break;
             case 1:
-            case 14: {
-              // portal tanah terbuka lalu 3 senjata harta menyembur ke atas, condong keluar, lalu tenggelam lagi
+            case 14:
+              // REVISI: portal "senjata muncul saja" dihapus — tinggal portal yang membuka & menutup
               portal(v.x, v.z, v.r * 1.1, Math.min(1, v.t * 6) * fade, t, 1);
-              const rise = sm2(v.t / 0.16),
-                sink = u > 0.72 ? (u - 0.72) / 0.28 : 0;
-              for (let j = 0; j < 3; j++) {
-                const a = v.yaw + j * (TAU / 3),
-                  tilt = 0.32,
-                  dx = Math.cos(a) * Math.sin(tilt),
-                  dz = Math.sin(a) * Math.sin(tilt);
-                const h = -1.6 + rise * 2.4 - sink * 2.6;
-                weapon(
-                  v.s + j,
-                  v.x + Math.cos(a) * 0.25 * v.r,
-                  h,
-                  v.z + Math.sin(a) * 0.25 * v.r,
-                  dx,
-                  Math.cos(tilt),
-                  dz,
-                  0.85 + v.r * 0.12,
-                );
-              }
               break;
-            }
+            case 20:
+              // REVISI: portal udara di BELAKANG Enkidu (normal di x2,y2,z2 menghadap pemain)
+              portalN(v.x, v.y, v.z, v.x2, v.y2, v.z2, v.r, Math.min(1, v.t * 4) * Math.max(0, fade), t + v.s * 0.3, v.s % 2 ? -1 : 1);
+              break;
             case 2: {
               const f = Math.min(1, v.t / (v.dur * 0.8));
               weapon(
@@ -791,7 +855,8 @@ export function createEnkiduFx() {
               (S.b.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - u);
               break;
             }
-            case 7: {
+            case 7:
+            case 21: {
               const m = rings[ri++];
               if (!m) break;
               m.visible = true;
@@ -929,7 +994,9 @@ export function createEnkiduFx() {
             }
             case 17: {
               const on = v.t >= v.r,
-                ext = Math.min(1, v.t / 0.25);
+                ext = Math.min(1, (v.t - v.r) / 0.25);
+              // REVISI: tanpa garis "rantai mau menyerang" — rantai baru tampak saat benar-benar menyambar
+              if (!on) break;
               chainLine(
                 v.x,
                 v.y,
@@ -937,8 +1004,8 @@ export function createEnkiduFx() {
                 v.x + (v.x2 - v.x) * ext,
                 v.y2,
                 v.z + (v.z2 - v.z) * ext,
-                on ? 1.15 : 0.6,
-                on,
+                1.15,
+                true,
               );
               if (on && v.t - v.r < 0.15) {
                 const S = sparks[ki++];
@@ -1064,40 +1131,88 @@ export function createEnkiduFx() {
             );
           }
         }
+        // REVISI: PROYEKTIL HIDUP Enkidu — rantai/senjata melesat keluar portal (ke atas dari tanah) lalu mengejar pemain.
+        // Saat selesai: rantai DITARIK & MEMUDAR DULU, baru portalnya menutup.
+        const BF = ENKIDU.boltFade;
+        for (const b of pr.enk.bolts) {
+          if (b.t < -0.6) continue;
+          const open = b.t < 0 ? 1 + b.t / 0.6 : 1;
+          const cA = b.end < 0 ? 1 : Math.max(0, 1 - b.end / BF.chainFade);
+          const pA = b.end < BF.chainFade ? 1 : Math.max(0, 1 - (b.end - BF.chainFade) / BF.portalFade);
+          if (b.own) portalN(b.ox, b.oy, b.oz, b.nx, b.ny, b.nz, b.pr, sm2(open) * pA, t + b.v * 0.7, b.v % 2 ? -1 : 1);
+          if (b.t < 0 || cA <= 0.01) continue;
+          if (b.kind === 1) {
+            weapon(b.v, b.x, b.y, b.z, b.vx, b.vy, b.vz, 0.95 * (0.35 + 0.65 * cA));
+            continue;
+          }
+          const sc = 0.95 * (0.5 + 0.5 * cA);
+          const hx = b.ox + (b.x - b.ox) * cA, hy = b.oy + (b.y - b.oy) * cA, hz = b.oz + (b.z - b.oz) * cA;
+          if (b.t < b.rise) {
+            chainLine(b.ox, b.oy, b.oz, hx, hy, hz, sc);
+            tipAt(hx, hy, hz, b.nx, b.ny, b.nz, sc);
+            continue;
+          }
+          const ax = b.ox + b.nx * b.rh * cA, ay = b.oy + b.ny * b.rh * cA, az = b.oz + b.nz * b.rh * cA;
+          const N = 10, sxp = -(hz - b.oz), szp = hx - b.ox, sl = Math.hypot(sxp, szp) || 1;
+          let px = b.ox, py = b.oy, pz = b.oz, qx = px, qy = py, qz = pz;
+          for (let i = 1; i <= N; i++) {
+            const u = i / N, a = (1 - u) * (1 - u), m = 2 * (1 - u) * u, c2 = u * u;
+            const w = Math.sin(u * PI * 2 + t * 9 + b.v) * 0.35 * Math.sin(u * PI);
+            const x = a * b.ox + m * ax + c2 * hx + (sxp / sl) * w, y = a * b.oy + m * ay + c2 * hy, z = a * b.oz + m * az + c2 * hz + (szp / sl) * w;
+            chainLine(px, py, pz, x, y, z, sc);
+            qx = px; qy = py; qz = pz;
+            px = x; py = y; pz = z;
+          }
+          tipAt(px, py, pz, px - qx, py - qy, pz - qz, sc);
+        }
         // ENUMA ELISH: Enkidu menjadi ujung rantai emas raksasa → meteor dengan ribuan ekor rantai
         const sk = pr.enk.sk;
         if (enk && sk && sk.k === 12 && V.form > 0.5 && enk.y > 0.3) {
           const f = Math.min(1, (V.form - 0.5) / 0.4);
           meteor.visible = true;
-          meteor.position.set(enk.x, enk.y + 2.5, enk.z);
+          // REVISI: ujung rantai RAKSASA — pangkal di atas, mata tombak menunjuk ke bawah tepat di posisi Enkidu
+          const MS = 10.5, tipLen = 0.9 * MS * (0.5 + 0.5 * f);
+          const baseY = enk.y + tipLen;
+          meteor.position.set(enk.x, baseY, enk.z);
           meteor.rotation.set(PI / 2, 0, t * 5);
-          meteor.scale.setScalar(0.4 + 0.6 * f);
-          (meteorGold.material as THREE.MeshBasicMaterial).opacity = 0.45 * f;
-          (meteorJade.material as THREE.MeshBasicMaterial).opacity = 0.3 * f;
-          meteorGlow.material.opacity = 0.7 * f;
-          meteorGlow2.material.opacity = 0.35 * f;
-          // ekor: belasan rantai meliuk ke atas dari pangkal ujung rantai
-          const TAILS = 14;
-          for (let i = 0; i < TAILS && nl < LINKS - 160; i++) {
-            const a = (i / TAILS) * TAU + t * 1.6,
-              rr = 1.2 + (i % 3) * 1.3,
-              L = 10 + (i % 4) * 4;
-            const bx = enk.x,
-              by = enk.y + 6.5,
-              bz = enk.z;
-            curveChain(
-              bx + Math.cos(a) * rr * 2.2,
-              by + L,
-              bz + Math.sin(a) * rr * 2.2,
-              bx + Math.cos(a) * 0.4,
-              by,
-              bz + Math.sin(a) * 0.4,
-              f,
-              1.4,
-              t * 6 + i,
-              1.15,
-              0.4,
-            );
+          meteor.scale.setScalar((0.5 + 0.5 * f) * (MS / 5.2));
+          (meteorGold.material as THREE.MeshBasicMaterial).opacity = 0.55 * f;
+          (meteorJade.material as THREE.MeshBasicMaterial).opacity = 0.22 * f;
+          meteorGlow.material.opacity = 0.85 * f;
+          meteorGlow2.material.opacity = 0.3 * f;
+          meteorFlame.forEach((sp, i) => {
+            // sprite anak grup meteor (sumbu lokal -Z = ke atas setelah rotasi X +90°)
+            sp.position.set(0, 0, -(0.3 + i * 0.55));
+            sp.scale.set(2.2 - i * 0.25, 2.2 - i * 0.25, 1);
+            sp.material.opacity = (0.75 - i * 0.12) * f * (0.85 + Math.sin(t * 20 + i) * 0.15);
+          });
+          meteorRings.forEach((m, i) => {
+            m.position.set(0, 0, -0.1 - i * 0.12);
+            m.rotation.set(0, 0, t * (i % 2 ? -3 : 2.2));
+            m.scale.setScalar(0.55 + i * 0.28 + Math.sin(t * 6 + i) * 0.04);
+            (m.material as THREE.MeshBasicMaterial).opacity = 0.85 * f;
+          });
+          for (let i = 0; i < MOTES; i++) {
+            const ph = (t * 0.8 + i * 0.173) % 1, a = i * 2.39 + t * 2;
+            o.position.set(enk.x + Math.cos(a) * (2 + ph * 6), baseY + ph * 26, enk.z + Math.sin(a) * (2 + ph * 6));
+            o.rotation.set(t * 3 + i, t * 2, 0);
+            o.scale.setScalar((1 - ph) * 1.4 * f);
+            o.updateMatrix();
+            motes.setMatrixAt(i, o.matrix);
+          }
+          motes.count = MOTES;
+          motes.instanceMatrix.needsUpdate = true;
+          // REVISI: ekor rantai RAKSASA & menyambung — tiap ekor berpangkal TEPAT di pangkal ujung rantai, meliuk spiral ke langit
+          const TAILS = 10;
+          for (let i = 0; i < TAILS; i++) {
+            const a0 = (i / TAILS) * TAU + t * 1.4, L = 22 + (i % 4) * 6, SEG = 16, sc = 2.1;
+            let px = enk.x + Math.cos(a0) * 0.6, py = baseY, pz = enk.z + Math.sin(a0) * 0.6;
+            for (let j = 1; j <= SEG; j++) {
+              const u = (j / SEG) * f, a = a0 + u * 2.4 + Math.sin(t * 3 + i) * 0.2, rr = 0.6 + u * (6 + (i % 3) * 3);
+              const x = enk.x + Math.cos(a) * rr, y = baseY + u * L, z = enk.z + Math.sin(a) * rr;
+              chainLine(px, py, pz, x, y, z, sc);
+              px = x; py = y; pz = z;
+            }
           }
           target.visible = true;
           target.position.set(enk.x, 0.09, enk.z);
@@ -1110,7 +1225,7 @@ export function createEnkiduFx() {
       for (let i = 0; i < wN.length; i++)
         wBody[i]!.count = wGold[i]!.count = wJade[i]!.count = wN[i]!;
       wHalo.count = nh;
-      portalA.count = portalB.count = portalRim.count = portalCol.count = portalGlow.count = np;
+      portalA.count = portalB.count = portalRim.count = portalGlow.count = np;
       link.count = linkGold.count = linkJade.count = nl;
       tips.count = tipsGold.count = tipsJade.count = nt;
       for (const m of all) m.instanceMatrix.needsUpdate = true;
