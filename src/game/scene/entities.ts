@@ -2,6 +2,8 @@
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
 import { playableEaTip } from "./gilEaFx";
+/** REVISI v17: petir Ea lama tidak dipakai (diganti petir HD di gilEaFx). */
+const LEGACY_EA_ARCS = false as boolean;
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, loversPose, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_F, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
@@ -2475,11 +2477,15 @@ export function createEntities() {
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
     // REVISI v13: petir Ea memudar selama `hold` & HILANG sebelum Gilgamesh turun (tidak ikut terbawa ke bawah)
     const eaEnd = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold;
-    eaCharge.visible = !!g.ea && g.active === 4 && g.ea.t < eaEnd;
-    if (eaCharge.visible && eaTip && g.ea) {
+    // REVISI v17: petir lama (kotak bergetar & halo merah tebal) DIMATIKAN — petir HD alami kini digambar di gilEaFx.
+    const eaOn = !!g.ea && g.active === 4 && g.ea.t < eaEnd;
+    eaCharge.visible = false;
+    if (eaOn && eaTip) {
       eaTip.updateWorldMatrix(true, false);
       eaTip.getWorldPosition(eaPoint);
       playableEaTip.x = eaPoint.x; playableEaTip.y = eaPoint.y; playableEaTip.z = eaPoint.z; playableEaTip.ok = true;
+    }
+    if (LEGACY_EA_ARCS && eaOn && eaTip && g.ea) {
       const e = g.ea;
       const T1 = GIL_Q.rise, T2 = T1 + GIL_Q.spin;
 
