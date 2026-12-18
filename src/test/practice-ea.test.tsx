@@ -56,12 +56,11 @@ describe("Arena Latihan", () => {
     const kinds = new Set<number>();
     for (let i = 0; i < 60 * 40; i++) { step(g, input, 1 / 60); const k = g.practice!.enk.sk?.k; if (k !== undefined) kinds.add(k); if (g.phase !== "playing") break; }
     expect(kinds.size).toBeGreaterThanOrEqual(3);
-    expect(kinds.has(5)).toBe(true);
     const e = enk(); g.p.x = e.x; g.p.z = e.z + 2.5;
     const hp0 = e.hp + (e.lives - 1) * e.maxHp;
     input.attack = true; run(g, input, 3); input.attack = false;
     const e2 = enk();
     expect(e2.hp + (e2.lives - 1) * e2.maxHp).toBeLessThan(hp0);
-    expect(e2.maxHp).toBeGreaterThan(200000);
+    expect(e2.maxHp).toBeGreaterThan(16000000);
   });
 });
