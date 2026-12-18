@@ -19,6 +19,7 @@ import { buildPersiaMobParts, posePersiaPart, PERSIA_PARENTS, PERSIA_SCALE } fro
 import { buildNusantaraMobParts, buildJapanMobParts, poseRegionPart, REGION_PARENTS, NUSA_SCALE, JAPAN_SCALE } from "./regionMobs";
 import { createUltimates } from "./ultimates";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
+import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
@@ -655,12 +656,8 @@ export function createEntities() {
   const basicW=BASIC_IDX.map((k)=>inst(allTreasure[k]!,m.lit,16));
   const basicA=BASIC_IDX.map((k)=>inst(allTreasure[k]!,gobAuraMat,16));
   const basicN=new Array<number>(BASIC_IDX.length).fill(0);
-  const portalGeo=geoOf(new PB().add(tor(1,0.11,TAU,28),GOLD,Z,Z,1,"glow").add(tor(0.72,0.04,TAU,24),PALE,Z,Z,1,"glow").add(tor(0.45,0.03,TAU,20),GOLD,Z,Z,1,"glow"),"glow");
-  const portalDisc=new THREE.CircleGeometry(0.95,24);
-  const portals=inst(portalGeo,m.glow,256);
-  const portalCores=inst(portalDisc,fxMat(0xffc94a,0.6,true),256);
-  const bloomSource=glowSprite(GOLD,1);
-  const portalBlooms=inst(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:bloomSource.material.map,color:GOLD,transparent:true,opacity:0.48,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false}),256);bloomSource.material.dispose();
+  // REVISI: SEMUA portal Gilgamesh memakai satu tampilan GOB gaya Fate/Zero (gobPortal.ts)
+  const gobSet=createGobPortalSet(root,256);
   const linkMat=new THREE.MeshToonMaterial({color:0xe8dcb0,gradientMap:m.grad,transparent:true,opacity:1});
   const linkGeo=new THREE.TorusGeometry(0.16,0.045,5,10);
   // REVISI: rantai lebih panjang — kapasitas GIL_F.links mata rantai per rantai (jarak mata rantai tetap, tidak melar)
@@ -690,8 +687,8 @@ export function createEntities() {
   });
 
 
-  pool(FX.GATE,12,()=>{const g=new THREE.Group();g.add(new THREE.Mesh(portalGeo,m.glow),new THREE.Mesh(portalDisc,fxMat(0xffc94a,0.5,true)));return g;},(ob,f,k,t)=>{
-    ob.position.set(f.x,f.y,f.z);ob.rotation.set(0,f.yaw,t*3);ob.scale.setScalar(f.r*Math.sin(Math.min(1,k*1.2)*PI)+0.01);halo(f.x,f.y,f.z,2.2*(1-k),1,0.6);
+  pool(FX.GATE,12,()=>gobPortalStatic(),(ob,f,k,t)=>{
+    ob.position.set(f.x,f.y,f.z);ob.rotation.set(0,f.yaw,t*0.6);const rip=ob.getObjectByName("ripple");if(rip)rip.rotation.z=-t*2.4;ob.scale.setScalar(f.r*Math.sin(Math.min(1,k*1.2)*PI)+0.01);halo(f.x,f.y,f.z,2.2*(1-k),1,0.6);
   });
     // --- Retakan tanah & badai petir pasca dentuman Ea ---
   const crackGeo = (() => {
@@ -2565,9 +2562,10 @@ export function createEntities() {
     }
     let np=0;
 
+    gobSet.begin();
     const portal=(x:number,y:number,z:number,tx:number,ty:number,tz:number,s:number)=>{
-      if(np>=256||s<=0.01)return;o.position.set(x,y,z);direction.set(tx,ty,tz);o.lookAt(direction);o.rotateZ(t*1.5+np);o.scale.setScalar(s);o.updateMatrix();
-      portals.setMatrixAt(np,o.matrix);portalBlooms.setMatrixAt(np,o.matrix);portalCores.setMatrixAt(np++,o.matrix);
+      if(np>=256||s<=0.01)return;o.position.set(x,y,z);direction.set(tx,ty,tz);o.lookAt(direction);o.scale.setScalar(1);
+      gobSet.add(o,s,t,np++);
     };
     const gate=g.gate;
     if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
@@ -2640,7 +2638,7 @@ export function createEntities() {
     coilLinks.count=coilAura.count=ncl;coilLinks.instanceMatrix.needsUpdate=coilAura.instanceMatrix.needsUpdate=true;
     coilSeals.count=nse;coilSeals.instanceMatrix.needsUpdate=true;
     links.count=linkAura.count=nl;links.instanceMatrix.needsUpdate=linkAura.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
-    for(const im of [portals,portalCores,portalBlooms]){im.count=np;im.instanceMatrix.needsUpdate=true;}
+    gobSet.end();
 
         // ---- enemies
 let ni = 0, nshield = 0, nelite = 0;
