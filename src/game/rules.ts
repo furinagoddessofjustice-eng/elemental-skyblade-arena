@@ -383,7 +383,12 @@ export const GIL_Q = {
   cost: 100,
   cd: 26,
   rise: 1.2,
-  spin: 1.4,
+  /** REVISI: Gilgamesh lebih LAMA di atas (1,4 → 3,2 dtk): Ea diangkat, 2 petir menyambar & menyatu di ujung Ea jadi cahaya emas. */
+  spin: 3.2,
+  /** Waktu (fraksi `spin`) petir ke-1 & ke-2 menyambar ujung Ea, dan saat keduanya menyatu jadi cahaya emas. */
+  bolt1: 0.18, bolt2: 0.4, merge: 0.62,
+  /** Jarak titik hantaman di depan Gilgamesh (lurus searah bidikan Ea). */
+  reach: 20, reachMin: 8,
   strike: 0.45,
   /** REVISI: setelah hempasan Gilgamesh TETAP melayang sampai semua efek Ea habis (`hold`), baru turun pelan & angkuh. */
   hold: 2.6,
