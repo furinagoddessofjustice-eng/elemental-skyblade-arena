@@ -3,7 +3,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createGame, startGame, startWorldBossTest, step, FX, loversReady, startPractice, setPracticeMode, resetPracticeMeter, practiceStats } from "./engine";
+import { createGame, startGame, startWorldBossTest, step, FX, loversReady, startPractice, setPracticeMode, resetPracticeMeter, practiceStats, setPracticeAI, setPracticeTele, practiceResetBoss, practiceCast, type PracticeAI } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
 import { initAudio, play, setMasterVolume, setMusicEnabled, updateChapterBgm, stopGameplayMusic } from "./audio";
@@ -186,6 +186,11 @@ export function beginPractice(mode: "dummy" | "duel" = "dummy") {
 }
 export function practiceMode(mode: "dummy" | "duel") { setPracticeMode(game, mode); syncHud(); }
 export function practiceReset() { resetPracticeMeter(game); syncHud(); }
+/** REVISI Boss Training Panel (Gym Mode Enkidu) */
+export function practiceAI(ai: PracticeAI) { setPracticeAI(game, ai); syncHud(); }
+export function practiceTele(on: boolean) { setPracticeTele(game, on); syncHud(); }
+export function practiceBossReset() { practiceResetBoss(game); syncHud(); }
+export function practiceSkill(n: number) { practiceCast(game, n); syncHud(); }
 /** Keluar dari arena latihan tanpa menyentuh simpanan story. */
 export function leavePractice() { game.practice = null; game.enemies = []; game.tele = []; game.bfx = []; game.timed = []; game.phase = "menu"; useHud.setState({ phase: "menu", practice: null, paused: false }); }
 
