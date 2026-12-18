@@ -1,10 +1,11 @@
 // Floating stone arena above a bright anime sky.
 import * as THREE from "three";
-import { ARENA_R, CHINA_ARENA_R, CYRUS_ARENA_R, GAJAH_ARENA_R, JAPAN_ARENA_R, NUSA_ARENA_R, ODA_ARENA_R, PERSIA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
+import { ARENA_R, PRACTICE_R, CHINA_ARENA_R, CYRUS_ARENA_R, GAJAH_ARENA_R, JAPAN_ARENA_R, NUSA_ARENA_R, ODA_ARENA_R, PERSIA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
 import { exposureOf, sceneDetail, useSettings } from "../settings";
 import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
 import { createPersiaArena, PERSIA_THEME, PERSEPOLIS_THEME } from "./persiaArena";
+import { createOasisArena, OASIS_THEME } from "./oasisArena";
 import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
 import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
@@ -209,7 +210,10 @@ export function createWorld() {
   const majapahit = lazy(() => createRegionArena(WORLD_ARENA_SCALE * GAJAH_ARENA_R, "palace"), sanctumNusa);
   const azuchi = lazy(() => createRegionArena(WORLD_ARENA_SCALE * ODA_ARENA_R, "castle"), sanctumJapan);
   // indeks = indeks arena World Boss: 0 salju, 1 kawah, 2 Tiongkok, 3 Persia, 4 Uruk, 5 Nusantara, 6 Jepang
-  const chapterSets = [[forest, snowVista], [volcano, caldera], [china, qinArena], [persia, persepolis], [uruk], [nusa, majapahit], [japan, azuchi]] as const;
+  // ARENA LATIHAN (indeks 7): padang pasir oasis malam berbintang — 5× arena biasa
+  const sanctumOasis = new THREE.Group(); sanctumOasis.name = "sanctum-7"; sanctumOasis.visible = false;
+  const oasis = lazy(() => createOasisArena(PRACTICE_R), sanctumOasis);
+  const chapterSets = [[forest, snowVista], [volcano, caldera], [china, qinArena], [persia, persepolis], [uruk], [nusa, majapahit], [japan, azuchi], [oasis]] as const;
   let chapterNow = -1;
   let pendingCompile: THREE.Object3D[] | null = null;
   const terrains: THREE.Object3D[] = [...createBossTerrain(), terrainUruk];
@@ -217,8 +221,8 @@ export function createWorld() {
   root.add(...sanctums);
   sanctums.push(urukHolder);
   root.add(urukHolder);
-  sanctums.push(sanctumNusa, sanctumJapan);
-  root.add(sanctumNusa, sanctumJapan);
+  sanctums.push(sanctumNusa, sanctumJapan, sanctumOasis);
+  root.add(sanctumNusa, sanctumJapan, sanctumOasis);
   const m = mats();
   const time = { value: 0 };
   const dark = { value: 0 };
@@ -629,6 +633,7 @@ export function createWorld() {
       if (arenaIdx === 1) caldera.get().update(t, dt);
       if (arenaIdx === 0) snowVista.get().update(t, dt);
       if (arenaIdx === 4) uruk.get();
+      if (arenaIdx === 7) oasis.get().update(t);
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2 && i !== 3; if (i === 4 && terrain.visible) terrain.children.forEach((c) => { c.visible = true; }); });   // Lantai 75 & 100 memakai lantai arena sendiri
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
       clouds.visible = arenaIdx < 0 && !inForest;
@@ -640,7 +645,7 @@ export function createWorld() {
       // REVISI v7: Lantai 61 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
       const uruk4 = arenaIdx === 4;
       const th = irminsul ? IRMINSUL_THEME : uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
-        : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx === 5 ? MAJAPAHIT_THEME : arenaIdx === 6 ? BLOODMOON_THEME : inNusa ? NUSA_THEME : inJapan ? SAKURA_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+        : arenaIdx === 7 ? OASIS_THEME : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx === 5 ? MAJAPAHIT_THEME : arenaIdx === 6 ? BLOODMOON_THEME : inNusa ? NUSA_THEME : inJapan ? SAKURA_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
@@ -676,8 +681,8 @@ export function createWorld() {
       // REVISI v3 Lantai 50: kabut sedikit lebih jauh agar siluet gunung berapi & gunung tengkorak tampak mengancam
       const persiaView = inPersia || arenaIdx === 3;
       const regionView = inNusa || inJapan || arenaIdx === 5 || arenaIdx === 6;
-      fog.near += ((regionView ? 100 : persiaView ? 90 : chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
-      fog.far += ((regionView ? (inJapan ? 760 : 600) : persiaView ? 560 : chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
+      fog.near += ((arenaIdx === 7 ? 160 : regionView ? 100 : persiaView ? 90 : chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
+      fog.far += ((arenaIdx === 7 ? 900 : regionView ? (inJapan ? 760 : 600) : persiaView ? 560 : chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
       if (th.eclipse > 0.5) {
         lightningT -= dt;
         if (lightningT <= 0) {
