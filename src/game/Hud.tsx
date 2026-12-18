@@ -48,7 +48,7 @@ import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopL
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
-import { BossTrainingPanel, EaEnergyRing, PracticeMeter, PracticePanel } from "./PracticeHud";
+import { BossTrainingPanel, ClashPrompt, EaEnergyRing, PracticeMeter, PracticePanel } from "./PracticeHud";
 import { beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
@@ -1232,6 +1232,7 @@ export function Hud() {
       {!s.practice && <BossTestMenu compact />}
       {s.practice && <PracticeMeter p={s.practice} />}
       {s.practice && <BossTrainingPanel p={s.practice} />}
+      {s.practice?.clash && <ClashPrompt p={s.practice} />}
 
       {/* Bar Boss: ringkas di atas tengah, peringatan satu baris kecil (tidak menutupi layar) */}
       {s.boss && (
