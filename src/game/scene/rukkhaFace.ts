@@ -55,9 +55,11 @@ function decalGeometry() {
 type Ctx = CanvasRenderingContext2D;
 /** Gaya wajah HD: Rukkhadevata (zamrud, lembut) atau Firman (gaya Vanitas: biru langit tajam, alis hitam, senyum miring). */
 export interface FaceStyle { iris: [string, string, string, string]; ring: string; glow: string; pupil: string; leaf: boolean; lash: string; lash2: string;
-  brow: string; brow2: string; blush: number; male: boolean; mouth: string; w: number; h: number }
+  brow: string; brow2: string; blush: number; male: boolean; mouth: string; w: number; h: number;
+  /** REVISI v16 (opsional): posisi mata (x, y kepala) & ukuran iris — default = nilai lama (dipakai Firman). */
+  ex?: number; ey?: number; irx?: number; iry?: number }
 export const RUKKHA_STYLE: FaceStyle = { iris: ["#0b4f31", "#178a4c", "#3fcf6e", "#b8ffc9"], ring: "rgba(6,52,30,0.9)", glow: "rgba(170,255,190,0.55)", pupil: "#03291a", leaf: true,
-  lash: "#33413b", lash2: "#56655c", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.26, male: false, mouth: "#c97a78", w: 126, h: 136 };
+  lash: "#33413b", lash2: "#56655c", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.26, male: false, mouth: "#c97a78", w: 140, h: 152, ex: 0.053, ey: -0.009, irx: 72, iry: 94 };
 export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff", "#c9f2ff"], ring: "rgba(8,22,70,0.95)", glow: "rgba(150,225,255,0.6)", pupil: "#04112e", leaf: false,
   lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
 let ST: FaceStyle = RUKKHA_STYLE;
@@ -86,7 +88,7 @@ function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
   almond(); const wg = x.createLinearGradient(0, top, 0, bot); wg.addColorStop(0, "#c9ddd4"); wg.addColorStop(0.35, "#f3faf6"); wg.addColorStop(1, "#ffffff"); x.fillStyle = wg; x.fill();
   x.save(); almond(); x.clip();
   // iris besar tinggi: gradasi zamrud → hijau daun → hijau muda bercahaya
-  const ix = cx + s * 6, iy = cy + 8, irx = 64, iry = 84;
+  const ix = cx + s * 6, iy = cy + 8, irx = ST.irx ?? 64, iry = ST.iry ?? 84;
   const ig = x.createLinearGradient(0, iy - iry, 0, iy + iry);
   ig.addColorStop(0, ST.iris[0]); ig.addColorStop(0.35, ST.iris[1]); ig.addColorStop(0.7, ST.iris[2]); ig.addColorStop(1, ST.iris[3]);
   x.fillStyle = ig; x.beginPath(); x.ellipse(ix, iy, irx, iry, 0, 0, Math.PI * 2); x.fill();
@@ -142,7 +144,7 @@ function paint(closed: boolean, st: FaceStyle = RUKKHA_STYLE) {
 
   }
   // mata (karakter menghadap +Z → x positif tampil di kanan layar)
-  for (const s of [-1, 1]) eye(x, px(s * 0.056), py(-0.004), s, closed);
+  for (const s of [-1, 1]) eye(x, px(s * (ST.ex ?? 0.056)), py(ST.ey ?? -0.004), s, closed);
   // alis tipis putih-keperakan melengkung lembut
   for (const s of [-1, 1]) {
     x.strokeStyle = ST.brow; x.lineCap = "round"; x.lineWidth = ST.male ? 13 : 10;
@@ -152,16 +154,25 @@ function paint(closed: boolean, st: FaceStyle = RUKKHA_STYLE) {
     x.strokeStyle = ST.brow2; x.lineWidth = 4; x.stroke();
   }
   // hidung: bayangan kecil lembut
-  x.strokeStyle = "rgba(205,140,125,0.7)"; x.lineWidth = 5; x.lineCap = "round";
-  x.beginPath(); x.moveTo(px(0.004), py(-0.036)); x.quadraticCurveTo(px(-0.002), py(-0.046), px(-0.006), py(-0.05)); x.stroke();
+  x.strokeStyle = ST.male ? "rgba(205,140,125,0.7)" : "rgba(214,156,142,0.55)"; x.lineWidth = ST.male ? 5 : 4; x.lineCap = "round";
+  if (ST.male) { x.beginPath(); x.moveTo(px(0.004), py(-0.036)); x.quadraticCurveTo(px(-0.002), py(-0.046), px(-0.006), py(-0.05)); x.stroke(); }
+  else { x.beginPath(); x.moveTo(px(0.003), py(-0.042)); x.quadraticCurveTo(px(-0.001), py(-0.049), px(-0.004), py(-0.052)); x.stroke(); }
   x.fillStyle = "rgba(255,255,255,0.5)"; x.beginPath(); x.ellipse(px(0.002), py(-0.03), 5, 9, 0, 0, Math.PI * 2); x.fill();
   // senyum lembut tertutup
   x.strokeStyle = ST.mouth; x.lineWidth = 5;
   if (ST.male) { // senyum miring percaya diri khas Vanitas
     x.beginPath(); x.moveTo(px(-0.016), py(-0.084)); x.quadraticCurveTo(px(0.002), py(-0.088), px(0.018), py(-0.078)); x.stroke();
-  } else { x.beginPath(); x.moveTo(px(-0.013), py(-0.082)); x.quadraticCurveTo(px(0), py(-0.089), px(0.013), py(-0.082)); x.stroke(); }
-  x.strokeStyle = "rgba(220,140,140,0.5)"; x.lineWidth = 4;
-  x.beginPath(); x.moveTo(px(-0.008), py(-0.094)); x.quadraticCurveTo(px(0), py(-0.097), px(0.008), py(-0.094)); x.stroke();
+    x.strokeStyle = "rgba(220,140,140,0.5)"; x.lineWidth = 4;
+    x.beginPath(); x.moveTo(px(-0.008), py(-0.094)); x.quadraticCurveTo(px(0), py(-0.097), px(0.008), py(-0.094)); x.stroke();
+  } else {
+    // REVISI v16: bibir kecil lembut tersenyum tipis — bibir bawah merah muda pucat + kilau kecil, sudut bibir naik
+    const lg = x.createRadialGradient(px(0), py(-0.088), 2, px(0), py(-0.088), 30); lg.addColorStop(0, "rgba(236,150,150,0.55)"); lg.addColorStop(1, "rgba(236,150,150,0)");
+    x.fillStyle = lg; x.beginPath(); x.ellipse(px(0), py(-0.088), 30, 13, 0, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = "#c06f70"; x.lineWidth = 4.5;
+    x.beginPath(); x.moveTo(px(-0.012), py(-0.08)); x.quadraticCurveTo(px(0), py(-0.0865), px(0.012), py(-0.08)); x.stroke();
+    x.lineWidth = 3; x.beginPath(); x.moveTo(px(-0.012), py(-0.08)); x.lineTo(px(-0.0138), py(-0.0786)); x.moveTo(px(0.012), py(-0.08)); x.lineTo(px(0.0138), py(-0.0786)); x.stroke();
+    x.fillStyle = "rgba(255,255,255,0.55)"; x.beginPath(); x.ellipse(px(0.002), py(-0.0905), 7, 3, 0, 0, Math.PI * 2); x.fill();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
