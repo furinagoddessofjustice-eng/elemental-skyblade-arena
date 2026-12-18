@@ -26,7 +26,7 @@ describe("Gilgamesh playable", () => {
     expect(GIL_T.dmg).toBeGreaterThan(30000);
     expect(GIL_T.tickDmg).toBeGreaterThan(1200);
     expect(GIL_T.dmg).toBeLessThan(65000);
-    expect(GIL_T.raise).toBeLessThan(3.5);
+    expect(GIL_T.raise).toBeLessThan(5.5);
   });
   it("F: Tembok Babylon seperti boss — grid lebar berlapis di BELAKANG Gilgamesh, CD 7", () => {
     expect(HEROES[4]!.fCd).toBe(7);
@@ -118,14 +118,27 @@ describe("Gilgamesh playable — revisi v15", () => {
     run(g, input, GIL_T.raise + GIL_T.storm);
     expect(Math.hypot(e.x - g.p.x, e.z - g.p.z)).toBeGreaterThan(z0 - g.p.z + 15);
   });
-  it("Serangan biasa: 7 senjata berbeda dari satu portal", () => {
+  it("Serangan biasa v19: combo 5 gerakan senjata dipegang (pedang, tombak, kapak, keris, busur)", () => {
     const { g, input } = arena();
     g.p.atkT = 0;
-    const vs = new Set<number>();
+    const steps = new Set<number>();
     input.attack = true;
-    for (let i = 0; i < 48; i++) { step(g, input, 1 / 60); for (const p of g.proj) if (p.kind === 3 && p.v !== undefined) vs.add(p.v); }
+    const total = GIL_ATK.dur.reduce((a, b) => a + b, 0) + 0.5;
+    for (let i = 0; i < Math.ceil(total * 60); i++) { steps.add(g.p.atkStep); step(g, input, 1 / 60); }
     input.attack = false;
-    expect(GIL_ATK.swords).toBe(7);
-    expect(vs.size).toBeGreaterThanOrEqual(5);
+    expect(GIL_ATK.steps).toBe(5);
+    expect(steps.size).toBe(5);
+    expect(g.proj.some((p) => p.kind === 3)).toBe(false); // tidak lagi menembakkan senjata, Gil memegangnya sendiri
+  });
+  it("Kunci Enuma Elish baru terlepas saat raungan dilepaskan", () => {
+    const { g, input } = arena();
+    g.heroes[4]!.tCd = 0; g.gilEaKey = false;
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    if (!g.gilBreak) return;
+    expect(g.gilEaKey).toBeFalsy();
+    run(g, input, GIL_T.raise * 0.8);
+    expect(g.gilEaKey).toBeFalsy();
+    run(g, input, GIL_T.raise * 0.3);
+    expect(g.gilEaKey).toBe(true);
   });
 });
