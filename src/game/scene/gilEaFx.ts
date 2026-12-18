@@ -15,6 +15,7 @@ import { glowSprite } from "./builders";
 import { createCircuitColumn, createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
 import { createEaSkillFx } from "./eaSkillFx";
 import { createEaVortexFx } from "./eaVortexFx";
+import { createGobPortalMesh } from "./gobPortal";
 
 const PI = Math.PI, TAU = PI * 2;
 /** Posisi dunia ujung Ea pada model Gilgamesh (diisi entities.ts tiap frame saat Enuma Elish). */
@@ -295,10 +296,10 @@ export function createGilEaFx() {
   const cine = new THREE.Group(); root.add(cine); cine.visible = false;
   const gold = (c: number, op = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: op < 1, opacity: op, fog: false });
   const cinePortal = new THREE.Group(); cine.add(cinePortal);
-  const portalRings = [1, 0.74, 0.5].map((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, i ? 0.03 : 0.07, 8, 64), add(i === 1 ? 0xfff2c0 : 0xffc640, 0)); cinePortal.add(m); return m; });
-  const portalCore = new THREE.Mesh(new THREE.CircleGeometry(0.96, 48), add(0xc07a10, 0)); cinePortal.add(portalCore);
-  const portalSpokes = inst(new THREE.BoxGeometry(1, 1, 1), add(0xffe08a, 0), 16); cinePortal.add(portalSpokes);
-  const portalGlow = glowSprite(0xffb640, 3.2, 0); cinePortal.add(portalGlow);
+  // REVISI: kunci Ea keluar dari portal GOB BIASA (tampilan sama dengan semua portal Gilgamesh) — tanpa jari-jari/pendar ekstra
+  const stdPortal = createGobPortalMesh(); cinePortal.add(stdPortal.group);
+
+
   // kunci Ea: gagang cincin emas, batang emas berukir, mata kunci berupa 3 ruas hitam bergaris merah (cikal bakal Ea)
   const key = new THREE.Group(); cine.add(key);
   const keyBody = new THREE.Group(); key.add(keyBody);
@@ -368,10 +369,7 @@ export function createGilEaFx() {
     const ps = pOpen * pClose;
     cinePortal.visible = ps > 0.01;
     cinePortal.position.set(p.x + fx * 1.5, p.y + 1.9, p.z + fz * 1.5); cinePortal.rotation.set(0, yaw, 0); cinePortal.scale.setScalar(0.01 + ps * 0.95);
-    portalRings.forEach((m, i) => { m.rotation.z = t * (i % 2 ? -2.5 : 3); (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * ps; });
-    (portalCore.material as THREE.MeshBasicMaterial).opacity = 0.16 * ps; portalGlow.material.opacity = 0.4 * ps;
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + t * 1.4; o.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); o.rotation.set(0, 0, a); o.scale.set(0.2, 0.025, 0.02); o.updateMatrix(); portalSpokes.setMatrixAt(i, o.matrix); }
-    portalSpokes.count = 16; portalSpokes.instanceMatrix.needsUpdate = true; (portalSpokes.material as THREE.MeshBasicMaterial).opacity = 0.9 * ps;
+    stdPortal.set(ps, t);
     // kunci: keluar dari portal → diputar → naik ke atas kepala & menarik garis merah → lebur menjadi Ea
     const kOn = b.t >= k1 * 0.6 && b.t < R + 0.05; key.visible = kOn;
     let tip: { x: number; y: number; z: number } | null = null;
@@ -545,10 +543,7 @@ export function createGilEaFx() {
     const portalDraw = (ps: number, x: number, y: number, z: number, rx: number, ry: number, sc: number) => {
       cinePortal.visible = ps > 0.01; if (!cinePortal.visible) return;
       cinePortal.position.set(x, y, z); cinePortal.rotation.set(rx, ry, 0); cinePortal.scale.setScalar(0.01 + ps * sc);
-      portalRings.forEach((m, i) => { m.rotation.z = t * (i % 2 ? -2.5 : 3); (m.material as THREE.MeshBasicMaterial).opacity = 0.95 * ps; });
-      (portalCore.material as THREE.MeshBasicMaterial).opacity = 0.2 * ps; portalGlow.material.opacity = 0.55 * ps;
-      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + t * 1.4; o.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); o.rotation.set(0, 0, a); o.scale.set(0.2, 0.025, 0.02); o.updateMatrix(); portalSpokes.setMatrixAt(i, o.matrix); }
-      portalSpokes.count = 16; portalSpokes.instanceMatrix.needsUpdate = true; (portalSpokes.material as THREE.MeshBasicMaterial).opacity = 0.95 * ps;
+      stdPortal.set(ps, t);
     };
     let orbK = 0;
     if (cine.visible) {
@@ -558,12 +553,10 @@ export function createGilEaFx() {
         const ps = sm(b.t / TP.P1) * (b.t < TP.P2 ? 1 : 1 - sm((b.t - TP.P2) / 0.35));
         const px = p.x + rX * 1.6 + b.dx * 0.15, pz = p.z + rZ * 1.6 + b.dz * 0.15;
         portalDraw(ps, px, p.y + 1.85, pz, 0, yaw - PI / 2, 0.85);
-        portalGlow.scale.setScalar(3.2);
       } else if (b.t >= TP.P5) {
         // bola emas berubah jadi portal emas horizontal di genggaman → Ea keluar menembusnya
         const ps = b.t < TP.P6 ? sm((b.t - TP.P5) / GIL_T.form) : gk > 0.82 ? 1 - sm((gk - 0.82) / 0.18) : 1;
         portalDraw(ps, G.x, G.y + 0.05, G.z, -PI / 2, 0, 1.2);
-        portalGlow.scale.setScalar(3.2 + eaIn * 2.5);
       } else cinePortal.visible = false;
       // kunci Ea
       const kOn = b.t >= TP.P1 * 0.4 && b.t < TP.P5; key.visible = kOn;
@@ -581,19 +574,10 @@ export function createGilEaFx() {
         keyGold.material.opacity = (0.3 + (1 - em) * 0.5) * (1 - shrink); keyGold.scale.setScalar(2 + (1 - em) * 2);
         orbK = shrink;
       }
-      if (b.t >= TP.P4 && b.t < TP.P6) {
-        const ox = G.x, oy = G.y + 0.35 * KS + 0.3, oz = G.z;
-        const fade = b.t < TP.P5 ? 1 : 1 - sm((b.t - TP.P5) / GIL_T.form);
-        const k = Math.max(orbK, b.t >= TP.P5 ? 1 : 0) * fade, pul = 1 + Math.sin(t * 22) * 0.08;
-        for (const m of [goldOrb, goldOrbCore, goldHalo]) m.position.set(ox, oy, oz);
-        goldOrb.material.opacity = 0.95 * k; goldOrb.scale.setScalar((0.8 + k * 2.4) * pul);
-        goldOrbCore.material.opacity = k; goldOrbCore.scale.setScalar((0.4 + k * 1.2) * pul);
-        goldHalo.material.opacity = 0.35 * k; goldHalo.scale.setScalar(3 + k * 6);
-        // kilatan saat bola berubah jadi portal
-        const fu = b.t < TP.P5 ? 0 : (b.t - TP.P5) / GIL_T.form;
-        formFlash.position.set(ox, oy, oz); formFlash.material.opacity = Math.sin(Math.min(1, fu) * PI) * 0.8; formFlash.scale.setScalar(3 + fu * 6);
-      } else { goldOrb.material.opacity = goldOrbCore.material.opacity = goldHalo.material.opacity = 0; }
-      if (gk > 0.55) { formFlash.position.set(tipX, tipY, tipZ); formFlash.material.opacity = Math.sin(Math.min(1, (gk - 0.55) / 0.45) * PI) * 0.55; formFlash.scale.setScalar(2.5 + gk * 3.5); }
+      // REVISI: tanpa bola emas / kilatan yang melebihi portal — kunci menyusut langsung masuk ke portal biasa
+      void orbK;
+      goldOrb.material.opacity = goldOrbCore.material.opacity = goldHalo.material.opacity = 0;
+      // (kilatan di ujung Ea saat keluar dihapus — hanya portal biasa)
     } else { goldOrb.material.opacity = goldOrbCore.material.opacity = goldHalo.material.opacity = 0; }
     const eaLive = blasting ? 1 : eaIn;
     tipGlow.material.opacity *= eaLive;
@@ -802,10 +786,7 @@ export function createGilEaFx() {
           const ps = sm((ea.t - QP.A + 0.05) / 0.35) * (ea.t < QP.B + 0.1 ? 1 : 1 - sm((ea.t - QP.B - 0.1) / 0.4));
           cinePortal.visible = ps > 0.01;
           cinePortal.position.set(p.x, feetY - 0.2, p.z); cinePortal.rotation.set(-PI / 2, 0, 0); cinePortal.scale.setScalar(0.01 + ps * 1.5);
-          portalRings.forEach((m, i) => { m.rotation.z = t * (i % 2 ? -2.5 : 3); (m.material as THREE.MeshBasicMaterial).opacity = 0.95 * ps; });
-          (portalCore.material as THREE.MeshBasicMaterial).opacity = 0.25 * ps; portalGlow.material.opacity = 0.7 * ps; portalGlow.scale.setScalar(4.5);
-          for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + t * 1.4; o.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); o.rotation.set(0, 0, a); o.scale.set(0.2, 0.025, 0.02); o.updateMatrix(); portalSpokes.setMatrixAt(i, o.matrix); }
-          portalSpokes.count = 16; portalSpokes.instanceMatrix.needsUpdate = true; (portalSpokes.material as THREE.MeshBasicMaterial).opacity = 0.95 * ps;
+          stdPortal.set(ps, t);
           const fl = ea.t > QP.B - 0.15 && ea.t < QP.B + 0.25 ? Math.sin(((ea.t - QP.B + 0.15) / 0.4) * PI) : 0;
           formFlash.position.set(tipX, tipY, tipZ); formFlash.material.opacity = fl * 0.6; formFlash.scale.setScalar(3 + fl * 4);
         }
