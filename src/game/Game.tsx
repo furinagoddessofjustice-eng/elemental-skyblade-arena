@@ -500,7 +500,7 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("pyroFx", () => pyroFx.update(game, t, c));
     guard("gilEaFx", () => { if (lobby) gilEaFx.root.visible = false; else gilEaFx.update(game, t, c); });
     guard("eaStrikeFx", () => { eaStrikeFx.root.visible = !lobby; if (!lobby) eaStrikeFx.update(game, t); });
-    guard("enkiduFx", () => { enkiduFx.root.visible = !lobby && !!game.practice; if (!lobby) enkiduFx.update(game, t, dt); });
+    guard("enkiduFx", () => { enkiduFx.root.visible = !lobby && !!game.practice; if (!lobby) enkiduFx.update(game, t, dt, c); });
     guard("gilMeroFx", () => { if (lobby) gilMeroFx.root.visible = false; else gilMeroFx.update(game, t); });
     guard("anaFrostFx", () => { if (lobby) anaFrostFx.root.visible = false; else anaFrostFx.update(game, t, c); });
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
