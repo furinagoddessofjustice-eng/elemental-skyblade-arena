@@ -290,6 +290,11 @@ export const CYRUS_ARENA_R = 24;
 export function isWideRegionStage(stage: number) { return stage >= 1 && stage <= FINAL_STAGE && !isWorldBossWave(stage); }
 export function regularArenaR(stage: number) { return isFrostStage(stage) ? FROST_ARENA_R : isVolcanoStage(stage) ? VOLCANO_ARENA_R : isChinaStage(stage) ? CHINA_ARENA_R : isPersiaStage(stage) ? PERSIA_ARENA_R : isNusantaraStage(stage) ? NUSA_ARENA_R : isJapanStage(stage) ? JAPAN_ARENA_R : ARENA_R; }
 export function constrainTerrain(stage: number, x: number, z: number) {
+  if (stage === PRACTICE_STAGE) {
+    // ARENA LATIHAN Oasis: lingkaran super luas (5× arena biasa)
+    const length = Math.hypot(x, z), scale = length > PRACTICE_R ? PRACTICE_R / length : 1;
+    return { x: x * scale, z: z * scale };
+  }
   if (isWorldBossWave(stage)) {
     // Semua arena World Boss (10/20/30/40/50/60 & 61) berbentuk lingkaran organik
     const length = Math.hypot(x, z);
@@ -617,6 +622,7 @@ export const XBAL = {
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
+  if (stage === PRACTICE_STAGE) return PRACTICE_R;
   return isWorldBossWave(stage) ? organicArenaRadius(stage, 0) : regularArenaR(stage);
 }
 /** Ghost (dulu Ghost) — hero common untuk pemula (tanpa elemen). Senjata bisa diganti kapan saja: Pedang → Panah → Tombak → Kapak.
@@ -761,6 +767,8 @@ export const WORLD_BOSSES = [
   { name: "Mahapatih Gajah Mada", title: "Pemersatu Nusantara", hp: 22000, atk: 250, r: 1.5, speed: 4.0 },
   // REGION BARU Lantai 40: Oda Nobunaga — 3 bar nyawa terpisah.
   { name: "Oda Nobunaga", title: "Raja Iblis Keenam", hp: 26000, atk: 270, r: 1.4, speed: 4.6 },
+  // ARENA LATIHAN: Enkidu — sahabat Gilgamesh (boss index 10, bukan bagian story)
+  { name: "Enkidu", title: "Rantai Surgawi · Sahabat Sang Raja", hp: 90000, atk: 430, r: 1.3, speed: 5.2 },
 ] as const;
 /** REGION BARU: Gajah Mada & Oda — 3 bar nyawa, transisi tiap bar. */
 export const GAJAH = { lives: 3, modelScale: 1.55, pillars: 6, pillarR: 27, pillarHalf: 1.6 };
@@ -1036,11 +1044,12 @@ export function bossName(wave: number, boss: number) {
   if (boss >= 3) return bossDef(boss).name;
   return MINI_BOSSES[miniBossIndex(wave)]?.name ?? (ZONE_BOSS_NAMES[Math.min(ZONE_BOSS_NAMES.length - 1, mobZone(wave))] ?? ZONE_BOSS_NAMES[0])![miniBossVariant(wave)]!;
 }
-export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Istana Megah Persepolis", "Uruk · Malam Babylonia", "Pendopo Agung Majapahit", "Kastil Azuchi · Bulan Darah"] as const;
+export const ARENA_NAMES = ["Pegunungan Glasial", "Kawah Gunung Berapi", "Colosseum Kekaisaran Qin", "Istana Megah Persepolis", "Uruk · Malam Babylonia", "Pendopo Agung Majapahit", "Kastil Azuchi · Bulan Darah", "Arena Latihan · Oasis Malam"] as const;
 export const WEATHER_NAMES = ["Hutan Salju Mencekam", "Senja Keemasan", "Malam Aurora", "Badai Kelam", "Fajar Ilahi"] as const;
 /** World Boss arena index (0..3) on stages 25/50/75/100, or -1 on regular stages. */
 export function worldArena(wave: number) {
   if (wave === SECRET_STAGE) return 4;
+  if (wave === PRACTICE_STAGE) return PRACTICE_ARENA;
   // REGION BARU: 10 Es, 20 Kaldera, 30 Majapahit (5), 40 Kastil Jepang (6), 50 Qin (2), 60 Persepolis (3)
   return ({ 10: 0, 20: 1, 30: 5, 40: 6, 50: 2, 60: 3 } as Record<number, number>)[wave] ?? -1;
 }
@@ -1058,3 +1067,55 @@ export function gilQPhase() {
   const Q = GIL_Q, A = Q.rise, B = A + Q.portal, C = B + Q.grab, D = C + Q.gather, E = D + Q.still, F = E + Q.spinUp;
   return { A, B, C, D, E, F };
 }
+// ================================================================
+// PASIF "EA TERBANGUN" (Gilgamesh): setelah Raungan Ea (T) dilepas, serangan dasar Gilgamesh memakai Ea —
+// tebasan & tusukan bor angin merah berselimut petir merah tipis. Tiap serangan Ea yang mengenai musuh mengisi
+// ENERGI EA; Enuma Elish (Q) baru bisa diluncurkan setelah energi PENUH (kunci dari Raungan saja tidak cukup).
+// ================================================================
+export const GIL_EA = {
+  max: 100,
+  steps: 4,
+  /** 0 tebasan diagonal, 1 tusukan bor, 2 tebasan balik mendatar, 3 penutup: pusaran Ea menghujam tanah */
+  dur: [0.42, 0.46, 0.42, 0.72] as readonly number[],
+  hit: [0.42, 0.48, 0.42, 0.6] as readonly number[],
+  dmg: [980, 1150, 1060, 2300] as readonly number[],
+  reach: [5.6, 9.5, 5.8, 5] as readonly number[],
+  half: [1.25, 0, 1.45, 0] as readonly number[],
+  /** energi per serangan yang mengenai (≈6 rangkaian combo Ea sampai penuh) */
+  gain: [3, 4, 3, 6] as readonly number[],
+  /** petir merah tipis menjalar ke musuh terdekat lain */
+  bolt: 0.22, boltN: 2, boltR: 7,
+};
+
+// ================================================================
+// ARENA LATIHAN (bukan story): padang pasir oasis malam berbintang, 5× luas arena biasa.
+// Enkidu bisa jadi SAMSAK (HP tidak berkurang, damage dihitung) atau diajak DUEL.
+// ================================================================
+export const PRACTICE_STAGE = 90;
+export const PRACTICE_R = ARENA_R * 5;
+export const PRACTICE_ARENA = 7;
+export const ENKIDU_BOSS = 10;
+export const PRACTICE = {
+  /** Gilgamesh FULL POWER di arena latihan: damage, laju cooldown & energi Ea */
+  gilDmg: 1.5, gilCd: 1.6, gilEnergy: 1.5,
+  /** jendela DPS bergulir (detik) */
+  window: 5,
+};
+export const ENKIDU = {
+  modelScale: 1.25,
+  /** HP per bar & jumlah bar saat duel (jauh lebih tebal dari World Boss). Lawan Gilgamesh: ×hpGil */
+  hp: 260000, lives: 3, hpGil: 1.5,
+  atk: 430,
+  /** Lawan Gilgamesh: lebih agresif — cooldown ×cdGil, gerak ×speedGil, serangan lebih banyak */
+  cdGil: 0.55, speedGil: 1.3,
+  /** Age of Babylon: portal muncul dari TANAH, senjata Enkidu menyembur ke atas lalu melesat */
+  age: { portals: 7, portalsGil: 11, r: 2.1, warn: 1.0, gap: 0.12, dmg: 0.9, volley: 1.7, shots: 5, shotsGil: 9, shotDmg: 0.75, len: 24 },
+  /** Rantai Surgawi: rantai dari portal di sekeliling pemain — kena = terikat */
+  chain: { n: 5, nGil: 8, spawnR: 10, warn: 0.75, dmg: 0.8, bind: 1.1, width: 0.85 },
+  /** Bilah Tulang: tangan berubah bilah, menebas beruntun mengikuti gerakan; bisa menangkis Gate of Babylon */
+  blade: { slashes: 3, slashesGil: 5, gap: 0.42, reach: 4.8, half: 1.1, dash: 4.2, dmg: 1.05, parry: 0.15 },
+  /** Enuma Elish: terbang tinggi + ribuan rantai, berubah jadi rantai raksasa menghantam dari atas */
+  enuma: { rise: 1.4, chains: 2.0, fall: 0.8, recover: 2.2, height: 16, r: 9, ring: 18, dmg: 3.2, ringDmg: 1.0, first: 22, cd: 30, cdGil: 18, vuln: 1.3 },
+  /** Kuda-kuda tangkis tanah liat (khusus lawan Gilgamesh saat Gate of Babylon terbuka) */
+  guard: { dur: 1.6, mul: 0.15 },
+};
