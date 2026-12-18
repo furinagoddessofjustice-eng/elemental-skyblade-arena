@@ -1,7 +1,7 @@
 // FILE: src/game/scene/entities.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/entities.ts)
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
-import { playableEaTip } from "./gilEaFx";
+import { playableEaGrip, playableEaTip } from "./gilEaFx";
 /** REVISI v17: petir Ea lama tidak dipakai (diganti petir HD di gilEaFx). */
 const LEGACY_EA_ARCS = false as boolean;
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -673,7 +673,7 @@ export function createEntities() {
   const spearMat=fxMat(GOLD,1);
   const spears=inst(geoOf(new PB().aim(crystal(0.16,0.8,4,0.2),0xffffff,Z,[0,0,1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[0.8,0,-1],1,"glow").aim(shard(0.12,0.3),0xffffff,[0,0,0.1],[-0.8,0,-1],1,"glow"),"glow"),spearMat,GIL_R.chains);
   const eaCharge=new THREE.Group();root.add(eaCharge);
-  const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaPoint=new THREE.Vector3();
+  const eaTip=heroes[4]?.root.getObjectByName("ea-charge-tip");const eaGrip=heroes[4]?.root.getObjectByName("ea-grip");const eaPoint=new THREE.Vector3();
     // Petir dibuat lebih tipis (core: 0.018, glow: 0.075) agar tampak seperti sambaran filamen listrik tajam
     // 18 Busur petir tebal dan gahar mengitari Ea saat diangkat
   const eaArcs = Array.from({ length: 18 }, () => {
@@ -2473,6 +2473,7 @@ export function createEntities() {
     if (g.gilBreak && !g.ea && g.active === 4 && eaTip) {
       eaTip.updateWorldMatrix(true, false); eaTip.getWorldPosition(eaPoint);
       playableEaTip.x = eaPoint.x; playableEaTip.y = eaPoint.y; playableEaTip.z = eaPoint.z; playableEaTip.ok = true;
+      if (eaGrip) { eaGrip.getWorldPosition(eaPoint); playableEaGrip.x = eaPoint.x; playableEaGrip.y = eaPoint.y; playableEaGrip.z = eaPoint.z; playableEaGrip.ok = true; }
     }
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
     // REVISI v13: petir Ea memudar selama `hold` & HILANG sebelum Gilgamesh turun (tidak ikut terbawa ke bawah)
