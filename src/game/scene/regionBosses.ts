@@ -829,14 +829,21 @@ export function orochiHD(): BossRig {
  *  celana abu-abu, bertelanjang kaki. Elemen: TANAH/ALAM (Dendro) — rantai suci, tanaman tumbuh, tangan berubah bilah tulang,
  *  dan saat Enuma Elish tubuhnya larut menjadi rantai. */
 export function enkiduHD(): BossRig {
-  const SKIN = 0xf3dccb, HAIR = 0x9fd24a, HAIR2 = 0x5fae2e, ROBE = 0xeeeaf4, ROBE2 = 0xc9c3d8, PANTS = 0x7c7590, CORD = 0x1c1a20, GOLD = 0xd8b048, EYE = 0x8a68e0;
-  const CHAIN = 0xd9d2b0, GLOW = 0x9dffb0, BONE = 0xf4f0e2;
-  const r = human({ skin: SKIN, top: ROBE, arm: ROBE, hand: SKIN, leg: PANTS, boot: SKIN, w: 0.98 }, 0.17);
+  // REVISI Gym Mode: tunik putih TANPA LENGAN berlis emas, sabuk tali emas berkepang, rambut hijau pastel sepinggang, mata emas.
+  const SKIN = 0xf6e2d4, HAIR = 0xa8e6bc, HAIR2 = 0x72c69a, ROBE = 0xf4f2f6, ROBE2 = 0xdedae6, PANTS = 0xf0eef4, CORD = 0xe0a83a, GOLD = 0xf2b640, EYE = 0xffc23a;
+  const CHAIN = 0xf5c04a, GLOW = 0x10b981, BONE = 0xc9b48a;
+  const r = human({ skin: SKIN, top: ROBE, arm: SKIN, hand: SKIN, leg: PANTS, boot: SKIN, w: 0.95 }, 0.165);
   // jubah: badan panjang sampai betis, terbelah di samping, kerah tinggi berlapis
   const tp = new PB()
     .add(lathe([[0.15, 0.56], [0.19, 0.42], [0.2, 0.2], [0.2, 0.0]], 30), ROBE, Z, Z, [1.05, 1, 0.86])
     .add(lathe([[0.072, 0.66], [0.095, 0.6], [0.11, 0.55]], 22), ROBE2, Z, Z, [1, 1, 0.92])
-    .add(sph(0.012, 8, 6), 0xffffff, [0, 0.55, 0.11]);
+    .add(sph(0.012, 8, 6), 0xffffff, [0, 0.55, 0.11])
+    // lis emas rumit di kerah & lubang lengan + sabuk tali emas berkepang tebal di pinggang
+    .add(tor(0.1, 0.012, TAU, 22), GOLD, [0, 0.6, 0], [PI / 2, 0, 0], [1, 0.9, 1])
+    .add(tor(0.075, 0.01, TAU, 14), GOLD, [0.17, 0.44, 0], [0, 0, PI / 2]).add(tor(0.075, 0.01, TAU, 14), GOLD, [-0.17, 0.44, 0], [0, 0, PI / 2]);
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; tp.add(sph(0.026, 6, 5), i % 2 ? CORD : GOLD, [Math.cos(a) * 0.205, 0.03 + (i % 2) * 0.012, Math.sin(a) * 0.18]); }
+  tp.add(taper([[0.05, 0.03, 0.18], [0.07, -0.18, 0.21], [0.06, -0.38, 0.22]], 0.014, 0.01, 8, 5), CORD).add(taper([[0.02, 0.03, 0.19], [0.0, -0.22, 0.22], [-0.01, -0.42, 0.23]], 0.014, 0.01, 8, 5), CORD)
+    .add(sph(0.03, 8, 6), GOLD, [0.06, -0.4, 0.22]).add(sph(0.03, 8, 6), GOLD, [-0.01, -0.44, 0.23]);
   // tali hitam menyilang dari leher ke pinggang & berujung bandul emas (seperti gambar)
   tp.add(taper([[0.06, 0.6, 0.08], [0.04, 0.35, 0.17], [-0.02, 0.0, 0.2], [-0.03, -0.18, 0.2]], 0.008, 0.008, 12, 5), CORD)
     .add(taper([[-0.07, 0.6, 0.08], [-0.05, 0.3, 0.17], [-0.04, 0.0, 0.2]], 0.008, 0.008, 10, 5), CORD)
@@ -850,13 +857,16 @@ export function enkiduHD(): BossRig {
     .add(cone(0.018, 0.07, 6), GOLD, [-0.04, -0.67, 0.27], [PI, 0, 0]);
   skirt.build(r.hips);
   // lengan jubah lebar menjuntai (lonceng) + ujung lengan
-  for (const arm of [r.armL, r.armR]) new PB()
-    .add(lathe([[0.075, 0.02], [0.1, -0.2], [0.15, -0.42], [0.17, -0.5]], 18), ROBE, Z, Z, [1, 1, 1])
-    .add(lathe([[0.165, -0.49], [0.17, -0.51]], 18), ROBE2, Z, Z).build(arm);
+  // tanpa lengan: gelang emas di lengan atas
+  for (const arm of [r.armL, r.armR]) new PB().add(tor(0.055, 0.01, TAU, 14), GOLD, [0, -0.12, 0], [PI / 2, 0, 0]).build(arm);
+  // lis emas di keliman tunik
+  new PB().add(tor(0.3, 0.012, TAU, 30), GOLD, [0, -0.71, 0], [PI / 2, 0, 0], [1, 0.9, 1]).build(r.hips);
+  // rune Sumeria & mata rantai emas mengorbit di kedua pergelangan
+  const wristRunes = [r.handL, r.handR].map((h) => { const g = grp(h, 0, 0.04, 0); const pb = new PB(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; pb.add(i % 2 ? tor(0.022, 0.006, TAU, 8) : box(0.022, 0.03, 0.006), i % 2 ? GOLD : GLOW, [Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12], [0, -a, 0], 1, i % 2 ? undefined : "glow"); } pb.build(g); return g; });
   // kepala: wajah lembut bermata ungu + rambut hijau sangat panjang
   head(r, SKIN, HAIR, EYE, { female: true, sharp: 0.35, noCap: true, lip: 0xd8a8a0 });
   const hb = new PB();
-  longHair(hb, HAIR, HAIR2, { len: 1.45, bangs: 7, back: 11, wave: 0.02, part: true });
+  longHair(hb, HAIR, HAIR2, { len: 1.3, bangs: 8, back: 13, wave: 0.035, part: true });
   hb.build(r.head);
   // BILAH TULANG: tangan berubah wujud jadi bilah tulang melengkung (sembunyi, muncul saat menebas / menangkis)
   const bladeOf = (hand: THREE.Object3D) => {
@@ -900,13 +910,15 @@ export function enkiduHD(): BossRig {
       const V = enkiduView, m = move(e, dt);
       r.root.position.y = e.y;
       if (V.k !== lastK) { ct = 0; lastK = V.k; } else ct += dt;
-      const k = V.on ? V.k : -1;
-      walk(r, k === 5 ? 0 : m, e.anim * 6, dt, k === 3 || k === 4 ? 0.8 : 0);
+      // REVISI: peta 12 skill → pose (1/3/4 portal tanah, 2 pedang kembar, 5 Aegis, 6 berlutut, 7–11 rantai, 12 Enuma Elish)
+      const k0 = V.on ? V.k : -1;
+      const k = k0 === 1 || k0 === 3 || k0 === 4 ? 1 : k0 === 2 ? 3 : k0 === 5 ? 4 : k0 === 12 ? 5 : k0 >= 7 && k0 <= 11 ? 2 : k0 === 6 ? 6 : -1;
+      walk(r, k === 5 || k === 6 ? 0 : m, e.anim * 6, dt, k === 3 || k === 4 ? 0.8 : 0);
       const idle = Math.sin(t * 1.4) * 0.05, swg = Math.sin(r.st.ph) * Math.min(1, r.st.m);
       // idle: lengan kanan terulur santai ke samping (pose gambar), kiri menggantung
       let rx = -0.15 + swg * 0.3 + idle, rz = -0.75, lx = -0.1 - swg * 0.3, lz = 0.12, tw = 0, lean = 0, kk = 8;
       if (V.dummy) { rz = -1.15; rx = -0.35; }
-      if (k === 0) { const u = sm(ct / 0.4), f = ct > 0.45 ? sm((ct - 0.45) / 0.15) : 0; rx = -1.3; rz = 0.4 + 1.4 * u - 2.0 * f; lx = -0.3; tw = 0.6 * u - 0.9 * f; kk = 18; }
+      if ((k as number) === 0) { const u = sm(ct / 0.4), f = ct > 0.45 ? sm((ct - 0.45) / 0.15) : 0; rx = -1.3; rz = 0.4 + 1.4 * u - 2.0 * f; lx = -0.3; tw = 0.6 * u - 0.9 * f; kk = 18; }
       else if (k === 1) { const p = Math.sin(t * 5) * 0.1; rx = -2.4 + p; lx = -2.4 - p; rz = 0.6; lz = -0.6; lean = -0.15; kk = 12; }
       else if (k === 2) { rx = -1.6; rz = 0.25; lx = -1.6; lz = -0.25; tw = Math.sin(t * 8) * 0.12; lean = 0.15; kk = 16; }
       else if (k === 3) { const ph = (ct % 0.42) / 0.42, side = Math.floor(ct / 0.42) % 2 ? 1 : -1, w = ph < 0.6 ? sm(ph / 0.6) : 1 - sm((ph - 0.6) / 0.4);
@@ -914,6 +926,9 @@ export function enkiduHD(): BossRig {
         tw = side * (0.7 - 1.3 * w); lean = 0.25; kk = 26; }
       else if (k === 4) { rx = -1.45; rz = 0.4; lx = -1.45; lz = -0.4; lean = 0.1; kk = 18; }
       else if (k === 5) { rx = -2.9; rz = 0.5; lx = -2.9; lz = -0.5; lean = -0.2; kk = 8; }
+      else if (k === 6) { rx = -0.9; rz = 0.1; lx = -0.9; lz = -0.1; lean = 0.55; kk = 8; }
+      r.lift.position.y = ease(r.lift.position.y, k === 6 ? -0.42 : 0, 8, dt);
+      wristRunes.forEach((w, i) => { w.rotation.y += dt * (i ? 2.2 : -2.2) * (k >= 0 ? 2.5 : 1); });
       arms(r, dt, rx, rz, lx, lz, kk);
       r.st.tw = ease(r.st.tw, tw, 12, dt); r.torso.rotation.y = r.st.tw;
       r.st.lean = ease(r.st.lean, lean, 10, dt);
