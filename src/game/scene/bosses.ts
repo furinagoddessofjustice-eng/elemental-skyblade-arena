@@ -5,7 +5,7 @@ import { mats } from "./builders";
 import { buildKingRig } from "./worldBosses";
 import { WORLD_HD_FACTORIES } from "./worldBossesHD";
 import { MINI_FACTORIES } from "./miniBosses";
-import { gajahMadaHD, odaNobunagaHD } from "./regionBosses";
+import { enkiduHD, gajahMadaHD, odaNobunagaHD } from "./regionBosses";
 
 const PI = Math.PI;
 
@@ -29,7 +29,7 @@ export function createBossRigs() {
   const LEGACY = [2, 4, 0];
   const key = (i: number) => (i >= 0 && i < 3 ? 100 + LEGACY[i]! : i);
   const factory = (k: number): (() => BossRig) | undefined =>
-    k >= 3 && k <= 6 ? WORLD_HD_FACTORIES[k - 3] : k === 7 ? buildKingRig : k === 8 ? gajahMadaHD : k === 9 ? odaNobunagaHD : k >= 100 ? MINI_FACTORIES[k - 100] : undefined;
+    k >= 3 && k <= 6 ? WORLD_HD_FACTORIES[k - 3] : k === 7 ? buildKingRig : k === 8 ? gajahMadaHD : k === 9 ? odaNobunagaHD : k === 10 ? enkiduHD : k >= 100 ? MINI_FACTORIES[k - 100] : undefined;
   return {
     /** Model untuk indeks boss — dibuat saat pertama kali diminta. `onNew` dipanggil sekali untuk menambahkannya ke scene. */
     get(i: number, onNew: (r: BossRig) => void): BossRig {
@@ -51,6 +51,5 @@ export function createBossRigs() {
     made,
   };
 }
-
 
 
