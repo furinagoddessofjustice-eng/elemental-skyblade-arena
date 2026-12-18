@@ -13,6 +13,7 @@ import { GIL_Q, GIL_T, gilQPhase, gilTPhase } from "../rules";
 const GIL_T_HALF = GIL_T.half;
 import { glowSprite } from "./builders";
 import { createCircuitColumn, createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
+import { createEaSkillFx } from "./eaSkillFx";
 
 const PI = Math.PI, TAU = PI * 2;
 /** Posisi dunia ujung Ea pada model Gilgamesh (diisi entities.ts tiap frame saat Enuma Elish). */
@@ -236,6 +237,12 @@ export function createGilEaFx() {
   const bolt = createLightningHD(160); root.add(bolt.mesh);
   // REVISI Q: 2 petir EMAS raksasa dari langit menyambar ujung Ea lalu MENYATU jadi bola cahaya emas terang
   const goldBolt = createLightningHD(24, 0xffb52a, 0xfffbe6); root.add(goldBolt.mesh);
+  // REVISI: petir MERAH & HITAM bercampur dengan petir emas — makin banyak setelah pusaran emas diam (langit mendung)
+  const redBolt = createLightningHD(72, 0xff1608, 0xffd6c8); root.add(redBolt.mesh);
+  const blackBolt = createLightningHD(64, 0x52000a, 0x040001); root.add(blackBolt.mesh);
+  (blackBolt.mesh.material as THREE.ShaderMaterial).blending = THREE.NormalBlending; blackBolt.mesh.renderOrder = 11;
+  // REVISI: jurus Ea (E Sumbu Badai / F Pilar Pemisah Langit) — modul efek sendiri, digambar di parent yang sama
+  const eaSkill = createEaSkillFx();
   const goldOrb = glowSprite(0xffcf4a, 6, 0), goldOrbCore = glowSprite(0xfffbe8, 2.4, 0), goldHalo = glowSprite(0xffa820, 14, 0);
   root.add(goldOrb, goldOrbCore, goldHalo);
   const goldRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 64), add(0xffe08a, 0)); root.add(goldRing);
@@ -591,7 +598,7 @@ export function createGilEaFx() {
     if (blasting) {
       const LEN = b.len ?? GIL_T.len, k0 = b.t - R;
       const grow = 1 - Math.pow(1 - Math.min(1, k0 / 0.4), 3);
-      const Wf = Math.tan(GIL_T_HALF) * LEN * 0.56; // REVISI v19: pusaran raungan lebih besar & megah
+      const Wf = Math.tan(GIL_T_HALF) * LEN * 0.92; // REVISI: pusaran raungan JAUH lebih tebal & megah (0.56 → 0.92)
       const ox = tipX + b.dx * 0.4, oy = tipY, oz = tipZ + b.dz * 0.4;
       const ex = ox + b.dx * LEN, ey = 1.6, ez = oz + b.dz * LEN;
       const len3 = Math.hypot(ex - ox, ey - oy, ez - oz), ax = (ex - ox) / len3, ay = (ey - oy) / len3, az = (ez - oz) / len3;
@@ -599,7 +606,7 @@ export function createGilEaFx() {
       tVortex.forEach((l, i) => {
         l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez);
         const W = Wf * l.w * sw; l.me.scale.set(W, W * 0.8, len3);
-        showLayer(l, t, l.op * fadeOut * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow));
+        showLayer(l, t, Math.min(1, l.op * 1.25) * fadeOut * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow));
       });
       const rAt = (f: number) => Wf * sw * (0.05 + 0.95 * Math.pow(f, 0.7));
       const sxp = -b.dz, szp = b.dx;
@@ -612,7 +619,7 @@ export function createGilEaFx() {
         const rr = rAt(f) * 0.95; o.scale.set(rr, rr * 0.8, rr); o.updateMatrix(); brkRings.setMatrixAt(nr++, o.matrix);
       }
       brkRings.count = nr; brkRings.instanceMatrix.needsUpdate = true;
-      (brkRings.material as THREE.MeshBasicMaterial).opacity = 0.32 * fadeOut;
+      (brkRings.material as THREE.MeshBasicMaterial).opacity = 0.5 * fadeOut;
       // serpihan angin & puing yang ikut terseret spiral di dalam topan
       for (let i = 0; i < BSW; i++) {
         const lane = i % 5, f = ((i / BSW + t * 0.8) % 1) * grow;
@@ -621,11 +628,11 @@ export function createGilEaFx() {
         o.position.set(px + sxp * Math.cos(a) * rr, Math.max(0.2, py + Math.sin(a) * rr * 0.8), pz + szp * Math.cos(a) * rr);
         const a2 = a + 0.3, f2 = f + 0.01, qx = ox + ax * len3 * f2, qy = oy + ay * len3 * f2, qz = oz + az * len3 * f2;
         v.set(qx + sxp * Math.cos(a2) * rr, Math.max(0.2, qy + Math.sin(a2) * rr * 0.8), qz + szp * Math.cos(a2) * rr);
-        o.lookAt(v); o.scale.set(0.35 + f * 0.5, 0.35 + f * 0.5, 1.5 + f * 4); o.updateMatrix();
+        o.lookAt(v); o.scale.set(0.6 + f * 1.1, 0.6 + f * 1.1, 2.2 + f * 6); o.updateMatrix();
         brkWind.setMatrixAt(i, o.matrix); brkSwirlDark.setMatrixAt(i, o.matrix);
       }
       brkWind.count = brkSwirlDark.count = BSW; brkWind.instanceMatrix.needsUpdate = brkSwirlDark.instanceMatrix.needsUpdate = true;
-      (brkWind.material as THREE.MeshBasicMaterial).opacity = 0.3 * fadeOut; (brkSwirlDark.material as THREE.MeshBasicMaterial).opacity = 0.3 * fadeOut;
+      (brkWind.material as THREE.MeshBasicMaterial).opacity = 0.42 * fadeOut; (brkSwirlDark.material as THREE.MeshBasicMaterial).opacity = 0.45 * fadeOut;
       // garis angin kencang di lantai searah hempasan
       for (let i = 0; i < BLINES; i++) {
         const d = lineData[i]!, f = (d.o + t * 2.4) % 1, along = -4 + f * (LEN * grow + 8), side = d.s * (rAt(Math.min(1, Math.max(0, along / LEN))) + 3);
@@ -659,6 +666,9 @@ export function createGilEaFx() {
         const f0 = Math.random() * 0.2, f1 = Math.min(grow, f0 + 0.35 + Math.random() * 0.3), a0 = Math.random() * TAU;
         const A = P(f0, a0, rAt(f0) * 0.5), B = P(f1, a0 + (Math.random() - 0.5) * 3, rAt(f1) * 0.7);
         bolt.strike(A[0], A[1], A[2], B[0], B[1], B[2], 0.55, 0.2, 3, 0.12);
+        // petir HITAM tebal ikut menjalar di dalam topan (lebih mendominasi)
+        const C = P(f0 + 0.05, a0 + 1.4, rAt(f0) * 0.6), D = P(Math.min(grow, f1 + 0.1), a0 - 1.2, rAt(f1) * 0.8);
+        blackBolt.strike(C[0], C[1], C[2], D[0], D[1], D[2], 0.7, 0.24, 2, 0.14);
       }
     } else {
       hideLayers(tVortex);
@@ -685,20 +695,36 @@ export function createGilEaFx() {
     scarLines.forEach((m) => { const kk = m.userData["k"] as number; m.position.x = kk * W * 0.22; m.rotation.y = -kk * GIL_T_HALF * 0.35; m.scale.set(1, 1, L * (0.75 + 0.05 * Math.abs(kk))); });
     scarGold.opacity = 0.7 * k;
   };
-  const hideAll = () => { hideCrater(); bolt.clear(); goldBolt.clear(); goldOrb.material.opacity = goldOrbCore.material.opacity = goldHalo.material.opacity = 0; (goldRing.material as THREE.MeshBasicMaterial).opacity = 0; circuit.hide(); qAimed = false; hideLayers(qSpin); hideLayers(qBeam); hideLayers(tVortex); hideLayers(tGather); tipShock.visible = tipShock2.visible = false; root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; tipFunnel.forEach((m) => { m.visible = false; }); };
+  const hideAll = () => { hideCrater(); bolt.clear(); goldBolt.clear(); redBolt.clear(); blackBolt.clear(); goldOrb.material.opacity = goldOrbCore.material.opacity = goldHalo.material.opacity = 0; (goldRing.material as THREE.MeshBasicMaterial).opacity = 0; circuit.hide(); qAimed = false; hideLayers(qSpin); hideLayers(qBeam); hideLayers(tVortex); hideLayers(tGather); tipShock.visible = tipShock2.visible = false; root.visible = false; cine.visible = false; streaks.count = boltCore.count = boltGlow.count = helix.count = helixDark.count = redLines.count = brkWind.count = brkSwirlDark.count = brkRings.count = brkLines.count = 0; tipFunnel.forEach((m) => { m.visible = false; }); };
   let lastT = 0;
   return {
     root,
     update(g: Game, t: number, cam: THREE.Camera) {
       const dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
       const ea = g.ea;
+      if (!eaSkill.root.parent && root.parent) root.parent.add(eaSkill.root);
+      eaSkill.update(g, t, dt, cam);
       drawScar(g, t);
       // REVISI v17: petir lama (kotak bergetar) & pilar langit tidak dipakai lagi
       boltCore.count = boltGlow.count = 0;
       pillar.visible = pillarCore.visible = false; subPillars.forEach((m) => { m.visible = false; });
       if (g.gilBreak && !ea && g.active === 4) {
         root.visible = true;
-        clouds.forEach((c) => { c.s.visible = false; }); galaxy.visible = false; skyFlash.material.opacity = 0;
+        galaxy.visible = false; skyFlash.material.opacity = 0;
+        // REVISI: langit ikut MENDUNG berputar di atas Gilgamesh selama Raungan Ea (lebih megah & mendominasi)
+        {
+          const bb = g.gilBreak, P3 = gilTPhase().P3, pp = g.p;
+          const bf = bb.t >= GIL_T.raise ? Math.min(1, 0.6 + (bb.t - GIL_T.raise) / 0.3) * Math.max(0, 1 - Math.max(0, bb.t - GIL_T.raise - GIL_T.storm + 0.9) / 0.9) : Math.max(0, Math.min(1, (bb.t - P3) / Math.max(0.1, GIL_T.raise - P3))) * 0.6;
+          cloudMat.opacity = 0.85 * bf; cloudRed.opacity = (0.3 + Math.sin(t * 7) * 0.08) * bf;
+          clouds.forEach((c, i) => {
+            c.s.visible = bf > 0.01; if (!c.s.visible) return;
+            const a = c.a + t * (0.35 + (i % 3) * 0.08);
+            c.s.position.set(pp.x + Math.cos(a) * c.r * 1.1, pp.y + 10 + c.h + c.r * 0.25, pp.z + Math.sin(a) * c.r * 1.1); c.s.scale.setScalar(c.z * 1.15);
+          });
+          skyDome.position.set(pp.x, 0, pp.z); skyDomeMat.opacity = 0.5 * bf;
+          redBolt.update(dt, cam, 1); blackBolt.update(dt, cam, 1);
+          if (bf > 0.3 && Math.random() < dt * 5) { const a = Math.random() * TAU, r = 8 + Math.random() * 18; redBolt.strike(pp.x + Math.cos(a) * r, pp.y + 16, pp.z + Math.sin(a) * r, pp.x + Math.cos(a + 0.4) * (r + 4), 0, pp.z + Math.sin(a + 0.4) * (r + 4), 0.6, 0.25, 3, 0.15); }
+        }
         shock.visible = shock2.visible = shock3.visible = flash.visible = false;
         helix.count = helixDark.count = 0; hideCrater(); hideLayers(qSpin); hideLayers(qBeam);
         updateBreak(g, t, dt);
@@ -718,13 +744,16 @@ export function createGilEaFx() {
       const T = playableEaTip.ok ? playableEaTip : null;
       const cx = p.x, cy = p.y + 1.3, cz = p.z, tipX = T ? T.x : p.x, tipY = T ? T.y : p.y + 3.8, tipZ = T ? T.z : p.z, feetY = p.y;
       const fadeA = struck ? 1 - u : 1;
-      // awan badai
-      cloudMat.opacity = Math.min(0.85, ch * 1.3) * fadeA;
-      cloudRed.opacity = (0.14 + ch * 0.3) * (0.75 + Math.sin(t * 7) * 0.25) * fadeA;
+      // awan badai — REVISI: begitu pusaran emas DIAM (QP.D), petir menggelegar & langit LANGSUNG mendung pekat,
+      // awan membentuk PUSARAN berputar mengikuti pusaran Ea di atas (makin jauh makin tinggi → corong badai)
+      const QD = gilQPhase().D, storm = ea.t < QD ? 0 : Math.min(1, (ea.t - QD) / 0.15);
+      cloudMat.opacity = Math.max(Math.min(0.85, ch * 1.3), storm * 0.97) * fadeA;
+      cloudRed.opacity = (0.14 + ch * 0.3 + storm * 0.2) * (0.75 + Math.sin(t * 7) * 0.25) * fadeA;
       clouds.forEach((c, i) => {
-        const a = c.a + t * (0.12 + (i % 3) * 0.05);
-        c.s.position.set(cx + Math.cos(a) * c.r * (0.5 + ch * 0.6), Math.max(tipY, feetY + 2) + 4 + c.h, cz + Math.sin(a) * c.r * (0.5 + ch * 0.6));
-        c.s.scale.setScalar(c.z * (0.5 + ch * 0.7));
+        const a = c.a + t * (0.12 + (i % 3) * 0.05 + storm * 0.55);
+        const rr = c.r * (0.5 + ch * 0.6) * (1 + storm * 0.25);
+        c.s.position.set(tipX + Math.cos(a) * rr, Math.max(tipY, feetY + 2) + 4 + c.h + storm * rr * 0.45, tipZ + Math.sin(a) * rr);
+        c.s.scale.setScalar(c.z * (0.5 + ch * 0.7) * (1 + storm * 0.35));
       });
       // aura tubuh kecil (fokus ke Ea, tidak menutupi layar)
       darkAura.position.set(cx, cy, cz); darkAura.scale.set(1.3 + ch * 0.5, 2 + ch * 0.6, 1.3 + ch * 0.5);
@@ -733,7 +762,7 @@ export function createGilEaFx() {
       redAura.scale.setScalar(3.5 + ch * 1.5);
       redAura2.position.set(cx, cy, cz); redAura2.material.opacity = ch * 0.05 * fadeA; redAura2.scale.setScalar(7 + ch * 3);
       auraRings.forEach((m) => { (m.material as THREE.MeshBasicMaterial).opacity = 0; });
-      skyDome.position.set(cx, 0, cz); skyDomeMat.opacity = Math.min(0.4, ch * 0.55) * fadeA;
+      skyDome.position.set(cx, 0, cz); skyDomeMat.opacity = Math.max(Math.min(0.4, ch * 0.55), storm * 0.72) * fadeA;
       redLines.count = 0; streaks.count = 0;
       tipGlow.position.set(tipX, tipY, tipZ); tipGlow.material.opacity = Math.min(0.7, ch * 0.9) * fadeA; tipGlow.scale.setScalar(1.8 + ch * 2.2 + Math.sin(t * 25) * 0.4);
       // pusaran angin melilit Ea saat diputar (menghadap ke atas), memudar saat Ea diarahkan ke bawah
@@ -810,6 +839,21 @@ export function createGilEaFx() {
           const big = Math.random() < 0.25;
           goldBolt.strike(tipX + Math.cos(a) * rr, tipY + hh, tipZ + Math.sin(a) * rr, tipX, tipY + 0.15, tipZ, big ? 0.8 : 0.5, big ? 0.28 : 0.14, big ? 4 : 2, 0.2);
         }
+        // REVISI: petir MERAH & HITAM ikut mengalir masuk ke pucuk Ea bersama petir emas (selama gather)
+        if (ea.t >= QP.C && ea.t < QP.D && Math.random() < dt * (5 + gu * 18)) {
+          const a = Math.random() * TAU, rr = 15 - gu * 7, hh = 15 - gu * 5, red = Math.random() < 0.55;
+          (red ? redBolt : blackBolt).strike(tipX + Math.cos(a) * rr, tipY + hh, tipZ + Math.sin(a) * rr, tipX, tipY + 0.15, tipZ, red ? 0.5 : 0.65, 0.16, 2, 0.2);
+        }
+        // REVISI: setelah pusaran emas DIAM — badai petir merah-hitam menyambar dari awan pusaran ke pucuk Ea, antar-awan & ke tanah
+        if (storm > 0 && Math.random() < dt * 30) {
+          const kind = Math.random(), a = Math.random() * TAU, rr = 6 + Math.random() * 16, sy = tipY + 9 + Math.random() * 8;
+          const sx0 = tipX + Math.cos(a) * rr, sz0 = tipZ + Math.sin(a) * rr, B = kind < 0.45 ? redBolt : kind < 0.88 ? blackBolt : goldBolt;
+          const mode = Math.random();
+          if (mode < 0.45) B.strike(sx0, sy, sz0, tipX, tipY + 0.2, tipZ, 0.55 + Math.random() * 0.4, 0.18, 2, 0.18);
+          else if (mode < 0.75) { const a2 = a + 0.6 + Math.random(); B.strike(sx0, sy, sz0, tipX + Math.cos(a2) * rr, sy + (Math.random() - 0.5) * 3, tipZ + Math.sin(a2) * rr, 0.45, 0.2, 2, 0.2); }
+          else B.strike(sx0, sy, sz0, sx0 + (Math.random() - 0.5) * 6, 0, sz0 + (Math.random() - 0.5) * 6, 0.7, 0.24, 3, 0.15);
+          if (Math.random() < 0.2) skyFlash.material.opacity = 0.35;
+        }
         if (ea.t >= QP.E && ea.t < T2 && Math.random() < dt * (14 + 30 * (ea.t - QP.E) / GIL_Q.spinUp)) {
           const a = Math.random() * TAU, r = 0.5 + Math.random() * 1.1;
           goldBolt.strike(tipX, tipY + 0.1, tipZ, tipX + Math.cos(a) * r, tipY + (Math.random() - 0.3) * 1.2, tipZ + Math.sin(a) * r, 0.12, 0.05, 1, 0.12);
@@ -846,6 +890,7 @@ export function createGilEaFx() {
       }
       bolt.update(dt, cam, struck ? Math.max(0, 1 - u * 0.9) : 1);
       goldBolt.update(dt, cam, 1);
+      redBolt.update(dt, cam, struck ? Math.max(0, 1 - u) : 1); blackBolt.update(dt, cam, struck ? Math.max(0, 1 - u) : 1);
       // bola cahaya emas di ujung Ea: tumbuh saat 2 petir masuk, MEMBESAR & menyilaukan saat menyatu, lalu dilancarkan
       {
         // REVISI v19: bola kekuatan emas tumbuh perlahan selama gather, penuh & menyilaukan saat diam (still)
