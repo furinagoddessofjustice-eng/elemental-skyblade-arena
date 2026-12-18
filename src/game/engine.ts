@@ -346,7 +346,7 @@ export interface GobWall { t: number; fired: number; fx: number; fy: number; fz:
   on?: boolean; w?: number; salvo?: number; acc?: number; }
 /** REVISI R Merodach (Gilgamesh playable): charge spam 3x, terjangan aktif, stack buff damage Ea. */
 export interface GilMero { charges: number; win: number; locked: boolean; stacks: number; stackT: number;
-  dash: { t: number; sx: number; sz: number; dx: number; dz: number; hit: number[]; landed: boolean; n: number; ea?: boolean } | null; }
+  dash: { t: number; sx: number; sz: number; dx: number; dz: number; hit: number[]; landed: boolean; n: number; ea?: boolean; dr?: number; du?: number; len?: number } | null; }
 /** REVISI: jurus Ea (setelah Raungan Ea) — k 0 = E "Sumbu Badai Dunia" (berkas bor spiral), 1 = F "Pilar Pemisah Langit".
  *  pts = titik hantaman pilar (at = waktu jatuh, big = pilar raksasa penutup). */
 export interface GilEaSk { k: number; t: number; dx: number; dz: number; tick: number; hits: number; len: number;
@@ -2154,30 +2154,50 @@ function gilEaSkUpdate(g: Game, dt: number) {
 function gilMerodach(g: Game, h: Game["heroes"][number]) {
   const p = g.p, M = GIL_M;
   const m = g.gilMero ?? (g.gilMero = { charges: M.charges, win: 0, locked: false, stacks: 0, stackT: 0, dash: null });
-  if (m.locked || m.charges <= 0 || m.dash) return;
+  if (m.dash) return;
+  if (g.gilEaKey) {
+    // REVISI: setelah Raungan Ea, R = "Ea: Terjangan Pusaran Badai" — SATU tekan = beberapa terjangan beruntun
+    // dibungkus topan merah-hitam berpetir (gaya pusaran Arthur, lebih megah). Bukan lagi Merodach.
+    const K = GIL_EA_SK.r;
+    h.rCd = K.cd;
+    gilEaDash(g, 0, K.draw);
+    g.banner = { text: K.name.toUpperCase(), t: 1.2 };
+    addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 4.5, 0, 4);
+    puff(g, 4, p.x, 1.2, p.z, 30, 9);
+    g.shake = Math.max(g.shake, 0.5);
+    sfx(g, "ea_crack");
+    return;
+  }
+  if (m.locked || m.charges <= 0) return;
   const n = M.charges - m.charges;
   m.charges--;
   if (n === 0) m.win = M.window;
   const t = lockTarget(g, M.len + 8);
   const dx = t ? t.x - p.x : Math.sin(p.yaw), dz = t ? t.z - p.z : Math.cos(p.yaw), l = Math.hypot(dx, dz) || 1;
-  const ea = !!g.gilEaKey;   // REVISI: setelah Raungan Ea, R menjadi "Ea: Bor Dimensi"
-  m.dash = { t: 0, sx: p.x, sz: p.z, dx: dx / l, dz: dz / l, hit: [], landed: false, n, ea };
+  m.dash = { t: 0, sx: p.x, sz: p.z, dx: dx / l, dz: dz / l, hit: [], landed: false, n, ea: false };
   p.yaw = Math.atan2(dx / l, dz / l);
   p.castT = M.draw + M.dash + 0.12; p.atkT = 0; p.iframe = Math.max(p.iframe, M.draw + M.dash + 0.15);
   if (m.charges <= 0) { m.locked = true; h.rCd = M.cd; } else h.rCd = M.gap;
   // portal emas terbuka di samping kanan, gagang Merodach dicabut
   const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-  if (ea) {
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, 3.2, 0, 4);
-    puff(g, 4, p.x, 1.4, p.z, 16, 6);
-    g.banner = { text: `${GIL_EA_SK.r.name.toUpperCase()} ${n + 1}/${M.charges}`, t: 0.9 };
-    sfx(g, "ea_crack");
-  } else {
-    addFx(g, FX.GATE, p.x + rx * 1.4, 1.6, p.z + rz * 1.4, 0.45, 1.1, p.yaw + PI / 2, 1);
-    addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, 2.6, 0, 1);
-    g.banner = { text: `MERODACH ${n + 1}/${M.charges}`, t: 0.9 };
-    sfx(g, "gil_gate"); sfx(g, "gil_shot");
-  }
+  addFx(g, FX.GATE, p.x + rx * 1.4, 1.6, p.z + rz * 1.4, 0.45, 1.1, p.yaw + PI / 2, 1);
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, 2.6, 0, 1);
+  g.banner = { text: `MERODACH ${n + 1}/${M.charges}`, t: 0.9 };
+  sfx(g, "gil_gate"); sfx(g, "gil_shot");
+}
+/** Satu terjangan pusaran Ea ke-n: bidik musuh (berganti sisi zig-zag agar terlihat memantul seperti pusaran Arthur). */
+function gilEaDash(g: Game, n: number, draw: number) {
+  const p = g.p, K = GIL_EA_SK.r, m = g.gilMero!;
+  const t = lockTarget(g, K.len + 10);
+  let dx = t ? t.x - p.x : Math.sin(p.yaw), dz = t ? t.z - p.z : Math.cos(p.yaw);
+  const l0 = Math.hypot(dx, dz) || 1; dx /= l0; dz /= l0;
+  // terjangan lanjutan menyilang (zig-zag) melewati target, bukan berhenti di depannya
+  if (n > 0) { const a = Math.atan2(dx, dz) + (n % 2 ? K.zig : -K.zig); dx = Math.sin(a); dz = Math.cos(a); }
+  const len = t ? Math.min(K.len + 4, Math.max(K.len * 0.7, l0 + 4)) : K.len;
+  m.dash = { t: 0, sx: p.x, sz: p.z, dx, dz, hit: [], landed: false, n, ea: true, dr: draw, du: K.dash, len };
+  p.yaw = Math.atan2(dx, dz);
+  const left = draw + K.dash + (K.dashes - 1 - n) * (K.gap + K.dash) + 0.15;
+  p.castT = Math.max(p.castT, left); p.atkT = 0; p.iframe = Math.max(p.iframe, left);
 }
 function gilMeroUpdate(g: Game, dt: number) {
   const m = g.gilMero;
@@ -2192,18 +2212,19 @@ function gilMeroUpdate(g: Game, dt: number) {
   const d = m.dash;
   if (!d) return;
   if (g.active !== 4) { m.dash = null; return; }
+  const DR = d.dr ?? M.draw, DU = d.du ?? M.dash, LEN = d.len ?? M.len;
   const prev = d.t; d.t += dt;
-  if (d.t < M.draw) return;
-  const u0 = Math.max(0, Math.min(1, (prev - M.draw) / M.dash)), u1 = Math.min(1, (d.t - M.draw) / M.dash);
+  if (d.t < DR) return;
+  const u0 = Math.max(0, Math.min(1, (prev - DR) / DU)), u1 = Math.min(1, (d.t - DR) / DU);
   const e0 = 1 - (1 - u0) * (1 - u0), e1 = 1 - (1 - u1) * (1 - u1);
-  const ox = d.sx + d.dx * M.len * e0, oz = d.sz + d.dz * M.len * e0;
-  const q = constrainTerrain(g.wave, d.sx + d.dx * M.len * e1, d.sz + d.dz * M.len * e1);
+  const ox = d.sx + d.dx * LEN * e0, oz = d.sz + d.dz * LEN * e0;
+  const q = constrainTerrain(g.wave, d.sx + d.dx * LEN * e1, d.sz + d.dz * LEN * e1);
   p.x = q.x; p.z = q.z;
-  if (prev < M.draw) {
+  if (prev < DR) {
     if (d.ea) {
-      // bor dimensi Ea: pakai efek bor angin merah-hitam (eaStrikeFx k=1) sepanjang terjangan
-      sfx(g, "ea_drill"); g.shake = Math.max(g.shake, 0.5);
-      (g.gilEaHits ??= []).push({ at: g.time, x: d.sx, y: p.y, z: d.sz, yaw: p.yaw, k: 1, len: M.len + 4 });
+      // terjangan pusaran Ea: bor angin merah-hitam (eaStrikeFx k=1) di sepanjang jalur + topan di tubuh (eaVortexFx)
+      sfx(g, "ea_drill"); g.shake = Math.max(g.shake, 0.55);
+      (g.gilEaHits ??= []).push({ at: g.time, x: d.sx, y: p.y, z: d.sz, yaw: p.yaw, k: 1, len: LEN + 3 });
       if (g.gilEaHits.length > 10) g.gilEaHits.shift();
     } else { sfx(g, "gil_mero"); g.shake = Math.max(g.shake, 0.35); addFx(g, FX.SLASH, p.x, 1.2, p.z, 0.3, 3, p.yaw, 1, d.n % 2); }
   }
@@ -2213,7 +2234,7 @@ function gilMeroUpdate(g: Game, dt: number) {
     if (kingSegDist2(e.x, e.z, ox, oz, p.x, p.z) > (W + e.r) ** 2) continue;
     d.hit.push(e.id);
     if (d.ea) {
-      damage(g, e, GIL_EA_SK.r.dmg * (1 + d.n * 0.15) * gilEaMul(g), { c: 4, source: 4, crit: true });
+      damage(g, e, GIL_EA_SK.r.dmg * (1 + d.n * 0.12) * gilEaMul(g), { c: 4, source: 4, crit: true });
       bolt(g, p.x, p.y + 1.3, p.z, e.x, enemyAimY(e), e.z, 4, 0.5);
       puff(g, 4, e.x, enemyAimY(e), e.z, 26, 10);
       if (d.hit.length === 1) gilEaGain(g, GIL_EA_SK.r.gain);
@@ -2223,18 +2244,27 @@ function gilMeroUpdate(g: Game, dt: number) {
     }
     puff(g, d.ea ? 4 : 1, e.x, enemyAimY(e), e.z, 24, 9);
     g.hitstop = Math.max(g.hitstop, 0.05); sfx(g, "gil_hit");
-    if (!d.landed) {
+    if (!d.landed && !d.ea) {
       d.landed = true;
       m.stacks = Math.min(M.charges, m.stacks + 1); m.stackT = M.buffDur;
       g.banner = { text: `RESTU MERODACH — DAMAGE EA +${Math.round(m.stacks * M.eaBuff * 100)}%`, t: 1.3 };
     }
   }
-  if (rnd() < dt * 40) puff(g, 1, p.x, 0.8, p.z, 4, 5);
+  if (rnd() < dt * 40) puff(g, d.ea ? 4 : 1, p.x, 0.8, p.z, 4, 5);
   if (u1 >= 1) {
+    g.shake = Math.max(g.shake, 0.5);
+    if (d.ea) {
+      addFx(g, FX.RING, p.x, 0.1, p.z, 0.45, 5, 0, 4);
+      puff(g, 4, p.x, 1.2, p.z, 22, 9);
+      const K = GIL_EA_SK.r;
+      m.dash = null;
+      if (d.n + 1 < K.dashes && g.gilEaKey) gilEaDash(g, d.n + 1, K.gap);
+      else { gilEaConsume(g); addFx(g, FX.RING, p.x, 0.1, p.z, 0.7, 8, 0, 4); g.shake = Math.max(g.shake, 0.9); sfx(g, "ea_boom"); }
+      return;
+    }
     addFx(g, FX.SLASH, p.x, 1.4, p.z, 0.45, 6, p.yaw, 1, 1);
     addFx(g, FX.RING, p.x, 0.1, p.z, 0.5, 4, 0, 1);
     puff(g, 1, p.x, 1.2, p.z, 26, 8);
-    g.shake = Math.max(g.shake, 0.5);
     m.dash = null;
   }
 }
@@ -2332,7 +2362,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
 
     if (ea.t >= T3 && !ea.boom) {
       ea.boom = true;
-      areaDamage(g, gx, gz, ARENA_R * 2.2, GIL_Q.nuke * gilEaMul(g), { c: 4, source: 4 });
+      areaDamage(g, gx, gz, ARENA_R * 2.2, GIL_Q.nuke * gilEaMul(g), { c: 4, source: 4, crit: true });
       gilEaConsume(g);
       addFx(g, FX.CRACKS, gx, 0, gz, GIL_Q.hold, 1, rnd() * 6, 4);
       // DoT listrik merah — kini habis BERSAMAAN dengan efek lain (sebelum Gilgamesh turun); damage/tik dinaikkan agar total sama
@@ -9997,7 +10027,7 @@ function newEnkiduState(): EnkiduState {
   return { sk: null, cd: 2.2, ult: ENKIDU.s12.first, guardT: 0, guardCd: 0, bladeT: 0, form: 0, warn: "", warnT: 0, vulnT: 0, last: -1, parryMsg: 0, strafe: 1, od: false, odUsed: false, wolves: [], snakes: [] };
 }
 function newPractice(mode: "dummy" | "duel", prev?: Practice | null): Practice {
-  return { mode, total: 0, hits: 0, crits: 0, maxHit: 0, first: -1, last: -1, win: [], bySrc: {}, wins: prev?.wins ?? 0, losses: prev?.losses ?? 0, respawn: 0, bindT: 0, gil: false, scaled: false, enk: newEnkiduState(), vfx: [], fightT: PR_DUEL_TIME, ai: prev?.ai ?? "rival", tele: prev?.tele ?? true };
+  return { mode, total: 0, hits: 0, crits: 0, maxHit: 0, first: -1, last: -1, win: [], bySrc: {}, wins: prev?.wins ?? 0, losses: prev?.losses ?? 0, respawn: 0, bindT: 0, gil: false, scaled: false, enk: newEnkiduState(), vfx: [], fightT: PR_DUEL_TIME, ai: prev?.ai ?? "rival", tele: prev?.tele ?? false };
 }
 export function startPractice(g: Game, mode: "dummy" | "duel") {
   const prev = g.practice;
@@ -10216,7 +10246,7 @@ function enkStart(g: Game, e: Enemy, k: EnkiduState, kind: number, gil: boolean)
     case 1: sk.dur = (A.s1.waves * A.s1.gap) / od + A.s1.warn * W + 0.8; sfx(g, "gil_gate"); break;
     case 2: sk.dur = (A.s2.dashes * A.s2.gap) / Math.sqrt(od) + 0.8; sfx(g, "gil_sword"); break;
     case 3: sk.dur = (A.s3.n * A.s3.gap) / od + A.s3.warn * W + 0.6; sfx(g, "boom"); break;
-    case 4: sk.dur = 1.1; sfx(g, "boss"); break;
+    case 4: sk.dur = 1.0; sfx(g, "king_chain"); break;
     case 5: sk.dur = A.s5.dur; k.guardT = A.s5.dur; k.guardCd = 6; sfx(g, "ice_hit"); break;
     case 6: sk.dur = A.s6.dur; e.shield = e.maxShield = e.maxHp * A.s6.shield; e.shieldEl = 6; sfx(g, "boss"); g.shake = Math.max(g.shake, 0.6); break;
     case 7: sk.dur = (A.s7.n * (gil ? 1.4 : 1) * A.s7.gap) / od + A.s7.warn * W + 0.6; sfx(g, "king_chain"); break;
@@ -10224,7 +10254,7 @@ function enkStart(g: Game, e: Enemy, k: EnkiduState, kind: number, gil: boolean)
     case 9: sk.dur = A.s9.warn * W + 1.6; sfx(g, "king_chain"); break;
     case 10: sk.dur = A.s10.delay * W + 1.2; sfx(g, "king_chain"); break;
     case 11: sk.dur = 0.6 + (A.s11.n * (gil ? 1.4 : 1) * A.s11.gap) / od + A.s11.warn * W + 0.6; sfx(g, "gil_spear"); break;
-    case 12: { const U = A.s12; sk.dur = U.charge * Math.min(1.25, W) + U.fall + U.recover; sk.tx = 0; sk.tz = 0; sfx(g, "boss"); g.shake = Math.max(g.shake, 0.6); break; }
+    case 12: { const U = A.s12; sk.dur = U.leap + U.charge * Math.min(1.25, W) + U.fall + U.recover; sfx(g, "boss"); g.shake = Math.max(g.shake, 0.6); break; }
   }
   enkWarn(k, `${kind}. ${name.toUpperCase()}`);
   k.sk = sk;
@@ -10232,7 +10262,7 @@ function enkStart(g: Game, e: Enemy, k: EnkiduState, kind: number, gil: boolean)
 }
 function enkTele(g: Game, e: Enemy, shape: 0 | 1 | 2, x: number, z: number, yaw: number, r: number, ang: number, dur: number, dmg: number, c = 4) {
   if (g.tele.length > 70) return;
-  const on = g.practice?.tele ?? true;
+  const on = g.practice?.tele ?? false; // REVISI: default TANPA tanda merah (portal tanah sendiri jadi peringatan)
   g.tele.push({ shape, x, z, yaw, r, ang, t: 0, dur, dmg, c, v: on ? TELE_SILENT : TELE_HIDDEN, owner: e.id });
 }
 /** hitbox garis (rantai/celah tanah): kena bila dekat segmen */
@@ -10249,29 +10279,34 @@ function enkTeleLine(g: Game, e: Enemy, x1: number, z1: number, x2: number, z2: 
   enkTele(g, e, 1, x1, z1, Math.atan2(x2 - x1, z2 - z1), L, Math.atan(w / L), dur, 0);
 }
 function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
-  const p = g.p, S4 = ENKIDU.s4, S8 = ENKIDU.s8, od = k.od ? 1.5 : 1;
+  const p = g.p, S4 = ENKIDU.s4, S8 = ENKIDU.s8, od = k.od ? 1.5 : 1, pr = g.practice!;
+  // REVISI Skill 4 "Rantai Surgawi: Perburuan" (pengganti serigala): rantai hidup keluar dari portal tanah lalu MENGEJAR pemain.
+  // EnkWolf dipakai ulang: (sx,sz) = portal asal, (x,z) = kepala rantai, jump > 0 = sudah menjerat.
   for (const w of k.wolves) {
-    w.t += dt; w.cd = max0(w.cd - dt);
-    if (w.jump > 0) {
-      w.jump += dt / 0.42;
-      const f = Math.min(1, w.jump);
-      w.x = w.sx + (w.jx - w.sx) * f; w.z = w.sz + (w.jz - w.sz) * f;
-      if (w.jump >= 1) { w.jump = 0; w.cd = S4.cd; puff(g, 9, w.x, 0.4, w.z, 10, 5); }
-      continue;
-    }
+    w.t += dt;
+    if (w.jump > 0 || w.t < 0) continue;
     const dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz) || 1;
-    w.yaw += angDiff(Math.atan2(dx, dz), w.yaw) * (1 - Math.exp(-8 * dt));
-    if (d < S4.reach && w.cd <= 0) {
-      w.jump = 0.001; w.sx = w.x; w.sz = w.z; w.jx = p.x; w.jz = p.z;
-      enkTele(g, e, 0, p.x, p.z, 0, S4.r, 0, S4.warn, e.atk * S4.dmg);
-      sfx(g, "gil_hit");
-    } else if (d > 1.6) {
-      const q = constrainTerrain(g.wave, w.x + dx / d * S4.speed * od * dt, w.z + dz / d * S4.speed * od * dt); w.x = q.x; w.z = q.z;
+    const lim = S4.turn * dt * (w.t < 0.4 ? 3 : 1);
+    w.yaw += Math.max(-lim, Math.min(lim, angDiff(Math.atan2(dx, dz), w.yaw)));
+    const sp = S4.speed * od * (w.t < 0.35 ? 0.4 : 1);
+    const q = constrainTerrain(g.wave, w.x + Math.sin(w.yaw) * sp * dt, w.z + Math.cos(w.yaw) * sp * dt); w.x = q.x; w.z = q.z;
+    // rantai terlalu panjang → portal baru terbuka di bawah kepala (terus mengejar sejauh apapun)
+    if (Math.hypot(w.x - w.sx, w.z - w.sz) > S4.range) { w.sx = w.x - Math.sin(w.yaw) * 2; w.sz = w.z - Math.cos(w.yaw) * 2; practiceVfx(g, 0, w.sx, 0, w.sz, { dur: 1.4, r: 1.3, s: 1 }); }
+    if (d < S4.r && p.iframe <= 0 && p.y < 2.5 && pr.bindT <= 0) {
+      w.jump = 0.001;
+      pr.bindT = S4.bind;
+      hurt(g, e.atk * S4.dmg, false);
+      const x = p.x, z = p.z;
+      practiceVfx(g, 0, x, 0, z, { dur: S4.burstWarn + 0.9, r: S4.burstR, s: 1 });
+      enkTele(g, e, 0, x, z, 0, S4.burstR, 0, S4.burstWarn, e.atk * S4.burstDmg);
+      sched(g, S4.burstWarn, () => { practiceVfx(g, 1, x, 0, z, { dur: 0.9, r: S4.burstR, s: 0, yaw: rnd() * TAU }); puff(g, 7, x, 0.4, z, 12, 6); sfx(g, "gil_spear"); });
+      g.banner = { text: "TERJERAT RANTAI SURGAWI!", t: 1 };
+      sfx(g, "king_chain");
     }
   }
   if (k.wolves.length) k.wolves = k.wolves.filter((w) => {
-    if (w.t < S4.life) return true;
-    practiceVfx(g, 0, w.x, 0, w.z, { dur: 0.8, r: 1.2, s: 1 }); puff(g, 9, w.x, 0.5, w.z, 14, 6); return false;
+    if (w.jump > 0 ? (w.jump += dt) < S4.bind : w.t < S4.life) return true;
+    practiceVfx(g, 0, w.sx, 0, w.sz, { dur: 0.6, r: 1.1, s: 1 }); return false;
   });
   for (const s of k.snakes) {
     s.t += dt;
@@ -10340,9 +10375,10 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
   const alive = () => g.practice?.enk.sk === sk;
   if (sk.k !== 12 && sk.k !== 6 && sk.k !== 2) e.yaw += angDiff(yawTo(e.x, e.z), e.yaw) * (1 - Math.exp(-6 * dt));
   if (sk.k === 1) {
-    // BABYLON RAIN: 24 portal hijau-emas mengelilingi pemain, tombak kristal tanah liat ditembakkan bergelombang
+    // REVISI "Gate of Babylon: Gerbang Bumi": portal emas-hijau terbuka DI TANAH mengelilingi pemain, berbagai senjata harta
+    // melesat keluar dari portal tanah bergelombang (tidak ada portal di belakang/udara).
     const S = A.s1, N = gil ? S.portalsGil : S.portals;
-    if (at(0.01)) for (let i = 0; i < N; i++) { const a = (i / N) * TAU; practiceVfx(g, 5, sk.tx + Math.cos(a) * S.ring, 1.6 + (i % 3) * 0.9, sk.tz + Math.sin(a) * S.ring, { dur: sk.dur, r: 1.3, yaw: -a + PI / 2, s: 1 }); }
+    if (at(0.01)) for (let i = 0; i < N; i++) { const a = (i / N) * TAU; practiceVfx(g, 0, sk.tx + Math.cos(a) * S.ring, 0, sk.tz + Math.sin(a) * S.ring, { dur: sk.dur, r: 1.5, s: i % 2 }); }
     for (let wv = 0; wv < S.waves; wv++) if (at(0.25 + (wv * S.gap) / od)) {
       const cx = p.x, cz = p.z;
       for (let i = wv % 3; i < N; i += 3) {
@@ -10350,7 +10386,8 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         const tx = cx + (rnd() - 0.5) * 1.6, tz = cz + (rnd() - 0.5) * 1.6, yaw = Math.atan2(tx - ox, tz - oz), L = Math.hypot(tx - ox, tz - oz) + 4;
         const ex = ox + Math.sin(yaw) * L, ez = oz + Math.cos(yaw) * L, wt = S.warn * W;
         enkTeleLine(g, e, ox, oz, ex, ez, S.w, wt);
-        sched(g, wt, () => { practiceVfx(g, 2, ox, 1.8, oz, { x2: ex, y2: 0.6, z2: ez, dur: 0.38, r: 1, s: i % 4, yaw }); enkLine(g, e, ox, oz, ex, ez, S.w, e.atk * S.dmg); });
+        practiceVfx(g, 1, ox, 0, oz, { dur: wt + 0.1, r: 0.9, s: i, yaw });
+        sched(g, wt, () => { practiceVfx(g, 2, ox, 0.4, oz, { x2: ex, y2: 0.7, z2: ez, dur: 0.38, r: 1, s: i, yaw }); enkLine(g, e, ox, oz, ex, ez, S.w, e.atk * S.dmg); });
       }
       sfx(g, "gil_spear");
     }
@@ -10373,7 +10410,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           puff(g, 9, q.x, 0.5, q.z, 16, 7); sfx(g, "gil_sword");
           const fw = S.fissWarn * W;
           enkTeleLine(g, e, x1, z1, q.x, q.z, S.fissW, fw);
-          sched(g, fw, () => { enkLine(g, e, x1, z1, q.x, q.z, S.fissW, e.atk * S.fissDmg); for (let j = 0; j < 4; j++) { const f = (j + 0.5) / 4; practiceVfx(g, 14, x1 + (q.x - x1) * f, 0, z1 + (q.z - z1) * f, { dur: 0.9, r: 0.8, s: j }); } sfx(g, "boom"); });
+          sched(g, fw, () => { enkLine(g, e, x1, z1, q.x, q.z, S.fissW, e.atk * S.fissDmg); for (let j = 0; j < 4; j++) { const f = (j + 0.5) / 4; practiceVfx(g, 1, x1 + (q.x - x1) * f, 0, z1 + (q.z - z1) * f, { dur: 0.9, r: 1.1, s: j + i * 4, yaw: ang + j }); } sfx(g, "boom"); });
         });
       }
     }
@@ -10385,18 +10422,19 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * lead * (i % 2 ? 1 : 0.5) + (rnd() - 0.5), p.z + Math.cos(p.yaw) * lead * (i % 2 ? 1 : 0.5) + (rnd() - 0.5));
       practiceVfx(g, 0, q.x, 0, q.z, { dur: wt + 0.9, r: S.r * 1.1, s: 1 });
       enkTele(g, e, 0, q.x, q.z, 0, S.r, 0, wt, e.atk * S.dmg);
-      sched(g, wt, () => { practiceVfx(g, 14, q.x, 0, q.z, { dur: 1.1, r: S.r, s: i }); puff(g, 9, q.x, 0.5, q.z, 8, 6); if (i % 3 === 0) sfx(g, "boom"); });
+      sched(g, wt, () => { practiceVfx(g, 1, q.x, 0, q.z, { dur: 1.1, r: S.r, s: i, yaw: rnd() * TAU }); puff(g, 9, q.x, 0.5, q.z, 8, 6); if (i % 3 === 0) sfx(g, "gil_spear"); });
     }
   } else if (sk.k === 4) {
-    // KAWANAN SERIGALA TANAH LIAT: 4 serigala roh dari portal tanah
-    if (at(0.35)) {
+    // REVISI "Rantai Surgawi: Perburuan": portal emas-hijau terbuka di tanah sekitar pemain, rantai hidup bermata tombak keluar
+    // & MENGEJAR pemain lalu menjerat (lihat enkMinions). Dash untuk lolos.
+    if (at(0.3)) {
       const n = A.s4.n + (gil ? 2 : 0);
       for (let i = 0; i < n; i++) {
-        const a = e.yaw + (i - (n - 1) / 2) * 0.7, x = e.x + Math.sin(a) * 2.5, z = e.z + Math.cos(a) * 2.5;
-        practiceVfx(g, 0, x, 0, z, { dur: 1.2, r: 1.5, s: 1 }); puff(g, 9, x, 0.5, z, 12, 6);
-        k.wolves.push({ x, z, yaw: a, t: 0, cd: 0.6 + i * 0.25, jump: 0, jx: x, jz: z, sx: x, sz: z });
+        const a = (i / n) * TAU + rnd() * 0.4, rr = 7 + rnd() * 4, q = constrainTerrain(g.wave, p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr);
+        practiceVfx(g, 0, q.x, 0, q.z, { dur: 1.4, r: 1.5, s: 1 });
+        k.wolves.push({ x: q.x, z: q.z, yaw: Math.atan2(p.x - q.x, p.z - q.z), t: -i * 0.12, cd: 0, jump: 0, jx: 0, jz: 0, sx: q.x, sz: q.z });
       }
-      sfx(g, "gil_gate");
+      sfx(g, "king_chain");
     }
   } else if (sk.k === 5) {
     // KUDA-KUDA AEGIS: perisai heksagon berputar; pukulan → ledakan balik (enkiduDefend)
@@ -10419,13 +10457,14 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     // AMUKAN CAMBUK RANTAI: 20+ rantai bermata tombak dari portal udara di belakang, mencambuk ke depan bertubi-tubi
     const S = A.s7, N = Math.round(S.n * (gil ? 1.4 : 1)), gap = S.gap / od, wt = S.warn * W;
     for (let i = 0; i < N; i++) if (at(0.1 + i * gap)) {
-      const off = ((i * 7) % 9 - 4) * 0.55, by = e.yaw + PI;
-      const ox = e.x + Math.sin(by) * 2 + Math.cos(e.yaw) * off, oz = e.z + Math.cos(by) * 2 - Math.sin(e.yaw) * off;
-      practiceVfx(g, 5, ox, 2.6 + (i % 3) * 0.9, oz, { dur: 0.9, r: 0.9, yaw: e.yaw, s: 1 });
+      // REVISI: portal di TANAH berjajar di depan & samping Enkidu (bukan portal udara di belakang)
+      const off = ((i * 7) % 9 - 4) * 0.9, fw = 1.6 + (i % 3) * 0.8;
+      const ox = e.x + Math.sin(e.yaw) * fw + Math.cos(e.yaw) * off, oz = e.z + Math.cos(e.yaw) * fw - Math.sin(e.yaw) * off;
+      practiceVfx(g, 0, ox, 0, oz, { dur: wt + 0.7, r: 1, s: 1 });
       const yaw = Math.atan2(p.x + (rnd() - 0.5) * 3 - ox, p.z + (rnd() - 0.5) * 3 - oz);
       const ex = ox + Math.sin(yaw) * S.len, ez = oz + Math.cos(yaw) * S.len;
       enkTeleLine(g, e, ox, oz, ex, ez, S.w, wt);
-      sched(g, wt, () => { practiceVfx(g, 16, ox, 2.6, oz, { x2: ex, y2: 0.2, z2: ez, dur: 0.55, r: 1, s: i }); practiceVfx(g, 15, ox, 0, oz, { x2: ex, z2: ez, dur: 1.4, r: 0.5, s: i }); enkLine(g, e, ox, oz, ex, ez, S.w, e.atk * S.dmg); if (i % 3 === 0) sfx(g, "king_chain"); });
+      sched(g, wt, () => { practiceVfx(g, 16, ox, 0.1, oz, { x2: ex, y2: 0.6, z2: ez, dur: 0.55, r: 1, s: i }); practiceVfx(g, 15, ox, 0, oz, { x2: ex, z2: ez, dur: 1.4, r: 0.5, s: i }); enkLine(g, e, ox, oz, ex, ez, S.w, e.atk * S.dmg); if (i % 3 === 0) sfx(g, "king_chain"); });
     }
   } else if (sk.k === 8) {
     // RANTAI ULAR MELATA: 12 rantai hidup merayap di lantai mengikuti pemain lalu melompat serentak
@@ -10452,6 +10491,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         const shift = dSafe < S.w * 1.6 ? S.gapW * 0.5 : 0;
         const x1 = ox + nx * shift - dx * S.span / 2, z1 = oz + nz * shift - dz * S.span / 2, x2 = x1 + dx * S.span, z2 = z1 + dz * S.span;
         practiceVfx(g, 17, x1, 0.6, z1, { x2, y2: 0.6, z2, dur: wt + 1.2, r: wt, s: i });
+        practiceVfx(g, 0, x1, 0, z1, { dur: wt + 1.2, r: 1.3, s: 1 }); practiceVfx(g, 0, x2, 0, z2, { dur: wt + 1.2, r: 1.3, s: 1 });
         enkTeleLine(g, e, x1, z1, x2, z2, S.w, wt);
         sched(g, wt, () => { enkLine(g, e, x1, z1, x2, z2, S.w, e.atk * S.dmg); });
       }
@@ -10468,49 +10508,68 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       g.banner = { text: "KUBAH RANTAI — DASH KELUAR SANGKAR!", t: 1.1 };
     }
     if (at(0.05 + dl)) {
-      for (let i = 0; i < S.spokes; i++) { const a = (i / S.spokes) * TAU, y = 0.6 + (i % 4) * 0.8; practiceVfx(g, 16, sk.tx + Math.cos(a) * S.r, y, sk.tz + Math.sin(a) * S.r, { x2: sk.tx, y2: 1, z2: sk.tz, dur: 0.5, r: 1, s: i }); }
+      for (let i = 0; i < S.spokes; i++) { const a = (i / S.spokes) * TAU, y = 0.1; practiceVfx(g, 16, sk.tx + Math.cos(a) * S.r, y, sk.tz + Math.sin(a) * S.r, { x2: sk.tx, y2: 1 + (i % 4) * 0.5, z2: sk.tz, dur: 0.5, r: 1, s: i }); }
       practiceVfx(g, 7, sk.tx, 0, sk.tz, { dur: 0.8, r: S.r, s: 1 }); puff(g, 9, sk.tx, 1, sk.tz, 30, 8);
       g.shake = Math.max(g.shake, 0.7); sfx(g, "holy_boom");
     }
   } else if (sk.k === 11) {
-    // HUJAN RANTAI PENEMBUS LANGIT: rantai ke portal langit, lalu menghujam vertikal seperti petir hijau-emas
+    // REVISI "Hujan Rantai Bumi": portal emas-hijau terbuka di tanah sekitar pemain, rantai bermata tombak MENUSUK KE ATAS dari portal
     const S = A.s11, N = Math.round(S.n * (gil ? 1.4 : 1)), gap = S.gap / od, wt = S.warn * W;
-    if (at(0.05)) { for (let i = 0; i < 6; i++) practiceVfx(g, 16, e.x + (rnd() - 0.5) * 2, 1.5, e.z + (rnd() - 0.5) * 2, { x2: e.x + (rnd() - 0.5) * 12, y2: 34, z2: e.z + (rnd() - 0.5) * 12, dur: 0.6, r: 1.2, s: i }); sfx(g, "king_chain"); }
-    for (let i = 0; i < N; i++) if (at(0.6 + i * gap)) {
+    if (at(0.05)) { practiceVfx(g, 0, e.x, 0, e.z, { dur: sk.dur, r: 2.6, s: 1 }); sfx(g, "king_chain"); }
+    for (let i = 0; i < N; i++) if (at(0.4 + i * gap)) {
       const r = i % 4 === 0 ? 0 : 2 + rnd() * S.spread, a = rnd() * TAU;
       const q = constrainTerrain(g.wave, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
-      practiceVfx(g, 5, q.x, 26, q.z, { dur: wt + 0.4, r: 1.6, yaw: 0, s: 2 });
+      practiceVfx(g, 0, q.x, 0, q.z, { dur: wt + 0.6, r: S.r * 0.9, s: 1 });
       enkTele(g, e, 0, q.x, q.z, 0, S.r, 0, wt, e.atk * S.dmg);
-      sched(g, wt, () => { practiceVfx(g, 3, q.x, 26, q.z, { x2: q.x, y2: 0, z2: q.z, dur: 0.45, r: 1.3, s: 0 }); practiceVfx(g, 7, q.x, 0, q.z, { dur: 0.6, r: S.r * 1.4, s: 1 }); puff(g, 9, q.x, 0.3, q.z, 8, 5); if (i % 3 === 0) sfx(g, "thunder"); });
+      sched(g, wt, () => { practiceVfx(g, 3, q.x, -0.6, q.z, { x2: q.x + (rnd() - 0.5) * 1.2, y2: 6.5 + rnd() * 2.5, z2: q.z + (rnd() - 0.5) * 1.2, dur: 0.6, r: 1.25, s: 1 }); practiceVfx(g, 7, q.x, 0, q.z, { dur: 0.5, r: S.r * 1.2, s: 1 }); puff(g, 9, q.x, 0.3, q.z, 8, 5); if (i % 3 === 0) sfx(g, "gil_spear"); });
     }
   } else if (sk.k === 12) {
-    // ENUMA ELISH — PILAR PENCIPTAAN: 40 portal tanah & udara menyatu ke langit, menempa tombak cahaya raksasa → hantam tengah arena
-    const U = A.s12, C = U.charge * Math.min(1.25, W), T2 = C + U.fall;
+    // REVISI ENUMA ELISH (Enkidu): banyak portal emas-hijau terbuka di tanah → Enkidu MELOMPAT sangat tinggi bersama rantainya →
+    // berubah menjadi UJUNG RANTAI EMAS RAKSASA → jatuh seperti meteor MENGEJAR pemain sejauh apapun (dash untuk lolos di detik
+    // terakhir) dengan ribuan rantai sebagai ekor → hantaman + AoE tanaman tumbuh di sekitarnya.
+    const U = A.s12, L1 = U.leap, C = L1 + U.charge * Math.min(1.25, W), T2 = C + U.fall;
     if (at(0.01)) {
       for (let i = 0; i < U.portals; i++) {
-        const a = (i / U.portals) * TAU * 2, air = i % 2 === 1, r = 8 + (i % 5) * 3.5;
-        practiceVfx(g, air ? 5 : 0, sk.tx + Math.cos(a) * r, air ? 6 + (i % 4) * 2.5 : 0, sk.tz + Math.sin(a) * r, { dur: T2 + 0.3, r: air ? 1.5 : 2, yaw: -a, s: air ? 3 : 1 });
+        const a = (i / U.portals) * TAU * 2, r = 4 + (i % 6) * 3;
+        practiceVfx(g, 18, e.x + Math.cos(a) * r, 0, e.z + Math.sin(a) * r, { dur: C + 0.2, r: 1.6 + (i % 3) * 0.4, s: i });
       }
-      practiceVfx(g, 13, sk.tx, 0, sk.tz, { dur: T2 + 0.2, r: U.r, s: 2 });
-      e.x = sk.tx + 0; e.z = sk.tz - U.r - 3;
-      g.banner = { text: "ENUMA ELISH — TOMBAK PENCIPTAAN DITEMPA! KELUAR DARI PUSAT!", t: 2 };
+      practiceVfx(g, 0, e.x, 0, e.z, { dur: L1 + 0.6, r: 4, s: 1 });
+      g.banner = { text: "ENUMA ELISH — ENKIDU MENJADI RANTAI SURGAWI!", t: 2.2 };
     }
-    e.y = Math.min(6, sk.t * 4) * (sk.t < T2 ? 1 : 0);
-    k.form = sk.t < C ? Math.min(1, sk.t / C) : sk.t < T2 + 0.4 ? 1 : Math.max(0, 1 - (sk.t - T2 - 0.4) / 0.8);
-    if (at(C - U.fall * 0.2)) {
-      enkTele(g, e, 0, sk.tx, sk.tz, 0, U.r, 0, U.fall + 0.2, e.atk * U.dmg);
-      enkTele(g, e, 2, sk.tx, sk.tz, 0, U.ring, U.r / U.ring, U.fall + 0.5, e.atk * U.ringDmg);
-      practiceVfx(g, 6, sk.tx, 40, sk.tz, { dur: U.fall + 0.6, r: U.r, s: 1 });
+    // target terus mengikuti pemain sampai hantaman
+    sk.tx = p.x; sk.tz = p.z;
+    if (sk.t < L1) {
+      const u = sk.t / L1; e.y = U.height * (1 - (1 - u) * (1 - u)); k.form = 0;
+    } else if (sk.t < C) {
+      e.y = U.height;
+      const f = 1 - Math.exp(-3.2 * dt); e.x += (p.x - e.x) * f; e.z += (p.z - e.z) * f;
+      k.form = Math.min(1, (sk.t - L1) / Math.min(0.8, C - L1));
+    } else if (sk.t < T2) {
+      if (at(C + 0.001)) { g.banner = { text: "METEOR RANTAI MENGEJAR — DASH DI DETIK TERAKHIR!", t: 1.4 }; sfx(g, "king_chain"); }
+      const u = (sk.t - C) / U.fall; e.y = U.height * (1 - u * u); k.form = 1;
+      const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), mv = Math.min(d, U.homing * dt);
+      if (d > 0.01) { e.x += dx / d * mv; e.z += dz / d * mv; }
+      if (rnd() < dt * 20) g.shake = Math.max(g.shake, 0.25 + u * 0.4);
     }
     if (at(T2)) {
       e.y = 0;
-      practiceVfx(g, 7, sk.tx, 0, sk.tz, { dur: 1.8, r: U.ring, s: 0 });
-      for (let i = 0; i < U.pillars; i++) { const a = (i / U.pillars) * TAU, r = U.r * 0.7 + rnd() * U.r; practiceVfx(g, 14, sk.tx + Math.cos(a) * r, 0, sk.tz + Math.sin(a) * r, { dur: 3.2, r: 1.4 + rnd() * 0.8, s: i }); }
-      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; practiceVfx(g, 8, sk.tx + Math.cos(a) * (U.r + rnd() * 4), 0, sk.tz + Math.sin(a) * (U.r + rnd() * 4), { dur: 6, r: 0.8 + rnd() * 0.7, s: i }); }
-      addFx(g, FX.RING, sk.tx, 0.1, sk.tz, 1, U.ring, 0, 9);
-      addFx(g, FX.QUAKE, sk.tx, 0, sk.tz, 1, 6, 0, 9);
-      puff(g, 7, sk.tx, 0.5, sk.tz, 60, 14); puff(g, 9, sk.tx, 0.8, sk.tz, 40, 12);
+      const x = e.x, z = e.z, dd = Math.hypot(p.x - x, p.z - z);
+      if (p.iframe <= 0 && p.y < 3) { if (dd < U.r) hurt(g, e.atk * U.dmg, false); else if (dd < U.ring) hurt(g, e.atk * U.ringDmg, false); }
+      practiceVfx(g, 7, x, 0, z, { dur: 1.6, r: U.ring, s: 0 });
+      practiceVfx(g, 19, x, 0, z, { dur: U.recover + 1.4, r: U.plantR, s: 0 });
+      practiceVfx(g, 0, x, 0, z, { dur: U.recover + 0.8, r: U.r, s: 1 });
+      for (let i = 0; i < U.weapons; i++) { const a = (i / U.weapons) * TAU, r = U.r * (0.5 + rnd() * 0.7); practiceVfx(g, 1, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, { dur: 1.4, r: 1.3, s: i, yaw: a }); }
+      for (let i = 0; i < U.plants; i++) { const a = rnd() * TAU, r = 1.5 + Math.sqrt(rnd()) * (U.plantR - 1.5); practiceVfx(g, 8, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, { dur: U.recover + 3.5, r: 0.8 + rnd() * 0.8, s: i }); }
+      addFx(g, FX.RING, x, 0.1, z, 1, U.ring, 0, 9);
+      addFx(g, FX.QUAKE, x, 0, z, 1, 6, 0, 9);
+      puff(g, 7, x, 0.5, z, 60, 14); puff(g, 9, x, 0.8, z, 40, 12);
       g.shake = 1.4; sfx(g, "holy_boom");
+    }
+    if (sk.t > T2) {
+      k.form = Math.max(0, 1 - (sk.t - T2) / 0.6);
+      // AoE tanaman: duri akar & sulur yang tumbuh melukai berkala selama pemulihan
+      const ti = Math.floor((sk.t - T2) / U.plantTick), tp = Math.floor((t0 - T2) / U.plantTick);
+      if (t0 > T2 && ti !== tp && Math.hypot(p.x - e.x, p.z - e.z) < U.plantR && p.iframe <= 0) hurt(g, e.atk * U.plantDmg, false);
     }
     if (at(T2 + 0.3)) k.vulnT = U.recover;
   }
