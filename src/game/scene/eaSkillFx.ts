@@ -1,0 +1,158 @@
+// FILE BARU: src/game/scene/eaSkillFx.ts
+// REVISI — Efek HD JURUS EA Gilgamesh (setelah Raungan Ea), satu gaya dengan grafik Raungan Ea:
+//  · E "Ea: Sumbu Badai Dunia": berkas BOR badai spiral merah-hitam lurus dari ujung Ea (pusaran shader berlapis),
+//    cincin tekanan bergulung, petir merah & hitam merayap di permukaan berkas, parit cahaya di tanah, kilatan di ujung Ea.
+//  · F "Ea: Pilar Pemisah Langit": langit di atas terbelah (awan hitam berputar + celah merah), lingkar peringatan di tanah,
+//    pilar topan merah-hitam menghujam dari langit tiap titik, ditutup satu pilar RAKSASA.
+// Murni membaca g.gilEaSk (engine) — pool tetap, tidak ada alokasi per frame.
+import * as THREE from "three";
+import type { Game } from "../engine";
+import { GIL_EA_SK } from "../rules";
+import { glowSprite } from "./builders";
+import { createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
+import { eaBasicTip } from "./eaStrikeFx";
+
+const PI = Math.PI, TAU = PI * 2;
+const add = (color: number, opacity = 0) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+const sm = (v: number) => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
+
+export function createEaSkillFx() {
+  const root = new THREE.Group(); root.name = "ea-skill-fx"; root.visible = false;
+  const o = new THREE.Object3D();
+  type Layer = { me: THREE.Mesh; m: VortexMat; w: number; op: number };
+  const mk = (defs: { m: VortexMat; w: number; op: number; r0: number; pw: number }[], order: number, parent: THREE.Object3D = root) => defs.map((d, i) => {
+    const me = new THREE.Mesh(funnelGeometry(d.r0, d.pw), d.m); me.renderOrder = order + i; me.frustumCulled = false; me.visible = false; me.userData["noOutline"] = true; parent.add(me);
+    return { me, m: d.m, w: d.w, op: d.op } as Layer;
+  });
+  const show = (l: Layer, t: number, op: number, end = 1, start = 0) => { l.me.visible = op > 0.004; l.m.uniforms.uTime.value = t; l.m.uniforms.uOp.value = op; l.m.uniforms.uEnd.value = end; l.m.uniforms.uStart.value = start; };
+  const hide = (ls: Layer[]) => ls.forEach((l) => { l.me.visible = false; });
+
+  // ===== E: berkas bor badai
+  const beam = mk([
+    { m: vortexMaterial({ color: 0x0c0004, color2: 0x000000, bands: 3, twist: 7, speed: -2, flow: 2.5, rim: 0.25, dark: true, hard: 0.85 }), w: 1.25, op: 0.8, r0: 0.08, pw: 0.55 },
+    { m: vortexMaterial({ color: 0xff1408, color2: 0x7a0006, bands: 4, twist: 8, speed: 3.4, flow: 3, rim: 0.55, hard: 0.9, gain: 1.5 }), w: 1, op: 1, r0: 0.08, pw: 0.55 },
+    { m: vortexMaterial({ color: 0x1a0008, color2: 0x000000, bands: 6, twist: 11, speed: 4, flow: 3.5, rim: 0.3, dark: true, hard: 0.9 }), w: 0.85, op: 0.5, r0: 0.08, pw: 0.55 },
+    { m: vortexMaterial({ color: 0xff7a3a, color2: 0xff1a08, bands: 8, twist: 14, speed: 6, flow: 5, rim: 0.5, gain: 1.3 }), w: 0.55, op: 0.85, r0: 0.1, pw: 0.6 },
+    { m: vortexMaterial({ color: 0xfff2e0, color2: 0xff6a40, bands: 2, twist: 3, speed: 8, flow: 7, rim: 0.12, hard: 0.12, gain: 1.2 }), w: 0.2, op: 0.95, r0: 0.3, pw: 0.8 },
+  ], 7);
+  const RINGS = 12;
+  const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.03, 4, 48), add(0xff3a24), RINGS); rings.frustumCulled = false; rings.count = 0; root.add(rings);
+  const scarMat = add(0xff2410), scar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), scarMat); scar.renderOrder = 2; root.add(scar);
+  const muzzle = glowSprite(0xff3018, 6, 0), muzzleCore = glowSprite(0xfff0e0, 2.4, 0), endGlow = glowSprite(0xff2a10, 8, 0);
+  root.add(muzzle, muzzleCore, endGlow);
+  const shockMat = add(0xffb08a), shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 6, 96), shockMat); root.add(shock);
+  // ===== F: langit terbelah + pilar
+  const glowSrc = glowSprite(0xffffff, 1), glowMap = glowSrc.material.map; glowSrc.material.dispose();
+  const cloudMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x10020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const cloudRed = new THREE.SpriteMaterial({ map: glowMap, color: 0xff1a10, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const CL = 22, clouds = Array.from({ length: CL }, (_, i) => { const sp = new THREE.Sprite(i % 4 === 0 ? cloudRed : cloudMat); sp.visible = false; root.add(sp); return { sp, a: (i / CL) * TAU * 2.3, r: 6 + ((i * 37) % 26), h: (i * 7) % 6, z: 14 + ((i * 13) % 12) }; });
+  const rift = glowSprite(0xff2412, 30, 0), riftCore = glowSprite(0xffd0b0, 10, 0); root.add(rift, riftCore);
+  const PIL = 10;
+  const warnMat = Array.from({ length: PIL }, () => add(0xff2a14)), warns = warnMat.map((m) => { const me = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-PI / 2), m); me.visible = false; me.renderOrder = 3; root.add(me); return me; });
+  const pillars = Array.from({ length: PIL }, () => {
+    const g = new THREE.Group(); g.visible = false; root.add(g);
+    const ls = mk([
+      { m: vortexMaterial({ color: 0x0a0004, color2: 0x000000, bands: 3, twist: 6, speed: -2.4, flow: 3, rim: 0.3, dark: true, hard: 0.85 }), w: 1.2, op: 0.75, r0: 0.35, pw: 0.6 },
+      { m: vortexMaterial({ color: 0xff1a0a, color2: 0x6a0006, bands: 4, twist: 7, speed: 3.6, flow: 4, rim: 0.6, hard: 0.85, gain: 1.5 }), w: 1, op: 1, r0: 0.35, pw: 0.6 },
+      { m: vortexMaterial({ color: 0xfff0e0, color2: 0xff5030, bands: 2, twist: 3, speed: 7, flow: 7, rim: 0.12, hard: 0.15, gain: 1.2 }), w: 0.3, op: 0.9, r0: 0.5, pw: 0.8 },
+    ], 6, g);
+    const flash = glowSprite(0xff5a3a, 10, 0); root.add(flash);
+    const ringM = add(0xffb08a), ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96).rotateX(-PI / 2), ringM); ring.visible = false; root.add(ring);
+    return { g, ls, flash, ring, ringM };
+  });
+  const red = createLightningHD(64, 0xff1608, 0xffd6c8); root.add(red.mesh);
+  const black = createLightningHD(48, 0x52000a, 0x040001); root.add(black.mesh);
+  (black.mesh.material as THREE.ShaderMaterial).blending = THREE.NormalBlending; black.mesh.renderOrder = 11;
+  let boltT = 0;
+
+  const hideAll = () => {
+    hide(beam); rings.count = 0; scarMat.opacity = 0; muzzle.material.opacity = muzzleCore.material.opacity = endGlow.material.opacity = 0; shock.visible = false;
+    clouds.forEach((c) => { c.sp.visible = false; }); rift.material.opacity = riftCore.material.opacity = 0;
+    warns.forEach((w) => { w.visible = false; }); pillars.forEach((p) => { p.g.visible = false; hide(p.ls); p.flash.material.opacity = 0; p.ring.visible = false; });
+  };
+  return {
+    root,
+    update(g: Game, t: number, dt: number, cam: THREE.Camera) {
+      const s = g.gilEaSk;
+      if (!s || g.active !== 4) {
+        if (root.visible) { hideAll(); red.clear(); black.clear(); }
+        root.visible = false; return;
+      }
+      root.visible = true;
+      const p = g.p;
+      hideAll();
+      boltT -= dt;
+      if (s.k === 0) {
+        const K = GIL_EA_SK.e, end = K.charge + K.dur;
+        const tip = eaBasicTip.ok ? eaBasicTip : { x: p.x + s.dx * 1.6, y: p.y + 1.4, z: p.z + s.dz * 1.6 };
+        const ox = tip.x + s.dx * 0.3, oy = tip.y, oz = tip.z + s.dz * 0.3;
+        const ch = sm(s.t / K.charge), on = s.t >= K.charge, k0 = s.t - K.charge;
+        const grow = on ? 1 - Math.pow(1 - Math.min(1, k0 / 0.3), 3) : 0, fade = s.t > end - 0.35 ? Math.max(0, (end - s.t) / 0.35) : 1;
+        muzzle.position.set(ox, oy, oz); muzzle.material.opacity = (0.35 + ch * 0.5) * fade; muzzle.scale.setScalar(3 + ch * 4 + Math.sin(t * 30) * 0.6);
+        muzzleCore.position.set(ox, oy, oz); muzzleCore.material.opacity = ch * 0.9 * fade; muzzleCore.scale.setScalar(1.4 + ch * 1.8);
+        if (!on) {
+          // pengisian: listrik merah-hitam berkeretak menyedot ke ujung Ea
+          if (boltT <= 0) { boltT = 0.03; const a = Math.random() * TAU, r = 2 + Math.random() * 3; (Math.random() < 0.5 ? red : black).strike(ox + Math.cos(a) * r, oy + (Math.random() - 0.3) * 3, oz + Math.sin(a) * r, ox, oy, oz, 0.3, 0.12, 1, 0.2); }
+        } else {
+          const LEN = K.len, ex = ox + s.dx * LEN, ey = 1.2, ez = oz + s.dz * LEN;
+          const L3 = Math.hypot(ex - ox, ey - oy, ez - oz), ax = (ex - ox) / L3, ay = (ey - oy) / L3, az = (ez - oz) / L3;
+          const W = K.w * 1.9 * (0.75 + 0.25 * grow) * (1 + Math.sin(t * 24) * 0.03);
+          beam.forEach((l, i) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w; l.me.scale.set(w, w, L3); show(l, t, l.op * fade * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow)); });
+          let n = 0;
+          for (let r = 0; r < RINGS; r++) {
+            const f = ((t * 1.8 + r / RINGS) % 1) * grow;
+            o.position.set(ox + ax * L3 * f, oy + ay * L3 * f, oz + az * L3 * f); o.lookAt(o.position.x + ax, o.position.y + ay, o.position.z + az); o.rotateZ(t * 9 + r);
+            const rr = W * (0.12 + 0.88 * Math.pow(f, 0.55)) * 0.95; o.scale.set(rr, rr, rr); o.updateMatrix(); rings.setMatrixAt(n++, o.matrix);
+          }
+          rings.count = n; rings.instanceMatrix.needsUpdate = true; (rings.material as THREE.MeshBasicMaterial).opacity = 0.45 * fade;
+          scar.position.set(p.x, 0.09, p.z); scar.rotation.set(0, Math.atan2(s.dx, s.dz), 0); scar.scale.set(W * 1.3, 1, LEN * grow); scarMat.opacity = 0.35 * fade * (0.85 + Math.sin(t * 11) * 0.15);
+          endGlow.position.set(ex, ey, ez); endGlow.material.opacity = 0.6 * fade * grow; endGlow.scale.setScalar(W * 3);
+          const sk = Math.min(1, k0 / 0.45); shock.visible = sk < 1; shock.position.set(ox, oy, oz); shock.lookAt(ox + ax, oy + ay, oz + az); shock.scale.setScalar(0.5 + sk * 12); shockMat.opacity = (1 - sk) * (1 - sk) * 0.85;
+          // petir merah & hitam merayap di permukaan berkas
+          const sx = -az, sz = ax;
+          const P = (f: number, a: number) => { const rr = W * (0.12 + 0.88 * Math.pow(f, 0.55)) * 0.7; return [ox + ax * L3 * f + sx * Math.cos(a) * rr, Math.max(0.3, oy + ay * L3 * f + Math.sin(a) * rr), oz + az * L3 * f + sz * Math.cos(a) * rr] as const; };
+          while (boltT <= 0 && fade > 0.1) {
+            boltT += 0.02 + Math.random() * 0.02;
+            const f0 = Math.random() * grow * 0.9, f1 = Math.min(grow, f0 + 0.1 + Math.random() * 0.2), a0 = Math.random() * TAU;
+            const A = P(f0, a0), B = P(f1, a0 + (Math.random() - 0.5) * 2.4), dark = Math.random() < 0.4;
+            (dark ? black : red).strike(A[0], A[1], A[2], B[0], B[1], B[2], dark ? 0.5 : 0.38, 0.14, 1, 0.16);
+          }
+        }
+      } else {
+        const K = GIL_EA_SK.f;
+        const last = s.pts[s.pts.length - 1], endT = (last?.at ?? 0) + 1.3;
+        const skyK = Math.min(1, s.t / 0.5) * Math.max(0, Math.min(1, (endT - s.t) / 0.8));
+        // langit terbelah di atas Gilgamesh
+        const sx = p.x + s.dx * 10, sz = p.z + s.dz * 10, sy = 30;
+        cloudMat.opacity = 0.9 * skyK; cloudRed.opacity = 0.32 * skyK * (0.8 + Math.sin(t * 6) * 0.2);
+        clouds.forEach((c, i) => { c.sp.visible = skyK > 0.01; const a = c.a + t * (0.4 + (i % 3) * 0.1); c.sp.position.set(sx + Math.cos(a) * c.r, sy + c.h + c.r * 0.2, sz + Math.sin(a) * c.r); c.sp.scale.setScalar(c.z * 1.3); });
+        rift.position.set(sx, sy - 2, sz); rift.material.opacity = 0.5 * skyK * (0.8 + Math.sin(t * 9) * 0.2); rift.scale.setScalar(26 + Math.sin(t * 3) * 2);
+        riftCore.position.set(sx, sy - 2, sz); riftCore.material.opacity = 0.5 * skyK; riftCore.scale.setScalar(9);
+        s.pts.forEach((pt, i) => {
+          const P = pillars[i]; if (!P) return;
+          const R = pt.big ? K.bigR : K.r, t0 = pt.at - K.fall, w = warns[i]!;
+          // lingkar peringatan merah sebelum pilar jatuh
+          const wk = s.t < pt.at ? sm((s.t - (pt.at - K.fall - 0.45)) / 0.45) : 0;
+          if (wk > 0) { w.visible = true; w.position.set(pt.x, 0.1, pt.z); w.scale.setScalar(R * (0.4 + wk * 0.6)); warnMat[i]!.opacity = 0.75 * wk * (0.75 + Math.sin(t * 20) * 0.25); }
+          if (s.t < t0) return;
+          const fall = Math.min(1, (s.t - t0) / K.fall), age = s.t - pt.at, life = pt.big ? 1.2 : 0.7;
+          const k = age < 0 ? 1 : Math.max(0, 1 - age / life);
+          if (k <= 0) return;
+          const top = 44, bot = 0, L = top - bot, W = R * (pt.big ? 1.15 : 0.95) * (age > 0 ? 1 + Math.min(0.3, age * 0.8) : 0.6 + fall * 0.4);
+          P.g.visible = true; P.g.position.set(pt.x, top, pt.z); P.g.lookAt(pt.x, bot, pt.z);
+          P.ls.forEach((l, j) => { l.me.scale.set(W * l.w, W * l.w, L); show(l, t, l.op * k * (j === 1 ? 0.85 + Math.sin(t * 28) * 0.15 : 1), Math.max(0.02, fall)); });
+          if (age >= 0) {
+            P.flash.position.set(pt.x, 2, pt.z); P.flash.material.opacity = Math.max(0, 1 - age * 2.5) * (pt.big ? 1 : 0.7); P.flash.scale.setScalar(R * (pt.big ? 5 : 3.5));
+            const rk = Math.min(1, age / (pt.big ? 0.7 : 0.45)); P.ring.visible = rk < 1; P.ring.position.set(pt.x, 0.14, pt.z); P.ring.scale.setScalar(R * (0.6 + rk * (pt.big ? 3 : 2))); P.ringM.opacity = (1 - rk) * 0.8;
+            if (age < 0.05 + dt) {
+              for (let b = 0; b < (pt.big ? 8 : 3); b++) { const a = Math.random() * TAU, r1 = R * (1.2 + Math.random() * 1.6); (b % 2 ? black : red).strike(pt.x, 0.4, pt.z, pt.x + Math.cos(a) * r1, 0.15, pt.z + Math.sin(a) * r1, pt.big ? 0.8 : 0.45, 0.3, 2, 0.14); }
+              red.strike(pt.x + (Math.random() - 0.5) * 3, top, pt.z + (Math.random() - 0.5) * 3, pt.x, 0, pt.z, pt.big ? 1.4 : 0.8, 0.3, 3, 0.12);
+            }
+          }
+        });
+        if (boltT <= 0 && skyK > 0.3) { boltT = 0.06 + Math.random() * 0.06; const a = Math.random() * TAU, r = 4 + Math.random() * 20; (Math.random() < 0.5 ? red : black).strike(sx + Math.cos(a) * r, sy, sz + Math.sin(a) * r, sx + Math.cos(a + 0.8) * (r * 0.6), sy + (Math.random() - 0.5) * 4, sz + Math.sin(a + 0.8) * (r * 0.6), 0.5, 0.2, 2, 0.2); }
+      }
+      red.update(dt, cam, 1); black.update(dt, cam, 1);
+    },
+  };
+}
