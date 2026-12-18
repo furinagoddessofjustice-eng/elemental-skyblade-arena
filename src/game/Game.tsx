@@ -202,6 +202,7 @@ function syncHud() {
     sanctuary: g.rukkha.link?.t ?? 0,
     // REVISI: sisa mode Pedang Hitam Firman (tombol skill terkunci rantai) & Aura Api Xbalaque
     firmanSword: g.firman.swordT,
+    gilEaKey: !!g.gilEaKey,
     xbalAura: g.xbal.auraT,
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
