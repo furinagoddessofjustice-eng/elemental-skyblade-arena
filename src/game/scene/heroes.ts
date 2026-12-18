@@ -2590,7 +2590,7 @@ function profileCurve(keys: readonly (readonly number[])[], c: number) {
 }
 function rukkhadevata(): HeroView {
   const r = makeRig(1.06);
-  const SK = 0xfff0e8, SK2 = 0xf2d6c8, HAIR = 0xf7f9f5, HAIR2 = 0xe3ebe6, MINT = 0x93e6cf, TIPG = 0xa9dca0, TIPG2 = 0x7cc487;
+  const SK = 0xffe9dc, SK2 = 0xf2d6c8, HAIR = 0xf7f9f5, HAIR2 = 0xe3ebe6, MINT = 0x93e6cf, TIPG = 0xa9dca0, TIPG2 = 0x7cc487;
   const DR = 0xfdfdf9, HEMG = 0xc6e6a6, GOLD = 0xdcb46a, GOLD2 = 0xb58a4a, BRONZE = 0xc99a58;
   const EM = 0x1fbf6a, TEAL = 0x7fe8ff, LEAF = 0xa8d987, LEAF2 = 0x86c873, GEMB = 0x6cc4ff;
   // ---- proporsi baru: pinggul lebih tinggi (kaki jenjang), leher lebih panjang, kepala lebih kecil
@@ -2606,7 +2606,7 @@ function rukkhadevata(): HeroView {
   // REVISI v16 lekuk: pinggang lebih ramping (0.095 → 0.083) & lebih tipis dari samping, pinggul tetap → siluet jam pasir
   const TK = [[-0.07, 0.114, 0.08, 0.088], [0.04, 0.088, 0.062, 0.07], [0.135, 0.083, 0.06, 0.06], [0.24, 0.108, 0.074, 0.07],
     [0.33, 0.124, 0.08, 0.072], [0.4, 0.137, 0.072, 0.068], [0.438, 0.146, 0.06, 0.062], [0.468, 0.126, 0.05, 0.054],
-    [0.495, 0.082, 0.045, 0.046], [0.515, 0.05, 0.042, 0.042], [0.535, 0.043, 0.04, 0.04]] as const;
+    [0.495, 0.078, 0.043, 0.044], [0.515, 0.043, 0.035, 0.035], [0.535, 0.033, 0.03, 0.03]] as const;
   const tX = profileCurve(TK, 1), tZf = profileCurve(TK, 2), tZb = profileCurve(TK, 3), EXP = 2 / 2.35;
   // REVISI v16 dada BULAT penuh (bukan tonjolan gaussian yang lancip): kubah elips — bagian bawah penuh & membulat
   // (lipatan bawah jelas), bagian atas melandai halus ke tulang selangka, sedikit mengarah ke luar.
@@ -2648,7 +2648,7 @@ function rukkhadevata(): HeroView {
     buildSkinned(r.torso, [new THREE.Bone()], [{ geos: { lit: g }, weigh: one }]);
   }
   // leher jenjang
-  new PB().add(lathe([[0.044, 0.49], [0.041, 0.56], [0.038, 0.62], [0.036, 0.68]], 32), SK).build(r.torso);
+  new PB().add(lathe([[0.037, 0.49], [0.031, 0.56], [0.027, 0.62], [0.026, 0.68]], 32), SK).build(r.torso);
   // titik di permukaan depan badan untuk koordinat (x, y)
   const fth = (x: number, y: number) => { let lo = -PI / 2, hi = PI / 2; for (let k = 0; k < 28; k++) { const m = (lo + hi) / 2; if (tSurf(m, y)[0] < x) lo = m; else hi = m; } return (lo + hi) / 2; };
   const onT = (x: number, y: number, off = 0.004) => tSurf(fth(x, y), y, off);
@@ -2830,7 +2830,7 @@ function rukkhadevata(): HeroView {
   buildSkinned(r.torso, vlBones, veilParts).meshes.forEach((m) => (m.userData["noOutline"] = true));
 
   // ===== KEPALA baru: tengkorak halus + telinga elf ramping, tudung rambut, poni belah samping, ahoge, hiasan daun kiri
-  const hd = addRukkhaSkull(new PB(), SK, true, 0.5);
+  const hd = addRukkhaSkull(new PB(), SK, true, 0.5, true);
   // tudung rambut: kulit bola miring (tepi depan di garis rambut dahi, tepi belakang di tengkuk)
   hd.add(new THREE.SphereGeometry(0.168, 72, 44, 0, TAU, 0, 1.84), HAIR, [0, 0.01, -0.01], [-0.7, 0, 0], [1.05, 1.02, 1.05])
     .add(new THREE.SphereGeometry(0.162, 48, 30, 0, TAU, 0, 2.0), HAIR2, [0, 0.0, -0.03], [-0.9, 0, 0], [1.04, 1.0, 1.02]);
