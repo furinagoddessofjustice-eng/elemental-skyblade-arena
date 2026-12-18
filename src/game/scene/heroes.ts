@@ -1236,70 +1236,103 @@ function pierro(): HeroView {
 // ================================================================ Gilgamesh (King of Heroes)
 
 function buildEa(parent: THREE.Object3D, y = -0.62) {
-  // REVISI v19 — proporsi mengikuti foto referensi Gilgamesh memegang Ea: panjang total ±1,25 (±70% tinggi badan),
-  // bilah silinder hitam RAMPING bergaris merah ±48% panjang, GUARD emas besar bersirip yang menyapu balik ke arah gagang
-  // (±35%, ukiran biru), gagang emas tipis pendek & pommel kapak pipih kecil (±15%).
+  // REVISI v20 — dibentuk ulang PERSIS mengikuti render referensi Ea:
+  //  · bilah silinder hitam MERUNCING: ujung kecil (±seukuran batang Ea lama, r≈0.034) dan makin LEBAR ke arah gagang (r≈0.054),
+  //    tiga ruas berputar dengan pola sirkuit/cuneiform merah TEBAL bertangga (garis patah-patah & chevron) seperti di foto;
+  //  · GUARD emas besar berlapis: pelat-pelat runcing menyapu balik ke arah gagang, ukiran biru (bulan sabit, bulatan,
+  //    sapuan) + barisan aksara kecil biru di tepinya;
+  //  · gagang emas tipis agak panjang & sedikit melengkung, cincin biru, pommel bilah kapak pipih miring.
   const ea = grp(parent, 0, y, 0);
   ea.rotation.x = PI; ea.name = "ea-grip";
-  const GUARD1 = 0.44, SEG_H = 0.2, RR = 0.034, BLADE1 = GUARD1 + SEG_H * 3;
-  const tip = grp(ea, 0, BLADE1 + 0.07, 0);
+  const GUARD1 = 0.42, SEG_H = 0.29, R_TIP = 0.033, R_BASE = 0.054, BLADE1 = GUARD1 + SEG_H * 3;
+  const rAt = (yy: number) => R_BASE + (R_TIP - R_BASE) * Math.max(0, Math.min(1, (yy - GUARD1) / (BLADE1 - GUARD1)));
+  const tip = grp(ea, 0, BLADE1 + 0.06, 0);
   tip.name = "ea-charge-tip";
-  const GOLD = 0xe8b43a, GOLD_DARK = 0xb3821e, GOLD_HI = 0xfff0a8, BLU = 0x1a2fa0, BK = 0x060608, RED_GLOW = 0xff1e12;
+  const GOLD = 0xe2b33a, GOLD_DARK = 0xa87a1c, GOLD_HI = 0xfff0a8, BLU = 0x16239a, BK = 0x050506, RED_GLOW = 0xff1a10;
 
-  // 1. Pommel: kenop emas + bilah kapak pipih kecil miring (ciri khas Ea)
+  // 1. Pommel: bilah kapak pipih miring (trapesium) + kenop emas & cincin biru
   const hilt = new PB()
-    .add(slab([[0, 0], [0.1, -0.03], [0.13, -0.1], [0.1, -0.115], [0.015, -0.065]], 0.014), GOLD, [0.0, -0.2, 0], [0, 0, -0.3])
-    .add(sph(0.028, 10, 8), GOLD, [0, -0.19, 0])
-    .add(tor(0.026, 0.008, TAU, 12), BLU, [0, -0.17, 0], [PI / 2, 0, 0])
-  // 2. Gagang emas tipis beruas
-    .add(cyl(0.019, 0.022, 0.2, 10), GOLD, [0, -0.06, 0])
-    .add(tor(0.023, 0.006, TAU, 10), GOLD_DARK, [0, -0.12, 0], [PI / 2, 0, 0])
-    .add(tor(0.023, 0.006, TAU, 10), GOLD_DARK, [0, 0.0, 0], [PI / 2, 0, 0]);
-  // 3. Guard: selongsong emas melebar ke arah bilah (bentuk "bor") + 3 sirip besar menyapu balik ke gagang
-  hilt.add(lathe([[0.024, 0.03], [0.04, 0.1], [0.062, 0.22], [0.078, 0.34], [0.07, 0.4], [0.048, GUARD1]], 20), GOLD);
-  hilt.add(tor(0.07, 0.01, TAU, 20), GOLD_HI, [0, 0.36, 0], [PI / 2, 0, 0]);
-  hilt.add(tor(0.05, 0.008, TAU, 16), GOLD_DARK, [0, GUARD1 - 0.004, 0], [PI / 2, 0, 0]);
-  const fin: [number, number][] = [[0.045, GUARD1 - 0.02], [0.1, 0.4], [0.2, 0.3], [0.23, 0.2], [0.17, 0.04], [0.15, 0.13], [0.1, 0.12], [0.05, 0.16]];
-  const finIn: [number, number][] = [[0.07, 0.37], [0.12, 0.34], [0.18, 0.25], [0.17, 0.14], [0.12, 0.17], [0.07, 0.2]];
-  const finDot: [number, number][] = [[0.09, 0.3], [0.12, 0.31], [0.13, 0.27], [0.1, 0.25]];
-  for (let k = 0; k < 3; k++) {
-    const ang = (k * TAU) / 3 + 0.3, sc = k === 0 ? 1 : 0.9;
-    hilt.add(slab(fin, 0.03), GOLD, [0, 0, 0], [0, ang, 0], [sc, 1, 1]);
-    hilt.add(slab(finIn, 0.036), BLU, [0, 0, 0], [0, ang, 0], [sc, 1, 1]);
-    hilt.add(slab(finDot, 0.042), GOLD_HI, [0, 0, 0], [0, ang, 0], [sc, 1, 1]);
+    .add(slab([[0.0, 0.0], [0.16, -0.035], [0.2, -0.13], [0.17, -0.15], [0.02, -0.075]], 0.012), GOLD, [-0.005, -0.33, 0], [0, 0, -0.18])
+    .add(sph(0.026, 10, 8), GOLD, [0, -0.32, 0])
+    .add(cyl(0.024, 0.03, 0.035, 10), GOLD_DARK, [0, -0.295, 0])
+    .add(tor(0.024, 0.009, TAU, 12), BLU, [0, -0.272, 0], [PI / 2, 0, 0])
+  // 2. Gagang emas tipis, sedikit melengkung (dua ruas miring halus)
+    .add(cyl(0.017, 0.02, 0.2, 10), GOLD, [0.006, -0.16, 0], [0, 0, 0.05])
+    .add(cyl(0.02, 0.017, 0.14, 10), GOLD, [0.002, 0.005, 0], [0, 0, -0.03])
+    .add(tor(0.021, 0.006, TAU, 10), GOLD_DARK, [0.005, -0.065, 0], [PI / 2, 0, 0]);
+  // 3. Guard: selongsong emas yang melebar menyambung pangkal bilah (r 0.082) + pelat-pelat runcing berlapis
+  hilt.add(lathe([[0.022, 0.06], [0.04, 0.12], [0.062, 0.2], [0.08, 0.28], [0.086, 0.34], [0.074, 0.39], [R_BASE + 0.008, GUARD1]], 22), GOLD);
+  hilt.add(tor(0.083, 0.01, TAU, 22), GOLD_HI, [0, 0.335, 0], [PI / 2, 0, 0]);
+  hilt.add(tor(R_BASE + 0.006, 0.008, TAU, 20), GOLD_DARK, [0, GUARD1 - 0.004, 0], [PI / 2, 0, 0]);
+  // pelat besar: titik runcing jauh di sisi & menyapu balik ke gagang (seperti mata panah terbalik)
+  const plate: [number, number][] = [[0.06, GUARD1 - 0.005], [0.16, 0.4], [0.25, 0.32], [0.31, 0.2], [0.33, 0.05], [0.24, 0.13], [0.22, 0.02], [0.13, 0.08], [0.05, 0.14]];
+  const plateIn: [number, number][] = [[0.09, 0.38], [0.16, 0.37], [0.23, 0.3], [0.27, 0.2], [0.2, 0.24], [0.13, 0.3]];
+  const crescent: [number, number][] = [[0.1, 0.25], [0.13, 0.29], [0.17, 0.27], [0.16, 0.21], [0.12, 0.2]];
+  const sweep: [number, number][] = [[0.19, 0.18], [0.29, 0.1], [0.28, 0.14], [0.21, 0.21]];
+  const lip: [number, number][] = [[0.07, 0.41], [0.16, 0.4], [0.25, 0.32], [0.24, 0.31], [0.15, 0.385], [0.07, 0.395]];
+  const plates = [
+    { ang: 0.2, sc: 1, layer: 0 }, { ang: 0.2 + PI, sc: 0.95, layer: 0 },
+    { ang: 0.2 + PI / 2, sc: 0.6, layer: 1 }, { ang: 0.2 - PI / 2, sc: 0.58, layer: 1 },
+    { ang: 0.75, sc: 0.8, layer: 1 }, { ang: 0.75 + PI, sc: 0.78, layer: 1 },
+  ];
+  for (const P of plates) {
+    const s3: [number, number, number] = [P.sc, P.layer ? 0.92 : 1, P.layer ? 0.8 : 1], dy = P.layer ? 0.02 : 0;
+    hilt.add(slab(plate, 0.026), GOLD, [0, dy, 0], [0, P.ang, 0], s3);
+    hilt.add(slab(lip, 0.03), GOLD_HI, [0, dy, 0], [0, P.ang, 0], s3);
+    hilt.add(slab(plateIn, 0.032), BLU, [0, dy, 0], [0, P.ang, 0], s3);
+    hilt.add(slab(crescent, 0.036), GOLD, [0, dy, 0], [0, P.ang, 0], s3);
+    hilt.add(slab(sweep, 0.032), BLU, [0, dy, 0], [0, P.ang, 0], s3);
+    // barisan aksara kecil biru di sepanjang tepi bawah pelat
+    for (let i = 0; i < 7; i++) {
+      const f = i / 6, ex = 0.12 + f * 0.17, ey = 0.11 - f * 0.05 + (i % 2) * 0.004;
+      hilt.add(box(0.011, 0.007 + (i % 3) * 0.002, 0.034), BLU, [Math.cos(P.ang) * ex * P.sc, ey + dy, -Math.sin(P.ang) * ex * P.sc], [0, P.ang, 0.4 * (i % 2 ? 1 : -1)]);
+    }
   }
-  // titik bulat biru (ukiran) di selongsong
-  for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + 0.9, yy = 0.18 + (i % 2) * 0.1, rr = 0.05 + (i % 2) * 0.018; hilt.add(cyl(0.018, 0.018, 0.012, 12), BLU, [Math.cos(a) * rr, yy, Math.sin(a) * rr], [0, -a, PI / 2]); }
+  // bulatan biru (ukiran) di selongsong
+  for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8 + 0.6, yy = 0.2 + (i % 2) * 0.09, rr = 0.064 + (i % 2) * 0.016; hilt.add(cyl(0.02, 0.02, 0.012, 12), BLU, [Math.cos(a) * rr, yy, Math.sin(a) * rr], [0, -a, PI / 2]); }
   hilt.build(ea);
 
-  // 4. Bilah: tiga silinder hitam ramping (berputar berlawanan) dengan pola sirkuit/cuneiform merah menyala
+  // 4. Bilah: tiga ruas silinder hitam MERUNCING (lebar di pangkal → kecil di ujung) dengan sirkuit merah tebal
   const segs: THREE.Group[] = [];
+  const W = 0.012;
   for (let i = 0; i < 3; i++) {
-    const sg = grp(ea, 0, GUARD1 + SEG_H * (i + 0.5), 0);
-    const h = SEG_H - 0.006, r0 = RR * (1 - i * 0.04);
-    const pb = new PB().add(cyl(r0, r0, h, 18), BK, [0, 0, 0]);
-    const tick = (a: number, yy: number, w: number) => pb.add(box(w, 0.009, 0.008), RED_GLOW, [Math.cos(a) * (r0 + 0.002), yy, Math.sin(a) * (r0 + 0.002)], [0, -a - PI / 2, 0], 1, "glow");
-    const bar = (a: number, yy: number, l: number) => pb.add(box(0.009, l, 0.008), RED_GLOW, [Math.cos(a) * (r0 + 0.002), yy, Math.sin(a) * (r0 + 0.002)], [0, -a - PI / 2, 0], 1, "glow");
+    const y0 = GUARD1 + SEG_H * i, yc = y0 + SEG_H / 2;
+    const sg = grp(ea, 0, yc, 0);
+    const h = SEG_H - 0.006, rb = rAt(y0), rt = rAt(y0 + SEG_H);
+    const pb = new PB().add(cyl(rt, rb, h, 22), BK, [0, 0, 0]);
+    const rLoc = (ly: number) => rAt(yc + ly) + 0.0015;
+    // garis sirkuit di permukaan: dari (a1, y1) ke (a2, y2) — local y relatif tengah ruas
+    const run = (pts: [number, number][]) => {
+      for (let j = 0; j < pts.length - 1; j++) {
+        const [a1, y1] = pts[j]!, [a2, y2] = pts[j + 1]!;
+        const am = (a1 + a2) / 2, ym = (y1 + y2) / 2, r = rLoc(ym);
+        const dx = r * (a2 - a1), dyy = y2 - y1, L = Math.hypot(dx, dyy);
+        pb.add(box(L + W * 0.9, W, 0.008), RED_GLOW, [Math.cos(am) * r, ym, Math.sin(am) * r], [0, -am - PI / 2, Math.atan2(dyy, dx)], 1, "glow");
+      }
+    };
+    const hh = h / 2;
     for (let c = 0; c < 3; c++) {
-      const a = (c * TAU) / 3 + i * 0.7;
-      bar(a, 0.02, h * 0.55);
-      tick(a + 0.22, 0.02 + h * 0.27, 0.024);
-      tick(a - 0.22, 0.02 - h * 0.27, 0.024);
-      bar(a + 0.45, h * 0.32, h * 0.25);
-      bar(a - 0.45, -h * 0.3, h * 0.28);
+      const a = (c * TAU) / 3 + i * 0.9;
+      // garis bertangga panjang (seperti jalur sirkuit) yang naik melintasi ruas
+      run([[a, -hh * 0.92], [a + 0.32, -hh * 0.92], [a + 0.52, -hh * 0.45], [a + 0.95, -hh * 0.45], [a + 1.12, hh * 0.05], [a + 1.5, hh * 0.05]]);
+      // chevron "Λ" khas di foto
+      run([[a + 0.25, hh * 0.85], [a + 0.55, hh * 0.35], [a + 0.85, hh * 0.85]]);
+      // kait pendek bersudut
+      run([[a + 1.55, hh * 0.55], [a + 1.8, hh * 0.85]]);
     }
-    pb.add(tor(r0 + 0.002, 0.004, TAU, 18), GOLD_DARK, [0, h / 2, 0], [PI / 2, 0, 0]);
+    pb.add(tor(rb + 0.002, 0.005, TAU, 22), 0x1a0606, [0, -hh, 0], [PI / 2, 0, 0]);
     pb.build(sg);
     segs.push(sg);
   }
-  // 5. Ujung bilah: tutup emas kecil ramping
+  // 5. Ujung bilah: tutup emas KECIL (selebar ujung bilah) + kuncup runcing
   new PB()
-    .add(cyl(0.036, RR, 0.022, 16), GOLD, [0, BLADE1 + 0.01, 0])
-    .add(sph(0.022, 10, 8), GOLD, [0, BLADE1 + 0.034, 0])
-    .add(cone(0.011, 0.06, 6), GOLD_DARK, [0, BLADE1 + 0.07, 0])
+    .add(cyl(0.03, R_TIP + 0.004, 0.026, 16), GOLD, [0, BLADE1 + 0.012, 0])
+    .add(tor(R_TIP, 0.006, TAU, 14), GOLD_DARK, [0, BLADE1 + 0.002, 0], [PI / 2, 0, 0])
+    .add(sph(0.02, 10, 8), GOLD, [0, BLADE1 + 0.034, 0])
+    .add(cone(0.01, 0.055, 6), GOLD_HI, [0, BLADE1 + 0.066, 0])
     .build(ea);
   // 6. Aura merah halus + aura emas lembut
-  const glow = glowSprite(0xff2211, 1.1, 0.12);
+  const glow = glowSprite(0xff2211, 1.15, 0.12);
   glow.position.y = (GUARD1 + BLADE1) / 2;
   ea.add(glow);
   const goldAura = glowSprite(0xffd257, 1.6, 0.22);
@@ -1583,6 +1616,31 @@ export function gilgamesh(): HeroView & { rig: Rig } {
       else{const u=sm((k-0.55)/0.12);r.armL.rotation.set(-1.55+u*0.25,0,0.15);fores[0]!.rotation.x=-0.1*u;r.armR.rotation.set(-1.5+u*0.4,0,0.3+u*0.5);fores[1]!.rotation.x=-2.1+u*1.6;r.torso.rotation.set(-0.12*u,-0.45,0);r.head.rotation.set(0,0.45,0);r.legL.rotation.x=-0.3;r.legR.rotation.x=0.25;}
     }
   }
+  /** PASIF Ea Terbangun: 4 gerakan serangan dasar memakai Ea — tebas kanan→kiri, TUSUK bor, tebas naik balik, putar-hempas. */
+  function eaCombo(step:number,k:number){
+    const st=step%4;
+    if(st===0){
+      if(k<0.25){const u=sm(k/0.25);r.armR.rotation.set(lerp(-0.6,-1.9,u),0,lerp(-0.3,-1.25,u));fores[1]!.rotation.x=-0.35;r.torso.rotation.set(0.04,-0.6*u,0);}
+      else{const u=sm((k-0.25)/0.3);r.armR.rotation.set(-1.5,0,lerp(-1.25,0.7,u));fores[1]!.rotation.x=-0.08;r.torso.rotation.set(0.14,lerp(-0.6,0.8,u),0);r.hips.rotation.y=lerp(-0.25,0.3,u);r.legL.rotation.x=-0.4;r.legR.rotation.x=0.3;shins[0]!.rotation.x=0.35;}
+      r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;
+    }else if(st===1){
+      if(k<0.35){const u=sm(k/0.35);r.armR.rotation.set(lerp(-0.6,-1.35,u),0,-0.25);fores[1]!.rotation.x=lerp(-0.3,-1.6,u);r.torso.rotation.set(0,-0.5*u,0);r.armL.rotation.set(-1.2*u,0,0.4);fores[0]!.rotation.x=-0.3;}
+      else{const u=sm((k-0.35)/0.14);r.armR.rotation.set(-1.58,0,-0.05);fores[1]!.rotation.x=lerp(-1.6,0,u);r.torso.rotation.set(0.28*u,lerp(-0.5,0.15,u),0);r.armL.rotation.set(0.5,0,0.5);fores[0]!.rotation.x=-0.6;
+        r.legL.rotation.x=-0.85*u;r.legR.rotation.x=0.6*u;shins[0]!.rotation.x=0.55*u;shins[1]!.rotation.x=0.3*u;}
+      r.head.rotation.set(0,0,0);
+    }else if(st===2){
+      if(k<0.25){const u=sm(k/0.25);r.armR.rotation.set(lerp(-0.6,0.35,u),0,lerp(-0.3,0.5,u));fores[1]!.rotation.x=-0.2;r.torso.rotation.set(0.3*u,0.4*u,0);r.legL.rotation.x=-0.4*u;shins[0]!.rotation.x=0.55*u;}
+      else{const u=sm((k-0.25)/0.25);r.armR.rotation.set(lerp(0.35,-2.7,u),0,lerp(0.5,-0.6,u));fores[1]!.rotation.x=-0.1;r.torso.rotation.set(lerp(0.3,-0.2,u),lerp(0.4,-0.35,u),0);r.head.rotation.set(-0.25*u,0,0);}
+      r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.2;
+    }else{
+      // putaran penuh lalu Ea dihempaskan ke tanah (pusaran angin merah)
+      const spin=k<0.45?sm(k/0.45)*TAU:TAU;r.torso.rotation.set(0.1,spin,0);
+      if(k<0.45){r.armR.rotation.set(-1.55,0,-1.0);fores[1]!.rotation.x=-0.05;}
+      else{const u=sm((k-0.45)/0.15);r.armR.rotation.set(lerp(-2.9,-0.7,u),0,-0.1);fores[1]!.rotation.x=-0.05;r.torso.rotation.set(lerp(-0.2,0.5,u),0,0);
+        r.legL.rotation.x=-0.6;r.legR.rotation.x=0.45;shins[0]!.rotation.x=0.7;shins[1]!.rotation.x=0.6;}
+      r.armL.rotation.set(0.35,0,0.7);fores[0]!.rotation.x=-0.8;
+    }
+  }
   return {root:r.root,rig:r,update(g,a,emit){
     const hero=Array.isArray((g as Partial<Game>).heroes);
     const dt=Math.min(1/30,Math.max(1/240,a.dt||1/60)),t=a.t,mv=a.mv,still=1-Math.min(1,mv*2.5);
@@ -1603,7 +1661,8 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     // REVISI v19 T: Ea baru ada setelah bola emas berubah jadi portal (P6) — keluar dari portal di genggaman
     // REVISI v19 Q: Ea naik keluar dari portal emas DI ANTARA KAKI (QP.A→QP.B) sebelum digenggam
     const eaGrow=bk&&!e?cl((bk.t-TP.P6-GIL_T.gate*0.1)/(GIL_T.gate*0.65)):e?(e.t<QP.A?0:0.35+0.65*sm((e.t-QP.A)/GIL_Q.portal)):1;
-    ea.visible=(!!e?e.t>=QP.A:!!bk&&bk.t>=TP.P6&&eaGrow>0.01)&&!md;ea.scale.setScalar(0.02+0.98*eaGrow*eaGrow*(3-2*eaGrow));
+    const eaMode=hero&&!!(g as Game).gilEaKey&&!e&&!bk&&!md&&!wall&&!g.gate;
+    ea.visible=((!!e?e.t>=QP.A:!!bk&&bk.t>=TP.P6&&eaGrow>0.01)||eaMode)&&!md;ea.scale.setScalar(0.02+0.98*eaGrow*eaGrow*(3-2*eaGrow));
     ea.position.y=e&&e.t<QP.B?-0.31-(1-sm((e.t-QP.A)/GIL_Q.portal))*1.25:-0.31;
     meroGrp.visible=!!md;if(md)meroAuraMat.opacity=0.18+Math.sin(a.t*6)*0.06;
     if(bk&&!e){
@@ -1653,6 +1712,12 @@ export function gilgamesh(): HeroView & { rig: Rig } {
       r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;r.head.rotation.set(-0.18,0,0);r.torso.rotation.set(-0.06,0,0);}
       void GIL_F;
     }else if(g.gate){r.armR.rotation.set(-0.95,0,-0.7);r.armL.rotation.set(-0.95,0,0.7);fores[0]!.rotation.x=fores[1]!.rotation.x=-0.3;r.head.rotation.x=-0.15;}
+    else if(eaMode&&a.k>=0){eaCombo(a.step,a.k);segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*14*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.55+Math.sin(a.t*30)*0.2;glow.scale.setScalar(1.8);}
+    else if(eaMode){
+      // Ea digenggam santai di samping, ujung condong ke depan-bawah; bilah tetap berputar pelan
+      r.armR.rotation.set(-0.55,0,-0.32);fores[1]!.rotation.x=-0.55;r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.25;r.head.rotation.set(-0.08,Math.sin(a.t*0.9)*0.1,0);
+      segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*2.2*(i%2?-1:1)*(1+i*0.3);});glow.material.opacity=0.35+Math.sin(a.t*4)*0.1;glow.scale.setScalar(1.2);
+    }
     else if(hero&&a.k>=0&&!(g as Game).ea){gilCombo(a.step,a.k);}
     else if(a.k>=0||a.cast>0){r.armR.rotation.set(-1.15,0,-0.25);fores[1]!.rotation.x=-0.15;r.armL.rotation.set(0.35,0,0.45);fores[0]!.rotation.x=-1.1;r.head.rotation.y=0.05;}
     else{
@@ -1663,7 +1728,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     }
     // REVISI v19: senjata combo muncul dari portal ke genggaman (skala & kilau emas), lalu kembali lebur jadi cahaya emas
     {
-      const comboOn=hero&&a.k>=0&&!e&&!bk&&!md&&!wall&&!g.gate,st=a.step%5;
+      const comboOn=hero&&a.k>=0&&!e&&!bk&&!md&&!wall&&!g.gate&&!eaMode,st=a.step%5;
       ars.list.forEach((w,i)=>{
         const on=comboOn&&i===st;w.g.visible=on;if(!on)return;
         const kin=sm(a.k/0.2),kout=a.k>0.86?1-sm((a.k-0.86)/0.14):1,sc=Math.max(0.02,kin*kout);
