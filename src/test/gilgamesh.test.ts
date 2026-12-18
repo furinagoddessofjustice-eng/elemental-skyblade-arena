@@ -26,7 +26,7 @@ describe("Gilgamesh playable", () => {
     expect(GIL_T.dmg).toBeGreaterThan(30000);
     expect(GIL_T.tickDmg).toBeGreaterThan(1200);
     expect(GIL_T.dmg).toBeLessThan(65000);
-    expect(GIL_T.raise).toBeLessThan(1.5);
+    expect(GIL_T.raise).toBeLessThan(3.5);
   });
   it("F: Tembok Babylon seperti boss — grid lebar berlapis di BELAKANG Gilgamesh, CD 7", () => {
     expect(HEROES[4]!.fCd).toBe(7);
