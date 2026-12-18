@@ -14,6 +14,7 @@ const GIL_T_HALF = GIL_T.half;
 import { glowSprite } from "./builders";
 import { createCircuitColumn, createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
 import { createEaSkillFx } from "./eaSkillFx";
+import { createEaVortexFx } from "./eaVortexFx";
 
 const PI = Math.PI, TAU = PI * 2;
 /** Posisi dunia ujung Ea pada model Gilgamesh (diisi entities.ts tiap frame saat Enuma Elish). */
@@ -243,6 +244,7 @@ export function createGilEaFx() {
   (blackBolt.mesh.material as THREE.ShaderMaterial).blending = THREE.NormalBlending; blackBolt.mesh.renderOrder = 11;
   // REVISI: jurus Ea (E Sumbu Badai / F Pilar Pemisah Langit) — modul efek sendiri, digambar di parent yang sama
   const eaSkill = createEaSkillFx();
+  const eaVortex = createEaVortexFx();
   const goldOrb = glowSprite(0xffcf4a, 6, 0), goldOrbCore = glowSprite(0xfffbe8, 2.4, 0), goldHalo = glowSprite(0xffa820, 14, 0);
   root.add(goldOrb, goldOrbCore, goldHalo);
   const goldRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 64), add(0xffe08a, 0)); root.add(goldRing);
@@ -250,7 +252,7 @@ export function createGilEaFx() {
   const BOLT_SRC = [[-11, 16, 4], [12, 17, -5]] as const;
   const circuit = createCircuitColumn(); root.add(circuit.root);
   let qAimed = false;
-  let hdBoltT = 0, hdSkyT = 0, hdGroundT = 0;
+  let hdBoltT = 0, hdSkyT = 0, hdGroundT = 0, hdRimT = 0;
   type Layer = { me: THREE.Mesh; m: VortexMat; w: number; op: number; r0: number; pw: number };
   const mkLayers = (defs: { m: VortexMat; w: number; op: number; r0: number; pw: number }[], order: number) => defs.map((d, i) => {
     const me = new THREE.Mesh(funnelGeometry(d.r0, d.pw), d.m); me.renderOrder = order + i; me.frustumCulled = false; me.visible = false; me.userData["noOutline"] = true; root.add(me);
@@ -598,15 +600,15 @@ export function createGilEaFx() {
     if (blasting) {
       const LEN = b.len ?? GIL_T.len, k0 = b.t - R;
       const grow = 1 - Math.pow(1 - Math.min(1, k0 / 0.4), 3);
-      const Wf = Math.tan(GIL_T_HALF) * LEN * 0.92; // REVISI: pusaran raungan JAUH lebih tebal & megah (0.56 → 0.92)
+      const Wf = Math.tan(GIL_T_HALF) * LEN * 1.18; // REVISI: topan raungan lebih TEBAL & padat (0.92 → 1.18)
       const ox = tipX + b.dx * 0.4, oy = tipY, oz = tipZ + b.dz * 0.4;
       const ex = ox + b.dx * LEN, ey = 1.6, ez = oz + b.dz * LEN;
       const len3 = Math.hypot(ex - ox, ey - oy, ez - oz), ax = (ex - ox) / len3, ay = (ey - oy) / len3, az = (ez - oz) / len3;
       const sw = 0.6 + 0.4 * grow;
       tVortex.forEach((l, i) => {
         l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez);
-        const W = Wf * l.w * sw; l.me.scale.set(W, W * 0.8, len3);
-        showLayer(l, t, Math.min(1, l.op * 1.25) * fadeOut * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow));
+        const W = Wf * l.w * sw; l.me.scale.set(W, W * 0.95, len3);
+        showLayer(l, t, Math.min(1, l.op * 1.4) * fadeOut * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow));
       });
       const rAt = (f: number) => Wf * sw * (0.05 + 0.95 * Math.pow(f, 0.7));
       const sxp = -b.dz, szp = b.dx;
@@ -660,6 +662,15 @@ export function createGilEaFx() {
         const A = P(f0, a0, r0), B = P(f1, a1, r1);
         bolt.strike(A[0], A[1], A[2], B[0], B[1], B[2], 0.34 + Math.random() * 0.24, 0.13 + Math.random() * 0.09, 1 + (Math.random() < 0.5 ? 1 : 0), 0.15);
       }
+      // REVISI: petir TIPIS merah & hitam berkeretak DI SEKELILING permukaan luar topan
+      hdRimT -= dt;
+      while (hdRimT <= 0 && fadeOut > 0.15) {
+        hdRimT += 0.018 + Math.random() * 0.02;
+        const f0 = 0.05 + Math.random() * Math.max(0.05, grow * 0.9), f1 = Math.min(1, f0 + 0.04 + Math.random() * 0.1);
+        const a0 = Math.random() * TAU, a1 = a0 + (Math.random() - 0.5) * 1.2;
+        const A = P(f0, a0, rAt(f0) * (1.0 + Math.random() * 0.25)), B = P(f1, a1, rAt(f1) * (1.0 + Math.random() * 0.3));
+        (Math.random() < 0.5 ? blackBolt : bolt).strike(A[0], A[1], A[2], B[0], B[1], B[2], 0.16 + Math.random() * 0.1, 0.1, 1, 0.12);
+      }
       // sambaran panjang menjalar di sepanjang topan
       if (hdSkyT <= 0 && fadeOut > 0.2) {
         hdSkyT = 0.08 + Math.random() * 0.06;
@@ -704,6 +715,8 @@ export function createGilEaFx() {
       const ea = g.ea;
       if (!eaSkill.root.parent && root.parent) root.parent.add(eaSkill.root);
       eaSkill.update(g, t, dt, cam);
+      if (!eaVortex.root.parent && root.parent) root.parent.add(eaVortex.root);
+      eaVortex.update(g, t, dt, cam);
       drawScar(g, t);
       // REVISI v17: petir lama (kotak bergetar) & pilar langit tidak dipakai lagi
       boltCore.count = boltGlow.count = 0;
