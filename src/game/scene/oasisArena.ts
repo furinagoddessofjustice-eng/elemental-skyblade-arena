@@ -59,21 +59,38 @@ function moonTexture() {
   x.restore();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** REVISI: lantai PASIR GURUN alami — tanpa lingkaran sasaran / garis jarak. Gradasi bukit kecil, riak angin tak beraturan,
+ *  butiran, kerikil & jejak angin halus. Tekstur tunggal 1024² (dibuat sekali). */
 function floorTexture() {
-  const S = 1024, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const S = 1024, cv = document.createElement("canvas"); cv.width = cv.height = S;
   const x = cv.getContext("2d")!;
-  const g = x.createRadialGradient(c, c, 0, c, c, c); g.addColorStop(0, "#a8916f"); g.addColorStop(0.85, "#94805f"); g.addColorStop(1, "#7a684e");
-  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  x.fillStyle = "#c9a46e"; x.fillRect(0, 0, S, S);
   const r = rng(91);
-  for (let i = 0; i < 9000; i++) { const px = r() * S, py = r() * S, v = 150 + r() * 70; x.fillStyle = `rgba(${v | 0},${(v * 0.82) | 0},${(v * 0.6) | 0},0.25)`; x.fillRect(px, py, 2, 2); }
-  // riak pasir angin
-  x.strokeStyle = "rgba(255,240,210,0.08)"; x.lineWidth = 3;
-  for (let i = 0; i < 70; i++) { const y = (i / 70) * S; x.beginPath(); for (let k = 0; k <= 40; k++) { const px = (k / 40) * S; x.lineTo(px, y + Math.sin(px * 0.02 + i) * 8); } x.stroke(); }
-  // lingkaran sasaran latihan + jarum jarak (tiap 20 m)
-  x.strokeStyle = "rgba(255,226,160,0.35)"; x.lineWidth = 4;
-  for (let k = 1; k <= 5; k++) { x.beginPath(); x.arc(c, c, (k / 5) * (c - 6), 0, TAU); x.stroke(); }
-  x.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; x.beginPath(); x.moveTo(c + Math.cos(a) * 30, c + Math.sin(a) * 30); x.lineTo(c + Math.cos(a) * (c - 6), c + Math.sin(a) * (c - 6)); x.stroke(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  // gundukan lembut (bercak terang/gelap besar)
+  for (let i = 0; i < 90; i++) {
+    const px = r() * S, py = r() * S, rr = 60 + r() * 180, lit = r() < 0.5;
+    const g = x.createRadialGradient(px, py, 0, px, py, rr);
+    g.addColorStop(0, lit ? "rgba(236,204,150,0.35)" : "rgba(150,112,70,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+  }
+  // riak angin: lengkung tak beraturan, terang di punggung, bayangan di lembah
+  for (let i = 0; i < 150; i++) {
+    const y0 = r() * S, x0 = r() * S, len = 120 + r() * 260, amp = 4 + r() * 6, f = 0.015 + r() * 0.02, ph = r() * 6;
+    for (const [col, off] of [["rgba(255,236,196,0.16)", 0], ["rgba(120,86,50,0.14)", 3]] as const) {
+      x.strokeStyle = col; x.lineWidth = 2; x.beginPath();
+      for (let k = 0; k <= 24; k++) { const px = x0 + (k / 24) * len, py = y0 + off + Math.sin(px * f + ph) * amp + (k / 24) * len * 0.12; if (k) x.lineTo(px, py); else x.moveTo(px, py); }
+      x.stroke();
+    }
+  }
+  // butiran pasir halus
+  for (let i = 0; i < 26000; i++) { const px = r() * S, py = r() * S, v = 150 + r() * 90; x.fillStyle = `rgba(${v | 0},${(v * 0.8) | 0},${(v * 0.55) | 0},${0.18 + r() * 0.2})`; x.fillRect(px, py, 1 + (r() < 0.2 ? 1 : 0), 1); }
+  // kerikil kecil + bayangannya
+  for (let i = 0; i < 380; i++) {
+    const px = r() * S, py = r() * S, rr = 1.5 + r() * 3.5, v = 90 + r() * 70;
+    x.fillStyle = "rgba(70,50,30,0.35)"; x.beginPath(); x.ellipse(px + 1.5, py + 1.5, rr, rr * 0.7, 0, 0, TAU); x.fill();
+    x.fillStyle = `rgb(${v | 0},${(v * 0.85) | 0},${(v * 0.7) | 0})`; x.beginPath(); x.ellipse(px, py, rr, rr * 0.7, r() * 3, 0, TAU); x.fill();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5); return t;
 }
 
 export function createOasisArena(R: number) {
@@ -84,12 +101,12 @@ export function createOasisArena(R: number) {
   // ---- lantai arena
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.5, 160), new THREE.MeshLambertMaterial({ map: floorTexture() }));
   floor.rotation.x = -PI / 2; floor.position.y = 0.004; group.add(floor);
-  put(L, new THREE.LatheGeometry([new THREE.Vector2(R + 1.4, 0), new THREE.Vector2(R + 1.5, 0.35), new THREE.Vector2(R + 2.4, 0.4), new THREE.Vector2(R + 3.2, 0.2), new THREE.Vector2(R + 3.4, -0.6)], 200), 0x8a7458, Z);
-  // tiang obor batu di tepi arena (tiap 15°)
+  put(L, new THREE.LatheGeometry([new THREE.Vector2(R + 1.4, 0), new THREE.Vector2(R + 1.8, 0.12), new THREE.Vector2(R + 2.6, 0.3), new THREE.Vector2(R + 3.2, 0.15), new THREE.Vector2(R + 3.4, -0.6)], 200), 0xb48c58, Z);
+  // REVISI: obor kayu sederhana (12 buah, tiap 30°) agar tepi arena terlihat alami, bukan cincin batu
   const flames: THREE.Sprite[] = [];
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * TAU, x = Math.cos(a) * (R + 2.2), z = Math.sin(a) * (R + 2.2);
-    put(L, cyl(0.35, 0.45, 2.6, 6), 0x6a5a48, [x, 1.3, z]); put(L, cyl(0.6, 0.3, 0.4, 8), 0x8a6a30, [x, 2.75, z]);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + 0.13, x = Math.cos(a) * (R + 2.2), z = Math.sin(a) * (R + 2.2);
+    put(L, cyl(0.12, 0.16, 2.6, 6), 0x5a3e24, [x, 1.3, z]); put(L, cyl(0.32, 0.18, 0.35, 8), 0x3a2a1a, [x, 2.7, z]); put(L, new THREE.DodecahedronGeometry(0.5, 0), 0x8a6a48, [x, 0.1, z], [r(), r(), r()], [1.2, 0.5, 1]);
     const f = glowSprite(0xffa040, 1.6, 0.9); f.position.set(x, 3.3, z); f.scale.set(1.4, 2, 1); group.add(f); flames.push(f);
   }
   anim.push((t) => flames.forEach((f, i) => { const s = 1 + Math.sin(t * 9 + i * 1.7) * 0.12; f.scale.set(1.4 * s, 2 * s, 1); }));
@@ -141,6 +158,12 @@ export function createOasisArena(R: number) {
     put(L, cyl(w * 0.7, w, h, 9), i % 2 ? 0x5a4434 : 0x4a3a2e, [x, h / 2 - 2, z], [0, r() * TAU, 0]);
     put(L, cyl(w * 0.72, w * 0.7, 2, 9), 0x6a5240, [x, h - 1, z]);
   }
+  // REVISI: oasis lebih rimbun — rumpun pakis & bunga di tepi air, batu basah, kilau kunang-kunang
+  for (const p of ponds) {
+    const px = Math.cos(p.a) * p.d, pz = Math.sin(p.a) * p.d;
+    for (let i = 0; i < 26; i++) { const a = r() * TAU, d = p.r + 4.5 + r() * 2.5; put(L, sph(0.9 + r() * 0.8, 6, 4), r() < 0.5 ? 0x2e6a32 : 0x3f7d36, [px + Math.cos(a) * d * 1.2, 0.1, pz + Math.sin(a) * d], Z, [1.4, 0.7, 1.4]); }
+    for (let i = 0; i < 14; i++) { const a = r() * TAU, d = p.r + 5 + r() * 3; put(L, sph(0.22, 5, 4), r() < 0.5 ? 0xf5f0e0 : 0xffd36a, [px + Math.cos(a) * d * 1.2, 0.9, pz + Math.sin(a) * d]); }
+  }
   group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   // ---- langit malam: bintang, galaksi tipis, bulan sabit
   const sky = new THREE.Group(); group.add(sky);
@@ -161,6 +184,27 @@ export function createOasisArena(R: number) {
     const big = new THREE.Points(bg, new THREE.PointsMaterial({ size: 3.6, sizeAttenuation: false, color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
     big.frustumCulled = false; sky.add(big);
     anim.push((t) => { (big.material as THREE.PointsMaterial).opacity = 0.6 + Math.sin(t * 2.3) * 0.3; sky.rotation.y = t * 0.002; });
+  }
+  // REVISI: DEBU PASIR BERTERBANGAN — titik pasir terbawa angin melintasi arena & helai debu lembut (satu Points, diperbarui ringan)
+  {
+    const N = 700, pos = new Float32Array(N * 3), seed = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const a = r() * TAU, d = Math.sqrt(r()) * (R + 30); seed[i * 3] = Math.cos(a) * d; seed[i * 3 + 1] = 0.1 + Math.pow(r(), 2) * 5; seed[i * 3 + 2] = Math.sin(a) * d; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const dust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe8cc98, size: 0.12, transparent: true, opacity: 0.55, depthWrite: false }));
+    dust.frustumCulled = false; group.add(dust);
+    const veil = Array.from({ length: 10 }, (_, i) => { const s2 = glowSprite(0xd8b67e, 1, 0.1); s2.scale.set(26, 5, 1); s2.position.set(0, 1.5, 0); s2.userData["i"] = i; group.add(s2); return s2; });
+    const W = (R + 30) * 2;
+    let acc = 0;
+    anim.push((t) => {
+      acc++; if (acc % 2) return; // 30 Hz cukup untuk debu
+      for (let i = 0; i < N; i++) {
+        const sx = seed[i * 3]!, sy = seed[i * 3 + 1]!, sz = seed[i * 3 + 2]!, sp = 3 + (i % 7) * 0.6;
+        let px = sx + t * sp; px = ((px + W / 2) % W + W) % W - W / 2;
+        pos[i * 3] = px; pos[i * 3 + 1] = sy + Math.sin(t * 1.3 + i) * 0.25; pos[i * 3 + 2] = sz + Math.sin(t * 0.7 + i * 0.37) * 0.6;
+      }
+      g.getAttribute("position").needsUpdate = true;
+      for (const v of veil) { const i = v.userData["i"] as number, u = ((t * 0.05 + i / veil.length) % 1); v.position.set(-R - 20 + u * (2 * R + 40), 1 + (i % 3) * 0.8, ((i * 37) % 60) - 30); v.material.opacity = Math.sin(u * Math.PI) * 0.12; }
+    });
   }
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTexture(), transparent: true, depthWrite: false, fog: false }));
   moon.position.set(-190, 250, -600); moon.scale.setScalar(300); group.add(moon);
