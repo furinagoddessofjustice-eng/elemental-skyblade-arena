@@ -4061,8 +4061,8 @@ function heracles(): HeroView {
   // bracer & gelang kaki HITAM bercincin PERAK; pelat rok ABU TERANG persegi; cawat biru-slate gelap; pedang batu HIJAU-ABU.
   const SKIN = 0x5c4d49, SKIN2 = 0x3f3330, SKIN3 = 0x75645e, VEIN = 0x3b2f2c, HAIR = 0x121013, HAIR2 = 0x232026;
   const IRON = 0x232328, IRON2 = 0xb4b7bf, LEATH = 0x2d2826, LEATH2 = 0x1e1a19;
-  const DARK = 0x252a38, LOIN = 0x2e3446, PLATE = 0x9a9ca2, PLATE2 = 0x6f7178;
-  const STONE = 0x5a5f50, STONE2 = 0x7b8070, STONE3 = 0x373a31;
+  const DARK = 0x252a38, LOIN = 0x2e3446, PLATE = 0x6d7077, PLATE2 = 0x5f6168;
+  const STONE3 = 0x373a31;
   const J = animeBody(r, { skin: SKIN, top: SKIN, arm: SKIN, hand: SKIN2, leg: SKIN, boot: SKIN2, w: 1.6, jointed: true });
   const fores = J.fore, shins = J.shin;
   // ===== torso raksasa
@@ -4130,8 +4130,8 @@ function heracles(): HeroView {
       .add(box(0.01, 0.13, 0.01), VEIN, [0, -0.13, 0.07], [0.1, 0, 0])
       // pelat siku & TAJI TANDUK runcing yang mencuat ke belakang
       .add(box(0.07, 0.11, 0.025), IRON, [0, -0.05, -0.07], [0.15, 0, 0])
-      .aim(shard(0.045, 0.24, 0.2), PLATE2, [0, -0.02, -0.09], [0, 0.6, -0.8])
-      .aim(shard(0.026, 0.16, 0.2), PLATE, [0, -0.06, -0.085], [0, 0.35, -0.94])
+      .aim(shard(0.045, 0.24, 0.2), 0x6f7178, [0, -0.02, -0.09], [0, 0.6, -0.8])
+      .aim(shard(0.026, 0.16, 0.2), 0x9a9ca2, [0, -0.06, -0.085], [0, 0.35, -0.94])
       // gelang besi tebal bergandengan paku keling di pergelangan
       .add(new THREE.CylinderGeometry(0.084, 0.08, 0.1, 20), IRON, [0, -0.24, 0])
       .add(tor(0.084, 0.011, TAU, 20), IRON2, [0, -0.193, 0], [PI / 2, 0, 0])
@@ -4193,8 +4193,9 @@ function heracles(): HeroView {
     for (let row = 0; row < 3; row++) {
       const y = -0.075 - row * 0.112, wd = 0.094 + row * 0.006, zo = 0.008 + row * 0.008;
       // pelat persegi abu terang dengan bingkai lebih gelap & 4 paku keling (seperti referensi)
+      // REVISI: zirah lebih GELAP — bingkai abu sedang, bagian TENGAH pelat abu lebih gelap
       pb.add(box(wd, 0.104, 0.016), row % 2 ? PLATE2 : PLATE, [0, y, zo])
-        .add(box(wd * 0.78, 0.074, 0.006), row % 2 ? PLATE : 0xa9abb1, [0, y + 0.004, zo + 0.01])
+        .add(box(wd * 0.78, 0.074, 0.006), row % 2 ? 0x404248 : 0x47494f, [0, y + 0.004, zo + 0.01])
         .add(box(wd + 0.004, 0.01, 0.02), PLATE2, [0, y - 0.05, zo + 0.002])
         .add(box(wd + 0.004, 0.008, 0.02), 0x5c5e64, [0, y + 0.05, zo + 0.002]);
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) pb.add(sph(0.0075, 6, 5), IRON2, [sx * wd * 0.36, y + sy * 0.036, zo + 0.012]);
@@ -4267,65 +4268,78 @@ function heracles(): HeroView {
       .add(sph(0.03, 10, 8), SKIN2, [sd * 0.056, 0.02, 0.142], Z, [1.3, 0.55, 0.4]);
   brow.build(r.head);
   const eyeGlow = [-1, 1].map((sd) => { const s = glowSprite(0xff1111, 0.12, 0.95); s.position.set(sd * 0.056, -0.004, 0.165); r.head.add(s); return s; });
-  // ===== REVISI NAMELESS AXE-SWORD (sesuai gambar referensi): lempeng BATU raksasa hijau-abu yang MELEBAR ke ujung,
-  // punggung lurus, satu sisi tajam bergerigi hitam berkilap putih. GAGANG = pangkal batu yang menyempit menjadi tangkai
-  // panjang TANPA pelindung tangan & tanpa pommel, dibalut kain/kulit gelap melilit miring sampai ujungnya (cukup untuk 2 tangan).
+  // ===== REVISI v2 NAMELESS AXE-SWORD (sesuai gambar referensi 1): golok BATU hijau-lumut gelap yang MELEBAR ke ujung,
+  // punggung hampir lurus, ujung terpotong miring meruncing di sisi punggung. Sisi tajam = pinggiran HITAM mengilap
+  // BERGELOMBANG/bergerigi yang membungkus sisi tajam sampai ujung. Pangkal bilah BERLUBANG memanjang (celah di samping
+  // gagang), gagang panjang dibalut kain gelap melilit sampai ujung atas (cukup untuk 2 tangan).
   const wep = new THREE.Group();
   fores[1]!.add(wep);
   wep.position.set(0, -0.315, 0.01);
-  wep.scale.setScalar(1.05);
+  wep.scale.setScalar(0.8); // proporsi mengikuti referensi (pedang ± setinggi tubuh)
   // bidang lebar bilah diputar 90° → sisi LEBAR pedang batu terlihat dari samping & sisi bergerigi menghadap ke bawah / sasaran
   const wepG = new THREE.Group();
   wepG.rotation.y = -PI / 2;
   wep.add(wepG);
-  const SPINE = -0.05;
+  const SPINE = -0.04;
+  const BL = 0x343c2f, BL2 = 0x4c5642, BL3 = 0x232a20, EDGE = 0x0b0c0f, EDGE2 = 0x2a2d36;
+  // garis luar bilah (x+ = sisi tajam, y+ = menuju ujung). Bagian atas (y < 0.44) = bingkai lubang, dibuat terpisah.
   const blade: [number, number][] = [
-    [SPINE, 0.1], [0.05, 0.1], [0.1, 0.2], [0.15, 0.4], [0.2, 0.65], [0.25, 0.92], [0.295, 1.18], [0.33, 1.38],
-    [0.345, 1.5], [0.332, 1.6], [0.27, 1.67], [0.16, 1.71], [0.04, 1.7], [SPINE, 1.65],
+    [SPINE, 0.4], [0.16, 0.4], [0.2, 0.52], [0.25, 0.72], [0.3, 0.96], [0.34, 1.2], [0.36, 1.42], [0.35, 1.58],
+    [0.28, 1.7], [0.14, 1.8], [-0.02, 1.88], [-0.12, 1.92], [-0.1, 1.6], [-0.08, 1.2], [-0.06, 0.8],
   ];
-  /** x tepi tajam pada ketinggian y (interpolasi garis luar) */
+  // titik-titik sisi tajam (urut dari pangkal → ujung) untuk pinggiran hitam bergelombang
+  const edgePts: [number, number][] = [[0.17, 0.44], [0.2, 0.52], [0.25, 0.72], [0.3, 0.96], [0.34, 1.2], [0.36, 1.42], [0.35, 1.58], [0.28, 1.7], [0.14, 1.8], [-0.02, 1.88], [-0.12, 1.92]];
   const edgeX = (y: number) => {
-    for (let k = 1; k < 9; k++) {
-      const p0 = blade[k]!, p1 = blade[k + 1]!;
+    for (let k = 1; k < 7; k++) {
+      const p0 = edgePts[k - 1]!, p1 = edgePts[k]!;
       if (y <= p1[1]) return p0[0] + ((p1[0] - p0[0]) * (y - p0[1])) / Math.max(1e-4, p1[1] - p0[1]);
     }
-    return 0.33;
+    return 0.35;
   };
   const wp = new PB()
-    .add(plate(blade, 0.07, 0.012), STONE)
-    // punggung bilah lebih tebal (kesan lempeng batu) sepanjang sisi punggung
-    .add(plate([[SPINE - 0.006, 0.1], [0.035, 0.1], [0.04, 1.62], [SPINE - 0.006, 1.63]], 0.098, 0.01), STONE3);
-  // noda lumut, retak & gompal di permukaan
-  for (let k = 0; k < 12; k++) {
-    const y = 0.28 + k * 0.11, x = 0.01 + R(k + 11) * (edgeX(y) - 0.08);
-    wp.add(box(0.05 + R(k + 3) * 0.06, 0.013, 0.078), k % 3 === 0 ? STONE3 : STONE2, [x, y, 0], [0, 0, (R(k + 7) - 0.5) * 1.6]);
+    .add(plate(blade, 0.07, 0.014), BL)
+    // punggung bilah lebih tebal (kesan lempeng batu)
+    .add(plate([[SPINE - 0.006, 0.4], [0.03, 0.4], [-0.02, 1.6], [-0.095, 1.62], [-0.075, 1.2], [-0.058, 0.8]], 0.094, 0.01), BL3);
+  // bercak lumut terang & gelap + retakan di permukaan batu
+  for (let k = 0; k < 16; k++) {
+    const y = 0.5 + k * 0.083, x = -0.03 + R(k + 11) * (edgeX(y) - 0.07);
+    wp.add(sph(0.05 + R(k + 3) * 0.05, 8, 6), k % 3 === 0 ? BL3 : BL2, [x, y, 0], Z, [1.3, 0.8, 0.42]);
   }
-  for (let k = 0; k < 4; k++) wp.add(box(0.006, 0.12 + R(k + 30) * 0.1, 0.076), STONE3, [0.03 + R(k + 33) * 0.12, 0.5 + k * 0.28, 0], [0, 0, (R(k + 35) - 0.5) * 0.8]);
-  // gerigi tajam kasar di sisi tajam: gigi HITAM dengan kilap PUTIH di ujung
-  // pita tepi HITAM di sepanjang sisi tajam (dasar gerigi)
-  for (let k = 1; k < 9; k++) {
-    const p0 = blade[k]!, p1 = blade[k + 1]!;
-    wp.add(plate([[p0[0] - 0.035, p0[1]], [p0[0] + 0.004, p0[1]], [p1[0] + 0.004, p1[1]], [p1[0] - 0.035, p1[1]]], 0.074, 0.004), 0x1a1a1f);
+  for (let k = 0; k < 5; k++) wp.add(box(0.006, 0.12 + R(k + 30) * 0.12, 0.076), BL3, [0.02 + R(k + 33) * 0.14, 0.62 + k * 0.24, 0], [0, 0, (R(k + 35) - 0.5) * 0.8]);
+  // ---- PINGGIRAN HITAM MENGILAP BERGELOMBANG: pita dasar + lipatan-lipatan tipis yang miring bergantian (kesan "ruffle")
+  let cx = 0, cy = 0;
+  for (const [x, y] of blade) { cx += x; cy += y; }
+  cx /= blade.length; cy /= blade.length;
+  for (let k = 1; k < edgePts.length; k++) {
+    const p0 = edgePts[k - 1]!, p1 = edgePts[k]!;
+    const tx = p1[0] - p0[0], ty = p1[1] - p0[1], tl = Math.hypot(tx, ty) || 1;
+    let nx = ty / tl, ny = -tx / tl;
+    if ((p0[0] - cx) * nx + (p0[1] - cy) * ny < 0) { nx = -nx; ny = -ny; }
+    // pita hitam sepanjang tepi
+    wp.add(plate([[p0[0] - nx * 0.04, p0[1] - ny * 0.04], [p0[0] + nx * 0.03, p0[1] + ny * 0.03], [p1[0] + nx * 0.03, p1[1] + ny * 0.03], [p1[0] - nx * 0.04, p1[1] - ny * 0.04]], 0.064, 0.004), EDGE);
+    const n = Math.max(2, Math.round(tl / 0.042));
+    for (let j = 0; j < n; j++) {
+      const u = (j + 0.5) / n, x = p0[0] + tx * u, y = p0[1] + ty * u, idx = k * 17 + j;
+      const len = 0.06 + R(idx) * 0.05, zt = (j % 2 ? 1 : -1) * (0.5 + R(idx + 3) * 0.3);
+      wp.aim(shard(0.05, len, 0.14), j % 3 === 2 ? EDGE2 : EDGE, [x + nx * 0.02, y + ny * 0.02, 0], [nx, ny, zt]);
+      if (j % 2 === 0) wp.aim(shard(0.014, len * 0.55, 0.2), 0xdfe4ea, [x + nx * 0.035, y + ny * 0.035, zt * 0.012], [nx, ny, zt], 1, "glow");
+    }
   }
-  for (let k = 0; k < 21; k++) {
-    const y = 0.17 + k * 0.067, e2 = edgeX(y) - 0.012;
-    const len = 0.075 + R(k * 5 + 2) * 0.075;
-    wp.aim(cone(0.036, len, 4), 0x121216, [e2, y, 0], [1, -0.55, 0], [1, 1, 0.55]);
-    wp.aim(cone(0.008, len * 0.38, 4), 0xe8edf2, [e2 + len * 0.62, y - len * 0.34, 0], [1, -0.55, 0], [1, 1, 0.6]);
+  // ---- pangkal: BINGKAI LUBANG memanjang di samping gagang (seperti referensi)
+  wp.add(plate([[0.07, 0.06], [0.15, 0.08], [0.18, 0.42], [0.09, 0.42], [0.1, 0.2]], 0.066, 0.01), BL)
+    .add(plate([[0.06, 0.02], [0.15, 0.06], [0.14, 0.11], [0.04, 0.09]], 0.07, 0.01), BL3)
+    .add(sph(0.03, 8, 6), BL2, [0.14, 0.3, 0], Z, [1, 1.6, 0.5]);
+  // tangkai batu di sisi punggung (sejajar lubang) lalu GAGANG panjang dibalut kain gelap melilit MIRING
+  const GRIP = 0x1f1f24, GRIP2 = 0x3c3c45;
+  wp.add(box(0.052, 0.9, 0.046), BL3, [0.0, -0.02, 0]);
+  for (let k = 0; k < 22; k++) {
+    const y = 0.4 - k * 0.038;
+    wp.add(tor(0.034, 0.012, TAU, 10), k % 5 === 2 ? GRIP2 : GRIP, [0.0, y, 0], [PI / 2, 0.35, 0], [1, 0.9, 1]);
   }
-  // pangkal bilah menyempit kasar menjadi tangkai batu
-  wp.add(plate([[SPINE, 0.12], [0.04, 0.12], [0.022, 0.2], [SPINE + 0.012, 0.2]], 0.075, 0.008), STONE3);
-  // GAGANG panjang: tangkai batu (y −0.36 … 0.14) dibalut kain gelap melilit MIRING + beberapa lilitan kulit lebih terang
-  const GRIP = 0x2a2a2f, GRIP2 = 0x4a4a52;
-  wp.add(box(0.052, 0.52, 0.046), STONE3, [SPINE + 0.025, -0.11, 0]);
-  for (let k = 0; k < 13; k++) {
-    const y = 0.12 - k * 0.038;
-    wp.add(tor(0.036, 0.011, TAU, 10), k % 4 === 1 ? GRIP2 : GRIP, [SPINE + 0.025, y, 0], [PI / 2, 0.35, 0], [1, 0.9, 1]);
-  }
-  // ujung gagang: balutan kain menggumpal + dua sobekan kain yang menjuntai
-  wp.add(sph(0.04, 10, 8), GRIP, [SPINE + 0.025, -0.37, 0], Z, [1, 1.2, 0.95])
-    .aim(shard(0.018, 0.09, 0.1), GRIP, [SPINE + 0.04, -0.39, 0.01], [0.3, -1, 0.1])
-    .aim(shard(0.014, 0.07, 0.1), GRIP2, [SPINE + 0.01, -0.395, -0.01], [-0.25, -1, -0.1]);
+  // ujung atas gagang: balutan menggumpal + dua sobekan kain yang menjuntai
+  wp.add(sph(0.038, 10, 8), GRIP, [0.0, -0.45, 0], Z, [1, 1.3, 0.95])
+    .aim(shard(0.018, 0.09, 0.1), GRIP, [0.015, -0.47, 0.01], [0.3, -1, 0.1])
+    .aim(shard(0.014, 0.07, 0.1), GRIP2, [-0.015, -0.475, -0.01], [-0.25, -1, -0.1]);
   wp.build(wepG);
   // jejak merah pada bilah saat menebas (aditif)
   const bladeGlow = new THREE.Mesh(plate(blade.map(([x, y]) => [x * 1.12, y * 1.01] as [number, number]), 0.02, 0), new THREE.MeshBasicMaterial({ color: 0xff1a10, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -4341,8 +4355,11 @@ function heracles(): HeroView {
   const redS = Array.from({ length: 8 }, () => { const s = glowSprite(0xe0141a, 0.6, 0); r.body.add(s); return s; });
   const reviveS = glowSprite(0xffc8a0, 2.5, 0); reviveS.position.y = 1.0; r.body.add(reviveS);
   // ===== animasi
-  const joints: THREE.Object3D[] = [r.armL, r.armR, r.torso, r.head, r.legL, r.legR, r.hips, fores[0]!, fores[1]!, shins[0]!, shins[1]!, wep, r.body];
+  const joints: THREE.Object3D[] = [r.armL, r.armR, r.torso, r.head, r.legL, r.legR, r.hips, fores[0]!, fores[1]!, shins[0]!, shins[1]!, r.body];
   const prev = joints.map((j) => j.rotation.clone());
+  // pedang dihaluskan dengan QUATERNION (bukan Euler) → peralihan pose diam tegak ↔ seret/serang tidak berputar aneh
+  const wepQ = new THREE.Quaternion(), wepT = new THREE.Quaternion(), wepDrag = new THREE.Quaternion(), wepIdle = new THREE.Quaternion();
+  const wepE = new THREE.Euler();
   let first = true;
   // REVISI ULTI Nine Lives: SEMUA tebasan DUA TANGAN (kedua tangan menggenggam gagang panjang, seperti referensi).
   // [lengan.x (naik/turun), torso.y (putaran ayunan), torso.z (condong), pergelangan] per tebasan
@@ -4351,6 +4368,9 @@ function heracles(): HeroView {
     [-0.6, -0.7, -0.14, 1.1], [-2.3, 0.95, 0.14, 1.57], [-0.8, -0.95, -0.1, 1.4], [-1.4, 0.45, 0, 1.2],
   ];
   /** genggaman dua tangan: kedua lengan sejajar & menyilang ke tengah sehingga tangan kiri memegang gagang di bawah tangan kanan */
+  /** pose diam: lengan kanan [x, z] + siku, dan rotasi pedang agar bilah tegak lurus ke tanah (dihitung dari rantai sendi) */
+  const IDLE_ARM = [-0.85, -1.15, -0.7] as const;
+  const IDLE_WEP = [1.94, -0.73, -2.35] as const;
   const twoHand = (ax: number, inward = 0.42) => {
     r.armR.rotation.set(ax, 0, inward);
     r.armL.rotation.set(ax + 0.06, 0, -inward - 0.04);
@@ -4365,16 +4385,21 @@ function heracles(): HeroView {
       const rage = X.rageT > 0;
       const breath = Math.sin(t * (rage ? 5 : 2.2));
       // ---- idle: membungkuk buas, napas berat, senjata terseret di tangan kanan
-      r.legL.rotation.set(sw * 0.6 - 0.18 * still, 0, 0.1); r.legR.rotation.set(-sw * 0.6 + 0.14 * still, 0, -0.1);
-      shins[0]!.rotation.set(mv * (0.15 + 0.7 * Math.max(0, Math.sin(ph + 1.4))) + 0.25 * still, 0, 0);
-      shins[1]!.rotation.set(mv * (0.15 + 0.7 * Math.max(0, Math.sin(ph + 1.4 + PI))) + 0.22 * still, 0, 0);
-      r.hips.rotation.set(0, sw * 0.12, 0);
-      r.torso.rotation.set(0.22 + mv * 0.12 + breath * 0.025, -sw * 0.15, 0);
-      r.head.rotation.set(0.12 + breath * 0.03, 0, 0);
-      r.armL.rotation.set(-0.15 - sw * 0.4, 0, 0.32 + breath * 0.03); fores[0]!.rotation.set(-0.5, 0, 0);
-      r.armR.rotation.set(-0.3 + sw * 0.3, 0, -0.3); fores[1]!.rotation.set(-0.45, 0, 0);
+      // REVISI pose diam (gambar referensi 2): berdiri TEGAK gagah, kaki agak terbuka, tangan kiri mengepal di samping,
+      // tangan kanan terjulur ke depan-samping memegang gagang → pedang BERDIRI TEGAK, ujung ke tanah, sisi gerigi menghadap luar.
+      // Saat berjalan berbaur kembali ke pose menyeret pedang (still → 0).
+      const st = still;
+      r.legL.rotation.set(sw * 0.6 - 0.04 * st, 0, 0.1 + 0.06 * st); r.legR.rotation.set(-sw * 0.6 + 0.03 * st, 0, -0.1 - 0.06 * st);
+      shins[0]!.rotation.set(mv * (0.15 + 0.7 * Math.max(0, Math.sin(ph + 1.4))) + 0.06 * st, 0, 0);
+      shins[1]!.rotation.set(mv * (0.15 + 0.7 * Math.max(0, Math.sin(ph + 1.4 + PI))) + 0.05 * st, 0, 0);
+      r.hips.rotation.set(0, sw * 0.12 - 0.12 * st, 0);
+      r.torso.rotation.set(mix(0.22 + mv * 0.12, 0.04, st) + breath * 0.025, -sw * 0.15 + 0.1 * st, 0);
+      r.head.rotation.set(mix(0.12, 0.2, st) + breath * 0.03, -0.14 * st, 0);
+      r.armL.rotation.set(-0.15 - sw * 0.4 + 0.12 * st, 0, mix(0.32, 0.24, st) + breath * 0.03); fores[0]!.rotation.set(mix(-0.5, -0.22, st), 0, 0);
+      r.armR.rotation.set(mix(-0.3 + sw * 0.3, IDLE_ARM[0], st), 0, mix(-0.3, IDLE_ARM[1], st)); fores[1]!.rotation.set(mix(-0.45, IDLE_ARM[2], st), 0, 0);
       wep.rotation.set(PI / 2 + 1.05, 0, 0);
-      r.body.position.set(0, bob * 0.05 - 0.04 * still + breath * 0.008, 0);
+      const wIdleX = wep.rotation.x;
+      r.body.position.set(0, bob * 0.05 - 0.01 * st + breath * 0.008, 0);
       r.body.rotation.set(0, 0, 0);
       // REVISI v22: aura makin pekat tiap nyawa God Hand hilang; nyawa tinggal 1 → aura menyeramkan (penuh)
       const lostL = Math.max(0, HERC.god.lives - X.lives), lastLife = X.lives <= 1 && g.active === 11;
@@ -4522,6 +4547,16 @@ function heracles(): HeroView {
       } else if (X.roarT > 0) roarPose(Math.min(1, X.roarT * 4));
       // gerak halus (persendian mengejar target pose — tidak patah-patah)
       const resp = 1 - Math.exp(-(k >= 0 || C || N || G ? 30 : 12) * Math.max(a.dt, 1 / 240));
+      // tidak ada aksi yang mengubah pedang → frame diam/jalan: baurkan ke pose pedang BERDIRI TEGAK (gambar referensi 2)
+      if (wep.rotation.x === wIdleX && wep.rotation.y === 0 && wep.rotation.z === 0 && st > 0) {
+        wepDrag.setFromEuler(wepE.set(PI / 2 + 1.05, 0, 0));
+        wepIdle.setFromEuler(wepE.set(IDLE_WEP[0], IDLE_WEP[1], IDLE_WEP[2]));
+        wep.quaternion.slerpQuaternions(wepDrag, wepIdle, st);
+      }
+      wepT.copy(wep.quaternion);
+      if (first) wepQ.copy(wepT);
+      else wepQ.slerp(wepT, resp);
+      wep.quaternion.copy(wepQ);
       joints.forEach((j, i) => {
         const p0 = prev[i]!;
         if (first) p0.copy(j.rotation);
