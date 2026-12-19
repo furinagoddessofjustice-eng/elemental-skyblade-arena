@@ -434,6 +434,8 @@ export function enkiduHD(): BossRig {
     hy: 0,
     lift: 0,
   };
+  let bladeK = 0,
+    orbitK = 0;
   return {
     root,
     scale: ENKIDU.modelScale,
@@ -574,7 +576,39 @@ export function enkiduHD(): BossRig {
         sL = sR = 0.5;
         kk = 10;
       }
-      if (V.dummy && k < 0) {
+      // REVISI v20: pose ADU KEKUATAN vs Gilgamesh (dulu diam idle) — Gate vs Age: kedua lengan mengendalikan rantai;
+      // Enuma Elish: kedua lengan terangkat memanggil rantai raksasa dari portal
+      if (k < 0 && V.clash > 0) {
+        const cp = V.clash;
+        if (cp === 1 || cp === 2 || cp === 6) {
+          const wv = Math.sin(t * 5) * 0.1;
+          aRx = -1.35 + wv;
+          aRz = -0.45;
+          aLx = -1.35 - wv;
+          aLz = 0.45;
+          fR = fL = -0.15;
+          tx = 0.1;
+          lL = -0.35;
+          lR = 0.3;
+          sL = 0.4;
+          sR = 0.3;
+          kk = 6;
+        } else {
+          aRx = -2.6 + Math.sin(t * 3) * 0.05;
+          aRz = -0.45;
+          aLx = -2.6 - Math.sin(t * 3) * 0.05;
+          aLz = 0.45;
+          fR = fL = -0.1;
+          tx = -0.12;
+          hx = -0.3;
+          lL = -0.3;
+          lR = 0.35;
+          sL = 0.45;
+          sR = 0.3;
+          kk = 5;
+        }
+      }
+      if (V.dummy && k < 0 && !V.clash) {
         aRz = -0.5;
         aRx = -0.15;
       }
@@ -619,7 +653,10 @@ export function enkiduHD(): BossRig {
         0,
         Math.max(-0.4, Math.min(0.4, sway)) + Math.sin(t * 0.9) * 0.02,
       );
-      blade.visible = k === 2 || k === 5 || V.guard > 0;
+      // REVISI v20 MULUS: bilah tulang & orbit rantai tumbuh/menyusut halus (dulu muncul/hilang instan)
+      bladeK = ease(bladeK, k === 2 || k === 5 || V.guard > 0 ? 1 : 0, 14, dt);
+      blade.visible = bladeK > 0.03;
+      blade.scale.setScalar(Math.max(0.03, bladeK));
       // Enuma Elish: tubuh larut jadi rantai → hilang (diganti ujung rantai raksasa di enkiduFx)
       const f = V.form;
       chainForm.visible = f > 0.05 && f < 0.75;
@@ -627,7 +664,9 @@ export function enkiduHD(): BossRig {
       chainForm.rotation.y += dt * (2 + f * 9);
       lift.visible = f < 0.55;
       lift.scale.setScalar(1 - f * 0.5);
-      orbit.visible = k === 4 || (k >= 7 && k <= 11);
+      orbitK = ease(orbitK, k === 4 || (k >= 7 && k <= 11) ? 1 : 0, 10, dt);
+      orbit.visible = orbitK > 0.03;
+      orbit.scale.setScalar(Math.max(0.03, orbitK));
       orbit.rotation.y += dt * 4;
       auraS.material.opacity = V.vuln > 0 ? 0.04 : k >= 0 ? 0.26 + Math.sin(t * 7) * 0.06 : 0.1;
       (ground.material as THREE.MeshBasicMaterial).opacity =
