@@ -606,8 +606,9 @@ export function createClashFx() {
         const fly = C.fly,
           fall = 0.45,
           linger = c.ph === 1 ? 99 : Math.max(0, 3 - (c.ph === 2 ? c.t : 3));
-        const mx = G.x + (E.x - G.x) * (0.5 + c.power * 0.15),
-          mz = G.z + (E.z - G.z) * (0.5 + c.power * 0.15);
+        const mid = 0.5 - (c.bal ?? 0) * C.shift,
+          mx = G.x + (E.x - G.x) * mid,
+          mz = G.z + (E.z - G.z) * mid;
         for (let i = 0; i < NW; i++) {
           const ts = i / C.rate,
             lt = gT - ts;
@@ -736,7 +737,9 @@ export function createClashFx() {
       enRing.rotation.y = t * 1.5;
       enRing.scale.setScalar(4 + charge * 14);
       (enRing.material as THREE.MeshBasicMaterial).opacity = charge * 0.9;
-      const share = 0.5 + c.power * 0.2 - (c.ph === 4 ? Math.sin(t * 7) * 0.03 : 0);
+      // REVISI: titik tabrakan TEPAT DI TENGAH (Gilgamesh ↔ Enkidu), hanya bergeser sedikit mengikuti tarik-ulur + getaran
+      const share =
+        0.5 + (c.bal ?? 0) * C.shift + (c.ph === 4 ? Math.sin(t * 5.3) * 0.012 + Math.sin(t * 11.7) * 0.006 : 0);
       X.set(
         tip.x + (E.x - tip.x) * share,
         tip.y + (1.5 - tip.y) * share,
@@ -840,17 +843,22 @@ export function createClashFx() {
       if (gOn > 0.01) {
         const MS = 9;
         const rise = c.ph === 3 ? sm(c.t / C.charge) : 1;
+        // REVISI: ujung rantai raksasa LURUS — pangkal di portal Enkidu, kepala bergerak di SATU garis lurus menuju titik tabrakan
+        // (fase mengisi: berdiri tegak naik dari portal; fase beradu: sumbu lurus portal → titik tengah). Badan rantai = berkas
+        // rantai lurus sejajar (tanpa spiral melengkung).
         const bx = E.x,
-          by = 1.5 + rise * 14,
+          by = 0.3,
           bz = E.z;
-        // kepala: naik dulu tegak, lalu (fase beradu) melaju ke titik tabrakan
-        const hk = c.ph >= 4 ? 0.92 : 0;
-        const hx = bx + (X.x - bx) * hk,
-          hy = by + (X.y - by) * hk,
-          hz = bz + (X.z - bz) * hk;
-        dir
-          .set(c.ph >= 4 ? X.x - bx : 0, c.ph >= 4 ? X.y - by : 1, c.ph >= 4 ? X.z - bz : 0)
-          .normalize();
+        const aim = c.ph >= 5 ? 1 : c.ph === 4 ? sm(c.t / 0.45) : 0;
+        dir.set(X.x - bx, X.y - by, X.z - bz);
+        const DL = dir.length() || 1;
+        dir.multiplyScalar(1 / DL);
+        // arah tegak saat mengisi → perlahan condong lurus ke titik tabrakan
+        dir.set(dir.x * aim, 1 - aim + dir.y * aim, dir.z * aim).normalize();
+        const reach = (1.5 + rise * 14) * (1 - aim) + Math.max(4, DL - MS * 1.35) * aim;
+        const hx = bx + dir.x * reach,
+          hy = by + dir.y * reach,
+          hz = bz + dir.z * reach;
         q.setFromUnitVectors(fwd, dir);
         giant.position.set(hx, hy, hz);
         giant.quaternion.copy(q);
@@ -860,26 +868,33 @@ export function createClashFx() {
         giantGlow.quaternion.copy(giant.quaternion);
         giantGlow.scale.setScalar(MS * 1.08 * (0.4 + 0.6 * gOn));
         (giantGlow.material as THREE.MeshBasicMaterial).opacity = 0.45 * gOn;
-        giantHalo.position.set(hx, hy, hz);
+        giantHalo.position.set(hx + dir.x * MS * 0.5, hy + dir.y * MS * 0.5, hz + dir.z * MS * 0.5);
         giantHalo.scale.setScalar(22 * gOn + Math.sin(t * 20) * 1.5);
         giantHalo.material.opacity = 0.55 * gOn;
-        const baseX = hx - dir.x * MS * 0.2,
-          baseY = hy - dir.y * MS * 0.2,
-          baseZ = hz - dir.z * MS * 0.2;
-        for (let i = 0; i < 12; i++) {
-          const a0 = (i / 12) * TAU + t * 0.9,
-            SEG = 14,
-            sc = i % 3 === 0 ? 2.6 : 2;
-          let px = baseX,
-            py = baseY,
-            pz = baseZ;
+        // berkas rantai lurus: 1 rantai inti + 8 rantai sejajar mengelilingi sumbu (jarak tetap), semuanya lurus
+        const px0 = Math.abs(dir.y) > 0.95 ? 1 : 0;
+        const sxv = new THREE.Vector3(px0, px0 ? 0 : 1, 0).cross(dir).normalize(),
+          syv = new THREE.Vector3().crossVectors(dir, sxv).normalize();
+        const endX = hx - dir.x * MS * 0.15,
+          endY = hy - dir.y * MS * 0.15,
+          endZ = hz - dir.z * MS * 0.15;
+        const SEG = 10;
+        for (let i = 0; i < 9; i++) {
+          const a0 = (i / 8) * TAU + t * 0.6,
+            rr = i === 0 ? 0 : 1.6,
+            sc = i === 0 ? 3.2 : 2.1;
+          const ox = (Math.cos(a0) * sxv.x + Math.sin(a0) * syv.x) * rr,
+            oy = (Math.cos(a0) * sxv.y + Math.sin(a0) * syv.y) * rr,
+            oz = (Math.cos(a0) * sxv.z + Math.sin(a0) * syv.z) * rr;
+          let px = bx + ox,
+            py = Math.max(0.2, by + oy),
+            pz = bz + oz;
           for (let j = 1; j <= SEG; j++) {
             const u = j / SEG,
-              a = a0 + u * 3,
-              rr = 1 + Math.sin(u * Math.PI) * 6 + u * 8;
-            const x = baseX + (E.x - baseX) * u + Math.cos(a) * rr,
-              y = Math.max(0.2, baseY * (1 - u)),
-              z = baseZ + (E.z - baseZ) * u + Math.sin(a) * rr;
+              taper = 1 - u * 0.35;
+            const x = bx + (endX - bx) * u + ox * taper,
+              y = Math.max(0.2, by + (endY - by) * u + oy * taper),
+              z = bz + (endZ - bz) * u + oz * taper;
             chainLine(px, py, pz, x, y, z, sc);
             px = x;
             py = y;
@@ -972,11 +987,11 @@ export function createClashFx() {
         const cx = (G.x + E.x) / 2,
           cz = (G.z + E.z) / 2;
         boomA.position.set(cx, 4, cz);
-        boomA.scale.setScalar(4 + bk * C.boomR * 0.45);
+        boomA.scale.setScalar(5 + bk * C.boomR * 0.62);
         boomB.position.set(cx, 4, cz);
-        boomB.scale.setScalar(6 + bk * C.boomR * 0.6);
-        (boomA.material as THREE.MeshBasicMaterial).opacity = 0.55 * bf * (1 - bk * 0.45);
-        (boomB.material as THREE.MeshBasicMaterial).opacity = 0.3 * bf;
+        boomB.scale.setScalar(8 + bk * C.boomR * 0.85);
+        (boomA.material as THREE.MeshBasicMaterial).opacity = 0.7 * bf * (1 - bk * 0.4);
+        (boomB.material as THREE.MeshBasicMaterial).opacity = 0.42 * bf;
         boomRing.position.set(cx, 0.2, cz);
         boomRing.scale.setScalar(5 + sm(bt / 1.4) * C.boomR);
         (boomRing.material as THREE.MeshBasicMaterial).opacity = 0.9 * bf;
