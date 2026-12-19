@@ -2691,7 +2691,8 @@ export const ENKIDU = {
     height: 23,
     /** ROMBAK Enuma Elish: titik rantai kecil MENYATU diturunkan lagi (9 → 5 m) — dekat tanah, jauh di bawah Enkidu,
      *  sehingga ada JEDA terlihat sebelum rantai raksasa tumbuh naik menyambung ke ujung tombak Enkidu. */
-    mergeH: 5,
+    /** REVISI: 5 m terlalu pendek dilihat → dinaikkan ke 8 m (masih di bawah 9 m lama, jeda menyatu tetap terlihat) */
+    mergeH: 8,
     /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu (conv) → JEDA berdenyut (gap) →
      *  badan rantai raksasa tumbuh dari titik menyatu ke atas sampai Enkidu (body) → energi emas di ujung (energy) →
      *  ujung tombak terbentuk. Ujung TIDAK muncul sebelum badan selesai. */
