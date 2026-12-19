@@ -1,3 +1,4 @@
+// FILE: src/game/scene/heracleFx.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/game/scene/heracleFx.ts  (FILE BARU — salin SELURUH isi di bawah ini ke src/game/scene/heracleFx.ts)
 // HERO BARU Berserker Heracles — semua efek khusus Heracles (tidak meniru efek hero lain):
 //  · Jejak tebasan MERAH berlapis (bayangan merah tua + nyala merah + inti terang) yang tersapu mengikuti arah ayunan.
@@ -151,8 +152,8 @@ export function createHeracleFx() {
   const crackGlow = pool(flat(), fxMat(1, THREE.AdditiveBlending, crackTex), 16, 4);
   const ring = pool(flat(), fxMat(0, THREE.AdditiveBlending), 40, 5);
   const ringDark = pool(flat(), fxMat(0, THREE.NormalBlending), 24, 4);
-  const dust = pool(quad(), fxMat(0, THREE.NormalBlending), 420, 6);
-  const glow = pool(quad(), fxMat(0, THREE.AdditiveBlending), 200, 8);
+  const dust = pool(quad(), fxMat(0, THREE.NormalBlending), 520, 6);
+  const glow = pool(quad(), fxMat(0, THREE.AdditiveBlending), 360, 8);
   const rune = pool(flat(), fxMat(1, THREE.AdditiveBlending, runeTex), 2, 3);
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), 260);
   rocks.frustumCulled = false; rocks.count = 0; rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0, col.set(0xffffff)); root.add(rocks);
@@ -242,11 +243,11 @@ export function createHeracleFx() {
         if (w.t < 0.7) {
           const u = w.t / 0.7, rr = w.r * ease(u);
           ground(w.x, 0.08, w.z, rr * 2.2);
-          put(ring, w.k === 3 ? 0xffb050 : 0xff2a14, (1 - u) * (w.k === 2 ? 1 : 0.75));
+          if (w.k !== 5) put(ring, w.k === 3 ? 0xffb050 : w.k === 6 ? 0x9a0610 : 0xff2a14, (1 - u) * (w.k === 2 || w.k === 4 ? 1 : 0.75));
           ground(w.x, 0.07, w.z, rr * 2.5);
           put(ringDark, 0x1a0a06, (1 - u) * 0.45);
         }
-        const nDust = w.k === 2 ? 30 : w.k === 0 ? 10 : 20, dl = 1.5;
+        const nDust = w.k === 2 ? 30 : w.k === 4 ? 28 : w.k === 5 ? 4 : w.k === 6 ? 16 : w.k === 0 ? 10 : 20, dl = w.k === 5 ? 0.8 : 1.5;
         if (w.t < dl)
           for (let i = 0; i < nDust; i++) {
             const h1 = hash(seed + i), h2 = hash(seed + i * 3.3), u = w.t / dl;
@@ -254,7 +255,7 @@ export function createHeracleFx() {
             bill(w.x + Math.cos(a) * rr, 0.35 + u * (1 + h2 * 1.8), w.z + Math.sin(a) * rr, (1.1 + h1 * 1.2 + u * 2.4) * (w.k === 2 ? 1.4 : 1));
             put(dust, h1 > 0.5 ? 0x6e6052 : 0x4e4438, 0.55 * (1 - u) * Math.min(1, w.t * 10));
           }
-        const nRock = w.k === 2 ? 34 : w.k === 1 ? 16 : w.k === 3 ? 20 : 0;
+        const nRock = w.k === 2 ? 34 : w.k === 4 ? 28 : w.k === 1 ? 16 : w.k === 3 ? 20 : 0;
         for (let i = 0; i < nRock; i++) {
           const h1 = hash(seed * 1.7 + i), h2 = hash(seed + i * 4.1), h3 = hash(seed + i * 9.7);
           const a = h1 * TAU, sp = 3 + h2 * 6, vy = 4 + h3 * 7, tt = Math.min(w.t, 1.6);
@@ -283,6 +284,42 @@ export function createHeracleFx() {
         o.rotation.set(0, -t * 0.7, 0); o.scale.set(5.6, 1, 5.6);
         put(rune, 0x8a0408, 0.4 * Math.min(1, rk));
         if (Math.random() < 0.5) { bill(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.5, p.z + (Math.random() - 0.5) * 2, 0.9 + Math.random()); put(dust, 0x120406, 0.5); }
+      }
+      // REVISI Titan Ram: gelombang tekanan merah-hitam di depan bahu + garis kecepatan selama meluncur
+      const Cc = on ? X.charge : null;
+      if (Cc && Cc.imp < 0 && Cc.t > 0.3) {
+        const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+        for (let i = 0; i < 3; i++) {
+          bill(p.x + fx * (2 + i * 0.5), 1.3, p.z + fz * (2 + i * 0.5), 2.6 + i * 0.9);
+          put(glow, i ? 0x8a0408 : 0xff3020, 0.55 - i * 0.14);
+        }
+        bill(p.x + fx * 2.4, 1.2, p.z + fz * 2.4, 4.2);
+        put(dust, 0x1a0406, 0.35);
+        for (let i = 0; i < 10; i++) {
+          const h = hash(i * 7.7 + Math.floor(t * 30)), sd = (h - 0.5) * 2.4, back = 1.5 + hash(i * 3.1 + Math.floor(t * 30)) * 6;
+          bill(p.x - fx * back + fz * sd, 0.4 + hash(i * 1.9) * 1.8, p.z - fz * back - fx * sd, 0.6 + h * 0.6);
+          put(dust, 0x5a4e44, 0.45 * (1 - back / 8));
+        }
+      }
+      // Frenzied Rampage: uap merah-hitam membumbung terus dari tubuh (Mad Enhancement)
+      if (on && X.rageT > 0) {
+        for (let i = 0; i < 16; i++) {
+          const u = (t * 0.75 + i / 16) % 1, a = i * 2.39 + t * 0.6, rr = 0.6 + u * 0.9;
+          bill(p.x + Math.sin(a) * rr, p.y + 0.3 + u * 3.4, p.z + Math.cos(a) * rr, 0.9 + u * 1.6);
+          put(dust, i % 3 ? 0x1a0204 : 0x3a0408, 0.5 * Math.sin(u * PI));
+          if (i % 4 === 0) { bill(p.x + Math.sin(a) * rr * 0.7, p.y + 0.4 + u * 2.6, p.z + Math.cos(a) * rr * 0.7, 0.7); put(glow, 0xd0101a, 0.5 * (1 - u)); }
+        }
+      }
+      // Nine Lives: kilat merah di jalur tiap lesatan Heracles (gerak terlalu cepat untuk dilihat)
+      for (const st of X.streaks) {
+        const u = st.t / 0.5;
+        if (u >= 1) continue;
+        const n = 9;
+        for (let i = 0; i <= n; i++) {
+          const k = i / n;
+          bill(st.x1 + (st.x2 - st.x1) * k, st.y + Math.sin(k * PI) * 0.4, st.z1 + (st.z2 - st.z1) * k, (1.5 - Math.abs(k - 0.5)) * (1 - u * 0.5));
+          put(glow, k > 0.85 ? 0xffd0c0 : 0xff1a14, 0.75 * (1 - u) * (0.5 + 0.5 * k));
+        }
       }
       // Nine Lives: kilatan merah di titik sasaran tiap tebasan
       if (on && X.nine && X.nine.n > 0 && !X.nine.fin) {
