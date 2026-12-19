@@ -486,6 +486,7 @@ function Scene({
   // REVISI v21: kamera sinematik ulti Enkidu (Enuma Elish rantai) — mundur & menengadah agar jalur tinggi tetap terlihat
   const enkCam = useRef(0);
   const enkLook = useMemo(() => new THREE.Vector3(), []);
+  const enkTmp = useMemo(() => new THREE.Vector3(), []);
   const exLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -750,7 +751,17 @@ function Scene({
     {
       const esk = game.practice?.enk.sk;
       const ek = esk && esk.k === 12 && !game.practice?.clash ? game.enemies.find((e) => e.kind === 2 && !e.dead) : undefined;
-      if (ek) enkLook.set(ek.x, Math.min(ek.y, ENKIDU.s12.height) * 0.6, ek.z);
+      // REVISI v22: kamera menatap titik TENGAH portal asal ↔ kepala rantai yang DIHALUSKAN — tidak lagi ikut menyentak
+      // kanan-kiri mengikuti kepala rantai yang melesat.
+      if (ek) {
+        const ox = esk?.ox ?? ek.x,
+          oz = esk?.oz ?? ek.z,
+          lx = ox + (ek.x - ox) * 0.5,
+          ly = Math.min(ek.y, ENKIDU.s12.height) * 0.6,
+          lz = oz + (ek.z - oz) * 0.5;
+        if (enkCam.current < 0.02) enkLook.set(lx, ly, lz);
+        else enkLook.lerp(enkTmp.set(lx, ly, lz), 1 - Math.exp(-2.5 * dt));
+      }
       enkCam.current += ((ek ? 1 : 0) - enkCam.current) * (1 - Math.exp(-(ek ? 2.4 : 1.3) * dt));
       if (enkCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5 && pierroCam.current < 0.5 && exCam.current < 0.5) {
         const r0 = enkCam.current,
