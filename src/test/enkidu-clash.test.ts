@@ -1,8 +1,26 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { createGame, practiceCast, practiceClash, practiceClashPress, setPracticeMode, startPractice, step, type Input } from "../game/engine";
+import {
+  createGame,
+  practiceCast,
+  practiceClash,
+  practiceClashPress,
+  setPracticeMode,
+  startPractice,
+  step,
+  type Input,
+} from "../game/engine";
 import { ENKIDU } from "../game/rules";
 
-const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
+const idle = (): Input => ({
+  mx: 0,
+  my: 0,
+  camYaw: 0,
+  attack: false,
+  skill: false,
+  burst: false,
+  dash: false,
+  switchTo: -1,
+});
 afterEach(() => vi.restoreAllMocks());
 function gym(gil = true) {
   const g = createGame();
@@ -16,7 +34,9 @@ function gym(gil = true) {
   g.practice!.ai = "passive";
   return { g, e };
 }
-const run = (g: ReturnType<typeof createGame>, s: number) => { for (let i = 0; i < Math.round(s * 60); i++) step(g, idle(), 1 / 60); };
+const run = (g: ReturnType<typeof createGame>, s: number) => {
+  for (let i = 0; i < Math.round(s * 60); i++) step(g, idle(), 1 / 60);
+};
 
 describe("Enkidu Age of Babylon & live chains", () => {
   it("Age of Babylon releases one projectile per portal per wave, rising before chasing", () => {
@@ -28,7 +48,10 @@ describe("Enkidu Age of Babylon & live chains", () => {
     expect(pts.length).toBe(ENKIDU.s1.portalsGil + ENKIDU.s1.backGil);
     expect(k.bolts.length).toBe(pts.length);
     const ground = k.bolts.find((b) => b.ny === 1 && b.t > 0.05 && b.t < b.rise);
-    if (ground) { expect(ground.y).toBeGreaterThan(ground.oy); expect(Math.hypot(ground.x - ground.ox, ground.z - ground.oz)).toBeLessThan(0.01); }
+    if (ground) {
+      expect(ground.y).toBeGreaterThan(ground.oy);
+      expect(Math.hypot(ground.x - ground.ox, ground.z - ground.oz)).toBeLessThan(0.01);
+    }
   });
   it("chains fade before their portal closes and are then removed", () => {
     const { g } = gym();
@@ -45,10 +68,45 @@ describe("Enkidu Age of Babylon & live chains", () => {
     const { g } = gym();
     g.p.y = 12;
     const k = g.practice!.enk;
-    k.bolts.push({ kind: 0, v: 0, ox: g.p.x, oy: 0, oz: g.p.z + 3, nx: 0, ny: 1, nz: 0, x: g.p.x, y: 0, z: g.p.z + 3, vx: 0, vy: 0, vz: 0, t: 0, rise: 0.1, rh: 2, sp: 30, turn: 6, life: 3, dmg: 0.5, r: 1.5, stabs: 1, pull: 0, bind: false, end: -1, own: true, pr: 1, stuck: false });
+    k.bolts.push({
+      kind: 0,
+      v: 0,
+      ox: g.p.x,
+      oy: 0,
+      oz: g.p.z + 3,
+      nx: 0,
+      ny: 1,
+      nz: 0,
+      x: g.p.x,
+      y: 0,
+      z: g.p.z + 3,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      t: 0,
+      rise: 0.1,
+      rh: 2,
+      sp: 30,
+      turn: 6,
+      life: 3,
+      dmg: 0.5,
+      r: 1.5,
+      stabs: 1,
+      pull: 0,
+      bind: false,
+      end: -1,
+      own: true,
+      pr: 1,
+      stuck: false,
+      tr: [],
+      trT: 0,
+    });
     g.p.iframe = 0;
     const hp = g.hp;
-    for (let i = 0; i < 90 && g.hp === hp; i++) { g.p.y = 12; step(g, idle(), 1 / 60); }
+    for (let i = 0; i < 90 && g.hp === hp; i++) {
+      g.p.y = 12;
+      step(g, idle(), 1 / 60);
+    }
     expect(g.hp).toBeLessThan(hp);
   });
 });
