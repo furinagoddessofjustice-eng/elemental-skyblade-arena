@@ -1260,7 +1260,8 @@ export const HEROES: readonly HeroDef[] = [
     eCd: 9,
     qCd: 18,
     rName: "Eye of the Mind",
-    rCd: 8,
+    // REVISI v3: cooldown counter dipangkas drastis (8 → 3 dtk)
+    rCd: 3,
     tName: "Frenzied Rampage",
     tCd: 15,
   },
@@ -1512,10 +1513,15 @@ export const HERC = {
     half: 1.4,
   },
   /** REVISI E "Titan Ram": meluncur JAUH dengan bahu (mendobrak) — 24 m dalam 0,62 dtk, benturan di ujung/di musuh besar */
-  e: { roar: 0.3, dash: 0.62, dist: 24, w: 2.6, dashDmg: 420, knock: 5, ramDmg: 1080, ramR: 6.5, rec: 0.45 },
-  r: { dur: 1.5, swing: 0.34, rise: 0.14, dmg: 1250, range: 7, half: 0.7, stun: 1.2, iframe: 0.5, whiff: 0.25 },
+  /** REVISI v3: benturan memukul MUNDUR semua musuh — `ramKb` musuh biasa, `bossKb` world boss/musuh raksasa (meter) */
+  e: { roar: 0.3, dash: 0.62, dist: 24, w: 2.6, dashDmg: 420, knock: 5, ramDmg: 1080, ramR: 6.5, rec: 0.45, ramKb: 7, bossKb: 4.5 },
+  /** REVISI v3 R "Eye of the Mind" COUNTER BERSERKER: tangkis → hantam balik 3 kali beruntun dalam 0,9 dtk:
+   *  `hits` = waktu tiap pukulan sejak tangkisan [tebasan naik merobek · putaran 360° · lompatan hantam tanah],
+   *  `dmgs` damage tiap pukulan (pukulan terakhir selalu kritikal), `swing` = durasi seluruh counter. */
+  r: { dur: 1.5, swing: 0.9, rise: 0.16, hits: [0.16, 0.36, 0.64] as const, dmgs: [520, 430, 1400] as const, dmg: 1400, range: 7, half: 0.7, stun: 1.4, iframe: 0.5, whiff: 0.25, leap: 1.8, lunge: 2.4 },
   /** REVISI v22 T Frenzied Rampage (raungan super armor): + buff ATK `atk` (+45%) selama aktif & aura jauh lebih tebal */
-  t: { dur: 6, armor: 0.3, atk: 0.45 },
+  /** REVISI v3: + buff KECEPATAN SERANG `spd` (+40%) selama Frenzied Rampage */
+  t: { dur: 6, armor: 0.3, atk: 0.45, spd: 0.4 },
   q: { stance: 0.55, gap: 0.13, n: 9, raise: 0.5, slam: 0.2, after: 0.75, range: 7.5, ring: 3.2, leap: 4.2, dmg: 800, finDmg: 5500, finR: 9, waveR: 15, waveDmg: 1600 },
   /** REVISI v22 God Hand: tiap nyawa yang HILANG → Crit Rate +`crPer` (10%) & Crit DMG +`cdPer` (20%), dan life steal makin
    *  deras: tiap tebasan yang kena memulihkan (`lsBase` + nyawa hilang × `lsPer`) Max HP tim. Nyawa tinggal 1 → aura menyeramkan
@@ -2688,11 +2694,19 @@ export const ENKIDU = {
     /** REVISI v14: tinggi dinerf (34 → 20) agar lengkung rantai raksasa terlihat utuh dari jauh */
     /** REVISI v21: lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
     /** REVISI Ultimate Enkidu: titik penyatuan rantai kecil DITURUNKAN sedikit (30 → 23) agar proporsional */
-    height: 23,
+    /** REVISI v3: Enkidu melesat JAUH lebih tinggi (23 → 34 m) sebelum mengincar pemain */
+    height: 34,
     /** ROMBAK Enuma Elish: titik rantai kecil MENYATU diturunkan lagi (9 → 5 m) — dekat tanah, jauh di bawah Enkidu,
      *  sehingga ada JEDA terlihat sebelum rantai raksasa tumbuh naik menyambung ke ujung tombak Enkidu. */
     /** REVISI: 5 m terlalu pendek dilihat → dinaikkan ke 8 m (masih di bawah 9 m lama, jeda menyatu tetap terlihat) */
-    mergeH: 8,
+    /** REVISI v3: titik menyatu rantai kecil → raksasa dinaikkan ke LEBIH DARI SEPARUH perjalanan ke atas (8 → 19 m dari 34 m) */
+    mergeH: 19,
+    /** REVISI v3 akurasi: kepala rantai TERUS mengejar posisi pemain selama tukikan (laju kejar maks `track` m/dtk) dan
+     *  baru dikunci pada fraksi tukikan `lockAt` → hanya DASH di detik terakhir yang bisa lolos. */
+    track: 70,
+    lockAt: 0.86,
+    /** REVISI v3: rantai pengiring yang ikut melesat naik & menyusuri jalur rantai raksasa lalu ikut menghantam */
+    escorts: 7,
     /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu (conv) → JEDA berdenyut (gap) →
      *  badan rantai raksasa tumbuh dari titik menyatu ke atas sampai Enkidu (body) → energi emas di ujung (energy) →
      *  ujung tombak terbentuk. Ujung TIDAK muncul sebelum badan selesai. */
