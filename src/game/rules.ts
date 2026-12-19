@@ -2420,18 +2420,22 @@ export const GIL_EA_SK = {
     gain: 1.6,
   },
   /** REVISI: R = terjangan PUSARAN Ea beruntun (gaya pusaran Arthur, lebih megah: topan merah-hitam + petir). Satu tekan = `dashes` terjangan. */
+  /** REVISI: R ditekan MANUAL sampai 5× — tiap tekan = satu terjangan. Luncuran lebih pelan (`dash` dtk) tapi jauh lebih
+   *  panjang (`len`); jeda antartekan `next` dtk, jendela `window` dtk sebelum sisa terjangan hangus & cooldown berjalan. */
   r: {
     name: "Ea: Terjangan Pusaran Badai",
     cd: 7,
     dashes: 5,
-    draw: 0.22,
-    gap: 0.08,
-    dash: 0.3,
-    len: 12,
+    draw: 0.24,
+    gap: 0.1,
+    next: 0.15,
+    window: 3,
+    dash: 0.55,
+    len: 24,
     dmg: 6400,
-    w: 3.2,
+    w: 3.6,
     gain: 5,
-    zig: 0.55,
+    zig: 0.3,
   },
   f: {
     name: "Ea: Pilar Pemisah Langit",
@@ -2467,11 +2471,15 @@ export const PRACTICE = {
 };
 export const ENKIDU = {
   modelScale: 1.25,
-  /** REVISI: HP per bar = 10× bar World Boss terkuat (1,68 jt) → 16,8 jt × 3 bar. Lawan Gilgamesh: ×hpGil */
-  hp: 16800000,
+  /** REVISI (nerf): HP per bar = 8× bar World Boss terkuat (1,68 jt) → 13,44 jt × 3 bar. Lawan Gilgamesh: ×hpGil */
+  hp: 13440000,
   lives: 3,
   hpGil: 1.5,
   atk: 430,
+  /** REVISI MODE AI: Gilgamesh (AI) vs Enkidu (AI). HP Gilgamesh = HP penuh Enkidu (sama tebal); damage Enkidu ke Gilgamesh
+   *  diskalakan sebanding (×`bal` penyeimbang) agar hasilnya tidak menentu. Gilgamesh AI juga memakai KEISTIMEWAAN RAJA
+   *  (jurus mode boss) tiap `king` dtk: Armada Gate of Babylon & Hujan Pilar Ea. */
+  auto: { bal: 4.2, keep: 17, king: [14, 22] as [number, number] },
   /** Lawan Gilgamesh: JAUH lebih agresif — cooldown ×cdGil, gerak ×speedGil, jumlah portal/rantai lebih banyak */
   cdGil: 0.5,
   speedGil: 1.4,
@@ -2657,5 +2665,11 @@ export const ENKIDU = {
     dmg: 0.22,
     mash: 0.04,
     maxPower: 1,
+    /** REVISI tarik-ulur alami: tiap tekan mendorong keseimbangan `bal` (+), Enkidu terus mendorong balik (`enkPush`/dtk,
+     *  bergelombang), keseimbangan perlahan kembali ke tengah (`center`). Titik tabrakan tetap di TENGAH (bergeser maks `shift`). */
+    push1: 0.16,
+    enkPush: 0.55,
+    center: 0.6,
+    shift: 0.06,
   },
 };
