@@ -1412,47 +1412,20 @@ export function createEnkiduFx() {
             prevBody = bodyK;
             prevTip = tipF;
           }
+          // REVISI v22: titik MENYATU rantai kecil → rantai raksasa DITURUNKAN & DIKUNCI di kolom vertikal portal asal
+          // (setinggi ENKIDU.s12.mergeH). Rantai kecil berpilin naik lalu bersatu lebih rendah, sehingga badan rantai
+          // raksasa terlihat utuh (ada jeda) dari titik menyatu → naik → melengkung → ujung tombak Enkidu.
+          const oX = s0.ox ?? tr0[0]!,
+            oZ = s0.oz ?? tr0[2]!,
+            mH = ENKIDU.s12.mergeH;
           if (c0) {
-            // titik menyatu DIKUNCI saat kepala mulai menukik → badan rantai raksasa menyambung mulus, tidak melompat
             if (mergeFixSk !== s0) {
               mergeFixSk = s0;
-              mergeFix.copy(mergeSk === s0 ? mergeP : new THREE.Vector3(c0[0]!, c0[1]!, c0[2]!));
+              mergeFix.copy(mergeSk === s0 ? mergeP : new THREE.Vector3(oX, mH, oZ));
             }
             mergeT.copy(mergeFix);
           } else {
-            let dx = s0.dx ?? 0,
-              dy = s0.dy ?? 1,
-              dz = s0.dz ?? 0;
-            const dl = Math.hypot(dx, dy, dz) || 1;
-            dx /= dl;
-            dy /= dl;
-            dz /= dl;
-            // REVISI: titik menyatu dikunci DI JEJAK kepala (±9 m di belakang kepala, menyusuri lengkung — bukan garis lurus)
-            let need = 9.1,
-              fx = enk.x - dx * 9.1,
-              fy = Math.max(0.5, enk.y - dy * 9.1),
-              fz = enk.z - dz * 9.1,
-              qx = enk.x,
-              qy = enk.y,
-              qz = enk.z;
-            for (let i = m0 - 1; i >= 0; i--) {
-              const ax = tr0[i * 3]!,
-                ay = tr0[i * 3 + 1]!,
-                az = tr0[i * 3 + 2]!,
-                d = Math.hypot(ax - qx, ay - qy, az - qz);
-              if (d >= need) {
-                const w = need / d;
-                fx = qx + (ax - qx) * w;
-                fy = qy + (ay - qy) * w;
-                fz = qz + (az - qz) * w;
-                break;
-              }
-              need -= d;
-              qx = ax;
-              qy = ay;
-              qz = az;
-            }
-            mergeT.set(fx, Math.max(0.5, fy), fz);
+            mergeT.set(oX, Math.min(mH, Math.max(0.5, enk.y - 4)), oZ);
           }
           if (mergeSk !== s0) {
             mergeSk = s0;
@@ -2185,8 +2158,14 @@ export function createEnkiduFx() {
           if (bodyOn) {
             rawPush(mergeP.x, mergeP.y, mergeP.z);
             // Salin seluruh titik lintasan kurva tanpa menghapus jejak, agar lengkungan menukik dari atas utuh & mulus
+            // REVISI v22: titik jejak yang terlalu dekat dengan kepala DILEWATI — dulu titik terakhir jejak berada DI DEPAN
+            // kerah tombak sehingga rantai berbalik arah sebentar (ujung terlihat bengkok/mleyot).
             for (let i = i0 + 1; i < m; i += stp) {
-              rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+              const px0 = tr[i * 3]!,
+                py0 = tr[i * 3 + 1]!,
+                pz0 = tr[i * 3 + 2]!;
+              if (Math.hypot(px0 - hx0, py0 - hy0, pz0 - hz0) < 1.6) continue;
+              rawPush(px0, py0, pz0);
             }
             rawPush(hx, hy, hz);
             if (frac > 0.005 && cut > 0)
