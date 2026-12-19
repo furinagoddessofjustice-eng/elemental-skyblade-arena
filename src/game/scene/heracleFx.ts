@@ -152,9 +152,9 @@ export function createHeracleFx() {
   const crackGlow = pool(flat(), fxMat(1, THREE.AdditiveBlending, crackTex), 16, 4);
   const ring = pool(flat(), fxMat(0, THREE.AdditiveBlending), 40, 5);
   const ringDark = pool(flat(), fxMat(0, THREE.NormalBlending), 24, 4);
-  const dust = pool(quad(), fxMat(0, THREE.NormalBlending), 520, 6);
-  const glow = pool(quad(), fxMat(0, THREE.AdditiveBlending), 360, 8);
-  const rune = pool(flat(), fxMat(1, THREE.AdditiveBlending, runeTex), 2, 3);
+  const dust = pool(quad(), fxMat(0, THREE.NormalBlending), 720, 6);
+  const glow = pool(quad(), fxMat(0, THREE.AdditiveBlending), 520, 8);
+  const rune = pool(flat(), fxMat(1, THREE.AdditiveBlending, runeTex), 6, 3);
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), 260);
   rocks.frustumCulled = false; rocks.count = 0; rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0, col.set(0xffffff)); root.add(rocks);
   const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -283,6 +283,12 @@ export function createHeracleFx() {
         put(rune, 0xff1a14, (0.55 + Math.sin(t * 7) * 0.15) * Math.min(1, rk));
         o.rotation.set(0, -t * 0.7, 0); o.scale.set(5.6, 1, 5.6);
         put(rune, 0x8a0408, 0.4 * Math.min(1, rk));
+        if (X.rageT > 0) {
+          // REVISI v22: lingkar rune ketiga lebih lebar + bayangan gelap di tanah → aura raungan lebih tebal
+          o.position.set(p.x, 0.065, p.z); o.rotation.set(0, t * 0.4, 0); o.scale.set(7.4, 1, 7.4);
+          put(rune, 0xc0080e, 0.32 + Math.sin(t * 5) * 0.08);
+          ground(p.x, 0.04, p.z, 6.5); put(ringDark, 0x080001, 0.45);
+        }
         if (Math.random() < 0.5) { bill(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.5, p.z + (Math.random() - 0.5) * 2, 0.9 + Math.random()); put(dust, 0x120406, 0.5); }
       }
       // REVISI Titan Ram: gelombang tekanan merah-hitam di depan bahu + garis kecepatan selama meluncur
@@ -301,13 +307,64 @@ export function createHeracleFx() {
           put(dust, 0x5a4e44, 0.45 * (1 - back / 8));
         }
       }
-      // Frenzied Rampage: uap merah-hitam membumbung terus dari tubuh (Mad Enhancement)
+      // REVISI v22 Frenzied Rampage: aura JAUH LEBIH TEBAL — selubung uap hitam-merah berlapis, kobaran merah di tubuh,
+      // pilar tipis merah & percikan bara (tanda buff ATK aktif)
       if (on && X.rageT > 0) {
-        for (let i = 0; i < 16; i++) {
-          const u = (t * 0.75 + i / 16) % 1, a = i * 2.39 + t * 0.6, rr = 0.6 + u * 0.9;
-          bill(p.x + Math.sin(a) * rr, p.y + 0.3 + u * 3.4, p.z + Math.cos(a) * rr, 0.9 + u * 1.6);
-          put(dust, i % 3 ? 0x1a0204 : 0x3a0408, 0.5 * Math.sin(u * PI));
-          if (i % 4 === 0) { bill(p.x + Math.sin(a) * rr * 0.7, p.y + 0.4 + u * 2.6, p.z + Math.cos(a) * rr * 0.7, 0.7); put(glow, 0xd0101a, 0.5 * (1 - u)); }
+        const fadeIn = Math.min(1, (6 - X.rageT) * 3 + 0.2);
+        for (let i = 0; i < 34; i++) {
+          const u = (t * 0.8 + i / 34) % 1, a = i * 2.39 + t * 0.7, rr = 0.55 + u * 1.25;
+          bill(p.x + Math.sin(a) * rr, p.y + 0.2 + u * 4.2, p.z + Math.cos(a) * rr, 1.3 + u * 2.1);
+          put(dust, i % 3 ? 0x150103 : 0x3a0408, 0.72 * Math.sin(u * PI) * fadeIn);
+          if (i % 2 === 0) { bill(p.x + Math.sin(a) * rr * 0.6, p.y + 0.4 + u * 3.2, p.z + Math.cos(a) * rr * 0.6, 1.0 + (1 - u) * 0.8); put(glow, i % 4 ? 0xd0101a : 0xff4020, 0.6 * (1 - u) * fadeIn); }
+        }
+        // inti merah menyala di dada & kaki
+        bill(p.x, p.y + 1.6, p.z, 4.6 + Math.sin(t * 9) * 0.4); put(glow, 0x9a0610, 0.45 * fadeIn);
+        bill(p.x, p.y + 0.6, p.z, 5.4); put(glow, 0x6a0004, 0.4 * fadeIn);
+        for (let i = 0; i < 10; i++) {
+          const u = (t * 1.6 + i * 0.13) % 1, a = i * 1.7 + t * 2;
+          bill(p.x + Math.sin(a) * (0.9 + u * 0.6), p.y + 0.5 + u * 3.6, p.z + Math.cos(a) * (0.9 + u * 0.6), 0.25 + (1 - u) * 0.2);
+          put(glow, 0xffa060, 0.9 * (1 - u) * fadeIn);
+        }
+      }
+      // REVISI v22 God Hand: makin banyak nyawa hilang → aura merah samar makin pekat. NYAWA TINGGAL 1 → AURA MENYERAMKAN:
+      // kolom asap hitam pekat, kobaran merah darah berdenyut seperti detak jantung, lingkar rune gelap di tanah & kilat merah.
+      if (on && X.reviveT <= 0) {
+        const lost = Math.max(0, 12 - X.lives);
+        if (lost > 0 && X.lives > 1) {
+          const k = lost / 11;
+          for (let i = 0; i < 4 + Math.round(k * 10); i++) {
+            const u = (t * 0.6 + i * 0.137) % 1, a = i * 2.39 + t * 0.5;
+            bill(p.x + Math.sin(a) * 0.7, p.y + 0.3 + u * 3, p.z + Math.cos(a) * 0.7, 0.9 + u);
+            put(glow, 0xa00810, (0.15 + 0.35 * k) * Math.sin(u * PI));
+          }
+        }
+        if (X.lives <= 1) {
+          const beat = Math.pow(Math.max(0, Math.sin(t * 5.2)), 6), pulse = 0.75 + beat * 0.5;
+          for (let i = 0; i < 40; i++) {
+            const u = (t * 0.5 + i / 40) % 1, a = i * 2.39 - t * 0.45, rr = 0.8 + u * 2.2;
+            bill(p.x + Math.sin(a) * rr, p.y + 0.1 + u * 6.5, p.z + Math.cos(a) * rr, 1.8 + u * 3.2);
+            put(dust, i % 4 ? 0x070002 : 0x220004, 0.8 * Math.sin(u * PI));
+          }
+          for (let i = 0; i < 22; i++) {
+            const u = (t * 1.1 + i / 22) % 1, a = -i * 2.1 + t * 1.3, rr = 0.5 + u * 0.9;
+            bill(p.x + Math.sin(a) * rr, p.y + 0.3 + u * 4.4, p.z + Math.cos(a) * rr, (1.2 + (1 - u) * 1.3) * pulse);
+            put(glow, i % 3 ? 0xc00010 : 0xff2a1a, 0.75 * (1 - u));
+          }
+          bill(p.x, p.y + 1.8, p.z, 7.5 * pulse); put(glow, 0x7a0008, 0.5);
+          bill(p.x, p.y + 1.8, p.z, 12 * pulse); put(dust, 0x050001, 0.35);
+          o.position.set(p.x, 0.07, p.z); o.rotation.set(0, -t * 0.5, 0); o.scale.set(7.5 * pulse, 1, 7.5 * pulse);
+          put(rune, 0x9a0008, 0.6 + beat * 0.3);
+          o.position.set(p.x, 0.08, p.z); o.rotation.set(0, t * 0.9, 0); o.scale.set(4.8, 1, 4.8);
+          put(rune, 0xff1010, 0.45 + beat * 0.35);
+          ground(p.x, 0.05, p.z, 9 * pulse); put(ringDark, 0x000000, 0.5);
+          // kilat merah menyambar di sekitar tubuh
+          if (Math.random() < 0.35) {
+            const a = Math.random() * TAU, y0 = 0.5 + Math.random() * 3;
+            for (let j = 0; j < 6; j++) {
+              bill(p.x + Math.sin(a + j * 0.15) * (0.6 + j * 0.35), y0 + (Math.random() - 0.5) * 0.6, p.z + Math.cos(a + j * 0.15) * (0.6 + j * 0.35), 0.35);
+              put(glow, 0xff6050, 0.95);
+            }
+          }
         }
       }
       // Nine Lives: kilat merah di jalur tiap lesatan Heracles (gerak terlalu cepat untuk dilihat)
