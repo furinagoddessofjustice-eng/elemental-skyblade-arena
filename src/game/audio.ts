@@ -34,7 +34,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -523,6 +523,21 @@ const SOUNDS: Record<string, () => void> = {
   xbal_dive: () => { tone(1400, 1.2, "sine", 0.06, 180); noise(1.3, 0.24, "bandpass", 3200, 300, 1.2); noise(1.2, 0.16, "lowpass", 400, 1600, 0.8); crackle(20, 1.2, 0.09, 900, 2400); },
   xbal_inferno: () => { tone(34, 3.2, "sine", 0.4, 22, 0.05); noise(3.4, 0.26, "lowpass", 900, 70, 0.8, 0.1); crackle(70, 3.3, 0.12, 500, 2200, 0.2); noise(2.6, 0.1, "bandpass", 1800, 500, 0.9, 0.4); tone(70, 1.4, "triangle", 0.14, 28, 0.3); },
   xbal_nuke: () => { tone(52, 1.6, "sine", 0.42, 22); noise(2.2, 0.34, "lowpass", 2400, 90, 0.9); noise(1.6, 0.14, "bandpass", 700, 160, 1, 0.12); tone(90, 0.9, "triangle", 0.12, 30, 0.05); },
+  // HERO BARU Berserker Heracles: ayunan berat, daging tertebas, hantaman tanah, raungan buas, tangkisan, amukan, Nine Lives, God Hand
+  herc_swing: () => { noise(0.3, 0.26, "bandpass", 420, 1400, 0.9); noise(0.22, 0.12, "lowpass", 900, 260, 1, 0.04); tone(70, 0.22, "sine", 0.12, 45); },
+  herc_flesh: () => { noise(0.18, 0.3, "lowpass", 1300, 260, 1.2); tone(95, 0.16, "sine", 0.3, 40); noise(0.14, 0.12, "bandpass", 2400, 900, 2.2, 0.02); crackle(4, 0.12, 0.06, 300, 900, 0.03); },
+  herc_slam: () => { tone(48, 0.9, "sine", 0.48, 24); noise(1.0, 0.36, "lowpass", 1800, 90, 0.9); crackle(22, 0.9, 0.12, 200, 1100, 0.05); noise(0.5, 0.14, "bandpass", 600, 200, 1, 0.08); },
+  herc_roar: () => { tone(82, 1.1, "sawtooth", 0.1, 58); tone(123, 1.0, "sawtooth", 0.06, 88, 0.03); noise(1.1, 0.22, "bandpass", 520, 300, 1.4); noise(0.9, 0.1, "lowpass", 300, 120, 1, 0.1); tone(41, 1.2, "sine", 0.26, 33); },
+  herc_guard: () => { tone(220, 0.25, "square", 0.04, 140); noise(0.3, 0.16, "bandpass", 1200, 500, 1.6); tone(60, 0.4, "sine", 0.2, 45); },
+  herc_counter: () => { tone(1800, 0.12, "square", 0.05, 600); noise(0.25, 0.3, "bandpass", 2600, 800, 2); tone(110, 0.3, "sine", 0.3, 50, 0.02); },
+  herc_rage: () => { tone(36, 1.4, "sawtooth", 0.08, 54); noise(1.3, 0.2, "lowpass", 260, 1200, 0.8); crackle(26, 1.2, 0.08, 400, 1500, 0.15); tone(30, 1.4, "sine", 0.3, 40); },
+  herc_nine: () => { tone(66, 0.7, "sawtooth", 0.1, 44); noise(0.8, 0.24, "bandpass", 300, 1800, 0.9); tone(33, 0.9, "sine", 0.32, 26); },
+  herc_nine_fin: () => { tone(30, 2.0, "sine", 0.5, 18, 0.02); noise(2.2, 0.36, "lowpass", 2600, 60, 0.8); crackle(50, 2.0, 0.14, 180, 1200, 0.1); noise(1.4, 0.14, "bandpass", 900, 220, 1, 0.2); },
+  herc_revive: () => { tone(55, 1.8, "sine", 0.34, 110); tone(220, 1.6, "triangle", 0.06, 440, 0.2); noise(1.6, 0.18, "lowpass", 300, 2000, 0.8, 0.1); tone(330, 1.2, "sine", 0.05, 660, 0.5); },
+  // REVISI Ultimate Enkidu: rantai kecil saling menganyam → badan rantai raksasa ditempa → ujung tombak menyatu
+  enk_weave: () => { crackle(40, 1.4, 0.1, 1800, 5200); noise(1.4, 0.1, "highpass", 4200, 6400, 1, 0.1); tone(660, 1.2, "sine", 0.04, 990, 0.2); },
+  enk_forge: () => { tone(88, 1.4, "sawtooth", 0.06, 132); noise(1.3, 0.16, "bandpass", 700, 1800, 1, 0.05); tone(440, 1.2, "sine", 0.06, 880, 0.2); crackle(20, 1.1, 0.08, 1200, 3600, 0.2); },
+  enk_tip: () => { tone(1320, 0.9, "sine", 0.06, 1760); tone(990, 1.0, "triangle", 0.05, 1320, 0.1); noise(0.9, 0.12, "highpass", 5000, 8000, 1, 0.1); tone(66, 0.9, "sine", 0.3, 44, 0.2); },
   firman_sword: () => { noise(0.18, 0.2, "bandpass", 2600, 1200, 1.4); noise(0.2, 0.1, "bandpass", 1100, 2600, 2, 0.05); tone(1500, 0.08, "triangle", 0.03, 900); },
   firman_sword_heavy: () => { noise(0.3, 0.26, "bandpass", 2200, 700, 1.2); tone(80, 0.5, "sine", 0.35, 40, 0.04); noise(0.5, 0.18, "bandpass", 700, 2200, 0.9, 0.06); },
   firman_jet: () => { tone(1760, 0.45, "sine", 0.03, 3520); noise(2.2, 0.16, "highpass", 5200, 7400, 0.8, 0.45); noise(2.0, 0.12, "bandpass", 1800, 3200, 1.5, 0.45); tone(62, 1.8, "sine", 0.22, 48, 0.45); },
