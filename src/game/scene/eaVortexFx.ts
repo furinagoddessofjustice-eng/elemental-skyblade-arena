@@ -1,5 +1,5 @@
 // REVISI — Efek "Ea: Terjangan Pusaran Badai" (R Gilgamesh setelah Raungan Ea).
-// Gaya pusaran Arthur: topan berlapis merah-hitam keluar MENDATAR dari UJUNG Ea ke arah terjangan selama terjangan beruntun,
+// Gaya pusaran E Arthur (WINDDRILL): corong topan merah-hitam runcing di UJUNG Ea, melebar KE BELAKANG sepanjang jalur terjangan,
 // cincin tekanan angin, puing angin berputar, petir MERAH & HITAM menyambar di sekeliling topan, ledakan di tiap ujung terjangan.
 // Murni membaca g.gilMero.dash (ea = true); pool tetap, tanpa alokasi per frame.
 import * as THREE from "three";
@@ -170,7 +170,9 @@ export function createEaVortexFx() {
     lz = 0,
     bi = 0,
     lux = 0,
-    luz = 1;
+    luz = 1,
+    lsx = 0,
+    lsz = 0;
   return {
     root,
     update(g: Game, t: number, dt: number, cam: THREE.Camera) {
@@ -218,26 +220,33 @@ export function createEaVortexFx() {
         return;
       }
       root.visible = true;
-      // REVISI: topan TIDAK lagi berdiri ke atas — keluar MENDATAR dari UJUNG Ea ke arah terjangan (seperti pusaran Arthur)
-      const K = GIL_EA_SK.r,
-        R = K.w * 0.95 * (0.6 + 0.4 * on),
-        L = (K.len * 0.95 + 2) * (0.45 + 0.55 * on);
-      let ux = d ? d.dx : Math.sin(p.yaw),
-        uz = d ? d.dz : Math.cos(p.yaw);
-      const ul = Math.hypot(ux, uz) || 1;
-      ux /= ul;
-      uz /= ul;
+      // REVISI (persis pusaran E Arthur): ujung RUNCING corong menempel di ujung Ea (depan), badan corong MELEBAR KE BELAKANG
+      // sampai titik awal terjangan — pusaran tertinggal di belakang Gilgamesh, bukan menjulur di depannya.
+      const K = GIL_EA_SK.r;
+      let fx = d ? d.dx : Math.sin(p.yaw),
+        fz = d ? d.dz : Math.cos(p.yaw);
+      const fl = Math.hypot(fx, fz) || 1;
+      fx /= fl;
+      fz /= fl;
       if (d) {
-        lux = ux;
-        luz = uz;
+        lux = fx;
+        luz = fz;
+        lsx = d.sx;
+        lsz = d.sz;
       } else {
-        ux = lux;
-        uz = luz;
+        fx = lux;
+        fz = luz;
       }
       const tip = eaBasicTip.ok && ea;
-      const ox = tip ? eaBasicTip.x : p.x + ux * 1.3,
+      const ox = tip ? eaBasicTip.x : p.x + fx * 1.3,
         oy = tip ? eaBasicTip.y : Math.max(0.9, p.y + 1.3),
-        oz = tip ? eaBasicTip.z : p.z + uz * 1.3;
+        oz = tip ? eaBasicTip.z : p.z + fz * 1.3;
+      // arah gambar = KE BELAKANG (menuju titik awal terjangan)
+      const ux = -fx,
+        uz = -fz;
+      const back = Math.max(0, (ox - lsx) * fx + (oz - lsz) * fz);
+      const R = K.w * 1.05 * (0.6 + 0.4 * on),
+        L = Math.max(3.2, Math.min(K.len * 1.25, back + 2.4)) * (0.5 + 0.5 * on);
       const sx = -uz,
         sz = ux;
       layers.forEach((l, i) => {
@@ -256,7 +265,11 @@ export function createEaVortexFx() {
       const along = (f: number, a: number, rr: number) => {
         const c = Math.cos(a) * rr,
           s2 = Math.sin(a) * rr;
-        return [ox + ux * L * f + sx * c, Math.max(0.15, oy + s2), oz + uz * L * f + sz * c] as const;
+        return [
+          ox + ux * L * f + sx * c,
+          Math.max(0.15, oy + s2),
+          oz + uz * L * f + sz * c,
+        ] as const;
       };
       let n = 0;
       for (let i = 0; i < RINGS; i++) {
@@ -291,7 +304,7 @@ export function createEaVortexFx() {
       debris.instanceMatrix.needsUpdate = debrisDark.instanceMatrix.needsUpdate = true;
       (debris.material as THREE.MeshBasicMaterial).opacity = 0.55 * on;
       (debrisDark.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
-      ground.position.set(p.x + ux * L * 0.4, 0.1, p.z + uz * L * 0.4);
+      ground.position.set(p.x + ux * L * 0.45, 0.1, p.z + uz * L * 0.45);
       ground.rotation.y = t * 5;
       ground.scale.setScalar(R * 1.3);
       (ground.material as THREE.MeshBasicMaterial).opacity = 0.32 * on;
@@ -311,7 +324,18 @@ export function createEaVortexFx() {
         const q0 = along(f0, a0, rAt(f0) * (1 + Math.random() * 0.35)),
           q1 = along(f1, a1, rAt(f1) * (1 + Math.random() * 0.35)),
           dark = Math.random() < 0.45;
-        (dark ? black : red).strike(q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], dark ? 0.32 : 0.24, 0.12, 1, 0.14);
+        (dark ? black : red).strike(
+          q0[0],
+          q0[1],
+          q0[2],
+          q1[0],
+          q1[1],
+          q1[2],
+          dark ? 0.32 : 0.24,
+          0.12,
+          1,
+          0.14,
+        );
         if (Math.random() < 0.12) {
           const a = Math.random() * TAU,
             q2 = along(1, a, R * (1.4 + Math.random()));
