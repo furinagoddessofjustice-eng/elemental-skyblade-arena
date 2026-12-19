@@ -1,0 +1,311 @@
+// FILE: src/game/scene/heracleFx.ts  (FILE BARU — salin SELURUH isi di bawah ini ke src/game/scene/heracleFx.ts)
+// HERO BARU Berserker Heracles — semua efek khusus Heracles (tidak meniru efek hero lain):
+//  · Jejak tebasan MERAH berlapis (bayangan merah tua + nyala merah + inti terang) yang tersapu mengikuti arah ayunan.
+//  · Darah stylized: semburan tetes berbobot (gravitasi) + kabut darah + NODA darah di tanah yang mengering perlahan.
+//  · Hantaman tanah: retakan gelap ber-cahaya merah, gelombang kejut, debu tebal & PECAHAN BATU terlempar.
+//  · Aura hitam-merah: lingkar rune merah di kaki saat Frenzied Rampage, kilatan merah tiap tebasan Nine Lives.
+//  · Kebangkitan God Hand: pilar cahaya merah-emas + cincin & debu.
+// Semua pool instanced, jumlah dibatasi, dibaca murni dari g.herc (tidak mengubah state game).
+import * as THREE from "three";
+import type { Game } from "../engine";
+import { HERC_HERO } from "../rules";
+
+const PI = Math.PI, TAU = PI * 2;
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const ease = (v: number) => 1 - (1 - clamp01(v)) ** 3;
+const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+
+function canvas(S: number) { const c = document.createElement("canvas"); c.width = c.height = S; return { c, x: c.getContext("2d")! }; }
+/** Noda darah: gumpalan tak beraturan + cipratan tetes di sekelilingnya. */
+function splatTexture() {
+  const S = 256, { c, x } = canvas(S), C = S / 2;
+  x.fillStyle = "#fff";
+  x.beginPath();
+  for (let k = 0; k <= 48; k++) {
+    const a = (k / 48) * TAU, r = C * (0.38 + hash(k) * 0.14 + Math.sin(a * 5) * 0.05);
+    k ? x.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r) : x.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r);
+  }
+  x.fill();
+  for (let i = 0; i < 26; i++) {
+    const a = hash(i * 3.1) * TAU, d = C * (0.45 + hash(i * 7.3) * 0.5), r = 2 + hash(i * 1.7) * 9;
+    x.beginPath(); x.arc(C + Math.cos(a) * d, C + Math.sin(a) * d, r, 0, TAU); x.fill();
+    if (i % 3 === 0) { x.lineWidth = r * 0.8; x.strokeStyle = "#fff"; x.beginPath(); x.moveTo(C + Math.cos(a) * C * 0.4, C + Math.sin(a) * C * 0.4); x.lineTo(C + Math.cos(a) * d, C + Math.sin(a) * d); x.stroke(); }
+  }
+  return new THREE.CanvasTexture(c);
+}
+/** Retakan tanah bercabang. */
+function crackTexture() {
+  const S = 512, { c, x } = canvas(S), C = S / 2;
+  x.lineCap = "round"; x.strokeStyle = "#fff";
+  const branch = (px: number, py: number, a: number, len: number, w: number, depth: number, seed: number) => {
+    let cx = px, cy = py;
+    x.lineWidth = w; x.beginPath(); x.moveTo(cx, cy);
+    for (let i = 0; i < 9; i++) {
+      a += (hash(seed + i) - 0.5) * 0.9; cx += (Math.cos(a) * len) / 9; cy += (Math.sin(a) * len) / 9; x.lineTo(cx, cy);
+      if (depth > 0 && hash(seed + i * 7) > 0.7) { x.stroke(); branch(cx, cy, a + (hash(seed + i * 3) - 0.5) * 2.2, len * 0.45, w * 0.55, depth - 1, seed + i * 31); x.lineWidth = w; x.beginPath(); x.moveTo(cx, cy); }
+      x.lineWidth = Math.max(1.5, w * (1 - i / 11));
+    }
+    x.stroke();
+  };
+  for (let i = 0; i < 13; i++) branch(C, C, (i / 13) * TAU + hash(i) * 0.4, C * (0.6 + hash(i + 3) * 0.36), 11, 2, i * 17);
+  const gr = x.createRadialGradient(C, C, 0, C, C, 70); gr.addColorStop(0, "rgba(255,255,255,0.95)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  return new THREE.CanvasTexture(c);
+}
+/** Lingkar rune Mad Enhancement (Frenzied Rampage). */
+function runeTexture() {
+  const S = 512, { c, x } = canvas(S), C = S / 2;
+  x.strokeStyle = "#fff"; x.fillStyle = "#fff";
+  for (const [r, w] of [[C - 10, 8], [C - 34, 3], [C * 0.52, 5]] as const) { x.lineWidth = w; x.beginPath(); x.arc(C, C, r, 0, TAU); x.stroke(); }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU, r = C - 22;
+    x.save(); x.translate(C + Math.cos(a) * r, C + Math.sin(a) * r); x.rotate(a + PI / 2);
+    x.fillRect(-3, -9, 6, 18); x.fillRect(-9, -3, 18, 6); x.restore();
+  }
+  x.lineWidth = 4;
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; x.beginPath(); x.moveTo(C + Math.cos(a) * C * 0.52, C + Math.sin(a) * C * 0.52); x.lineTo(C + Math.cos(a + 2.1) * C * 0.52, C + Math.sin(a + 2.1) * C * 0.52); x.stroke(); }
+  return new THREE.CanvasTexture(c);
+}
+/** Busur tebasan: pita melengkung dengan uv.x = sepanjang busur (0 ekor → 1 kepala), uv.y = dalam → luar. */
+function arcGeometry(seg = 36, span = PI * 1.15) {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= seg; i++) {
+    const u = i / seg, a = -span / 2 + u * span;
+    for (let j = 0; j < 2; j++) {
+      const r = j ? 1 : 0.6 + 0.25 * Math.sin(u * PI);
+      pos.push(Math.sin(a) * r, 0, Math.cos(a) * r);
+      uv.push(u, j);
+    }
+    if (i < seg) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+const VERT = `attribute vec4 aC; attribute vec2 aP; varying vec2 vUv; varying vec4 vC; varying vec2 vP;
+  void main(){ vUv = uv; vC = aC; vP = aP; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }`;
+/** mode 0 lembut melingkar · 1 tekstur alfa · 2 busur tebasan (aP.x = sapuan 0..1, aP.y = 1 inti tipis) */
+function fxMat(mode: number, blend: THREE.Blending, map: THREE.Texture | null = null) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: blend, side: THREE.DoubleSide, fog: false,
+    polygonOffset: mode === 1, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uMap: { value: map } },
+    vertexShader: VERT,
+    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec4 vC; varying vec2 vP;
+      void main(){
+        float a;
+        #if ${mode} == 0
+          float d = length(vUv - 0.5) * 2.0; a = 1.0 - smoothstep(0.15, 1.0, d);
+        #elif ${mode} == 1
+          a = texture2D(uMap, vUv).a;
+        #else
+          float u = vUv.x, v = vUv.y;
+          float head = step(u, vP.x) * smoothstep(vP.x, vP.x - 0.06, u + 0.06);
+          float tail = smoothstep(0.0, 0.55, u);
+          float edge = vP.y > 0.5 ? smoothstep(0.7, 0.97, v) * (1.0 - smoothstep(0.97, 1.0, v)) : pow(v, 2.2);
+          a = head * tail * edge * (0.45 + 0.55 * u);
+        #endif
+        if (a * vC.a < 0.004) discard;
+        gl_FragColor = vec4(vC.rgb, a * vC.a);
+      }`,
+  });
+}
+type Pool = THREE.InstancedMesh & { aC: THREE.InstancedBufferAttribute; aP: THREE.InstancedBufferAttribute };
+
+export function createHeracleFx() {
+  const root = new THREE.Group(); root.name = "heracles-fx";
+  const o = new THREE.Object3D(), col = new THREE.Color(), camQ = new THREE.Quaternion(), qa = new THREE.Quaternion(), ax = new THREE.Vector3();
+  const pools: Pool[] = [];
+  const pool = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, order: number) => {
+    const m = new THREE.InstancedMesh(geo, mat, n) as Pool;
+    m.aC = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); m.aC.setUsage(THREE.DynamicDrawUsage);
+    m.aP = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); m.aP.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("aC", m.aC); geo.setAttribute("aP", m.aP);
+    m.frustumCulled = false; m.count = 0; m.renderOrder = order;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    root.add(m); pools.push(m); return m;
+  };
+  const put = (m: Pool, c: number, a: number, p0 = 1, p1 = 0) => {
+    if (m.count >= m.instanceMatrix.count || a <= 0.003) return;
+    o.updateMatrix(); const i = m.count++;
+    m.setMatrixAt(i, o.matrix); col.set(c);
+    m.aC.setXYZW(i, col.r, col.g, col.b, a); m.aP.setXY(i, p0, p1);
+  };
+  const quad = () => new THREE.PlaneGeometry(1, 1);
+  const flat = () => new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
+  const splatTex = splatTexture(), crackTex = crackTexture(), runeTex = runeTexture();
+  // busur tebasan berlapis
+  const arcG = () => arcGeometry();
+  const slashDark = pool(arcG(), fxMat(2, THREE.NormalBlending), 32, 6);
+  const slashRed = pool(arcG(), fxMat(2, THREE.AdditiveBlending), 32, 7);
+  const slashCore = pool(arcG(), fxMat(2, THREE.AdditiveBlending), 32, 8);
+  // darah
+  const drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 720);
+  drops.frustumCulled = false; drops.count = 0; drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage); drops.setColorAt(0, col.set(0xffffff)); root.add(drops);
+  const mist = pool(quad(), fxMat(0, THREE.NormalBlending), 160, 6);
+  const splat = pool(flat(), fxMat(1, THREE.NormalBlending, splatTex), 50, 2);
+  // tanah
+  const crack = pool(flat(), fxMat(1, THREE.NormalBlending, crackTex), 16, 3);
+  const crackGlow = pool(flat(), fxMat(1, THREE.AdditiveBlending, crackTex), 16, 4);
+  const ring = pool(flat(), fxMat(0, THREE.AdditiveBlending), 40, 5);
+  const ringDark = pool(flat(), fxMat(0, THREE.NormalBlending), 24, 4);
+  const dust = pool(quad(), fxMat(0, THREE.NormalBlending), 420, 6);
+  const glow = pool(quad(), fxMat(0, THREE.AdditiveBlending), 200, 8);
+  const rune = pool(flat(), fxMat(1, THREE.AdditiveBlending, runeTex), 2, 3);
+  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), 260);
+  rocks.frustumCulled = false; rocks.count = 0; rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0, col.set(0xffffff)); root.add(rocks);
+  const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.4, 1, 28, 1, true).translate(0, 0.5, 0), pillarMat);
+  pillar.frustumCulled = false; pillar.visible = false; pillar.renderOrder = 7; root.add(pillar);
+
+  const bill = (x: number, y: number, z: number, s: number) => { o.position.set(x, y, z); o.quaternion.copy(camQ); o.scale.setScalar(s); };
+  const ground = (x: number, y: number, z: number, s: number, rot = 0) => { o.position.set(x, y, z); o.rotation.set(0, rot, 0); o.scale.set(s, 1, s); };
+  let nd = 0, nr = 0;
+  const drop = (x: number, y: number, z: number, s: number, c: number) => {
+    if (nd >= 720 || s <= 0.005) return;
+    o.position.set(x, y, z); o.rotation.set(x * 3, y * 5, z * 2); o.scale.set(s, s * 1.4, s); o.updateMatrix();
+    drops.setMatrixAt(nd, o.matrix); drops.setColorAt(nd, col.set(c)); nd++;
+  };
+  const rock = (x: number, y: number, z: number, s: number, rot: number, c: number) => {
+    if (nr >= 260 || s <= 0.01) return;
+    o.position.set(x, y, z); o.rotation.set(rot, rot * 1.3, rot * 0.7); o.scale.set(s, s * 0.75, s * 0.9); o.updateMatrix();
+    rocks.setMatrixAt(nr, o.matrix); rocks.setColorAt(nr, col.set(c)); nr++;
+  };
+
+  function update(g: Game, t: number, cam: THREE.Camera) {
+    for (const m of pools) m.count = 0;
+    nd = nr = 0;
+    pillar.visible = false;
+    const X = g.herc;
+    camQ.copy(cam.quaternion);
+    const live = g.phase !== "menu";
+    if (live) {
+      // ---- jejak tebasan
+      for (const s of X.slashes) {
+        const life = s.k === 3 ? 0.3 : s.k === 2 ? 0.45 : 0.36, u = s.t / life;
+        if (u >= 1) continue;
+        const sweep = ease(s.t / 0.09), fade = 1 - u * u, d = 1.4;
+        const cx = s.x - Math.sin(s.yaw) * d, cz = s.z - Math.cos(s.yaw) * d;
+        o.position.set(cx, s.y, cz);
+        o.quaternion.setFromAxisAngle(ax.set(0, 1, 0), s.yaw);
+        qa.setFromAxisAngle(ax.set(0, 0, 1), s.tilt); o.quaternion.multiply(qa);
+        const R0 = s.r * (s.k === 3 ? 0.9 : 1);
+        o.scale.setScalar(R0 * 1.08); put(slashDark, 0x3a0004, 0.45 * fade, sweep, 0);
+        o.scale.setScalar(R0); put(slashRed, s.k === 3 ? 0xff2a3a : 0xff1a10, 0.95 * fade, sweep, 0);
+        o.scale.setScalar(R0 * 1.005); put(slashCore, 0xffd0c0, 0.9 * fade, sweep, 1);
+        // percikan merah di ujung bilah
+        if (s.t < 0.12) {
+          const ha = s.yaw + (sweep - 0.5) * PI * 1.15;
+          bill(cx + Math.sin(ha) * R0, s.y, cz + Math.cos(ha) * R0, 1.2 + s.r * 0.15);
+          put(glow, 0xff3a20, 0.9 * (1 - s.t / 0.12));
+        }
+      }
+      // ---- darah: tetes berbobot + kabut
+      for (const b of X.blood) {
+        const n = Math.min(26, 6 + b.n * 4), life = 1.2;
+        if (b.t >= life) continue;
+        for (let i = 0; i < n; i++) {
+          const h1 = hash(b.seed + i * 1.3), h2 = hash(b.seed * 0.7 + i * 2.9), h3 = hash(b.seed + i * 5.1);
+          const a = b.yaw + (h1 - 0.5) * 2.4, sp = 2.5 + h2 * 5 + b.n * 0.6, vy = 1.5 + h3 * 4.5;
+          const tt = b.t, y = b.y + vy * tt - 9.8 * tt * tt;
+          if (y < 0.05) continue;
+          const s = (0.05 + h2 * 0.07) * (1 + b.n * 0.12) * (1 - tt / life);
+          drop(b.x + Math.sin(a) * sp * tt, y, b.z + Math.cos(a) * sp * tt, s, i % 3 ? 0x8a0008 : 0xc0101c);
+        }
+        if (b.t < 0.4) {
+          const k = b.t / 0.4;
+          for (let i = 0; i < 3; i++) {
+            const a = b.yaw + (hash(b.seed + i) - 0.5) * 1.2;
+            bill(b.x + Math.sin(a) * k * 1.1, b.y + k * 0.3, b.z + Math.cos(a) * k * 1.1, (0.8 + b.n * 0.25) * (0.6 + k));
+            put(mist, i ? 0x6a0006 : 0x9a0a12, 0.75 * (1 - k));
+          }
+        }
+      }
+      // ---- noda darah di tanah (mengering: merah → cokelat tua)
+      X.splats.forEach((s, i) => {
+        const grow = ease(s.t / 0.25), fade = 1 - clamp01((s.t - 5.5) / 1.5);
+        ground(s.x, 0.03 + (i % 8) * 0.002, s.z, s.r * 2 * grow, s.rot);
+        put(splat, s.t < 2 ? 0x7a0008 : 0x4a0606, 0.92 * fade);
+      });
+      // ---- retakan tanah
+      for (const c of X.cracks) {
+        const grow = ease(c.t / 0.18), fade = 1 - clamp01((c.t - 3.8) / 1.2);
+        ground(c.x, 0.04, c.z, c.r * 2.1 * grow, c.yaw);
+        put(crack, 0x140c0a, 0.9 * fade);
+        o.position.y = 0.05; put(crackGlow, 0xff2010, Math.max(0, 1 - c.t / 1.2) * 0.9);
+      }
+      // ---- gelombang kejut, debu & pecahan batu
+      for (const w of X.waves) {
+        const seed = Math.floor(w.x * 13.7 + w.z * 7.1) + w.k * 101;
+        if (w.t < 0.7) {
+          const u = w.t / 0.7, rr = w.r * ease(u);
+          ground(w.x, 0.08, w.z, rr * 2.2);
+          put(ring, w.k === 3 ? 0xffb050 : 0xff2a14, (1 - u) * (w.k === 2 ? 1 : 0.75));
+          ground(w.x, 0.07, w.z, rr * 2.5);
+          put(ringDark, 0x1a0a06, (1 - u) * 0.45);
+        }
+        const nDust = w.k === 2 ? 30 : w.k === 0 ? 10 : 20, dl = 1.5;
+        if (w.t < dl)
+          for (let i = 0; i < nDust; i++) {
+            const h1 = hash(seed + i), h2 = hash(seed + i * 3.3), u = w.t / dl;
+            const a = (i / nDust) * TAU + h1 * 0.5, rr = w.r * (0.25 + 0.75 * ease(w.t / 0.6)) * (0.55 + h2 * 0.45);
+            bill(w.x + Math.cos(a) * rr, 0.35 + u * (1 + h2 * 1.8), w.z + Math.sin(a) * rr, (1.1 + h1 * 1.2 + u * 2.4) * (w.k === 2 ? 1.4 : 1));
+            put(dust, h1 > 0.5 ? 0x6e6052 : 0x4e4438, 0.55 * (1 - u) * Math.min(1, w.t * 10));
+          }
+        const nRock = w.k === 2 ? 34 : w.k === 1 ? 16 : w.k === 3 ? 20 : 0;
+        for (let i = 0; i < nRock; i++) {
+          const h1 = hash(seed * 1.7 + i), h2 = hash(seed + i * 4.1), h3 = hash(seed + i * 9.7);
+          const a = h1 * TAU, sp = 3 + h2 * 6, vy = 4 + h3 * 7, tt = Math.min(w.t, 1.6);
+          // lintasan parabola: terbang lalu diam di tanah setelah mendarat
+          const tf = (vy + Math.sqrt(vy * vy + 4 * 14 * 0.08)) / 28, ft = Math.min(tt, tf);
+          const y = Math.max(0.12, 0.2 + vy * ft - 14 * ft * ft);
+          const dd = w.r * 0.25 + sp * ft;
+          rock(w.x + Math.cos(a) * dd, y, w.z + Math.sin(a) * dd, (0.1 + h2 * 0.18) * (w.k === 2 ? 1.35 : 1) * (1 - clamp01((w.t - 1.1) / 0.5)), tt * (4 + h3 * 6), h3 > 0.5 ? 0x5a5048 : 0x3e3630);
+        }
+        // kebangkitan God Hand: pilar cahaya merah-emas
+        if (w.k === 3 && w.t < 1.4) {
+          const u = w.t / 1.4;
+          pillar.visible = true;
+          pillar.position.set(w.x, 0, w.z);
+          pillar.scale.set(1.2 + u * 1.6, 14 * ease(u * 3), 1.2 + u * 1.6);
+          pillarMat.opacity = 0.55 * (1 - u);
+          pillarMat.color.set(u < 0.4 ? 0xffc060 : 0xff3a20);
+        }
+      }
+      // ---- aura di kaki: lingkar rune merah saat Rampage / Nine Lives
+      const p = g.p, on = g.active === HERC_HERO;
+      const rk = on ? Math.max(X.rageT > 0 ? 1 : 0, X.nine ? 1.2 : 0, X.guard ? 0.6 : 0) : 0;
+      if (rk > 0) {
+        o.position.set(p.x, 0.06, p.z); o.rotation.set(0, t * 1.2, 0); o.scale.set(4.2, 1, 4.2);
+        put(rune, 0xff1a14, (0.55 + Math.sin(t * 7) * 0.15) * Math.min(1, rk));
+        o.rotation.set(0, -t * 0.7, 0); o.scale.set(5.6, 1, 5.6);
+        put(rune, 0x8a0408, 0.4 * Math.min(1, rk));
+        if (Math.random() < 0.5) { bill(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.5, p.z + (Math.random() - 0.5) * 2, 0.9 + Math.random()); put(dust, 0x120406, 0.5); }
+      }
+      // Nine Lives: kilatan merah di titik sasaran tiap tebasan
+      if (on && X.nine && X.nine.n > 0 && !X.nine.fin) {
+        const N = X.nine;
+        bill(N.tx, 1.4, N.tz, 3 + Math.sin(t * 40) * 0.4);
+        put(glow, 0xff2010, 0.7);
+        bill(N.tx, 1.4, N.tz, 6);
+        put(glow, 0x6a0004, 0.5);
+      }
+      // God Hand bangkit: kilau di tubuh
+      if (on && X.reviveT > 0) {
+        const u = X.reviveT / 1.6;
+        bill(p.x, 1.4, p.z, 5 * (1 - u) + 2);
+        put(glow, 0xffb060, 0.8 * u);
+      }
+    }
+    for (const m of pools) {
+      m.instanceMatrix.needsUpdate = true;
+      m.aC.needsUpdate = true;
+      m.aP.needsUpdate = true;
+    }
+    drops.count = nd; drops.instanceMatrix.needsUpdate = true; if (drops.instanceColor) drops.instanceColor.needsUpdate = true;
+    rocks.count = nr; rocks.instanceMatrix.needsUpdate = true; if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+  }
+  return { root, update };
+}
