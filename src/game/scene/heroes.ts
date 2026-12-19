@@ -2,7 +2,7 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, ENKIDU, FIRMAN, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, XBAL, gilQPhase, gilTPhase } from "../rules";
+import { ARTHUR_E, ENKIDU, FIRMAN, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, HERC, XBAL, gilQPhase, gilTPhase } from "../rules";
 import { goldAuraMaterial, merodachHD, treasureBuilders, treasureGeometries } from "./treasury";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
@@ -4041,6 +4041,374 @@ function xbalaque(): HeroView {
   };
 }
 
+// ================================================================ HERO BARU: Berserker Heracles (Physical)
+// Demigod Mad Enhancement: tubuh 1,45× tinggi & ±2× lebar hero manusia, otot masif, kulit cokelat gelap,
+// rambut hitam liar panjang, mata MERAH menyala, dada terbuka, bracer besi-kulit, rok perang kulit berlapis,
+// TANPA alas kaki, rantai putus di pergelangan, Nameless Axe-Sword batu-besi kasar bergerigi (hampir setinggi hero manusia).
+function heracles(): HeroView {
+  const S = HERC.scale;
+  const r = makeRig(S);
+  // bahu & pinggul lebih lebar untuk tubuh raksasa (dibaca animeBody untuk otot bahu)
+  r.armL.position.set(0.255, 0.44, 0);
+  r.armR.position.set(-0.255, 0.44, 0);
+  r.legL.position.x = 0.105;
+  r.legR.position.x = -0.105;
+  r.head.position.y = 0.66;
+  r.head.scale.setScalar(0.86);
+  const SKIN = 0x7a4a2e, SKIN2 = 0x5c341e, SKIN3 = 0x93603c, HAIR = 0x120e0e, HAIR2 = 0x231a18;
+  const IRON = 0x3a3836, IRON2 = 0x56524e, LEATH = 0x4a3222, LEATH2 = 0x33241a, SKIRT = 0x5a5048, SKIRT2 = 0x40382f;
+  const STONE = 0x4b4641, STONE2 = 0x6d6760, STONE3 = 0x2e2b28;
+  const J = animeBody(r, { skin: SKIN, top: LEATH2, arm: SKIN, hand: SKIN2, leg: SKIN, boot: SKIN2, w: 1.5, jointed: true });
+  const fores = J.fore, shins = J.shin;
+  // ===== torso raksasa: dada lebar, perut kotak-kotak, punggung V, trapezius tebal
+  const tp = new PB();
+  tp.add(lathe([[0.15, -0.03], [0.158, 0.08], [0.185, 0.2], [0.222, 0.31], [0.232, 0.39], [0.2, 0.455], [0.1, 0.5], [0.06, 0.51]], 32), SKIN, Z, Z, [1, 1, 0.68]);
+  for (const sd of [-1, 1]) {
+    // otot dada
+    tp.add(sph(0.11, 20, 16), SKIN, [sd * 0.088, 0.335, 0.088], Z, [1.2, 0.72, 0.55])
+      .add(sph(0.1, 16, 12), SKIN3, [sd * 0.09, 0.355, 0.1], Z, [1.0, 0.45, 0.4]);
+    // perut 6 kotak
+    for (let i = 0; i < 3; i++) tp.add(sph(0.04, 12, 10), i ? SKIN : SKIN3, [sd * 0.042, 0.205 - i * 0.068, 0.096 - i * 0.004], Z, [1.15, 0.82, 0.48]);
+    // otot samping (serratus) & lats
+    for (let i = 0; i < 3; i++) tp.add(sph(0.028, 10, 8), SKIN2, [sd * 0.13, 0.27 - i * 0.045, 0.07], [0, 0, sd * 0.5], [1.4, 0.6, 0.5]);
+    tp.add(sph(0.12, 16, 12), SKIN, [sd * 0.14, 0.3, -0.04], Z, [0.8, 1.2, 0.7]);
+    // trapezius tebal dari leher ke bahu
+    tp.add(taper([[sd * 0.04, 0.53, -0.02], [sd * 0.13, 0.49, -0.02], [sd * 0.22, 0.45, 0]], 0.06, 0.07, 10, 12), SKIN);
+    // punggung berotot
+    tp.add(sph(0.09, 14, 12), SKIN2, [sd * 0.07, 0.34, -0.11], Z, [1.1, 1.0, 0.5]);
+  }
+  // leher tebal
+  tp.add(new THREE.CylinderGeometry(0.068, 0.085, 0.16, 16), SKIN, [0, 0.54, 0]);
+  // sabuk kulit tebal + gesper besi
+  tp.add(lathe([[0.158, -0.05], [0.162, 0.0], [0.158, 0.05]], 36), LEATH, Z, Z, [1, 1, 0.7])
+    .add(tor(0.16, 0.009, TAU, 36), IRON2, [0, 0.04, 0], [PI / 2, 0, 0], [1, 0.7, 1])
+    .add(tor(0.162, 0.009, TAU, 36), IRON2, [0, -0.04, 0], [PI / 2, 0, 0], [1, 0.7, 1])
+    .add(box(0.08, 0.07, 0.02), IRON, [0, 0, 0.115])
+    .add(box(0.05, 0.04, 0.024), IRON2, [0, 0, 0.118]);
+  // bekas luka di dada
+  tp.add(box(0.13, 0.008, 0.006), SKIN2, [0.02, 0.3, 0.135], [0, 0, 0.6]).add(box(0.08, 0.007, 0.006), SKIN2, [-0.07, 0.24, 0.12], [0, 0, -0.4]);
+  tp.build(r.torso);
+  // ===== lengan raksasa: deltoid, bisep, trisep; lengan bawah tebal + BRACER besi-kulit berpaku; tinju besar
+  for (const [i, arm] of [[0, r.armL], [1, r.armR]] as const) {
+    const sd = i === 0 ? 1 : -1;
+    new PB()
+      .add(sph(0.098, 18, 14), SKIN, [sd * 0.01, -0.02, 0], Z, [1.15, 1.05, 1.05])
+      .add(sph(0.075, 16, 12), SKIN3, [0, -0.15, 0.03], Z, [1.0, 1.35, 0.95])
+      .add(sph(0.07, 14, 10), SKIN2, [0, -0.16, -0.03], Z, [1.0, 1.3, 0.9])
+      .build(arm);
+    const fp = new PB()
+      .add(sph(0.068, 14, 12), SKIN, [0, -0.06, 0.008], Z, [1.0, 1.4, 1.0])
+      .add(new THREE.CylinderGeometry(0.066, 0.06, 0.15, 18), LEATH, [0, -0.19, 0])
+      .add(new THREE.CylinderGeometry(0.07, 0.07, 0.022, 18), IRON, [0, -0.125, 0])
+      .add(new THREE.CylinderGeometry(0.066, 0.066, 0.022, 18), IRON, [0, -0.255, 0])
+      // tinju besar
+      .add(sph(0.062, 16, 12), SKIN2, [0, -0.315, 0.008], Z, [0.95, 1.05, 0.85])
+      .add(box(0.085, 0.03, 0.06), SKIN2, [0, -0.335, 0.03]);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * TAU;
+      fp.aim(cone(0.011, 0.03, 5), IRON2, [Math.sin(a) * 0.068, -0.19, Math.cos(a) * 0.068], [Math.sin(a), 0, Math.cos(a)]);
+    }
+    // rantai putus menjuntai di pergelangan
+    for (let k = 0; k < 4; k++) fp.add(tor(0.018, 0.005, TAU, 10), IRON2, [sd * 0.05, -0.27 - k * 0.028, 0.03], [k % 2 ? 0 : PI / 2, 0.3, 0]);
+    fp.build(fores[i]!);
+  }
+  // ===== kaki: paha & betis berotot, telanjang kaki dengan jari
+  for (const [i, leg] of [[0, r.legL], [1, r.legR]] as const) {
+    new PB().add(sph(0.1, 16, 12), SKIN, [0, -0.17, 0.02], Z, [1.0, 1.7, 0.95]).add(sph(0.07, 14, 10), SKIN3, [0, -0.32, 0.045], Z, [1.0, 1.1, 0.8]).build(leg);
+    new PB()
+      .add(sph(0.07, 14, 10), SKIN, [0, -0.13, -0.035], Z, [1.0, 1.6, 0.9])
+      .add(new THREE.CylinderGeometry(0.06, 0.064, 0.07, 14), LEATH2, [0, -0.36, -0.004])
+      .add(sph(0.06, 14, 10), SKIN2, [0, -0.445, 0.04], Z, [1.05, 0.55, 1.7])
+      .add(sph(0.015, 8, 6), SKIN2, [0.03, -0.45, 0.12], Z)
+      .add(sph(0.014, 8, 6), SKIN2, [0.0, -0.45, 0.125], Z)
+      .add(sph(0.013, 8, 6), SKIN2, [-0.028, -0.45, 0.118], Z)
+      .build(shins[i]!);
+  }
+  // ===== rok perang: lembaran kulit berlapis (2 lapis) yang berayun, tepi compang-camping
+  const flaps: THREE.Group[] = [];
+  for (let layer = 0; layer < 2; layer++) {
+    const n = 12, rr = 0.165 + layer * 0.012;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + layer * 0.26;
+      const fg = grp(r.hips, Math.sin(a) * rr, -0.02 - layer * 0.05, Math.cos(a) * rr * 0.72);
+      fg.rotation.y = a;
+      const len = 0.3 + R(i + layer * 13) * 0.08 - layer * 0.07;
+      new PB()
+        .add(cloth(0.1, 0.11, len, 0.012, 0.05, 4, 6), layer ? SKIRT : SKIRT2, [0, 0, 0.004])
+        .add(box(0.1, 0.016, 0.014), LEATH2, [0, -0.012, 0.006])
+        .add(sph(0.008, 6, 5), IRON2, [0, -0.03, 0.016])
+        .build(fg);
+      flaps.push(fg);
+    }
+  }
+  // ===== kepala: rahang kokoh, alis tebal marah, rambut hitam LIAR panjang menjuntai ke punggung
+  const hd = animeSkull(new PB(), SKIN, false, 1.18);
+  hd.add(sph(0.163, 34, 24), HAIR, [0, 0.05, -0.03], Z, [1.05, 0.93, 1.06])
+    .add(box(0.1, 0.03, 0.02), SKIN2, [0, -0.1, 0.11]); // dagu persegi
+  const locks: { pts: V3[]; r0: number; c: number }[] = [];
+  const lock = (pts: V3[], r0: number, c = HAIR) => locks.push({ pts, r0, c });
+  // poni kasar menutupi dahi
+  for (let i = 0; i < 9; i++) {
+    const x = (i - 4) * 0.035, j = R(i + 3) * 0.05;
+    lock([[x * 0.8, 0.17, 0.08], [x * 1.15, 0.12, 0.16], [x * 1.35 + (i % 2 ? 0.025 : -0.025), 0.03 - j, 0.18]], 0.032, i % 3 ? HAIR : HAIR2);
+  }
+  // pucuk-pucuk mencuat liar ke atas & samping
+  // gumpalan liar yang mekar ke luar lalu jatuh (bukan jambul tegak)
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU + R(i) * 0.3, rr = 0.12, h0 = 0.15 + R(i) * 0.03;
+    if (Math.cos(a) > 0.55) continue; // bagian depan sudah tertutup poni
+    lock([[Math.sin(a) * rr * 0.55, 0.18, Math.cos(a) * rr * 0.55 - 0.03], [Math.sin(a) * rr * 1.45, h0, Math.cos(a) * rr * 1.45 - 0.05], [Math.sin(a) * rr * 2.0, h0 - 0.12 - R(i + 5) * 0.08, Math.cos(a) * rr * 2.0 - 0.08]], 0.04, i % 2 ? HAIR2 : HAIR);
+  }
+  // rambut panjang menjuntai sampai punggung atas
+  for (let i = 0; i < 13; i++) {
+    const a = PI + (i - 6) * 0.26, sx = Math.sin(a), cz = Math.cos(a);
+    lock([[sx * 0.13, 0.05, cz * 0.12 - 0.03], [sx * 0.2, -0.12, cz * 0.18 - 0.08], [sx * 0.22 + (R(i) - 0.5) * 0.08, -0.32 - R(i + 1) * 0.12, cz * 0.2 - 0.16], [sx * 0.2 + (R(i + 4) - 0.5) * 0.1, -0.5 - R(i + 2) * 0.14, cz * 0.18 - 0.2]], 0.04, i % 2 ? HAIR : HAIR2);
+  }
+  for (const sd of [-1, 1]) {
+    lock([[sd * 0.14, 0.08, 0.05], [sd * 0.2, -0.04, 0.07], [sd * 0.2, -0.18, 0.05]], 0.034, HAIR2);
+    lock([[sd * 0.15, 0.03, -0.04], [sd * 0.22, -0.12, -0.06], [sd * 0.23, -0.3, -0.08]], 0.034);
+  }
+  for (const h of locks) hd.add(taper(h.pts, h.r0, 0.004, 16, 8), h.c);
+  hd.build(r.head);
+  buildFace(animeFace(new PB(), { eye: 0xff1a1a, eye2: 0xff6a4a, iris3: 0x5a0000, irisGlow: true, lash: 0x0e0808, brow: HAIR, sharp: 1, lip: 0x4a2418, shade: SKIN2, pupil: 0x200000 }), r.head);
+  // alis tebal menukik (marah) & mata menyala merah
+  const brow = new PB();
+  for (const sd of [-1, 1]) brow.add(box(0.07, 0.018, 0.02), HAIR, [sd * 0.058, 0.055, 0.14], [0, sd * 0.36, sd * 0.42]);
+  brow.build(r.head);
+  const eyeGlow = [-1, 1].map((sd) => { const s = glowSprite(0xff2010, 0.11, 0.9); s.position.set(sd * 0.056, -0.006, 0.16); r.head.add(s); return s; });
+  // ===== NAMELESS AXE-SWORD: lempeng batu-besi tebal, tepi bergerigi kasar & gompal, gagang terbalut kulit
+  const wep = new THREE.Group();
+  fores[1]!.add(wep);
+  wep.position.set(0, -0.315, 0.01);
+  const blade: [number, number][] = [
+    [-0.06, 0.14], [-0.115, 0.2], [-0.12, 0.32], [-0.1, 0.38], [-0.125, 0.48], [-0.11, 0.6], [-0.13, 0.7], [-0.105, 0.8],
+    [-0.115, 0.9], [-0.085, 0.98], [-0.06, 1.06], [-0.01, 1.11], [0.04, 1.07], [0.075, 1.0], [0.1, 0.92], [0.085, 0.85],
+    [0.11, 0.76], [0.095, 0.66], [0.12, 0.56], [0.1, 0.46], [0.115, 0.36], [0.095, 0.27], [0.11, 0.19], [0.06, 0.14],
+  ];
+  const wp = new PB()
+    .add(plate(blade, 0.07, 0.012), STONE)
+    // punggung bilah lebih tebal (kesan lempeng batu)
+    .add(plate(blade.map(([x, y]) => [x * 0.55, y * 0.985 + 0.01] as [number, number]), 0.1, 0.01), STONE3)
+    // gompal & retakan di permukaan
+    .add(box(0.04, 0.012, 0.11), STONE3, [-0.04, 0.42, 0], [0, 0, 0.5])
+    .add(box(0.05, 0.01, 0.11), STONE3, [0.03, 0.66, 0], [0, 0, -0.7])
+    .add(box(0.035, 0.01, 0.11), STONE3, [-0.02, 0.86, 0], [0, 0, 0.9]);
+  // tepi tajam yang lebih terang & gerigi
+  for (let k = 0; k < 9; k++) {
+    const y = 0.2 + k * 0.095;
+    for (const sd of [-1, 1]) wp.aim(cone(0.018, 0.05 + R(k * 3 + sd) * 0.03, 4), STONE2, [sd * (0.105 + R(k + sd) * 0.015), y, 0], [sd, 0.25, 0]);
+  }
+  // pangkal: kerah besi kasar + gagang terbalut kulit + pommel batu
+  wp.add(box(0.16, 0.05, 0.11), IRON, [0, 0.13, 0])
+    .add(new THREE.CylinderGeometry(0.03, 0.033, 0.27, 12), LEATH2, [0, -0.02, 0]);
+  for (let k = 0; k < 6; k++) wp.add(tor(0.034, 0.007, TAU, 12), LEATH, [0, 0.09 - k * 0.042, 0], [PI / 2, 0, 0.3]);
+  wp.add(oct(0.05), STONE, [0, -0.17, 0], [0.4, 0.3, 0]);
+  wp.build(wep);
+  // jejak merah pada bilah saat menebas (aditif)
+  const bladeGlow = new THREE.Mesh(plate(blade.map(([x, y]) => [x * 1.12, y * 1.01] as [number, number]), 0.02, 0), new THREE.MeshBasicMaterial({ color: 0xff1a10, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  wep.add(bladeGlow);
+  // ===== aura hitam-merah: asap gelap (normal blending) + nyala merah (aditif) di sekitar tubuh
+  const darkS = Array.from({ length: 9 }, () => {
+    const s = glowSprite(0x000000, 0.9, 0);
+    s.material.blending = THREE.NormalBlending;
+    s.material.color.set(0x0a0204);
+    r.body.add(s);
+    return s;
+  });
+  const redS = Array.from({ length: 8 }, () => { const s = glowSprite(0xe0141a, 0.6, 0); r.body.add(s); return s; });
+  const reviveS = glowSprite(0xffc8a0, 2.5, 0); reviveS.position.y = 1.0; r.body.add(reviveS);
+  // ===== animasi
+  const joints: THREE.Object3D[] = [r.armL, r.armR, r.torso, r.head, r.legL, r.legR, r.hips, fores[0]!, fores[1]!, shins[0]!, shins[1]!, wep, r.body];
+  const prev = joints.map((j) => j.rotation.clone());
+  let first = true;
+  const NINE_POSE: [number, number, number, number][] = [
+    // [armR.x, armR.z, torso.y, wrist] per tebasan Nine Lives (diagonal, mendatar, naik, balik, silang...)
+    [-0.5, 0.7, 0.6, 1.2], [-2.6, -0.8, -0.6, 1.4], [-1.5, 1.1, 0.9, 1.57], [-1.0, -1.2, -0.9, 1.3], [-2.8, 0.3, 0.3, 1.5],
+    [-0.4, -0.6, -0.5, 1.1], [-1.6, 1.3, 1.0, 1.57], [-2.4, -1.0, -0.8, 1.4], [-0.9, 0.9, 0.7, 1.2],
+  ];
+  return {
+    root: r.root,
+    update(g, a, emit) {
+      const t = a.t, X = g.herc, mv = a.mv, still = 1 - Math.min(1, mv * 2.5);
+      const ph = a.walk * 0.85, sw = Math.sin(ph) * mv, bob = Math.abs(Math.cos(ph)) * mv;
+      const rage = X.rageT > 0;
+      const breath = Math.sin(t * (rage ? 5 : 2.2));
+      // ---- idle: membungkuk buas, napas berat, senjata terseret di tangan kanan
+      r.legL.rotation.set(sw * 0.6 - 0.18 * still, 0, 0.1); r.legR.rotation.set(-sw * 0.6 + 0.14 * still, 0, -0.1);
+      shins[0]!.rotation.set(mv * (0.15 + 0.7 * Math.max(0, Math.sin(ph + 1.4))) + 0.25 * still, 0, 0);
+      shins[1]!.rotation.set(mv * (0.15 + 0.7 * Math.max(0, Math.sin(ph + 1.4 + PI))) + 0.22 * still, 0, 0);
+      r.hips.rotation.set(0, sw * 0.12, 0);
+      r.torso.rotation.set(0.22 + mv * 0.12 + breath * 0.025, -sw * 0.15, 0);
+      r.head.rotation.set(0.12 + breath * 0.03, 0, 0);
+      r.armL.rotation.set(-0.15 - sw * 0.4, 0, 0.32 + breath * 0.03); fores[0]!.rotation.set(-0.5, 0, 0);
+      r.armR.rotation.set(-0.3 + sw * 0.3, 0, -0.3); fores[1]!.rotation.set(-0.45, 0, 0);
+      wep.rotation.set(PI / 2 + 1.05, 0, 0);
+      r.body.position.set(0, bob * 0.05 - 0.04 * still + breath * 0.008, 0);
+      r.body.rotation.set(0, 0, 0);
+      let auraK = rage ? 1 : 0.25, slashK = 0;
+      const k = a.k, C = X.charge, G = X.guard, N = X.nine;
+      const roarPose = (u: number) => {
+        r.torso.rotation.x = mix(r.torso.rotation.x, -0.35, u); r.head.rotation.x = mix(r.head.rotation.x, -0.65, u);
+        r.armL.rotation.set(mix(r.armL.rotation.x, 0.1, u), 0, mix(r.armL.rotation.z, 0.95, u)); fores[0]!.rotation.x = mix(fores[0]!.rotation.x, -0.9, u);
+        r.armR.rotation.set(mix(r.armR.rotation.x, 0.15, u), 0, mix(r.armR.rotation.z, -0.85, u));
+        r.legL.rotation.z = 0.28; r.legR.rotation.z = -0.28; shins[0]!.rotation.x = 0.4; shins[1]!.rotation.x = 0.4; r.body.position.y -= 0.06 * u;
+      };
+      if (X.reviveT > 0) {
+        // GOD HAND: berlutut → bangkit sambil meraung
+        const e = HERC.god.revive - X.reviveT, up = sm(0.5, 1.2, e);
+        auraK = 1.3;
+        r.legL.rotation.set(mix(-1.4, 0, up), 0, 0.15); shins[0]!.rotation.x = mix(1.9, 0.3, up);
+        r.legR.rotation.set(mix(0.3, 0, up), 0, -0.15); shins[1]!.rotation.x = mix(2.2, 0.3, up);
+        r.body.position.y -= mix(0.42, 0, up);
+        r.torso.rotation.x = mix(0.75, 0.1, up); r.head.rotation.x = mix(0.6, 0, up);
+        if (up > 0.5) roarPose(sm(0.5, 1, up));
+        reviveS.material.opacity = Math.max(0, Math.sin(sm(0, HERC.god.revive, e) * PI)) * 0.9;
+        reviveS.scale.setScalar(2 + e * 2.5);
+      } else if (N) {
+        const Q = HERC.q, nt = N.t, T2 = Q.stance + Q.n * Q.gap, T3 = T2 + Q.raise;
+        auraK = 1.4;
+        if (nt < Q.stance) {
+          const u = sm(0, Q.stance * 0.6, nt);
+          roarPose(u * (1 - sm(Q.stance * 0.6, Q.stance, nt)));
+          r.armR.rotation.set(mix(-0.3, 0.6, u), 0, -0.6); wep.rotation.x = PI / 2 + 1.2;
+          r.legL.rotation.x = -0.6 * u; shins[0]!.rotation.x = 0.8 * u; r.legR.rotation.x = 0.45 * u; r.body.position.y -= 0.12 * u;
+        } else if (nt < T2) {
+          const i = Math.min(Q.n - 1, Math.floor((nt - Q.stance) / Q.gap)), u = sm(0, 0.7, ((nt - Q.stance) % Q.gap) / Q.gap);
+          const P0 = NINE_POSE[(i + Q.n - 1) % Q.n]!, P1 = NINE_POSE[i]!;
+          r.armR.rotation.set(mix(P0[0], P1[0], u), 0, mix(P0[1], P1[1], u)); fores[1]!.rotation.x = -0.15;
+          r.armL.rotation.set(mix(P0[0], P1[0], u) * 0.6, 0, 0.6); fores[0]!.rotation.x = -0.6;
+          r.torso.rotation.set(0.25, mix(P0[2], P1[2], u), 0); r.hips.rotation.y = mix(P0[2], P1[2], u) * 0.5;
+          wep.rotation.x = PI - 0.3 + mix(P0[3], P1[3], u) * 0.1 - 0.13;
+          r.legL.rotation.set(-0.55, 0, 0.2); r.legR.rotation.set(0.45, 0, -0.2); shins[0]!.rotation.x = 0.6; shins[1]!.rotation.x = 0.4;
+          r.body.position.y -= 0.1; r.body.position.z = Math.sin(u * PI) * 0.12;
+          slashK = 1;
+        } else if (nt < T3 + Q.slam) {
+          const up = sm(T2, T3, nt), dn = sm(T3, T3 + Q.slam, nt);
+          r.armR.rotation.set(mix(-3.1 * up, -1.1, dn), 0, -0.1); r.armL.rotation.set(mix(-3.0 * up, -1.1, dn), 0, 0.1);
+          fores[0]!.rotation.x = fores[1]!.rotation.x = mix(-0.4, -0.1, dn); wep.rotation.x = mix(PI / 2 + 0.9, PI - 0.5, dn);
+          r.torso.rotation.x = mix(-0.35 * up, 0.6, dn); r.head.rotation.x = mix(-0.4 * up, 0.3, dn);
+          r.legL.rotation.x = mix(-0.3, -0.9, dn); shins[0]!.rotation.x = mix(0.4, 1.2, dn); r.legR.rotation.x = mix(0.2, 0.5, dn);
+          slashK = dn;
+        } else {
+          const u = sm(T3 + Q.slam, T3 + Q.slam + Q.after, nt);
+          r.armR.rotation.set(-1.1, 0, -0.1); r.armL.rotation.set(-1.1, 0, 0.1); wep.rotation.x = PI - 0.5;
+          r.torso.rotation.x = mix(0.6, 0.25, u); r.legL.rotation.x = -0.9 * (1 - u); shins[0]!.rotation.x = 1.2 * (1 - u) + 0.2; r.body.position.y -= 0.35 * (1 - u);
+        }
+      } else if (C) {
+        const E = HERC.e, ct = C.t, t1 = E.roar, t2 = t1 + E.dash, t3 = t2 + E.lift;
+        auraK = 1;
+        if (ct < t1) roarPose(sm(0, t1 * 0.5, ct));
+        else if (ct < t2) {
+          // lari menerjang: badan condong, kaki berlari cepat, senjata terseret di belakang
+          const rp = t * 22, s2 = Math.sin(rp);
+          r.body.rotation.x = 0.5; r.torso.rotation.x = 0.25; r.head.rotation.x = -0.35;
+          r.legL.rotation.x = s2 * 1.0 - 0.3; r.legR.rotation.x = -s2 * 1.0 - 0.3;
+          shins[0]!.rotation.x = 0.4 + Math.max(0, Math.sin(rp + 1.4)) * 1.3; shins[1]!.rotation.x = 0.4 + Math.max(0, Math.sin(rp + 1.4 + PI)) * 1.3;
+          r.armR.rotation.set(0.9, 0, -0.45); wep.rotation.x = PI / 2 + 1.3; r.armL.rotation.set(-s2 * 0.8, 0, 0.4);
+        } else {
+          const up = sm(t2, t3, ct), dn = sm(t3, t3 + 0.12, ct);
+          r.armR.rotation.set(mix(-3.0 * up, -1.0, dn), 0, -0.15); r.armL.rotation.set(mix(-2.9 * up, -1.0, dn), 0, 0.15);
+          fores[0]!.rotation.x = fores[1]!.rotation.x = -0.25; wep.rotation.x = mix(PI / 2 + 0.9, PI - 0.5, dn);
+          r.torso.rotation.x = mix(-0.4 * up, 0.55, dn); r.head.rotation.x = mix(-0.3, 0.25, dn);
+          r.legL.rotation.x = -0.7 * dn; shins[0]!.rotation.x = 1.0 * dn + 0.2; r.body.position.y -= 0.3 * dn;
+          slashK = dn;
+        }
+      } else if (G) {
+        auraK = 0.9;
+        if (G.ct < 0) {
+          // kuda-kuda Eye of the Mind: senjata melintang di depan dada, kaki terbuka lebar
+          const u = sm(0, 0.15, G.t);
+          r.armR.rotation.set(-1.1 * u, 0, -0.1 + 0.7 * u); fores[1]!.rotation.x = -1.2 * u;
+          r.armL.rotation.set(-1.0 * u, 0, -0.35 * u); fores[0]!.rotation.x = -1.4 * u;
+          wep.rotation.set(PI / 2 + 1.05 * (1 - u), 0, -1.57 * u);
+          r.legL.rotation.set(-0.35, 0, 0.42); r.legR.rotation.set(0.25, 0, -0.42); shins[0]!.rotation.x = 0.7; shins[1]!.rotation.x = 0.6;
+          r.body.position.y -= 0.16 * u; r.torso.rotation.x = 0.3; r.head.rotation.x = -0.05;
+          bladeGlow.material.opacity = 0.25 + Math.sin(t * 12) * 0.1;
+        } else {
+          const R2 = HERC.r, up = sm(0, R2.rise, G.ct), dn = sm(R2.rise, R2.rise + 0.1, G.ct);
+          r.armR.rotation.set(mix(-3.1 * up, -1.05, dn), 0, -0.1); r.armL.rotation.set(mix(-3.0 * up, -1.0, dn), 0, 0.1);
+          wep.rotation.set(mix(PI / 2 + 0.9, PI - 0.5, dn), 0, 0);
+          r.torso.rotation.x = mix(-0.45 * up, 0.6, dn); r.head.rotation.x = mix(-0.6 * up, 0.25, dn);
+          r.legL.rotation.x = -0.8 * dn; shins[0]!.rotation.x = 1.1 * dn + 0.2; r.body.position.y -= 0.3 * dn;
+          slashK = dn;
+        }
+      } else if (k >= 0) {
+        const s = a.step, rg = rage;
+        const W = rg ? ((HERC.rage.hitAt[s % 6 as 0] ?? 0.08) / (HERC.rage.dur[s % 6 as 0] ?? 0.28)) : (HERC.atk.hitAt[s % 4 as 0] / HERC.atk.dur[s % 4 as 0]);
+        const wind = sm(0, W * 0.85, k), cut = sm(W * 0.75, W + 0.1, k), rec = sm(0.7, 1, k);
+        slashK = cut * (1 - rec);
+        const pose = (x0: number, z0: number, y0: number, x1: number, z1: number, y1: number, wr = PI - 0.3) => {
+          const ax = mix(mix(r.armR.rotation.x, x0, wind), x1, cut), az = mix(mix(-0.3, z0, wind), z1, cut);
+          r.armR.rotation.set(mix(ax, -0.4, rec), 0, mix(az, -0.3, rec)); fores[1]!.rotation.x = mix(-0.6, -0.15, cut);
+          const ty = mix(mix(0, y0, wind), y1, cut);
+          r.torso.rotation.y = mix(ty, 0, rec); r.hips.rotation.y = ty * 0.4 * (1 - rec);
+          wep.rotation.x = mix(PI / 2 + 1.05, wr, Math.max(wind, cut) * (1 - rec));
+          r.armL.rotation.set(mix(r.armL.rotation.x, ax * 0.45, wind), 0, 0.5); fores[0]!.rotation.x = -0.9;
+          r.legL.rotation.x += -0.45 * cut * (1 - rec); shins[0]!.rotation.x += 0.45 * cut * (1 - rec); r.legR.rotation.x += 0.3 * cut * (1 - rec);
+          r.body.position.y -= 0.1 * cut * (1 - rec);
+        };
+        const big = (u: number) => {
+          // hantaman vertikal dua tangan
+          const up = wind, dn = cut;
+          r.armR.rotation.set(mix(-3.1 * up, -1.0, dn), 0, -0.12); r.armL.rotation.set(mix(-3.0 * up, -1.0, dn), 0, 0.12);
+          fores[0]!.rotation.x = fores[1]!.rotation.x = mix(-0.4, -0.1, dn); wep.rotation.x = mix(PI / 2 + 0.9, PI - 0.5, dn);
+          r.torso.rotation.x = mix(-0.4 * up, 0.6, dn); r.head.rotation.x = mix(-0.35 * up, 0.25, dn);
+          r.legL.rotation.x = -0.8 * dn; shins[0]!.rotation.x = 1.1 * dn + 0.2; r.body.position.y -= 0.3 * dn * (1 - u);
+        };
+        if (!rg) {
+          if (s === 0) pose(-2.7, -0.7, -0.45, -0.55, 0.55, 0.55);
+          else if (s === 1) pose(-0.4, 0.75, 0.5, -2.5, -1.0, -0.6);
+          else if (s === 2) pose(-1.45, -1.35, -0.9, -1.45, 1.05, 1.0, PI - 0.1);
+          else big(rec);
+        } else {
+          auraK = 1.2;
+          if (s === 0) pose(-2.5, -0.6, -0.4, -0.5, 0.6, 0.5);
+          else if (s === 1) pose(-0.5, 0.7, 0.5, -2.4, -0.9, -0.5);
+          else if (s === 2) pose(-1.4, -1.3, -0.9, -1.4, 1.1, 1.0, PI - 0.1);
+          else if (s === 3) pose(-1.4, 1.1, 0.9, -1.4, -1.3, -0.9, PI - 0.1);
+          else if (s === 4) { pose(-1.5, -1.2, 0, -1.5, -1.2, 0, PI - 0.1); r.body.rotation.y = -sm(W * 0.6, 1, k) * TAU; }
+          else big(rec);
+        }
+      } else if (X.roarT > 0) roarPose(Math.min(1, X.roarT * 4));
+      // gerak halus (persendian mengejar target pose — tidak patah-patah)
+      const resp = 1 - Math.exp(-(k >= 0 || C || N || G ? 30 : 12) * Math.max(a.dt, 1 / 240));
+      joints.forEach((j, i) => {
+        const p0 = prev[i]!;
+        if (first) p0.copy(j.rotation);
+        else { p0.x += (j.rotation.x - p0.x) * resp; p0.y += (j.rotation.y - p0.y) * resp; p0.z += (j.rotation.z - p0.z) * resp; j.rotation.set(p0.x, p0.y, p0.z); }
+      });
+      first = false;
+      // rok kulit berayun mengikuti langkah & tebasan
+      const legSw = Math.max(0, -r.legL.rotation.x, -r.legR.rotation.x);
+      flaps.forEach((f, i) => {
+        const front = Math.cos(f.rotation.y);
+        f.rotation.x = -0.06 - mv * 0.25 * front - legSw * 0.4 * Math.max(0, front) + Math.sin(t * 2.6 + i) * 0.035;
+      });
+      bladeGlow.material.opacity = Math.max(G && G.ct < 0 ? 0.3 : 0, slashK * 0.75);
+      // mata menyala lebih terang saat mengamuk
+      const eg = (rage || N ? 1 : 0.65) + Math.sin(t * 9) * 0.12;
+      for (const s of eyeGlow) { s.material.opacity = eg; s.scale.setScalar(rage || N ? 0.16 : 0.11); }
+      if (X.reviveT <= 0) reviveS.material.opacity = 0;
+      // aura hitam-merah: asap gelap naik + nyala merah berputar
+      darkS.forEach((s, i) => {
+        const u = (t * 0.55 + i / darkS.length) % 1, a2 = i * 2.4 + t * 0.8;
+        s.position.set(Math.sin(a2) * 0.42, 0.15 + u * 1.9, Math.cos(a2) * 0.34);
+        s.scale.setScalar(0.6 + u * 0.7);
+        s.material.opacity = auraK * 0.4 * Math.sin(u * PI);
+      });
+      redS.forEach((s, i) => {
+        const u = (t * 0.8 + i / redS.length) % 1, a2 = -i * 2.1 - t * 1.6;
+        s.position.set(Math.sin(a2) * 0.36, 0.2 + u * 1.7, Math.cos(a2) * 0.3);
+        s.scale.setScalar(0.35 + (1 - u) * 0.4);
+        s.material.opacity = Math.min(1, auraK * 0.55) * Math.sin(u * PI);
+      });
+      const P = r.root.position;
+      if (auraK > 0.8 && Math.random() < 0.5) emit(12, P.x + (Math.random() - 0.5) * 1.2, P.y + 0.3 + Math.random() * 2.4, P.z + (Math.random() - 0.5) * 1.2, 1, 0.6, -0.9, 0.7, 0.14);
+      if (mv > 0.3 && Math.random() < 0.15) emit(7, P.x, P.y + 0.1, P.z, 1, 0.8, 0.3, 0.5, 0.18);
+    },
+  };
+}
+
 /** REVISI HD Rukkhadevata: garis tinta lebih tipis & lembut (hijau-abu, bukan biru tua tebal) dan bayangan toon
  *  bergradasi halus 16 tingkat → saat diperdekat di lobby kulit/gaun terlihat lembut, tidak kotak-kotak. */
 let fineLine: THREE.MeshBasicMaterial | null = null, softLit: THREE.MeshToonMaterial | null = null;
@@ -4082,17 +4450,19 @@ function hdPolish(root: THREE.Object3D) {
 }
 /** REVISI LOBBY: bangun SATU hero untuk penampil detail (perdekat/putar) di lobby, siap dengan garis tinta & polesan HD. */
 export function buildHeroView(i: number): HeroView {
-  const fns = [anastasya, rinnedottir, capitano, pierro, gilgamesh, arthur, ghost, ali, rukkhadevata, firman, xbalaque];
+  const fns = [anastasya, rinnedottir, capitano, pierro, gilgamesh, arthur, ghost, ali, rukkhadevata, firman, xbalaque, heracles];
   const h = (fns[i] ?? anastasya)();
   outline(h.root);
   if (i === 8) hdPolish(h.root);
   if (i === 9) fineInk(h.root, 0x1a1d2c);
+  if (i === 11) fineInk(h.root, 0x0a0606);
   return h;
 }
 export function buildHeroes(): HeroView[] {
-  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali(), rukkhadevata(), firman(), xbalaque()];
+  const all = [anastasya(), rinnedottir(), capitano(), pierro(), gilgamesh(), arthur(), ghost(), ali(), rukkhadevata(), firman(), xbalaque(), heracles()];
   for (const h of all) outline(h.root);
   hdPolish(all[8]!.root);
   fineInk(all[9]!.root, 0x1a1d2c);
+  fineInk(all[11]!.root, 0x0a0606);
   return all;
 }
