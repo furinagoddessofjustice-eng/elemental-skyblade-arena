@@ -523,7 +523,8 @@ export interface GilEaSk {
   tick: number;
   hits: number;
   len: number;
-  pts: { x: number; z: number; at: number; big: boolean; done: boolean }[];
+  /** REVISI v14: `eid` musuh yang dikejar tiap pilar (+ offset ox/oz) — pilar mengikuti target sejauh apapun sampai jatuh */
+  pts: { x: number; z: number; at: number; big: boolean; done: boolean; eid?: number; ox?: number; oz?: number }[];
 }
 export interface Gate {
   t: number;
@@ -3213,6 +3214,9 @@ function gilEaSkF(g: Game, h: Game["heroes"][number]) {
       at: K.open + i * K.gap,
       big: false,
       done: false,
+      ...(e ? { eid: e.id } : {}),
+      ox: Math.cos(a) * r,
+      oz: Math.sin(a) * r,
     });
   }
   const last = K.open + K.n * K.gap + 0.4;
@@ -3222,6 +3226,9 @@ function gilEaSkF(g: Game, h: Game["heroes"][number]) {
     at: last,
     big: true,
     done: false,
+    ...(main ? { eid: main.id } : {}),
+    ox: 0,
+    oz: 0,
   });
   g.gilEaSk = { k: 1, t: 0, dx, dz, tick: 0, hits: main ? main.id : -1, len: 0, pts };
   p.yaw = Math.atan2(dx, dz);
@@ -3304,10 +3311,16 @@ function gilEaSkUpdate(g: Game, dt: number) {
   for (const pt of s.pts) {
     lastAt = Math.max(lastAt, pt.at);
     if (pt.done) continue;
-    // pilar raksasa penutup terus membidik target utama sampai mulai jatuh
-    if (pt.big && main && s.t < pt.at - K.fall) {
-      pt.x += (main.x - pt.x) * Math.min(1, dt * 6);
-      pt.z += (main.z - pt.z) * Math.min(1, dt * 6);
+    // REVISI v14: SETIAP pilar (bukan hanya pilar raksasa) terus mengejar targetnya sejauh apapun sampai mulai jatuh,
+    // lalu tetap menempel ketat selama jatuh (pilar tidak lagi jatuh di tempat kosong)
+    {
+      const te = pt.eid !== undefined ? g.enemies.find((e) => e.id === pt.eid && !e.dead) : pt.big ? main : undefined;
+      if (te) {
+        const fall = s.t >= pt.at - K.fall,
+          kk = Math.min(1, dt * (fall ? 10 : 6));
+        pt.x += (te.x + (pt.ox ?? 0) * (fall ? 0.5 : 1) - pt.x) * kk;
+        pt.z += (te.z + (pt.oz ?? 0) * (fall ? 0.5 : 1) - pt.z) * kk;
+      }
     }
     if (s.t < pt.at) continue;
     pt.done = true;
@@ -16593,6 +16606,18 @@ export interface EnkiduSkill {
   hit?: boolean;
   /** REVISI Age of Babylon: portal tanah (ny = 1) & portal udara di belakang Enkidu (normal menghadap pemain) */
   pts?: { x: number; y: number; z: number; nx: number; ny: number; nz: number }[];
+  /** REVISI v14 Enuma Elish Enkidu: SATU rantai raksasa menyambung dari portal asal (ox,oz) — jalur kepala `tr`,
+   *  arah kepala (dx,dy,dz), lama jatuh `fl`, target di udara `air`, waktu hantaman `hitT`, titik kendali kurva `c0`. */
+  ox?: number;
+  oz?: number;
+  tr?: number[];
+  dx?: number;
+  dy?: number;
+  dz?: number;
+  fl?: number;
+  air?: boolean;
+  hitT?: number;
+  c0?: number[];
 }
 /** REVISI GYM: proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
  *  (tanah / udara di belakang Enkidu), MELESAT KELUAR dulu (`rise` dtk sejauh `rh` searah normal portal) baru mengejar pemain
@@ -16635,7 +16660,8 @@ export interface EnkBolt {
 /** REVISI GYM: ADU KEKUATAN Gilgamesh vs Enkidu (lihat ENKIDU.clash). ph 0 = tantangan Gate (tunggu tombol), 1 = Gate vs Age,
  *  2 = tantangan Enuma Elish (tunggu tombol), 3 = mengisi Enuma Elish, 4 = beradu, 5 = ledakan dahsyat. */
 export interface PracticeClash {
-  ph: 0 | 1 | 2 | 3 | 4 | 5;
+  /** REVISI v14: 6 = hasil adu Gate vs Age (yang kalah terpental & −50% HP; seimbang → lanjut ke Enuma Elish) */
+  ph: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   t: number;
   power: number;
   gx: number;
@@ -16688,6 +16714,8 @@ export interface EnkiduState {
   warnT: number;
   vulnT: number;
   last: number;
+  /** REVISI v14: jurus sebelum `last` (variasi pola) */
+  last2?: number;
   parryMsg: number;
   strafe: number;
   /** Skill 6 sudah dipakai → Overdrive Fase 2 (portal/rantai ×2) */
@@ -16724,6 +16752,11 @@ export interface Practice {
   /** REVISI: adu kekuatan khusus Gilgamesh vs Enkidu */
   clash: PracticeClash | null;
   clashCd: number;
+  /** REVISI v14: jeda antar-hit Enkidu ke Gilgamesh yang sedang melancarkan jurus Ea (cast tidak lagi kebal) */
+  hitCd: number;
+  /** REVISI v14: BREAK Gilgamesh (adil dgn Enkidu): bar stagger & sisa waktu break */
+  gStag: number;
+  gStagT: number;
   /** REVISI MODE AI: Gilgamesh dikendalikan AI melawan Enkidu (penonton) */
   auto: boolean;
   /** HP maks Gilgamesh normal (dipulihkan saat mode AI dimatikan) */
@@ -16739,6 +16772,10 @@ export interface Practice {
     step?: number;
     key?: boolean;
     rLeft?: number;
+    /** REVISI v14: jurus terakhir, jarak yang dijaga, lama tanpa kunci Ea */
+    last?: string;
+    keep?: number;
+    noT?: number;
   };
 }
 const PR_DUEL_TIME = 0;
@@ -16788,6 +16825,9 @@ function newPractice(mode: "dummy" | "duel", prev?: Practice | null): Practice {
     tele: prev?.tele ?? false,
     clash: null,
     clashCd: 20,
+    hitCd: 0,
+    gStag: 0,
+    gStagT: 0,
     auto: prev?.auto ?? false,
     hp0: prev?.hp0 ?? 0,
     autoS: { strafe: 1, flip: 3, king: ENKIDU.auto.king[0], dodge: 0, kingN: 0, gap: 1.5, step: 0, key: false, rLeft: 0 },
@@ -16943,7 +16983,8 @@ export function practiceStats(g: Game) {
     od: pr.enk.od,
     skill: pr.enk.sk ? pr.enk.sk.k : 0,
     shield: e && e.maxShield > 0 ? e.shield / e.maxShield : 0,
-    clash: pr.clash ? { ph: pr.clash.ph, t: pr.clash.t, power: pr.clash.power, bal: pr.clash.bal } : null,
+    clash: pr.clash ? { ph: pr.clash.ph, t: pr.clash.t, power: pr.clash.power, bal: pr.clash.bal, win: pr.clash.win } : null,
+    gStag: pr.gStagT > 0 ? 1 : pr.gStag,
     canClash: g.active === 4 && !!e && !pr.clash,
     auto: pr.auto,
   };
@@ -17083,6 +17124,9 @@ function updatePractice(g: Game, dt: number) {
   const pr = g.practice!;
   if (g.phase === "dead") practiceDefeat(g);
   pr.bindT = max0(pr.bindT - dt);
+  pr.hitCd = max0(pr.hitCd - dt);
+  pr.gStagT = max0(pr.gStagT - dt);
+  if (pr.gStagT <= 0) pr.gStag = max0(pr.gStag - dt * ENKIDU.auto.gStagDecay);
   pr.fightT += dt;
   for (const v of pr.vfx) v.t += dt;
   if (pr.vfx.some((v) => v.t >= v.dur)) pr.vfx = pr.vfx.filter((v) => v.t < v.dur);
@@ -17099,7 +17143,8 @@ function updatePractice(g: Game, dt: number) {
     if (pr.auto) {
       e.maxHp *= ENKIDU.auto.hpMul;
       e.hp = e.maxHp;
-      e.stagger = e.maxStagger = e.maxHp * 0.08;
+      // REVISI v14: bar stagger Enkidu lebih tebal di mode AI (tidak Enkidu terus yang kena BREAK)
+      e.stagger = e.maxStagger = e.maxHp * ENKIDU.auto.enkStag;
     }
   }
   pr.gil = gil;
@@ -17199,6 +17244,8 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
     if ((c.ph === 0 || c.ph === 2) && c.t > 0.7 + rnd() * 0.6) practiceClashPress(g);
     return;
   }
+  // REVISI v14: Gilgamesh sedang BREAK → tidak bisa bertindak
+  if (pr.gStagT > 0) return;
   const dx = e.x - p.x,
     dz = e.z - p.z,
     d = Math.hypot(dx, dz) || 1,
@@ -17208,9 +17255,12 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
   if (A.flip <= 0) {
     A.flip = 2.5 + rnd() * 3.5;
     if (rnd() < 0.6) A.strafe = -A.strafe;
+    // REVISI v14: gaya bertarung bervariasi — kadang merangsek dekat, kadang menjaga jarak jauh
+    const r0 = rnd();
+    A.keep = r0 < 0.25 ? 8 + rnd() * 4 : r0 < 0.7 ? ENKIDU.auto.keep + (rnd() - 0.5) * 6 : 24 + rnd() * 6;
   }
-  const K = ENKIDU.auto.keep,
-    radial = d > K + 5 ? 1 : d < K - 5 ? -1 : 0;
+  const K = A.keep ?? ENKIDU.auto.keep,
+    radial = d > K + 4 ? 1 : d < K - 4 ? -1 : 0;
   let wx = ux * radial - uz * A.strafe * 0.85,
     wz = uz * radial + ux * A.strafe * 0.85;
   // bahaya: telegraph Enkidu di bawah kaki / rantai mendekat → lari menjauh & dash
@@ -17232,6 +17282,14 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
         danger = true;
         break;
       }
+  // REVISI v14: rantai raksasa Enuma Elish Enkidu menukik → dash di detik terakhir
+  {
+    const s12 = pr.enk.sk;
+    if (!danger && s12 && s12.k === 12 && s12.c0 && (s12.hitT ?? -1) < 0) {
+      const u = (s12.t - (ENKIDU.s12.leap + ENKIDU.s12.charge)) / (s12.fl ?? ENKIDU.s12.fall);
+      if (u > 0.55 && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 14) danger = true;
+    }
+  }
   A.dodge = max0(A.dodge - dt);
   if (danger && A.dodge <= 0 && p.dashCd <= 0 && rnd() < 0.7) {
     inp.dash = true;
@@ -17246,14 +17304,14 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
   inp.my = fX * wx + fZ * wz;
   inp.mx = -fZ * wx + fX * wz;
   inp.attack = d < 42;
-  // REVISI v3: ROTASI JURUS TERSTRUKTUR (bukan Raungan Ea terus-menerus):
-  //  Sebelum Raungan: Gate of Babylon (E) → Rantai Enkidu (R) → Tembok Raja (F) → serangan dasar → Raungan Ea (T)
-  //  Setelah Raungan: Sumbu Badai (E) → Terjangan Pusaran 5× (R manual) → Pilar Pemisah Langit (F) → Enuma Elish (Q) → ulang
-  //  Raungan Ea (T) HANYA dipakai saat kunci Ea belum aktif; jurus yang belum siap dilewati ke langkah berikutnya.
+  // REVISI v14: PEMILIHAN JURUS BERVARIASI (berbobot & membaca situasi, bukan rotasi tetap):
+  //  · Enkidu BREAK / rentan → jurus besar (Enuma Elish Q, Pilar F, Gate) diutamakan untuk menghukum
+  //  · jarak dekat → Merodach / Terjangan (R) & serangan dasar; jarak jauh → Gate (E) / Pilar (F) / laser
+  //  · Raungan Ea (T) dipakai saat kunci Ea belum aktif, makin lama makin mungkin; jurus yang sama tidak diulang beruntun.
   inp.attack = d < 42;
   A.gap = max0((A.gap ?? 0) - dt);
   const busy = p.castT > 0 || !!g.gilBreak || !!g.gilEaSk || !!g.ea || !!g.gate || !!g.gilMero?.dash;
-  // terjangan R manual: tekan lagi tiap terjangan selesai sampai 5×
+  // terjangan R manual: tekan lagi tiap terjangan selesai (jumlahnya bervariasi 3–5×)
   if ((A.rLeft ?? 0) > 0) {
     if (!g.gilEaKey) A.rLeft = 0;
     else if (!g.gilMero?.dash && h.rCd <= 0) {
@@ -17263,32 +17321,54 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
     }
     return autoKing(g, e, h, A, dt);
   }
+  if (!g.gilEaKey) A.noT = (A.noT ?? 0) + dt;
+  else A.noT = 0;
   if (!busy && A.gap <= 0) {
-    const pre = ["e", "r", "f", "atk", "t"],
-      post = ["e", "r", "f", "q", "atk"];
-    const seq = g.gilEaKey ? post : pre;
-    if (A.key !== !!g.gilEaKey) {
-      A.key = !!g.gilEaKey;
-      A.step = 0;
+    const k = pr.enk,
+      punish = e.staggerT > 0 || k.vulnT > 0,
+      enkBusy = !!k.sk,
+      near = d < 12,
+      far = d > 26;
+    const opts: [string, number][] = [];
+    const push = (st: string, w: number, ready: boolean) => {
+      if (ready && w > 0) opts.push([st, st === A.last ? w * 0.25 : w]);
+    };
+    if (!g.gilEaKey) {
+      push("e", 1 + (far ? 0.6 : 0) + (punish ? 0.6 : 0), h.eCd <= 0);
+      push("r", near ? 1.5 : d < 30 ? 0.9 : 0.2, h.rCd <= 0);
+      push("f", 0.8 + (enkBusy ? 0.7 : 0) + (punish ? 0.5 : 0), (h.fCd ?? 0) <= 0);
+      push("t", 0.25 + Math.min(2.2, (A.noT ?? 0) * 0.12) + (punish ? 0.8 : 0), h.tCd <= 0);
+      push("atk", near ? 1.1 : 0.4, true);
+    } else {
+      push("e", 0.9 + (far ? 0.5 : 0), h.eCd <= 0);
+      push("r", near ? 1.4 : d < 30 ? 0.9 : 0.3, h.rCd <= 0);
+      push("f", 1 + (punish ? 0.8 : 0) + (far ? 0.4 : 0), (h.fCd ?? 0) <= 0);
+      push("q", 0.9 + (punish ? 2.4 : 0) + (enkBusy ? 0.4 : 0), h.qCd <= 0);
+      push("atk", near ? 0.9 : 0.35, true);
     }
-    for (let k = 0; k < seq.length; k++) {
-      const st = seq[(A.step ?? 0) % seq.length]!;
-      A.step = (A.step ?? 0) + 1;
-      let ok = false;
-      if (st === "e" && h.eCd <= 0) ok = inp.skill = true;
-      else if (st === "r" && h.rCd <= 0 && d < 34) {
-        ok = inp.skill2 = true;
-        if (g.gilEaKey) A.rLeft = GIL_EA_SK.r.dashes - 1;
-      } else if (st === "f" && (h.fCd ?? 0) <= 0) ok = inp.skill4 = true;
-      else if (st === "t" && !g.gilEaKey && h.tCd <= 0) ok = inp.skill3 = true;
-      else if (st === "q" && g.gilEaKey && h.qCd <= 0) ok = inp.burst = true;
-      else if (st === "atk") ok = true;
-      if (ok) {
-        const [g0, g1] = ENKIDU.auto.gap;
-        A.gap = (st === "atk" ? 1.6 : 0) + g0 + rnd() * (g1 - g0);
+    let tot = 0;
+    for (const o of opts) tot += o[1];
+    let r = rnd() * tot,
+      st = "atk";
+    for (const o of opts) {
+      r -= o[1];
+      if (r <= 0) {
+        st = o[0];
         break;
       }
     }
+    if (st === "e") inp.skill = true;
+    else if (st === "r") {
+      inp.skill2 = true;
+      if (g.gilEaKey) A.rLeft = Math.min(GIL_EA_SK.r.dashes, 3 + Math.floor(rnd() * 3)) - 1;
+    } else if (st === "f") inp.skill4 = true;
+    else if (st === "t") inp.skill3 = true;
+    else if (st === "q") inp.burst = true;
+    A.last = st;
+    const [g0, g1] = ENKIDU.auto.gap;
+    A.gap = (st === "atk" ? 1 + rnd() * 1.4 : 0) + g0 + rnd() * (g1 - g0);
+    // sesekali dash menyamping untuk reposisi setelah jurus
+    if (st !== "atk" && p.dashCd <= 0 && rnd() < 0.15) inp.dash = true;
   }
   autoKing(g, e, h, A, dt);
 }
@@ -17407,6 +17487,14 @@ export function clashHeight(c: PracticeClash) {
   const C = ENKIDU.clash;
   if (c.ph === 0) return 0;
   if (c.ph === 1) return C.height * smooth(c.t / C.rise);
+  if (c.ph === 6) {
+    // REVISI v14: kalah adu Gate → Gilgamesh terhantam, terpental naik sedikit lalu JATUH ke tanah; menang → turun perlahan
+    if ((c.win ?? 0) < 0) {
+      const k = Math.min(1, Math.max(0, (c.t - C.gobHit) / C.gobFall));
+      return Math.max(0, C.height * (1 - k * k) + 5 * Math.sin(k * Math.PI) * (1 - k));
+    }
+    return C.height * (1 - smooth((c.t - C.gobRes * 0.35) / (C.gobRes * 0.6)));
+  }
   if (c.ph === 5) {
     // REVISI v3: kalah → tertusuk di langit, terpental naik sedikit lalu jatuh; menang → turun perlahan
     if ((c.win ?? 0) < 0) {
@@ -17421,6 +17509,11 @@ export function clashHeight(c: PracticeClash) {
 /** REVISI v3: jarak terpental pihak yang KALAH adu (gb = Gilgamesh mundur, ge = Enkidu mundur, ey = Enkidu terangkat). */
 export function clashKnock(c: PracticeClash) {
   const C = ENKIDU.clash;
+  if (c.ph === 6 && c.win) {
+    const k6 = smooth((c.t - C.gobHit) / 1.1);
+    if (c.win < 0) return { gb: C.knock * 0.7 * k6, ge: 0, ey: 0 };
+    return { gb: 0, ge: C.knock * 0.6 * k6, ey: Math.max(0, Math.sin(Math.min(1, k6 * 1.2) * Math.PI) * 5) };
+  }
   if (c.ph !== 5 || !c.win) return { gb: 0, ge: 0, ey: 0 };
   const k = smooth((c.t - C.pierce) / 1.1);
   if (c.win < 0) return { gb: C.knock * k, ge: 0, ey: 0 };
@@ -17482,7 +17575,7 @@ function updateClash(g: Game, dt: number) {
     c.bal = Math.max(-1, Math.min(1, c.bal));
     c.score = (c.score ?? 0) + c.bal * dt;
   }
-  if (pr.auto && (c.ph === 1 || c.ph === 3 || c.ph === 4) && rnd() < dt * (5 + 4 * Math.sin(c.t * 1.7 + c.seed)))
+  if (pr.auto && (c.ph === 1 || c.ph === 3 || c.ph === 4) && rnd() < dt * (C.autoRate + 3.5 * Math.sin(c.t * 1.7 + c.seed)))
     practiceClashPress(g);
   if (c.ph === 1) {
     if (Math.floor(c.t / 0.11) !== Math.floor(before / 0.11) && c.t > C.rise) {
@@ -17492,16 +17585,72 @@ function updateClash(g: Game, dt: number) {
     if (at(C.rise)) {
       g.banner = { text: "RIBUAN PORTAL BERADU — TEKAN BERULANG UNTUK MENDORONG!", t: 2 };
       sfx(g, "king_portal");
+      c.score = 0; // REVISI v14: hanya adu Gate vs Age yang dihitung
     }
     if (c.t >= C.rise + C.gate + 0.6) {
-      c.ph = 2;
-      c.t = 0;
-      g.banner = { text: 'ENKIDU MEMANGGIL ENUMA ELISH DARI BUMI — TEKAN "ENUMA ELISH"!', t: 2.6 };
-      sfx(g, "boss");
+      // REVISI v14: hasil adu Gate vs Age — SEIMBANG → lanjut Enuma Elish; ada yang DOMINAN → yang kalah terpental & −50% HP
+      const avg = (c.score ?? 0) / (C.gate + 0.6) + c.bal * 0.25;
+      if (avg > C.gobWin || avg < -C.gobLose) {
+        c.ph = 6;
+        c.t = 0;
+        c.win = avg > 0 ? 1 : -1;
+        sfx(g, c.win > 0 ? "gil_gate" : "king_chain");
+      } else {
+        c.ph = 2;
+        c.t = 0;
+        c.score = 0;
+        c.bal = 0;
+        g.banner = { text: 'ADU SEIMBANG! ENKIDU MEMANGGIL ENUMA ELISH — TEKAN "ENUMA ELISH"!', t: 2.6 };
+        sfx(g, "boss");
+      }
+    }
+  } else if (c.ph === 6) {
+    if (Math.floor(c.t / 0.09) !== Math.floor(before / 0.09) && c.t < C.gobHit + 0.5) {
+      sfx(g, Math.floor(c.t / 0.09) % 2 ? "gil_shot" : "king_chain");
+      g.shake = Math.max(g.shake, 0.35);
+    }
+    if (at(C.gobHit)) {
+      if (c.win > 0) {
+        const hit = Math.min(e.maxHp * C.gobDmg, Math.max(0, e.hp - e.maxHp * 0.01));
+        e.hp -= hit;
+        practiceLog(g, hit, true, 4);
+        addFx(g, FX.RING, e.x, 0.1, e.z, 1.4, 24, 0, 9);
+      } else {
+        g.hp = Math.max(1, g.hp - g.maxHp * C.gobDmg);
+        p.hurtT = 0.6;
+        addFx(g, FX.RING, p.x, 0.1, p.z, 1.4, 24, 0, 9);
+      }
+      g.shake = 1.4;
+      g.hitstop = Math.max(g.hitstop, 0.1);
+      sfx(g, "boom");
+      sfx(g, "break");
+    }
+    if (c.win < 0 && at(C.gobHit + C.gobFall)) {
+      addFx(g, FX.QUAKE, p.x, 0, p.z, 1.2, 8, 0, 9);
+      puff(g, 7, p.x, 0.5, p.z, 30, 10);
+      g.shake = 1.2;
+      sfx(g, "holy_boom");
+    }
+    if (c.t >= C.gobRes) {
+      pr.clash = null;
+      pr.clashCd = C.cd;
+      p.y = 0;
+      pr.enk.cd = 2.5;
+      e.y = 0;
+      if (c.win > 0) e.staggerT = 2;
+      else {
+        p.hurtT = 0.5;
+        pr.gStagT = Math.max(pr.gStagT, 1.2);
+      }
+      g.banner = {
+        text: c.win > 0 ? "GATE OF BABYLON MENDOMINASI — ENKIDU KEHILANGAN 50% HP!" : "AGE OF BABYLON MENANG — GILGAMESH JATUH & KEHILANGAN 50% HP!",
+        t: 2.2,
+      };
     }
   } else if (c.ph === 2) {
     if (c.t > C.wait) practiceClashPress(g);
   } else if (c.ph === 3) {
+    if (at(0.01)) c.score = 0;
     if (rnd() < dt * 12) g.shake = Math.max(g.shake, 0.3 + (c.t / C.charge) * 0.4);
     if (c.t >= C.charge) {
       c.ph = 4;
@@ -17713,6 +17862,61 @@ function enkTele(
     owner: e.id,
   });
 }
+/** REVISI v14: status jurus Gilgamesh terhadap serangan Enkidu — 0 normal, 1 jurus Ea (E/R/F setelah Raungan: kena penuh),
+ *  2 Raungan Ea (T) / Ultimate Ea (Q): tetap kena tetapi damage −50% (Enuma Elish Enkidu mengabaikan pengurangan ini). */
+function enkCast(g: Game) {
+  if (g.active !== 4 || !g.practice || g.practice.mode !== "duel") return 0;
+  if (g.ea || g.gilBreak) return 2;
+  if (g.gilEaSk) return 1;
+  return 0;
+}
+/** iframe efektif untuk serangan Enkidu: kebal karena CAST diabaikan (dash/dodge asli tetap menghindar) */
+export function enkIfr(g: Game) {
+  const p = g.p;
+  if (enkCast(g) && p.dashT <= 0) return g.practice?.hitCd ?? 0;
+  return p.iframe;
+}
+function enkHurt(g: Game, amt: number, ult = false) {
+  const p = g.p,
+    c = enkCast(g),
+    pr = g.practice,
+    hp0 = g.hp;
+  if (pr && pr.gStagT > 0) amt *= ENKIDU.auto.gBreakMul;
+  if (!c || p.dashT > 0 || !pr) hurt(g, amt, false);
+  else {
+    if (pr.hitCd > 0) return;
+    const keep = p.iframe;
+    p.iframe = 0;
+    hurt(g, c === 2 && !ult ? amt * ENKIDU.castMul : amt, false);
+    p.iframe = Math.max(keep, p.iframe);
+    pr.hitCd = 0.3;
+  }
+  if (pr) gilStagger(g, hp0 - g.hp, c === 2 && !ult);
+}
+/** REVISI v14 MODE AI: BREAK Gilgamesh — damage dari Enkidu mengisi bar stagger Gilgamesh (adil dengan Enkidu). Penuh →
+ *  Gilgamesh BREAK: jurus yang berjalan dibatalkan, jatuh ke tanah, tidak bisa bertindak sejenak & menerima damage lebih. */
+function gilStagger(g: Game, dealt: number, armor: boolean) {
+  const pr = g.practice,
+    A = ENKIDU.auto,
+    p = g.p;
+  if (!pr || !pr.auto || g.active !== 4 || dealt <= 0 || pr.gStagT > 0 || g.hp <= 0) return;
+  pr.gStag += (dealt / Math.max(1, g.maxHp * A.gStag)) * (armor ? 0.4 : 1);
+  if (pr.gStag < 1 || armor) return;
+  pr.gStag = 0;
+  pr.gStagT = A.gBreakT;
+  g.gate = null;
+  g.gobWall = null;
+  g.gilEaSk = null;
+  if (g.gilMero) g.gilMero.dash = null;
+  p.castT = 0;
+  p.y = 0;
+  pr.autoS.rLeft = 0;
+  pr.enk.cd = Math.min(pr.enk.cd, 0.5);
+  g.banner = { text: "GILGAMESH STAGGER BREAK!", t: 1.4 };
+  addFx(g, FX.RING, p.x, 0.1, p.z, 0.6, 5, 0, 9);
+  puff(g, 7, p.x, 1, p.z, 18, 7);
+  sfx(g, "break");
+}
 /** hitbox garis (rantai/celah tanah): kena bila dekat segmen */
 function enkLine(
   g: Game,
@@ -17725,9 +17929,9 @@ function enkLine(
   dmg: number,
 ) {
   const p = g.p;
-  if (p.iframe > 0 || p.y > 2.5) return false;
+  if (enkIfr(g) > 0 || p.y > 2.5) return false;
   if (segDist(p.x, p.z, x1, z1, x2, z2) > w) return false;
-  hurt(g, dmg, false);
+  enkHurt(g, dmg, false);
   return true;
 }
 /** garis telegraph tipis dari a ke b (sektor sempit) */
@@ -17909,9 +18113,9 @@ function enkBolts(g: Game, e: Enemy, k: EnkiduState, dt: number) {
       if (b.vy < 0) b.vy = 0;
     }
     enkTrail(b, dt);
-    const hitP = p.iframe <= 0 && Math.hypot(p.x - b.x, p.y + 1 - b.y, p.z - b.z) < b.r;
+    const hitP = enkIfr(g) <= 0 && Math.hypot(p.x - b.x, p.y + 1 - b.y, p.z - b.z) < b.r;
     if (hitP) {
-      hurt(g, e.atk * b.dmg, false);
+      enkHurt(g, e.atk * b.dmg, false);
       if (b.bind && pr.bindT <= 0) {
         pr.bindT = ENKIDU.s4.bind;
         b.bind = false;
@@ -17984,10 +18188,10 @@ function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
       w.tr = [w.sx, w.sz];
       practiceVfx(g, 0, w.sx, 0, w.sz, { dur: 1.4, r: 1.3, s: 1 });
     }
-    if (d < S4.r && p.iframe <= 0 && p.y < 2.5 && pr.bindT <= 0) {
+    if (d < S4.r && enkIfr(g) <= 0 && p.y < 2.5 && pr.bindT <= 0) {
       w.jump = 0.001;
       pr.bindT = S4.bind;
-      hurt(g, e.atk * S4.dmg, false);
+      enkHurt(g, e.atk * S4.dmg, false);
       const x = p.x,
         z = p.z;
       practiceVfx(g, 0, x, 0, z, { dur: S4.burstWarn + 0.9, r: S4.burstR, s: 1 });
@@ -18036,8 +18240,8 @@ function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
       practiceVfx(g, 22, x, 0, z, { dur: 1.5, r: S8.r, s: Math.floor(rnd() * 99) });
       sched(g, S8.warn * 0.55, () => {
         const pp = g.p;
-        if (pp.iframe <= 0 && pp.y < 2.5 && Math.hypot(pp.x - x, pp.z - z) < S8.r) {
-          hurt(g, e.atk * S8.dmg, false);
+        if (enkIfr(g) <= 0 && pp.y < 2.5 && Math.hypot(pp.x - x, pp.z - z) < S8.r) {
+          enkHurt(g, e.atk * S8.dmg, false);
           if (pr.bindT <= 0) {
             pr.bindT = ENKIDU.s4.bind * 0.8;
             g.banner = { text: "TERJERAT AKAR BUMI!", t: 1 };
@@ -18124,7 +18328,17 @@ function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   k.cd -= dt;
   if (k.cd > 0 || e.spawnT > 0) return;
   let pick: number;
+  const gBreak = (pr.gStagT ?? 0) > 0;
   if (e.phase >= 3 && k.ult <= 0) {
+    pick = 12;
+    k.ult = A.s12.cd;
+  } else if (
+    // REVISI v14: Gilgamesh di udara (Gate/Enuma Elish) atau sedang BREAK → Enkidu boleh melepas Enuma Elish lebih awal
+    // (kebetulan bersamaan dengan ulti Gilgamesh — bukan fase aduan): rantai raksasa menusuk KE ATAS
+    e.phase >= 3 &&
+    k.ult < A.s12.cd * 0.55 &&
+    ((gil && p.y > 3 && rnd() < 0.45) || (gBreak && rnd() < 0.6))
+  ) {
     pick = 12;
     k.ult = A.s12.cd;
   } else {
@@ -18136,13 +18350,19 @@ function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     );
     if (d < 5 && rnd() < 0.35 && k.last !== 2) pick = 2;
     // REVISI: Gilgamesh terbang (GOB/Tembok Babylon/Enuma Elish) = saat yang tepat untuk Age of Babylon dari bawah
-    else if (gil && p.y > 3 && k.last !== 1 && rnd() < 0.7) pick = 1;
-    else pick = pool[Math.floor(rnd() * pool.length)] ?? 1;
+    else if (gil && p.y > 3 && k.last !== 1 && rnd() < 0.55) pick = 1;
+    else {
+      // REVISI v14: hindari mengulang 2 jurus terakhir agar pola Enkidu lebih bervariasi
+      const pool2 = pool.filter((x) => x !== k.last2);
+      const P = pool2.length ? pool2 : pool;
+      pick = P[Math.floor(rnd() * P.length)] ?? 1;
+    }
   }
+  k.last2 = k.last;
   k.last = pick;
   enkStart(g, e, k, pick, gil);
   // Overdrive: jurus disambung mulus (jeda sangat pendek)
-  k.cd = (pick === 12 ? 2.4 : 1.7 + rnd() * 1.0) * cdMul * (k.od ? 0.55 : 1);
+  k.cd = (pick === 12 ? 2.4 : 1.3 + rnd() * 1.8) * cdMul * (k.od ? 0.55 : 1) * (gBreak ? 0.5 : 1);
 }
 function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, gil: boolean) {
   const p = g.p,
@@ -18501,14 +18721,22 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         if (i % 3 === 0) sfx(g, "gil_spear");
       }
   } else if (sk.k === 12) {
-    // REVISI ENUMA ELISH (Enkidu): banyak portal emas-hijau terbuka di tanah → Enkidu MELOMPAT sangat tinggi bersama rantainya →
-    // berubah menjadi UJUNG RANTAI EMAS RAKSASA → jatuh seperti meteor MENGEJAR pemain sejauh apapun (dash untuk lolos di detik
-    // terakhir) dengan ribuan rantai sebagai ekor → hantaman + AoE tanaman tumbuh di sekitarnya.
+    // REVISI v14 ENUMA ELISH (Enkidu): Enkidu larut menjadi SATU RANTAI EMAS RAKSASA yang MENYAMBUNG dari portal asal —
+    // kepala naik melengkung (tinggi dinerf agar lengkungnya terlihat dari jauh), lalu menukik MULUS (kurva Bezier yang
+    // tangennya kontinu) mengejar pemain sejauh apapun. Bila pemain TERBANG (Gilgamesh di udara), rantai MENUSUK KE ATAS.
+    // Ukuran rantai sama dari pangkal sampai ujung. Setelah menghantam, rantai memudar dari UJUNG ke pangkal, lalu portal menutup.
     const U = A.s12,
       L1 = U.leap,
-      C = L1 + U.charge * Math.min(1.25, W),
-      T2 = C + U.fall;
+      C = L1 + U.charge * Math.min(1.25, W);
     if (at(0.01)) {
+      sk.ox = e.x;
+      sk.oz = e.z;
+      sk.tr = [e.x, 0, e.z];
+      sk.dx = 0;
+      sk.dy = 1;
+      sk.dz = 0;
+      sk.hitT = -1;
+      const tot = sk.dur + U.fallMax - U.fall + U.fade + U.portalFade;
       for (let i = 0; i < U.portals; i++) {
         const a = (i / U.portals) * TAU * 2,
           r = 4 + (i % 6) * 3;
@@ -18518,96 +18746,168 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           s: i,
         });
       }
-      practiceVfx(g, 0, e.x, 0, e.z, { dur: L1 + 0.6, r: 8, s: 1 }); // REVISI: portal Enuma lebih RAKSASA
+      // portal RAKSASA asal rantai — tetap terbuka sampai rantai habis memudar
+      practiceVfx(g, 0, e.x, 0, e.z, { dur: tot, r: 8, s: 1 });
       g.banner = { text: "ENUMA ELISH — ENKIDU MENJADI RANTAI SURGAWI!", t: 2.2 };
     }
-    // target terus mengikuti pemain sampai hantaman
-    sk.tx = p.x;
-    sk.tz = p.z;
-    if (sk.t < L1) {
-      const u = sk.t / L1;
-      e.y = U.height * (1 - (1 - u) * (1 - u));
-      k.form = 0;
-    } else if (sk.t < C) {
-      e.y = U.height;
-      const f = 1 - Math.exp(-3.2 * dt);
-      e.x += (p.x - e.x) * f;
-      e.z += (p.z - e.z) * f;
-      k.form = Math.min(1, (sk.t - L1) / Math.min(0.8, C - L1));
-    } else if (sk.t < T2) {
-      if (at(C + 0.001)) {
-        g.banner = { text: "METEOR RANTAI MENGEJAR — DASH DI DETIK TERAKHIR!", t: 1.4 };
-        sfx(g, "king_chain");
+    const ox = sk.ox ?? e.x,
+      oz = sk.oz ?? e.z,
+      tr = sk.tr ?? (sk.tr = [ox, 0, oz]);
+    const air = p.y > 3,
+      tyP = air ? p.y + 1 : 0;
+    let hx = e.x,
+      hy = e.y,
+      hz = e.z;
+    const fl = sk.fl ?? U.fall,
+      T2 = C + fl;
+    if ((sk.hitT ?? -1) < 0) {
+      if (sk.t < L1) {
+        // naik dari portal: sedikit condong ke arah pemain agar lengkungan sudah terbentuk sejak awal
+        const u = sk.t / L1,
+          ue = 1 - (1 - u) * (1 - u),
+          ddx = p.x - ox,
+          ddz = p.z - oz,
+          dl = Math.hypot(ddx, ddz) || 1;
+        hx = ox + (ddx / dl) * U.lean * ue * ue;
+        hz = oz + (ddz / dl) * U.lean * ue * ue;
+        hy = U.height * ue;
+        k.form = Math.min(1, sk.t / (L1 * 0.6));
+      } else if (sk.t < C) {
+        // puncak: kepala melengkung pelan ke arah pemain (laju terbatas → lengkung halus, bukan belok mendadak)
+        const ddx = p.x - e.x,
+          ddz = p.z - e.z,
+          dl = Math.hypot(ddx, ddz) || 1,
+          mv = Math.min(dl * 0.5, U.drift * dt * (0.4 + 0.6 * Math.min(1, (sk.t - L1) / 0.6)));
+        hx = e.x + (ddx / dl) * mv;
+        hz = e.z + (ddz / dl) * mv;
+        hy = U.height + Math.sin(((sk.t - L1) / (C - L1)) * Math.PI) * U.crest;
+        k.form = 1;
+      } else if (sk.t < T2) {
+        if (!sk.c0) {
+          // awal tukikan: kunci titik awal & titik kendali searah tangen kepala (kurva menyambung tanpa patahan)
+          const d0 = Math.hypot(p.x - e.x, tyP - e.y, p.z - e.z);
+          const f2 = Math.max(U.fall, Math.min(U.fallMax, U.fall * (d0 / 26)));
+          sk.fl = f2;
+          sk.dur += f2 - U.fall + U.fade;
+          sk.air = air;
+          const s0 = d0 * 0.38;
+          sk.c0 = [e.x, e.y, e.z, e.x + (sk.dx ?? 0) * s0, e.y + (sk.dy ?? 0) * s0, e.z + (sk.dz ?? 0) * s0];
+          g.banner = {
+            text: air ? "RANTAI SURGAWI MENUSUK KE LANGIT!" : "METEOR RANTAI MENGEJAR — DASH DI DETIK TERAKHIR!",
+            t: 1.4,
+          };
+          sfx(g, "king_chain");
+        }
+        const c0 = sk.c0,
+          u0 = Math.min(1, (sk.t - C) / (sk.fl ?? U.fall)),
+          uu = u0 * u0 * (0.55 + 0.45 * u0),
+          u = uu;
+        // target terus diperbarui (mengejar sejauh apapun)
+        const ex2 = p.x,
+          ey2 = air ? tyP : 0,
+          ez2 = p.z;
+        const a1 = (1 - uu) * (1 - uu),
+          a2 = 2 * (1 - uu) * uu,
+          a3 = uu * uu;
+        hx = a1 * c0[0]! + a2 * c0[3]! + a3 * ex2;
+        hy = Math.max(0, a1 * c0[1]! + a2 * c0[4]! + a3 * ey2);
+        hz = a1 * c0[2]! + a2 * c0[5]! + a3 * ez2;
+        k.form = 1;
+        if (rnd() < dt * 20) g.shake = Math.max(g.shake, 0.25 + u0 * 0.4);
       }
-      const u = (sk.t - C) / U.fall;
-      e.y = U.height * (1 - u * u);
-      k.form = 1;
-      const dx = p.x - e.x,
-        dz = p.z - e.z,
-        d = Math.hypot(dx, dz),
-        mv = Math.min(d, U.homing * dt);
-      if (d > 0.01) {
-        e.x += (dx / d) * mv;
-        e.z += (dz / d) * mv;
+      // arah kepala = tangen gerak (dihaluskan)
+      const vx = hx - e.x,
+        vy = hy - e.y,
+        vz = hz - e.z,
+        vl = Math.hypot(vx, vy, vz);
+      if (vl > 1e-4) {
+        const kk = 1 - Math.exp(-10 * dt);
+        sk.dx = (sk.dx ?? 0) + (vx / vl - (sk.dx ?? 0)) * kk;
+        sk.dy = (sk.dy ?? 1) + (vy / vl - (sk.dy ?? 1)) * kk;
+        sk.dz = (sk.dz ?? 0) + (vz / vl - (sk.dz ?? 0)) * kk;
+        const nl = Math.hypot(sk.dx, sk.dy, sk.dz) || 1;
+        sk.dx /= nl;
+        sk.dy /= nl;
+        sk.dz /= nl;
       }
-      if (rnd() < dt * 20) g.shake = Math.max(g.shake, 0.25 + u * 0.4);
+      e.x = hx;
+      e.y = hy;
+      e.z = hz;
+      const lx = tr[tr.length - 3]!,
+        ly = tr[tr.length - 2]!,
+        lz = tr[tr.length - 1]!;
+      if (Math.hypot(hx - lx, hy - ly, hz - lz) > U.trStep && tr.length < 3 * 400) tr.push(hx, hy, hz);
     }
-    if (at(T2)) {
-      e.y = 0;
+    if (sk.c0 && (sk.hitT ?? -1) < 0 && sk.t >= T2) {
+      sk.hitT = sk.t;
       const x = e.x,
-        z = e.z,
-        dd = Math.hypot(p.x - x, p.z - z);
-      if (p.iframe <= 0 && p.y < 3) {
-        if (dd < U.r) hurt(g, e.atk * U.dmg, false);
-        else if (dd < U.ring) hurt(g, e.atk * U.ringDmg, false);
+        z = e.z;
+      tr.push(e.x, e.y, e.z);
+      if (sk.air) {
+        // tusukan ke udara: kena bila kepala rantai menembus tubuh pemain (abaikan reduksi −50% jurus Ea)
+        const dd = Math.hypot(p.x - e.x, p.y + 1 - e.y, p.z - e.z);
+        if (enkIfr(g) <= 0 && dd < U.airR) enkHurt(g, e.atk * U.dmg, true);
+        practiceVfx(g, 25, e.x, Math.max(0, e.y - 1), e.z, { dur: 1.2, r: U.r * 0.8, s: 0 });
+        addFx(g, FX.RING, e.x, e.y, e.z, 0.8, U.r * 1.6, 0, 9);
+        puff(g, 9, e.x, e.y, e.z, 40, 12);
+        g.shake = 1.1;
+        sfx(g, "holy_boom");
+      } else {
+        e.y = 0;
+        const dd = Math.hypot(p.x - x, p.z - z);
+        if (enkIfr(g) <= 0 && p.y < 3) {
+          if (dd < U.r) enkHurt(g, e.atk * U.dmg, true);
+          else if (dd < U.ring) enkHurt(g, e.atk * U.ringDmg, true);
+        }
+        practiceVfx(g, 7, x, 0, z, { dur: 1.6, r: U.ring, s: 0 });
+        practiceVfx(g, 0, x, 0, z, { dur: U.recover + 0.8, r: U.r, s: 1 });
+        for (let i = 0; i < 4; i++)
+          practiceVfx(g, 21, x, 0, z, { dur: 1.1 + i * 0.35, r: U.ring * (1 + i * 0.5), s: i });
+        practiceVfx(g, 25, x, 0, z, { dur: 1.8, r: U.r * 1.1, s: 0 });
+        const CR = U.r * 0.85;
+        practiceVfx(g, 26, x, 0, z, { dur: U.recover + 3, r: CR, s: rnd() * TAU });
+        const NC = 11;
+        for (let i = 0; i < NC; i++) {
+          const a = (i / NC) * TAU + (rnd() - 0.5) * 0.4,
+            r0 = CR * 0.7,
+            L = U.ring * (0.25 + rnd() * 0.3);
+          practiceVfx(g, 24, x + Math.cos(a) * r0, 0, z + Math.sin(a) * r0, {
+            x2: x + Math.cos(a) * (r0 + L),
+            z2: z + Math.sin(a) * (r0 + L),
+            dur: U.recover + 2.5,
+            r: 0.6 + rnd() * 0.5,
+            s: i,
+          });
+        }
+        addFx(g, FX.RING, x, 0.1, z, 1, U.ring, 0, 9);
+        addFx(g, FX.QUAKE, x, 0, z, 1, 6, 0, 9);
+        puff(g, 7, x, 0.5, z, 60, 14);
+        puff(g, 9, x, 0.8, z, 40, 12);
+        g.shake = 1.4;
+        sfx(g, "holy_boom");
       }
-      practiceVfx(g, 7, x, 0, z, { dur: 1.6, r: U.ring, s: 0 });
-      practiceVfx(g, 0, x, 0, z, { dur: U.recover + 0.8, r: U.r, s: 1 });
-      // REVISI: tanpa pohon/padang tanaman — RETAKAN BUMI membara menjalar + LEDAKAN emas-giok berlapis saat ujung rantai jatuh
-      for (let i = 0; i < 4; i++)
-        practiceVfx(g, 21, x, 0, z, { dur: 1.1 + i * 0.35, r: U.ring * (1 + i * 0.5), s: i });
-      practiceVfx(g, 25, x, 0, z, { dur: 1.8, r: U.r * 1.1, s: 0 });
-      // REVISI v2: bekas jatuhan lebih rapi — kawah hangus bundar + 11 retakan tipis bergerigi menjalar dari TEPI kawah
-      const CR = U.r * 0.85;
-      practiceVfx(g, 26, x, 0, z, { dur: U.recover + 3, r: CR, s: rnd() * TAU });
-      const NC = 11;
-      for (let i = 0; i < NC; i++) {
-        const a = (i / NC) * TAU + (rnd() - 0.5) * 0.4,
-          r0 = CR * 0.7,
-          L = U.ring * (0.25 + rnd() * 0.3);
-        practiceVfx(g, 24, x + Math.cos(a) * r0, 0, z + Math.sin(a) * r0, {
-          x2: x + Math.cos(a) * (r0 + L),
-          z2: z + Math.sin(a) * (r0 + L),
-          dur: U.recover + 2.5,
-          r: 0.6 + rnd() * 0.5,
-          s: i,
-        });
-      }
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU + rnd() * 0.5,
-          r = U.plantR * (0.35 + rnd() * 0.45);
-        practiceVfx(g, 25, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, {
-          dur: 1.2 + rnd() * 0.5,
-          r: U.r * (0.35 + rnd() * 0.2),
-          s: i + 1,
-        });
-      }
-      addFx(g, FX.RING, x, 0.1, z, 1, U.ring, 0, 9);
-      addFx(g, FX.QUAKE, x, 0, z, 1, 6, 0, 9);
-      puff(g, 7, x, 0.5, z, 60, 14);
-      puff(g, 9, x, 0.8, z, 40, 12);
-      g.shake = 1.4;
-      sfx(g, "holy_boom");
     }
-    if (sk.t > T2) {
-      k.form = Math.max(0, 1 - (sk.t - T2) / 0.6);
-      // AoE tanaman: duri akar & sulur yang tumbuh melukai berkala selama pemulihan
-      const ti = Math.floor((sk.t - T2) / U.plantTick),
-        tp = Math.floor((t0 - T2) / U.plantTick);
-      if (t0 > T2 && ti !== tp && Math.hypot(p.x - e.x, p.z - e.z) < U.plantR && p.iframe <= 0)
-        hurt(g, e.atk * U.plantDmg, false);
+    const hitT = sk.hitT ?? -1;
+    if (hitT >= 0) {
+      const af = sk.t - hitT;
+      if (sk.air) {
+        // rantai tetap di udara (ujung di atas) sambil memudar dari ujung → Enkidu muncul kembali di portal asal
+        if (af >= U.fade) {
+          e.x = ox;
+          e.z = oz;
+          e.y = 0;
+          k.form = Math.max(0, 1 - (af - U.fade) / 0.4);
+        } else k.form = 1;
+      } else {
+        e.y = 0;
+        k.form = Math.max(0, 1 - af / 0.6);
+        const ti = Math.floor(af / U.plantTick),
+          tp = Math.floor((af - dt) / U.plantTick);
+        if (af > dt && ti !== tp && Math.hypot(p.x - e.x, p.z - e.z) < U.plantR && enkIfr(g) <= 0)
+          enkHurt(g, e.atk * U.plantDmg, false);
+      }
+      if (af - dt < 0.3 && af >= 0.3) k.vulnT = U.recover;
     }
-    if (at(T2 + 0.3)) k.vulnT = U.recover;
   }
   if (k.sk === sk && sk.t >= sk.dur) {
     k.sk = null;
@@ -18615,6 +18915,10 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     if (sk.k === 12) {
       k.form = 0;
       e.y = 0;
+      if (sk.air && sk.ox !== undefined) {
+        e.x = sk.ox;
+        e.z = sk.oz ?? e.z;
+      }
     }
   }
 }
