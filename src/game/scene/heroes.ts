@@ -2,7 +2,7 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, FIRMAN, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, XBAL, gilQPhase, gilTPhase } from "../rules";
+import { ARTHUR_E, ENKIDU, FIRMAN, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, XBAL, gilQPhase, gilTPhase } from "../rules";
 import { goldAuraMaterial, merodachHD, treasureBuilders, treasureGeometries } from "./treasury";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
@@ -1641,10 +1641,12 @@ export function gilgamesh(): HeroView & { rig: Rig } {
       r.armL.rotation.set(0.35,0,0.7);fores[0]!.rotation.x=-0.8;
     }
   }
+  let eaSc=0;
   return {root:r.root,rig:r,update(g,a,emit){r.body.rotation.y=0;
     const hero=Array.isArray((g as Partial<Game>).heroes);
     const dt=Math.min(1/30,Math.max(1/240,a.dt||1/60)),t=a.t,mv=a.mv,still=1-Math.min(1,mv*2.5);
-    const inAir=!!g.gate||!!g.ea||!!g.gilBreak||!!g.gobWall||(hero&&!!(g as Game).gilEaSk)||g.p.y>1.8;
+    const clc=hero?(g as Game).practice?.clash??null:null,clOn=!!clc&&clc.ph>0;
+    const inAir=clOn||!!g.gate||!!g.ea||!!g.gilBreak||!!g.gobWall||(hero&&!!(g as Game).gilEaSk)||g.p.y>1.8;
     walkPose(r,a,inAir?0.08:0.5,inAir?0.04:0.32);
     // REVISI FIX: pose khusus (Enuma Elish / Raungan / Merodach) memutar kaki ke samping (sumbu y/z) — walkPose hanya
     // mengatur sumbu x, jadi sisa putaran itu tertinggal (kaki masih MENGANGKANG setelah ulti). Reset tiap frame ke netral.
@@ -1663,14 +1665,45 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     // REVISI v10: saat T, Ea BELUM ada selama kolom sirkuit — baru keluar dari portal emas (tumbuh dari genggaman)
     // REVISI v19 T: Ea baru ada setelah bola emas berubah jadi portal (P6) — keluar dari portal di genggaman
     // REVISI v19 Q: Ea naik keluar dari portal emas DI ANTARA KAKI (QP.A→QP.B) sebelum digenggam
-    const eaGrow=bk&&!e?cl((bk.t-TP.P6-GIL_T.gate*0.1)/(GIL_T.gate*0.65)):e?(e.t<QP.A?0:0.35+0.65*sm((e.t-QP.A)/GIL_Q.portal)):1;
+    // REVISI v20: Ea saat ADU Enuma Elish — keluar dari portal di genggaman (fase 3), lalu memudar setelah adu selesai
+    const clEa=!clOn?0:clc!.ph===3?sm(clc!.t/0.9):clc!.ph===4?1:clc!.ph===5?((clc!.win??0)>0?1-sm((clc!.t-2.2)/0.5):1-sm((clc!.t-0.3)/0.5)):0;
+    const eaGrow=clOn?clEa:bk&&!e?cl((bk.t-TP.P6-GIL_T.gate*0.1)/(GIL_T.gate*0.65)):e?(e.t<QP.A?0:sm((e.t-QP.A)/GIL_Q.portal)):1;
     // REVISI: jurus Ea (E Sumbu Badai / F Pilar Pemisah Langit) & R Ea "Bor Dimensi" (Merodach versi Ea)
     const es=hero?(g as Game).gilEaSk??null:null,mdEa=!!md?.ea;
-    const eaMode=hero&&!!(g as Game).gilEaKey&&!e&&!bk&&!md&&!wall&&!g.gate&&!es;
-    ea.visible=((!!e?e.t>=QP.A:!!bk&&bk.t>=TP.P6&&eaGrow>0.01)||eaMode||!!es||mdEa)&&(!md||mdEa);ea.scale.setScalar(0.02+0.98*eaGrow*eaGrow*(3-2*eaGrow));
+    const eaMode=!clOn&&hero&&!!(g as Game).gilEaKey&&!e&&!bk&&!md&&!wall&&!g.gate&&!es;
+    // REVISI v20 MULUS: skala Ea tidak lagi meloncat (muncul/hilang instan) — selalu tumbuh & menyusut halus
+    const eaOn=clOn?clEa>0.01:((!!e?e.t>=QP.A:!!bk&&bk.t>=TP.P6&&eaGrow>0.01)||eaMode||!!es||mdEa)&&(!md||mdEa);
+    const eaWant=eaOn?0.02+0.98*eaGrow*eaGrow*(3-2*eaGrow):0;
+    eaSc+=(eaWant-eaSc)*(1-Math.exp(-(eaWant>eaSc?12:16)*dt));if(Math.abs(eaWant-eaSc)<0.003)eaSc=eaWant;
+    ea.visible=eaSc>0.025;ea.scale.setScalar(Math.max(0.02,eaSc));
     ea.position.y=e&&e.t<QP.B?-0.31-(1-sm((e.t-QP.A)/GIL_Q.portal))*1.25:-0.31;
     meroGrp.visible=!!md&&!mdEa;if(md)meroAuraMat.opacity=0.18+Math.sin(a.t*6)*0.06;
-    if(bk&&!e){
+    if(clOn){
+      // REVISI v20 ADU KEKUATAN vs Enkidu: pose sendiri yang mulus per fase (dulu hanya pose melayang umum tanpa Ea)
+      const C=ENKIDU.clash,ph=clc!.ph,ct=clc!.t,wn=clc!.win??0;
+      const D=Math.hypot(clc!.ex-clc!.gx,clc!.ez-clc!.gz)||C.dist;
+      const aimA=Math.atan2(D,g.p.y+2.5);
+      r.legL.rotation.set(-0.18,0,0.08);r.legR.rotation.set(0.1,0,-0.08);shins[0]!.rotation.x=0.3;shins[1]!.rotation.x=0.22;
+      const rest=()=>{r.armR.rotation.set(-0.3,0,-0.35);fores[1]!.rotation.x=-0.25;r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.2;r.head.rotation.set(0.1,0,0);r.torso.rotation.set(0.06,0,0);};
+      const recoil=()=>{r.armR.rotation.set(0.35,0,-0.9);fores[1]!.rotation.x=-0.4;r.armL.rotation.set(0.35,0,0.9);fores[0]!.rotation.x=-0.4;r.head.rotation.set(-0.3,0,0);r.torso.rotation.set(-0.28,0,0);r.legL.rotation.x=0.35;r.legR.rotation.x=0.5;};
+      if(ph===1){const u=sm(ct/C.rise);
+        r.armR.rotation.set(lerp(-0.25,-1.0,u),0,lerp(-0.3,-0.75,u));r.armL.rotation.set(lerp(-0.25,-1.0,u),0,lerp(0.3,0.75,u));fores[0]!.rotation.x=fores[1]!.rotation.x=-0.25;r.head.rotation.set(-0.12,0,0);r.torso.rotation.set(-0.05,0,0);}
+      else if(ph===6){if(wn>0){r.armR.rotation.set(-1.35,0,-0.4);fores[1]!.rotation.x=-0.1;r.armL.rotation.set(-0.9,0,0.8);fores[0]!.rotation.x=-0.2;r.head.rotation.set(-0.05,0,0);r.torso.rotation.set(0.1,0,0);}else if(ct>C.gobHit-0.2)recoil();else{r.armR.rotation.set(-1.0,0,-0.75);r.armL.rotation.set(-1.0,0,0.75);fores[0]!.rotation.x=fores[1]!.rotation.x=-0.25;}}
+      else if(ph===2){r.armR.rotation.set(-0.35,0,-1.15);fores[1]!.rotation.x=-0.2;r.armL.rotation.set(0.25,0,0.6);fores[0]!.rotation.x=-1.2;r.head.rotation.set(0.1,-0.35,0);r.torso.rotation.set(0.04,-0.15,0);}
+      else if(ph===3){
+        // Ea keluar dari portal di samping kanan → digenggam & diangkat tinggi selama mengisi → diturunkan membidik titik tabrakan
+        const up=sm((ct-0.8)/0.8),aim=sm((ct-(C.charge-0.7))/0.7);
+        const rx=lerp(lerp(-0.35,-PI+0.15,up),-Math.max(0.05,aimA-0.2),aim),rz=lerp(lerp(-1.15,-0.1,up),-0.14,aim);
+        r.armR.rotation.set(rx,0,rz);fores[1]!.rotation.x=lerp(-0.2,-0.06,up);r.armL.rotation.set(lerp(0.25,0.3,aim),0,lerp(0.6,0.35,aim));fores[0]!.rotation.x=lerp(-1.2,-0.8,aim);
+        r.head.rotation.set(lerp(lerp(0.1,-0.35,up),0.2,aim),lerp(-0.35,0,up),0);r.torso.rotation.set(lerp(lerp(0.04,-0.08,up),0.18,aim),lerp(-0.15,0,up),0);}
+      else if(ph===4||ph===5&&wn>0&&ct<2.2){const tr=Math.sin(t*41)*0.025;
+        r.armR.rotation.set(-Math.max(0.05,aimA-0.2)+tr,0,-0.14);fores[1]!.rotation.x=-0.06;r.armL.rotation.set(-0.6,0,0.45);fores[0]!.rotation.x=-0.9;r.head.rotation.set(0.22,0,0);r.torso.rotation.set(0.2,0,0);
+        r.legL.rotation.x=-0.35;r.legR.rotation.x=0.3;}
+      else if(ph===5&&wn<0&&ct>C.pierce*0.8)recoil();
+      else rest();
+      const fast=ph===3?(ct<0.9?4:8+30*sm((ct-0.9)/1.2)):ph===4?45:ph===5?20:0;segs.forEach((sg,i)=>{sg.rotation.y+=a.dt*fast*(i%2?-1:1)*(1+i*0.3);});
+      glow.material.opacity=ph>=3&&ph<=5?0.7+Math.sin(a.t*40)*0.2:0.2;glow.scale.setScalar(ph===4?3.5:2.2);
+    }else if(bk&&!e){
       // REVISI v19 T: tangan kanan terulur ke portal SAMPING → kunci Ea keluar & digenggam → kunci DIANGKAT ke langit →
       // garis merah → menyusut jadi bola emas → portal → Ea keluar → raungan
       r.legL.rotation.set(-0.15,0,0.1);r.legR.rotation.set(0.12,0,-0.1);shins[0]!.rotation.x=0.25;shins[1]!.rotation.x=0.2;
@@ -1768,7 +1801,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     }
     // ---- haluskan semua sendi (tidak patah-patah) — hanya untuk hero playable (boss mengatur pose sendiri)
     if(hero){
-      const k=1-Math.exp(-(md?26:bk||e||wall?16:11)*dt);
+      const k=1-Math.exp(-(clOn?7:md?26:bk||e||wall?16:11)*dt);
       smJ.forEach((o,i)=>{const j=i*3;if(!smInit){smP[j]=o.rotation.x;smP[j+1]=o.rotation.y;smP[j+2]=o.rotation.z;}
         smP[j]=smP[j]!+(o.rotation.x-smP[j]!)*k;smP[j+1]=smP[j+1]!+(o.rotation.y-smP[j+1]!)*k;smP[j+2]=smP[j+2]!+(o.rotation.z-smP[j+2]!)*k;
         o.rotation.set(smP[j]!,smP[j+1]!,smP[j+2]!);});
