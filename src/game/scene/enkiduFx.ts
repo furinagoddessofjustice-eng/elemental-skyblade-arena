@@ -374,7 +374,7 @@ export function createEnkiduFx() {
   };
 
   // ---------- RANTAI emas beraura hijau + UJUNG TOMBAK emas ----------
-  const LINKS = 7200;
+  const LINKS = 9600; // REVISI v21: pool rantai diperbesar — rantai kecil dari portal tidak lagi terpotong saat memanjang
   const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 6, 12);
   const link = inst(
     linkGeo,
@@ -1192,6 +1192,9 @@ export function createEnkiduFx() {
   const meteorJade = new THREE.Mesh(meteorBody.geometry, add(JADE, 0.12));
   meteorJade.scale.setScalar(6.2);
   meteor.add(meteorJade);
+  // REVISI v21: kilau emas di titik menyatu rantai kecil → rantai raksasa
+  const mergeFlare = glowSprite(0xffe7a0, 9, 0);
+  root.add(mergeFlare);
   const meteorGlow = glowSprite(0xffe08a, 14, 0.7);
   meteor.add(meteorGlow);
   const meteorGlow2 = glowSprite(0x9dffc0, 30, 0.35);
@@ -1285,8 +1288,9 @@ export function createEnkiduFx() {
   const camWorld = new THREE.Vector3();
   // REVISI v20 ENUMA ELISH: titik MENYATU — rantai-rantai kecil dari portal naik & bertemu di sini, lalu dari titik ini ke
   // atas baru menjadi SATU rantai raksasa (ukuran mata rantai = kerah ujung tombak raksasa)
-  const mergeP = new THREE.Vector3();
-  const MERGE_H = 8;
+  const mergeP = new THREE.Vector3(),
+    mergeT = new THREE.Vector3();
+  let mergeSk: unknown = null;
   return {
     root,
     update(g: Game, t: number, _dt: number, cam?: THREE.Camera) {
@@ -1304,24 +1308,95 @@ export function createEnkiduFx() {
       V.clash = pr?.clash?.ph ?? 0;
       if (cam) cam.getWorldQuaternion(camQ);
       else camQ.identity();
+      // REVISI v21 ENUMA ELISH: rantai-rantai kecil dari SEMUA portal terus mengalir naik menyusuri jalur kepala
+      // (berpilin, makin rapat ke atas) dan baru MENYATU jadi satu rantai raksasa di PUNCAK lengkung — tepat saat kepala
+      // mulai berbelok menukik ke bawah. Sebelum menukik, rantai kecil bertemu di pangkal ujung tombak raksasa.
       let mergeOk = false,
-        mergeIdx = -1;
+        mergeIdx = -1,
+        bundK = 0,
+        bundTr: number[] | null = null;
       {
         const s0 = pr?.enk.sk;
         if (enk && s0 && s0.k === 12 && s0.tr && s0.tr.length >= 3) {
-          const tr0 = s0.tr;
-          for (let i = 0; i < tr0.length / 3; i++)
-            if (tr0[i * 3 + 1]! >= MERGE_H) {
-              mergeIdx = i;
-              break;
+          const tr0 = s0.tr,
+            m0 = tr0.length / 3,
+            c0 = s0.c0;
+          bundTr = tr0;
+          if (c0) {
+            let best = 1e18;
+            for (let i = 0; i < m0; i++) {
+              const d = (tr0[i * 3]! - c0[0]!) ** 2 + (tr0[i * 3 + 1]! - c0[1]!) ** 2 + (tr0[i * 3 + 2]! - c0[2]!) ** 2;
+              if (d < best) {
+                best = d;
+                mergeIdx = i;
+              }
             }
-          if (mergeIdx >= 0) mergeP.set(tr0[mergeIdx * 3]!, tr0[mergeIdx * 3 + 1]!, tr0[mergeIdx * 3 + 2]!);
-          else mergeP.set(enk.x, enk.y + 1, enk.z);
+            mergeT.set(tr0[mergeIdx * 3]!, tr0[mergeIdx * 3 + 1]!, tr0[mergeIdx * 3 + 2]!);
+          } else {
+            mergeIdx = m0 - 1;
+            let dx = s0.dx ?? 0,
+              dy = s0.dy ?? 1,
+              dz = s0.dz ?? 0;
+            const dl = Math.hypot(dx, dy, dz) || 1;
+            dx /= dl;
+            dy /= dl;
+            dz /= dl;
+            mergeT.set(enk.x - dx * 9.1, Math.max(0.5, enk.y - dy * 9.1), enk.z - dz * 9.1);
+          }
+          if (mergeSk !== s0) {
+            mergeSk = s0;
+            mergeP.copy(mergeT);
+          } else mergeP.lerp(mergeT, 1 - Math.exp(-7 * Math.max(0.001, _dt || 1 / 60)));
+          const hitT0 = s0.hitT ?? -1,
+            af0 = hitT0 >= 0 ? s0.t - hitT0 : -1;
+          bundK = af0 < 0 ? sm2(s0.t / 0.6) : 1 - sm2((af0 - ENKIDU.s12.fade * 0.6) / (ENKIDU.s12.fade * 0.6 + 0.3));
           mergeOk = true;
-        }
+        } else mergeSk = null;
       }
+      /** satu rantai kecil: dari portal (vx,vz) berpilin menyusuri jalur kepala sampai titik menyatu */
+      const bundleChain = (vx: number, vz: number, ph: number, sc: number, ext: number) => {
+        if (!bundTr || ext <= 0.01) return;
+        const tr = bundTr,
+          mi = Math.max(0, mergeIdx),
+          ox = tr[0]!,
+          oz = tr[2]!,
+          ofx0 = vx - ox,
+          ofz0 = vz - oz,
+          dirS = ph % 2 ? 1 : -1,
+          N = 20;
+        let px = vx,
+          py = 0.05,
+          pz = vz;
+        for (let j = 1; j <= N; j++) {
+          const u = (j / N) * ext,
+            f = u * mi,
+            i0 = Math.min(mi, Math.floor(f)),
+            i1 = Math.min(mi, i0 + 1),
+            w = f - i0;
+          let bx = tr[i0 * 3]! + (tr[i1 * 3]! - tr[i0 * 3]!) * w,
+            by = tr[i0 * 3 + 1]! + (tr[i1 * 3 + 1]! - tr[i0 * 3 + 1]!) * w,
+            bz = tr[i0 * 3 + 2]! + (tr[i1 * 3 + 2]! - tr[i0 * 3 + 2]!) * w;
+          const me = sm2((u - 0.8) / 0.2);
+          bx += (mergeP.x - bx) * me;
+          by += (mergeP.y - by) * me;
+          bz += (mergeP.z - bz) * me;
+          const k = Math.pow(1 - u, 1.2),
+            a = u * 2.8 * dirS + Math.sin(t * 0.9 + ph) * 0.12,
+            ca = Math.cos(a),
+            sa = Math.sin(a),
+            wb = Math.sin(u * PI * 3 + t * 3.5 + ph) * 0.7 * Math.sin(u * PI);
+          const x = bx + (ofx0 * ca - ofz0 * sa) * k + wb * ca,
+            y = Math.max(0.05, by + Math.sin(u * PI) * 0.6 * k),
+            z = bz + (ofx0 * sa + ofz0 * ca) * k + wb * sa;
+          chainLine(px, py, pz, x, y, z, sc * (1 + u * 0.45));
+          px = x;
+          py = y;
+          pz = z;
+        }
+      };
       void camWorld;
       np = nl = nt = nh = nr = nv = 0;
+      mergeFlare.material.opacity = 0;
       ng = na = nc = nrk = ncr = 0;
       for (const b of booms) b.g.visible = false;
       for (const tr of trees) tr.visible = false;
@@ -1786,12 +1861,11 @@ export function createEnkiduFx() {
               // REVISI: SEMUA portal melepas rantai (dulu hanya separuh → ada portal kosong tanpa rantai)
               if (enk) {
                 const ext = sm2((v.t - (v.s % 6) * 0.05) / 0.7);
-                // REVISI v20: rantai KECIL dari tiap portal menuju titik menyatu (bukan langsung ke tubuh Enkidu)
+                // REVISI v21: rantai KECIL dari tiap portal TERUS mengalir naik menyusuri jalur kepala sampai titik menyatu
+                // (puncak lengkung) — tidak berkurang saat Enkidu makin tinggi
                 if (ext > 0.01) {
-                  const mx = mergeOk ? mergeP.x : enk.x,
-                    my = mergeOk ? mergeP.y : enk.y + 1,
-                    mz = mergeOk ? mergeP.z : enk.z;
-                  curveChain(v.x, 0, v.z, mx, my, mz, ext, 1.2, t * 4 + v.s, 1.0, 0.3);
+                  if (mergeOk) bundleChain(v.x, v.z, v.s, 1.0, ext * bundK);
+                  else curveChain(v.x, 0, v.z, enk.x, enk.y + 1, enk.z, ext, 1.2, t * 4 + v.s, 1.0, 0.3);
                 }
               }
               // REVISI: rumput tipis & tanaman kecil tumbuh DI LUAR portal (melewati cincin giok), bukan di atas portal
@@ -1938,24 +2012,32 @@ export function createEnkiduFx() {
             m = tr.length / 3,
             i0 = Math.max(0, mergeIdx),
             stp = Math.max(1, Math.ceil((m - i0) / 130));
-          if (mergeIdx >= 0) for (let i = i0; i < m; i += stp) rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+          // rantai RAKSASA hanya setelah kepala mulai menukik: dari titik menyatu (puncak) → kepala
+          const diving = !!sk.c0 && mergeIdx >= 0 && mergeIdx < m - 1;
+          if (diving) {
+            rawPush(mergeP.x, mergeP.y, mergeP.z);
+            for (let i = i0 + 1; i < m; i += stp) rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+          }
           {
-            const bk = af < 0 ? sm2(sk.t / 0.6) : Math.min(1, frac * 4),
-              ox0 = sk.ox ?? tr[0]!,
+            // berkas rantai kecil bagian dalam (lebih tebal) dari portal raksasa asal
+            const ox0 = sk.ox ?? tr[0]!,
               oz0 = sk.oz ?? tr[2]!;
-            if (bk > 0.01)
-              for (let i = 0; i < 7; i++) {
-                const a = (i / 7) * TAU + t * 0.6;
-                curveChain(ox0 + Math.cos(a) * 3.6, 0.1, oz0 + Math.sin(a) * 3.6, mergeP.x, mergeP.y, mergeP.z, bk, 1.6, t * 2.5 + i * 0.9, 1.3 + (i % 2) * 0.35, 0.25);
+            if (bundK > 0.01)
+              for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * TAU + t * 0.35;
+                bundleChain(ox0 + Math.cos(a) * 3.6, oz0 + Math.sin(a) * 3.6, i, 1.45 + (i % 2) * 0.3, bundK);
               }
           }
           const hx = af < 0 ? enk.x : tr[tr.length - 3]!,
             hy = af < 0 ? enk.y : tr[tr.length - 2]!,
             hz = af < 0 ? enk.z : tr[tr.length - 1]!;
-          if (mergeIdx >= 0) {
+          if (diving) {
             rawPush(hx, hy, hz);
             if (frac > 0.005) pathChain(frac, SC, false);
           }
+          mergeFlare.position.copy(mergeP);
+          mergeFlare.material.opacity = 0.55 * bundK * (diving ? 1 : 0.6) * (0.85 + Math.sin(t * 9) * 0.15);
+          mergeFlare.scale.setScalar(9 + Math.sin(t * 6) * 0.8);
           meteor.visible = tipK > 0.01;
           if (meteor.visible) {
             const f = tipK;
