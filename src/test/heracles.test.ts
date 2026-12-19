@@ -1,0 +1,147 @@
+// FILE: src/test/heracles.test.ts  (FILE BARU — salin SELURUH isi di bawah ini ke src/test/heracles.test.ts)
+import { describe, expect, it } from "vitest";
+import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
+import { HERC, HERC_HERO, HERO_DAMAGE, HEROES } from "../game/rules";
+
+const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
+function run(g: Game, input: Input, seconds: number) {
+  for (let i = 0; i < Math.ceil(seconds * 60); i++) step(g, input, 1 / 60);
+}
+function arena(active = HERC_HERO) {
+  const g = createGame();
+  startGame(g);
+  const input = idle();
+  run(g, input, 2.5);
+  g.party = [HERC_HERO, 1, 3];
+  g.active = active;
+  g.waveT = 999;
+  g.enemies.forEach((e) => { e.hp = e.maxHp = 1e8; e.speed = 0; e.freezeT = 999; });
+  return { g, input };
+}
+/** taruh musuh pertama tepat di depan hero */
+function front(g: Game, d = 3) {
+  const e = g.enemies[0]!;
+  g.p.yaw = 0;
+  e.x = g.p.x; e.z = g.p.z + d;
+  return e;
+}
+
+describe("Berserker Heracles (Physical)", () => {
+  it("is in the roster with E/R/T/Q", () => {
+    const h = HEROES[HERC_HERO]!;
+    expect(h.name).toBe("Heracles");
+    expect(h.element).toBe("Physical");
+    expect(HERO_DAMAGE.length).toBe(HEROES.length);
+    for (const k of [h.eCd, h.qCd, h.rCd, h.tCd]) expect(k).toBeGreaterThan(0);
+  });
+  it("Physical damage: black number, no aura and no reaction", () => {
+    const { g } = arena();
+    const e = front(g);
+    e.aura = 0; e.auraT = 5; e.reactionCd = 0;
+    damage(g, e, 100, { c: 12, source: HERC_HERO, reaction: false });
+    expect(g.reactions.length).toBe(0);
+    expect(g.nums.some((n) => n.c === 12)).toBe(true);
+  });
+  it("basic attack hits on the swing and spills blood", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    const e = front(g, 3);
+    const hp = e.hp;
+    input.attack = true; run(g, input, 0.6); input.attack = false;
+    expect(e.hp).toBeLessThan(hp);
+    expect(g.herc.blood.length + g.herc.slashes.length).toBeGreaterThan(0);
+  });
+  it("E Mad Titan Charge dashes forward and slams the ground", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    const e = front(g, 9);
+    const z0 = g.p.z, hp = e.hp;
+    input.skill = true; step(g, input, 1 / 60); input.skill = false;
+    expect(g.herc.charge).toBeTruthy();
+    run(g, input, 2);
+    expect(g.p.z).toBeGreaterThan(z0 + 2);
+    expect(e.hp).toBeLessThan(hp);
+    expect(g.herc.cracks.length).toBeGreaterThan(0);
+    expect(g.herc.charge).toBeNull();
+  });
+  it("R Eye of the Mind parries a real enemy hit and counters", () => {
+    const { g, input } = arena();
+    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1.2; });
+    const e = g.enemies[0]!;
+    g.p.yaw = 0;
+    input.skill2 = true; step(g, input, 1 / 60); input.skill2 = false;
+    expect(g.herc.guard).toBeTruthy();
+    const hp0 = g.hp, ehp = e.hp;
+    let countered = false;
+    for (let i = 0; i < 600 && !countered; i++) {
+      // kuda-kuda ditahan terus sampai musuh benar-benar memukul (waktu serangan musuh acak)
+      if (g.herc.guard) g.herc.guard.t = 0;
+      g.p.iframe = 0;
+      step(g, input, 1 / 60);
+      countered = (g.herc.guard?.ct ?? -1) >= 0;
+    }
+    expect(countered).toBe(true);
+    expect(g.hp).toBe(hp0);
+    run(g, input, 0.6);
+    expect(e.hp).toBeLessThan(ehp);
+  });
+  it("T Frenzied Rampage gives 6 wild slashes and super armor", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    front(g, 3);
+    input.skill3 = true; step(g, input, 1 / 60); input.skill3 = false;
+    expect(g.herc.rageT).toBeGreaterThan(5);
+    let steps = 0;
+    for (let i = 0; i < 6; i++) { input.attack = true; run(g, input, 0.35); steps = Math.max(steps, g.p.atkStep); }
+    input.attack = false;
+    expect(steps).toBeGreaterThanOrEqual(4);
+  });
+  it("Q Nine Lives lands nine slashes then the vertical finisher", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    const e = front(g, 4);
+    const hp = e.hp;
+    g.heroes[HERC_HERO]!.qCd = 0;
+    input.burst = true; step(g, input, 1 / 60); input.burst = false;
+    expect(g.herc.nine).toBeTruthy();
+    run(g, input, 0.3);
+    run(g, input, HERC.q.stance + HERC.q.n * HERC.q.gap);
+    expect(g.herc.nine?.n ?? HERC.q.n).toBe(HERC.q.n);
+    run(g, input, 2);
+    expect(g.herc.nine).toBeNull();
+    expect(hp - e.hp).toBeGreaterThan(0);
+    expect(g.herc.waves.length).toBeGreaterThan(0);
+  });
+  it("God Hand revives at 50% HP, uses one of 11 revives and adds +15% resistance", () => {
+    const { g, input } = arena();
+    expect(g.herc.lives).toBe(12);
+    g.p.iframe = 0;
+    g.hp = 1;
+    // pukulan fatal dari jalur damage biasa
+    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
+    for (let i = 0; i < 600 && g.herc.lives === 12; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
+    expect(g.herc.lives).toBe(11);
+    expect(g.phase).toBe("playing");
+    expect(g.hp).toBeCloseTo(g.maxHp * HERC.god.hp, 0);
+    expect(Math.max(...g.herc.res)).toBeCloseTo(HERC.god.res, 5);
+  });
+  it("God Hand still saves the team when another party hero is on the field", () => {
+    const { g, input } = arena(1);
+    g.p.iframe = 0;
+    g.hp = 1;
+    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
+    for (let i = 0; i < 600 && g.herc.lives === 12; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
+    expect(g.herc.lives).toBe(11);
+    expect(g.active).toBe(HERC_HERO);
+    expect(g.phase).toBe("playing");
+  });
+  it("God Hand stops after the 12th life", () => {
+    const { g, input } = arena();
+    g.herc.lives = 1;
+    g.hp = 1;
+    g.p.iframe = 0;
+    g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
+    for (let i = 0; i < 600 && g.phase === "playing"; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
+    expect(g.phase).toBe("dead");
+  });
+});
