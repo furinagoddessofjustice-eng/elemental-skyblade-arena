@@ -1,3 +1,4 @@
+// FILE: src/game/rules.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/game/rules.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/rules.ts)
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
@@ -1481,9 +1482,9 @@ export const PHYSICAL_EL = 11;
 /**
  * Berserker Heracles (Physical). Damage dikali HERO_DAMAGE[11]. Tubuh 1,45× tinggi & ±2× lebar hero manusia.
  *  - Serang biasa: 4 tebasan Nameless Axe-Sword yang berat (diagonal, balik, sapuan, hantaman tanah).
- *  - PASIF "God Hand: Twelve Labors": 12 nyawa (1 + 11 kebangkitan). Damage fatal saat Heracles aktif → bangkit 50% HP,
+ *  - PASIF "God Hand: Twelve Labors" (HANYA Heracles): 12 nyawa. Damage fatal saat Heracles sendiri aktif → bangkit 50% HP,
  *    +15% resistansi terhadap elemen serangan (elemen region/boss) yang membunuhnya (menumpuk, maks `resMax`).
- *  - E "Mad Titan Charge": raungan → menerjang lurus (musuh di jalur terpental) → angkat senjata → hantam tanah.
+ *  - E "Titan Ram": raungan → MELUNCUR jauh dengan bahu di depan (mendobrak); musuh kecil terpental, musuh besar = benturan.
  *  - R "Eye of the Mind": kuda-kuda 1,5 dtk; serangan yang masuk DITANGKIS → raungan + tebasan vertikal balasan.
  *  - T "Frenzied Rampage": 6 dtk Super Armor (tidak tersentak, damage masuk dikurangi) + serangan jadi 6 tebasan liar cepat.
  *  - Q "Nine Lives: Shooting the Hundred Heads": 9 tebasan super cepat bersudut beda → tebasan vertikal pamungkas → shockwave.
@@ -1509,10 +1510,11 @@ export const HERC = {
     range: 5.4,
     half: 1.4,
   },
-  e: { roar: 0.45, dash: 0.42, dist: 14, w: 2.4, dashDmg: 240, knock: 4.5, lift: 0.35, slamDmg: 680, slamR: 7 },
+  /** REVISI E "Titan Ram": meluncur JAUH dengan bahu (mendobrak) — 24 m dalam 0,62 dtk, benturan di ujung/di musuh besar */
+  e: { roar: 0.3, dash: 0.62, dist: 24, w: 2.6, dashDmg: 320, knock: 5, ramDmg: 820, ramR: 6.5, rec: 0.45 },
   r: { dur: 1.5, swing: 0.34, rise: 0.14, dmg: 950, range: 7, half: 0.7, stun: 1.2, iframe: 0.5, whiff: 0.25 },
   t: { dur: 6, armor: 0.3 },
-  q: { stance: 0.55, gap: 0.15, n: 9, raise: 0.5, slam: 0.22, after: 0.75, range: 7.5, dmg: 600, finDmg: 4200, finR: 9, waveR: 15, waveDmg: 1200 },
+  q: { stance: 0.55, gap: 0.13, n: 9, raise: 0.5, slam: 0.2, after: 0.75, range: 7.5, ring: 3.2, leap: 4.2, dmg: 600, finDmg: 4200, finR: 9, waveR: 15, waveDmg: 1200 },
   god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
@@ -2688,13 +2690,15 @@ export const ENKIDU = {
     homing: 7.5,
     /** REVISI v14 rantai menyambung: condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
      *  jarak titik jejak, radius tusukan ke udara, lama rantai memudar (ujung → pangkal) & portal menutup */
-    lean: 5,
-    drift: 9,
-    crest: 2.5,
+    /** REVISI Enuma Elish v2: naik lurus lalu busur kait (jari-jari `arcR`, sudut `arcA` rad ≈ 130°) → tukik lurus;
+     *  rantai MENANCAP `hold` dtk lalu memudar dari ujung ke portal selama `fade`, baru portal menutup */
+    arcR: 6,
+    arcA: 2.3,
+    hold: 0.6,
     fallMax: 1.8,
     trStep: 0.6,
     airR: 4.5,
-    fade: 1.4,
+    fade: 1.9,
     portalFade: 0.6,
     r: 6.5,
     ring: 15,
