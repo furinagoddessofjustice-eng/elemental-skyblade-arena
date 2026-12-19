@@ -126,7 +126,11 @@ describe("Gilgamesh vs Enkidu power clash", () => {
     expect(c()?.ph).toBe(1);
     run(g, ENKIDU.clash.rise);
     expect(g.p.y).toBeGreaterThan(ENKIDU.clash.height * 0.9);
-    run(g, ENKIDU.clash.gate + 0.7);
+    // adu Gate vs Age SEIMBANG → baru lanjut ke Enuma Elish
+    run(g, ENKIDU.clash.gate + 0.55);
+    c()!.score = 0;
+    c()!.bal = 0;
+    run(g, 0.15);
     expect(c()?.ph).toBe(2);
     practiceClashPress(g);
     expect(c()?.ph).toBe(3);
@@ -155,8 +159,12 @@ describe("Gilgamesh vs Enkidu power clash", () => {
         step(g, idle(), 1 / 60);
       }
     };
-    mash(ENKIDU.clash.rise + ENKIDU.clash.gate + 0.7);
-    if (c()?.ph === 2) practiceClashPress(g);
+    mash(ENKIDU.clash.rise + ENKIDU.clash.gate + 0.55);
+    c()!.score = 0;
+    c()!.bal = 0;
+    run(g, 0.15);
+    expect(c()?.ph).toBe(2);
+    practiceClashPress(g);
     expect(c()?.ph).toBe(3);
     const hp = e.hp,
       ghp = g.hp;
@@ -165,5 +173,38 @@ describe("Gilgamesh vs Enkidu power clash", () => {
     run(g, ENKIDU.clash.pierce + 0.1);
     expect(e.hp).toBeLessThan(hp - e.maxHp * 0.5);
     expect(g.hp).toBe(ghp);
+  });
+  it("Gate vs Age: Gilgamesh kalah (tidak menekan) → jatuh terpental & −50% HP, tanpa fase Enuma", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const { g, e } = gym();
+    expect(practiceClash(g)).toBe(true);
+    const c = () => g.practice!.clash;
+    practiceClashPress(g);
+    const ghp = g.hp,
+      ehp = e.hp;
+    run(g, ENKIDU.clash.rise + ENKIDU.clash.gate + 0.7);
+    expect(c()?.ph).toBe(6);
+    expect(c()?.win).toBe(-1);
+    run(g, ENKIDU.clash.gobHit + 0.1);
+    expect(g.hp).toBeLessThanOrEqual(ghp - g.maxHp * 0.49);
+    expect(e.hp).toBeGreaterThanOrEqual(ehp);
+    run(g, ENKIDU.clash.gobRes);
+    expect(c()).toBeNull();
+    expect(g.p.y).toBeLessThan(1);
+  });
+  it("Gate vs Age: menekan cepat → Gate of Babylon mendominasi, Enkidu −50% HP", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const { g, e } = gym();
+    expect(practiceClash(g)).toBe(true);
+    const c = () => g.practice!.clash;
+    practiceClashPress(g);
+    for (let i = 0; i < (ENKIDU.clash.rise + ENKIDU.clash.gate + 0.7) * 60; i++) {
+      if (i % 3 === 0) practiceClashPress(g);
+      step(g, idle(), 1 / 60);
+    }
+    expect(c()?.ph).toBe(6);
+    expect(c()?.win).toBe(1);
+    run(g, ENKIDU.clash.gobHit + 0.1);
+    expect(e.hp).toBeLessThanOrEqual(e.maxHp * 0.51);
   });
 });
