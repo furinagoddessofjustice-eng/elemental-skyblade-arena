@@ -148,6 +148,13 @@ export function createEaVortexFx() {
   root.add(ground);
   const glow = glowSprite(0xff2412, 9, 0),
     core = glowSprite(0xfff0e0, 3, 0);
+  // REVISI: MATA BOR di UJUNG Ea — kerucut cahaya merah-emas menusuk ke DEPAN dari pucuk Ea, berputar, + cincin tekanan di depannya
+  const spearGeo = new THREE.ConeGeometry(1, 1, 18, 1, true).rotateX(PI / 2).translate(0, 0, 0.5);
+  const spearA = new THREE.Mesh(spearGeo, add(0xff2a14, 0)),
+    spearB = new THREE.Mesh(spearGeo, add(0xffd890, 0)),
+    spearK = new THREE.Mesh(spearGeo, new THREE.MeshBasicMaterial({ color: 0x050002, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const pressRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), add(0xffb070, 0));
+  root.add(spearA, spearB, spearK, pressRing);
   root.add(glow, core);
   const burst = Array.from({ length: 4 }, () => {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64).rotateX(-PI / 2), add(0xffa080));
@@ -312,7 +319,34 @@ export function createEaVortexFx() {
       glow.material.opacity = 0.45 * on;
       glow.scale.setScalar(R * 3 + Math.sin(t * 20) * 0.4);
       core.position.set(ox, oy, oz);
-      core.material.opacity = 0.5 * on;
+      core.material.opacity = 0.75 * on;
+      core.scale.setScalar(3.4 + Math.sin(t * 25) * 0.4);
+      {
+        // ujung runcing di depan (arah terjangan), pangkal tepat di pucuk Ea
+        const SL = 3.2 + Math.sin(t * 18) * 0.25,
+          SR = R * 0.42;
+        v.set(ox + fx, oy, oz + fz);
+        for (const [m, w, l, op] of [
+          [spearK, 1.12, 0.92, 0.45],
+          [spearA, 1, 1, 0.85],
+          [spearB, 0.55, 1.12, 0.6],
+        ] as const) {
+          m.visible = on > 0.01;
+          m.position.set(ox, oy, oz);
+          m.lookAt(v);
+          m.rotateZ(t * (m === spearB ? -14 : 11));
+          // kerucut: pangkal lebar di Ea → runcing di depan
+          m.scale.set(SR * w, SR * w, SL * l);
+          (m.material as THREE.MeshBasicMaterial).opacity = op * on;
+        }
+        // geometri kerucut ConeGeometry: puncak di +Z setelah rotasi → pangkal di pucuk Ea
+        pressRing.visible = on > 0.01;
+        const pf = (t * 2.4) % 1;
+        pressRing.position.set(ox + fx * (1 + pf * 3), oy, oz + fz * (1 + pf * 3));
+        pressRing.lookAt(ox + fx * 10, oy, oz + fz * 10);
+        pressRing.scale.setScalar(SR * (1.4 - pf * 0.8));
+        (pressRing.material as THREE.MeshBasicMaterial).opacity = 0.7 * on * (1 - pf);
+      }
       // petir merah & hitam menyambar di sepanjang topan mendatar
       boltT -= dt;
       while (boltT <= 0 && on > 0.3) {
