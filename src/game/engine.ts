@@ -826,6 +826,10 @@ export interface HercState {
   waves: { x: number; z: number; t: number; r: number; k: number }[];
   /** REVISI: garis kilat merah antar posisi Nine Lives (gerak dewa yang terlalu cepat untuk dilihat) */
   streaks: { x1: number; z1: number; x2: number; z2: number; y: number; t: number }[];
+  /** REVISI v3: BEKAS TEBASAN memanjang di tanah (gores dalam bercahaya merah) — Nine Lives, counter & alur Titan Ram */
+  scars: { x: number; z: number; yaw: number; len: number; w: number; t: number }[];
+  /** REVISI v3: dorongan mundur halus (termasuk world boss) — kecepatan meluruh selama `t` detik */
+  knocks: { id: number; vx: number; vz: number; t: number }[];
 }
 export interface FirmanState {
   bullets: {
@@ -1126,6 +1130,8 @@ export function createGame(): Game {
       cracks: [],
       waves: [],
       streaks: [],
+      scars: [],
+      knocks: [],
     },
     lovers: null,
     loversCd: 0,
@@ -18947,6 +18953,34 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           sfx(g, "king_chain");
         }
         const u0 = Math.min(1, Math.max(0, (sk.t - C) / (sk.fl ?? U.fall)));
+        // REVISI v3 AKURASI: ujung jalur (P2 & P3 digeser bersama → bentuk lengkung tetap) terus mengejar posisi pemain
+        // selama tukikan sampai fraksi `lockAt`; setelah itu dikunci (pemain masih bisa dash di detik terakhir).
+        if (sk.c0 && sk.c0.length >= 12 && u0 < U.lockAt && !sk.air) {
+          const c = sk.c0,
+            ddx = p.x - c[9]!,
+            ddz = p.z - c[11]!,
+            dl = Math.hypot(ddx, ddz),
+            mv = Math.min(dl, U.track * dt);
+          if (dl > 0.02) {
+            const kx = (ddx / dl) * mv,
+              kz = (ddz / dl) * mv;
+            c[6] = c[6]! + kx;
+            c[8] = c[8]! + kz;
+            c[9] = c[9]! + kx;
+            c[11] = c[11]! + kz;
+            sk.lut = enkUltLut(c);
+            sk.tx = c[9]!;
+            sk.tz = c[11]!;
+            const hx = c[9]! - ox,
+              hz = c[11]! - oz,
+              hl = Math.hypot(hx, hz);
+            if (hl > 0.5) {
+              sk.ax = hx / hl;
+              sk.az = hz / hl;
+              sk.aA = Math.atan2(sk.ax, sk.az);
+            }
+          }
+        }
         // mulai dari diam di puncak lalu makin cepat menghantam (kecepatan kontinu, tanpa sentakan)
         const ease = u0 * u0 * (0.45 + 0.55 * u0);
         hs = H + enkUltLen(0, sk.lut) * ease;
@@ -19055,7 +19089,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
 // Damage Physical (angka HITAM, warna 12): tanpa aura & tanpa reaksi elemen. Semua efek visual dibaca heracleFx.
 // =====================================================================================================
 const HERC_HIT: HitOpt = { c: 12, source: HERC_HERO, reaction: false };
-const HERC_CAP = { slashes: 28, blood: 36, splats: 46, cracks: 14, waves: 16 };
+const HERC_CAP = { slashes: 28, blood: 36, splats: 46, cracks: 14, waves: 16, scars: 40, knocks: 24 };
 /** true selama Heracles menerjang / counter / Nine Lives / bangkit (tidak bisa jalan, dash, ganti hero). */
 export function hercBusy(g: Game) {
   const X = g.herc;
@@ -19099,6 +19133,22 @@ function hercCrack(g: Game, x: number, z: number, r: number, k: number) {
   const X = g.herc;
   hercPush(X.cracks, { x, z, t: 0, r, yaw: rnd() * TAU }, HERC_CAP.cracks);
   hercPush(X.waves, { x, z, t: 0, r, k }, HERC_CAP.waves);
+}
+/** REVISI v3: bekas tebasan memanjang di tanah mulai (x,z) ke arah yaw */
+function hercScar(g: Game, x: number, z: number, yaw: number, len: number, w = 0.55) {
+  hercPush(g.herc.scars, { x, z, yaw, len, w, t: 0 }, HERC_CAP.scars);
+}
+/** REVISI v3: dorong mundur musuh (boss juga) sejauh `dist` meter selama ±0,32 dtk — gerak halus, bukan teleport */
+function hercKnock(g: Game, e: Enemy, a: number, dist: number) {
+  const X = g.herc,
+    T = 0.32,
+    v = (dist * 2) / T; // kecepatan awal → meluruh linier ke 0 (jarak total = v·T/2)
+  const old = X.knocks.find((k) => k.id === e.id);
+  if (old) {
+    old.vx = Math.sin(a) * v;
+    old.vz = Math.cos(a) * v;
+    old.t = T;
+  } else hercPush(X.knocks, { id: e.id, vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: T }, HERC_CAP.knocks);
 }
 /** Tebasan Heracles: kerucut/lingkaran dari (ox,oz). Mob terpental & tersentak, semua yang kena berdarah. */
 function hercStrike(
@@ -19156,9 +19206,11 @@ function hercAttack(g: Game, s: number) {
   if (rage) {
     const R = HERC.rage,
       i = s % 6,
-      fin = i === 5;
-    const dur = R.dur[i as 0] ?? 0.28;
-    sched(g, R.hitAt[i as 0] ?? 0.08, () => {
+      fin = i === 5,
+      // REVISI v3: buff kecepatan serang Rampage — durasi & saat kena dipercepat bersama (animasi tetap sinkron)
+      spd = 1 + HERC.t.spd;
+    const dur = (R.dur[i as 0] ?? 0.28) / spd;
+    sched(g, (R.hitAt[i as 0] ?? 0.08) / spd, () => {
       if (g.active !== HERC_HERO) return;
       const tilt = [0.7, -0.7, 0.15, -0.15, 1.2, 1.57][i] ?? 0;
       hercSlash(g, 1.8, 1.5, fin ? 2 : 1, R.range, tilt);
@@ -19285,6 +19337,23 @@ function hercUpdate(g: Game, dt: number) {
   for (const a of X.cracks) a.t += dt;
   for (const a of X.waves) a.t += dt;
   for (const a of X.streaks) a.t += dt;
+  for (const a of X.scars) a.t += dt;
+  if (X.scars.length && X.scars[0]!.t > 6) X.scars = X.scars.filter((a) => a.t < 6);
+  // REVISI v3: dorongan mundur halus (Titan Ram dsb.) — berlaku juga untuk world boss
+  if (X.knocks.length) {
+    for (const k of X.knocks) {
+      if (k.t <= 0) continue;
+      const en = g.enemies.find((e) => e.id === k.id);
+      const T = 0.32,
+        f = Math.max(0, k.t / T);
+      k.t -= dt;
+      if (!en || en.dead) continue;
+      const q = constrainTerrain(g.wave, en.x + k.vx * f * dt, en.z + k.vz * f * dt);
+      en.x = q.x;
+      en.z = q.z;
+    }
+    X.knocks = X.knocks.filter((k) => k.t > 0);
+  }
   if (X.streaks.length && X.streaks[0]!.t > 0.5) X.streaks = X.streaks.filter((a) => a.t < 0.5);
   if (X.slashes.length && X.slashes[0]!.t > 0.6) X.slashes = X.slashes.filter((a) => a.t < 0.6);
   if (X.blood.length && X.blood[0]!.t > 1.4) X.blood = X.blood.filter((a) => a.t < 1.4);
@@ -19314,8 +19383,29 @@ function hercUpdate(g: Game, dt: number) {
       C.iz = z;
       const fx = x + Math.sin(p.yaw) * 1.8,
         fz = z + Math.cos(p.yaw) * 1.8;
-      hercStrike(g, fx, fz, p.yaw, E.ramR, Math.PI, E.ramDmg, { knock: 3.2, stun: 0.8, big: 3 });
+      hercStrike(g, fx, fz, p.yaw, E.ramR, Math.PI, E.ramDmg, { knock: 0, stun: 0.8, big: 3 });
+      // REVISI v3: benturan MEMUKUL MUNDUR semua musuh di area — termasuk WORLD BOSS (lebih pendek, tetap terdorong)
+      for (const en of g.enemies) {
+        if (en.dead || en.spawnT > 0) continue;
+        const dd = Math.sqrt(d2(fx, fz, en.x, en.z));
+        if (dd > E.ramR + en.r + 1) continue;
+        const big = en.kind === 2 || en.r > 1.6;
+        // arah: campuran arah terjang & arah menjauh dari titik benturan (dirata-rata lewat vektor)
+        const ax = Math.sin(p.yaw) + (dd > 0.3 ? (en.x - x) / Math.max(0.3, Math.hypot(en.x - x, en.z - z)) : 0),
+          az = Math.cos(p.yaw) + (dd > 0.3 ? (en.z - z) / Math.max(0.3, Math.hypot(en.x - x, en.z - z)) : 0);
+        hercKnock(g, en, Math.atan2(ax, az), (big ? E.bossKb : E.ramKb) * (1 - 0.35 * Math.min(1, dd / (E.ramR + en.r + 1))));
+        en.hitT = Math.max(en.hitT, 0.35);
+      }
       hercCrack(g, fx, fz, E.ramR, 1);
+      // alur bekas terjangan: dua parit panjang di tanah dari titik awal sampai benturan
+      {
+        const L = Math.hypot(x - C.sx, z - C.sz),
+          cx = Math.cos(p.yaw),
+          sx = -Math.sin(p.yaw);
+        if (L > 2)
+          for (const sd of [-0.7, 0.7]) hercScar(g, C.sx + cx * sd, C.sz + sx * sd, p.yaw, L, 0.45);
+        for (let k = 0; k < 5; k++) hercScar(g, fx, fz, p.yaw + (k - 2) * 0.42, E.ramR * (0.7 + rnd() * 0.5), 0.5);
+      }
       hercPush(X.waves, { x: fx, z: fz, t: 0, r: E.ramR + 2, k: 4 }, HERC_CAP.waves);
       g.shake = Math.max(g.shake, 1.05);
       g.hitstop = Math.max(g.hitstop, 0.1);
@@ -19343,6 +19433,7 @@ function hercUpdate(g: Game, dt: number) {
         hercBlood(g, en.x, en.y + en.r, en.z, p.yaw, 2);
         if (en.kind === 2 || en.r > 1.6) {
           wall = { x: p.x, z: p.z };
+          hercKnock(g, en, p.yaw, 1.5);
           continue;
         }
         const side = angDiff(Math.atan2(en.x - p.x, en.z - p.z), p.yaw) > 0 ? 1 : -1,
@@ -19359,25 +19450,75 @@ function hercUpdate(g: Game, dt: number) {
     }
     if (C.imp >= 0 && C.t >= C.imp + E.rec) X.charge = null;
   }
-  // R: kuda-kuda & counter
+  // R: kuda-kuda & COUNTER BERSERKER (REVISI v3): tangkis → tebasan naik merobek → putaran 360° → lompat hantam tanah
   const G = X.guard;
   if (G) {
     const R = HERC.r;
     G.t += dt;
     if (G.ct >= 0) {
+      const c0 = G.ct;
       G.ct += dt;
-      if (!G.struck && G.ct >= R.rise) {
-        G.struck = true;
-        const fx = p.x + Math.sin(p.yaw) * 2.6,
-          fz = p.z + Math.cos(p.yaw) * 2.6;
-        hercSlash(g, 2, 2.4, 2, R.range, 1.57);
-        hercStrike(g, p.x, p.z, p.yaw, R.range, R.half, R.dmg, { knock: 0.4, stun: R.stun, big: 4, crit: true });
-        hercCrack(g, fx, fz, 5.5, 1);
-        g.shake = Math.max(g.shake, 1.1);
-        g.hitstop = Math.max(g.hitstop, 0.09);
-        sfx(g, "herc_slam");
+      const c1 = G.ct;
+      const tgt = lockTarget(g, R.range + 6);
+      if (tgt && c1 < R.hits[2]) p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
+      // menerjang maju mendekati sasaran selama rangkaian (tidak menembus musuh)
+      if (c1 > R.hits[0] - 0.06 && c1 < R.hits[2]) {
+        const want = tgt ? Math.max(0, Math.sqrt(d2(p.x, p.z, tgt.x, tgt.z)) - tgt.r - 1.6) : 0;
+        const step = Math.min(want, (R.lunge / (R.hits[2] - R.hits[0])) * dt);
+        if (step > 0) {
+          const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * step, p.z + Math.cos(p.yaw) * step);
+          p.x = q.x;
+          p.z = q.z;
+        }
       }
-      if (G.ct >= R.swing + 0.3) X.guard = null;
+      // lompatan sebelum hantaman terakhir
+      const L0 = R.hits[1] + 0.06,
+        L1 = R.hits[2];
+      p.y = c1 > L0 && c1 < L1 ? Math.sin(((c1 - L0) / (L1 - L0)) * Math.PI * 0.85) * R.leap : 0;
+      p.iframe = Math.max(p.iframe, 0.15);
+      const fx = p.x + Math.sin(p.yaw) * 2.6,
+        fz = p.z + Math.cos(p.yaw) * 2.6;
+      for (let i = 0; i < 3; i++) {
+        const at = R.hits[i]!;
+        if (c0 >= at || c1 < at) continue;
+        if (i === 0) {
+          // 1 · tebasan NAIK merobek dari bawah (darah menyembur ke atas)
+          hercSlash(g, 1.9, 1.8, 2, R.range, -1.2);
+          hercStrike(g, p.x, p.z, p.yaw, R.range, 1.0, R.dmgs[0], { knock: 0.8, big: 3 });
+          hercScar(g, p.x + Math.sin(p.yaw) * 1.2, p.z + Math.cos(p.yaw) * 1.2, p.yaw, R.range, 0.4);
+          g.shake = Math.max(g.shake, 0.6);
+          g.hitstop = Math.max(g.hitstop, 0.05);
+          sfx(g, "herc_swing");
+          sfx(g, "herc_flesh");
+        } else if (i === 1) {
+          // 2 · PUTARAN 360° mendatar — menyapu semua di sekeliling
+          hercSlash(g, 0.4, 1.4, 1, R.range, 0.05);
+          hercSlash(g, 0.4, 1.5, 1, R.range * 0.9, Math.PI - 0.05);
+          hercStrike(g, p.x, p.z, p.yaw, R.range, Math.PI, R.dmgs[1], { knock: 1.4, big: 2 });
+          hercPush(X.waves, { x: p.x, z: p.z, t: 0, r: R.range * 0.8, k: 0 }, HERC_CAP.waves);
+          g.shake = Math.max(g.shake, 0.55);
+          g.hitstop = Math.max(g.hitstop, 0.04);
+          sfx(g, "herc_swing");
+        } else {
+          // 3 · LOMPAT & HANTAM TANAH vertikal dua tangan — kritikal, menghentak, tanah terbelah
+          G.struck = true;
+          p.y = 0;
+          hercSlash(g, 2, 2.6, 2, R.range, 1.57);
+          hercStrike(g, p.x, p.z, p.yaw, R.range, R.half, R.dmgs[2], { knock: 0.4, stun: R.stun, big: 5, crit: true });
+          hercStrike(g, fx, fz, p.yaw, 5, Math.PI, R.dmgs[2] * 0.35, { knock: 2, big: 2 });
+          hercCrack(g, fx, fz, 5.5, 1);
+          hercPush(X.waves, { x: fx, z: fz, t: 0, r: 7, k: 4 }, HERC_CAP.waves);
+          for (let k = 0; k < 4; k++) hercScar(g, fx, fz, p.yaw + (k - 1.5) * 0.35, 6 + rnd() * 3, 0.55);
+          g.shake = Math.max(g.shake, 1.25);
+          g.hitstop = Math.max(g.hitstop, 0.1);
+          sfx(g, "herc_slam");
+          sfx(g, "herc_roar");
+        }
+      }
+      if (G.ct >= R.swing) {
+        X.guard = null;
+        p.y = 0;
+      }
     } else if (G.t > R.dur) {
       X.guard = null;
     }
@@ -19415,6 +19556,13 @@ function hercUpdate(g: Game, dt: number) {
       const tilt = [0.8, -0.8, 0.05, 1.25, -1.25, 0.45, -0.45, 1.0, -0.15][i] ?? 0;
       hercSlash(g, 1.9, 1.6 + (i % 3) * 0.25, 3, Q.range, tilt);
       hercStrike(g, N.tx, N.tz, p.yaw, Q.range * 0.55 + 1.5, Math.PI, Q.dmg, { big: 2 });
+      // REVISI v3: tiap tebasan meninggalkan BEKAS GORES panjang di tanah, tembus ke BELAKANG musuh (arah tebasan)
+      {
+        const jit = (rnd() - 0.5) * 0.5,
+          sy = p.yaw + jit,
+          off = (rnd() - 0.5) * 1.6;
+        hercScar(g, N.tx - Math.sin(sy) * 0.8 + Math.cos(sy) * off, N.tz - Math.cos(sy) * 0.8 - Math.sin(sy) * off, sy, 6 + rnd() * 4, 0.5 + rnd() * 0.2);
+      }
       g.shake = Math.max(g.shake, 0.45);
       g.hitstop = Math.max(g.hitstop, 0.02);
       sfx(g, "herc_swing");
@@ -19431,6 +19579,8 @@ function hercUpdate(g: Game, dt: number) {
       hercStrike(g, N.tx, N.tz, p.yaw, Q.finR, Math.PI, Q.finDmg, { knock: 3, stun: 1.5, big: 5, crit: true });
       hercStrike(g, N.tx, N.tz, p.yaw, Q.waveR, Math.PI, Q.waveDmg, { knock: 2 });
       hercPush(X.cracks, { x: N.tx, z: N.tz, t: 0, r: Q.finR + 2, yaw: rnd() * TAU }, HERC_CAP.cracks);
+      // pamungkas: kipas bekas tebasan raksasa membelah tanah di belakang musuh
+      for (let k = 0; k < 5; k++) hercScar(g, N.tx, N.tz, p.yaw + (k - 2) * 0.3, Q.finR + 3 + rnd() * 3, 0.8);
       hercPush(X.waves, { x: N.tx, z: N.tz, t: 0, r: Q.waveR, k: 2 }, HERC_CAP.waves);
       g.shake = Math.max(g.shake, 1.4);
       g.hitstop = Math.max(g.hitstop, 0.12);
