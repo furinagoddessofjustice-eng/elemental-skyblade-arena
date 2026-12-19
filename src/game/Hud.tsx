@@ -34,6 +34,8 @@ import {
   Droplets,
   Sprout,
   Eye,
+  Axe,
+  Skull,
   type LucideIcon,
   createLucideIcon,
 } from "lucide-react";
@@ -65,9 +67,10 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
   { icon: Leaf, text: "text-[#8fdc3a]", ring: "border-[#7ccd2a]", bg: "bg-[#4f9a1c]", title: "Dewi Irminsul · EKSKLUSIF" },
   { icon: Droplets, text: "text-[#5cbcff]", ring: "border-[#3aa8ff]", bg: "bg-[#1d5fa8]", title: "Penyihir Grimoire (Air)" },
   { icon: Flame, text: "text-[#ff8a3a]", ring: "border-[#ff7a1f]", bg: "bg-[#b8401a]", title: "Penguasa Api Purba (Pyro)" },
+  { icon: Axe, text: "text-[#ff4a3a]", ring: "border-[#b0101a]", bg: "bg-[#3a0a0c]", title: "Berserker · God Hand (Physical)" },
 ];
 /** Ikon tombol R & T per hero (yang tidak tercantum pakai ikon rantai). */
-const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen, 10: Flame };
+const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen, 10: Flame, 11: Eye };
 /** REVISI v15: ikon "Raungan Ea" — Ea (tiga ruas silinder + gagang) dengan tiga busur gelombang raungan di depannya. */
 const EaRoar = createLucideIcon("ea-roar", [
   ["path", { d: "M4 21.5h6", key: "p0" }],
@@ -81,7 +84,7 @@ const EaRoar = createLucideIcon("ea-roar", [
   ["path", { d: "M15 4.2a8.5 8.5 0 0 1 0 12", key: "p8" }],
   ["path", { d: "M18 1.8a12 12 0 0 1 0 16.8", key: "p9" }],
 ]) as LucideIcon;
-const T_ICON: Record<number, LucideIcon> = { 4: EaRoar, 8: Flower2, 9: Sword, 10: Footprints };
+const T_ICON: Record<number, LucideIcon> = { 4: EaRoar, 8: Flower2, 9: Sword, 10: Footprints, 11: Skull };
 /** Warna label reaksi (indeks palet). */
 const REACT_TEXT: Record<number, string> = { 0: "text-cryo", 2: "text-obsidian", 3: "text-electro", 4: "text-[#ff7a4a]", 5: "text-emerald-300", 7: "text-[#e2b66a]", 9: "text-[#9be85a]", 10: "text-[#7cc8ff]", 11: "text-[#ff8a3a]" };
 const GHOST_WEAPONS = ["Pedang", "Panah", "Tombak", "Kapak"] as const;
@@ -1348,6 +1351,26 @@ export function Hud() {
         )}
         {s.active === 10 && s.xbalAura > 0 && (
           <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff8a3a] drop-shadow">Aura Api Purba · 7 jurus · reaksi Pyro {s.xbalAura.toFixed(1)}s</div>
+        )}
+        {/* HERO BARU Heracles — God Hand: 11 orb kebangkitan (total 12 nyawa), orb padam satu per satu tiap bangkit */}
+        {s.party.includes(11) && (
+          <div className="mt-0.5 flex items-center gap-1 px-0.5" aria-label={`God Hand: sisa ${s.hercRevives} kebangkitan`}>
+            <span className="text-[8px] font-black tracking-wider text-[#ff5a4a] drop-shadow">GOD HAND</span>
+            <span className="flex gap-[2px]">
+              {Array.from({ length: 11 }, (_, i) => (
+                <span
+                  key={i}
+                  className={`size-[7px] rounded-full border ${i < s.hercRevives ? "border-[#ff8a6a] bg-gradient-to-b from-[#ff6a4a] to-[#6a0008] shadow-[0_0_4px_rgba(255,40,30,0.9)]" : "border-primary-foreground/25 bg-ink/70"}`}
+                />
+              ))}
+            </span>
+            {s.hercRes && <span className="truncate text-[8px] font-bold text-[#ffb09a]/90">Resist {s.hercRes}</span>}
+          </div>
+        )}
+        {s.active === 11 && (s.hercRage > 0 || s.hercGuard) && (
+          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff5a4a] drop-shadow">
+            {s.hercRage > 0 ? `Frenzied Rampage · Super Armor ${s.hercRage.toFixed(1)}s` : "Eye of the Mind · siap menangkis"}
+          </div>
         )}
       </div>
 
