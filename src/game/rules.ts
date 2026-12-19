@@ -2435,7 +2435,8 @@ export const GIL_EA_SK = {
     dmg: 6400,
     w: 3.6,
     gain: 5,
-    zig: 0.3,
+    /** REVISI: 0 = terjangan lurus tanpa belok */
+    zig: 0,
   },
   f: {
     name: "Ea: Pilar Pemisah Langit",
@@ -2479,7 +2480,9 @@ export const ENKIDU = {
   /** REVISI MODE AI: Gilgamesh (AI) vs Enkidu (AI). HP Gilgamesh = HP penuh Enkidu (sama tebal); damage Enkidu ke Gilgamesh
    *  diskalakan sebanding (×`bal` penyeimbang) agar hasilnya tidak menentu. Gilgamesh AI juga memakai KEISTIMEWAAN RAJA
    *  (jurus mode boss) tiap `king` dtk: Armada Gate of Babylon & Hujan Pilar Ea. */
-  auto: { bal: 4.2, keep: 17, king: [14, 22] as [number, number] },
+  /** REVISI v3: `hpMul` = HP Enkidu & Gilgamesh di mode AI dipangkas parah (14%, duel ±1,5–2 menit) agar duel selesai & bisa ditonton sampai akhir;
+   *  `gap` = jeda antarjurus rotasi AI (dtk). */
+  auto: { bal: 1.0, keep: 17, king: [20, 30] as [number, number], hpMul: 0.14, gap: [0.9, 1.6] as [number, number] },
   /** Lawan Gilgamesh: JAUH lebih agresif — cooldown ×cdGil, gerak ×speedGil, jumlah portal/rantai lebih banyak */
   cdGil: 0.5,
   speedGil: 1.4,
@@ -2648,19 +2651,25 @@ export const ENKIDU = {
     hp: 0.6,
     cd: 75,
     wait: 8,
-    rise: 1.4,
-    height: 24,
+    /** REVISI v3: Gilgamesh terbang LEBIH TINGGI (24 → 36), Gate of Babylon setara ulti (portal 240, tembakan lebih rapat) */
+    rise: 1.8,
+    height: 36,
     gate: 7,
-    portalsGil: 150,
-    portalsEnk: 110,
-    rate: 34,
-    fly: 0.75,
+    portalsGil: 240,
+    portalsEnk: 120,
+    rate: 46,
+    fly: 0.8,
     dist: 46,
-    gilUp: 9,
-    gilSpan: 30,
+    gilUp: 8,
+    gilSpan: 36,
     charge: 2.6,
     push: 2.8,
-    boom: 2.6,
+    boom: 3.6,
+    /** REVISI v3: pemenang adu ditentukan tarik-ulur; yang KALAH kehilangan `lose` (60%) HP saat tertusuk (`pierce` dtk
+     *  setelah ledakan dimulai) dan terpental sejauh `knock`. */
+    lose: 0.6,
+    pierce: 0.45,
+    knock: 30,
     boomR: 80,
     dmg: 0.22,
     mash: 0.04,
