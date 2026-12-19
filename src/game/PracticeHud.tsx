@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
 import { ENKIDU, HEROES } from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginPractice, leavePractice, practiceAI, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
+import { beginPractice, leavePractice, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
 import { withLoading } from "./loading";
 
 const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
@@ -143,7 +143,13 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               ))}
             </div>
           </div>
-          {p.gil && p.canClash && (
+          {p.gil && (
+            <button type="button" onClick={() => practiceAuto(!p.auto)}
+              className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}>
+              {p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU"}
+            </button>
+          )}
+          {p.gil && p.canClash && !p.auto && (
             <button type="button" onClick={practiceClashStart}
               className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95">
               ⚔ ADU KEKUATAN vs ENKIDU
@@ -176,24 +182,33 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
   if (!ask && !mash) return null;
   const left = Math.max(0, Math.ceil(C.wait - c.t));
   const enuma = c.ph >= 2;
+  if (p.auto) {
+    // mode AI: tanpa tombol — hanya meter tarik-ulur kecil di pojok
+    return mash ? <div className="pointer-events-none absolute bottom-44 right-3 z-30"><ClashMeter bal={c.bal ?? 0} /></div> : null;
+  }
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-40 z-30 flex flex-col items-center gap-2">
+    <div className="pointer-events-none absolute bottom-44 right-3 z-30 flex flex-col items-end gap-1.5">
       <style>{CLASH_CSS}</style>
       {ask && (
-        <p className="rounded-lg border border-red-400/70 bg-red-950/80 px-3 py-1 text-center font-display text-[11px] font-black tracking-wider text-red-100 shadow-lg">
+        <p className="rounded-md border border-red-400/60 bg-red-950/70 px-2 py-0.5 text-right font-display text-[9px] font-black tracking-wider text-red-100 shadow">
           {c.ph === 0 ? "⚠ ENKIDU MENGAJAK ADU KEKUATAN!" : "⚠ ENKIDU MENARIK ENUMA ELISH DARI BUMI!"} · {left} DTK
         </p>
       )}
       <button type="button" onPointerDown={(ev) => { ev.preventDefault(); practiceClashButton(); }}
         style={{ animation: "clashPulse 0.9s ease-in-out infinite" }}
-        className={`pointer-events-auto rounded-full border-2 px-6 py-3 font-display text-sm font-black tracking-[0.15em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}>
+        className={`pointer-events-auto rounded-full border-2 px-4 py-2 font-display text-[11px] font-black tracking-[0.12em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}>
         {c.ph === 0 ? "ADU GATE OF BABYLON" : c.ph === 2 ? "ENUMA ELISH" : "TEKAN BERULANG!"}
       </button>
-      {mash && (
-        <div className="h-2 w-48 overflow-hidden rounded-full border border-[#ffd257]/50 bg-ink/70">
-          <div className="h-full bg-linear-to-r from-[#ffd257] to-red-500" style={{ width: `${Math.round((c.power / C.maxPower) * 100)}%` }} />
-        </div>
-      )}
+      {mash && <ClashMeter bal={c.bal ?? 0} />}
+    </div>
+  );
+}
+/** Meter tarik-ulur: emas (Gilgamesh) dari kiri, hijau (Enkidu) dari kanan, penanda di titik keseimbangan. */
+function ClashMeter({ bal }: { bal: number }) {
+  const pos = 50 + Math.max(-1, Math.min(1, bal)) * 45;
+  return (
+    <div className="relative h-2 w-40 rounded-full border border-[#ffd257]/50 bg-linear-to-r from-[#ffd257]/70 via-ink/70 to-[#10B981]/70">
+      <span className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded bg-white shadow-[0_0_8px_rgba(255,230,140,.9)] transition-[left] duration-150" style={{ left: `${pos}%` }} />
     </div>
   );
 }
