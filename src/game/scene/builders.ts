@@ -199,5 +199,5 @@ export class PB {
   }
 }
 
-/** 0 cryo, 1 holy, 2 obsidian, 3 electro, 4 merah, 5 angin, 6 netral (Ghost), 7 pasir (Ali), 8 netral, 9 Dendro (Rukkhadevata), 10 Air (Firman, biru laut). */
-export const PALETTE = [0xbfeaff, 0xffd866, 0x3d5296, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff, 0xe2b66a, 0xffffff, 0x8ee04a, 0x3aa8ff, 0xff7a1f];
+/** 0 cryo, 1 holy, 2 obsidian, 3 electro, 4 merah, 5 angin, 6 netral (Ghost), 7 pasir (Ali), 8 netral, 9 Dendro (Rukkhadevata), 10 Air (Firman, biru laut), 11 api (Xbalaque), 12 merah darah (Heracles). */
+export const PALETTE = [0xbfeaff, 0xffd866, 0x3d5296, 0xb46cff, 0xff5a4a, 0x7dffa0, 0xffffff, 0xe2b66a, 0xffffff, 0x8ee04a, 0x3aa8ff, 0xff7a1f, 0xd0101a];
