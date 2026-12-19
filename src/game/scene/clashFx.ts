@@ -187,7 +187,10 @@ export function createClashFx() {
     m.renderOrder = 8;
     root.add(m);
   }
-  const eaOrb = glowSprite(0xff3a20, 1, 0),
+  // REVISI v14: bola cahaya EMAS terang di ujung Ea (seperti ulti playable) + inti putih
+  const eaOrbCore = glowSprite(0xfffbe8, 1, 0);
+  root.add(eaOrbCore);
+  const eaOrb = glowSprite(0xffcf4a, 1, 0),
     enOrb = glowSprite(0xffe08a, 1, 0),
     hitGlow = glowSprite(0xfff4d0, 1, 0),
     hitGlow2 = glowSprite(0xffb040, 1, 0);
@@ -281,8 +284,10 @@ export function createClashFx() {
         dark: true,
         hard: 0.6,
       }),
-      w: 1.25,
-      op: 0.55,
+      w: 9,
+      op: 0.5,
+      r0: 0.08,
+      pw: 0.85,
     },
     {
       m: vortexMaterial({
@@ -295,8 +300,10 @@ export function createClashFx() {
         rim: 0.7,
         hard: 0.7,
       }),
-      w: 1,
+      w: 7.5,
       op: 0.95,
+      r0: 0.08,
+      pw: 0.85,
     },
     {
       m: vortexMaterial({
@@ -308,8 +315,10 @@ export function createClashFx() {
         flow: 5,
         rim: 0.6,
       }),
-      w: 0.62,
+      w: 4.6,
       op: 0.75,
+      r0: 0.1,
+      pw: 0.85,
     },
     {
       m: vortexMaterial({
@@ -322,13 +331,15 @@ export function createClashFx() {
         rim: 0.15,
         hard: 0.1,
       }),
-      w: 0.24,
+      w: 1.7,
       op: 0.9,
+      r0: 0.3,
+      pw: 0.9,
     },
   ];
-  const qGeo = funnelGeometry(0.3, 0.55, 64, 40);
+  // REVISI v14: berkas Ea aduan = berkas Ultimate Ea Gilgamesh PLAYABLE (lapisan, lebar & corong yang sama persis)
   const qLayers = qDefs.map((d, i) => {
-    const me = new THREE.Mesh(qGeo, d.m);
+    const me = new THREE.Mesh(funnelGeometry(d.r0, d.pw), d.m);
     me.frustumCulled = false;
     me.renderOrder = 8 + i;
     me.visible = false;
@@ -580,7 +591,17 @@ export function createClashFx() {
     }
   };
   let boltT = 0,
-    boomLatch = false;
+    boomLatch = false,
+    headInit = false,
+    dirInit = false,
+    pierceLatch = false,
+    eaBoltT = 0;
+  const headS = new THREE.Vector3(),
+    dirS = new THREE.Vector3(0, 1, 0),
+    tanS = new THREE.Vector3(),
+    pierceP = new THREE.Vector3(),
+    v0 = new THREE.Vector3(),
+    v1 = new THREE.Vector3();
   const BC = new THREE.Vector3();
   return {
     root,
@@ -617,9 +638,19 @@ export function createClashFx() {
       for (let i = 0; i < wN.length; i++) wN[i] = aGN[i] = aEN[i] = 0;
       nG = nE = nS = 0;
       // ---------------- FASE GATE vs AGE ----------------
-      const gT = c.ph === 1 ? c.t - C.rise * 0.5 : c.ph >= 2 ? 99 : -1;
+      // REVISI v14: fase 6 = hasil adu Gate vs Age — senjata pemenang membanjiri pihak yang kalah, portal yang kalah padam dulu
+      const ph6 = c.ph === 6,
+        gT = c.ph === 1 ? c.t - C.rise * 0.5 : ph6 ? C.rise * 0.5 + C.gate + 0.6 + c.t : c.ph >= 2 ? 99 : -1;
+      const close6 = ph6 ? 1 - sm((c.t - C.gobRes + 1.0) / 0.9) : 1;
       const gateOpen =
-        c.ph === 1 ? sm((c.t - C.rise * 0.3) / 1) : c.ph === 2 ? 1 - sm(c.t / 0.8) : 0;
+        c.ph === 1
+          ? sm((c.t - C.rise * 0.3) / 1)
+          : c.ph === 2
+            ? 1 - sm(c.t / 0.8)
+            : ph6
+              ? (win < 0 ? 1 - sm((c.t - C.gobHit) / 0.5) : close6)
+              : 0;
+      const ageOpen = ph6 ? (win > 0 ? 1 - sm((c.t - C.gobHit) / 0.5) : close6) : gateOpen;
       gob.begin();
       if (gateOpen > 0.01) {
         for (let i = 0; i < NG; i++) {
@@ -639,7 +670,7 @@ export function createClashFx() {
       gob.end();
       // portal Enkidu di tanah
       let ne = 0;
-      const eOpen = gateOpen;
+      const eOpen = ageOpen;
       if (eOpen > 0.01) {
         for (let i = 0; i < NE; i++) {
           const a = h(i, 7) * TAU,
@@ -673,8 +704,10 @@ export function createClashFx() {
       if (gT > -0.5) {
         const fly = C.fly,
           fall = 0.45,
-          linger = c.ph === 1 ? 99 : Math.max(0, 3 - (c.ph === 2 ? c.t : 3));
-        const mid = 0.5 - (c.bal ?? 0) * C.shift,
+          linger = c.ph === 1 || ph6 ? 99 : Math.max(0, 3 - (c.ph === 2 ? c.t : 3));
+        // titik tabrakan bergeser jelas mengikuti tarik-ulur; fase 6 → terdorong sampai ke pihak yang kalah
+        const mid0 = 0.5 - (c.bal ?? 0) * C.shift,
+          mid = ph6 ? mid0 + ((win > 0 ? 0.96 : 0.04) - mid0) * sm(c.t / C.gobHit) : mid0,
           mx = G.x + (E.x - G.x) * mid,
           mz = G.z + (E.z - G.z) * mid;
         for (let i = 0; i < NW; i++) {
@@ -814,6 +847,9 @@ export function createClashFx() {
       eaOrb.position.copy(tip);
       eaOrb.scale.setScalar(4 + charge * 14 + Math.sin(t * 30) * 0.6);
       eaOrb.material.opacity = charge * 0.85;
+      eaOrbCore.position.copy(tip);
+      eaOrbCore.scale.setScalar(1.5 + charge * 5 + Math.sin(t * 40) * 0.4);
+      eaOrbCore.material.opacity = charge * 0.95;
       enOrb.position.set(E.x, 1.5, E.z);
       enOrb.scale.setScalar(5 + charge * 16);
       enOrb.material.opacity = charge * 0.8;
@@ -913,7 +949,7 @@ export function createClashFx() {
         l.me.visible = qOn > 0.01;
         if (!l.me.visible) return;
         const Lg = Math.max(1, tip.distanceTo(X) * (c.ph === 3 ? 0.25 : 1)),
-          Rg = 7.5 * l.w * Math.max(0.25, qOn);
+          Rg = l.w * Math.max(0.25, qOn) * (1 + Math.sin(t * 24 + i) * 0.03);
         l.me.position.copy(tip);
         l.me.lookAt(X);
         l.me.rotateZ(t * (i % 2 ? -3 : 4));
@@ -921,6 +957,48 @@ export function createClashFx() {
         l.m.uniforms.uTime.value = t;
         l.m.uniforms.uOp.value = l.op * qOn * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1);
       });
+      // REVISI v14 (grafik ulti playable): 2 petir EMAS dari langit menyambar & menyatu di ujung Ea saat mengisi,
+      // lalu petir merah & hitam merayap di sepanjang berkas Ea saat beradu
+      eaBoltT -= dt;
+      if (c.ph === 3 && eaBoltT <= 0) {
+        eaBoltT = 0.06 + Math.random() * 0.05;
+        const side = Math.random() < 0.5 ? -1 : 1,
+          k = sm(c.t / C.charge);
+        boltsY.strike(
+          tip.x + side * (12 - k * 4) + sx * side * 2,
+          tip.y + 17 - k * 4,
+          tip.z + (side > 0 ? -5 : 4),
+          tip.x,
+          tip.y + 0.2,
+          tip.z,
+          0.7 + k * 0.5,
+          0.24,
+          3,
+          0.18,
+        );
+      } else if (c.ph === 4 && push > 0.2 && eaBoltT <= 0) {
+        eaBoltT = 0.03 + Math.random() * 0.03;
+        const f0 = Math.random() * 0.8,
+          f1 = Math.min(1, f0 + 0.1 + Math.random() * 0.2),
+          a0 = Math.random() * TAU,
+          lx2 = X.x - tip.x,
+          ly2 = X.y - tip.y,
+          lz2 = X.z - tip.z,
+          rr0 = 7.5 * (0.08 + 0.92 * Math.pow(f0, 0.85)) * 0.6,
+          rr1 = 7.5 * (0.08 + 0.92 * Math.pow(f1, 0.85)) * 0.6;
+        (Math.random() < 0.55 ? bolts : boltsK).strike(
+          tip.x + lx2 * f0 + Math.cos(a0) * rr0,
+          tip.y + ly2 * f0 + Math.sin(a0) * rr0,
+          tip.z + lz2 * f0,
+          tip.x + lx2 * f1 + Math.cos(a0 + 1.2) * rr1,
+          tip.y + ly2 * f1 + Math.sin(a0 + 1.2) * rr1,
+          tip.z + lz2 * f1,
+          0.55,
+          0.14,
+          2,
+          0.16,
+        );
+      }
       // ---- Enkidu: ujung rantai emas RAKSASA melesat KE ATAS dari portal raksasa, ekor rantai menjuntai ke portal
       const gOn =
         c.ph === 3
@@ -929,9 +1007,14 @@ export function createClashFx() {
             ? 1
             : c.ph === 5
               ? win < 0
-                ? 1 - sm((c.t - 1.5) / 0.5)
+                ? 1 - sm((c.t - P5 - 2.6) / 0.6)
                 : 1 - sm(c.t / 0.45)
               : 0;
+      // REVISI v14: setelah menusuk, rantai TETAP di langit — ujung tombak padam dulu, lalu rantai memudar dari ujung
+      // ke bawah sampai portal, baru portal menutup
+      const holdT = c.ph === 5 && win < 0 ? c.t - P5 : -1,
+        tipFade = holdT < 0 ? 1 : 1 - sm((holdT - 0.5) / 0.45),
+        chainFrac = holdT < 0 ? 1 : 1 - sm((holdT - 0.75) / 1.8);
       bigPortal.visible = gOn > 0.01 || charge > 0.01;
       bigPortal.position.set(E.x, 0.1, E.z);
       bigPortal.rotation.y = t * 0.8;
@@ -942,24 +1025,58 @@ export function createClashFx() {
       bigJade.rotation.y = -t * 0.5;
       bigJade.scale.setScalar((4 + Math.max(gOn, charge) * 14) * 1.02);
       (bigJade.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.max(gOn, charge);
-      giant.visible = giantGlow.visible = gOn > 0.01;
       nL = 0;
+      if (c.ph < 3) headInit = false;
       if (gOn > 0.01) {
         const MS = 9;
         const rise = c.ph === 3 ? sm(c.t / C.charge) : 1;
-        // REVISI v3: dikembalikan ke rantai LAMA (kepala naik tegak lalu melaju ke titik tabrakan, ekor rantai berpilin
-        // menjuntai ke portal). Saat Enkidu menang, kepala menembus sampai menusuk Gilgamesh di langit.
-        const bx = E.x,
-          by = 1.5 + rise * 14,
-          bz = E.z;
-        const hk = c.ph >= 4 ? (c.ph === 5 && win < 0 ? 0.92 + 0.08 * w5 : 0.92) : 0;
-        const hx = bx + (X.x - bx) * hk,
-          hy = by + (X.y - by) * hk,
-          hz = bz + (X.z - bz) * hk;
-        dir
-          .set(c.ph >= 4 ? X.x - bx : 0, c.ph >= 4 ? X.y - by : 1, c.ph >= 4 ? X.z - bz : 0)
-          .normalize();
-        q.setFromUnitVectors(fwd, dir);
+        // REVISI v14: kepala rantai bergerak MULUS (tanpa lompatan antar-fase): naik tegak dari portal, lalu perlahan
+        // condong ke titik tabrakan; arah kepala = tangen kurva badan rantai → tidak ada lagi ujung yang tiba-tiba bengkok.
+        const topY = 1.5 + rise * 14;
+        let hk = 0;
+        if (c.ph === 4) hk = 0.92 * sm(c.t / 0.9);
+        else if (c.ph === 5) hk = win < 0 ? 0.92 + 0.08 * w5 : 0.92 * (1 - sm(c.t / 0.45));
+        if (holdT >= 0) {
+          if (!pierceLatch) {
+            pierceLatch = true;
+            pierceP.copy(X);
+          }
+        } else pierceLatch = false;
+        const tx = holdT >= 0 ? pierceP.x : E.x + (X.x - E.x) * hk,
+          ty = holdT >= 0 ? pierceP.y : topY + (X.y - topY) * hk,
+          tz = holdT >= 0 ? pierceP.z : E.z + (X.z - E.z) * hk;
+        if (!headInit) {
+          headInit = true;
+          headS.set(tx, ty, tz);
+        } else headS.lerp(dir.set(tx, ty, tz), 1 - Math.exp(-(holdT >= 0 ? 30 : 7) * dt));
+        // kurva Bezier: portal → titik kendali tegak di atas portal → kepala
+        const hx = headS.x,
+          hy = headS.y,
+          hz = headS.z;
+        const p0x = E.x,
+          p0y = 0.2,
+          p0z = E.z,
+          cY = Math.max(6, Math.min(hy * 0.85, 16 + hy * 0.4)),
+          p1x = E.x,
+          p1y = cY,
+          p1z = E.z;
+        const bez = (u: number, out: THREE.Vector3) => {
+          const a1 = (1 - u) * (1 - u),
+            a2 = 2 * (1 - u) * u,
+            a3 = u * u;
+          return out.set(a1 * p0x + a2 * p1x + a3 * hx, a1 * p0y + a2 * p1y + a3 * hy, a1 * p0z + a2 * p1z + a3 * hz);
+        };
+        // tangen di ujung kurva
+        tanS.set(hx - p1x, hy - p1y, hz - p1z);
+        if (tanS.lengthSq() < 1e-4) tanS.set(0, 1, 0);
+        tanS.normalize();
+        if (!dirInit) {
+          dirInit = true;
+          dirS.copy(tanS);
+        } else dirS.lerp(tanS, 1 - Math.exp(-9 * dt)).normalize();
+        const tipOn = gOn * tipFade;
+        giant.visible = giantGlow.visible = tipOn > 0.01;
+        q.setFromUnitVectors(fwd, dirS);
         giant.position.set(hx, hy, hz);
         giant.quaternion.copy(q);
         giant.rotateZ(t * 4);
@@ -967,34 +1084,48 @@ export function createClashFx() {
         giantGlow.position.copy(giant.position);
         giantGlow.quaternion.copy(giant.quaternion);
         giantGlow.scale.setScalar(MS * 1.08 * (0.4 + 0.6 * gOn));
-        (giantGlow.material as THREE.MeshBasicMaterial).opacity = 0.45 * gOn;
+        (giantGlow.material as THREE.MeshBasicMaterial).opacity = 0.45 * tipOn;
         giantHalo.position.set(hx, hy, hz);
-        giantHalo.scale.setScalar(22 * gOn + Math.sin(t * 20) * 1.5);
-        giantHalo.material.opacity = 0.55 * gOn;
-        const baseX = hx - dir.x * MS * 0.2,
-          baseY = hy - dir.y * MS * 0.2,
-          baseZ = hz - dir.z * MS * 0.2;
-        for (let i = 0; i < 12; i++) {
-          const a0 = (i / 12) * TAU + t * 0.9,
-            SEG = 14,
-            sc = i % 3 === 0 ? 2.6 : 2;
-          let px = baseX,
-            py = baseY,
-            pz = baseZ;
+        giantHalo.scale.setScalar(22 * tipOn + Math.sin(t * 20) * 1.5 * tipOn);
+        giantHalo.material.opacity = 0.55 * tipOn;
+        // badan rantai UTAMA (ukuran sama dari portal sampai ujung) + 8 rantai berpilin yang MENYATU ke kepala
+        const SEG = 22,
+          uMax = Math.max(0, chainFrac);
+        if (uMax > 0.01) {
+          let prev = bez(0, v0).clone();
           for (let j = 1; j <= SEG; j++) {
-            const u = j / SEG,
-              a = a0 + u * 3,
-              rr = 1 + Math.sin(u * Math.PI) * 6 + u * 8;
-            const x = baseX + (E.x - baseX) * u + Math.cos(a) * rr,
-              y = Math.max(0.2, baseY * (1 - u)),
-              z = baseZ + (E.z - baseZ) * u + Math.sin(a) * rr;
-            chainLine(px, py, pz, x, y, z, sc);
-            px = x;
-            py = y;
-            pz = z;
+            const u = (j / SEG) * uMax,
+              cur = bez(u, v1);
+            chainLine(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z, 3);
+            prev.copy(cur);
+          }
+          for (let i = 0; i < 8; i++) {
+            const a0 = (i / 8) * TAU + t * 0.9,
+              sc = i % 2 === 0 ? 2.1 : 1.7;
+            bez(0, v0);
+            let px = v0.x + Math.cos(a0) * 4,
+              py = v0.y,
+              pz = v0.z + Math.sin(a0) * 4;
+            for (let j = 1; j <= SEG; j++) {
+              const u = (j / SEG) * uMax,
+                a = a0 + u * 5,
+                rr = (1 - u) * (4 + Math.sin(u * Math.PI) * 3) + 0.6;
+              bez(u, v1);
+              const x = v1.x + Math.cos(a) * rr,
+                y = Math.max(0.2, v1.y + Math.sin(a * 0.7) * rr * 0.3),
+                z = v1.z + Math.sin(a) * rr;
+              chainLine(px, py, pz, x, y, z, sc);
+              px = x;
+              py = y;
+              pz = z;
+            }
           }
         }
-      } else giantHalo.material.opacity = 0;
+      } else {
+        giant.visible = giantGlow.visible = false;
+        giantHalo.material.opacity = 0;
+        dirInit = false;
+      }
       links.count = linksGlow.count = nL;
       links.instanceMatrix.needsUpdate = linksGlow.instanceMatrix.needsUpdate = true;
       if (showBeam) {
