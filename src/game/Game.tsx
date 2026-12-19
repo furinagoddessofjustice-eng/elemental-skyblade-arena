@@ -1,18 +1,74 @@
 // FILE: src/game/Game.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Game.tsx)
 // Canvas, single stepper, camera rig and input wiring. The simulation lives in ./engine.
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  Component,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createGame, startGame, startWorldBossTest, step, FX, loversReady, startPractice, setPracticeMode, resetPracticeMeter, practiceStats, setPracticeAI, setPracticeTele, practiceResetBoss, practiceCast, practiceClash, practiceClashPress, clashHeight, type PracticeAI } from "./engine";
+import {
+  createGame,
+  startGame,
+  startWorldBossTest,
+  step,
+  FX,
+  loversReady,
+  startPractice,
+  setPracticeMode,
+  resetPracticeMeter,
+  practiceStats,
+  setPracticeAI,
+  setPracticeTele,
+  practiceResetBoss,
+  practiceCast,
+  practiceClash,
+  practiceClashPress,
+  clashHeight,
+  type PracticeAI,
+} from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
-import { initAudio, play, setMasterVolume, setMusicEnabled, updateChapterBgm, stopGameplayMusic } from "./audio";
+import {
+  initAudio,
+  play,
+  setMasterVolume,
+  setMusicEnabled,
+  updateChapterBgm,
+  stopGameplayMusic,
+} from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { BootCover, Hud, LoadingCover } from "./Hud";
-import { ARENA_NAMES, bossName, DMG_NUM_LIFE, WEATHER_NAMES, weatherIndex, worldArena, WORLD_ATTACKS, MINI_BOSSES, KING, KING_BOSS, KING_HERO, normalizeParty, isFrostStage, isVolcanoStage, isChinaStage, isPersiaStage, isNusantaraStage, isJapanStage, bossesBefore, ascension, BASE_HP } from "./rules";
+import {
+  ARENA_NAMES,
+  bossName,
+  DMG_NUM_LIFE,
+  WEATHER_NAMES,
+  weatherIndex,
+  worldArena,
+  WORLD_ATTACKS,
+  MINI_BOSSES,
+  KING,
+  KING_BOSS,
+  KING_HERO,
+  normalizeParty,
+  isFrostStage,
+  isVolcanoStage,
+  isChinaStage,
+  isPersiaStage,
+  isNusantaraStage,
+  isJapanStage,
+  bossesBefore,
+  ascension,
+  BASE_HP,
+} from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { createRegionFx } from "./scene/regionFx";
@@ -36,7 +92,8 @@ function applyLocks() {
   game.heroLocked = game.heroLocked.map((_, i) => i === KING_HERO && !isKingUnlocked());
   // Hanya 3 hero party (dipilih di lobby) yang ikut ke dalam permainan
   game.party = normalizeParty(useHud.getState().party, game.heroLocked);
-  if (game.heroLocked[game.active] || !game.party.includes(game.active)) game.active = game.party[0] ?? 0;
+  if (game.heroLocked[game.active] || !game.party.includes(game.active))
+    game.active = game.party[0] ?? 0;
 }
 let diagnostics: ReturnType<typeof createFrameProbe> | null = null;
 export const performanceReport = () => diagnostics?.report() ?? "Belum ada frame.";
@@ -76,20 +133,30 @@ const NUM_COLORS = [
 ];
 const _proj = new THREE.Vector3();
 /** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
-const MOBILE = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const MOBILE =
+  typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 /** Error per lapisan dicatat sekali saja (tidak membanjiri konsol) — game tetap berjalan. */
 const guardSeen = new Set<string>();
 function guard(name: string, fn: () => void) {
-  try { fn(); } catch (err) {
-    if (!guardSeen.has(name)) { guardSeen.add(name); console.error(`[game] ${name} error — frame dilewati`, err); }
+  try {
+    fn();
+  } catch (err) {
+    if (!guardSeen.has(name)) {
+      guardSeen.add(name);
+      console.error(`[game] ${name} error — frame dilewati`, err);
+    }
   }
 }
 
 /** Bila terjadi error React/Three yang tak terduga, tampilkan layar pemulihan, bukan layar putih kosong. */
 class CrashGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  override componentDidCatch(err: unknown) { console.error("[game] crash", err); }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch(err: unknown) {
+    console.error("[game] crash", err);
+  }
   override render() {
     if (!this.state.failed) return this.props.children;
     return <RecoverScreen text="Terjadi gangguan grafis." />;
@@ -107,17 +174,21 @@ function FrameDriver({ idle }: { idle: boolean }) {
   const setFrameloop = useThree((st) => st.setFrameloop);
   useEffect(() => {
     setFrameloop("never");
-    let raf = 0, prev = 0, lastDraw = 0, rafMs = 16.7, n = 0;
+    let raf = 0,
+      prev = 0,
+      lastDraw = 0,
+      rafMs = 16.7,
+      n = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const gap = prev ? now - prev : 16.7;
       prev = now;
-      if (gap > 4 && gap < 50) rafMs += (gap - rafMs) * 0.05;       // perkiraan refresh rate layar
+      if (gap > 4 && gap < 50) rafMs += (gap - rafMs) * 0.05; // perkiraan refresh rate layar
       if (document.hidden) return;
       if (idle) {
         if (now - lastDraw < 66) return;
       } else {
-        const k = Math.max(1, Math.floor(16.67 / rafMs + 0.1));      // 60 Hz→1, 90 Hz→1, 120 Hz→2, 144 Hz→2
+        const k = Math.max(1, Math.floor(16.67 / rafMs + 0.1)); // 60 Hz→1, 90 Hz→1, 120 Hz→2, 144 Hz→2
         if (++n % k !== 0) return;
       }
       lastDraw = now;
@@ -132,14 +203,19 @@ function RecoverScreen({ text }: { text: string }) {
   return (
     <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink/95 p-6 text-center text-foreground">
       <p className="font-display text-lg">{text}</p>
-      <p className="text-sm opacity-75">Chapter yang sudah TAMAT tetap tersimpan. Tekan tombol di bawah untuk memuat ulang game.</p>
-      <button type="button" className="rounded-full border border-white/30 bg-white/10 px-6 py-2 font-display" onClick={() => window.location.reload()}>
+      <p className="text-sm opacity-75">
+        Chapter yang sudah TAMAT tetap tersimpan. Tekan tombol di bawah untuk memuat ulang game.
+      </p>
+      <button
+        type="button"
+        className="rounded-full border border-white/30 bg-white/10 px-6 py-2 font-display"
+        onClick={() => window.location.reload()}
+      >
         Muat Ulang
       </button>
     </div>
   );
 }
-
 
 /** Mulai dari lantai `targetWave`. REVISI: `chapterEnd` > 0 = mode chapter (berhenti "TAMAT" setelah lantai itu). */
 export function begin(targetWave = 1, chapterEnd = 0) {
@@ -168,9 +244,21 @@ export function beginWorldBoss(stage: number) {
   if (!startWorldBossTest(game, stage)) return;
   applyLocks();
   held.mouse = held.key = held.touch = false;
-  keys.clear(); joy.x = joy.y = 0;
-  Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, skill2: false, burst: false, dash: false, switchTo: -1 });
-  cam.yaw = 0; cam.pitch = 0.38; cam.zoom = 1.55;
+  keys.clear();
+  joy.x = joy.y = 0;
+  Object.assign(input, {
+    mx: 0,
+    my: 0,
+    attack: false,
+    skill: false,
+    skill2: false,
+    burst: false,
+    dash: false,
+    switchTo: -1,
+  });
+  cam.yaw = 0;
+  cam.pitch = 0.38;
+  cam.zoom = 1.55;
   syncHud();
 }
 
@@ -180,30 +268,75 @@ export function beginPractice(mode: "dummy" | "duel" = "dummy") {
   startPractice(game, mode);
   applyLocks();
   held.mouse = held.key = held.touch = false;
-  keys.clear(); joy.x = joy.y = 0;
-  Object.assign(input, { mx: 0, my: 0, attack: false, skill: false, skill2: false, burst: false, dash: false, switchTo: -1 });
-  cam.yaw = 0; cam.pitch = 0.38; cam.zoom = 1.3;
+  keys.clear();
+  joy.x = joy.y = 0;
+  Object.assign(input, {
+    mx: 0,
+    my: 0,
+    attack: false,
+    skill: false,
+    skill2: false,
+    burst: false,
+    dash: false,
+    switchTo: -1,
+  });
+  cam.yaw = 0;
+  cam.pitch = 0.38;
+  cam.zoom = 1.3;
   useHud.setState({ phase: "playing" });
   syncHud();
 }
-export function practiceMode(mode: "dummy" | "duel") { setPracticeMode(game, mode); syncHud(); }
-export function practiceReset() { resetPracticeMeter(game); syncHud(); }
+export function practiceMode(mode: "dummy" | "duel") {
+  setPracticeMode(game, mode);
+  syncHud();
+}
+export function practiceReset() {
+  resetPracticeMeter(game);
+  syncHud();
+}
 /** REVISI Boss Training Panel (Gym Mode Enkidu) */
-export function practiceAI(ai: PracticeAI) { setPracticeAI(game, ai); syncHud(); }
-export function practiceTele(on: boolean) { setPracticeTele(game, on); syncHud(); }
-export function practiceBossReset() { practiceResetBoss(game); syncHud(); }
-export function practiceSkill(n: number) { practiceCast(game, n); syncHud(); }
+export function practiceAI(ai: PracticeAI) {
+  setPracticeAI(game, ai);
+  syncHud();
+}
+export function practiceTele(on: boolean) {
+  setPracticeTele(game, on);
+  syncHud();
+}
+export function practiceBossReset() {
+  practiceResetBoss(game);
+  syncHud();
+}
+export function practiceSkill(n: number) {
+  practiceCast(game, n);
+  syncHud();
+}
 /** REVISI Gym: panggil tantangan adu kekuatan Enkidu / tekan tombol khusus adu kekuatan */
-export function practiceClashStart() { practiceClash(game); syncHud(); }
-export function practiceClashButton() { practiceClashPress(game); syncHud(); }
+export function practiceClashStart() {
+  practiceClash(game);
+  syncHud();
+}
+export function practiceClashButton() {
+  practiceClashPress(game);
+  syncHud();
+}
 /** Keluar dari arena latihan tanpa menyentuh simpanan story. */
-export function leavePractice() { game.practice = null; game.enemies = []; game.tele = []; game.bfx = []; game.timed = []; game.phase = "menu"; useHud.setState({ phase: "menu", practice: null, paused: false }); }
+export function leavePractice() {
+  game.practice = null;
+  game.enemies = [];
+  game.tele = [];
+  game.bfx = [];
+  game.timed = [];
+  game.phase = "menu";
+  useHud.setState({ phase: "menu", practice: null, paused: false });
+}
 
 function syncHud() {
   const g = game;
   const boss = g.enemies.find((e) => e.kind === 2 && !e.dead);
   const arena = worldArena(g.wave);
-  const envLabel = (arena >= 0 ? ARENA_NAMES[arena] : WEATHER_NAMES[weatherIndex(g.worldKills)]) ?? "";
+  const envLabel =
+    (arena >= 0 ? ARENA_NAMES[arena] : WEATHER_NAMES[weatherIndex(g.worldKills)]) ?? "";
   useHud.setState({
     phase: g.phase,
     hp: g.hp,
@@ -212,13 +345,37 @@ function syncHud() {
     left: g.enemies.length,
     kills: g.kills,
     active: g.active,
-    heroes: g.heroes.map((h) => ({ rCd: h.rCd, tCd: h.tCd ?? 0, fCd: h.fCd ?? 0, eCd: h.eCd, qCd: h.qCd, eT: h.eT, qT: h.qT })),
+    heroes: g.heroes.map((h) => ({
+      rCd: h.rCd,
+      tCd: h.tCd ?? 0,
+      fCd: h.fCd ?? 0,
+      eCd: h.eCd,
+      qCd: h.qCd,
+      eT: h.eT,
+      qT: h.qT,
+    })),
     switchCd: g.switchCd,
     loversOn: loversReady(g),
     loversCd: g.loversCd,
     loversActive: !!g.lovers,
     dashCd: g.p.dashCd,
-    boss: boss ? { hp: boss.hp, max: boss.maxHp, name: boss.boss === KING_BOSS ? KING.title : boss.eliteMini ? `ELIT · ${MINI_BOSSES[boss.mini ?? 0]?.name ?? ""}` : bossName(game.wave, boss.boss), lives: boss.lives, maxLives: boss.maxLives, stagger: boss.stagger, maxStagger: boss.maxStagger, staggerT: boss.staggerT } : null,
+    boss: boss
+      ? {
+          hp: boss.hp,
+          max: boss.maxHp,
+          name:
+            boss.boss === KING_BOSS
+              ? KING.title
+              : boss.eliteMini
+                ? `ELIT · ${MINI_BOSSES[boss.mini ?? 0]?.name ?? ""}`
+                : bossName(game.wave, boss.boss),
+          lives: boss.lives,
+          maxLives: boss.maxLives,
+          stagger: boss.stagger,
+          maxStagger: boss.maxStagger,
+          staggerT: boss.staggerT,
+        }
+      : null,
     stacks: g.bossKills,
     banner: g.banner.t > 0 ? g.banner.text : "",
     covenant: g.orbsT,
@@ -239,11 +396,19 @@ function syncHud() {
     plunge: g.plunge !== null,
     envLabel,
     bossTest: g.bossTest,
-    reactions: g.reactions.map(r=>({...r})),
+    reactions: g.reactions.map((r) => ({ ...r })),
     blessing: !!boss,
-    bossAttack: boss && boss.wind > 0 && boss.attack >= 0 ? (boss.boss >= 3 ? WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "" : boss.mini !== undefined ? MINI_BOSSES[boss.mini]?.skills[boss.attack] ?? "" : "") : "",
+    bossAttack:
+      boss && boss.wind > 0 && boss.attack >= 0
+        ? boss.boss >= 3
+          ? (WORLD_ATTACKS[boss.boss - 3]?.[boss.attack] ?? "")
+          : boss.mini !== undefined
+            ? (MINI_BOSSES[boss.mini]?.skills[boss.attack] ?? "")
+            : ""
+        : "",
     bossWarn: g.king && g.king.warnT > 0 ? g.king.warn : "",
-    bossLine: g.king?.line && g.king.line.t > 0 ? { text: g.king.line.text, sub: g.king.line.sub } : null,
+    bossLine:
+      g.king?.line && g.king.line.t > 0 ? { text: g.king.line.text, sub: g.king.line.sub } : null,
     locked: [...g.heroLocked],
     // Di lobby, party milik pilihan pemain (store) — jangan ditimpa party game lama (penyebab pilih hero "macet")
     party: g.phase !== "menu" && g.party.length ? [...g.party] : useHud.getState().party,
@@ -251,7 +416,13 @@ function syncHud() {
   });
 }
 
-function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTMLDivElement | null> }) {
+function Scene({
+  onReady,
+  numsEl,
+}: {
+  onReady: () => void;
+  numsEl: RefObject<HTMLDivElement | null>;
+}) {
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -296,12 +467,20 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     diagnostics = probe;
     probe.resize();
     window.addEventListener("resize", probe.resize);
-    const unsubQ = useSettings.subscribe((st, prev) => { if (st.quality !== prev.quality) probe.resize(); });
-    world.root.name = "world"; ents.root.name = "entities";
+    const unsubQ = useSettings.subscribe((st, prev) => {
+      if (st.quality !== prev.quality) probe.resize();
+    });
+    world.root.name = "world";
+    ents.root.name = "entities";
     if (import.meta.env.DEV) {
       (window as unknown as Record<string, unknown>)["__render"] = {
         report: probe.report,
-        stats: () => ({ ...probe.latest, calls: gl.info.render.calls, triangles: gl.info.render.triangles, ratio: gl.getPixelRatio() }),
+        stats: () => ({
+          ...probe.latest,
+          calls: gl.info.render.calls,
+          triangles: gl.info.render.triangles,
+          ratio: gl.getPixelRatio(),
+        }),
         sweep: () => probe.sweep(scene, camera),
       };
     }
@@ -342,7 +521,10 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     if (game.phase === "playing" && !isPaused) {
       const hasWorldBoss = game.enemies.some((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
       // ARENA LATIHAN: ambien gurun (zona Persia); drum tempur hanya saat duel
-      updateChapterBgm(game.practice ? 55 : game.wave, hasWorldBoss && game.practice?.mode !== "dummy");
+      updateChapterBgm(
+        game.practice ? 55 : game.wave,
+        hasWorldBoss && game.practice?.mode !== "dummy",
+      );
     } else {
       stopGameplayMusic(0.6);
     }
@@ -360,11 +542,18 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     const gilSky = game.active === 4 && !!game.ea;
     gcam.current += ((gilSky ? 1 : 0) - gcam.current) * (1 - Math.exp(-2.5 * dt));
     // REVISI: saat Enuma Elish kamera IKUT Gilgamesh naik & turun (target = tinggi tubuhnya), sedikit mundur agar Ea & hempasan terlihat
-    tgt.current.y += (p.y * (1 - 0.1 * gcam.current) + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) * (xbalSky ? 1 - Math.exp(-14 * dt) : gilSky ? 1 - Math.exp(-9 * dt) : k);
+    tgt.current.y +=
+      (p.y * (1 - 0.1 * gcam.current) + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) *
+      (xbalSky ? 1 - Math.exp(-14 * dt) : gilSky ? 1 - Math.exp(-9 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
     const portrait = st.size.height > st.size.width;
-    const dist = CAM_DIST * (portrait ? 1.25 : 1) * Math.max(cam.zoom, worldBoss ? 1.65 : 1) * (1 + xcam.current * 1.1) * (1 + gcam.current * 0.85);
+    const dist =
+      CAM_DIST *
+      (portrait ? 1.25 : 1) *
+      Math.max(cam.zoom, worldBoss ? 1.65 : 1) *
+      (1 + xcam.current * 1.1) *
+      (1 + gcam.current * 0.85);
     const cp = Math.cos(cam.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
@@ -375,7 +564,8 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     c.lookAt(tgt.current);
     // Lobby: kamera sinematik mengitari Kota Uruk perlahan (tinggi & jauh) — istana, ziggurat & sungai terlihat
     if (game.phase === "menu" && !useHud.getState().paused) {
-      const ly = cam.yaw, lr = 33;
+      const ly = cam.yaw,
+        lr = 33;
       c.position.set(Math.sin(ly) * lr, 19 + Math.sin(t * 0.15) * 2, Math.cos(ly) * lr);
       c.lookAt(-Math.sin(ly) * 30, 8, -Math.cos(ly) * 30);
     }
@@ -383,12 +573,18 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
     // pandangan diangkat ke arah Gilgamesh di langit supaya terlihat jelas saat mengangkat Ea.
     const ken = game.king?.enuma;
-    const kingE = ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
-    cine.current += ((ken && kingE ? 1 : 0) - cine.current) * (1 - Math.exp(-(ken ? 2.2 : 3.5) * dt));
+    const kingE = ken
+      ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead)
+      : undefined;
+    cine.current +=
+      ((ken && kingE ? 1 : 0) - cine.current) * (1 - Math.exp(-(ken ? 2.2 : 3.5) * dt));
     if (cine.current > 0.002) {
       const w = cine.current * cine.current * (3 - 2 * cine.current);
-      const boom = ken && ken.t >= KING.enuma.charge ? 1 - Math.min(1, (ken.t - KING.enuma.charge) / 0.9) : 0;
-      const far = dist * (1 + 0.85 * w), pitch = cam.pitch + 0.32 * w, cpp = Math.cos(pitch);
+      const boom =
+        ken && ken.t >= KING.enuma.charge ? 1 - Math.min(1, (ken.t - KING.enuma.charge) / 0.9) : 0;
+      const far = dist * (1 + 0.85 * w),
+        pitch = cam.pitch + 0.32 * w,
+        cpp = Math.cos(pitch);
       const jit = (game.shake * 0.5 + boom * 0.8) * w;
       c.position.set(
         tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * jit,
@@ -409,16 +605,34 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // 4c. Gilgamesh Fase 2 (Vimana tinggi di langit) & skill Ea Fase 3: kamera mundur dan naik sedikit, pandangan
     // diangkat ke arah Gilgamesh agar terlihat megah — arah kamera tetap dikendalikan pemain.
     const kg = game.king;
-    const kingNow = kg && !ken ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead) : undefined;
-    const wantRide = kingNow && kg ? (kg.cine ? 1 : kg.riding && kg.vimana ? 1 : kg.sk && kg.sk.kind >= 10 ? 0.7 : 0) : 0;
+    const kingNow =
+      kg && !ken
+        ? game.enemies.find((e) => e.kind === 2 && e.boss === KING_BOSS && !e.dead)
+        : undefined;
+    const wantRide =
+      kingNow && kg
+        ? kg.cine
+          ? 1
+          : kg.riding && kg.vimana
+            ? 1
+            : kg.sk && kg.sk.kind >= 10
+              ? 0.7
+              : 0
+        : 0;
     rideCine.current += (wantRide - rideCine.current) * (1 - Math.exp(-2.2 * dt));
     if (rideCine.current > 0.002 && cine.current < 0.5) {
-      const r0 = rideCine.current, w = r0 * r0 * (3 - 2 * r0) * (1 - cine.current * 2);
-      const far = dist * (1 + 0.5 * w), pitch = cam.pitch - 0.12 * w, cpp = Math.cos(pitch);
+      const r0 = rideCine.current,
+        w = r0 * r0 * (3 - 2 * r0) * (1 - cine.current * 2);
+      const far = dist * (1 + 0.5 * w),
+        pitch = cam.pitch - 0.12 * w,
+        cpp = Math.cos(pitch);
       const sh2 = game.shake * 0.35;
       c.position.set(
         tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh2,
-        Math.max(tgt.current.y + Math.sin(pitch) * far + 1.5 * w + (Math.random() - 0.5) * sh2, 0.4),
+        Math.max(
+          tgt.current.y + Math.sin(pitch) * far + 1.5 * w + (Math.random() - 0.5) * sh2,
+          0.4,
+        ),
         tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh2,
       );
       // Saat naik Vimana: arahkan pandangan ke kapal (posisi dunia Vimana); saat skill Ea: ke dada Gilgamesh
@@ -438,14 +652,21 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     let fat: (typeof game.fx)[number] | undefined;
     for (const f of game.fx) if (f.kind === FX.FATUI && f.t < (f.v || 1) + 0.5) fat = f;
     if (fat) pierroLook.set(fat.x, 20 + (fat.r - 1) * 12, fat.z);
-    pierroCam.current += ((fat ? 1 : 0) - pierroCam.current) * (1 - Math.exp(-(fat ? 3 : 1.6) * dt));
+    pierroCam.current +=
+      ((fat ? 1 : 0) - pierroCam.current) * (1 - Math.exp(-(fat ? 3 : 1.6) * dt));
     if (pierroCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5) {
-      const r0 = pierroCam.current, w = r0 * r0 * (3 - 2 * r0);
-      const far = dist * (1 + 0.9 * w), pitch = cam.pitch - 0.2 * w, cpp = Math.cos(pitch);
+      const r0 = pierroCam.current,
+        w = r0 * r0 * (3 - 2 * r0);
+      const far = dist * (1 + 0.9 * w),
+        pitch = cam.pitch - 0.2 * w,
+        cpp = Math.cos(pitch);
       const sh3 = game.shake * 0.35;
       c.position.set(
         tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh3,
-        Math.max(tgt.current.y + Math.sin(pitch) * far + 0.5 * w + (Math.random() - 0.5) * sh3, 0.4),
+        Math.max(
+          tgt.current.y + Math.sin(pitch) * far + 0.5 * w + (Math.random() - 0.5) * sh3,
+          0.4,
+        ),
         tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh3,
       );
       cineLook.set(
@@ -458,19 +679,35 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // 4e. Excalibur Arthur: kamera mundur & naik agar pancaran cahaya dan ledakan di ujungnya terlihat utuh
     // (ledakan selalu jauh di depan, jadi tidak menutupi pandangan). Arah kamera tetap dikendalikan pemain.
     let exF: (typeof game.fx)[number] | undefined, exB: (typeof game.fx)[number] | undefined;
-    for (const f of game.fx) { if (f.kind === FX.EXCALIBEAM) exF = f; else if (f.kind === FX.EXBLAST && f.t < f.dur * 0.7) exB = f; }
+    for (const f of game.fx) {
+      if (f.kind === FX.EXCALIBEAM) exF = f;
+      else if (f.kind === FX.EXBLAST && f.t < f.dur * 0.7) exB = f;
+    }
     const exCast = game.active === 5 && (game.heroes[5]?.qT ?? 0) > 0;
     if (exB) exLook.set(exB.x, 3, exB.z);
     else if (exF) exLook.set(exF.x2, 2, exF.z2);
     else if (exCast) exLook.set(p.x + Math.sin(p.yaw) * 18, 2, p.z + Math.cos(p.yaw) * 18);
-    exCam.current += ((exCast || exF || exB ? 1 : 0) - exCam.current) * (1 - Math.exp(-(exCast || exF || exB ? 3.2 : 1.4) * dt));
-    if (exCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5 && pierroCam.current < 0.5) {
-      const r0 = exCam.current, w = r0 * r0 * (3 - 2 * r0);
-      const far = dist * (1 + 0.75 * w), pitch = cam.pitch + 0.18 * w, cpp = Math.cos(pitch);
+    exCam.current +=
+      ((exCast || exF || exB ? 1 : 0) - exCam.current) *
+      (1 - Math.exp(-(exCast || exF || exB ? 3.2 : 1.4) * dt));
+    if (
+      exCam.current > 0.002 &&
+      cine.current < 0.5 &&
+      rideCine.current < 0.5 &&
+      pierroCam.current < 0.5
+    ) {
+      const r0 = exCam.current,
+        w = r0 * r0 * (3 - 2 * r0);
+      const far = dist * (1 + 0.75 * w),
+        pitch = cam.pitch + 0.18 * w,
+        cpp = Math.cos(pitch);
       const sh4 = game.shake * 0.3;
       c.position.set(
         tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh4,
-        Math.max(tgt.current.y + Math.sin(pitch) * far + 2.5 * w + (Math.random() - 0.5) * sh4, 0.4),
+        Math.max(
+          tgt.current.y + Math.sin(pitch) * far + 2.5 * w + (Math.random() - 0.5) * sh4,
+          0.4,
+        ),
         tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh4,
       );
       cineLook.set(
@@ -482,19 +719,41 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     }
     // REVISI GYM: kamera sinematik lebar ADU KEKUATAN Gilgamesh (langit) vs Enkidu (tanah)
     const clash = game.practice?.clash;
-    clashCam.current += ((clash && clash.ph > 0 ? 1 : 0) - clashCam.current) * (1 - Math.exp(-2.2 * dt));
+    clashCam.current +=
+      ((clash && clash.ph > 0 ? 1 : 0) - clashCam.current) * (1 - Math.exp(-2.2 * dt));
     if (clash && clashCam.current > 0.002) {
       const w = clashCam.current * clashCam.current * (3 - 2 * clashCam.current);
-      const gy = clashHeight(clash), mx = (clash.gx + clash.ex) / 2, mz = (clash.gz + clash.ez) / 2;
-      const lx = clash.ex - clash.gx, lz = clash.ez - clash.gz, ll = Math.hypot(lx, lz) || 1, sx = -lz / ll, sz = lx / ll;
-      const boom = clash.ph === 5 ? 1 - Math.min(1, clash.t / 0.6) * 0.4 : 1, sh5 = game.shake * 0.5;
-      const want = clashWant.set(mx + sx * 66 * boom - (lx / ll) * 8 + (Math.random() - 0.5) * sh5, 13 + gy * 0.5 + (Math.random() - 0.5) * sh5, mz + sz * 66 * boom - (lz / ll) * 8);
+      const gy = clashHeight(clash),
+        mx = (clash.gx + clash.ex) / 2,
+        mz = (clash.gz + clash.ez) / 2;
+      const lx = clash.ex - clash.gx,
+        lz = clash.ez - clash.gz,
+        ll = Math.hypot(lx, lz) || 1,
+        sx = -lz / ll,
+        sz = lx / ll;
+      const boom = clash.ph === 5 ? 1 - Math.min(1, clash.t / 0.6) * 0.4 : 1,
+        sh5 = game.shake * 0.5;
+      // REVISI: jarak aduan lebih jauh & portal lebih tinggi → kamera mundur & sedikit naik
+      const want = clashWant.set(
+        mx + sx * 88 * boom - (lx / ll) * 8 + (Math.random() - 0.5) * sh5,
+        16 + gy * 0.55 + (Math.random() - 0.5) * sh5,
+        mz + sz * 88 * boom - (lz / ll) * 8,
+      );
       c.position.lerp(want, w);
-      cineLook.set(mx, gy * 0.5 + 2, mz);
+      cineLook.set(mx, gy * 0.6 + 5, mz);
       c.lookAt(cineLook);
     }
-    const wantFov = 55 + clashCam.current * 10 + exCam.current * (1 - cine.current) * 8 + cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) + rideCine.current * (1 - cine.current) * 8 + pierroCam.current * (1 - cine.current) * 20;
-    if (Math.abs(c.fov - wantFov) > 0.01) { c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); }
+    const wantFov =
+      55 +
+      clashCam.current * 10 +
+      exCam.current * (1 - cine.current) * 8 +
+      cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) +
+      rideCine.current * (1 - cine.current) * 8 +
+      pierroCam.current * (1 - cine.current) * 20;
+    if (Math.abs(c.fov - wantFov) > 0.01) {
+      c.fov += (wantFov - c.fov) * (1 - Math.exp(-6 * dt));
+      c.updateProjectionMatrix();
+    }
 
     // 5. scene
     const pxScale = (st.size.height * gl.getPixelRatio()) / (2 * Math.tan((c.fov * Math.PI) / 360));
@@ -505,14 +764,42 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     // (game tetap jalan) alih-alih seluruh layar jadi putih.
     // REVISI LOBBY: di lobby (bukan saat jeda) latar selalu pemandangan Kota Uruk yang ringan & indah
     const lobby = game.phase === "menu" && !useHud.getState().paused;
-    guard("world", () => lobby
-      ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false, false, false)
-      : world.update(t, dt, c, pxScale, dark.current, worldArena(game.wave), weatherIndex(game.worldKills), game.king?.rift ?? 0, game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1, isFrostStage(game.wave), isVolcanoStage(game.wave), isChinaStage(game.wave), isPersiaStage(game.wave), isNusantaraStage(game.wave), isJapanStage(game.wave), !!game.rukkha.akasha && game.phase !== "menu"));
+    guard("world", () =>
+      lobby
+        ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false, false, false)
+        : world.update(
+            t,
+            dt,
+            c,
+            pxScale,
+            dark.current,
+            worldArena(game.wave),
+            weatherIndex(game.worldKills),
+            game.king?.rift ?? 0,
+            game.king ? (game.king.phase3 ? 3 : game.king.phase2 ? 2 : 1) : 1,
+            isFrostStage(game.wave),
+            isVolcanoStage(game.wave),
+            isChinaStage(game.wave),
+            isPersiaStage(game.wave),
+            isNusantaraStage(game.wave),
+            isJapanStage(game.wave),
+            !!game.rukkha.akasha && game.phase !== "menu",
+          ),
+    );
     // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
-    guard("compile", () => { const cg = world.takeCompile(); if (cg) for (const g of cg) gl.compile(g, c, scene); });
+    guard("compile", () => {
+      const cg = world.takeCompile();
+      if (cg) for (const g of cg) gl.compile(g, c, scene);
+    });
     // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
     ents.root.visible = !lobby || game.enemies.length === 0;
-    kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = dendroFx.root.visible = hydroFx.root.visible = pyroFx.root.visible = !lobby;
+    kingFx.root.visible =
+      bossFx.root.visible =
+      regionFx.root.visible =
+      dendroFx.root.visible =
+      hydroFx.root.visible =
+      pyroFx.root.visible =
+        !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
     guard("bossFx", () => bossFx.update(game, t));
@@ -520,13 +807,34 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
     guard("dendroFx", () => dendroFx.update(game, t, c));
     guard("hydroFx", () => hydroFx.update(game, t, c));
     guard("pyroFx", () => pyroFx.update(game, t, c));
-    guard("gilEaFx", () => { if (lobby) gilEaFx.root.visible = false; else gilEaFx.update(game, t, c); });
-    guard("eaStrikeFx", () => { eaStrikeFx.root.visible = !lobby; if (!lobby) eaStrikeFx.update(game, t); });
-    guard("enkiduFx", () => { enkiduFx.root.visible = !lobby && !!game.practice; if (!lobby) enkiduFx.update(game, t, dt, c); });
-    guard("gobStormFx", () => { if (lobby) gobStormFx.root.visible = false; else gobStormFx.update(game, t, dt, c); });
-    guard("clashFx", () => { if (lobby || !game.practice) clashFx.root.visible = false; else clashFx.update(game, t, dt, c); });
-    guard("gilMeroFx", () => { if (lobby) gilMeroFx.root.visible = false; else gilMeroFx.update(game, t); });
-    guard("anaFrostFx", () => { if (lobby) anaFrostFx.root.visible = false; else anaFrostFx.update(game, t, c); });
+    guard("gilEaFx", () => {
+      if (lobby) gilEaFx.root.visible = false;
+      else gilEaFx.update(game, t, c);
+    });
+    guard("eaStrikeFx", () => {
+      eaStrikeFx.root.visible = !lobby;
+      if (!lobby) eaStrikeFx.update(game, t);
+    });
+    guard("enkiduFx", () => {
+      enkiduFx.root.visible = !lobby && !!game.practice;
+      if (!lobby) enkiduFx.update(game, t, dt, c);
+    });
+    guard("gobStormFx", () => {
+      if (lobby) gobStormFx.root.visible = false;
+      else gobStormFx.update(game, t, dt, c);
+    });
+    guard("clashFx", () => {
+      if (lobby || !game.practice) clashFx.root.visible = false;
+      else clashFx.update(game, t, dt, c);
+    });
+    guard("gilMeroFx", () => {
+      if (lobby) gilMeroFx.root.visible = false;
+      else gilMeroFx.update(game, t);
+    });
+    guard("anaFrostFx", () => {
+      if (lobby) anaFrostFx.root.visible = false;
+      else anaFrostFx.update(game, t, c);
+    });
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
@@ -549,7 +857,18 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
           el.textContent = `${n.crit ? "✦ " : ""}${n.v}`;
           el.dataset["crit"] = String(n.crit);
           el.style.color = NUM_COLORS[n.c] ?? "var(--foreground)";
-          el.style.textShadow = n.c === 8 ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff" : n.c === 7 ? "0 0 3px #2a1606, 1px 1px 0 #2a1606" : n.c === 9 ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88" : n.c === 10 ? "0 0 3px #062a5a, 1px 1px 0 #062a5a, 0 0 8px #6fd0ff99" : n.c === 11 ? "0 0 3px #4a0f02, 1px 1px 0 #4a0f02, 0 0 8px #ffb04a99" : "";
+          el.style.textShadow =
+            n.c === 8
+              ? "0 0 2px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff"
+              : n.c === 7
+                ? "0 0 3px #2a1606, 1px 1px 0 #2a1606"
+                : n.c === 9
+                  ? "0 0 3px #0f3d0c, 1px 1px 0 #0f3d0c, 0 0 8px #b8ff6a88"
+                  : n.c === 10
+                    ? "0 0 3px #062a5a, 1px 1px 0 #062a5a, 0 0 8px #6fd0ff99"
+                    : n.c === 11
+                      ? "0 0 3px #4a0f02, 1px 1px 0 #4a0f02, 0 0 8px #ffb04a99"
+                      : "";
           el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
@@ -567,7 +886,13 @@ function Scene({ onReady, numsEl }: { onReady: () => void; numsEl: RefObject<HTM
       syncHud();
     }
     if (frames.current < 3 && ++frames.current === 3) onReady();
-    probe.sample(frameStart, performance.now() - frameStart, Math.min(delta, 0.25), game.wave, game.fx.length);
+    probe.sample(
+      frameStart,
+      performance.now() - frameStart,
+      Math.min(delta, 0.25),
+      game.wave,
+      game.fx.length,
+    );
   });
 
   return (
@@ -618,9 +943,13 @@ export default function GameScreen() {
   const aa = quality >= 1;
   const showFps = useSettings((st) => st.showFps);
   const volume = useSettings((st) => st.volume);
-  useEffect(() => { setMasterVolume(volume); }, [volume]);
+  useEffect(() => {
+    setMasterVolume(volume);
+  }, [volume]);
   const music = useSettings((st) => st.music);
-  useEffect(() => { setMusicEnabled(music); }, [music]);
+  useEffect(() => {
+    setMusicEnabled(music);
+  }, [music]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -651,10 +980,10 @@ export default function GameScreen() {
       else if (c === "KeyJ") held.key = true;
       else if (c >= "Digit1" && c <= "Digit3") {
         // tombol 1–3 = slot party 1–3
-        const slot = Number(c.slice(5)) - 1, hero = game.party[slot];
+        const slot = Number(c.slice(5)) - 1,
+          hero = game.party[slot];
         if (hero !== undefined) input.switchTo = hero;
-      }
-      else if (c === "Enter" && game.phase === "dead") begin(game.wave, game.chapterEnd);
+      } else if (c === "Enter" && game.phase === "dead") begin(game.wave, game.chapterEnd);
       if (c === "Space" || c.startsWith("Arrow")) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => {
@@ -688,7 +1017,8 @@ export default function GameScreen() {
     };
     const pm = (e: PointerEvent) => {
       if (e.pointerType === "mouse") {
-        if (document.pointerLockElement === el || e.buttons) look(e.movementX, e.movementY, LOOK_SENS_MOUSE);
+        if (document.pointerLockElement === el || e.buttons)
+          look(e.movementX, e.movementY, LOOK_SENS_MOUSE);
         return;
       }
       const l = touches.get(e.pointerId);
@@ -736,12 +1066,18 @@ export default function GameScreen() {
             onCreated={({ gl }) => {
               // REVISI ANTI-CRASH: bila GPU HP kehabisan memori, WebGL "hilang" → tampilkan layar pemulihan, bukan layar putih
               const cv = gl.domElement;
-              cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setGlLost(true); });
+              cv.addEventListener("webglcontextlost", (e) => {
+                e.preventDefault();
+                setGlLost(true);
+              });
               cv.addEventListener("webglcontextrestored", () => setGlLost(false));
             }}
           >
             <FrameDriver idle={idle} />
-            <Scene numsEl={nums} onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")} />
+            <Scene
+              numsEl={nums}
+              onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")}
+            />
           </Canvas>
         </CrashGuard>
         {glLost && <RecoverScreen text="Memori grafis HP penuh." />}
@@ -749,7 +1085,12 @@ export default function GameScreen() {
       {showFps && <FpsMeter />}
       <div ref={nums} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         {Array.from({ length: NUM_SLOTS }, (_, i) => (
-          <span key={i} data-testid="dmg-num" className="dmg-num absolute top-0 left-0" style={{ display: "none" }} />
+          <span
+            key={i}
+            data-testid="dmg-num"
+            className="dmg-num absolute top-0 left-0"
+            style={{ display: "none" }}
+          />
         ))}
       </div>
       <Hud />
