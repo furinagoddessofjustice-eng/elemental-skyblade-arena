@@ -37,13 +37,14 @@ export function createEaSkillFx() {
   ], 7);
   // REVISI v14 MEWAH: selubung aura EMAS berpilin di luar bor + cincin emas berputar berlawanan + mahkota aura di Gilgamesh
   const sheath = mk([
-    { m: vortexMaterial({ color: 0xffc040, color2: 0xff3010, bands: 5, twist: 12, speed: -5, flow: 4, rim: 0.8, gain: 1.4 }), w: 1.7, op: 0.32, r0: 0.1, pw: 0.5 },
-    { m: vortexMaterial({ color: 0xffe9a0, color2: 0xff7a20, bands: 9, twist: 18, speed: 7, flow: 6, rim: 0.9, gain: 1.2 }), w: 1.45, op: 0.22, r0: 0.1, pw: 0.5 },
+    // REVISI v20: selubung luar kini MERAH (emas hanya kilau tipis) — tidak lagi dominan emas
+    { m: vortexMaterial({ color: 0xff3a1c, color2: 0x8a0006, bands: 5, twist: 12, speed: -5, flow: 4, rim: 0.8, gain: 1.4 }), w: 1.7, op: 0.3, r0: 0.1, pw: 0.5 },
+    { m: vortexMaterial({ color: 0xffb070, color2: 0xff2a10, bands: 9, twist: 18, speed: 7, flow: 6, rim: 0.9, gain: 1.1 }), w: 1.45, op: 0.1, r0: 0.1, pw: 0.5 },
   ], 12);
   const GR = 8;
   const goldRings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.055, 4, 48), add(0xffd060), GR); goldRings.frustumCulled = false; goldRings.count = 0; root.add(goldRings);
   const crownRings = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 6, 64), add(i === 1 ? 0xff3a20 : 0xffd060)); m.visible = false; root.add(m); return m; });
-  const goldHalo = glowSprite(0xffc040, 7, 0); root.add(goldHalo);
+  const goldHalo = glowSprite(0xff2a12, 7, 0); root.add(goldHalo);
   const RINGS = 12;
   const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.03, 4, 48), add(0xff3a24), RINGS); rings.frustumCulled = false; rings.count = 0; root.add(rings);
   const scarMat = add(0xff2410), scar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), scarMat); scar.renderOrder = 2; root.add(scar);
@@ -78,7 +79,7 @@ export function createEaSkillFx() {
   (black.mesh.material as THREE.ShaderMaterial).blending = THREE.NormalBlending; black.mesh.renderOrder = 11;
   // REVISI E "Laser Pemutus Dunia": petir PUTIH (berpasangan dengan petir hitam) + aura hitam-putih menyelimuti Gilgamesh
   const white = createLightningHD(64, 0xc8d6ff, 0xffffff); root.add(white.mesh);
-  const auraW = glowSprite(0xf4f6ff, 5, 0), auraW2 = glowSprite(0xffffff, 9, 0); root.add(auraW, auraW2);
+  const auraW = glowSprite(0xff3a20, 5, 0), auraW2 = glowSprite(0xff1406, 9, 0); root.add(auraW, auraW2);
   const auraD = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x050507, transparent: true, opacity: 0, depthWrite: false, fog: false })); auraD.userData["noOutline"] = true; root.add(auraD);
   const auraRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 64), add(0xffffff)); root.add(auraRing);
   let boltT = 0;
@@ -113,9 +114,10 @@ export function createEaSkillFx() {
         auraW.position.set(p.x, cy, p.z); auraW.material.opacity = 0.35 * ak * (0.85 + Math.sin(t * 17) * 0.15); auraW.scale.setScalar(4.5 + Math.sin(t * 9) * 0.4);
         auraW2.position.set(p.x, cy, p.z); auraW2.material.opacity = 0.12 * ak; auraW2.scale.setScalar(9);
         auraD.position.set(p.x, cy, p.z); auraD.scale.set(1.25, 1.9, 1.25); (auraD.material as THREE.MeshBasicMaterial).opacity = 0.16 * ak;
-        goldHalo.position.set(p.x, cy + 0.4, p.z); goldHalo.material.opacity = 0.32 * ak * (0.8 + Math.sin(t * 13) * 0.2); goldHalo.scale.setScalar(6 + ch * 3 + Math.sin(t * 7) * 0.5);
-        crownRings.forEach((m, i) => { m.visible = ak > 0.02; m.position.set(p.x, cy + (i - 1) * 0.55, p.z); m.rotation.set(PI / 2 + Math.sin(t * 1.3 + i * 2) * 0.35, Math.cos(t * 1.1 + i) * 0.3, t * (i % 2 ? -4 : 3)); m.scale.setScalar(1.6 + i * 0.35 + Math.sin(t * 5 + i) * 0.08); (m.material as THREE.MeshBasicMaterial).opacity = (i === 1 ? 0.45 : 0.7) * ak; });
-        auraRing.visible = ak > 0.02; auraRing.position.set(p.x, p.y + 0.15, p.z); auraRing.rotation.set(PI / 2, 0, t * 3); auraRing.scale.setScalar(2.2 + Math.sin(t * 6) * 0.2); (auraRing.material as THREE.MeshBasicMaterial).opacity = 0.55 * ak;
+        goldHalo.position.set(p.x, cy + 0.4, p.z); goldHalo.material.opacity = 0.14 * ak * (0.8 + Math.sin(t * 13) * 0.2); goldHalo.scale.setScalar(6 + ch * 3 + Math.sin(t * 7) * 0.5);
+        // REVISI v20: cincin mahkota & cincin kaki DIHAPUS — diganti aura merah yang berdenyut di sekitar Gilgamesh
+        auraW.material.opacity = 0.5 * ak * (0.85 + Math.sin(t * 17) * 0.15); auraW2.material.opacity = 0.22 * ak * (0.9 + Math.sin(t * 6) * 0.1);
+        auraRing.visible = false;
         if (boltT <= 0 && ak > 0.2 && Math.random() < 0.5) { const a = Math.random() * TAU, h0 = Math.random() * 2.2; (Math.random() < 0.5 ? white : black).strike(p.x + Math.cos(a) * 0.7, p.y + h0, p.z + Math.sin(a) * 0.7, p.x + Math.cos(a + 0.9) * 1.8, p.y + h0 + (Math.random() - 0.5) * 1.6, p.z + Math.sin(a + 0.9) * 1.8, 0.22, 0.1, 1, 0.14); }
         muzzle.position.set(ox, oy, oz); muzzle.material.opacity = (0.35 + ch * 0.5) * fade; muzzle.scale.setScalar(3 + ch * 4 + Math.sin(t * 30) * 0.6);
         muzzleCore.position.set(ox, oy, oz); muzzleCore.material.opacity = ch * 0.9 * fade; muzzleCore.scale.setScalar(1.4 + ch * 1.8);
@@ -130,7 +132,7 @@ export function createEaSkillFx() {
           sheath.forEach((l) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w * (1 + Math.sin(t * 9) * 0.05); l.me.scale.set(w, w, L3); show(l, t, l.op * fade, Math.max(0.02, grow)); });
           {
             let gn = 0;
-            for (let r = 0; r < GR; r++) {
+            for (let r = 0; r < 0; r++) { // REVISI v20: cincin emas di sepanjang laser DIHAPUS
               const f = (1 - ((t * 1.1 + r / GR) % 1)) * grow;
               o.position.set(ox + ax * L3 * f, oy + ay * L3 * f, oz + az * L3 * f); o.lookAt(o.position.x + ax, o.position.y + ay, o.position.z + az); o.rotateZ(-t * 6 - r);
               const rr = W * (0.15 + 0.85 * Math.pow(f, 0.55)) * 1.35; o.scale.set(rr, rr, rr); o.updateMatrix(); goldRings.setMatrixAt(gn++, o.matrix);
@@ -138,12 +140,12 @@ export function createEaSkillFx() {
             goldRings.count = gn; goldRings.instanceMatrix.needsUpdate = true; (goldRings.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.8 + Math.sin(t * 15) * 0.2);
           }
           let n = 0;
-          for (let r = 0; r < RINGS; r++) {
-            const f = ((t * 1.8 + r / RINGS) % 1) * grow;
+          for (let r = 0; r < 4; r++) { // REVISI v20: cincin merah dikurangi (12 → 4) & dibuat samar
+            const f = ((t * 1.8 + r / 4) % 1) * grow;
             o.position.set(ox + ax * L3 * f, oy + ay * L3 * f, oz + az * L3 * f); o.lookAt(o.position.x + ax, o.position.y + ay, o.position.z + az); o.rotateZ(t * 9 + r);
             const rr = W * (0.12 + 0.88 * Math.pow(f, 0.55)) * 0.95; o.scale.set(rr, rr, rr); o.updateMatrix(); rings.setMatrixAt(n++, o.matrix);
           }
-          rings.count = n; rings.instanceMatrix.needsUpdate = true; (rings.material as THREE.MeshBasicMaterial).opacity = 0.45 * fade;
+          rings.count = n; rings.instanceMatrix.needsUpdate = true; (rings.material as THREE.MeshBasicMaterial).opacity = 0.16 * fade;
           scar.position.set(p.x, 0.09, p.z); scar.rotation.set(0, Math.atan2(s.dx, s.dz), 0); scar.scale.set(W * 1.3, 1, LEN * grow); scarMat.opacity = 0.35 * fade * (0.85 + Math.sin(t * 11) * 0.15);
           endGlow.position.set(ex, ey, ez); endGlow.material.opacity = 0.6 * fade * grow; endGlow.scale.setScalar(W * 3);
           const sk = Math.min(1, k0 / 0.45); shock.visible = sk < 1; shock.position.set(ox, oy, oz); shock.lookAt(ox + ax, oy + ay, oz + az); shock.scale.setScalar(0.5 + sk * 12); shockMat.opacity = (1 - sk) * (1 - sk) * 0.85;
