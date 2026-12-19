@@ -15,6 +15,7 @@ import { treasureGeometries } from "./treasury";
 import { gobSurfaceTexture } from "./gobPortal";
 import { enkiduView } from "./enkiduView";
 import { ENKIDU } from "../rules";
+import { enkUltAt } from "../enkiduUltPath";
 
 const fwdZ = new THREE.Vector3(0, 0, 1);
 const PI = Math.PI,
@@ -1259,8 +1260,6 @@ export function createEnkiduFx() {
     tipFlashT = 0,
     prevBody = 0,
     prevTip = 0;
-  const mergeFix = new THREE.Vector3();
-  let mergeFixSk: unknown = null;
   const meteorGlow = glowSprite(0xffe08a, 14, 0.7);
   meteor.add(meteorGlow);
   const meteorGlow2 = glowSprite(0xffd27a, 30, 0.35);
@@ -1354,9 +1353,29 @@ export function createEnkiduFx() {
   const camWorld = new THREE.Vector3();
   // REVISI v20 ENUMA ELISH: titik MENYATU — rantai-rantai kecil dari portal naik & bertemu di sini, lalu dari titik ini ke
   // atas baru menjadi SATU rantai raksasa (ukuran mata rantai = kerah ujung tombak raksasa)
-  const mergeP = new THREE.Vector3(),
-    mergeT = new THREE.Vector3();
-  let mergeSk: unknown = null;
+  const mergeP = new THREE.Vector3();
+  // ROMBAK Enuma Elish: buffer titik/arah jalur analitik + sumbu samping TETAP (tegak lurus bidang serangan) supaya putaran
+  // mata rantai & ujung tombak stabil (tidak melompat / berputar liar)
+  const UP_ = [0, 0, 0],
+    UD_ = [0, 1, 0],
+    uSide = new THREE.Vector3(1, 0, 0),
+    uDir = new THREE.Vector3(0, 1, 0),
+    uX = new THREE.Vector3(),
+    uY = new THREE.Vector3(),
+    uZ = new THREE.Vector3(),
+    uM = new THREE.Matrix4();
+  /** basis stabil: sumbu `ax` (Y untuk mata rantai, Z untuk ujung tombak) = arah jalur, X = sumbu samping */
+  const basisQ = (dx: number, dy: number, dz: number, axisZ: boolean, out: THREE.Quaternion) => {
+    const T = axisZ ? uZ : uY;
+    T.set(dx, dy, dz).normalize();
+    uX.copy(uSide).addScaledVector(T, -uSide.dot(T));
+    if (uX.lengthSq() < 1e-6) uX.set(T.y, -T.x, 0);
+    uX.normalize();
+    if (axisZ) uY.crossVectors(uZ, uX);
+    else uZ.crossVectors(uX, uY);
+    uM.makeBasis(uX, uY, uZ);
+    out.setFromRotationMatrix(uM);
+  };
   return {
     root,
     update(g: Game, t: number, _dt: number, cam?: THREE.Camera) {
@@ -1374,135 +1393,103 @@ export function createEnkiduFx() {
       V.clash = pr?.clash?.ph ?? 0;
       if (cam) cam.getWorldQuaternion(camQ);
       else camQ.identity();
-      // REVISI v21 ENUMA ELISH: rantai-rantai kecil dari SEMUA portal terus mengalir naik menyusuri jalur kepala
-      // (berpilin, makin rapat ke atas) dan baru MENYATU jadi satu rantai raksasa di PUNCAK lengkung — tepat saat kepala
-      // mulai berbelok menukik ke bawah. Sebelum menukik, rantai kecil bertemu di pangkal ujung tombak raksasa.
+      // ROMBAK ENUMA ELISH — urutan sinematik baru:
+      //  1) Enkidu naik lurus ke puncak. Rantai-rantai kecil keluar dari SEMUA portal tanah dan merambat ke SATU titik
+      //     menyatu yang RENDAH (ENKIDU.s12.mergeH) tepat di atas portal raksasa.
+      //  2) JEDA: titik menyatu berdenyut terang, rantai kecil makin rapat terpilin.
+      //  3) Dari titik menyatu, SATU rantai raksasa tumbuh lurus ke atas menyambung ke Enkidu di puncak.
+      //  4) Energi emas berkumpul → ujung tombak raksasa terbentuk → tukikan melengkung halus ke pemain.
       let mergeOk = false,
-        mergeIdx = -1,
         bundK = 0,
-        bundTr: number[] | null = null;
-      // REVISI Ultimate Enkidu — urutan: rantai kecil muncul & ikut terbang → menyatu (convK) → badan rantai raksasa
-      // terbentuk utuh (bodyK) → energi emas-hijau terkumpul di ujung (enK) → ujung tombak terbentuk bertahap (tipF)
+        ultSk: NonNullable<NonNullable<Game["practice"]>["enk"]["sk"]> | null = null;
       let convK = 0,
+        gapK = 0,
         bodyK = 0,
         enK = 0,
-        tipF = 0;
+        tipF = 0,
+        reachK = 0;
       const fdt = Math.max(0.001, _dt || 1 / 60);
       forgeT = Math.max(0, forgeT - fdt * 1.4);
       tipFlashT = Math.max(0, tipFlashT - fdt * 1.8);
       {
         const s0 = pr?.enk.sk;
-        if (enk && s0 && s0.k === 12 && s0.tr && s0.tr.length >= 3) {
-          const tr0 = s0.tr,
-            m0 = tr0.length / 3,
-            c0 = s0.c0;
-          bundTr = tr0;
-          {
-            const U = ENKIDU.s12,
-              L1 = U.leap,
-              ce = s0.ce ?? L1 + U.charge,
-              after = !!c0 || (s0.hitT ?? -1) >= 0,
-              q12 = after ? 1 : Math.min(1, Math.max(0, (s0.t - L1) / Math.max(0.01, ce - L1)));
-            convK = after ? 1 : sm2(q12 / U.ph.conv);
-            bodyK = after ? 1 : sm2((q12 - U.ph.conv * 0.7) / (U.ph.body - U.ph.conv * 0.7));
-            enK = after ? 1 : sm2((q12 - U.ph.body * 0.92) / (U.ph.energy - U.ph.body * 0.92));
-            tipF = after ? 1 : sm2((q12 - U.ph.energy) / (1 - U.ph.energy));
-            if (prevBody < 0.985 && bodyK >= 0.985) forgeT = 1;
-            if (prevTip < 0.985 && tipF >= 0.985) tipFlashT = 1;
-            prevBody = bodyK;
-            prevTip = tipF;
-          }
-          // REVISI v22: titik MENYATU rantai kecil → rantai raksasa DITURUNKAN & DIKUNCI di kolom vertikal portal asal
-          // (setinggi ENKIDU.s12.mergeH). Rantai kecil berpilin naik lalu bersatu lebih rendah, sehingga badan rantai
-          // raksasa terlihat utuh (ada jeda) dari titik menyatu → naik → melengkung → ujung tombak Enkidu.
-          const oX = s0.ox ?? tr0[0]!,
-            oZ = s0.oz ?? tr0[2]!,
-            mH = ENKIDU.s12.mergeH;
-          if (c0) {
-            if (mergeFixSk !== s0) {
-              mergeFixSk = s0;
-              mergeFix.copy(mergeSk === s0 ? mergeP : new THREE.Vector3(oX, mH, oZ));
-            }
-            mergeT.copy(mergeFix);
-          } else {
-            mergeT.set(oX, Math.min(mH, Math.max(0.5, enk.y - 4)), oZ);
-          }
-          if (mergeSk !== s0) {
-            mergeSk = s0;
-            mergeP.copy(mergeT);
-          } else if (c0) mergeP.copy(mergeT);
-          else mergeP.lerp(mergeT, 1 - Math.exp(-5 * fdt));
-          // indeks jejak terdekat dengan titik menyatu (badan raksasa = titik menyatu → kepala menyusuri jejak)
-          {
-            let best = 1e18;
-            for (let i = 0; i < m0; i++) {
-              const d =
-                (tr0[i * 3]! - mergeP.x) ** 2 + (tr0[i * 3 + 1]! - mergeP.y) ** 2 + (tr0[i * 3 + 2]! - mergeP.z) ** 2;
-              if (d < best) {
-                best = d;
-                mergeIdx = i;
-              }
-            }
-          }
+        if (enk && s0 && s0.k === 12 && s0.ox !== undefined) {
+          ultSk = s0;
+          const U = ENKIDU.s12,
+            L1 = U.leap,
+            ce = s0.ce ?? L1 + U.charge,
+            after = !!s0.c0 || (s0.hitT ?? -1) >= 0,
+            q12 = after ? 1 : Math.min(1, Math.max(0, (s0.t - L1) / Math.max(0.01, ce - L1)));
+          convK = after ? 1 : sm2(q12 / U.ph.conv);
+          gapK = after ? 1 : sm2((q12 - U.ph.conv) / (U.ph.gap - U.ph.conv));
+          bodyK = after ? 1 : sm2((q12 - U.ph.gap) / (U.ph.body - U.ph.gap));
+          enK = after ? 1 : sm2((q12 - U.ph.body * 0.95) / (U.ph.energy - U.ph.body * 0.95));
+          tipF = after ? 1 : sm2((q12 - U.ph.energy) / (1 - U.ph.energy));
+          // rantai kecil mencapai titik menyatu tepat di akhir fase `conv`
+          reachK = after ? 1 : sm2(s0.t / Math.max(0.05, L1 + (ce - L1) * U.ph.conv));
+          if (prevBody < 0.985 && bodyK >= 0.985) forgeT = 1;
+          if (prevTip < 0.985 && tipF >= 0.985) tipFlashT = 1;
+          prevBody = bodyK;
+          prevTip = tipF;
+          mergeP.set(s0.ox, U.mergeH, s0.oz ?? enk.z);
+          // sumbu samping = tegak lurus arah serangan (dikunci engine saat tukikan)
+          uSide.set(s0.az ?? 1, 0, -(s0.ax ?? 0));
+          if (uSide.lengthSq() < 1e-6) uSide.set(1, 0, 0);
+          uSide.normalize();
           const hitT0 = s0.hitT ?? -1,
             af0 = hitT0 >= 0 ? s0.t - hitT0 : -1;
-          bundK =
-            af0 < 0
-              ? sm2(s0.t / 0.6)
-              : 1 - sm2((af0 - ENKIDU.s12.hold - ENKIDU.s12.fade * 0.8) / 0.55);
+          bundK = af0 < 0 ? sm2(s0.t / 0.5) : 1 - sm2((af0 - U.hold - U.fade * 0.8) / 0.55);
           mergeOk = true;
         } else {
-          mergeSk = null;
-          mergeFixSk = null;
           prevBody = prevTip = 0;
         }
       }
-      /** satu rantai kecil: dari portal (vx,vz) berpilin menyusuri jalur kepala sampai titik menyatu */
+      /** satu rantai kecil: dari portal tanah (vx,vz) naik lalu melengkung MULUS ke titik menyatu (tanpa goyangan acak) */
       const bundleChain = (vx: number, vz: number, ph: number, sc: number, ext: number) => {
-        if (!bundTr || ext <= 0.01) return;
-        const tr = bundTr,
-          mi = Math.max(0, mergeIdx),
-          ox = tr[0]!,
-          oz = tr[2]!,
-          ofx0 = vx - ox,
-          ofz0 = vz - oz,
+        const e2 = Math.min(ext, reachK);
+        if (!mergeOk || e2 <= 0.01) return;
+        const mx = mergeP.x,
+          my = mergeP.y,
+          mz = mergeP.z,
+          ddx = vx - mx,
+          ddz = vz - mz,
+          dl = Math.hypot(ddx, ddz) || 1,
+          // kurva kubik: naik tegak dari portal → masuk ke titik menyatu dari samping-bawah
+          q1y = Math.max(1.6, my * 0.75),
+          q2x = mx + ddx * 0.22,
+          q2y = my * 0.92,
+          q2z = mz + ddz * 0.22;
+        // pilinan kecil TETAP (bergantung posisi di rantai, bukan waktu) → makin rapat saat jeda
+        const sx = -ddz / dl,
+          sz = ddx / dl,
+          amp = 0.35 * (1 - 0.7 * gapK),
           dirS = ph % 2 ? 1 : -1,
-          N = 20;
+          N = 14;
         let px = vx,
           py = 0.05,
           pz = vz;
         for (let j = 1; j <= N; j++) {
-          const u = (j / N) * ext,
-            f = u * mi,
-            i0 = Math.min(mi, Math.floor(f)),
-            i1 = Math.min(mi, i0 + 1),
-            w = f - i0;
-          let bx = tr[i0 * 3]! + (tr[i1 * 3]! - tr[i0 * 3]!) * w,
-            by = tr[i0 * 3 + 1]! + (tr[i1 * 3 + 1]! - tr[i0 * 3 + 1]!) * w,
-            bz = tr[i0 * 3 + 2]! + (tr[i1 * 3 + 2]! - tr[i0 * 3 + 2]!) * w;
-          // REVISI: makin menyatu → rantai kecil menuju titik menyatu lebih awal & saling MELILIT (pilin lebih rapat)
-          const ms = 0.8 - 0.3 * convK,
-            me = sm2((u - ms) / (1 - ms));
-          bx += (mergeP.x - bx) * me;
-          by += (mergeP.y - by) * me;
-          bz += (mergeP.z - bz) * me;
-          const k = Math.pow(1 - u, 1.2) * (1 - 0.4 * convK),
-            a = u * (2.8 + 3.4 * convK) * dirS + Math.sin(t * 0.9 + ph) * 0.12 + convK * t * 1.6 * dirS + me * me * TAU * 0.9 * dirS,
-            ca = Math.cos(a),
-            sa = Math.sin(a),
-            wb = Math.sin(u * PI * 3 + t * 3.5 + ph) * 0.7 * Math.sin(u * PI);
-          const x = bx + (ofx0 * ca - ofz0 * sa) * k + wb * ca,
-            y = Math.max(0.05, by + Math.sin(u * PI) * 0.6 * k),
-            z = bz + (ofx0 * sa + ofz0 * ca) * k + wb * sa;
-          // badan raksasa terbentuk → rantai kecil menipis di dekat titik menyatu (terserap ke rantai utama)
-          chainLine(px, py, pz, x, y, z, sc * (1 + u * 0.45) * (1 - 0.5 * bodyK * u));
-          // cahaya HIJAU terang mengalir di sepanjang rantai kecil (denyut bergerak ke atas = mengumpulkan energi)
-          // REVISI v2: cahaya EMAS lembut & stabil (tanpa kelap-kelip hijau)
-          if (j % 4 === 0) glowAt(x, y, z, 1.2 + u * 1.2 + convK * 0.6, 0xffd36a, ext * 0.4 * (0.6 + 0.4 * convK));
+          const u = (j / N) * e2,
+            v = 1 - u,
+            a3 = v * v * v,
+            b3 = 3 * v * v * u,
+            c3 = 3 * v * u * u,
+            d3 = u * u * u;
+          let x = a3 * vx + b3 * vx + c3 * q2x + d3 * mx,
+            y = b3 * q1y + c3 * q2y + d3 * my,
+            z = a3 * vz + b3 * vz + c3 * q2z + d3 * mz;
+          const w = Math.sin(u * PI) * amp * Math.sin(u * PI * 2.5 * dirS + ph);
+          x += sx * w;
+          z += sz * w;
+          y = Math.max(0.05, y);
+          chainLine(px, py, pz, x, y, z, sc * (1 + u * 0.3));
+          if (j % 5 === 0) glowAt(x, y, z, 1.1 + u * 0.9, 0xffd36a, e2 * 0.35 * (0.6 + 0.4 * convK));
           px = x;
           py = y;
           pz = z;
         }
+        // kepala rantai kecil yang masih merambat
+        if (e2 < 0.98) glowAt(px, py, pz, 1.4, 0xfff0b0, 0.8);
       };
       void camWorld;
       np = nl = nt = nh = nr = nv = 0;
@@ -2115,124 +2102,115 @@ export function createEnkiduFx() {
           rawPush(b.x, b.y, b.z);
           pathChain(sm2(cA), sc);
         }
-                // ENUMA ELISH: Enkidu menjadi ujung rantai emas raksasa → meteor dengan ribuan ekor rantai
+        // ROMBAK ENUMA ELISH: Enkidu = ujung tombak rantai emas raksasa. Badan rantai digambar LANGSUNG dari jalur analitik
+        // (enkiduUltPath) dengan mata rantai di posisi panjang-busur TETAP → tidak merayap, tidak goyang, ujung tidak bengkok.
         const sk = pr.enk.sk;
         const U12 = ENKIDU.s12;
-        if (enk && sk && sk.k === 12 && sk.tr && sk.tr.length >= 3) {
+        if (enk && sk && sk.k === 12 && ultSk === sk) {
           noJade = true;
           const hitT = sk.hitT ?? -1,
             af = hitT >= 0 ? sk.t - hitT : -1,
-            // REVISI v2: setelah menghantam, ujung tombak MENANCAP (hold), lalu larut perlahan; badan rantai larut dari
-            // ujung → pangkal (mata rantai tidak bergerak/ditarik balik), baru rantai kecil & portal menghilang.
             dis = af < 0 ? 0 : sm2(Math.max(0, af - U12.hold) / U12.fade),
             tipK = af < 0 ? tipF : 1 - sm2(Math.max(0, af - U12.hold) / 0.5),
-            frac = af < 0 ? bodyK : 1,
-            cut = af < 0 ? 2 : 1.14 * (1 - dis);
-          const SC = 5.4 * (0.3 + 0.7 * bodyK);
-          nRaw = 0;
-          const tr = sk.tr,
-            m = tr.length / 3,
-            i0 = Math.max(0, mergeIdx),
-            stp = Math.max(1, Math.ceil((m - i0) / 130));
-          const bodyOn = bodyK > 0.01 && mergeIdx >= 0;
-
-          // Vektor arah gerak ujung tombak (saat menukik menghadap ke bawah / target)
-          dir.set(sk.dx ?? 0, sk.dy ?? -1, sk.dz ?? 0);
-          if (dir.lengthSq() < 1e-6) dir.set(0, -1, 0);
-          dir.normalize();
-
+            cutU = af < 0 ? 2 : 1.14 * (1 - dis);
+          const H = U12.height,
+            ox = sk.ox ?? enk.x,
+            oz = sk.oz ?? enk.z,
+            c = sk.c0 && sk.c0.length >= 12 ? sk.c0 : null,
+            lut = c ? (sk.lut ?? null) : null,
+            hs = sk.hs ?? Math.max(0, enk.y);
+          enkUltAt(ox, oz, H, c, lut, hs, UP_, UD_);
+          const hx0 = UP_[0]!,
+            hy0 = Math.max(0, UP_[1]!),
+            hz0 = UP_[2]!;
+          uDir.set(UD_[0]!, UD_[1]!, UD_[2]!);
+          if (uDir.lengthSq() < 1e-6) uDir.set(0, 1, 0);
+          uDir.normalize();
           const MS = 7,
             tipSolid = sm2((tipK - 0.3) / 0.7),
             tipGS = (MS / 5.2) * (0.35 + 0.65 * sm2(tipK));
-
-          // Kepala Enkidu / ujung terdepan
-          const hx0 = af < 0 ? enk.x : tr[tr.length - 3]!,
-            hy0 = af < 0 ? enk.y : tr[tr.length - 2]!,
-            hz0 = af < 0 ? enk.z : tr[tr.length - 1]!;
-
-          // Simpul rantai terakhir menyambung rapat di kerah belakang tombak (offset 0.8m saja, bukan 10m)
-          const hx = hx0 - dir.x * 0.8,
-            hy = hy0 - dir.y * 0.8,
-            hz = hz0 - dir.z * 0.8;
-
-          if (bodyOn) {
-            rawPush(mergeP.x, mergeP.y, mergeP.z);
-            // Salin seluruh titik lintasan kurva tanpa menghapus jejak, agar lengkungan menukik dari atas utuh & mulus
-            // REVISI v22: titik jejak yang terlalu dekat dengan kepala DILEWATI — dulu titik terakhir jejak berada DI DEPAN
-            // kerah tombak sehingga rantai berbalik arah sebentar (ujung terlihat bengkok/mleyot).
-            for (let i = i0 + 1; i < m; i += stp) {
-              const px0 = tr[i * 3]!,
-                py0 = tr[i * 3 + 1]!,
-                pz0 = tr[i * 3 + 2]!;
-              if (Math.hypot(px0 - hx0, py0 - hy0, pz0 - hz0) < 1.6) continue;
-              rawPush(px0, py0, pz0);
+          // ---- badan rantai raksasa: dari titik menyatu (s = mergeH) naik → melengkung → kerah ujung tombak
+          const SC = 5.4,
+            step = 0.3 * SC,
+            s0 = U12.mergeH,
+            sHead = Math.max(s0, hs - 0.9),
+            span = Math.max(0.01, sHead - s0),
+            sEnd = s0 + span * bodyK;
+          if (bodyK > 0.005 && sEnd > s0) {
+            const P = UP_,
+              D = UD_;
+            let kk = 0;
+            for (let sAt = s0; sAt <= sEnd + 1e-3 && nl < LINKS; sAt += step, kk++) {
+              const u = (sAt - s0) / span;
+              // ujung pertumbuhan menebal bertahap (3 mata rantai terakhir), lalu larut dari ujung → pangkal setelah menghantam
+              let k = sm2((sEnd - sAt) / (step * 3) + 0.25);
+              if (cutU < 1.5) k *= 1 - sm2((u - (cutU - 0.12)) / 0.12);
+              if (k < 0.04) continue;
+              enkUltAt(ox, oz, H, c, lut, sAt, P, D);
+              const sc = SC * (0.55 + 0.45 * k);
+              basisQ(D[0]!, D[1]!, D[2]!, false, q);
+              o.position.set(P[0]!, Math.max(0.05, P[1]!), P[2]!);
+              o.quaternion.copy(q);
+              if (kk % 2) o.rotateY(PI / 2);
+              o.scale.set(sc * 0.7, sc * 1.2, sc);
+              o.updateMatrix();
+              link.setMatrixAt(nl, o.matrix);
+              o.scale.set(sc * 0.76, sc * 1.28, sc * 1.06);
+              o.updateMatrix();
+              linkGold.setMatrixAt(nl, o.matrix);
+              o.scale.setScalar(0);
+              o.updateMatrix();
+              linkJade.setMatrixAt(nl, o.matrix);
+              nl++;
             }
-            rawPush(hx, hy, hz);
-            if (frac > 0.005 && cut > 0)
-              pathChain(frac, SC, false, bodyK < 0.999 ? Math.min(SC, 1.5 + (SC - 1.5) * bodyK * bodyK) : -1, cut);
-
-            // Aura energi emas berpilin di badan rantai (warna EMAS, bukan hijau)
+            // aura emas berpilin MENGIKUTI lengkung rantai (bukan garis lurus)
             const forging = bodyK < 1 ? Math.sin(bodyK * PI) : 0;
-            const bx = hx - mergeP.x,
-              by = hy - mergeP.y,
-              bz = hz - mergeP.z;
-            for (let i = 0; i < 32; i++) {
-              const u = ((t * 0.55 + i * 0.031) % 1) * frac,
-                a = i * 2.39 + t * 3,
-                rr = 2.0 + Math.sin(i * 1.7 + t * 2) * 0.9;
-              glowAt(
-                mergeP.x + bx * u + Math.cos(a) * rr,
-                mergeP.y + by * u + Math.sin(a * 1.3) * rr * 0.7,
-                mergeP.z + bz * u + Math.sin(a) * rr,
-                0.9 + (i % 3) * 0.4,
-                0xffdf7a, // EMAS murni, tanpa kelap-kelip hijau
-                (0.35 + forging * 0.9) * (af < 0 ? 1 : (1 - dis) * (u < cut ? 1 : 0)),
-              );
+            for (let i = 0; i < 30; i++) {
+              const u = (t * 0.45 + i * 0.0333) % 1,
+                sAt = s0 + (sEnd - s0) * u;
+              if (cutU < 1.5 && u > cutU) continue;
+              enkUltAt(ox, oz, H, c, lut, sAt, P, D);
+              const a = i * 2.39 + t * 2.2,
+                rr = 2.2 + Math.sin(i * 1.7) * 0.6;
+              basisQ(D[0]!, D[1]!, D[2]!, false, q);
+              uX.set(Math.cos(a) * rr, 0, Math.sin(a) * rr).applyQuaternion(q);
+              glowAt(P[0]! + uX.x, P[1]! + uX.y, P[2]! + uX.z, 0.9 + (i % 3) * 0.4, 0xffdf7a, (0.3 + forging * 0.9) * (1 - dis));
             }
           }
-
-          {
-            // Berkas rantai kecil bagian dalam dari portal raksasa asal
-            const ox0 = sk.ox ?? tr[0]!,
-              oz0 = sk.oz ?? tr[2]!;
-            if (bundK > 0.01)
-              for (let i = 0; i < 8; i++) {
-                const a = (i / 8) * TAU + t * 0.35;
-                bundleChain(ox0 + Math.cos(a) * 3.6, oz0 + Math.sin(a) * 3.6, i, 1.45 + (i % 2) * 0.3, bundK);
-              }
-          }
-
-          // Kilat besar saat badan rantai raksasa selesai terbentuk
+          // ---- rantai kecil bagian dalam dari portal raksasa asal (selain rantai dari 36 portal kecil)
+          if (bundK > 0.01)
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * TAU + 0.2;
+              bundleChain(ox + Math.cos(a) * 3.6, oz + Math.sin(a) * 3.6, i, 1.45 + (i % 2) * 0.3, bundK);
+            }
+          // titik menyatu: berdenyut terang selama JEDA, lalu meredup saat badan raksasa sudah terbentuk
+          mergeFlare.position.copy(mergeP);
+          const pulse = 0.75 + 0.25 * Math.sin(t * 9);
+          mergeFlare.material.opacity = bundK * (0.25 * convK + 0.6 * gapK * (1 - 0.6 * bodyK) * pulse);
+          mergeFlare.scale.setScalar(7 + gapK * 5 * pulse);
           if (forgeT > 0) {
-            forgeFlash.position.set((mergeP.x + hx) / 2, (mergeP.y + hy) / 2, (mergeP.z + hz) / 2);
+            forgeFlash.position.set((mergeP.x + hx0) / 2, (mergeP.y + hy0) / 2, (mergeP.z + hz0) / 2);
             forgeFlash.scale.setScalar(14 + (1 - forgeT) * 16);
             forgeFlash.material.opacity = 0.85 * forgeT * forgeT;
           }
-
-          // Inti energi emas berkumpul di ujung tombak
+          // energi emas berkumpul di ujung tombak
           const energy = af < 0 ? enK * (1 - 0.75 * tipF) : 0;
           if (energy > 0.01 || tipFlashT > 0) {
-            const pulse = 0.85 + Math.sin(t * 14) * 0.15;
+            const pz2 = 0.85 + Math.sin(t * 14) * 0.15;
             tipCore.position.set(hx0, hy0, hz0);
-            tipCore.scale.setScalar((1.5 + enK * 5.5) * pulse + tipFlashT * 10);
+            tipCore.scale.setScalar((1.5 + enK * 5.5) * pz2 + tipFlashT * 10);
             tipCore.material.opacity = Math.min(1, energy * 0.95 + tipFlashT * 0.9);
             tipHalo.position.set(hx0, hy0, hz0);
             tipHalo.scale.setScalar(5 + enK * 12 + tipFlashT * 18);
             tipHalo.material.opacity = Math.min(0.8, energy * 0.45 + tipFlashT * 0.6);
           }
-
-          mergeFlare.position.copy(mergeP);
-          mergeFlare.material.opacity = 0.5 * bundK * (0.5 + 0.5 * convK);
-          mergeFlare.scale.setScalar(9);
-
-          // Meteor / Ujung Tombak Raksasa: tepat berada di kepala serangan menukik ke bawah
+          // ---- ujung tombak raksasa tepat di kepala jalur, arah = tangen jalur yang persis (basis stabil)
           meteor.visible = tipK > 0.01;
           if (meteor.visible) {
             const f = tipK;
             meteor.position.set(hx0, hy0, hz0);
-            meteor.quaternion.setFromUnitVectors(fwdZ, dir);
-            meteor.rotateZ(t * 4);
-
+            basisQ(uDir.x, uDir.y, uDir.z, true, meteor.quaternion);
+            meteor.rotateZ(t * 2);
             const solid = tipSolid;
             meteor.scale.setScalar(tipGS * (af < 0 ? 1 : 0.25 + 0.75 * tipK));
             meteorBody.visible = solid > 0.02;
@@ -2241,31 +2219,24 @@ export function createEnkiduFx() {
             (meteorJade.material as THREE.MeshBasicMaterial).opacity = (0.22 + 0.3 * (1 - solid)) * f;
             meteorGlow.material.opacity = 0.85 * f;
             meteorGlow2.material.opacity = 0.14 * f;
-
             meteorFlame.forEach((sp, i) => {
               sp.position.set(0, 0, -(0.3 + i * 0.55));
               sp.scale.set(2.2 - i * 0.25, 2.2 - i * 0.25, 1);
               sp.material.opacity = (0.75 - i * 0.12) * f * (0.85 + Math.sin(t * 20 + i) * 0.15);
             });
-
             meteorRings.forEach((mr, i) => {
               mr.position.set(0, 0, -0.1 - i * 0.12);
               mr.rotation.set(0, 0, t * (i % 2 ? -3 : 2.2));
               mr.scale.setScalar(0.55 + i * 0.28 + Math.sin(t * 6 + i) * 0.04);
               (mr.material as THREE.MeshBasicMaterial).opacity = 0.85 * f;
             });
-
-            // Serbuk partikel emas mengalir di belakang kepala
+            // serbuk emas mengalir MENYUSURI jalur di belakang kepala (ikut lengkungnya)
             for (let i = 0; i < MOTES; i++) {
               const ph = (t * 0.9 + i * 0.173) % 1,
                 a = i * 2.39 + t * 2,
-                back = ph * 14,
                 rr = 1.5 + ph * 3.5;
-              o.position.set(
-                hx0 - dir.x * back + Math.cos(a) * rr,
-                hy0 - dir.y * back + Math.sin(a * 1.3) * rr * 0.6,
-                hz0 - dir.z * back + Math.sin(a) * rr,
-              );
+              enkUltAt(ox, oz, H, c, lut, Math.max(0, hs - ph * 14), UP_, UD_);
+              o.position.set(UP_[0]! + Math.cos(a) * rr, UP_[1]! + Math.sin(a * 1.3) * rr * 0.6, UP_[2]! + Math.sin(a) * rr);
               o.rotation.set(t * 3 + i, t * 2, 0);
               o.scale.setScalar((1 - ph) * 1.3 * f);
               o.updateMatrix();
@@ -2282,7 +2253,7 @@ export function createEnkiduFx() {
             target.position.set(g.p.x, 0.09, g.p.z);
             target.rotation.y = t * 2;
             target.scale.setScalar(U12.r * 1.6);
-            (target.material as THREE.MeshBasicMaterial).opacity = 0.35 + (1 - Math.min(1, enk.y / U12.height)) * 0.5;
+            (target.material as THREE.MeshBasicMaterial).opacity = 0.35 + (1 - Math.min(1, hy0 / U12.height)) * 0.5;
           }
         }
       }
