@@ -54,6 +54,8 @@ import {
   REACTION_LABEL,
   XBAL,
   XBAL_HERO,
+  HERC,
+  HERC_HERO,
   HEROES,
   MOVE_SPEED,
   SWITCH_CD,
@@ -789,6 +791,38 @@ export interface XbalState {
   /** retakan tanah bercahaya lava */
   cracks: { x: number; z: number; t: number; r: number; yaw: number }[];
 }
+/** HERO BARU Berserker Heracles — semua state dibaca model & heracleFx (pool efek dibatasi). */
+export interface HercState {
+  /** sisa nyawa God Hand (12 → 1). Nyawa > 1 = masih bisa bangkit */
+  lives: number;
+  /** jenis serangan (indeks zona) terakhir yang mengenai tim; -1 = belum ada */
+  lastZ: number;
+  /** resistansi per zona elemen (indeks mobZone), menumpuk +15% tiap kebangkitan */
+  res: number[];
+  /** animasi bangkit (detik tersisa) & jumlah kebangkitan (kunci efek) */
+  reviveT: number;
+  reviveN: number;
+  /** E: raungan → terjangan → angkat senjata → hantam tanah */
+  charge: { t: number; sx: number; sz: number; tx: number; tz: number; hit: number[]; slam: boolean } | null;
+  /** R: kuda-kuda tangkisan; ct ≥ 0 = sedang melakukan counter */
+  guard: { t: number; ct: number; struck: boolean } | null;
+  /** T: sisa detik Frenzied Rampage */
+  rageT: number;
+  /** Q: Nine Lives */
+  nine: { t: number; n: number; fin: boolean; tx: number; tz: number } | null;
+  /** detik tersisa raungan (kepala mendongak, gelombang suara) */
+  roarT: number;
+  /** jejak tebasan merah (k: 0 ringan, 1 berat, 2 vertikal, 3 Nine Lives) */
+  slashes: { x: number; y: number; z: number; yaw: number; t: number; k: number; r: number; tilt: number }[];
+  /** semburan darah stylized di titik kena */
+  blood: { x: number; y: number; z: number; t: number; n: number; yaw: number; seed: number }[];
+  /** noda darah di tanah */
+  splats: { x: number; z: number; t: number; r: number; rot: number; seed: number }[];
+  /** retakan tanah */
+  cracks: { x: number; z: number; t: number; r: number; yaw: number }[];
+  /** gelombang debu & pecahan batu (k: 0 kecil, 1 hantaman, 2 pamungkas Nine Lives, 3 kebangkitan) */
+  waves: { x: number; z: number; t: number; r: number; k: number }[];
+}
 export interface FirmanState {
   bullets: {
     x: number;
@@ -916,6 +950,7 @@ export interface Game {
   rukkha: RukkhaState;
   firman: FirmanState;
   xbal: XbalState;
+  herc: HercState;
   /** REVISI Kekasih: pelukan + 3 serangan bersama Firman × Rukkhadevata (khusus bila keduanya satu tim). */
   lovers: { t: number; x: number; z: number; yaw: number; hits: number } | null;
   loversCd: number;
@@ -1070,6 +1105,23 @@ export function createGame(): Game {
       slashes: [],
     },
     xbal: { auraT: 0, hits: [], beam: null, kick: null, meteor: null, booms: [], cracks: [] },
+    herc: {
+      lives: HERC.god.lives,
+      lastZ: -1,
+      res: [0, 0, 0, 0, 0, 0, 0],
+      reviveT: 0,
+      reviveN: 0,
+      charge: null,
+      guard: null,
+      rageT: 0,
+      nine: null,
+      roarT: 0,
+      slashes: [],
+      blood: [],
+      splats: [],
+      cracks: [],
+      waves: [],
+    },
     lovers: null,
     loversCd: 0,
     ghostW: 0,
@@ -1242,6 +1294,7 @@ const HERO_VOICE: Record<number, [string, string]> = {
   8: ["rukkha_chime", "rukkha_grove"],
   9: ["firman_page", "firman_jet"],
   10: ["xbal_aura", "xbal_meteor"],
+  11: ["herc_roar", "herc_roar"],
 };
 function heroVoice(g: Game, k: "e" | "q") {
   const v = HERO_VOICE[g.active];
@@ -1305,7 +1358,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const neutral =
     source === GHOST_HERO ||
     (source === ALI_HERO && !aliDendro) ||
-    (source === XBAL_HERO && g.xbal.auraT <= 0);
+    (source === XBAL_HERO && g.xbal.auraT <= 0) ||
+    // Heracles (Physical): tidak menempelkan aura & tidak memicu reaksi apa pun
+    source === HERC_HERO;
   const reaction =
     !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0
       ? elementalReaction(e.aura, element)
@@ -1646,7 +1701,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
           ? 7
           : o.source === RUKKHA_HERO
             ? 9
-            : (o.c ?? 6),
+            : o.source === HERC_HERO
+              ? 12
+              : (o.c ?? 6),
     t: 0,
     big: shown >= 250 || hit.crit,
     crit: hit.crit,
@@ -1884,6 +1941,11 @@ function hurt(g: Game, amt: number, ground: boolean) {
     p.iframe = 0.12;
     return;
   }
+  // Heracles R: kuda-kuda Eye of the Mind menangkis serangan → counter
+  if (hercCatch(g)) return;
+  // Heracles: Super Armor Frenzied Rampage & resistansi God Hand terhadap elemen yang pernah membunuhnya
+  g.herc.lastZ = hercZone(g);
+  if (g.active === HERC_HERO) dmg *= hercTakenMul(g);
   // Kulit batu Ali: selama shield aktif, damage yang masuk dikurangi
   if (g.shield > 0) dmg *= 1 - ALI.e.reduction;
   // Sanctuary of Skandha (Rukkhadevata): selama rantai Segel Irminsul aktif, damage tim −20%
@@ -1903,7 +1965,9 @@ function hurt(g: Game, amt: number, ground: boolean) {
   const prA = g.practice;
   if (prA?.auto && prA.hp0 > 0) dmg *= (g.maxHp / prA.hp0) * ENKIDU.auto.bal;
   g.hp -= dmg;
-  p.hurtT = 0.3;
+  // Super Armor (Frenzied Rampage): tidak tersentak & tidak kehilangan ritme serangan
+  const armored = g.active === HERC_HERO && g.herc.rageT > 0;
+  p.hurtT = armored ? 0 : 0.3;
   p.iframe = 0.3;
   g.shake = Math.max(g.shake, 0.4);
   sfx(g, "hurt");
@@ -2294,6 +2358,8 @@ function doAttack(g: Game) {
     dur = firmanAttack(g, s);
   } else if (g.active === XBAL_HERO) {
     dur = xbalAttack(g, s);
+  } else if (g.active === HERC_HERO) {
+    dur = hercAttack(g, s);
   } else {
     // chain lightning
     let from = { x: p.x + sin() * 0.6, y: p.y + 1.4, z: p.z + cos() * 0.6 };
@@ -2336,7 +2402,9 @@ function doAttack(g: Game) {
         ? FIRMAN.sword.steps
         : g.active === XBAL_HERO && g.xbal.auraT > 0
           ? 7
-          : 4);
+          : g.active === HERC_HERO && g.herc.rageT > 0
+            ? 6
+            : 4);
 }
 
 function doSkill(g: Game) {
@@ -2410,6 +2478,8 @@ function doSkill(g: Game) {
     firmanChains(g, h);
   } else if (g.active === XBAL_HERO) {
     xbalAura(g, h);
+  } else if (g.active === HERC_HERO) {
+    hercCharge(g);
   } else {
     const c = aimPoint(g, 7);
     g.vortex = { x: c.x, z: c.z, t: VOID_E.dur, tick: 0 };
@@ -2594,6 +2664,8 @@ function doBurst(g: Game) {
     firmanJet(g, h);
   } else if (g.active === XBAL_HERO) {
     xbalMeteor(g, h);
+  } else if (g.active === HERC_HERO) {
+    hercNine(g);
   } else {
     // Pilar Mata Fatui: 5 pilar beruntun (4 besar + 1 super raksasa)
     const Q = PIERRO_Q,
@@ -7854,7 +7926,9 @@ function kingWarn(k: King, text: string, t: number) {
 /** Damage berbasis % Max HP yang tidak bisa dihindari iframe (jerat Enkidu & Enuma Elish). */
 function kingHurt(g: Game, frac: number) {
   if (g.phase !== "playing" || frac <= 0) return;
-  g.hp -= g.maxHp * frac;
+  if (hercCatch(g)) return;
+  g.herc.lastZ = 4; // serangan Gilgamesh / Enkidu = emas Uruk
+  g.hp -= g.maxHp * frac * (g.active === HERC_HERO ? hercTakenMul(g) : 1);
   g.p.hurtT = 0.25;
   g.shake = Math.max(g.shake, 0.5);
   if (g.hp <= 0) {
@@ -11985,6 +12059,12 @@ function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
 
 // ---------------------------------------------------------------- step
 export function step(g: Game, inp: Input, dtRaw: number) {
+  const was = g.phase;
+  stepInner(g, inp, dtRaw);
+  // PASIF Heracles "God Hand": damage fatal apa pun (serangan, skill boss, nuke) → bangkit kembali bila nyawa masih ada
+  if (was === "playing" && g.phase === "dead") hercGodHand(g);
+}
+function stepInner(g: Game, inp: Input, dtRaw: number) {
   const real = Math.min(dtRaw, 0.05);
   if (g.practice?.auto && g.phase === "playing") gilAutopilot(g, inp, real);
   g.impactCd = max0(g.impactCd - real);
@@ -12073,7 +12153,8 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) ||
     (g.active === FIRMAN_HERO && !!g.firman.jet) ||
     !!g.lovers ||
-    xbalBusy(g);
+    xbalBusy(g) ||
+    hercBusy(g);
   // Ali berlutut menancapkan Zulfikar selama taunt: diam di tempat (tetap bisa ganti hero)
   const aliPlanted = g.active === ALI_HERO && !!g.taunt;
 
@@ -12100,7 +12181,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       p.castT = 0;
       p.comboT = 0;
       sfx(g, "switch");
-      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9, 10, 11][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
+      puff(g, [0, 1, 2, 3, 1, 5, 6, 7, 9, 10, 11, 12][want] ?? 0, p.x, p.y + 1, p.z, 30, 7);
     }
   }
   const h = g.heroes[g.active];
@@ -12135,7 +12216,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
                   : 2.4
                 : 0;
   // REVISI v8: penutup busur Anastasya melesat lebih tinggi & cepat ke langit
-  if (!g.plunge && !g.ea && !xbalBusy(g))
+  if (!g.plunge && !g.ea && !xbalBusy(g) && !(g.active === HERC_HERO && g.herc.nine))
     p.y += (flyY - p.y) * (1 - Math.exp(-(anaUp ? 10 : 6) * dt));
   if (!flying && !g.ea && p.y < 0.02) p.y = 0;
   // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
@@ -12242,6 +12323,11 @@ export function step(g: Game, inp: Input, dtRaw: number) {
     else if (g.active === FIRMAN_HERO && skill3 && h.tCd <= 0) firmanSword(g, h);
     else if (g.active === XBAL_HERO && skill2 && h.rCd <= 0) xbalBeam(g, h);
     else if (g.active === XBAL_HERO && skill3 && h.tCd <= 0) xbalKick(g, h);
+    else if (g.active === HERC_HERO && skill2 && h.rCd <= 0 && !hercBusy(g)) hercGuard(g, h);
+    else if (g.active === HERC_HERO && skill3 && h.tCd <= 0) hercRage(g, h);
+    else if (g.active === HERC_HERO && hercBusy(g)) {
+      /* Heracles sedang menerjang / Nine Lives / bangkit: input lain ditahan */
+    }
     else if (g.active === 0 && skill2 && h.rCd <= 0) anaCrown(g, h);
     else if (g.active === 1 && skill2 && h.rCd <= 0) rinJudgment(g, h);
     else if (g.active === 2 && skill2 && h.rCd <= 0) capGlacier(g, h);
@@ -12300,6 +12386,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
   rukkhaExtraUpdate(g, dt);
   firmanUpdate(g, dt);
   xbalUpdate(g, dt);
+  hercUpdate(g, dt);
   loversUpdate(g, dt);
 
   // Capitano E2: an aimed, invulnerable plunge, followed by one real ground impact.
@@ -16624,6 +16711,8 @@ export interface EnkiduSkill {
   air?: boolean;
   hitT?: number;
   c0?: number[];
+  /** REVISI Ultimate Enkidu: akhir fase puncak (detik) — dibaca enkiduFx untuk urutan rantai kecil → badan → ujung. */
+  ce?: number;
 }
 /** REVISI GYM: proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
  *  (tanah / udara di belakang Enkidu), MELESAT KELUAR dulu (`rise` dtk sejauh `rh` searah normal portal) baru mengejar pemain
@@ -18734,6 +18823,16 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     const U = A.s12,
       L1 = U.leap,
       C = L1 + U.charge * Math.min(1.25, W);
+    sk.ce = C;
+    // REVISI Ultimate Enkidu: isyarat suara & getaran tiap tahap transformasi rantai
+    const PH = U.ph,
+      tAt = (f: number) => L1 + (C - L1) * f;
+    if (at(tAt(PH.conv * 0.2))) sfx(g, "enk_weave");
+    if (at(tAt(PH.body))) {
+      sfx(g, "enk_forge");
+      g.shake = Math.max(g.shake, 0.55);
+    }
+    if (at(tAt(PH.energy))) sfx(g, "enk_tip");
     if (at(0.01)) {
       sk.ox = e.x;
       sk.oz = e.z;
@@ -18778,7 +18877,8 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         hx = ox + (ddx / dl) * U.lean * ue * ue;
         hz = oz + (ddz / dl) * U.lean * ue * ue;
         hy = U.height * ue;
-        k.form = Math.min(1, sk.t / (L1 * 0.6));
+        // REVISI: Enkidu TETAP terlihat terbang naik bersama rantai kecil (belum larut)
+        k.form = Math.min(0.3, (sk.t / L1) * 0.3);
       } else if (sk.t < C) {
         // puncak: kepala melengkung pelan ke arah pemain (laju terbatas → lengkung halus, bukan belok mendadak)
         const ddx = p.x - e.x,
@@ -18788,7 +18888,9 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         hx = e.x + (ddx / dl) * mv;
         hz = e.z + (ddz / dl) * mv;
         hy = U.height + Math.sin(((sk.t - L1) / (C - L1)) * Math.PI) * U.crest;
-        k.form = 1;
+        // tubuh Enkidu larut menjadi rantai seiring badan rantai raksasa terbentuk
+        const qf = Math.min(1, Math.max(0, (sk.t - L1) / ((C - L1) * PH.body)));
+        k.form = 0.3 + 0.7 * qf * qf * (3 - 2 * qf);
       } else if (sk.t < T2) {
         if (!sk.c0) {
           // awal tukikan: kunci titik awal & titik kendali searah tangen kepala (kurva menyambung tanpa patahan)
@@ -18929,3 +19031,412 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     }
   }
 }
+// =====================================================================================================
+// HERO BARU: BERSERKER HERACLES (Physical) — Mad Enhancement, God Hand, Nameless Axe-Sword.
+// Damage Physical (angka HITAM, warna 12): tanpa aura & tanpa reaksi elemen. Semua efek visual dibaca heracleFx.
+// =====================================================================================================
+const HERC_HIT: HitOpt = { c: 12, source: HERC_HERO, reaction: false };
+const HERC_CAP = { slashes: 28, blood: 36, splats: 46, cracks: 14, waves: 16 };
+/** true selama Heracles menerjang / counter / Nine Lives / bangkit (tidak bisa jalan, dash, ganti hero). */
+export function hercBusy(g: Game) {
+  const X = g.herc;
+  return g.active === HERC_HERO && (!!X.charge || !!X.nine || X.reviveT > 0 || (!!X.guard && X.guard.ct >= 0));
+}
+/** zona elemen serangan saat ini (resistansi God Hand) */
+function hercZone(g: Game) {
+  return g.practice || g.king ? 4 : mobZone(g.wave);
+}
+function hercTakenMul(g: Game) {
+  const X = g.herc;
+  return (1 - (X.res[hercZone(g)] ?? 0)) * (X.rageT > 0 ? 1 - HERC.t.armor : 1);
+}
+function hercPush<T>(arr: T[], v: T, cap: number) {
+  arr.push(v);
+  if (arr.length > cap) arr.shift();
+}
+function hercSlash(g: Game, d: number, y: number, k: number, r: number, tilt: number) {
+  const p = g.p;
+  hercPush(
+    g.herc.slashes,
+    { x: p.x + Math.sin(p.yaw) * d, y: p.y + y, z: p.z + Math.cos(p.yaw) * d, yaw: p.yaw, t: 0, k, r, tilt },
+    HERC_CAP.slashes,
+  );
+}
+function hercBlood(g: Game, x: number, y: number, z: number, yaw: number, n: number) {
+  const X = g.herc;
+  hercPush(X.blood, { x, y, z, t: 0, n, yaw, seed: g.nextId++ }, HERC_CAP.blood);
+  if (rnd() < 0.75)
+    hercPush(
+      X.splats,
+      { x: x + Math.sin(yaw) * (0.6 + rnd()), z: z + Math.cos(yaw) * (0.6 + rnd()), t: 0, r: 0.9 + n * 0.35 + rnd() * 0.6, rot: rnd() * TAU, seed: g.nextId++ },
+      HERC_CAP.splats,
+    );
+}
+function hercCrack(g: Game, x: number, z: number, r: number, k: number) {
+  const X = g.herc;
+  hercPush(X.cracks, { x, z, t: 0, r, yaw: rnd() * TAU }, HERC_CAP.cracks);
+  hercPush(X.waves, { x, z, t: 0, r, k }, HERC_CAP.waves);
+}
+/** Tebasan Heracles: kerucut/lingkaran dari (ox,oz). Mob terpental & tersentak, semua yang kena berdarah. */
+function hercStrike(
+  g: Game,
+  ox: number,
+  oz: number,
+  yaw: number,
+  range: number,
+  half: number,
+  base: number,
+  o: { knock?: number; stun?: number; big?: number; crit?: boolean } = {},
+) {
+  let n = 0;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    const d = Math.sqrt(d2(ox, oz, e.x, e.z));
+    if (d > range + e.r) continue;
+    if (half < Math.PI && d > 1.2 && Math.abs(angDiff(Math.atan2(e.x - ox, e.z - oz), yaw)) > half) continue;
+    damage(g, e, base, o.crit ? { ...HERC_HIT, crit: true } : HERC_HIT);
+    n++;
+    const a = d > 0.05 ? Math.atan2(e.x - ox, e.z - oz) : yaw;
+    if (n <= 6) hercBlood(g, e.x, e.y + e.r * 1.1, e.z, a, o.big ?? 1);
+    e.hitT = Math.max(e.hitT, 0.2);
+    if (e.kind !== 2 && !e.dead) {
+      const kb = o.knock ?? 0;
+      if (kb > 0) {
+        const q = constrainTerrain(g.wave, e.x + Math.sin(a) * kb, e.z + Math.cos(a) * kb);
+        e.x = q.x;
+        e.z = q.z;
+      }
+      if (o.stun) {
+        // dihantam ke tanah: tertahan di tempat & melambat
+        e.rootT = Math.max(e.rootT ?? 0, o.stun);
+        e.rootX = e.x;
+        e.rootZ = e.z;
+        e.slowT = Math.max(e.slowT, o.stun + 1);
+      }
+    }
+  }
+  return n;
+}
+/** Serang biasa: 4 tebasan berat (Rampage: 6 tebasan liar cepat). Damage jatuh saat bilah benar-benar mengayun. */
+function hercAttack(g: Game, s: number) {
+  const p = g.p,
+    X = g.herc,
+    rage = X.rageT > 0;
+  lockTarget(g, 9);
+  if (rage) {
+    const R = HERC.rage,
+      i = s % 6,
+      fin = i === 5;
+    const dur = R.dur[i as 0] ?? 0.28;
+    sched(g, R.hitAt[i as 0] ?? 0.08, () => {
+      if (g.active !== HERC_HERO) return;
+      const tilt = [0.7, -0.7, 0.15, -0.15, 1.2, 1.57][i] ?? 0;
+      hercSlash(g, 1.8, 1.5, fin ? 2 : 1, R.range, tilt);
+      const n = hercStrike(g, p.x, p.z, p.yaw, R.range, fin ? Math.PI : R.half, R.dmg[i as 0] ?? 110, { knock: fin ? 2.2 : 0.7, big: fin ? 3 : 1 });
+      if (fin) {
+        const fx = p.x + Math.sin(p.yaw) * 2.6,
+          fz = p.z + Math.cos(p.yaw) * 2.6;
+        hercCrack(g, fx, fz, 4.5, 1);
+        g.shake = Math.max(g.shake, 0.7);
+        sfx(g, "herc_slam");
+      } else g.shake = Math.max(g.shake, 0.3);
+      if (n > 0) {
+        g.hitstop = Math.max(g.hitstop, fin ? 0.06 : 0.025);
+        sfx(g, "herc_flesh");
+      }
+      sfx(g, "herc_swing");
+    });
+    p.x += Math.sin(p.yaw) * 0.45;
+    p.z += Math.cos(p.yaw) * 0.45;
+    return dur;
+  }
+  const A = HERC.atk,
+    i = (s % 4) as 0 | 1 | 2 | 3,
+    fin = i === 3;
+  sched(g, A.hitAt[i], () => {
+    if (g.active !== HERC_HERO) return;
+    // 0 diagonal turun · 1 balik naik · 2 sapuan mendatar lebar · 3 hantaman vertikal ke tanah
+    hercSlash(g, 1.8, fin ? 1.9 : 1.5, fin ? 2 : 1, A.range[i], [0.75, -0.6, 0.08, 1.57][i] ?? 0);
+    const n = hercStrike(g, p.x, p.z, p.yaw, A.range[i], A.half[i], A.dmg[i], { knock: A.knock[i], big: fin ? 3 : 1.5 });
+    if (fin) {
+      const fx = p.x + Math.sin(p.yaw) * 3,
+        fz = p.z + Math.cos(p.yaw) * 3;
+      hercStrike(g, fx, fz, p.yaw, A.slamR, Math.PI, A.dmg[i] * 0.5, { knock: 1.5, big: 2 });
+      hercCrack(g, fx, fz, A.slamR, 1);
+      g.shake = Math.max(g.shake, 0.85);
+      g.hitstop = Math.max(g.hitstop, 0.07);
+      sfx(g, "herc_slam");
+    } else g.shake = Math.max(g.shake, 0.38);
+    if (n > 0) {
+      g.hitstop = Math.max(g.hitstop, 0.04);
+      sfx(g, "herc_flesh");
+    }
+    sfx(g, "herc_swing");
+  });
+  p.x += Math.sin(p.yaw) * (fin ? 0.9 : 0.6);
+  p.z += Math.cos(p.yaw) * (fin ? 0.9 : 0.6);
+  return A.dur[i];
+}
+/** E Mad Titan Charge: raungan → terjangan lurus → angkat senjata → hantam tanah. */
+function hercCharge(g: Game) {
+  const p = g.p,
+    X = g.herc,
+    E = HERC.e;
+  const t = lockTarget(g, E.dist + 4);
+  let dist = E.dist;
+  if (t) dist = Math.min(E.dist, Math.max(2, Math.sqrt(d2(p.x, p.z, t.x, t.z)) - t.r - 1.6));
+  const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * dist, p.z + Math.cos(p.yaw) * dist);
+  X.charge = { t: 0, sx: p.x, sz: p.z, tx: q.x, tz: q.z, hit: [], slam: false };
+  X.roarT = E.roar;
+  p.atkT = 0;
+  p.castT = 0;
+  g.shake = Math.max(g.shake, 0.45);
+  sfx(g, "herc_roar");
+}
+/** R Eye of the Mind: kuda-kuda 1,5 dtk. */
+function hercGuard(g: Game, h: Game["heroes"][number]) {
+  h.rCd = HEROES[HERC_HERO]?.rCd ?? 8;
+  g.herc.guard = { t: 0, ct: -1, struck: false };
+  g.p.atkT = 0;
+  sfx(g, "herc_guard");
+}
+/** Tangkisan R (dipanggil dari hurt/kingHurt). true = damage dibatalkan. */
+function hercCatch(g: Game) {
+  const G = g.herc.guard;
+  if (g.active !== HERC_HERO || !G) return false;
+  if (G.ct >= 0) return true; // sedang counter: tetap kebal
+  if (G.t > HERC.r.dur) return false;
+  G.ct = 0;
+  g.herc.roarT = 0.35;
+  const p = g.p;
+  p.iframe = Math.max(p.iframe, HERC.r.iframe + HERC.r.swing);
+  lockTarget(g, HERC.r.range + 6);
+  g.shake = Math.max(g.shake, 0.5);
+  g.hitstop = Math.max(g.hitstop, 0.06);
+  sfx(g, "herc_counter");
+  sfx(g, "herc_roar");
+  return true;
+}
+/** T Frenzied Rampage. */
+function hercRage(g: Game, h: Game["heroes"][number]) {
+  h.tCd = HEROES[HERC_HERO]?.tCd ?? 15;
+  const X = g.herc;
+  X.rageT = HERC.t.dur;
+  X.roarT = 0.5;
+  g.p.atkStep = 0;
+  g.shake = Math.max(g.shake, 0.6);
+  hercPush(X.waves, { x: g.p.x, z: g.p.z, t: 0, r: 6, k: 0 }, HERC_CAP.waves);
+  sfx(g, "herc_roar");
+  sfx(g, "herc_rage");
+  heroVoice(g, "e");
+}
+/** Q Nine Lives. */
+function hercNine(g: Game) {
+  const p = g.p,
+    X = g.herc;
+  const t = lockTarget(g, 16);
+  const tx = t ? t.x : p.x + Math.sin(p.yaw) * 4,
+    tz = t ? t.z : p.z + Math.cos(p.yaw) * 4;
+  X.nine = { t: 0, n: 0, fin: false, tx, tz };
+  X.roarT = HERC.q.stance;
+  p.atkT = 0;
+  p.iframe = Math.max(p.iframe, 0.6);
+  g.banner = { text: "NINE LIVES — SHOOTING THE HUNDRED HEADS", t: 1.6 };
+  sfx(g, "herc_nine");
+}
+function hercUpdate(g: Game, dt: number) {
+  const X = g.herc,
+    p = g.p,
+    on = g.active === HERC_HERO;
+  for (const a of X.slashes) a.t += dt;
+  for (const a of X.blood) a.t += dt;
+  for (const a of X.splats) a.t += dt;
+  for (const a of X.cracks) a.t += dt;
+  for (const a of X.waves) a.t += dt;
+  if (X.slashes.length && X.slashes[0]!.t > 0.6) X.slashes = X.slashes.filter((a) => a.t < 0.6);
+  if (X.blood.length && X.blood[0]!.t > 1.4) X.blood = X.blood.filter((a) => a.t < 1.4);
+  if (X.splats.length && X.splats[0]!.t > 7) X.splats = X.splats.filter((a) => a.t < 7);
+  if (X.cracks.length && X.cracks[0]!.t > 5) X.cracks = X.cracks.filter((a) => a.t < 5);
+  if (X.waves.length && X.waves[0]!.t > 1.6) X.waves = X.waves.filter((a) => a.t < 1.6);
+  X.rageT = max0(X.rageT - dt);
+  X.roarT = max0(X.roarT - dt);
+  X.reviveT = max0(X.reviveT - dt);
+  if (!on) {
+    X.charge = null;
+    X.nine = null;
+    X.guard = null;
+    X.rageT = 0;
+    return;
+  }
+  // E: terjangan
+  const C = X.charge;
+  if (C) {
+    const E = HERC.e;
+    C.t += dt;
+    const t1 = E.roar,
+      t2 = t1 + E.dash,
+      t3 = t2 + E.lift;
+    if (C.t < t1) {
+      if (rnd() < dt * 20) puff(g, 12, p.x, 0.3, p.z, 2, 3);
+    } else if (C.t < t2) {
+      const u = (C.t - t1) / E.dash,
+        e = u * u * (3 - 2 * u);
+      const nx = C.sx + (C.tx - C.sx) * e,
+        nz = C.sz + (C.tz - C.sz) * e;
+      p.x = nx;
+      p.z = nz;
+      p.iframe = Math.max(p.iframe, 0.1);
+      if (rnd() < dt * 40) puff(g, 12, p.x, 0.4, p.z, 3, 4);
+      for (const en of g.enemies) {
+        if (en.dead || en.spawnT > 0 || C.hit.includes(en.id)) continue;
+        if (d2(p.x, p.z, en.x, en.z) > (E.w + en.r) ** 2) continue;
+        C.hit.push(en.id);
+        damage(g, en, E.dashDmg, HERC_HIT);
+        hercBlood(g, en.x, en.y + en.r, en.z, p.yaw, 2);
+        if (en.kind !== 2) {
+          const side = angDiff(Math.atan2(en.x - p.x, en.z - p.z), p.yaw) > 0 ? 1 : -1,
+            a = p.yaw + side * 0.9;
+          const q = constrainTerrain(g.wave, en.x + Math.sin(a) * E.knock, en.z + Math.cos(a) * E.knock);
+          en.x = q.x;
+          en.z = q.z;
+        }
+        g.shake = Math.max(g.shake, 0.4);
+        sfx(g, "herc_flesh");
+      }
+    } else if (C.t >= t3 && !C.slam) {
+      C.slam = true;
+      const fx = p.x + Math.sin(p.yaw) * 2.4,
+        fz = p.z + Math.cos(p.yaw) * 2.4;
+      hercSlash(g, 2, 2.2, 2, E.slamR, 1.57);
+      hercStrike(g, fx, fz, p.yaw, E.slamR, Math.PI, E.slamDmg, { knock: 2.5, big: 3 });
+      hercCrack(g, fx, fz, E.slamR, 1);
+      g.shake = Math.max(g.shake, 1);
+      g.hitstop = Math.max(g.hitstop, 0.08);
+      sfx(g, "herc_slam");
+    }
+    if (C.t >= t3 + 0.38) X.charge = null;
+  }
+  // R: kuda-kuda & counter
+  const G = X.guard;
+  if (G) {
+    const R = HERC.r;
+    G.t += dt;
+    if (G.ct >= 0) {
+      G.ct += dt;
+      if (!G.struck && G.ct >= R.rise) {
+        G.struck = true;
+        const fx = p.x + Math.sin(p.yaw) * 2.6,
+          fz = p.z + Math.cos(p.yaw) * 2.6;
+        hercSlash(g, 2, 2.4, 2, R.range, 1.57);
+        hercStrike(g, p.x, p.z, p.yaw, R.range, R.half, R.dmg, { knock: 0.4, stun: R.stun, big: 4, crit: true });
+        hercCrack(g, fx, fz, 5.5, 1);
+        g.shake = Math.max(g.shake, 1.1);
+        g.hitstop = Math.max(g.hitstop, 0.09);
+        sfx(g, "herc_slam");
+      }
+      if (G.ct >= R.swing + 0.3) X.guard = null;
+    } else if (G.t > R.dur) {
+      X.guard = null;
+    }
+  }
+  // Q: Nine Lives
+  const N = X.nine;
+  if (N) {
+    const Q = HERC.q;
+    N.t += dt;
+    p.iframe = Math.max(p.iframe, 0.15);
+    const dx = N.tx - p.x,
+      dz = N.tz - p.z,
+      dl = Math.hypot(dx, dz);
+    if (dl > 0.1) p.yaw = Math.atan2(dx, dz);
+    // mendekat ke target selama kuda-kuda
+    if (N.t < Q.stance && dl > 3) {
+      const k = 1 - Math.exp(-9 * dt);
+      const q = constrainTerrain(g.wave, p.x + dx * k * (1 - 3 / dl), p.z + dz * k * (1 - 3 / dl));
+      p.x = q.x;
+      p.z = q.z;
+    }
+    const T2 = Q.stance + Q.n * Q.gap,
+      T3 = T2 + Q.raise;
+    while (N.n < Q.n && N.t >= Q.stance + N.n * Q.gap) {
+      const i = N.n++;
+      // sembilan tebasan bersudut berbeda (diagonal, mendatar, naik, balik, silang...)
+      const tilt = [0.8, -0.8, 0.05, 1.25, -1.25, 0.45, -0.45, 1.0, -0.15][i] ?? 0;
+      hercSlash(g, 1.9, 1.6 + (i % 3) * 0.25, 3, Q.range, tilt);
+      hercStrike(g, N.tx, N.tz, p.yaw, Q.range * 0.55 + 1.5, Math.PI, Q.dmg, { big: 2 });
+      g.shake = Math.max(g.shake, 0.45);
+      g.hitstop = Math.max(g.hitstop, 0.02);
+      sfx(g, "herc_swing");
+      if (i % 2 === 0) sfx(g, "herc_flesh");
+    }
+    // pamungkas: melompat sedikit, senjata diangkat tinggi lalu dihujamkan vertikal
+    const up = N.t > T2 && N.t < T3 + Q.slam ? Math.sin(Math.min(1, (N.t - T2) / (Q.raise + Q.slam)) * Math.PI) * 1.8 : 0;
+    p.y = up;
+    if (!N.fin && N.t >= T3 + Q.slam) {
+      N.fin = true;
+      p.y = 0;
+      hercSlash(g, 2.2, 2.8, 2, Q.finR, 1.57);
+      hercStrike(g, N.tx, N.tz, p.yaw, Q.finR, Math.PI, Q.finDmg, { knock: 3, stun: 1.5, big: 5, crit: true });
+      hercStrike(g, N.tx, N.tz, p.yaw, Q.waveR, Math.PI, Q.waveDmg, { knock: 2 });
+      hercPush(X.cracks, { x: N.tx, z: N.tz, t: 0, r: Q.finR + 2, yaw: rnd() * TAU }, HERC_CAP.cracks);
+      hercPush(X.waves, { x: N.tx, z: N.tz, t: 0, r: Q.waveR, k: 2 }, HERC_CAP.waves);
+      g.shake = Math.max(g.shake, 1.4);
+      g.hitstop = Math.max(g.hitstop, 0.12);
+      sfx(g, "herc_slam");
+      sfx(g, "herc_nine_fin");
+    }
+    if (N.t >= T3 + Q.slam + Q.after) {
+      X.nine = null;
+      p.y = 0;
+    }
+  }
+  if (X.rageT > 0 && rnd() < dt * 6) puff(g, 12, p.x, p.y + 1.6, p.z, 1, 2);
+}
+/** PASIF God Hand: dipanggil saat tim baru saja kalah. Heracles aktif & nyawa masih ada → bangkit. */
+function hercGodHand(g: Game) {
+  const X = g.herc,
+    G = HERC.god;
+  // God Hand aktif selama Heracles ada di party (HP tim dipakai bersama): bila hero lain sedang maju saat
+  // damage fatal masuk, Heracles otomatis maju menggantikannya lalu bangkit.
+  const inParty = g.party.length === 0 || g.party.includes(HERC_HERO);
+  if (g.hp > 0 || !inParty || g.heroLocked[HERC_HERO] || X.lives <= 1 || g.practice?.auto) return;
+  if (g.active !== HERC_HERO) {
+    const cur = g.heroes[g.active];
+    if (cur && (g.active === 0 || g.active === 2)) cur.eT = 0;
+    g.active = HERC_HERO;
+    g.switchQ = null;
+    g.p.castT = 0;
+    g.p.comboT = 0;
+    g.p.atkStep = 0;
+  }
+  X.lives--;
+  // resistansi untuk jenis serangan yang BARU SAJA membunuh (dicatat di hurt/kingHurt)
+  const z = X.lastZ >= 0 ? X.lastZ : hercZone(g);
+  X.res[z] = Math.min(G.resMax, (X.res[z] ?? 0) + G.res);
+  g.phase = "playing";
+  g.hp = g.maxHp * G.hp;
+  const i = g.sfx.lastIndexOf("over");
+  if (i >= 0) g.sfx.splice(i, 1);
+  const p = g.p;
+  p.y = 0;
+  p.iframe = Math.max(p.iframe, G.iframe);
+  p.hurtT = 0;
+  p.atkT = 0;
+  X.charge = null;
+  X.nine = null;
+  X.guard = null;
+  X.reviveT = G.revive;
+  X.reviveN++;
+  X.roarT = 0.9;
+  hercPush(X.waves, { x: p.x, z: p.z, t: 0, r: 9, k: 3 }, HERC_CAP.waves);
+  hercPush(X.cracks, { x: p.x, z: p.z, t: 0, r: 6, yaw: rnd() * TAU }, HERC_CAP.cracks);
+  g.shake = Math.max(g.shake, 1.2);
+  g.banner = {
+    text: `GOD HAND — BANGKIT (sisa ${X.lives - 1}/${G.lives - 1}) · RESIST ${ZONE_NAME_SHORT[z] ?? ""} +${Math.round((X.res[z] ?? 0) * 100)}%`,
+    t: 2.4,
+  };
+  sfx(g, "herc_revive");
+  sfx(g, "herc_roar");
+}
+/** Jenis serangan musuh per region (musuh tidak punya elemen serangan sendiri → elemen = region/boss penyerang). */
+export const ZONE_NAME_SHORT = ["ES", "API LAVA", "TIONGKOK", "PERSIA", "EMAS URUK", "NUSANTARA", "JEPANG"];
