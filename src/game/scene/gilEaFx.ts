@@ -83,6 +83,8 @@ function galaxyTexture(dark: boolean) {
   return t;
 }
 
+/** panjang visual maksimum topan Raungan Ea (≈ panjang di arena story) */
+const GIL_T_VIS_LEN = 70;
 export function createGilEaFx() {
   const root = new THREE.Group();
   root.name = "gil-ea-fx";
@@ -1724,7 +1726,9 @@ export function createGilEaFx() {
     const eaLive = blasting ? 1 : eaIn;
     tipGlow.material.opacity *= eaLive;
     if (blasting) {
-      const LEN = b.len ?? GIL_T.len,
+      // REVISI v14: tampilan topan Raungan Ea di GYM disamakan dengan STORY — panjang visual dibatasi (arena latihan 5× lebih
+      // luas membuat topan 3× lebih panjang & lebar sehingga bentuknya berbeda). Jangkauan damage tetap penuh (engine).
+      const LEN = Math.min(b.len ?? GIL_T.len, GIL_T_VIS_LEN),
         k0 = b.t - R;
       const grow = 1 - Math.pow(1 - Math.min(1, k0 / 0.4), 3);
       const Wf = Math.tan(GIL_T_HALF) * LEN * 1.42; // REVISI MEGAH: topan raungan jauh lebih TEBAL & padat (1.18 → 1.42)
@@ -2003,7 +2007,7 @@ export function createGilEaFx() {
     scarRoot.visible = k > 0;
     if (!scarRoot.visible) return;
     if (!scarRoot.parent) root.parent?.add(scarRoot);
-    const L = 6 + (sc.len ?? GIL_T.len),
+    const L = 6 + Math.min(sc.len ?? GIL_T.len, GIL_T_VIS_LEN),
       W = Math.tan(GIL_T_HALF) * L;
     scarRoot.position.set(sc.x, 0.1, sc.z);
     scarRoot.rotation.set(0, Math.atan2(sc.dx, sc.dz), 0);
