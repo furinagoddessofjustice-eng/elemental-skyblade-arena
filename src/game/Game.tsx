@@ -70,6 +70,7 @@ import {
   bossesBefore,
   ascension,
   BASE_HP,
+  ENKIDU,
 } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
@@ -469,6 +470,9 @@ function Scene({
   const clashYaw0 = useRef<number | null>(null);
   const clashPitch0 = useRef(0.38);
   const clashLook = useMemo(() => new THREE.Vector3(), []);
+  // REVISI v21: kamera sinematik ulti Enkidu (Enuma Elish rantai) — mundur & menengadah agar jalur tinggi tetap terlihat
+  const enkCam = useRef(0);
+  const enkLook = useMemo(() => new THREE.Vector3(), []);
   const exLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -727,6 +731,31 @@ function Scene({
         tgt.current.z + (exLook.z - tgt.current.z) * 0.45 * w,
       );
       c.lookAt(cineLook);
+    }
+    {
+      const esk = game.practice?.enk.sk;
+      const ek = esk && esk.k === 12 && !game.practice?.clash ? game.enemies.find((e) => e.kind === 2 && !e.dead) : undefined;
+      if (ek) enkLook.set(ek.x, Math.min(ek.y, ENKIDU.s12.height) * 0.6, ek.z);
+      enkCam.current += ((ek ? 1 : 0) - enkCam.current) * (1 - Math.exp(-(ek ? 2.4 : 1.3) * dt));
+      if (enkCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5 && pierroCam.current < 0.5 && exCam.current < 0.5) {
+        const r0 = enkCam.current,
+          w = r0 * r0 * (3 - 2 * r0);
+        const far = dist * (1 + 0.85 * w),
+          pitch = cam.pitch - 0.16 * w,
+          cpp = Math.cos(pitch);
+        const sh6 = game.shake * 0.3;
+        c.position.set(
+          tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh6,
+          Math.max(tgt.current.y + Math.sin(pitch) * far + 1 * w + (Math.random() - 0.5) * sh6, 0.4),
+          tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh6,
+        );
+        cineLook.set(
+          tgt.current.x + (enkLook.x - tgt.current.x) * 0.35 * w,
+          tgt.current.y + (enkLook.y - tgt.current.y) * 0.55 * w,
+          tgt.current.z + (enkLook.z - tgt.current.z) * 0.35 * w,
+        );
+        c.lookAt(cineLook);
+      }
     }
     // REVISI GYM: kamera sinematik lebar ADU KEKUATAN Gilgamesh (langit) vs Enkidu (tanah)
     const clash = game.practice?.clash;
