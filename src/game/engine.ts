@@ -113,6 +113,7 @@ import {
   ENKIDU_BOSS,
   bossesBefore,
 } from "./rules";
+import { enkUltAt, enkUltCurve, enkUltLen, enkUltLut } from "./enkiduUltPath";
 
 export const FX = {
   SLASH: 0,
@@ -16704,80 +16705,6 @@ export interface PracticeVfx {
   yaw: number;
   s: number;
 }
-/** REVISI v22 Enuma Elish Enkidu: titik & turunan kurva Bezier kubik c = [P0, P1, P2, P3] (12 angka). */
-function enkBez(c: number[], u: number): [number, number, number] {
-  const v = 1 - u,
-    a = v * v * v,
-    b = 3 * v * v * u,
-    d = 3 * v * u * u,
-    f = u * u * u;
-  return [
-    a * c[0]! + b * c[3]! + d * c[6]! + f * c[9]!,
-    a * c[1]! + b * c[4]! + d * c[7]! + f * c[10]!,
-    a * c[2]! + b * c[5]! + d * c[8]! + f * c[11]!,
-  ];
-}
-function enkBezD(c: number[], u: number): [number, number, number] {
-  const v = 1 - u,
-    a = 3 * v * v,
-    b = 6 * v * u,
-    d = 3 * u * u;
-  return [
-    a * (c[3]! - c[0]!) + b * (c[6]! - c[3]!) + d * (c[9]! - c[6]!),
-    a * (c[4]! - c[1]!) + b * (c[7]! - c[4]!) + d * (c[10]! - c[7]!),
-    a * (c[5]! - c[2]!) + b * (c[8]! - c[5]!) + d * (c[11]! - c[8]!),
-  ];
-}
-/** REVISI v22: bangun ulang jejak rantai `tr` dari jalur analitik (kolom vertikal → busur → Bezier) dengan jarak titik rata. */
-function enkUltTrail(
-  tr: number[],
-  ox: number,
-  oz: number,
-  ax: number,
-  az: number,
-  ry: number,
-  H: number,
-  R: number,
-  th: number,
-  c: number[] | null,
-  uu: number,
-  step0: number,
-) {
-  const colL = th > 0 || c ? H : ry,
-    arcL = R * th;
-  let bezL = 0;
-  if (c && uu > 0) {
-    let px = c[0]!,
-      py = c[1]!,
-      pz = c[2]!;
-    for (let i = 1; i <= 16; i++) {
-      const b = enkBez(c, (i / 16) * uu);
-      bezL += Math.hypot(b[0] - px, b[1] - py, b[2] - pz);
-      px = b[0];
-      py = b[1];
-      pz = b[2];
-    }
-  }
-  const step = Math.max(step0, (colL + arcL + bezL) / 380);
-  tr.length = 0;
-  const nCol = Math.max(1, Math.ceil(colL / step));
-  for (let i = 0; i <= nCol; i++) tr.push(ox, (colL * i) / nCol, oz);
-  if (th > 0) {
-    const nA = Math.max(1, Math.ceil(arcL / step));
-    for (let i = 1; i <= nA; i++) {
-      const a = (th * i) / nA,
-        hor = R * (1 - Math.cos(a));
-      tr.push(ox + ax * hor, H + R * Math.sin(a), oz + az * hor);
-    }
-  }
-  if (c && uu > 0) {
-    const nB = Math.max(1, Math.ceil(bezL / step));
-    for (let i = 1; i <= nB; i++) {
-      const b = enkBez(c, (uu * i) / nB);
-      tr.push(b[0], Math.max(0, b[1]), b[2]);
-    }
-  }
-}
 export interface EnkiduSkill {
   k: number;
   t: number;
@@ -16809,6 +16736,9 @@ export interface EnkiduSkill {
   aA?: number;
   /** REVISI Ultimate Enkidu: akhir fase puncak (detik) — dibaca enkiduFx untuk urutan rantai kecil → badan → ujung. */
   ce?: number;
+  /** ROMBAK Enuma Elish: panjang busur kepala di sepanjang jalur (kolom + kurva) & tabel panjang busur kurva tukikan */
+  hs?: number;
+  lut?: number[];
 }
 /** REVISI GYM: proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
  *  (tanah / udara di belakang Enkidu), MELESAT KELUAR dulu (`rise` dtk sejauh `rh` searah normal portal) baru mengejar pemain
@@ -18924,6 +18854,11 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     const PH = U.ph,
       tAt = (f: number) => L1 + (C - L1) * f;
     if (at(tAt(PH.conv * 0.2))) sfx(g, "enk_weave");
+    // ROMBAK: rantai kecil bertemu di titik menyatu → bunyi rajut & getar kecil, lalu JEDA sebelum badan raksasa tumbuh
+    if (at(tAt(PH.conv))) {
+      sfx(g, "enk_weave");
+      g.shake = Math.max(g.shake, 0.3);
+    }
     if (at(tAt(PH.body))) {
       sfx(g, "enk_forge");
       g.shake = Math.max(g.shake, 0.55);
@@ -18957,96 +18892,51 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       tr = sk.tr ?? (sk.tr = [ox, 0, oz]);
     const air = p.y > 3,
       tyP = air ? p.y + 1 : 0;
-    let hx = e.x,
-      hy = e.y,
-      hz = e.z;
     const fl = sk.fl ?? U.fall,
-      T2 = C + fl;
-    // REVISI v22 ENUMA ELISH — JALUR ANALITIK (anti mleyot & anti goyang kanan-kiri):
-    // seluruh lintasan kepala = garis vertikal (naik) → busur kait (puncak, jeda) → kurva Bezier KUBIK (tukikan) yang
-    // titik-titiknya DIKUNCI sekali di awal tukikan. Tidak ada lagi homing per-frame (penyebab kepala belok-belok) dan
-    // tidak ada lagi jejak yang direkam per-frame: jejak `tr` dibangun ulang tiap frame dari kurva yang sama, sehingga
-    // badan rantai raksasa selalu satu lengkungan mulus dan arah ujung tombak = tangen kurva yang persis.
+      T2 = C + fl,
+      H = U.height;
+    // ROMBAK TOTAL ENUMA ELISH (Enkidu) — jalur analitik baru (lihat enkiduUltPath.ts):
+    //  kolom lurus vertikal dari portal → diam di puncak (rantai kecil menyatu di bawah, badan raksasa terbentuk, ujung tombak
+    //  terbentuk) → kurva Bezier yang tangennya masih KE ATAS di puncak, melengkung halus ke bawah lalu menghantam pemain.
+    //  Seluruh jalur berada di SATU bidang vertikal (portal → pemain) dan kepala selalu tepat di ujung jalur, jadi
+    //  tidak ada lagi belok kanan-kiri, patahan kait, atau ujung bengkok. Kamera tidak lagi diguncang acak selama tukikan.
     if ((sk.hitT ?? -1) < 0) {
-      if (sk.ax === undefined || sk.az === undefined) {
+      if (!sk.c0) {
+        // arah bidang serangan mengikuti pemain dengan HALUS selama naik & mengisi, lalu DIKUNCI saat tukikan dimulai
         const ddx = p.x - ox,
           ddz = p.z - oz,
-          dl = Math.hypot(ddx, ddz);
-        if (sk.t >= L1 * 0.85) {
-          sk.ax = dl > 0.5 ? ddx / dl : Math.sin(e.yaw);
-          sk.az = dl > 0.5 ? ddz / dl : Math.cos(e.yaw);
-          // sudut kait menyesuaikan jarak: pemain jauh → kait lebih datar, sehingga tukikan tetap MELENGKUNG KE BAWAH
-          // (bukan turun curam lalu mendatar)
-          sk.aA = Math.max(1.45, Math.min(U.arcA, U.arcA - (dl - 16) * 0.028));
-        }
+          want = Math.hypot(ddx, ddz) > 0.5 ? Math.atan2(ddx, ddz) : e.yaw;
+        sk.aA = sk.aA === undefined ? want : sk.aA + angDiff(want, sk.aA) * (1 - Math.exp(-6 * dt));
+        sk.ax = Math.sin(sk.aA);
+        sk.az = Math.cos(sk.aA);
       }
-      const ax = sk.ax ?? 0,
-        az = sk.az ?? 1,
-        H = U.height,
-        R = U.arcR,
-        A = sk.aA ?? U.arcA;
-      let ry = H, // tinggi kolom vertikal yang sudah dilalui
-        th = 0, // sudut busur yang sudah dilalui
-        uu = 0, // parameter Bezier tukikan yang sudah dilalui
-        tdx = 0,
-        tdy = 1,
-        tdz = 0;
+      let hs = H;
       if (sk.t < L1) {
-        // naik LURUS VERTIKAL dari portal — pelan → cepat → melambat
+        // naik LURUS VERTIKAL dari portal — pelan → cepat → melambat (tanpa sentakan)
         const u = sk.t / L1;
-        ry = H * u * u * (3 - 2 * u);
-        hx = ox;
-        hz = oz;
-        hy = ry;
+        hs = H * u * u * (3 - 2 * u);
         k.form = Math.min(0.3, u * 0.3);
       } else if (sk.t < C) {
-        // puncak: busur kait bersih ke arah pemain (arah dikunci), selesai di 80% puncak lalu DIAM sejenak (jeda)
-        const q = Math.min(1, (sk.t - L1) / ((C - L1) * 0.8));
-        th = A * q * q * (3 - 2 * q);
-        const hor = R * (1 - Math.cos(th));
-        hx = ox + ax * hor;
-        hz = oz + az * hor;
-        hy = H + R * Math.sin(th);
-        tdx = ax * Math.sin(th);
-        tdy = Math.cos(th);
-        tdz = az * Math.sin(th);
+        // puncak: kepala DIAM tegak ke atas selama rantai kecil menyatu, badan raksasa & ujung tombak terbentuk
+        hs = H;
         const qf = Math.min(1, Math.max(0, (sk.t - L1) / ((C - L1) * PH.body)));
         k.form = 0.3 + 0.7 * qf * qf * (3 - 2 * qf);
       } else {
-        th = A;
-        if (!sk.c0 || sk.c0.length < 12) {
-          // awal tukikan: KUNCI kurva Bezier kubik E → P1 → P2 → T.
-          //  P1 searah tangen ujung busur (sambungan mulus, tanpa patahan), P2 di atas-belakang sasaran sehingga
-          //  rantai MELENGKUNG HALUS ke bawah lalu menghantam pemain dari atas.
-          const ex = ox + ax * R * (1 - Math.cos(A)),
-            ey = H + R * Math.sin(A),
-            ez = oz + az * R * (1 - Math.cos(A)),
-            gx = ax * Math.sin(A),
-            gy = Math.cos(A),
-            gz = az * Math.sin(A);
+        if (!sk.c0 || sk.c0.length < 12 || !sk.lut) {
           const Tx = p.x,
             Ty = air ? tyP : 0,
             Tz = p.z;
-          const d0 = Math.max(6, Math.hypot(Tx - ex, Ty - ey, Tz - ez));
-          const f2 = Math.max(U.fall, Math.min(U.fallMax, U.fall * (d0 / 26)));
+          const cv = enkUltCurve(ox, oz, H, Tx, Ty, Tz, air, Math.sin(e.yaw), Math.cos(e.yaw));
+          sk.c0 = cv.c;
+          sk.lut = enkUltLut(cv.c);
+          sk.ax = cv.ax;
+          sk.az = cv.az;
+          sk.aA = Math.atan2(cv.ax, cv.az);
+          const bl = enkUltLen(0, sk.lut);
+          const f2 = Math.max(U.fall, Math.min(U.fallMax, bl / 34));
           sk.fl = f2;
           sk.dur += f2 - U.fall + U.hold + U.fade;
           sk.air = air;
-          // arah akhir = dari P1 menuju sasaran → P1, P2 & sasaran SEGARIS → kurva hanya punya SATU lengkungan
-          // (tanpa titik belok / bentuk-S), turun halus lalu menghantam.
-          const k1 = d0 * 0.4,
-            p1x = ex + gx * k1,
-            p1y = ey + gy * k1,
-            p1z = ez + gz * k1;
-          let nx = Tx - p1x,
-            ny = Ty - p1y,
-            nz = Tz - p1z;
-          const nl = Math.hypot(nx, ny, nz) || 1;
-          nx /= nl;
-          ny /= nl;
-          nz /= nl;
-          const k2 = Math.hypot(Tx - p1x, Ty - p1y, Tz - p1z) * 0.45;
-          sk.c0 = [ex, ey, ez, p1x, p1y, p1z, Tx - nx * k2, Ty - ny * k2, Tz - nz * k2, Tx, Ty, Tz];
           sk.tx = Tx;
           sk.tz = Tz;
           sk.ty = Ty;
@@ -19056,30 +18946,25 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           };
           sfx(g, "king_chain");
         }
-        const c0 = sk.c0,
-          u0 = Math.min(1, Math.max(0, (sk.t - C) / (sk.fl ?? U.fall)));
-        // mulai pelan dari puncak lalu makin cepat menghantam (tanpa sentakan)
-        uu = u0 * u0 * (0.45 + 0.55 * u0);
-        const b = enkBez(c0, uu);
-        hx = b[0];
-        hy = Math.max(0, b[1]);
-        hz = b[2];
-        const d = enkBezD(c0, Math.max(0.001, uu));
-        tdx = d[0];
-        tdy = d[1];
-        tdz = d[2];
+        const u0 = Math.min(1, Math.max(0, (sk.t - C) / (sk.fl ?? U.fall)));
+        // mulai dari diam di puncak lalu makin cepat menghantam (kecepatan kontinu, tanpa sentakan)
+        const ease = u0 * u0 * (0.45 + 0.55 * u0);
+        hs = H + enkUltLen(0, sk.lut) * ease;
         k.form = 1;
-        if (rnd() < dt * 20) g.shake = Math.max(g.shake, 0.25 + u0 * 0.4);
       }
-      // arah kepala = TANGEN kurva yang persis (tidak dihaluskan → tidak tertinggal → ujung tidak bengkok)
-      const tl = Math.hypot(tdx, tdy, tdz) || 1;
-      sk.dx = tdx / tl;
-      sk.dy = tdy / tl;
-      sk.dz = tdz / tl;
-      e.x = hx;
-      e.y = hy;
-      e.z = hz;
-      enkUltTrail(tr, ox, oz, ax, az, ry, H, R, th, sk.c0 && sk.c0.length >= 12 ? sk.c0 : null, uu, U.trStep);
+      sk.hs = hs;
+      const P = [0, 0, 0],
+        D = [0, 1, 0];
+      enkUltAt(ox, oz, H, sk.c0, sk.lut, hs, P, D);
+      sk.dx = D[0]!;
+      sk.dy = D[1]!;
+      sk.dz = D[2]!;
+      e.x = P[0]!;
+      e.y = Math.max(0, P[1]!);
+      e.z = P[2]!;
+      // jejak ringkas (pangkal → kepala) — badan rantai digambar enkiduFx langsung dari jalur analitik
+      tr.length = 0;
+      tr.push(ox, 0, oz, e.x, e.y, e.z);
     }
     if (sk.c0 && (sk.hitT ?? -1) < 0 && sk.t >= T2) {
       sk.hitT = sk.t;
