@@ -1489,8 +1489,8 @@ export const PHYSICAL_EL = 11;
  *  - Q "Nine Lives: Shooting the Hundred Heads": 9 tebasan super cepat bersudut beda → tebasan vertikal pamungkas → shockwave.
  */
 export const HERC = {
-  /** tinggi model (patokan Gilgamesh 1.18 × 1.45) */
-  scale: 1.66,
+  /** tinggi model: demigod raksasa ±2,5 m (jauh di atas hero manusia) */
+  scale: 1.9,
   atk: {
     dmg: [150, 165, 185, 380] as const,
     dur: [0.56, 0.56, 0.62, 0.9] as const,
