@@ -15,6 +15,7 @@ import { gobSurfaceTexture } from "./gobPortal";
 import { enkiduView } from "./enkiduView";
 import { ENKIDU } from "../rules";
 
+const fwdZ = new THREE.Vector3(0, 0, 1);
 const PI = Math.PI,
   TAU = PI * 2;
 const add = (color: number, opacity = 0) =>
@@ -890,7 +891,7 @@ export function createEnkiduFx() {
     RAW[nRaw * 3 + 2] = z;
     nRaw++;
   };
-  const pathChain = (frac: number, sc: number) => {
+  const pathChain = (frac: number, sc: number, withTip = true) => {
     // haluskan
     let n = 0;
     const put = (x: number, y: number, z: number) => {
@@ -942,7 +943,7 @@ export function createEnkiduFx() {
           ey = py + dy * f,
           ez = pz + dz * f;
         chainLine(px, py, pz, ex, ey, ez, sc);
-        tipAt(ex, ey, ez, dx, dy, dz, sc);
+        if (withTip) tipAt(ex, ey, ez, dx, dy, dz, sc);
         return;
       }
       chainLine(px, py, pz, x, y, z, sc);
@@ -951,7 +952,7 @@ export function createEnkiduFx() {
       py = y;
       pz = z;
     }
-    tipAt(px, py, pz, dx, dy, dz, sc);
+    if (withTip) tipAt(px, py, pz, dx, dy, dz, sc);
   };
   // ---------- REVISI: RUMPUT TIPIS (tuft) di sekitar portal & duri kecil — instanced, murah ----------
   const grassGeo = (() => {
@@ -1893,76 +1894,82 @@ export function createEnkiduFx() {
         }
         // ENUMA ELISH: Enkidu menjadi ujung rantai emas raksasa → meteor dengan ribuan ekor rantai
         const sk = pr.enk.sk;
-        if (enk && sk && sk.k === 12 && V.form > 0.5 && enk.y > 0.3) {
-          const f = Math.min(1, (V.form - 0.5) / 0.4);
-          meteor.visible = true;
-          // REVISI: ujung rantai RAKSASA — pangkal di atas, mata tombak menunjuk ke bawah tepat di posisi Enkidu
-          const MS = 16,
-            tipLen = 1.3 * MS * (0.5 + 0.5 * f);
-          const baseY = enk.y + tipLen;
-          meteor.position.set(enk.x, baseY, enk.z);
-          meteor.rotation.set(PI / 2, 0, t * 5);
-          meteor.scale.setScalar((0.5 + 0.5 * f) * (MS / 5.2));
-          (meteorGold.material as THREE.MeshBasicMaterial).opacity = 0.55 * f;
-          (meteorJade.material as THREE.MeshBasicMaterial).opacity = 0.22 * f;
-          meteorGlow.material.opacity = 0.85 * f;
-          meteorGlow2.material.opacity = 0.12 * f;
-          meteorFlame.forEach((sp, i) => {
-            // sprite anak grup meteor (sumbu lokal -Z = ke atas setelah rotasi X +90°)
-            sp.position.set(0, 0, -(0.3 + i * 0.55));
-            sp.scale.set(2.2 - i * 0.25, 2.2 - i * 0.25, 1);
-            sp.material.opacity = (0.75 - i * 0.12) * f * (0.85 + Math.sin(t * 20 + i) * 0.15);
-          });
-          meteorRings.forEach((m, i) => {
-            m.position.set(0, 0, -0.1 - i * 0.12);
-            m.rotation.set(0, 0, t * (i % 2 ? -3 : 2.2));
-            m.scale.setScalar(0.55 + i * 0.28 + Math.sin(t * 6 + i) * 0.04);
-            (m.material as THREE.MeshBasicMaterial).opacity = 0.85 * f;
-          });
-          for (let i = 0; i < MOTES; i++) {
-            const ph = (t * 0.8 + i * 0.173) % 1,
-              a = i * 2.39 + t * 2;
-            o.position.set(
-              enk.x + Math.cos(a) * (2 + ph * 6),
-              baseY + ph * 26,
-              enk.z + Math.sin(a) * (2 + ph * 6),
-            );
-            o.rotation.set(t * 3 + i, t * 2, 0);
-            o.scale.setScalar((1 - ph) * 1.4 * f);
-            o.updateMatrix();
-            motes.setMatrixAt(i, o.matrix);
-          }
-          motes.count = MOTES;
-          motes.instanceMatrix.needsUpdate = true;
-          // REVISI: ekor rantai RAKSASA & menyambung — tiap ekor berpangkal TEPAT di pangkal ujung rantai, meliuk spiral ke langit
-          const TAILS = 16;
-          for (let i = 0; i < TAILS; i++) {
-            const a0 = (i / TAILS) * TAU + t * 1.4,
-              L = 30 + (i % 4) * 8,
-              SEG = 16,
-              sc = i % 4 === 0 ? 3.4 : 2.6;
-            let px = enk.x + Math.cos(a0) * 0.6,
-              py = baseY,
-              pz = enk.z + Math.sin(a0) * 0.6;
-            for (let j = 1; j <= SEG; j++) {
-              const u = (j / SEG) * f,
-                a = a0 + u * 2.4 + Math.sin(t * 3 + i) * 0.2,
-                rr = 0.6 + u * (6 + (i % 3) * 3);
-              const x = enk.x + Math.cos(a) * rr * 1.25,
-                y = baseY + u * L,
-                z = enk.z + Math.sin(a) * rr * 1.25;
-              chainLine(px, py, pz, x, y, z, sc);
-              px = x;
-              py = y;
-              pz = z;
+        // REVISI v14: ENUMA ELISH = SATU RANTAI EMAS RAKSASA yang MENYAMBUNG dari portal asal sampai ujung tombak raksasa.
+        // Badan rantai mengikuti jalur kepala (dihaluskan Chaikin) dengan UKURAN SAMA dari pangkal ke ujung → lengkung mulus
+        // terlihat dari jauh. Setelah menghantam/menusuk: ujung tombak padam dulu, lalu rantai memudar dari ujung ke pangkal.
+        const U12 = ENKIDU.s12;
+        if (enk && sk && sk.k === 12 && sk.tr && sk.tr.length >= 3) {
+          const hitT = sk.hitT ?? -1,
+            af = hitT >= 0 ? sk.t - hitT : -1,
+            grow = Math.min(1, sk.t / 0.5),
+            tipK = af < 0 ? grow : Math.max(0, 1 - af / 0.35),
+            frac = af < 0 ? 1 : 1 - sm2(Math.max(0, (af - 0.2) / (U12.fade - 0.2)));
+          const SC = 3.2 * (0.6 + 0.4 * grow);
+          nRaw = 0;
+          const tr = sk.tr,
+            m = tr.length / 3,
+            stp = Math.max(1, Math.ceil(m / 130));
+          for (let i = 0; i < m; i += stp) rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+          const hx = af < 0 ? enk.x : tr[tr.length - 3]!,
+            hy = af < 0 ? enk.y : tr[tr.length - 2]!,
+            hz = af < 0 ? enk.z : tr[tr.length - 1]!;
+          rawPush(hx, hy, hz);
+          if (frac > 0.005) pathChain(frac, SC, false);
+          meteor.visible = tipK > 0.01;
+          if (meteor.visible) {
+            const f = tipK;
+            dir.set(sk.dx ?? 0, sk.dy ?? 1, sk.dz ?? 0);
+            if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+            dir.normalize();
+            const MS = 7,
+              tipLen = 1.3 * MS;
+            meteor.position.set(hx - dir.x * tipLen, hy - dir.y * tipLen, hz - dir.z * tipLen);
+            meteor.quaternion.setFromUnitVectors(fwdZ, dir);
+            meteor.rotateZ(t * 4);
+            meteor.scale.setScalar(MS / 5.2);
+            (meteorGold.material as THREE.MeshBasicMaterial).opacity = 0.55 * f;
+            (meteorJade.material as THREE.MeshBasicMaterial).opacity = 0.22 * f;
+            meteorGlow.material.opacity = 0.85 * f;
+            meteorGlow2.material.opacity = 0.14 * f;
+            meteorFlame.forEach((sp, i) => {
+              sp.position.set(0, 0, -(0.3 + i * 0.55));
+              sp.scale.set(2.2 - i * 0.25, 2.2 - i * 0.25, 1);
+              sp.material.opacity = (0.75 - i * 0.12) * f * (0.85 + Math.sin(t * 20 + i) * 0.15);
+            });
+            meteorRings.forEach((mr, i) => {
+              mr.position.set(0, 0, -0.1 - i * 0.12);
+              mr.rotation.set(0, 0, t * (i % 2 ? -3 : 2.2));
+              mr.scale.setScalar(0.55 + i * 0.28 + Math.sin(t * 6 + i) * 0.04);
+              (mr.material as THREE.MeshBasicMaterial).opacity = 0.85 * f;
+            });
+            // serbuk emas mengalir di belakang kepala, menyusuri arah datangnya rantai
+            for (let i = 0; i < MOTES; i++) {
+              const ph = (t * 0.9 + i * 0.173) % 1,
+                a = i * 2.39 + t * 2,
+                back = ph * 14,
+                rr = 1.5 + ph * 3.5;
+              o.position.set(
+                hx - dir.x * back + Math.cos(a) * rr,
+                hy - dir.y * back + Math.sin(a * 1.3) * rr * 0.6,
+                hz - dir.z * back + Math.sin(a) * rr,
+              );
+              o.rotation.set(t * 3 + i, t * 2, 0);
+              o.scale.setScalar((1 - ph) * 1.3 * f);
+              o.updateMatrix();
+              motes.setMatrixAt(i, o.matrix);
             }
+            motes.count = MOTES;
+            motes.instanceMatrix.needsUpdate = true;
           }
-          target.visible = true;
-          target.position.set(enk.x, 0.09, enk.z);
-          target.rotation.y = t * 2;
-          target.scale.setScalar(13 * (0.6 + 0.4 * Math.sin(t * 9) * 0.1 + 0.4));
-          (target.material as THREE.MeshBasicMaterial).opacity =
-            0.35 + (1 - Math.min(1, enk.y / 34)) * 0.55;
+          // lingkar sasaran di tanah (hanya saat menukik ke pemain di tanah)
+          const aimGround = af < 0 && !(sk.air ?? false) && sk.t > U12.leap;
+          target.visible = aimGround;
+          if (aimGround) {
+            target.position.set(g.p.x, 0.09, g.p.z);
+            target.rotation.y = t * 2;
+            target.scale.setScalar(U12.r * 1.6);
+            (target.material as THREE.MeshBasicMaterial).opacity = 0.35 + (1 - Math.min(1, enk.y / U12.height)) * 0.5;
+          }
         }
       }
       for (let i = 0; i < wN.length; i++)
