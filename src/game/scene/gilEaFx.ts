@@ -8,6 +8,7 @@
 //  · pelepasan: pilar merah dari langit menghantam tanah, gelombang kejut silinder & cincin, kilatan putih
 // Murni membaca g.ea (Gilgamesh playable); pool instanced & dibatasi.
 import * as THREE from "three";
+import { clashPlayableEa } from "./clashPlayable";
 import type { Game } from "../engine";
 import { GIL_Q, GIL_T, gilQPhase, gilTPhase } from "../rules";
 const GIL_T_HALF = GIL_T.half;
@@ -102,7 +103,8 @@ export function createGilEaFx() {
   const glowSrc = glowSprite(0xffffff, 1),
     glowMap = glowSrc.material.map;
   glowSrc.material.dispose();
-  const CLOUDS = 34;
+  // REVISI v21: awan badai Enuma Elish DIBANYAKKAN (34 → 64) & dibesarkan
+  const CLOUDS = 64;
   const cloudMat = new THREE.SpriteMaterial({
     map: glowMap,
     color: 0x12030a,
@@ -125,7 +127,7 @@ export function createGilEaFx() {
     const red = i % 4 === 0,
       sp = new THREE.Sprite(red ? cloudRed : cloudMat);
     const a = (i / CLOUDS) * TAU * 3.1,
-      r = 3 + ((i * 37) % 31),
+      r = 3 + ((i * 37) % 31) + (i >= 34 ? 14 + ((i * 11) % 16) : 0),
       z = red ? 9 + (i % 3) * 3 : 16 + ((i * 13) % 12);
     root.add(sp);
     clouds.push({ s: sp, a, r, h: 5.5 + ((i * 7) % 5) * 0.8, z });
@@ -2073,7 +2075,8 @@ export function createGilEaFx() {
     update(g: Game, t: number, cam: THREE.Camera) {
       const dt = Math.min(0.05, Math.max(0, t - lastT));
       lastT = t;
-      const ea = g.ea;
+      // REVISI v21: saat adu Enuma Elish vs Enkidu (fase mengisi) efek ulti PLAYABLE dipakai apa adanya
+      const ea = g.ea ?? clashPlayableEa(g);
       if (!eaSkill.root.parent && root.parent) root.parent.add(eaSkill.root);
       eaSkill.update(g, t, dt, cam);
       if (!eaVortex.root.parent && root.parent) root.parent.add(eaVortex.root);
@@ -2102,7 +2105,7 @@ export function createGilEaFx() {
           cloudMat.opacity = 0.85 * bf;
           cloudRed.opacity = (0.3 + Math.sin(t * 7) * 0.08) * bf;
           clouds.forEach((c, i) => {
-            c.s.visible = bf > 0.01;
+            c.s.visible = bf > 0.01 && i < 34;
             if (!c.s.visible) return;
             const a = c.a + t * (0.35 + (i % 3) * 0.08);
             c.s.position.set(
@@ -2193,13 +2196,14 @@ export function createGilEaFx() {
       cloudRed.opacity = (0.14 + ch * 0.3 + storm * 0.2) * (0.75 + Math.sin(t * 7) * 0.25) * fadeA;
       clouds.forEach((c, i) => {
         const a = c.a + t * (0.12 + (i % 3) * 0.05 + storm * 0.55);
-        const rr = c.r * (0.5 + ch * 0.6) * (1 + storm * 0.25);
+        const rr = c.r * 1.3 * (0.5 + ch * 0.6) * (1 + storm * 0.3);
         c.s.position.set(
           tipX + Math.cos(a) * rr,
-          Math.max(tipY, feetY + 2) + 4 + c.h + storm * rr * 0.45,
+          Math.max(tipY, feetY + 2) + 5 + c.h * 1.4 + storm * rr * 0.45,
           tipZ + Math.sin(a) * rr,
         );
-        c.s.scale.setScalar(c.z * (0.5 + ch * 0.7) * (1 + storm * 0.35));
+        // REVISI v21: gumpalan awan lebih BESAR & tebal
+        c.s.scale.setScalar(c.z * 1.65 * (0.55 + ch * 0.7) * (1 + storm * 0.4));
       });
       // aura tubuh kecil (fokus ke Ea, tidak menutupi layar)
       darkAura.position.set(cx, cy, cz);
