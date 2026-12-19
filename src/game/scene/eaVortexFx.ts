@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { Game } from "../engine";
 import { GIL_EA_SK } from "../rules";
 import { glowSprite } from "./builders";
-import { eaBasicTip } from "./eaStrikeFx";
+import { eaBasicGrip, eaBasicTip } from "./eaStrikeFx";
 import { createLightningHD, funnelGeometry, vortexMaterial, type VortexMat } from "./eaHD";
 
 const PI = Math.PI,
@@ -146,9 +146,18 @@ export function createEaVortexFx() {
   const ground = new THREE.Mesh(new THREE.RingGeometry(0.3, 1, 64).rotateX(-PI / 2), add(0xff2412));
   ground.renderOrder = 3;
   root.add(ground);
+  // REVISI v21: AURA merah menyelubungi Gilgamesh & mengalir sepanjang Ea sampai ke PUCUK (ujung tusukan)
+  const NA = 14,
+    aura = Array.from({ length: NA }, (_, i) => {
+      const sp = glowSprite(i % 4 === 3 ? 0x200406 : i % 2 ? 0xff2a14 : 0xff5a2a, 1, 0);
+      sp.renderOrder = 7;
+      return sp;
+    });
+  const auraBody = glowSprite(0xff2412, 1, 0),
+    auraBody2 = glowSprite(0x7a0608, 1, 0);
   const glow = glowSprite(0xff2412, 9, 0),
     core = glowSprite(0xfff0e0, 3, 0);
-  root.add(glow, core);
+  root.add(glow, core, auraBody, auraBody2, ...aura);
   const burst = Array.from({ length: 4 }, () => {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64).rotateX(-PI / 2), add(0xffa080));
     m.visible = false;
@@ -242,9 +251,9 @@ export function createEaVortexFx() {
       // REVISI: drill LURUS & LEMBUT — pangkal corong dikunci pada GARIS LURUS arah terjangan (jarak pucuk Ea diproyeksikan
       // ke sumbu terjangan & dihaluskan), jadi ayunan tangan/animasi tidak membuat corong berbelok-belok.
       const tip = eaBasicTip.ok && ea;
-      const fwdT = tip ? Math.max(1.3, Math.min(3.2, (eaBasicTip.x - p.x) * fx + (eaBasicTip.z - p.z) * fz)) : 1.3,
+      const fwdT = tip ? Math.max(1.3, Math.min(4.6, (eaBasicTip.x - p.x) * fx + (eaBasicTip.z - p.z) * fz)) : 1.3,
         hT = tip ? Math.max(0.9, Math.min(p.y + 2.2, eaBasicTip.y)) : Math.max(0.9, p.y + 1.3);
-      const kS = on < 0.05 ? 1 : 1 - Math.exp(-6 * dt);
+      const kS = on < 0.05 ? 1 : 1 - Math.exp(-11 * dt);
       sFwd += (fwdT - sFwd) * kS;
       sH += (hT - sH) * kS;
       const ox = p.x + fx * sFwd,
@@ -350,6 +359,37 @@ export function createEaVortexFx() {
           const a = Math.random() * TAU,
             q2 = along(1, a, R * (1.4 + Math.random()));
           red.strike(ox, oy, oz, q2[0], q2[1], q2[2], 0.3, 0.2, 2, 0.12);
+        }
+      }
+      {
+        const tOk = eaBasicTip.ok && eaBasicGrip.ok && on > 0.01;
+        const bx = p.x,
+          by = p.y + 1.25,
+          bz = p.z,
+          gx = tOk ? eaBasicGrip.x : ox - fx * 1.2,
+          gy = tOk ? eaBasicGrip.y : oy,
+          gz = tOk ? eaBasicGrip.z : oz - fz * 1.2,
+          tx = tOk ? eaBasicTip.x : ox,
+          ty = tOk ? eaBasicTip.y : oy,
+          tz = tOk ? eaBasicTip.z : oz;
+        auraBody.position.set(bx, by, bz);
+        auraBody.scale.setScalar(4.6 + Math.sin(t * 13) * 0.4);
+        auraBody.material.opacity = 0.42 * on;
+        auraBody2.position.set(bx, by - 0.2, bz);
+        auraBody2.scale.setScalar(3.4 + Math.sin(t * 9 + 1) * 0.3);
+        auraBody2.material.opacity = 0.35 * on;
+        for (let i = 0; i < NA; i++) {
+          const sp = aura[i]!,
+            f = (i + ((t * 3.5) % 1)) / NA, // mengalir dari badan → pangkal → pucuk Ea
+            seg = f < 0.25 ? 0 : 1,
+            u = seg ? (f - 0.25) / 0.75 : f / 0.25;
+          const x = seg ? gx + (tx - gx) * u : bx + (gx - bx) * u,
+            y = seg ? gy + (ty - gy) * u : by + (gy - by) * u,
+            z = seg ? gz + (tz - gz) * u : bz + (gz - bz) * u;
+          const jit = 0.12 + (1 - f) * 0.2;
+          sp.position.set(x + Math.sin(t * 21 + i) * jit, y + Math.cos(t * 17 + i * 2) * jit, z + Math.sin(t * 19 + i * 3) * jit);
+          sp.scale.setScalar((seg ? 1.5 - u * 0.5 : 2.4 - u * 0.8) * (0.85 + Math.sin(t * 25 + i) * 0.15));
+          sp.material.opacity = on * (i % 4 === 3 ? 0.45 : 0.6) * Math.min(1, f * 6) * (1 - Math.max(0, f - 0.92) * 8);
         }
       }
       red.update(dt, cam, 1);
