@@ -891,7 +891,9 @@ export function createEnkiduFx() {
     RAW[nRaw * 3 + 2] = z;
     nRaw++;
   };
-  const pathChain = (frac: number, sc: number, withTip = true) => {
+  const pathChain = (frac: number, sc: number, withTip = true, sc0 = -1) => {
+    // sc0 >= 0: ukuran mata rantai menebal halus dari sc0 (pangkal) ke sc (ujung)
+    const scAt = (u: number) => (sc0 < 0 ? sc : sc0 + (sc - sc0) * (u * u * (3 - 2 * u)));
     // haluskan
     let n = 0;
     const put = (x: number, y: number, z: number) => {
@@ -942,11 +944,11 @@ export function createEnkiduFx() {
           ex = px + dx * f,
           ey = py + dy * f,
           ez = pz + dz * f;
-        chainLine(px, py, pz, ex, ey, ez, sc);
+        chainLine(px, py, pz, ex, ey, ez, scAt(total > 0 ? lim / total : 1));
         if (withTip) tipAt(ex, ey, ez, dx, dy, dz, sc);
         return;
       }
-      chainLine(px, py, pz, x, y, z, sc);
+      chainLine(px, py, pz, x, y, z, scAt(total > 0 ? (acc + d * 0.5) / total : 1));
       acc += d;
       px = x;
       py = y;
@@ -1405,13 +1407,38 @@ export function createEnkiduFx() {
             dx /= dl;
             dy /= dl;
             dz /= dl;
-            mergeT.set(enk.x - dx * 9.1, Math.max(0.5, enk.y - dy * 9.1), enk.z - dz * 9.1);
+            // REVISI: titik menyatu dikunci DI JEJAK kepala (±9 m di belakang kepala, menyusuri lengkung — bukan garis lurus)
+            let need = 9.1,
+              fx = enk.x - dx * 9.1,
+              fy = Math.max(0.5, enk.y - dy * 9.1),
+              fz = enk.z - dz * 9.1,
+              qx = enk.x,
+              qy = enk.y,
+              qz = enk.z;
+            for (let i = m0 - 1; i >= 0; i--) {
+              const ax = tr0[i * 3]!,
+                ay = tr0[i * 3 + 1]!,
+                az = tr0[i * 3 + 2]!,
+                d = Math.hypot(ax - qx, ay - qy, az - qz);
+              if (d >= need) {
+                const w = need / d;
+                fx = qx + (ax - qx) * w;
+                fy = qy + (ay - qy) * w;
+                fz = qz + (az - qz) * w;
+                break;
+              }
+              need -= d;
+              qx = ax;
+              qy = ay;
+              qz = az;
+            }
+            mergeT.set(fx, Math.max(0.5, fy), fz);
           }
           if (mergeSk !== s0) {
             mergeSk = s0;
             mergeP.copy(mergeT);
           } else if (c0) mergeP.copy(mergeT);
-          else mergeP.lerp(mergeT, 1 - Math.exp(-7 * fdt));
+          else mergeP.lerp(mergeT, 1 - Math.exp(-5 * fdt));
           // indeks jejak terdekat dengan titik menyatu (badan raksasa = titik menyatu → kepala menyusuri jejak)
           {
             let best = 1e18;
@@ -1464,7 +1491,7 @@ export function createEnkiduFx() {
           by += (mergeP.y - by) * me;
           bz += (mergeP.z - bz) * me;
           const k = Math.pow(1 - u, 1.2) * (1 - 0.4 * convK),
-            a = u * (2.8 + 3.4 * convK) * dirS + Math.sin(t * 0.9 + ph) * 0.12 + convK * t * 1.6 * dirS,
+            a = u * (2.8 + 3.4 * convK) * dirS + Math.sin(t * 0.9 + ph) * 0.12 + convK * t * 1.6 * dirS + me * me * TAU * 0.9 * dirS,
             ca = Math.cos(a),
             sa = Math.sin(a),
             wb = Math.sin(u * PI * 3 + t * 3.5 + ph) * 0.7 * Math.sin(u * PI);
@@ -1954,9 +1981,19 @@ export function createEnkiduFx() {
                 const ext = sm2((v.t - (v.s % 6) * 0.05) / 0.7);
                 // REVISI v21: rantai KECIL dari tiap portal TERUS mengalir naik menyusuri jalur kepala sampai titik menyatu
                 // (puncak lengkung) — tidak berkurang saat Enkidu makin tinggi
-                if (ext > 0.01) {
-                  if (mergeOk) bundleChain(v.x, v.z, v.s, 1.0, ext * bundK);
-                  else curveChain(v.x, 0, v.z, enk.x, enk.y + 1, enk.z, ext, 1.2, t * 4 + v.s, 1.0, 0.3);
+                // REVISI BUG: setelah ultimate meluncur/selesai, portal TIDAK lagi menarik rantai liar ke tubuh Enkidu
+                // (dulu fallback curveChain → puluhan rantai menumpuk di belakangnya). Portal cukup memudar + aura.
+                const s18 = pr?.enk.sk,
+                  live18 = mergeOk && !!s18 && s18.k === 12 && (s18.hitT ?? -1) < 0;
+                if (ext > 0.01 && mergeOk && bundK > 0.01) bundleChain(v.x, v.z, v.s, 1.0, ext * bundK);
+                if (!live18) {
+                  const fk = Math.max(0, fade);
+                  for (let i = 0; i < 5; i++) {
+                    const ph = (t * 0.6 + i * 0.2 + v.s * 0.13) % 1,
+                      a = i * 2.39 + v.s + t * 0.8,
+                      rr = v.r * (0.6 + ph * 0.9);
+                    glowAt(v.x + Math.cos(a) * rr, 0.3 + ph * 3.2, v.z + Math.sin(a) * rr, 0.7 + ph * 0.6, i % 2 ? 0xffe08a : 0x6dffa0, fk * 0.7 * Math.sin(ph * PI));
+                  }
                 }
               }
               // REVISI: rumput tipis & tanaman kecil tumbuh DI LUAR portal (melewati cincin giok), bukan di atas portal
@@ -2103,9 +2140,30 @@ export function createEnkiduFx() {
             i0 = Math.max(0, mergeIdx),
             stp = Math.max(1, Math.ceil((m - i0) / 130));
           const bodyOn = bodyK > 0.01 && mergeIdx >= 0;
+          // REVISI SAMBUNGAN: arah & ukuran mata tombak dihitung DULU → rantai raksasa berakhir tepat di KERAH tombak
+          dir.set(sk.dx ?? 0, sk.dy ?? 1, sk.dz ?? 0);
+          if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+          dir.normalize();
+          const MS = 7,
+            tipSolid = sm2((tipK - 0.3) / 0.7),
+            tipGS = (MS / 5.2) * (0.35 + 0.65 * sm2(tipK)),
+            // ukuran cangkang cahaya (5.6) = ukuran efektif mata tombak sejak awal terbentuk → kerah tidak bergeser saat memadat
+            tipEff = tipK > 0.01 ? tipGS * 5.6 : 0,
+            // panjang dari kerah belakang (z=-0.1) sampai ujung mata (z=+1.25) pada geometri giantTip
+            tipSpan = tipEff * 1.35;
+          const hx0 = af < 0 ? enk.x : tr[tr.length - 3]!,
+            hy0 = af < 0 ? enk.y : tr[tr.length - 2]!,
+            hz0 = af < 0 ? enk.z : tr[tr.length - 1]!;
           if (bodyOn) {
             rawPush(mergeP.x, mergeP.y, mergeP.z);
-            for (let i = i0 + 1; i < m; i += stp) rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+            // titik jejak yang sudah tertutup badan mata tombak dilewati (agar rantai tidak menembus/melipat balik)
+            for (let i = i0 + 1; i < m; i += stp) {
+              const px = tr[i * 3]!,
+                py = tr[i * 3 + 1]!,
+                pz = tr[i * 3 + 2]!;
+              if (tipSpan > 0 && (px - hx0) ** 2 + (py - hy0) ** 2 + (pz - hz0) ** 2 < tipSpan * tipSpan) continue;
+              rawPush(px, py, pz);
+            }
           }
           {
             // berkas rantai kecil bagian dalam (lebih tebal) dari portal raksasa asal
@@ -2117,12 +2175,14 @@ export function createEnkiduFx() {
                 bundleChain(ox0 + Math.cos(a) * 3.6, oz0 + Math.sin(a) * 3.6, i, 1.45 + (i % 2) * 0.3, bundK);
               }
           }
-          const hx = af < 0 ? enk.x : tr[tr.length - 3]!,
-            hy = af < 0 ? enk.y : tr[tr.length - 2]!,
-            hz = af < 0 ? enk.z : tr[tr.length - 1]!;
+          // (hx,hy,hz) = simpul mata rantai TERAKHIR = kerah mata tombak; ujung mata tombak tetap di posisi kepala asli
+          const hx = hx0 - dir.x * tipSpan,
+            hy = hy0 - dir.y * tipSpan,
+            hz = hz0 - dir.z * tipSpan;
           if (bodyOn) {
             rawPush(hx, hy, hz);
-            if (frac > 0.005) pathChain(frac, SC, false);
+            // REVISI: saat ditempa, mata rantai menebal BERANGSUR dari titik menyatu (seukuran rantai kecil) ke kepala
+            if (frac > 0.005) pathChain(frac, SC, false, bodyK < 0.999 ? Math.min(SC, 1.5 + (SC - 1.5) * bodyK * bodyK) : -1);
             // partikel energi hijau-emas berpilin di sepanjang badan saat sedang ditempa
             const forging = bodyK < 1 ? Math.sin(bodyK * PI) : 0;
             const bx = hx - mergeP.x,
@@ -2179,17 +2239,14 @@ export function createEnkiduFx() {
           meteor.visible = tipK > 0.01;
           if (meteor.visible) {
             const f = tipK;
-            dir.set(sk.dx ?? 0, sk.dy ?? 1, sk.dz ?? 0);
-            if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
-            dir.normalize();
-            const MS = 7,
-              tipLen = 1.3 * MS;
-            meteor.position.set(hx - dir.x * tipLen, hy - dir.y * tipLen, hz - dir.z * tipLen);
+            // REVISI SAMBUNGAN: kerah belakang giantTip (z = -0.1) diletakkan TEPAT di simpul rantai terakhir (hx,hy,hz),
+            // mata tombak menghadap vektor laju `dir` → rantai & cincin penahan tombak menyatu tanpa celah
+            meteor.position.set(hx + dir.x * 0.1 * tipEff, hy + dir.y * 0.1 * tipEff, hz + dir.z * 0.1 * tipEff);
             meteor.quaternion.setFromUnitVectors(fwdZ, dir);
             meteor.rotateZ(t * 4);
             // REVISI: mata tombak terbentuk BERTAHAP dari energi — cangkang cahaya dulu, lalu inti logam emas memadat
-            const solid = sm2((f - 0.3) / 0.7);
-            meteor.scale.setScalar((MS / 5.2) * (0.35 + 0.65 * sm2(f)));
+            const solid = tipSolid;
+            meteor.scale.setScalar(tipGS);
             meteorBody.visible = solid > 0.02;
             meteorBody.scale.setScalar(5.2 * Math.max(0.02, solid));
             (meteorGold.material as THREE.MeshBasicMaterial).opacity = (0.55 + 0.4 * (1 - solid)) * f;
