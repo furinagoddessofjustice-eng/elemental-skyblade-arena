@@ -1,3 +1,4 @@
+// FILE: src/test/heracles.test.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/test/heracles.test.ts  (FILE BARU — salin SELURUH isi di bawah ini ke src/test/heracles.test.ts)
 import { describe, expect, it } from "vitest";
 import { createGame, damage, startGame, step, type Game, type Input } from "../game/engine";
@@ -51,7 +52,7 @@ describe("Berserker Heracles (Physical)", () => {
     expect(e.hp).toBeLessThan(hp);
     expect(g.herc.blood.length + g.herc.slashes.length).toBeGreaterThan(0);
   });
-  it("E Mad Titan Charge dashes forward and slams the ground", () => {
+  it("E Titan Ram dashes forward and crashes into the ground", () => {
     const { g, input } = arena();
     g.p.iframe = 999;
     const e = front(g, 9);
@@ -125,15 +126,26 @@ describe("Berserker Heracles (Physical)", () => {
     expect(g.hp).toBeCloseTo(g.maxHp * HERC.god.hp, 0);
     expect(Math.max(...g.herc.res)).toBeCloseTo(HERC.god.res, 5);
   });
-  it("God Hand still saves the team when another party hero is on the field", () => {
+  it("God Hand belongs to Heracles only: another hero on the field is NOT revived", () => {
     const { g, input } = arena(1);
     g.p.iframe = 0;
     g.hp = 1;
     g.enemies.forEach((en) => { en.freezeT = 0; en.speed = 4; en.x = g.p.x; en.z = g.p.z + 1; });
-    for (let i = 0; i < 600 && g.herc.lives === 12; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
-    expect(g.herc.lives).toBe(11);
-    expect(g.active).toBe(HERC_HERO);
-    expect(g.phase).toBe("playing");
+    for (let i = 0; i < 600 && g.phase === "playing"; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
+    expect(g.herc.lives).toBe(12);
+    expect(g.active).toBe(1);
+    expect(g.phase).toBe("dead");
+  });
+  it("E Titan Ram slides far with the body (much farther than a step)", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    g.enemies.forEach((en) => { en.x = 200; en.z = 200; });
+    g.p.yaw = 0;
+    const x0 = g.p.x, z0 = g.p.z;
+    input.skill = true; step(g, input, 1 / 60); input.skill = false;
+    run(g, input, 1.6);
+    expect(Math.hypot(g.p.x - x0, g.p.z - z0)).toBeGreaterThan(12);
+    expect(g.herc.charge).toBeNull();
   });
   it("God Hand stops after the 12th life", () => {
     const { g, input } = arena();
