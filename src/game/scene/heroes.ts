@@ -7,6 +7,7 @@ import { goldAuraMaterial, merodachHD, treasureBuilders, treasureGeometries } fr
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
 import type { Game } from "../engine";
+import { clashPlayableEa } from "./clashPlayable";
 import { addRukkhaFace, addRukkhaSkull, FIRMAN_STYLE } from "./rukkhaFace";
 import { buildSkinned, boneChain, chainWeights, grad, gradTube, Spring, type SkinPart } from "./skinRig";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
@@ -1645,8 +1646,8 @@ export function gilgamesh(): HeroView & { rig: Rig } {
   return {root:r.root,rig:r,update(g,a,emit){r.body.rotation.y=0;
     const hero=Array.isArray((g as Partial<Game>).heroes);
     const dt=Math.min(1/30,Math.max(1/240,a.dt||1/60)),t=a.t,mv=a.mv,still=1-Math.min(1,mv*2.5);
-    const clc=hero?(g as Game).practice?.clash??null:null,clOn=!!clc&&clc.ph>0;
-    const inAir=clOn||!!g.gate||!!g.ea||!!g.gilBreak||!!g.gobWall||(hero&&!!(g as Game).gilEaSk)||g.p.y>1.8;
+    const clc=hero?(g as Game).practice?.clash??null:null,clFake=hero?clashPlayableEa(g as Game):null,clOn=!!clc&&clc.ph>0&&!clFake;
+    const inAir=clOn||!!clFake||!!g.gate||!!g.ea||!!g.gilBreak||!!g.gobWall||(hero&&!!(g as Game).gilEaSk)||g.p.y>1.8;
     walkPose(r,a,inAir?0.08:0.5,inAir?0.04:0.32);
     // REVISI FIX: pose khusus (Enuma Elish / Raungan / Merodach) memutar kaki ke samping (sumbu y/z) — walkPose hanya
     // mengatur sumbu x, jadi sisa putaran itu tertinggal (kaki masih MENGANGKANG setelah ulti). Reset tiap frame ke netral.
@@ -1661,7 +1662,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     vim.rotation.y=a.t*0.6;vim.scale.setScalar(1+Math.sin(a.t*3)*0.04);
     aura.material.opacity=g.gate||g.ea||g.gobWall?0.35:0.2+Math.sin(a.t*3.5)*0.06;
     gateAura.visible=gateVeil.visible=!!g.gate;gateAura.material.opacity=0.28+Math.sin(a.t*3)*0.035;gateAura.scale.set(3.4,4.6,1);
-    const e=g.ea,bk=g.gilBreak,wall=g.gobWall,md=hero?(g as Game).gilMero?.dash??null:null;
+    const e=g.ea??clFake,bk=g.gilBreak,wall=g.gobWall,md=hero?(g as Game).gilMero?.dash??null:null;
     // REVISI v10: saat T, Ea BELUM ada selama kolom sirkuit — baru keluar dari portal emas (tumbuh dari genggaman)
     // REVISI v19 T: Ea baru ada setelah bola emas berubah jadi portal (P6) — keluar dari portal di genggaman
     // REVISI v19 Q: Ea naik keluar dari portal emas DI ANTARA KAKI (QP.A→QP.B) sebelum digenggam
@@ -1752,12 +1753,16 @@ export function gilgamesh(): HeroView & { rig: Rig } {
       // Merodach: raih ke portal samping → kuda-kuda rendah → terjang menusuk lurus → tebasan penutup
       const M=GIL_M;
       if(mdEa){
-        // REVISI: Terjangan Pusaran Ea — Ea dihunus lurus ke depan, tubuh condong & BERPUTAR di dalam topan (gaya pusaran Arthur)
-        const dr=md.dr??0.2,du=md.du??0.3,u=md.t<dr?sm(md.t/dr):1,run=md.t>=dr?Math.min(1,(md.t-dr)/du):0;
-        r.legL.rotation.set(-0.7*u,0,0.1);r.legR.rotation.set(0.55*u,0,-0.1);shins[0]!.rotation.x=0.55*u;shins[1]!.rotation.x=0.35*u;
-        r.armR.rotation.set(-1.5*u,0,-0.1);fores[1]!.rotation.set(-0.05,0,0);r.armL.rotation.set(0.5,0,0.75);fores[0]!.rotation.x=-0.5;
-        r.torso.rotation.set(0.32*u,0,0);r.head.rotation.set(-0.1*u,0,0);
-        r.body.rotation.y=run>0?(1-Math.cos(run*PI))*PI*(md.n%2?-1:1):0;
+        // REVISI v21: Terjangan Pusaran Ea — kuda-kuda TUSUK yang benar (tanpa berputar): tarik Ea ke belakang (kuda-kuda
+        // rendah, bahu kanan mundur) → MENUSUK lurus ke depan, lengan kanan lurus sejajar bahu, kaki kiri menekuk di depan,
+        // kaki kanan lurus di belakang, badan condong ke depan, tangan kiri ke belakang menjaga keseimbangan
+        const dr=md.dr??0.2,du=md.du??0.3,u=md.t<dr?sm(md.t/dr):1,run=md.t>=dr?sm(Math.min(1,(md.t-dr)/Math.max(0.05,du*0.35))):0;
+        const cA=(c0:number,t0:number)=>lerp(lerp(0,c0,u),t0,run);
+        r.legL.rotation.set(cA(-0.55,-1.05),0,0.12);r.legR.rotation.set(cA(0.45,0.85),0,-0.1);shins[0]!.rotation.x=cA(0.75,1.05);shins[1]!.rotation.x=cA(0.45,0.12);
+        r.armR.rotation.set(cA(-0.85,-1.57),0,cA(-0.55,-0.04));fores[1]!.rotation.set(cA(-0.75,-0.02),0,0);
+        r.armL.rotation.set(cA(-0.6,0.85),0,cA(0.5,0.45));fores[0]!.rotation.x=cA(-0.9,-0.25);
+        r.torso.rotation.set(cA(0.18,0.42),cA(0.38,-0.22),0);r.head.rotation.set(cA(-0.05,-0.3),cA(-0.3,0.18),0);
+        r.body.rotation.y=0;
       }
       else if(md.t<M.draw){const u=md.t/M.draw;r.armR.rotation.set(-0.3-u*0.3,0,-0.6-u*0.9);fores[1]!.rotation.set(-0.2,0,0);r.armL.rotation.set(0.15,0,0.7);fores[0]!.rotation.x=-1.1;r.head.rotation.set(0,-0.35,0);r.torso.rotation.set(0.1,-0.4,0);
         r.legL.rotation.set(-0.4,0,0.1);r.legR.rotation.set(0.35,0,-0.1);}
