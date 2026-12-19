@@ -1363,7 +1363,8 @@ export function createEnkiduFx() {
     uX = new THREE.Vector3(),
     uY = new THREE.Vector3(),
     uZ = new THREE.Vector3(),
-    uM = new THREE.Matrix4();
+    uM = new THREE.Matrix4(),
+    escV = new THREE.Vector3();
   /** basis stabil: sumbu `ax` (Y untuk mata rantai, Z untuk ujung tombak) = arah jalur, X = sumbu samping */
   const basisQ = (dx: number, dy: number, dz: number, axisZ: boolean, out: THREE.Quaternion) => {
     const T = axisZ ? uZ : uY;
@@ -2177,6 +2178,53 @@ export function createEnkiduFx() {
               basisQ(D[0]!, D[1]!, D[2]!, false, q);
               uX.set(Math.cos(a) * rr, 0, Math.sin(a) * rr).applyQuaternion(q);
               glowAt(P[0]! + uX.x, P[1]! + uX.y, P[2]! + uX.z, 0.9 + (i % 3) * 0.4, 0xffdf7a, (0.3 + forging * 0.9) * (1 - dis));
+            }
+          }
+          // ---- REVISI v3 RANTAI PENGIRING: beberapa rantai kecil IKUT MELESAT naik bersama Enkidu, berpilin menyusuri jalur
+          // rantai raksasa (sedikit tertinggal di belakang kepala), lalu ikut MENGHANTAM di sekitar sasaran. Menancap & memudar
+          // bersama rantai raksasa setelah benturan.
+          if (sk.t > 0.08 && dis < 0.995) {
+            const NE = U12.escorts,
+              Ltot = c && lut ? H + (lut[lut.length - 1] ?? 0) : H,
+              P = UP_,
+              D = UD_,
+              rise = sm2(sk.t / 0.5);
+            for (let i = 0; i < NE; i++) {
+              const lag = 2.5 + (i % 4) * 2.1 + Math.floor(i / 4) * 1.3,
+                head = Math.max(0, Math.min(Ltot, hs) - lag * rise),
+                len = 15 + (i % 3) * 4,
+                tail = Math.max(0, head - len),
+                R0 = 3.0 + (i % 3) * 1.1,
+                a0 = (i / NE) * TAU,
+                seg = 1.5;
+              if (head - tail < 0.5) continue;
+              let px = 0,
+                py = 0,
+                pz = 0,
+                first = true;
+              const cut = cutU < 1.5 ? tail + (head - tail) * Math.max(0, cutU) : head;
+              for (let sAt = tail; sAt <= cut + 1e-3; sAt += seg) {
+                const sC = Math.min(sAt, cut);
+                enkUltAt(ox, oz, H, c, lut, sC, P, D);
+                // jari-jari pilinan menyempit dekat pangkal (keluar dari portal) & dekat sasaran (ikut menghantam di dekatnya)
+                const rad = R0 * Math.min(1, sC / 6 + 0.15) * Math.min(1, (Ltot - sC) / 9 + 0.3),
+                  a = a0 + sC * 0.16 + t * 1.4;
+                basisQ(D[0]!, D[1]!, D[2]!, false, q);
+                escV.set(Math.cos(a) * rad, 0, Math.sin(a) * rad).applyQuaternion(q);
+                const x = P[0]! + escV.x,
+                  y = Math.max(0.1, P[1]! + escV.y),
+                  z = P[2]! + escV.z;
+                if (!first) chainLine(px, py, pz, x, y, z, 1.35 + (i % 2) * 0.25, true);
+                px = x;
+                py = y;
+                pz = z;
+                first = false;
+              }
+              // ujung kecil bercahaya emas di kepala tiap rantai pengiring
+              if (!first) {
+                glowAt(px, py, pz, 1.6 + Math.sin(t * 12 + i) * 0.3, 0xffe08a, 0.9 * (1 - dis));
+                glowAt(px, py, pz, 3.2, 0x6dffa0, 0.35 * (1 - dis));
+              }
             }
           }
           // ---- rantai kecil bagian dalam dari portal raksasa asal (selain rantai dari 36 portal kecil)
