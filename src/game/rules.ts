@@ -3,7 +3,7 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7, 7, 8] as const;
+export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7, 7, 11] as const;
 export const COMBAT = {
   aura: 5,
   reactionCd: 1,
@@ -1493,7 +1493,8 @@ export const HERC = {
   /** tinggi model: demigod raksasa ±2,5 m (jauh di atas hero manusia) */
   scale: 1.9,
   atk: {
-    dmg: [150, 165, 185, 380] as const,
+    /** REVISI v22: SEMUA serangan Heracles di-buff (HERO_DAMAGE 8 → 11 dan angka dasar ±+30%) */
+    dmg: [195, 215, 240, 500] as const,
     dur: [0.56, 0.56, 0.62, 0.9] as const,
     /** jeda ayunan → saat bilah mengenai (sinkron dengan animasi) */
     hitAt: [0.2, 0.2, 0.24, 0.42] as const,
@@ -1504,18 +1505,22 @@ export const HERC = {
   },
   /** serangan liar selama Frenzied Rampage (6 tebasan, jauh lebih cepat) */
   rage: {
-    dmg: [110, 110, 120, 120, 130, 260] as const,
+    dmg: [145, 145, 158, 158, 170, 340] as const,
     dur: [0.27, 0.27, 0.29, 0.29, 0.32, 0.46] as const,
     hitAt: [0.08, 0.08, 0.09, 0.09, 0.1, 0.2] as const,
     range: 5.4,
     half: 1.4,
   },
   /** REVISI E "Titan Ram": meluncur JAUH dengan bahu (mendobrak) — 24 m dalam 0,62 dtk, benturan di ujung/di musuh besar */
-  e: { roar: 0.3, dash: 0.62, dist: 24, w: 2.6, dashDmg: 320, knock: 5, ramDmg: 820, ramR: 6.5, rec: 0.45 },
-  r: { dur: 1.5, swing: 0.34, rise: 0.14, dmg: 950, range: 7, half: 0.7, stun: 1.2, iframe: 0.5, whiff: 0.25 },
-  t: { dur: 6, armor: 0.3 },
-  q: { stance: 0.55, gap: 0.13, n: 9, raise: 0.5, slam: 0.2, after: 0.75, range: 7.5, ring: 3.2, leap: 4.2, dmg: 600, finDmg: 4200, finR: 9, waveR: 15, waveDmg: 1200 },
-  god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2 },
+  e: { roar: 0.3, dash: 0.62, dist: 24, w: 2.6, dashDmg: 420, knock: 5, ramDmg: 1080, ramR: 6.5, rec: 0.45 },
+  r: { dur: 1.5, swing: 0.34, rise: 0.14, dmg: 1250, range: 7, half: 0.7, stun: 1.2, iframe: 0.5, whiff: 0.25 },
+  /** REVISI v22 T Frenzied Rampage (raungan super armor): + buff ATK `atk` (+45%) selama aktif & aura jauh lebih tebal */
+  t: { dur: 6, armor: 0.3, atk: 0.45 },
+  q: { stance: 0.55, gap: 0.13, n: 9, raise: 0.5, slam: 0.2, after: 0.75, range: 7.5, ring: 3.2, leap: 4.2, dmg: 800, finDmg: 5500, finR: 9, waveR: 15, waveDmg: 1600 },
+  /** REVISI v22 God Hand: tiap nyawa yang HILANG → Crit Rate +`crPer` (10%) & Crit DMG +`cdPer` (20%), dan life steal makin
+   *  deras: tiap tebasan yang kena memulihkan (`lsBase` + nyawa hilang × `lsPer`) Max HP tim. Nyawa tinggal 1 → aura menyeramkan
+   *  + life steal ekstra `lastLs`. */
+  god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2, crPer: 0.1, cdPer: 0.2, lsBase: 0.004, lsPer: 0.0035, lastLs: 0.015 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
@@ -2684,6 +2689,8 @@ export const ENKIDU = {
     /** REVISI v21: lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
     /** REVISI Ultimate Enkidu: titik penyatuan rantai kecil DITURUNKAN sedikit (30 → 23) agar proporsional */
     height: 23,
+    /** REVISI v22: tinggi titik rantai kecil MENYATU menjadi rantai raksasa (dulu ±15–20 m di jejak kepala, kini diturunkan) */
+    mergeH: 9,
     /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu → badan rantai raksasa terbentuk utuh →
      *  energi emas-hijau berkumpul di ujung → ujung tombak terbentuk bertahap. Ujung TIDAK muncul sebelum badan selesai. */
     ph: { conv: 0.3, body: 0.58, energy: 0.78 },
