@@ -2,7 +2,7 @@
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
 /** Damage budgets preserve each hero's attack cadence and support identity. */
-export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7, 7] as const;
+export const HERO_DAMAGE = [11, 8, 7, 16, 1, 1, 5, 6, 7, 7, 7, 8] as const;
 export const COMBAT = {
   aura: 5,
   reactionCd: 1,
@@ -1251,6 +1251,18 @@ export const HEROES: readonly HeroDef[] = [
     tName: "Tendangan Elang Api",
     tCd: 8,
   },
+  {
+    name: "Heracles",
+    element: "Physical",
+    eName: "Mad Titan Charge",
+    qName: "Nine Lives",
+    eCd: 9,
+    qCd: 18,
+    rName: "Eye of the Mind",
+    rCd: 8,
+    tName: "Frenzied Rampage",
+    tCd: 15,
+  },
 ];
 /** Indeks hero baru di HEROES. */
 export const GHOST_HERO = 6;
@@ -1461,6 +1473,47 @@ export const XBAL = {
     critDur: 8,
     cdCut: 1.5,
   },
+};
+/** HERO BARU: Berserker Heracles — demigod Mad Enhancement (Physical, angka damage HITAM). */
+export const HERC_HERO = 11;
+/** Elemen Physical: tidak menempelkan aura & tidak memicu reaksi elemen apa pun. */
+export const PHYSICAL_EL = 11;
+/**
+ * Berserker Heracles (Physical). Damage dikali HERO_DAMAGE[11]. Tubuh 1,45× tinggi & ±2× lebar hero manusia.
+ *  - Serang biasa: 4 tebasan Nameless Axe-Sword yang berat (diagonal, balik, sapuan, hantaman tanah).
+ *  - PASIF "God Hand: Twelve Labors": 12 nyawa (1 + 11 kebangkitan). Damage fatal saat Heracles aktif → bangkit 50% HP,
+ *    +15% resistansi terhadap elemen serangan (elemen region/boss) yang membunuhnya (menumpuk, maks `resMax`).
+ *  - E "Mad Titan Charge": raungan → menerjang lurus (musuh di jalur terpental) → angkat senjata → hantam tanah.
+ *  - R "Eye of the Mind": kuda-kuda 1,5 dtk; serangan yang masuk DITANGKIS → raungan + tebasan vertikal balasan.
+ *  - T "Frenzied Rampage": 6 dtk Super Armor (tidak tersentak, damage masuk dikurangi) + serangan jadi 6 tebasan liar cepat.
+ *  - Q "Nine Lives: Shooting the Hundred Heads": 9 tebasan super cepat bersudut beda → tebasan vertikal pamungkas → shockwave.
+ */
+export const HERC = {
+  /** tinggi model (patokan Gilgamesh 1.18 × 1.45) */
+  scale: 1.66,
+  atk: {
+    dmg: [150, 165, 185, 380] as const,
+    dur: [0.56, 0.56, 0.62, 0.9] as const,
+    /** jeda ayunan → saat bilah mengenai (sinkron dengan animasi) */
+    hitAt: [0.2, 0.2, 0.24, 0.42] as const,
+    range: [5, 5, 5.4, 6] as const,
+    half: [1.1, 1.1, 1.6, 0.9] as const,
+    slamR: 5.5,
+    knock: [0.8, 0.8, 1.2, 2] as const,
+  },
+  /** serangan liar selama Frenzied Rampage (6 tebasan, jauh lebih cepat) */
+  rage: {
+    dmg: [110, 110, 120, 120, 130, 260] as const,
+    dur: [0.27, 0.27, 0.29, 0.29, 0.32, 0.46] as const,
+    hitAt: [0.08, 0.08, 0.09, 0.09, 0.1, 0.2] as const,
+    range: 5.4,
+    half: 1.4,
+  },
+  e: { roar: 0.45, dash: 0.42, dist: 14, w: 2.4, dashDmg: 240, knock: 4.5, lift: 0.35, slamDmg: 680, slamR: 7 },
+  r: { dur: 1.5, swing: 0.34, rise: 0.14, dmg: 950, range: 7, half: 0.7, stun: 1.2, iframe: 0.5, whiff: 0.25 },
+  t: { dur: 6, armor: 0.3 },
+  q: { stance: 0.55, gap: 0.15, n: 9, raise: 0.5, slam: 0.22, after: 0.75, range: 7.5, dmg: 600, finDmg: 4200, finR: 9, waveR: 15, waveDmg: 1200 },
+  god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
@@ -2622,12 +2675,16 @@ export const ENKIDU = {
   /** REVISI Enuma Elish: lompat tinggi → jadi ujung rantai emas raksasa → meteor mengejar pemain → AoE tanaman. */
   s12: {
     portals: 36,
-    leap: 1.0,
-    charge: 2.0,
+    leap: 1.3,
+    charge: 2.8,
     fall: 0.9,
     /** REVISI v14: tinggi dinerf (34 → 20) agar lengkung rantai raksasa terlihat utuh dari jauh */
     /** REVISI v21: lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
-    height: 30,
+    /** REVISI Ultimate Enkidu: titik penyatuan rantai kecil DITURUNKAN sedikit (30 → 23) agar proporsional */
+    height: 23,
+    /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu → badan rantai raksasa terbentuk utuh →
+     *  energi emas-hijau berkumpul di ujung → ujung tombak terbentuk bertahap. Ujung TIDAK muncul sebelum badan selesai. */
+    ph: { conv: 0.3, body: 0.58, energy: 0.78 },
     homing: 7.5,
     /** REVISI v14 rantai menyambung: condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
      *  jarak titik jejak, radius tusukan ke udara, lama rantai memudar (ujung → pangkal) & portal menutup */
@@ -2641,8 +2698,9 @@ export const ENKIDU = {
     portalFade: 0.6,
     r: 6.5,
     ring: 15,
-    dmg: 3.4,
-    ringDmg: 1.1,
+    /** REVISI Ultimate Enkidu: damage dinaikkan (3.4 → 4.4, cincin 1.1 → 1.45) agar sebanding dengan sinematiknya */
+    dmg: 4.4,
+    ringDmg: 1.45,
     weapons: 14,
     plants: 60,
     trees: 12,
