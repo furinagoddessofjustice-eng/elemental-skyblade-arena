@@ -1407,6 +1407,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       arthurMul *
       akashaMul *
       fullPower *
+      (source === HERC_HERO && g.herc.rageT > 0 ? 1 + HERC.t.atk : 1) * // REVISI v22: buff ATK raungan Frenzied Rampage
       (0.9 + rnd() * 0.2),
     g.orbsT > 0 || (g.rinCritT ?? 0) > 0,
     o.crit ? 0 : rnd(),
@@ -1414,6 +1415,17 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   if (o.crit && !hit.crit) {
     hit.damage *= 1 + CRIT.damage;
     hit.crit = true;
+  }
+  // REVISI v22 God Hand: tiap nyawa Heracles yang hilang → Crit Rate +10% & Crit DMG +20%
+  if (source === HERC_HERO) {
+    const lost = hercLost(g);
+    if (lost > 0) {
+      if (!hit.crit && rnd() < lost * HERC.god.crPer) {
+        hit.damage *= 1 + CRIT.damage;
+        hit.crit = true;
+      }
+      if (hit.crit) hit.damage *= (1 + CRIT.damage + lost * HERC.god.cdPer) / (1 + CRIT.damage);
+    }
   }
   // REVISI v7 Qin: kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
   if (e.boss === 5 && e.kind === 2 && qinAbsorb(g, e, hit.damage)) return;
@@ -16692,6 +16704,80 @@ export interface PracticeVfx {
   yaw: number;
   s: number;
 }
+/** REVISI v22 Enuma Elish Enkidu: titik & turunan kurva Bezier kubik c = [P0, P1, P2, P3] (12 angka). */
+function enkBez(c: number[], u: number): [number, number, number] {
+  const v = 1 - u,
+    a = v * v * v,
+    b = 3 * v * v * u,
+    d = 3 * v * u * u,
+    f = u * u * u;
+  return [
+    a * c[0]! + b * c[3]! + d * c[6]! + f * c[9]!,
+    a * c[1]! + b * c[4]! + d * c[7]! + f * c[10]!,
+    a * c[2]! + b * c[5]! + d * c[8]! + f * c[11]!,
+  ];
+}
+function enkBezD(c: number[], u: number): [number, number, number] {
+  const v = 1 - u,
+    a = 3 * v * v,
+    b = 6 * v * u,
+    d = 3 * u * u;
+  return [
+    a * (c[3]! - c[0]!) + b * (c[6]! - c[3]!) + d * (c[9]! - c[6]!),
+    a * (c[4]! - c[1]!) + b * (c[7]! - c[4]!) + d * (c[10]! - c[7]!),
+    a * (c[5]! - c[2]!) + b * (c[8]! - c[5]!) + d * (c[11]! - c[8]!),
+  ];
+}
+/** REVISI v22: bangun ulang jejak rantai `tr` dari jalur analitik (kolom vertikal → busur → Bezier) dengan jarak titik rata. */
+function enkUltTrail(
+  tr: number[],
+  ox: number,
+  oz: number,
+  ax: number,
+  az: number,
+  ry: number,
+  H: number,
+  R: number,
+  th: number,
+  c: number[] | null,
+  uu: number,
+  step0: number,
+) {
+  const colL = th > 0 || c ? H : ry,
+    arcL = R * th;
+  let bezL = 0;
+  if (c && uu > 0) {
+    let px = c[0]!,
+      py = c[1]!,
+      pz = c[2]!;
+    for (let i = 1; i <= 16; i++) {
+      const b = enkBez(c, (i / 16) * uu);
+      bezL += Math.hypot(b[0] - px, b[1] - py, b[2] - pz);
+      px = b[0];
+      py = b[1];
+      pz = b[2];
+    }
+  }
+  const step = Math.max(step0, (colL + arcL + bezL) / 380);
+  tr.length = 0;
+  const nCol = Math.max(1, Math.ceil(colL / step));
+  for (let i = 0; i <= nCol; i++) tr.push(ox, (colL * i) / nCol, oz);
+  if (th > 0) {
+    const nA = Math.max(1, Math.ceil(arcL / step));
+    for (let i = 1; i <= nA; i++) {
+      const a = (th * i) / nA,
+        hor = R * (1 - Math.cos(a));
+      tr.push(ox + ax * hor, H + R * Math.sin(a), oz + az * hor);
+    }
+  }
+  if (c && uu > 0) {
+    const nB = Math.max(1, Math.ceil(bezL / step));
+    for (let i = 1; i <= nB; i++) {
+      const b = enkBez(c, (uu * i) / nB);
+      tr.push(b[0], Math.max(0, b[1]), b[2]);
+    }
+  }
+}
 export interface EnkiduSkill {
   k: number;
   t: number;
@@ -16719,6 +16805,8 @@ export interface EnkiduSkill {
   ax?: number;
   az?: number;
   ty?: number;
+  /** REVISI v22: sudut busur kait (rad) yang dikunci sesuai jarak pemain */
+  aA?: number;
   /** REVISI Ultimate Enkidu: akhir fase puncak (detik) — dibaca enkiduFx untuk urutan rantai kecil → badan → ujung. */
   ce?: number;
 }
@@ -18874,49 +18962,94 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       hz = e.z;
     const fl = sk.fl ?? U.fall,
       T2 = C + fl;
+    // REVISI v22 ENUMA ELISH — JALUR ANALITIK (anti mleyot & anti goyang kanan-kiri):
+    // seluruh lintasan kepala = garis vertikal (naik) → busur kait (puncak, jeda) → kurva Bezier KUBIK (tukikan) yang
+    // titik-titiknya DIKUNCI sekali di awal tukikan. Tidak ada lagi homing per-frame (penyebab kepala belok-belok) dan
+    // tidak ada lagi jejak yang direkam per-frame: jejak `tr` dibangun ulang tiap frame dari kurva yang sama, sehingga
+    // badan rantai raksasa selalu satu lengkungan mulus dan arah ujung tombak = tangen kurva yang persis.
     if ((sk.hitT ?? -1) < 0) {
-      if (sk.t < L1) {
-        // REVISI Enuma Elish v2: naik LURUS VERTIKAL dari portal (tanpa condong/goyang) — mulus pelan → cepat → melambat
-        const u = sk.t / L1,
-          ue = u * u * (3 - 2 * u);
-        hx = ox;
-        hz = oz;
-        hy = U.height * ue;
-        k.form = Math.min(0.3, (sk.t / L1) * 0.3);
-      } else if (sk.t < C) {
-        // puncak: kepala MELENGKUNG seperti kait (busur lingkaran) ke arah pemain yang DIKUNCI di awal puncak.
-        // Busur deterministik (tanpa ikut gerak pemain tiap frame) → lengkungan bersih, tidak mleyot.
-        if (sk.ax === undefined || sk.az === undefined) {
-          const ddx = p.x - ox,
-            ddz = p.z - oz,
-            dl = Math.hypot(ddx, ddz);
+      if (sk.ax === undefined || sk.az === undefined) {
+        const ddx = p.x - ox,
+          ddz = p.z - oz,
+          dl = Math.hypot(ddx, ddz);
+        if (sk.t >= L1 * 0.85) {
           sk.ax = dl > 0.5 ? ddx / dl : Math.sin(e.yaw);
           sk.az = dl > 0.5 ? ddz / dl : Math.cos(e.yaw);
+          // sudut kait menyesuaikan jarak: pemain jauh → kait lebih datar, sehingga tukikan tetap MELENGKUNG KE BAWAH
+          // (bukan turun curam lalu mendatar)
+          sk.aA = Math.max(1.45, Math.min(U.arcA, U.arcA - (dl - 16) * 0.028));
         }
-        const q = Math.min(1, (sk.t - L1) / ((C - L1) * 0.82)),
-          th = U.arcA * q * q * (3 - 2 * q),
-          ax = sk.ax,
-          az = sk.az,
-          R = U.arcR,
-          hor = R * (1 - Math.cos(th));
+      }
+      const ax = sk.ax ?? 0,
+        az = sk.az ?? 1,
+        H = U.height,
+        R = U.arcR,
+        A = sk.aA ?? U.arcA;
+      let ry = H, // tinggi kolom vertikal yang sudah dilalui
+        th = 0, // sudut busur yang sudah dilalui
+        uu = 0, // parameter Bezier tukikan yang sudah dilalui
+        tdx = 0,
+        tdy = 1,
+        tdz = 0;
+      if (sk.t < L1) {
+        // naik LURUS VERTIKAL dari portal — pelan → cepat → melambat
+        const u = sk.t / L1;
+        ry = H * u * u * (3 - 2 * u);
+        hx = ox;
+        hz = oz;
+        hy = ry;
+        k.form = Math.min(0.3, u * 0.3);
+      } else if (sk.t < C) {
+        // puncak: busur kait bersih ke arah pemain (arah dikunci), selesai di 80% puncak lalu DIAM sejenak (jeda)
+        const q = Math.min(1, (sk.t - L1) / ((C - L1) * 0.8));
+        th = A * q * q * (3 - 2 * q);
+        const hor = R * (1 - Math.cos(th));
         hx = ox + ax * hor;
         hz = oz + az * hor;
-        hy = U.height + R * Math.sin(th);
+        hy = H + R * Math.sin(th);
+        tdx = ax * Math.sin(th);
+        tdy = Math.cos(th);
+        tdz = az * Math.sin(th);
         const qf = Math.min(1, Math.max(0, (sk.t - L1) / ((C - L1) * PH.body)));
         k.form = 0.3 + 0.7 * qf * qf * (3 - 2 * qf);
-      } else if (sk.t < T2) {
-        if (!sk.c0) {
-          // awal tukikan: kunci titik awal + titik kendali searah tangen busur (sambungan mulus), dan kunci sasaran awal
-          const d0 = Math.hypot(p.x - e.x, tyP - e.y, p.z - e.z);
+      } else {
+        th = A;
+        if (!sk.c0 || sk.c0.length < 12) {
+          // awal tukikan: KUNCI kurva Bezier kubik E → P1 → P2 → T.
+          //  P1 searah tangen ujung busur (sambungan mulus, tanpa patahan), P2 di atas-belakang sasaran sehingga
+          //  rantai MELENGKUNG HALUS ke bawah lalu menghantam pemain dari atas.
+          const ex = ox + ax * R * (1 - Math.cos(A)),
+            ey = H + R * Math.sin(A),
+            ez = oz + az * R * (1 - Math.cos(A)),
+            gx = ax * Math.sin(A),
+            gy = Math.cos(A),
+            gz = az * Math.sin(A);
+          const Tx = p.x,
+            Ty = air ? tyP : 0,
+            Tz = p.z;
+          const d0 = Math.max(6, Math.hypot(Tx - ex, Ty - ey, Tz - ez));
           const f2 = Math.max(U.fall, Math.min(U.fallMax, U.fall * (d0 / 26)));
           sk.fl = f2;
           sk.dur += f2 - U.fall + U.hold + U.fade;
           sk.air = air;
-          const s0 = d0 * 0.3;
-          sk.c0 = [e.x, e.y, e.z, e.x + (sk.dx ?? 0) * s0, e.y + (sk.dy ?? 0) * s0, e.z + (sk.dz ?? 0) * s0];
-          sk.tx = p.x;
-          sk.tz = p.z;
-          sk.ty = air ? tyP : 0;
+          // arah akhir = dari P1 menuju sasaran → P1, P2 & sasaran SEGARIS → kurva hanya punya SATU lengkungan
+          // (tanpa titik belok / bentuk-S), turun halus lalu menghantam.
+          const k1 = d0 * 0.4,
+            p1x = ex + gx * k1,
+            p1y = ey + gy * k1,
+            p1z = ez + gz * k1;
+          let nx = Tx - p1x,
+            ny = Ty - p1y,
+            nz = Tz - p1z;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          nx /= nl;
+          ny /= nl;
+          nz /= nl;
+          const k2 = Math.hypot(Tx - p1x, Ty - p1y, Tz - p1z) * 0.45;
+          sk.c0 = [ex, ey, ez, p1x, p1y, p1z, Tx - nx * k2, Ty - ny * k2, Tz - nz * k2, Tx, Ty, Tz];
+          sk.tx = Tx;
+          sk.tz = Tz;
+          sk.ty = Ty;
           g.banner = {
             text: air ? "RANTAI SURGAWI MENUSUK KE LANGIT!" : "METEOR RANTAI MENGEJAR — DASH DI DETIK TERAKHIR!",
             t: 1.4,
@@ -18924,59 +19057,34 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           sfx(g, "king_chain");
         }
         const c0 = sk.c0,
-          u0 = Math.min(1, (sk.t - C) / (sk.fl ?? U.fall)),
-          uu = u0 * u0 * (0.55 + 0.45 * u0);
-        // sasaran mengejar pemain dengan laju TERBATAS dan berhenti di 70% tukikan → lintasan tetap lurus & bisa di-dash
-        if (u0 < 0.7) {
-          const ty2 = air ? tyP : 0,
-            mx = p.x - sk.tx,
-            my = ty2 - (sk.ty ?? 0),
-            mz = p.z - sk.tz,
-            ml = Math.hypot(mx, my, mz),
-            st = Math.min(ml, U.homing * dt);
-          if (ml > 1e-4) {
-            sk.tx += (mx / ml) * st;
-            sk.ty = (sk.ty ?? 0) + (my / ml) * st;
-            sk.tz += (mz / ml) * st;
-          }
-        }
-        const a1 = (1 - uu) * (1 - uu),
-          a2 = 2 * (1 - uu) * uu,
-          a3 = uu * uu;
-        hx = a1 * c0[0]! + a2 * c0[3]! + a3 * sk.tx;
-        hy = Math.max(0, a1 * c0[1]! + a2 * c0[4]! + a3 * (sk.ty ?? 0));
-        hz = a1 * c0[2]! + a2 * c0[5]! + a3 * sk.tz;
+          u0 = Math.min(1, Math.max(0, (sk.t - C) / (sk.fl ?? U.fall)));
+        // mulai pelan dari puncak lalu makin cepat menghantam (tanpa sentakan)
+        uu = u0 * u0 * (0.45 + 0.55 * u0);
+        const b = enkBez(c0, uu);
+        hx = b[0];
+        hy = Math.max(0, b[1]);
+        hz = b[2];
+        const d = enkBezD(c0, Math.max(0.001, uu));
+        tdx = d[0];
+        tdy = d[1];
+        tdz = d[2];
         k.form = 1;
         if (rnd() < dt * 20) g.shake = Math.max(g.shake, 0.25 + u0 * 0.4);
       }
-      // arah kepala = tangen gerak (dihaluskan)
-      const vx = hx - e.x,
-        vy = hy - e.y,
-        vz = hz - e.z,
-        vl = Math.hypot(vx, vy, vz);
-      if (vl > 1e-4) {
-        const kk = 1 - Math.exp(-10 * dt);
-        sk.dx = (sk.dx ?? 0) + (vx / vl - (sk.dx ?? 0)) * kk;
-        sk.dy = (sk.dy ?? 1) + (vy / vl - (sk.dy ?? 1)) * kk;
-        sk.dz = (sk.dz ?? 0) + (vz / vl - (sk.dz ?? 0)) * kk;
-        const nl = Math.hypot(sk.dx, sk.dy, sk.dz) || 1;
-        sk.dx /= nl;
-        sk.dy /= nl;
-        sk.dz /= nl;
-      }
+      // arah kepala = TANGEN kurva yang persis (tidak dihaluskan → tidak tertinggal → ujung tidak bengkok)
+      const tl = Math.hypot(tdx, tdy, tdz) || 1;
+      sk.dx = tdx / tl;
+      sk.dy = tdy / tl;
+      sk.dz = tdz / tl;
       e.x = hx;
       e.y = hy;
       e.z = hz;
-      const lx = tr[tr.length - 3]!,
-        ly = tr[tr.length - 2]!,
-        lz = tr[tr.length - 1]!;
-      if (Math.hypot(hx - lx, hy - ly, hz - lz) > U.trStep && tr.length < 3 * 400) tr.push(hx, hy, hz);
+      enkUltTrail(tr, ox, oz, ax, az, ry, H, R, th, sk.c0 && sk.c0.length >= 12 ? sk.c0 : null, uu, U.trStep);
     }
     if (sk.c0 && (sk.hitT ?? -1) < 0 && sk.t >= T2) {
       sk.hitT = sk.t;
       const x = e.x,
         z = e.z;
-      tr.push(e.x, e.y, e.z);
       if (sk.air) {
         // tusukan ke udara: kena bila kepala rantai menembus tubuh pemain (abaikan reduksi −50% jurus Ea)
         const dd = Math.hypot(p.x - e.x, p.y + 1 - e.y, p.z - e.z);
@@ -19069,6 +19177,10 @@ export function hercBusy(g: Game) {
   return g.active === HERC_HERO && (!!X.charge || !!X.nine || X.reviveT > 0 || (!!X.guard && X.guard.ct >= 0));
 }
 /** zona elemen serangan saat ini (resistansi God Hand) */
+/** REVISI v22: jumlah nyawa God Hand yang sudah hilang (0 … 11) */
+export function hercLost(g: Game) {
+  return Math.max(0, HERC.god.lives - g.herc.lives);
+}
 function hercZone(g: Game) {
   return g.practice || g.king ? 4 : mobZone(g.wave);
 }
@@ -19140,6 +19252,13 @@ function hercStrike(
         e.slowT = Math.max(e.slowT, o.stun + 1);
       }
     }
+  }
+  // REVISI v22 God Hand: LIFE STEAL — makin banyak nyawa hilang makin deras (nyawa tinggal 1 = paling deras)
+  if (n > 0 && g.active === HERC_HERO && g.phase === "playing" && g.hp > 0) {
+    const G = HERC.god,
+      lost = hercLost(g),
+      ls = G.lsBase + lost * G.lsPer + (g.herc.lives <= 1 ? G.lastLs : 0);
+    g.hp = Math.min(g.maxHp, g.hp + g.maxHp * ls * Math.min(3, 1 + (n - 1) * 0.25));
   }
   return n;
 }
