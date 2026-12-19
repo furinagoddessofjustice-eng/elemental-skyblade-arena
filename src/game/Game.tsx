@@ -766,7 +766,8 @@ function Scene({
       if (enkCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5 && pierroCam.current < 0.5 && exCam.current < 0.5) {
         const r0 = enkCam.current,
           w = r0 * r0 * (3 - 2 * r0);
-        const far = dist * (1 + 0.85 * w),
+        // REVISI v3: Enuma Elish lebih tinggi (34 m) → kamera mundur sedikit lebih jauh agar puncak tetap terlihat
+        const far = dist * (1 + 1.15 * w),
           pitch = cam.pitch - 0.16 * w,
           cpp = Math.cos(pitch);
         const sh6 = game.shake * 0.3;
