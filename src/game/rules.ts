@@ -2449,7 +2449,8 @@ export const GIL_EA_SK = {
     dmg: 7600,
     bigR: 9,
     bigDmg: 24000,
-    range: 42,
+    /** REVISI v14: tanpa batas jarak — pilar mengejar target sejauh apapun */
+    range: 9999,
     gain: 4,
     bigGain: 12,
   },
@@ -2471,6 +2472,8 @@ export const PRACTICE = {
   window: 5,
 };
 export const ENKIDU = {
+  /** REVISI v14: damage Enkidu ke Gilgamesh saat Raungan Ea (T) / Ultimate Ea (Q) −50% (Enuma Elish Enkidu mengabaikannya) */
+  castMul: 0.5,
   modelScale: 1.25,
   /** REVISI (nerf): HP per bar = 8× bar World Boss terkuat (1,68 jt) → 13,44 jt × 3 bar. Lawan Gilgamesh: ×hpGil */
   hp: 13440000,
@@ -2482,7 +2485,20 @@ export const ENKIDU = {
    *  (jurus mode boss) tiap `king` dtk: Armada Gate of Babylon & Hujan Pilar Ea. */
   /** REVISI v3: `hpMul` = HP Enkidu & Gilgamesh di mode AI dipangkas parah (14%, duel ±1,5–2 menit) agar duel selesai & bisa ditonton sampai akhir;
    *  `gap` = jeda antarjurus rotasi AI (dtk). */
-  auto: { bal: 1.0, keep: 17, king: [20, 30] as [number, number], hpMul: 0.14, gap: [0.9, 1.6] as [number, number] },
+  auto: {
+    bal: 1.0,
+    keep: 17,
+    king: [20, 30] as [number, number],
+    hpMul: 0.14,
+    gap: [0.9, 1.6] as [number, number],
+    /** REVISI v14 BREAK adil: bar stagger Enkidu (× maxHp bar), bar stagger Gilgamesh (× maxHp), peluruhan bar Gilgamesh/dtk,
+     *  lama BREAK Gilgamesh & pengali damage selama BREAK */
+    enkStag: 0.16,
+    gStag: 0.09,
+    gStagDecay: 0.04,
+    gBreakT: 3,
+    gBreakMul: 1.25,
+  },
   /** Lawan Gilgamesh: JAUH lebih agresif — cooldown ×cdGil, gerak ×speedGil, jumlah portal/rantai lebih banyak */
   cdGil: 0.5,
   speedGil: 1.4,
@@ -2606,8 +2622,19 @@ export const ENKIDU = {
     leap: 1.0,
     charge: 2.0,
     fall: 0.9,
-    height: 34,
+    /** REVISI v14: tinggi dinerf (34 → 20) agar lengkung rantai raksasa terlihat utuh dari jauh */
+    height: 20,
     homing: 7.5,
+    /** REVISI v14 rantai menyambung: condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
+     *  jarak titik jejak, radius tusukan ke udara, lama rantai memudar (ujung → pangkal) & portal menutup */
+    lean: 5,
+    drift: 9,
+    crest: 2.5,
+    fallMax: 1.8,
+    trStep: 0.6,
+    airR: 4.5,
+    fade: 1.4,
+    portalFade: 0.6,
     r: 6.5,
     ring: 15,
     dmg: 3.4,
@@ -2664,7 +2691,8 @@ export const ENKIDU = {
     gilSpan: 36,
     charge: 2.6,
     push: 2.8,
-    boom: 3.6,
+    /** REVISI v14: ledakan lebih lama — rantai Enkidu yang menang tetap di langit lalu memudar dari ujung ke portal */
+    boom: 4.4,
     /** REVISI v3: pemenang adu ditentukan tarik-ulur; yang KALAH kehilangan `lose` (60%) HP saat tertusuk (`pierce` dtk
      *  setelah ledakan dimulai) dan terpental sejauh `knock`. */
     lose: 0.6,
@@ -2676,9 +2704,20 @@ export const ENKIDU = {
     maxPower: 1,
     /** REVISI tarik-ulur alami: tiap tekan mendorong keseimbangan `bal` (+), Enkidu terus mendorong balik (`enkPush`/dtk,
      *  bergelombang), keseimbangan perlahan kembali ke tengah (`center`). Titik tabrakan tetap di TENGAH (bergeser maks `shift`). */
-    push1: 0.16,
-    enkPush: 0.55,
+    /** REVISI v14: tarik-ulur lebih adil — tiap tekan lebih kecil, dorongan Enkidu lebih kuat (menekan pelan = kalah,
+     *  menekan cepat & konsisten = unggul), titik tabrakan terlihat bergeser mengikuti keseimbangan */
+    push1: 0.12,
+    enkPush: 0.95,
     center: 0.6,
-    shift: 0.06,
+    shift: 0.28,
+    autoRate: 6.2,
+    /** REVISI v14 hasil adu Gate vs Age: rata-rata keunggulan > gobWin → Gilgamesh menang; < −gobLose → Gilgamesh kalah;
+     *  di antaranya SEIMBANG → lanjut Enuma Elish. Yang kalah −50% HP (gobDmg) saat dihantam (gobHit), Gilgamesh jatuh (gobFall). */
+    gobWin: 0.42,
+    gobLose: 0.3,
+    gobDmg: 0.5,
+    gobHit: 0.55,
+    gobFall: 1.2,
+    gobRes: 2.8,
   },
 };
