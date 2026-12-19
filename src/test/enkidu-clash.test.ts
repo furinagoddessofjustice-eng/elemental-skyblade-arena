@@ -130,12 +130,40 @@ describe("Gilgamesh vs Enkidu power clash", () => {
     expect(c()?.ph).toBe(2);
     practiceClashPress(g);
     expect(c()?.ph).toBe(3);
-    const hp = e.hp;
+    // tanpa menekan: Enkidu unggul tarik-ulur → Gilgamesh yang tertusuk & kehilangan 60% HP, Enkidu utuh
+    const hp = e.hp,
+      ghp = g.hp;
     run(g, ENKIDU.clash.charge + ENKIDU.clash.push + 0.1);
     expect(c()?.ph).toBe(5);
-    expect(e.hp).toBeLessThan(hp);
+    expect(c()?.win).toBe(-1);
+    run(g, ENKIDU.clash.pierce + 0.1);
+    expect(e.hp).toBe(hp);
+    expect(g.hp).toBeLessThan(ghp * 0.5);
     run(g, ENKIDU.clash.boom + 0.1);
     expect(c()).toBeNull();
     expect(g.p.y).toBeLessThan(1);
+  });
+  it("mashing wins the clash: Enkidu loses 60% of a bar, Gilgamesh untouched", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const { g, e } = gym();
+    expect(practiceClash(g)).toBe(true);
+    const c = () => g.practice!.clash;
+    practiceClashPress(g);
+    const mash = (sec: number) => {
+      for (let i = 0; i < sec * 60; i++) {
+        if (i % 6 === 0) practiceClashPress(g);
+        step(g, idle(), 1 / 60);
+      }
+    };
+    mash(ENKIDU.clash.rise + ENKIDU.clash.gate + 0.7);
+    if (c()?.ph === 2) practiceClashPress(g);
+    expect(c()?.ph).toBe(3);
+    const hp = e.hp,
+      ghp = g.hp;
+    mash(ENKIDU.clash.charge + ENKIDU.clash.push + 0.1);
+    expect(c()?.win).toBe(1);
+    run(g, ENKIDU.clash.pierce + 0.1);
+    expect(e.hp).toBeLessThan(hp - e.maxHp * 0.5);
+    expect(g.hp).toBe(ghp);
   });
 });
