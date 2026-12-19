@@ -2107,7 +2107,7 @@ export function createEnkiduFx() {
         const sk = pr.enk.sk;
         const U12 = ENKIDU.s12;
         if (enk && sk && sk.k === 12 && ultSk === sk) {
-          noJade = true;
+          noJade = false; // REVISI: rantai kecil dalam juga berlapis giok seperti biasa
           const hitT = sk.hitT ?? -1,
             af = hitT >= 0 ? sk.t - hitT : -1,
             dis = af < 0 ? 0 : sm2(Math.max(0, af - U12.hold) / U12.fade),
@@ -2155,10 +2155,12 @@ export function createEnkiduFx() {
               o.scale.set(sc * 0.7, sc * 1.2, sc);
               o.updateMatrix();
               link.setMatrixAt(nl, o.matrix);
+              // REVISI warna: lapisan SAMA PERSIS dengan rantai kecil Enkidu (logam + kulit emas + kulit giok),
+              // jadi rantai raksasa & rantai kecil serupa warnanya; aura di sekelilingnya tetap emas.
               o.scale.set(sc * 0.76, sc * 1.28, sc * 1.06);
               o.updateMatrix();
               linkGold.setMatrixAt(nl, o.matrix);
-              o.scale.setScalar(0);
+              o.scale.set(sc * 0.8, sc * 1.3, sc * 1.1);
               o.updateMatrix();
               linkJade.setMatrixAt(nl, o.matrix);
               nl++;
