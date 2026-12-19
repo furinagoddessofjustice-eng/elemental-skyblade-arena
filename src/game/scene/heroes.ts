@@ -4042,6 +4042,39 @@ function xbalaque(): HeroView {
   };
 }
 
+/** REVISI v3 Nameless Axe-Sword: tekstur batu hijau-lumut (bercak gelap/terang lembut + guratan retak). */
+let _stoneMoss: THREE.CanvasTexture | null = null;
+function stoneMossTexture() {
+  if (_stoneMoss) return _stoneMoss;
+  const S = 256, c = document.createElement("canvas");
+  c.width = c.height = S;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#3b4433";
+  x.fillRect(0, 0, S, S);
+  const blot = (cx: number, cy: number, r: number, col: string) => {
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      const gr = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = gr; x.fillRect(cx + ox - r, cy + oy - r, r * 2, r * 2);
+    }
+  };
+  for (let i = 0; i < 70; i++) {
+    const h = R(i + 500), k = R(i + 900);
+    blot(R(i + 100) * S, R(i + 300) * S, 14 + h * 46, k < 0.35 ? "rgba(20,26,18,0.55)" : k < 0.7 ? "rgba(92,108,74,0.42)" : "rgba(120,128,104,0.28)");
+  }
+  x.strokeStyle = "rgba(14,18,12,0.7)";
+  for (let i = 0; i < 9; i++) {
+    let px = R(i + 40) * S, py = R(i + 60) * S;
+    x.lineWidth = 1 + R(i + 80) * 1.6;
+    x.beginPath(); x.moveTo(px, py);
+    for (let j = 0; j < 6; j++) { px += (R(i * 7 + j) - 0.5) * 40; py += 10 + R(i * 5 + j + 3) * 18; x.lineTo(px, py); }
+    x.stroke();
+  }
+  _stoneMoss = new THREE.CanvasTexture(c);
+  _stoneMoss.colorSpace = THREE.SRGBColorSpace;
+  _stoneMoss.userData["shared"] = true;
+  return _stoneMoss;
+}
 // ================================================================ HERO BARU: Berserker Heracles (Physical)
 // Demigod Mad Enhancement: tubuh 1,45× tinggi & ±2× lebar hero manusia, otot masif, kulit cokelat gelap,
 // rambut hitam liar panjang, mata MERAH menyala, dada terbuka, bracer besi-kulit, rok perang kulit berlapis,
@@ -4268,81 +4301,122 @@ function heracles(): HeroView {
       .add(sph(0.03, 10, 8), SKIN2, [sd * 0.056, 0.02, 0.142], Z, [1.3, 0.55, 0.4]);
   brow.build(r.head);
   const eyeGlow = [-1, 1].map((sd) => { const s = glowSprite(0xff1111, 0.12, 0.95); s.position.set(sd * 0.056, -0.004, 0.165); r.head.add(s); return s; });
-  // ===== REVISI v2 NAMELESS AXE-SWORD (sesuai gambar referensi 1): golok BATU hijau-lumut gelap yang MELEBAR ke ujung,
-  // punggung hampir lurus, ujung terpotong miring meruncing di sisi punggung. Sisi tajam = pinggiran HITAM mengilap
-  // BERGELOMBANG/bergerigi yang membungkus sisi tajam sampai ujung. Pangkal bilah BERLUBANG memanjang (celah di samping
-  // gagang), gagang panjang dibalut kain gelap melilit sampai ujung atas (cukup untuk 2 tangan).
+  // ===== REVISI v3 NAMELESS AXE-SWORD (sesuai gambar referensi 3): lempeng BATU hijau-lumut gelap yang organik & membulat,
+  // sempit di pangkal lalu MELEBAR besar ke bawah, punggung hampir lurus, ujung runcing di sisi punggung. Sisi tajam dibungkus
+  // RUMBAI HITAM MENGILAP bergelombang (lipatan seperti kain/kerang, bukan gigi gergaji) dari tengah bilah sampai ujung.
+  // Pangkal bilah punya LUBANG memanjang di samping gagang; gagang panjang dibalut kain gelap melilit.
+  // REVISI cara pegang (gambar referensi 2): tangan menggenggam gagang TEPAT di atas lubang, sisa gagang menyembul sedikit
+  // di atas kepalan, bilah menggantung TEGAK LURUS ke tanah di samping kaki kanan (sisi rumbai menghadap ke luar).
   const wep = new THREE.Group();
   fores[1]!.add(wep);
-  wep.position.set(0, -0.315, 0.01);
-  wep.scale.setScalar(0.8); // proporsi mengikuti referensi (pedang ± setinggi tubuh)
-  // bidang lebar bilah diputar 90° → sisi LEBAR pedang batu terlihat dari samping & sisi bergerigi menghadap ke bawah / sasaran
+  wep.position.set(0, -0.33, 0.02);
+  wep.scale.setScalar(0.48); // pedang batu raksasa: ujungnya tepat di atas tanah saat diam (tidak menembus lantai)
   const wepG = new THREE.Group();
   wepG.rotation.y = -PI / 2;
+  // titik genggam di gagang (bukan di tengah gagang lagi) → kepalan berada tepat di atas lubang bilah
+  wepG.position.y = 0.2;
   wep.add(wepG);
-  const SPINE = -0.04;
-  const BL = 0x343c2f, BL2 = 0x4c5642, BL3 = 0x232a20, EDGE = 0x0b0c0f, EDGE2 = 0x2a2d36;
-  // garis luar bilah (x+ = sisi tajam, y+ = menuju ujung). Bagian atas (y < 0.44) = bingkai lubang, dibuat terpisah.
-  const blade: [number, number][] = [
-    [SPINE, 0.4], [0.16, 0.4], [0.2, 0.52], [0.25, 0.72], [0.3, 0.96], [0.34, 1.2], [0.36, 1.42], [0.35, 1.58],
-    [0.28, 1.7], [0.14, 1.8], [-0.02, 1.88], [-0.12, 1.92], [-0.1, 1.6], [-0.08, 1.2], [-0.06, 0.8],
-  ];
-  // titik-titik sisi tajam (urut dari pangkal → ujung) untuk pinggiran hitam bergelombang
-  const edgePts: [number, number][] = [[0.17, 0.44], [0.2, 0.52], [0.25, 0.72], [0.3, 0.96], [0.34, 1.2], [0.36, 1.42], [0.35, 1.58], [0.28, 1.7], [0.14, 1.8], [-0.02, 1.88], [-0.12, 1.92]];
-  const edgeX = (y: number) => {
-    for (let k = 1; k < 7; k++) {
-      const p0 = edgePts[k - 1]!, p1 = edgePts[k]!;
-      if (y <= p1[1]) return p0[0] + ((p1[0] - p0[0]) * (y - p0[1])) / Math.max(1e-4, p1[1] - p0[1]);
-    }
-    return 0.35;
+  const BL = 0x37402f, BL2 = 0x4f5a42, BL3 = 0x262d22, BL4 = 0x5d6a4c, EDGE = 0x08090c, EDGE2 = 0x1d2028;
+  const v2 = (x: number, y: number) => new THREE.Vector2(x, y);
+  // garis luar bilah (x+ = sisi tajam/rumbai, y+ = menuju ujung). Kurva spline → tepi bulat organik seperti batu terpahat.
+  const EDGE_PTS = [v2(0.14, 0.1), v2(0.18, 0.32), v2(0.23, 0.56), v2(0.32, 0.86), v2(0.41, 1.17), v2(0.47, 1.46), v2(0.47, 1.66)];
+  const TIP_PTS = [v2(0.37, 1.8), v2(0.17, 1.92), v2(-0.04, 1.99), v2(-0.2, 2.05)];
+  const SPINE_PTS = [v2(-0.155, 1.72), v2(-0.12, 1.32), v2(-0.09, 0.9), v2(-0.065, 0.46), v2(-0.045, 0.02)];
+  const bladeShape = (k = 1) => {
+    const s = new THREE.Shape();
+    const m = (p: THREE.Vector2) => v2(p.x * k, 0.02 + (p.y - 0.02) * (k > 1 ? 1 + (k - 1) * 0.3 : 1));
+    s.moveTo(-0.045 * k, 0.02);
+    s.lineTo(0.07 * k, 0.02);
+    s.splineThru(EDGE_PTS.map(m));
+    s.splineThru(TIP_PTS.map(m));
+    s.splineThru(SPINE_PTS.map(m));
+    return s;
   };
-  const wp = new PB()
-    .add(plate(blade, 0.07, 0.014), BL)
-    // punggung bilah lebih tebal (kesan lempeng batu)
-    .add(plate([[SPINE - 0.006, 0.4], [0.03, 0.4], [-0.02, 1.6], [-0.095, 1.62], [-0.075, 1.2], [-0.058, 0.8]], 0.094, 0.01), BL3);
-  // bercak lumut terang & gelap + retakan di permukaan batu
-  for (let k = 0; k < 16; k++) {
-    const y = 0.5 + k * 0.083, x = -0.03 + R(k + 11) * (edgeX(y) - 0.07);
-    wp.add(sph(0.05 + R(k + 3) * 0.05, 8, 6), k % 3 === 0 ? BL3 : BL2, [x, y, 0], Z, [1.3, 0.8, 0.42]);
+  const shape = bladeShape();
+  // LUBANG memanjang di pangkal (antara batang gagang & bingkai sisi tajam)
+  const hole = new THREE.Path();
+  hole.moveTo(0.05, 0.13);
+  hole.splineThru([v2(0.085, 0.11), v2(0.11, 0.2), v2(0.115, 0.32), v2(0.09, 0.42), v2(0.06, 0.4), v2(0.045, 0.26), v2(0.05, 0.13)]);
+  shape.holes.push(hole);
+  const slab = new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.02, bevelSegments: 3, curveSegments: 18 });
+  slab.translate(0, 0, -0.035);
+  // permukaan batu sedikit bergelombang (tonjolan halus) → tidak rata seperti papan
+  {
+    const pa = slab.getAttribute("position");
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const n = Math.sin(x * 23 + y * 7) * 0.006 + Math.sin(y * 17 - x * 11) * 0.005;
+      pa.setZ(i, z + (z > 0 ? n : -n));
+    }
+    slab.computeVertexNormals();
   }
-  for (let k = 0; k < 5; k++) wp.add(box(0.006, 0.12 + R(k + 30) * 0.12, 0.076), BL3, [0.02 + R(k + 33) * 0.14, 0.62 + k * 0.24, 0], [0, 0, (R(k + 35) - 0.5) * 0.8]);
-  // ---- PINGGIRAN HITAM MENGILAP BERGELOMBANG: pita dasar + lipatan-lipatan tipis yang miring bergantian (kesan "ruffle")
-  let cx = 0, cy = 0;
-  for (const [x, y] of blade) { cx += x; cy += y; }
-  cx /= blade.length; cy /= blade.length;
-  for (let k = 1; k < edgePts.length; k++) {
-    const p0 = edgePts[k - 1]!, p1 = edgePts[k]!;
-    const tx = p1[0] - p0[0], ty = p1[1] - p0[1], tl = Math.hypot(tx, ty) || 1;
-    let nx = ty / tl, ny = -tx / tl;
-    if ((p0[0] - cx) * nx + (p0[1] - cy) * ny < 0) { nx = -nx; ny = -ny; }
-    // pita hitam sepanjang tepi
-    wp.add(plate([[p0[0] - nx * 0.04, p0[1] - ny * 0.04], [p0[0] + nx * 0.03, p0[1] + ny * 0.03], [p1[0] + nx * 0.03, p1[1] + ny * 0.03], [p1[0] - nx * 0.04, p1[1] - ny * 0.04]], 0.064, 0.004), EDGE);
-    const n = Math.max(2, Math.round(tl / 0.042));
-    for (let j = 0; j < n; j++) {
-      const u = (j + 0.5) / n, x = p0[0] + tx * u, y = p0[1] + ty * u, idx = k * 17 + j;
-      const len = 0.06 + R(idx) * 0.05, zt = (j % 2 ? 1 : -1) * (0.5 + R(idx + 3) * 0.3);
-      wp.aim(shard(0.05, len, 0.14), j % 3 === 2 ? EDGE2 : EDGE, [x + nx * 0.02, y + ny * 0.02, 0], [nx, ny, zt]);
-      if (j % 2 === 0) wp.aim(shard(0.014, len * 0.55, 0.2), 0xdfe4ea, [x + nx * 0.035, y + ny * 0.035, zt * 0.012], [nx, ny, zt], 1, "glow");
+  const wp = new PB();
+  // REVISI v3: lempeng batu memakai TEKSTUR bercak lumut & retakan (bukan bulatan tempel) → mirip batu hijau referensi
+  {
+    const tex = stoneMossTexture();
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.6, 1.6);
+    const stoneMat = new THREE.MeshToonMaterial({ map: tex, gradientMap: mats().grad, color: 0xb8c4a4, side: THREE.DoubleSide });
+    const slabMesh = new THREE.Mesh(slab, stoneMat);
+    slabMesh.add(new THREE.Mesh(slab, mats().line));
+    wepG.add(slabMesh);
+  }
+  // punggung bilah sedikit menebal (lempeng batu tebal di sisi punggung)
+  wp.add(taper([[-0.05, 0.05, 0], [-0.075, 0.6, 0], [-0.105, 1.2, 0], [-0.15, 1.75, 0]], 0.048, 0.02, 14, 8), BL3, Z, Z, [1, 1, 1]);
+  // ---- RUMBAI HITAM MENGILAP bergelombang di sepanjang sisi tajam sampai ujung (pita berlipat, tebal, tidak bergerigi)
+  const rufPath = new THREE.SplineCurve([v2(0.2, 0.46), ...EDGE_PTS.slice(2), ...TIP_PTS]);
+  const RN = 150, rPos: number[] = [], rIdx: number[] = [];
+  const crest: [number, number, number, number, number][] = [];
+  for (let i = 0; i <= RN; i++) {
+    const u = i / RN, p = rufPath.getPoint(u), tg = rufPath.getTangent(u);
+    let nx = tg.y, ny = -tg.x;
+    const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    const grow = Math.min(1, u / 0.12) * (u > 0.93 ? Math.max(0.15, (1 - u) / 0.07) : 1);
+    const ph = u * 88, wv = Math.sin(ph), W = (0.05 + 0.045 * grow + 0.015 * Math.abs(wv)) * grow, A = 0.034 * grow;
+    const zo = wv * A, th = 0.012 + 0.012 * grow;
+    const ix = p.x - nx * 0.02, iy = p.y - ny * 0.02, ox = p.x + nx * W, oy = p.y + ny * W;
+    // 4 titik per irisan: dalam-atas, dalam-bawah, luar-atas, luar-bawah
+    rPos.push(ix, iy, 0.045, ix, iy, -0.045, ox, oy, zo + th, ox, oy, zo - th);
+    if (Math.abs(wv) > 0.96 && i % 2 === 0) crest.push([ox - nx * W * 0.45, oy - ny * W * 0.45, zo * 0.8 + Math.sign(wv) * th * 1.2, nx, ny]);
+    if (i < RN) {
+      const b = i * 4, n = b + 4;
+      rIdx.push(b, n, b + 2, n, n + 2, b + 2); // permukaan atas
+      rIdx.push(b + 1, b + 3, n + 1, n + 1, b + 3, n + 3); // permukaan bawah
+      rIdx.push(b + 2, n + 2, b + 3, n + 2, n + 3, b + 3); // pinggir luar
     }
   }
-  // ---- pangkal: BINGKAI LUBANG memanjang di samping gagang (seperti referensi)
-  wp.add(plate([[0.07, 0.06], [0.15, 0.08], [0.18, 0.42], [0.09, 0.42], [0.1, 0.2]], 0.066, 0.01), BL)
-    .add(plate([[0.06, 0.02], [0.15, 0.06], [0.14, 0.11], [0.04, 0.09]], 0.07, 0.01), BL3)
-    .add(sph(0.03, 8, 6), BL2, [0.14, 0.3, 0], Z, [1, 1.6, 0.5]);
-  // tangkai batu di sisi punggung (sejajar lubang) lalu GAGANG panjang dibalut kain gelap melilit MIRING
-  const GRIP = 0x1f1f24, GRIP2 = 0x3c3c45;
-  wp.add(box(0.052, 0.9, 0.046), BL3, [0.0, -0.02, 0]);
-  for (let k = 0; k < 22; k++) {
-    const y = 0.4 - k * 0.038;
-    wp.add(tor(0.034, 0.012, TAU, 10), k % 5 === 2 ? GRIP2 : GRIP, [0.0, y, 0], [PI / 2, 0.35, 0], [1, 0.9, 1]);
+  const ruf = new THREE.BufferGeometry();
+  ruf.setAttribute("position", new THREE.Float32BufferAttribute(rPos, 3));
+  ruf.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((rPos.length / 3) * 2), 2));
+  ruf.setIndex(rIdx);
+  ruf.computeVertexNormals();
+  wp.add(ruf, EDGE);
+  // kilau basah di puncak lipatan rumbai (kesan hitam mengilap seperti referensi)
+  for (const [x, y, z, nx, ny] of crest) wp.aim(box(0.008, 0.05, 0.004), 0x9aa3b4, [x, y, z], [nx, ny, 0], 1, "glow");
+  for (let k = 0; k < 9; k++) {
+    const u = 0.15 + k * 0.09, p = rufPath.getPoint(u);
+    wp.add(sph(0.02, 8, 6), EDGE2, [p.x, p.y, 0], Z, [1.4, 1.4, 1.6]);
   }
-  // ujung atas gagang: balutan menggumpal + dua sobekan kain yang menjuntai
-  wp.add(sph(0.038, 10, 8), GRIP, [0.0, -0.45, 0], Z, [1, 1.3, 0.95])
-    .aim(shard(0.018, 0.09, 0.1), GRIP, [0.015, -0.47, 0.01], [0.3, -1, 0.1])
-    .aim(shard(0.014, 0.07, 0.1), GRIP2, [-0.015, -0.475, -0.01], [-0.25, -1, -0.1]);
+  // ---- pangkal: bingkai lubang lebih tebal + batang batu di sisi punggung tempat gagang menyambung
+  wp.add(tor(0.075, 0.022, TAU, 18), BL3, [0.08, 0.27, 0], Z, [0.55, 1.95, 1.6]);
+  wp.add(box(0.06, 0.62, 0.05), BL3, [0.0, 0.02, 0]);
+  // GAGANG panjang dibalut kain gelap melilit MIRING (sebagian membalut sampai sisi lubang seperti referensi)
+  const GRIP = 0x1c1c22, GRIP2 = 0x34343e;
+  wp.add(new THREE.CylinderGeometry(0.03, 0.034, 0.62, 10), GRIP, [0.0, -0.2, 0]);
+  for (let k = 0; k < 17; k++) {
+    const y = 0.1 - k * 0.036;
+    wp.add(tor(0.035, 0.011, TAU, 10), k % 4 === 1 ? GRIP2 : GRIP, [0.0, y, 0], [PI / 2, 0.38, 0], [1, 0.9, 1]);
+  }
+  for (let k = 0; k < 5; k++) wp.add(tor(0.034, 0.009, TAU, 10), GRIP, [0.0, 0.14 + k * 0.05, 0], [PI / 2, -0.4, 0], [1, 0.9, 1]);
+  // ujung atas gagang: balutan menggumpal membulat + dua sobekan kain yang menjuntai
+  wp.add(sph(0.04, 10, 8), GRIP, [0.0, -0.52, 0], Z, [1, 1.25, 0.95])
+    .aim(shard(0.018, 0.09, 0.1), GRIP, [0.015, -0.5, 0.012], [0.3, 1, 0.1])
+    .aim(shard(0.014, 0.07, 0.1), GRIP2, [-0.015, -0.49, -0.01], [-0.25, 1, -0.1]);
   wp.build(wepG);
   // jejak merah pada bilah saat menebas (aditif)
-  const bladeGlow = new THREE.Mesh(plate(blade.map(([x, y]) => [x * 1.12, y * 1.01] as [number, number]), 0.02, 0), new THREE.MeshBasicMaterial({ color: 0xff1a10, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const glowGeo = new THREE.ExtrudeGeometry(bladeShape(1.1), { depth: 0.12, bevelEnabled: false, curveSegments: 10 });
+  glowGeo.translate(0, 0, -0.06);
+  const bladeGlow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: 0xff1a10, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   wepG.add(bladeGlow);
   // ===== aura hitam-merah: asap gelap (normal blending) + nyala merah (aditif) di sekitar tubuh
   const darkS = Array.from({ length: 9 }, () => {
@@ -4369,8 +4443,19 @@ function heracles(): HeroView {
   ];
   /** genggaman dua tangan: kedua lengan sejajar & menyilang ke tengah sehingga tangan kiri memegang gagang di bawah tangan kanan */
   /** pose diam: lengan kanan [x, z] + siku, dan rotasi pedang agar bilah tegak lurus ke tanah (dihitung dari rantai sendi) */
-  const IDLE_ARM = [-0.85, -1.15, -0.7] as const;
-  const IDLE_WEP = [1.94, -0.73, -2.35] as const;
+  // REVISI v3 pose diam (gambar referensi 2): lengan atas turun sedikit ke samping, siku ditekuk ke depan,
+  // kepalan di depan-samping pinggang → pedang menggantung TEGAK di samping kaki kanan
+  const IDLE_ARM = [-0.3, -1.02, -0.38] as const;
+  // arah pedang saat diam di bingkai ROOT hero: bilah (+y pedang) ke bawah sedikit condong ke luar-depan,
+  // sisi rumbai (+z pedang) menghadap ke luar (kanan hero = −x), sisi lebar bilah menghadap depan
+  const idleRootQ = (() => {
+    const yA = new THREE.Vector3(-0.07, -1, 0.05).normalize();
+    const zA = new THREE.Vector3(-1, 0, 0.12);
+    zA.addScaledVector(yA, -zA.dot(yA)).normalize();
+    const xA = new THREE.Vector3().crossVectors(yA, zA).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA));
+  })();
+  const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
   const twoHand = (ax: number, inward = 0.42) => {
     r.armR.rotation.set(ax, 0, inward);
     r.armL.rotation.set(ax + 0.06, 0, -inward - 0.04);
@@ -4500,12 +4585,54 @@ function heracles(): HeroView {
           r.body.position.y -= 0.16 * u; r.torso.rotation.x = 0.3; r.head.rotation.x = -0.05;
           bladeGlow.material.opacity = 0.25 + Math.sin(t * 12) * 0.1;
         } else {
-          const R2 = HERC.r, up = sm(0, R2.rise, G.ct), dn = sm(R2.rise, R2.rise + 0.1, G.ct);
-          r.armR.rotation.set(mix(-3.1 * up, -1.05, dn), 0, -0.1); r.armL.rotation.set(mix(-3.0 * up, -1.0, dn), 0, 0.1);
-          wep.rotation.set(mix(PI / 2 + 0.9, PI - 0.5, dn), 0, 0);
-          r.torso.rotation.x = mix(-0.45 * up, 0.6, dn); r.head.rotation.x = mix(-0.6 * up, 0.25, dn);
-          r.legL.rotation.x = -0.8 * dn; shins[0]!.rotation.x = 1.1 * dn + 0.2; r.body.position.y -= 0.3 * dn;
-          slashK = dn;
+          // REVISI v3 COUNTER BERSERKER: tangkis keras → tebasan NAIK merobek → PUTARAN 360° → LOMPAT & hantam tanah
+          const R2 = HERC.r, c = G.ct, [h0, h1, h2] = R2.hits;
+          auraK = 1.5;
+          if (c < h0) {
+            // tangkisan: tubuh tersentak mundur menahan pukulan, lalu langsung menarik pedang rendah ke belakang kanan
+            const u = sm(0, h0, c), jolt = 1 - sm(0, 0.07, c);
+            r.armR.rotation.set(mix(-1.1, 0.75, u), 0, mix(0.6, -0.55, u)); fores[1]!.rotation.x = mix(-1.2, -0.35, u);
+            r.armL.rotation.set(mix(-1.0, 0.2, u), 0, mix(-0.35, 0.5, u)); fores[0]!.rotation.x = mix(-1.4, -0.9, u);
+            wep.rotation.set(mix(PI / 2, PI / 2 + 1.25, u), 0, mix(-1.57, 0, u));
+            r.torso.rotation.set(mix(-0.25 * jolt + 0.3, 0.45, u), -0.75 * u, 0); r.head.rotation.x = mix(-0.5, -0.2, u);
+            r.legL.rotation.set(-0.6, 0, 0.35); r.legR.rotation.set(0.45, 0, -0.35); shins[0]!.rotation.x = 0.9; shins[1]!.rotation.x = 0.7;
+            r.body.position.y -= 0.28; r.body.position.z = -0.18 * jolt;
+          } else if (c < h1 - 0.04) {
+            // 1 · tebasan NAIK dari bawah kanan ke atas kiri (berotasi mengikuti badan)
+            const u = sm(h0 - 0.04, h0 + 0.06, c), rec = sm(h0 + 0.08, h1 - 0.04, c);
+            twoHand(mix(0.6, -2.9, u) + 0.4 * rec, mix(-0.2, 0.5, u));
+            wep.rotation.x = PI - 0.3;
+            r.torso.rotation.set(mix(0.45, -0.4, u), mix(-0.75, 0.65, u), mix(0, -0.25, u)); r.hips.rotation.y = mix(-0.3, 0.3, u);
+            r.head.rotation.x = mix(-0.2, -0.45, u);
+            r.legL.rotation.set(-0.55, 0, 0.3); r.legR.rotation.set(0.35, 0, -0.3); shins[0]!.rotation.x = mix(0.9, 0.4, u); shins[1]!.rotation.x = 0.4;
+            r.body.position.y -= mix(0.28, 0.05, u);
+            slashK = u * (1 - rec * 0.6);
+          } else if (c < h1 + 0.1) {
+            // 2 · PUTARAN 360° mendatar dengan pedang terentang
+            const u = sm(h1 - 0.06, h1 + 0.08, c);
+            r.armR.rotation.set(-1.45, 0, -1.15); fores[1]!.rotation.x = -0.15; wep.rotation.x = PI - 0.15;
+            r.armL.rotation.set(-0.3, 0, 1.1); fores[0]!.rotation.x = -0.6;
+            r.torso.rotation.set(0.2, mix(0.9, -0.4, u), 0); r.body.rotation.y = -u * TAU;
+            r.legL.rotation.set(-0.4, 0, 0.35); r.legR.rotation.set(0.3, 0, -0.35); shins[0]!.rotation.x = 0.6; shins[1]!.rotation.x = 0.5;
+            r.body.position.y -= 0.18;
+            slashK = 1;
+          } else if (c < h2) {
+            // lompat: pedang diangkat tinggi dua tangan di atas kepala, punggung melengkung, kaki ditekuk
+            const u = sm(h1 + 0.06, h2 - 0.06, c), dn = sm(h2 - 0.07, h2, c);
+            twoHand(mix(mix(-1.45, -3.2, u), -1.05, dn), mix(0.3, 0.35, u));
+            fores[0]!.rotation.x = fores[1]!.rotation.x = mix(-0.5, -0.1, dn); wep.rotation.x = mix(PI / 2 + 0.85, PI - 0.5, dn);
+            r.torso.rotation.set(mix(-0.55 * u, 0.7, dn), 0, 0); r.head.rotation.x = mix(-0.5 * u, 0.3, dn);
+            r.legL.rotation.set(mix(-0.4, -1.1, u), 0, 0.2); r.legR.rotation.set(mix(0.3, -0.3, u), 0, -0.2); shins[0]!.rotation.x = 1.3 * u; shins[1]!.rotation.x = 1.5 * u;
+            slashK = dn;
+          } else {
+            // hantaman: berlutut satu kaki, pedang terbenam di tanah, lalu bangkit menggeram
+            const u = sm(h2 + 0.05, R2.swing, c);
+            twoHand(-1.05 + 0.55 * u, 0.35 * (1 - u)); fores[0]!.rotation.x = fores[1]!.rotation.x = -0.1; wep.rotation.x = PI - 0.5;
+            r.torso.rotation.set(mix(0.75, 0.25, u), 0, 0); r.head.rotation.x = mix(0.1, -0.3, u);
+            r.legL.rotation.set(-1.0 * (1 - u), 0, 0.2); shins[0]!.rotation.x = 1.3 * (1 - u) + 0.2; r.legR.rotation.set(0.6 * (1 - u), 0, -0.2); shins[1]!.rotation.x = 1.4 * (1 - u) + 0.2;
+            r.body.position.y -= 0.45 * (1 - u);
+            slashK = 1 - u;
+          }
         }
       } else if (k >= 0) {
         const s = a.step, rg = rage;
@@ -4548,20 +4675,30 @@ function heracles(): HeroView {
       // gerak halus (persendian mengejar target pose — tidak patah-patah)
       const resp = 1 - Math.exp(-(k >= 0 || C || N || G ? 30 : 12) * Math.max(a.dt, 1 / 240));
       // tidak ada aksi yang mengubah pedang → frame diam/jalan: baurkan ke pose pedang BERDIRI TEGAK (gambar referensi 2)
-      if (wep.rotation.x === wIdleX && wep.rotation.y === 0 && wep.rotation.z === 0 && st > 0) {
-        wepDrag.setFromEuler(wepE.set(PI / 2 + 1.05, 0, 0));
-        wepIdle.setFromEuler(wepE.set(IDLE_WEP[0], IDLE_WEP[1], IDLE_WEP[2]));
-        wep.quaternion.slerpQuaternions(wepDrag, wepIdle, st);
-      }
+      const wepFree = wep.rotation.x === wIdleX && wep.rotation.y === 0 && wep.rotation.z === 0 && st > 0;
       wepT.copy(wep.quaternion);
-      if (first) wepQ.copy(wepT);
-      else wepQ.slerp(wepT, resp);
-      wep.quaternion.copy(wepQ);
       joints.forEach((j, i) => {
         const p0 = prev[i]!;
         if (first) p0.copy(j.rotation);
-        else { p0.x += (j.rotation.x - p0.x) * resp; p0.y += (j.rotation.y - p0.y) * resp; p0.z += (j.rotation.z - p0.z) * resp; j.rotation.set(p0.x, p0.y, p0.z); }
+        else {
+          // REVISI v3: sumbu-y dihaluskan lewat selisih sudut TERBUNGKUS → putaran 360° (counter/rampage) tidak "berputar balik"
+          let dy = j.rotation.y - p0.y; dy -= Math.round(dy / TAU) * TAU;
+          p0.x += (j.rotation.x - p0.x) * resp; p0.y += dy * resp; p0.z += (j.rotation.z - p0.z) * resp; j.rotation.set(p0.x, p0.y, p0.z);
+        }
       });
+      if (wepFree) {
+        // REVISI v3: arah pedang diam dihitung dari rantai sendi yang SUDAH dihaluskan → bilah selalu tegak lurus ke tanah
+        // apa pun sudut lengan (tidak lagi miring diagonal seperti dulu)
+        r.root.updateMatrixWorld(true);
+        fores[1]!.getWorldQuaternion(_pq);
+        r.root.getWorldQuaternion(_rq);
+        wepIdle.copy(_pq.invert()).multiply(_rq).multiply(idleRootQ);
+        wepDrag.setFromEuler(wepE.set(PI / 2 + 1.05, 0, 0));
+        wepT.slerpQuaternions(wepDrag, wepIdle, st);
+      }
+      if (first) wepQ.copy(wepT);
+      else wepQ.slerp(wepT, wepFree ? Math.max(resp, 1 - Math.exp(-20 * Math.max(a.dt, 1 / 240))) : resp);
+      wep.quaternion.copy(wepQ);
       first = false;
       // rok kulit berayun mengikuti langkah & tebasan
       const legSw = Math.max(0, -r.legL.rotation.x, -r.legR.rotation.x);
@@ -4579,14 +4716,15 @@ function heracles(): HeroView {
       darkS.forEach((s, i) => {
         const u = (t * 0.55 + i / darkS.length) % 1, a2 = i * 2.4 + t * 0.8;
         s.position.set(Math.sin(a2) * 0.42, 0.15 + u * 1.9, Math.cos(a2) * 0.34);
-        s.scale.setScalar((0.6 + u * 0.7) * (auraK > 1 ? 1.45 : 1));
-        s.material.opacity = Math.min(0.85, auraK * 0.4) * Math.sin(u * PI);
+        // REVISI v3: saat Rampage asap tubuh dibuat TIPIS & rapat ke badan (aura seram ada di heracleFx), bukan gumpalan tebal
+        s.scale.setScalar((0.6 + u * 0.7) * (rage ? 0.7 : auraK > 1 ? 1.45 : 1));
+        s.material.opacity = (rage ? 0.45 : Math.min(0.85, auraK * 0.4)) * Math.sin(u * PI);
       });
       redS.forEach((s, i) => {
         const u = (t * 0.8 + i / redS.length) % 1, a2 = -i * 2.1 - t * 1.6;
         s.position.set(Math.sin(a2) * 0.36, 0.2 + u * 1.7, Math.cos(a2) * 0.3);
-        s.scale.setScalar((0.35 + (1 - u) * 0.4) * (auraK > 1 ? 1.4 : 1));
-        s.material.opacity = Math.min(1, auraK * 0.55) * Math.sin(u * PI);
+        s.scale.setScalar((0.35 + (1 - u) * 0.4) * (rage ? 0.75 : auraK > 1 ? 1.4 : 1));
+        s.material.opacity = (rage ? 0.7 + 0.3 * Math.sin(t * 23 + i) : Math.min(1, auraK * 0.55)) * Math.sin(u * PI);
       });
       const P = r.root.position;
       if (auraK > 0.8 && Math.random() < 0.5) emit(12, P.x + (Math.random() - 0.5) * 1.2, P.y + 0.3 + Math.random() * 2.4, P.z + (Math.random() - 0.5) * 1.2, 1, 0.6, -0.9, 0.7, 0.14);
