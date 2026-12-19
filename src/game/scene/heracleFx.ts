@@ -16,6 +16,24 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (v: number) => 1 - (1 - clamp01(v)) ** 3;
 const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
+/** REVISI v3: bekas tebasan memanjang di tanah — alur gelap dalam bertepi tanah terkoyak (alpha), dipakai juga untuk nyala merah */
+function gashTexture() {
+  const W = 64, H = 256, c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d")!;
+  x.clearRect(0, 0, W, H);
+  // lebar alur: meruncing di kedua ujung, terlebar di sepertiga awal (seperti bilah menghunjam lalu terangkat)
+  const wAt = (v: number) => Math.sin(Math.min(1, v * 1.15) * PI) ** 0.6 * (1 - 0.35 * v);
+  for (let y = 0; y < H; y++) {
+    const v = y / H, w = wAt(v) * W * 0.42, j = Math.sin(y * 0.9) * 1.2 + Math.sin(y * 0.23) * 2;
+    const g = x.createLinearGradient(W / 2 - w + j, 0, W / 2 + w + j, 0);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.22, "rgba(255,255,255,0.75)"); g.addColorStop(0.5, "rgba(255,255,255,1)");
+    g.addColorStop(0.78, "rgba(255,255,255,0.75)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(0, y, W, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
 function canvas(S: number) { const c = document.createElement("canvas"); c.width = c.height = S; return { c, x: c.getContext("2d")! }; }
 /** Noda darah: gumpalan tak beraturan + cipratan tetes di sekelilingnya. */
 function splatTexture() {
@@ -155,6 +173,13 @@ export function createHeracleFx() {
   const dust = pool(quad(), fxMat(0, THREE.NormalBlending), 720, 6);
   const glow = pool(quad(), fxMat(0, THREE.AdditiveBlending), 520, 8);
   const rune = pool(flat(), fxMat(1, THREE.AdditiveBlending, runeTex), 6, 3);
+  // REVISI v3: bekas tebasan di tanah (alur gelap + nyala merah yang mendingin)
+  const gashTex = gashTexture();
+  const scarDark = pool(flat(), fxMat(1, THREE.NormalBlending, gashTex), 44, 3);
+  const scarGlow = pool(flat(), fxMat(1, THREE.AdditiveBlending, gashTex), 44, 4);
+  // REVISI v3: lidah api/uap tipis memanjang untuk aura Rampage (billboard diregangkan vertikal)
+  const tongue = pool(quad(), fxMat(0, THREE.AdditiveBlending), 90, 8);
+  const smoke = pool(quad(), fxMat(0, THREE.NormalBlending), 60, 6);
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), 260);
   rocks.frustumCulled = false; rocks.count = 0; rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0, col.set(0xffffff)); root.add(rocks);
   const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -237,6 +262,25 @@ export function createHeracleFx() {
         put(crack, 0x140c0a, 0.9 * fade);
         o.position.y = 0.05; put(crackGlow, 0xff2010, Math.max(0, 1 - c.t / 1.2) * 0.9);
       }
+      // ---- REVISI v3: bekas tebasan memanjang di tanah (muncul cepat searah tebasan, nyala merah mendingin, lalu memudar)
+      for (const sc of X.scars) {
+        const grow = ease(sc.t / 0.12), fade = 1 - clamp01((sc.t - 4.6) / 1.4), L = sc.len * grow;
+        if (L < 0.05) continue;
+        const cx = sc.x + Math.sin(sc.yaw) * L * 0.5, cz = sc.z + Math.cos(sc.yaw) * L * 0.5;
+        o.position.set(cx, 0.045, cz); o.rotation.set(0, sc.yaw, 0); o.scale.set(sc.w * 2.2, 1, L);
+        put(scarDark, 0x0c0605, 0.95 * fade);
+        o.position.y = 0.055; o.scale.set(sc.w * 1.1, 1, L * 0.96);
+        put(scarGlow, sc.t < 0.25 ? 0xffb090 : 0xff1a0c, Math.max(0, 1 - sc.t / 2.2) * 0.95);
+        // debu & serpih terlempar di sepanjang alur saat baru tergores
+        if (sc.t < 0.35) {
+          const n = 5;
+          for (let i = 0; i < n; i++) {
+            const k = (i + 0.5) / n, h = hash(sc.x * 3.1 + sc.z * 1.7 + i);
+            bill(sc.x + Math.sin(sc.yaw) * L * k + Math.cos(sc.yaw) * (h - 0.5) * sc.w * 2, 0.3 + sc.t * 2 * (0.5 + h), sc.z + Math.cos(sc.yaw) * L * k - Math.sin(sc.yaw) * (h - 0.5) * sc.w * 2, 0.6 + sc.t * 3);
+            put(dust, 0x5a4e44, 0.5 * (1 - sc.t / 0.35));
+          }
+        }
+      }
       // ---- gelombang kejut, debu & pecahan batu
       for (const w of X.waves) {
         const seed = Math.floor(w.x * 13.7 + w.z * 7.1) + w.k * 101;
@@ -283,13 +327,7 @@ export function createHeracleFx() {
         put(rune, 0xff1a14, (0.55 + Math.sin(t * 7) * 0.15) * Math.min(1, rk));
         o.rotation.set(0, -t * 0.7, 0); o.scale.set(5.6, 1, 5.6);
         put(rune, 0x8a0408, 0.4 * Math.min(1, rk));
-        if (X.rageT > 0) {
-          // REVISI v22: lingkar rune ketiga lebih lebar + bayangan gelap di tanah → aura raungan lebih tebal
-          o.position.set(p.x, 0.065, p.z); o.rotation.set(0, t * 0.4, 0); o.scale.set(7.4, 1, 7.4);
-          put(rune, 0xc0080e, 0.32 + Math.sin(t * 5) * 0.08);
-          ground(p.x, 0.04, p.z, 6.5); put(ringDark, 0x080001, 0.45);
-        }
-        if (Math.random() < 0.5) { bill(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.5, p.z + (Math.random() - 0.5) * 2, 0.9 + Math.random()); put(dust, 0x120406, 0.5); }
+        if (Math.random() < (X.rageT > 0 ? 0.2 : 0.5)) { bill(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.5, p.z + (Math.random() - 0.5) * 2, 0.9 + Math.random()); put(dust, 0x120406, 0.5); }
       }
       // REVISI Titan Ram: gelombang tekanan merah-hitam di depan bahu + garis kecepatan selama meluncur
       const Cc = on ? X.charge : null;
@@ -301,28 +339,62 @@ export function createHeracleFx() {
         }
         bill(p.x + fx * 2.4, 1.2, p.z + fz * 2.4, 4.2);
         put(dust, 0x1a0406, 0.35);
+        // REVISI v3: kerucut tekanan udara (cincin berlapis menghadap arah terjang) + percikan tanah dari kaki
+        for (let i = 0; i < 4; i++) {
+          const k = ((t * 9 + i * 0.25) % 1);
+          o.position.set(p.x + fx * (1.6 + k * 2.2), 1.4, p.z + fz * (1.6 + k * 2.2));
+          o.quaternion.setFromAxisAngle(ax.set(0, 1, 0), p.yaw); qa.setFromAxisAngle(ax.set(1, 0, 0), PI / 2); o.quaternion.multiply(qa);
+          o.scale.set(1.5 + k * 2.6, 1, 1.5 + k * 2.6);
+          put(ring, 0xff3020, 0.55 * (1 - k));
+        }
+        for (let i = 0; i < 6; i++) {
+          const h = hash(i * 5.3 + Math.floor(t * 40));
+          rock(p.x - fx * (0.8 + h * 1.5) + fz * (h - 0.5) * 1.6, 0.2 + h * 0.9, p.z - fz * (0.8 + h * 1.5) - fx * (h - 0.5) * 1.6, 0.08 + h * 0.08, t * 7 + i, 0x4e4438);
+        }
         for (let i = 0; i < 10; i++) {
           const h = hash(i * 7.7 + Math.floor(t * 30)), sd = (h - 0.5) * 2.4, back = 1.5 + hash(i * 3.1 + Math.floor(t * 30)) * 6;
           bill(p.x - fx * back + fz * sd, 0.4 + hash(i * 1.9) * 1.8, p.z - fz * back - fx * sd, 0.6 + h * 0.6);
           put(dust, 0x5a4e44, 0.45 * (1 - back / 8));
         }
       }
-      // REVISI v22 Frenzied Rampage: aura JAUH LEBIH TEBAL — selubung uap hitam-merah berlapis, kobaran merah di tubuh,
-      // pilar tipis merah & percikan bara (tanda buff ATK aktif)
+      // REVISI v3 Frenzied Rampage: aura TIPIS tapi SERAM — tidak lagi gumpalan asap tebal. Lidah api merah darah tipis
+      // menjilat naik dari tubuh (berkedip liar), uap hitam tipis mengalir dari bahu & punggung, urat kilat merah menyambar,
+      // denyut seperti detak jantung, dan bayangan merah gelap yang merayap di tanah. Bara kecil = tanda buff ATK & SPD aktif.
       if (on && X.rageT > 0) {
-        const fadeIn = Math.min(1, (6 - X.rageT) * 3 + 0.2);
-        for (let i = 0; i < 34; i++) {
-          const u = (t * 0.8 + i / 34) % 1, a = i * 2.39 + t * 0.7, rr = 0.55 + u * 1.25;
-          bill(p.x + Math.sin(a) * rr, p.y + 0.2 + u * 4.2, p.z + Math.cos(a) * rr, 1.3 + u * 2.1);
-          put(dust, i % 3 ? 0x150103 : 0x3a0408, 0.72 * Math.sin(u * PI) * fadeIn);
-          if (i % 2 === 0) { bill(p.x + Math.sin(a) * rr * 0.6, p.y + 0.4 + u * 3.2, p.z + Math.cos(a) * rr * 0.6, 1.0 + (1 - u) * 0.8); put(glow, i % 4 ? 0xd0101a : 0xff4020, 0.6 * (1 - u) * fadeIn); }
+        const fadeIn = Math.min(1, (6 - X.rageT) * 3 + 0.2), beat = Math.pow(Math.max(0, Math.sin(t * 7.5)), 8), py = p.y;
+        // lidah api tipis memanjang (vertikal) mengelilingi tubuh
+        for (let i = 0; i < 26; i++) {
+          const u = (t * 1.25 + hash(i * 3.7)) % 1, a = i * 2.39 + t * 0.9 + Math.sin(t * 3 + i) * 0.3, rr = 0.5 + hash(i) * 0.45 - u * 0.25;
+          const flick = 0.6 + 0.4 * Math.sin(t * 31 + i * 1.7);
+          bill(p.x + Math.sin(a) * rr, py + 0.3 + u * 3.6 + hash(i * 1.3) * 0.6, p.z + Math.cos(a) * rr, 1);
+          o.scale.set(0.16 + (1 - u) * 0.18, 0.9 + (1 - u) * 1.1, 1);
+          put(tongue, i % 5 === 0 ? 0xff5030 : i % 2 ? 0xb00010 : 0xe0101a, 0.85 * Math.sin(u * PI) * flick * fadeIn);
         }
-        // inti merah menyala di dada & kaki
-        bill(p.x, p.y + 1.6, p.z, 4.6 + Math.sin(t * 9) * 0.4); put(glow, 0x9a0610, 0.45 * fadeIn);
-        bill(p.x, p.y + 0.6, p.z, 5.4); put(glow, 0x6a0004, 0.4 * fadeIn);
-        for (let i = 0; i < 10; i++) {
-          const u = (t * 1.6 + i * 0.13) % 1, a = i * 1.7 + t * 2;
-          bill(p.x + Math.sin(a) * (0.9 + u * 0.6), p.y + 0.5 + u * 3.6, p.z + Math.cos(a) * (0.9 + u * 0.6), 0.25 + (1 - u) * 0.2);
+        // uap hitam tipis menjalar naik dari bahu & punggung (sedikit, rapat ke badan)
+        for (let i = 0; i < 12; i++) {
+          const u = (t * 0.55 + i / 12) % 1, sd = i % 2 ? 1 : -1, a = p.yaw + PI + sd * (0.9 + hash(i) * 0.4);
+          bill(p.x + Math.sin(a) * (0.55 + u * 0.5), py + 2.4 + u * 2.4, p.z + Math.cos(a) * (0.55 + u * 0.5), 1);
+          o.scale.set(0.5 + u * 0.7, 0.8 + u * 1.2, 1);
+          put(smoke, 0x050002, 0.55 * Math.sin(u * PI) * fadeIn);
+        }
+        // denyut jantung: kilatan merah singkat di dada (kecil, bukan bola raksasa)
+        bill(p.x, py + 2.0, p.z, 1.6 + beat * 1.4); put(glow, 0xff1010, (0.25 + beat * 0.55) * fadeIn);
+        // urat kilat merah menyambar di sekitar tubuh
+        if (Math.random() < 0.3) {
+          const a = Math.random() * TAU, y0 = py + 0.8 + Math.random() * 2.6;
+          for (let j = 0; j < 7; j++) {
+            bill(p.x + Math.sin(a + j * 0.18) * (0.5 + j * 0.22), y0 + (Math.random() - 0.5) * 0.5, p.z + Math.cos(a + j * 0.18) * (0.5 + j * 0.22), 0.22);
+            put(glow, j < 2 ? 0xffd0c0 : 0xff2a1a, 0.95);
+          }
+        }
+        // bayangan merah gelap merayap di tanah + jejak kaki menyala
+        ground(p.x, 0.045, p.z, 4.2 + beat * 0.6); put(ringDark, 0x0a0000, 0.5 * fadeIn);
+        o.position.set(p.x, 0.07, p.z); o.rotation.set(0, -t * 2.2, 0); o.scale.set(3.4 + beat * 0.5, 1, 3.4 + beat * 0.5);
+        put(rune, 0xff1010, (0.35 + beat * 0.4) * fadeIn);
+        // bara kecil naik (buff ATK & kecepatan serang)
+        for (let i = 0; i < 8; i++) {
+          const u = (t * 2 + i * 0.13) % 1, a = i * 1.7 + t * 3;
+          bill(p.x + Math.sin(a) * (0.7 + u * 0.4), py + 0.5 + u * 3.4, p.z + Math.cos(a) * (0.7 + u * 0.4), 0.18 + (1 - u) * 0.12);
           put(glow, 0xffa060, 0.9 * (1 - u) * fadeIn);
         }
       }
