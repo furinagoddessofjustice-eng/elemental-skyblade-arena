@@ -30,6 +30,7 @@ import {
   practiceClashPress,
   setPracticeAuto,
   clashHeight,
+  clashKnock,
   type PracticeAI,
 } from "./engine";
 import { createFrameProbe } from "./performance";
@@ -464,6 +465,10 @@ function Scene({
   const clashWant = useMemo(() => new THREE.Vector3(), []);
   const exCam = useRef(0);
   const clashCam = useRef(0);
+  /** REVISI v3: kamera adu kekuatan bisa DIPUTAR — sudut yaw/pitch kamera saat adu dimulai (acuan orbit) */
+  const clashYaw0 = useRef<number | null>(null);
+  const clashPitch0 = useRef(0.38);
+  const clashLook = useMemo(() => new THREE.Vector3(), []);
   const exLook = useMemo(() => new THREE.Vector3(), []);
   const hudT = useRef(0);
   const frames = useRef(0);
@@ -737,18 +742,42 @@ function Scene({
         ll = Math.hypot(lx, lz) || 1,
         sx = -lz / ll,
         sz = lx / ll;
-      const boom = clash.ph === 5 ? 1 - Math.min(1, clash.t / 0.6) * 0.4 : 1,
+      // REVISI v3: kamera ORBIT yang bisa diputar (geser layar/mouse) mengelilingi kedua petarung; default dari samping,
+      // agak rendah & menengadah agar Gilgamesh yang terbang tinggi, portal langit & rantai raksasa terlihat utuh.
+      if (clashYaw0.current === null) {
+        clashYaw0.current = cam.yaw;
+        clashPitch0.current = cam.pitch;
+      }
+      const kn = clashKnock(clash),
+        ux = lx / ll,
+        uz = lz / ll;
+      const gX = clash.gx - ux * kn.gb,
+        gZ = clash.gz - uz * kn.gb,
+        eX = clash.ex + ux * kn.ge,
+        eZ = clash.ez + uz * kn.ge;
+      const span = Math.hypot(eX - gX, eZ - gZ);
+      const boom = clash.ph === 5 ? 1.08 : 1,
         sh5 = game.shake * 0.5;
-      // REVISI: jarak aduan lebih jauh & portal lebih tinggi → kamera mundur & sedikit naik
-      const want = clashWant.set(
-        mx + sx * 88 * boom - (lx / ll) * 8 + (Math.random() - 0.5) * sh5,
-        16 + gy * 0.55 + (Math.random() - 0.5) * sh5,
-        mz + sz * 88 * boom - (lz / ll) * 8,
+      const orbit = Math.atan2(sx, sz) + (cam.yaw - clashYaw0.current),
+        pitch = Math.max(0.02, Math.min(0.75, 0.16 + (cam.pitch - clashPitch0.current) * 0.8)),
+        R = (span * 1.1 + 26 + gy * 0.5) * boom;
+      // titik pandang: tengah aduan, condong ke pihak yang tertusuk saat ledakan
+      const loser = clash.ph === 5 && clash.win ? (clash.win < 0 ? 0.3 : -0.3) : 0;
+      clashLook.set(
+        (gX + eX) / 2 + (gX - eX) * loser,
+        gy * 0.5 + 4,
+        (gZ + eZ) / 2 + (gZ - eZ) * loser,
       );
+      const want = clashWant.set(
+        clashLook.x + Math.sin(orbit) * Math.cos(pitch) * R + (Math.random() - 0.5) * sh5,
+        Math.max(3, clashLook.y + Math.sin(pitch) * R * 0.9 - 4) + (Math.random() - 0.5) * sh5,
+        clashLook.z + Math.cos(orbit) * Math.cos(pitch) * R,
+      );
+      void mx;
+      void mz;
       c.position.lerp(want, w);
-      cineLook.set(mx, gy * 0.6 + 5, mz);
-      c.lookAt(cineLook);
-    }
+      c.lookAt(clashLook);
+    } else if (!clash) clashYaw0.current = null;
     const wantFov =
       55 +
       clashCam.current * 10 +
