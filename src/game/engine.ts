@@ -244,6 +244,8 @@ export interface Enemy {
   bindT: number;
   vulnT: number;
   slowT: number;
+  /** REVISI v21: slow BERAT (laser Ea Gilgamesh) — gerak musuh dikali GIL_EA_SK.e.slowMul selama > 0 */
+  heavyT?: number;
   freezeT: number;
   hitT: number;
   wind: number;
@@ -3281,6 +3283,9 @@ function gilEaSkUpdate(g: Game, dt: number) {
       for (const e of g.enemies) {
         if (e.dead || e.spawnT > 0 || segDist(e.x, e.z, p.x, p.z, x1, z1) > K.w + e.r) continue;
         damage(g, e, K.dmg * gilEaMul(g), { c: 4, source: 4, reaction: false });
+        // REVISI v21: laser Ea memberi SLOW BERAT (gerak musuh −75%, termasuk world boss) selama `slowDur` dtk
+        e.heavyT = Math.max(e.heavyT ?? 0, K.slowDur);
+        e.slowT = Math.max(e.slowT, K.slowDur);
         if (e.kind !== 2) {
           const q = constrainTerrain(
             g.wave,
@@ -12630,6 +12635,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       continue;
     }
     e.slowT = max0(e.slowT - dt);
+    if (e.heavyT) e.heavyT = max0(e.heavyT - dt);
     if (e.spawnT > 0) {
       e.spawnT -= dt;
       continue;
@@ -12639,7 +12645,7 @@ export function step(g: Game, inp: Input, dtRaw: number) {
       continue;
     }
     const sm =
-      (e.slowT > 0 ? 0.5 : 1) *
+      ((e.heavyT ?? 0) > 0 ? GIL_EA_SK.e.slowMul : e.slowT > 0 ? 0.5 : 1) *
       (e.kind !== 2 && e.zone === 0 ? 0.8 : e.kind !== 2 && e.zone === 1 ? 1.25 : 1);
     // HERO BARU Firman: musuh yang terkena Grimoire Bintang Biru menyerang sesamanya (World Boss kebal)
     if ((e.charmT ?? 0) > 0 && !isWorldBoss(e)) {
@@ -18740,8 +18746,9 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       for (let i = 0; i < U.portals; i++) {
         const a = (i / U.portals) * TAU * 2,
           r = 4 + (i % 6) * 3;
+        // REVISI v21: portal kecil TETAP terbuka sampai rantai raksasa habis memudar (rantai kecil terus mengalir)
         practiceVfx(g, 18, e.x + Math.cos(a) * r, 0, e.z + Math.sin(a) * r, {
-          dur: C + 0.2,
+          dur: tot - 0.15,
           r: 1.6 + (i % 3) * 0.4,
           s: i,
         });
