@@ -538,6 +538,32 @@ export function createClashFx() {
   root.add(pillar);
   const flash = glowSprite(0xfff4d8, 1, 0);
   root.add(flash);
+  // REVISI v21 LEDAKAN MEGAH: bola api bergulung & awan jamur, 3 gelombang kejut udara, kilatan susulan, kubah energi
+  const fireMat = new THREE.SpriteMaterial({ map: glowMap, color: 0xff7a2a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const fireGold = new THREE.SpriteMaterial({ map: glowMap, color: 0xffd870, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const smokeMat = new THREE.SpriteMaterial({ map: glowMap, color: 0x2a1a12, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const NF = 30,
+    fireS = Array.from({ length: NF }, (_, i) => {
+      const sp = new THREE.Sprite(i % 3 === 0 ? smokeMat : i % 3 === 1 ? fireMat : fireGold);
+      sp.visible = false;
+      sp.renderOrder = i % 3 === 0 ? 4 : 8;
+      root.add(sp);
+      return sp;
+    });
+  const airShock = [0, 1, 2].map((i) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 6, 128), add(i === 1 ? 0xffd27a : 0xfff4e0));
+    m.visible = false;
+    root.add(m);
+    return m;
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), add(0xffb040));
+  dome.visible = false;
+  root.add(dome);
+  const subFlash = Array.from({ length: 6 }, (_, i) => {
+    const sp = glowSprite(i % 2 ? 0xffe0a0 : 0xff6a2a, 1, 0);
+    root.add(sp);
+    return sp;
+  });
   const o = new THREE.Object3D(),
     camQ = new THREE.Quaternion(),
     dir = new THREE.Vector3(),
@@ -713,9 +739,9 @@ export function createClashFx() {
       // senjata beradu
       if (gT > -0.5) {
         const fly = C.fly,
-          fall = 0.45,
-          // REVISI v20: senjata yang jatuh TIDAK menancap lagi — tenggelam & lebur jadi serbuk cahaya lalu HILANG
-          linger = 0.5;
+          fall = 0.3,
+          // REVISI v21: senjata langsung lebur setelah beradu — tidak ada sisa senjata di tanah
+          linger = 0;
         // titik tabrakan bergeser jelas mengikuti tarik-ulur; fase 6 → terdorong sampai ke pihak yang kalah
         // REVISI v20: arah DIPERBAIKI — pihak yang unggul MENDORONG titik tabrakan ke arah lawan (bal > 0 = Gilgamesh unggul)
         const mid0 = Math.max(0.1, Math.min(0.9, 0.5 + (c.bal ?? 0) * C.shift * 1.35)),
@@ -730,7 +756,7 @@ export function createClashFx() {
           if (lt > tEnd + linger) continue;
           // titik tabrakan
           const cxp = mx + sx * (h(i, 11) - 0.5) * 44 + ux * (h(i, 12) - 0.5) * 10,
-            cyp = 10 + h(i, 13) * 22,
+            cyp = 18 + h(i, 13) * 24, // REVISI v21: titik beradu lebih TINGGI (mendekati Gilgamesh di langit)
             czp = mz + sz * (h(i, 11) - 0.5) * 44 + uz * (h(i, 12) - 0.5) * 10;
           const gi = Math.floor(h(i, 14) * NG),
             ei = Math.floor(h(i, 15) * NE);
@@ -765,50 +791,41 @@ export function createClashFx() {
               const ut = Math.max(0, ue - tr * 0.07);
               nG = halo(haloG, nG, g0x + (cxp - g0x) * ut, g0y + (cyp - g0y) * ut, g0z + (czp - g0z) * ut, 3.2 - tr * 0.9);
             }
-            // Enkidu: bezier — naik dulu, baru berbelok ke titik tabrakan
-            const a = (1 - u) * (1 - u),
-              m = 2 * (1 - u) * u,
-              b2 = u * u;
-            const ay = Math.max(rh, cyp * 0.4) + rh;
-            const x2 = a * e0x + m * e0x + b2 * cxp,
-              y2 = a * 0 + m * ay + b2 * cyp,
-              z2 = a * e0z + m * e0z + b2 * czp;
-            const dx2 = 2 * (1 - u) * 0 + 2 * u * (cxp - e0x),
-              dy2 = 2 * (1 - u) * ay + 2 * u * (cyp - ay),
-              dz2 = 2 * u * (czp - e0z);
-            weapon(v + 1, x2, y2, z2, dx2, dy2, dz2, 2, -1);
+            // REVISI v21 Enkidu: senjata KELUAR TEGAK dari portal tanahnya (muncul dari dalam portal), melesat TINGGI ke atas,
+            // baru melengkung ke titik beradu — kurva kubik: pangkal & kendali pertama tepat di atas portal
+            const u3 = u,
+              a3 = (1 - u3) ** 3,
+              b3 = 3 * (1 - u3) ** 2 * u3,
+              c3 = 3 * (1 - u3) * u3 * u3,
+              d3 = u3 ** 3;
+            const k1y = cyp * 0.85 + rh,
+              k2x = cxp + (e0x - cxp) * 0.15,
+              k2y = cyp + rh * 0.9,
+              k2z = czp + (e0z - czp) * 0.15;
+            const x2 = a3 * e0x + b3 * e0x + c3 * k2x + d3 * cxp,
+              y2 = a3 * -0.6 + b3 * k1y + c3 * k2y + d3 * cyp,
+              z2 = a3 * e0z + b3 * e0z + c3 * k2z + d3 * czp;
+            const dx2 = 3 * (1 - u3) ** 2 * 0 + 6 * (1 - u3) * u3 * (k2x - e0x) + 3 * u3 * u3 * (cxp - k2x),
+              dy2 = 3 * (1 - u3) ** 2 * (k1y + 0.6) + 6 * (1 - u3) * u3 * (k2y - k1y) + 3 * u3 * u3 * (cyp - k2y),
+              dz2 = 6 * (1 - u3) * u3 * (k2z - e0z) + 3 * u3 * u3 * (czp - k2z);
+            const em = sm(u3 / 0.12);
+            weapon(v + 1, x2, y2, z2, dx2, dy2, dz2, 2 * (0.35 + 0.65 * em), -1);
+            if (u3 < 0.18) nE = halo(haloE, nE, e0x, 0.4, e0z, (1 - u3 / 0.18) * 4.5);
             nE = halo(haloE, nE, x2, y2, z2, 3.2);
           } else {
-            const lf = lt - fly;
-            if (lf < 0.26) nS = halo(spark, nS, cxp, cyp, czp, (1 - lf / 0.26) * 8 + 1.5);
-            // jatuh & menancap — aura hilang
-            for (let s = 0; s < 2; s++) {
-              const ox = (h(i, 17 + s) - 0.5) * 4,
-                oz = (h(i, 19 + s) - 0.5) * 4;
-              const tx = cxp + ox,
-                tz = czp + oz,
-                uu = Math.min(1, lf / fall);
-              const tilt = 0.25 + h(i, 21 + s) * 0.3,
-                ta = h(i, 23 + s) * TAU;
-              const dx = Math.cos(ta) * tilt,
-                dz = Math.sin(ta) * tilt;
-              if (uu < 1)
-                weapon(
-                  v + s,
-                  cxp + (tx - cxp) * uu,
-                  cyp * (1 - uu * uu) + 0.3,
-                  czp + (tz - czp) * uu,
-                  dx * uu,
-                  -1,
-                  dz * uu,
-                  1.6,
-                );
-              else {
-                const ag = lf - fall,
-                  dk = 1 - sm(ag / 0.45);
-                if (dk > 0.02) weapon(v + s, tx + dx * 0.8, 0.75 - ag * 1.4, tz + dz * 0.8, dx, -1, dz, 1.6 * dk);
-                if (ag < 0.3) nS = halo(spark, nS, tx, 0.6 + ag * 3, tz, (1 - ag / 0.3) * 3.2);
-                if (ag < 0.45) { if (i % 2) nG = halo(haloG, nG, tx, 1 + ag * 4, tz, 2.4 * dk); else nE = halo(haloE, nE, tx, 1 + ag * 4, tz, 2.4 * dk); }
+            // REVISI v21: setelah beradu senjata LANGSUNG pecah jadi percikan cahaya & HILANG (tidak jatuh ke tanah)
+            const lf = lt - fly,
+              k = 1 - lf / 0.3;
+            if (k > 0) {
+              nS = halo(spark, nS, cxp, cyp, czp, k * 8 + 1.5);
+              for (let s = 0; s < 3; s++) {
+                const a = h(i, 17 + s) * TAU,
+                  rr = (1 - k) * (3 + h(i, 20 + s) * 3);
+                const px = cxp + Math.cos(a) * rr * sx + ux * Math.sin(a) * rr * 0.4,
+                  py = cyp + Math.sin(a * 1.7) * rr * 0.7,
+                  pz = czp + Math.cos(a) * rr * sz + uz * Math.sin(a) * rr * 0.4;
+                if ((i + s) % 2) nG = halo(haloG, nG, px, py, pz, 2.2 * k);
+                else nE = halo(haloE, nE, px, py, pz, 2.2 * k);
               }
             }
           }
@@ -878,7 +895,7 @@ export function createClashFx() {
       else tip.set(G.x + ux * 2.5, G.y + 1, G.z + uz * 2.5);
       // REVISI v20: portal emas-merah kecil di genggaman — Ea keluar dari sini (fase 3 awal)
       {
-        const pk = c.ph === 3 ? sm(c.t / 0.3) * (1 - sm((c.t - 0.9) / 0.5)) : 0;
+        const pk = 0; // REVISI v21: fase mengisi memakai portal & Ea dari ulti PLAYABLE (gilEaFx) — portal lama dimatikan
         eaPortal.visible = eaPortalR.visible = pk > 0.01;
         if (pk > 0.01) {
           const px = clashEa.ok ? clashEa.gx : tip.x,
@@ -892,12 +909,14 @@ export function createClashFx() {
           eaPortalR.material.opacity = 0.5 * pk;
         }
       }
+      // REVISI v21: bola cahaya di ujung Ea hanya saat beradu (saat mengisi, pucuk Ea = efek ulti playable)
+      const gCh = c.ph === 3 ? 0 : charge;
       eaOrb.position.copy(tip);
-      eaOrb.scale.setScalar(4 + charge * 9 + Math.sin(t * 30) * 0.6);
-      eaOrb.material.opacity = charge * 0.6;
+      eaOrb.scale.setScalar(4 + gCh * 9 + Math.sin(t * 30) * 0.6);
+      eaOrb.material.opacity = gCh * 0.6;
       eaOrbCore.position.copy(tip);
-      eaOrbCore.scale.setScalar(1.5 + charge * 5 + Math.sin(t * 40) * 0.4);
-      eaOrbCore.material.opacity = charge * 0.95;
+      eaOrbCore.scale.setScalar(1.5 + gCh * 5 + Math.sin(t * 40) * 0.4);
+      eaOrbCore.material.opacity = gCh * 0.95;
       enOrb.position.set(E.x, 1.5, E.z);
       enOrb.scale.setScalar(5 + charge * 16);
       enOrb.material.opacity = charge * 0.8;
@@ -993,7 +1012,7 @@ export function createClashFx() {
       }
       // ---- Gilgamesh: berkas Ea seperti ultinya (4 lapis pusaran)
       // REVISI v20: berkas pendek baru muncul saat Ea SUDAH diturunkan membidik (bukan saat Ea masih menunjuk langit)
-      const qOn = c.ph === 3 ? sm((c.t - (C.charge - 0.45)) / 0.45) * 0.35 : push;
+      const qOn = c.ph === 3 ? 0 : push;
       qLayers.forEach((l, i) => {
         l.me.visible = qOn > 0.01;
         if (!l.me.visible) return;
@@ -1009,23 +1028,8 @@ export function createClashFx() {
       // REVISI v14 (grafik ulti playable): 2 petir EMAS dari langit menyambar & menyatu di ujung Ea saat mengisi,
       // lalu petir merah & hitam merayap di sepanjang berkas Ea saat beradu
       eaBoltT -= dt;
-      if (c.ph === 3 && eaBoltT <= 0) {
-        eaBoltT = 0.06 + Math.random() * 0.05;
-        const side = Math.random() < 0.5 ? -1 : 1,
-          k = sm(c.t / C.charge);
-        boltsY.strike(
-          tip.x + side * (12 - k * 4) + sx * side * 2,
-          tip.y + 17 - k * 4,
-          tip.z + (side > 0 ? -5 : 4),
-          tip.x,
-          tip.y + 0.2,
-          tip.z,
-          0.7 + k * 0.5,
-          0.24,
-          3,
-          0.18,
-        );
-      } else if (c.ph === 4 && push > 0.2 && eaBoltT <= 0) {
+      // REVISI v21: petir pengisian Ea kini dari ulti playable (gilEaFx)
+      if (c.ph === 4 && push > 0.2 && eaBoltT <= 0) {
         eaBoltT = 0.03 + Math.random() * 0.03;
         const f0 = Math.random() * 0.8,
           f1 = Math.min(1, f0 + 0.1 + Math.random() * 0.2),
@@ -1252,18 +1256,6 @@ export function createClashFx() {
           );
         }
       } else if (c.ph === 3 && Math.random() < dt * 25) {
-        bolts.strike(
-          tip.x,
-          tip.y,
-          tip.z,
-          tip.x + (Math.random() - 0.5) * 14,
-          tip.y + Math.random() * 10,
-          tip.z + (Math.random() - 0.5) * 14,
-          0.35,
-          0.12,
-          2,
-          0.2,
-        );
         boltsY.strike(
           E.x + (Math.random() - 0.5) * 14,
           0.2,
@@ -1311,6 +1303,77 @@ export function createClashFx() {
         boomRing2.position.set(cx, 0.15, cz);
         boomRing2.scale.setScalar(3 + sm(bt / 1.9) * C.boomR * 0.8);
         (boomRing2.material as THREE.MeshBasicMaterial).opacity = 0.7 * bf;
+      }
+      // REVISI v21 LEDAKAN MEGAH: bola api & awan jamur naik bergulung, gelombang kejut udara berlapis, kubah energi,
+      // kilatan susulan acak & semburan petir ke segala arah saat ledakan dimulai
+      {
+        const on = bt >= 0,
+          cx = BC.x,
+          cz = BC.z,
+          gy0 = Math.max(0, BC.y - 1.5),
+          R0 = C.boomR;
+        const life = on ? 1 - sm((bt - C.boom * 0.55) / (C.boom * 0.45)) : 0;
+        fireMat.opacity = 0.75 * life * (on ? Math.min(1, bt / 0.15) : 0);
+        fireGold.opacity = 0.6 * life * (on ? Math.max(0.25, 1 - bt / 1.6) : 0);
+        smokeMat.opacity = 0.55 * life * (on ? sm(bt / 0.8) : 0);
+        fireS.forEach((sp, i) => {
+          sp.visible = on && life > 0.01;
+          if (!sp.visible) return;
+          const col = i < 18,
+            a = h(i, 61) * TAU + bt * (0.4 + h(i, 62) * 0.3),
+            rise = sm(bt / 2.6);
+          if (col) {
+            // batang jamur: gumpalan berpilin naik dari pusat ledakan
+            const f = i / 18,
+              rr = (3 + f * 5) * (0.6 + 0.4 * rise);
+            sp.position.set(cx + Math.cos(a) * rr * 0.5, gy0 + f * (12 + 38 * rise), cz + Math.sin(a) * rr * 0.5);
+            sp.scale.setScalar((9 + f * 8) * (0.5 + 0.7 * sm(bt / 0.6)));
+          } else {
+            // tudung jamur: cincin gumpalan melebar di puncak
+            const f = (i - 18) / 12,
+              ang = f * TAU + bt * 0.25,
+              rr = 6 + rise * 20;
+            sp.position.set(cx + Math.cos(ang) * rr, gy0 + 14 + 38 * rise + Math.sin(f * 9) * 2, cz + Math.sin(ang) * rr);
+            sp.scale.setScalar((14 + h(i, 63) * 8) * (0.4 + 0.8 * rise));
+          }
+        });
+        airShock.forEach((m, i) => {
+          const st = bt - i * 0.22,
+            k = st < 0 ? -1 : st / (1.1 + i * 0.25);
+          m.visible = on && k >= 0 && k < 1;
+          if (!m.visible) return;
+          m.position.set(cx, Math.max(4, BC.y) + i * 3, cz);
+          m.rotation.set(-Math.PI / 2 + (i - 1) * 0.18, 0, 0);
+          m.scale.setScalar(6 + sm(k) * R0 * (1.25 - i * 0.18));
+          (m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * (1 - k) * 0.95;
+        });
+        const dk2 = on ? Math.max(0, 1 - bt / 1.6) : 0;
+        dome.visible = dk2 > 0.01;
+        dome.position.set(cx, gy0, cz);
+        dome.scale.set(8 + sm(bt / 0.9) * R0 * 0.55, 6 + sm(bt / 0.9) * R0 * 0.4, 8 + sm(bt / 0.9) * R0 * 0.55);
+        (dome.material as THREE.MeshBasicMaterial).opacity = 0.45 * dk2;
+        subFlash.forEach((sp, i) => {
+          const st = bt - (0.15 + i * 0.28),
+            k = st < 0 ? 0 : Math.max(0, 1 - st / 0.35);
+          sp.material.opacity = on ? k * 0.9 : 0;
+          if (k <= 0) return;
+          const a = h(i, 71) * TAU,
+            rr = 8 + h(i, 72) * R0 * 0.35;
+          sp.position.set(cx + Math.cos(a) * rr, gy0 + 3 + h(i, 73) * 18, cz + Math.sin(a) * rr);
+          sp.scale.setScalar(18 + (1 - k) * 26);
+        });
+        if (on && bt < dt + 0.001)
+          for (let b = 0; b < 16; b++) {
+            const a = (b / 16) * TAU + Math.random() * 0.3,
+              rr = 25 + Math.random() * 35,
+              L = b % 3 === 0 ? boltsY : b % 3 === 1 ? bolts : boltsK;
+            L.strike(cx, Math.max(3, BC.y), cz, cx + Math.cos(a) * rr, Math.max(0.3, BC.y + (Math.random() - 0.4) * 30), cz + Math.sin(a) * rr, 1.1, 0.45, 3, 0.2);
+          }
+        if (on && bt < 1.6 && Math.random() < dt * 14) {
+          const a = Math.random() * TAU,
+            rr = 10 + Math.random() * 30;
+          (Math.random() < 0.5 ? bolts : boltsY).strike(cx, gy0 + 5 + Math.random() * 20, cz, cx + Math.cos(a) * rr, 0.3, cz + Math.sin(a) * rr, 0.8, 0.25, 2, 0.2);
+        }
       }
       // REVISI MEGAH: kilatan, pilar cahaya, kawah hangus + retakan membara, cincin debu & batu terlempar
       {
