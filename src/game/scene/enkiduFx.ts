@@ -130,6 +130,22 @@ export function giantTipGeometry() {
       [Math.cos(a) * 0.6, Math.sin(a) * 0.6, -1],
     );
   }
+  // REVISI MEWAH: sayap bilah emas berlapis, rusuk kristal di punggung bilah, cincin filigri & permata giok berderet
+  for (const sd of [1, -1]) {
+    pb.aim(crystal(0.07, 0.62, 4, 0.3, 0.5), 0xfff0b8, [sd * 0.2, 0, 0.32], [sd * 0.55, 0, 1]);
+    pb.aim(crystal(0.05, 0.42, 4, 0.3, 0.5), 0xffd257, [sd * 0.26, 0, 0.12], [sd * 1.1, 0, 0.6]);
+    pb.aim(crystal(0.05, 0.36, 4, 0.3, 0.5), 0xffcf4a, [0, sd * 0.2, 0.22], [0, sd * 0.8, 0.9]);
+    pb.aim(shard(0.08, 0.34), 0xffe08a, [sd * 0.3, 0, -0.04], [sd * 1, 0, -0.5]);
+  }
+  for (let i = 0; i < 5; i++)
+    pb.aim(crystal(0.022, 0.16, 4, 0.3), 0xfff8dc, [0, 0.07, 0.35 + i * 0.16], [0, 0.4, 1]);
+  pb.add(tor(0.2, 0.022, TAU, 24), 0xfff4c8, [0, 0, 0.06]);
+  pb.add(tor(0.24, 0.016, TAU, 24), 0xffd257, [0, 0, -0.06]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.5;
+    pb.add(sph(0.04, 8, 6), 0x46f08e, [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.06]);
+  }
+  pb.add(sph(0.07, 10, 8), 0x7dffb8, [0, 0, 0.02], [0, 0, 0], [1, 1, 1.4]);
   _giantTip = pb.geometry("lit")!;
   return _giantTip;
 }
@@ -208,6 +224,40 @@ export function createEnkiduFx() {
     }),
     MAXP,
   );
+  // REVISI: lingkar HIJAU GIOK di sekeliling emas portal Enkidu — pembeda jelas dari portal Gate of Babylon Gilgamesh
+  const portalJade = inst(
+    new THREE.TorusGeometry(1, 0.08, 6, 56).rotateX(PI / 2),
+    add(JADE, 0.75),
+    MAXP,
+  );
+  const portalJadeOuter = inst(
+    new THREE.RingGeometry(0.98, 1.45, 56).rotateX(-PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: glowMap,
+      color: 0x2ee88a,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    }),
+    MAXP,
+  );
+  const portalJadeGlow = inst(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: glowMap,
+      color: 0x34f59a,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+    MAXP,
+  );
   portalA.renderOrder = portalB.renderOrder = 2;
   let np = 0;
   const camQ = new THREE.Quaternion();
@@ -260,6 +310,18 @@ export function createEnkiduFx() {
     o.scale.setScalar(r * 2.1 * k);
     o.updateMatrix();
     portalGlow.setMatrixAt(np, o.matrix);
+    o.scale.setScalar(r * 2.9 * k * (1 + Math.sin(t * 2.3 + np) * 0.05));
+    o.updateMatrix();
+    portalJadeGlow.setMatrixAt(np, o.matrix);
+    o.position.set(x + pn.x * 0.026, y + pn.y * 0.026, z + pn.z * 0.026);
+    o.quaternion.copy(pq);
+    o.rotateY(-t * 0.6 * spin);
+    o.scale.setScalar(r * open * (1.1 + Math.sin(t * 4 + np) * 0.025));
+    o.updateMatrix();
+    portalJade.setMatrixAt(np, o.matrix);
+    o.scale.setScalar(r * open * 1.02);
+    o.updateMatrix();
+    portalJadeOuter.setMatrixAt(np, o.matrix);
     np++;
   };
   const portal = (x: number, z: number, r: number, k: number, t: number, spin = 1) =>
@@ -907,6 +969,162 @@ export function createEnkiduFx() {
     }
     tipAt(px, py, pz, dx, dy, dz, sc);
   };
+  // ---------- REVISI: RUMPUT TIPIS (tuft) di sekitar portal & duri kecil — instanced, murah ----------
+  const grassGeo = (() => {
+    const pb = new PB();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + (i % 2) * 0.3,
+        h = 0.35 + (i % 4) * 0.14,
+        rr = 0.05 + (i % 3) * 0.05;
+      pb.add(
+        cone(0.022, h, 3),
+        i % 3 === 0 ? 0x7cc94e : i % 3 === 1 ? 0x5aa83a : 0x9ad868,
+        [Math.cos(a) * rr, h / 2, Math.sin(a) * rr],
+        [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4],
+      );
+    }
+    pb.add(sph(0.035, 6, 4), 0xfff2b0, [0.06, 0.5, 0.02], undefined, [1, 0.5, 1]);
+    pb.add(sph(0.03, 6, 4), 0xffffff, [-0.07, 0.42, -0.04], undefined, [1, 0.5, 1]);
+    return pb.geometry("lit")!;
+  })();
+  const MAXG = 1600;
+  const grass = inst(grassGeo, mats().lit, MAXG);
+  let ng = 0;
+  const grassAt = (x: number, z: number, sc: number, yaw: number) => {
+    if (ng >= MAXG || sc < 0.03) return;
+    o.position.set(x, 0, z);
+    o.rotation.set(Math.sin(yaw * 3.1) * 0.08, yaw, Math.cos(yaw * 2.3) * 0.08);
+    o.scale.set(sc, sc * (0.85 + ((yaw * 7) % 1) * 0.3), sc);
+    o.updateMatrix();
+    grass.setMatrixAt(ng++, o.matrix);
+  };
+  /** cincin rumput tipis mengelilingi titik (x,z) */
+  const grassRing = (x: number, z: number, r: number, n: number, k: number, seed: number) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + seed * 0.37,
+        rr = r * (0.85 + (((i * 37 + seed * 11) % 10) / 10) * 0.5);
+      grassAt(x + Math.cos(a) * rr, z + Math.sin(a) * rr, (0.8 + ((i * 53) % 7) / 10) * k, a + seed);
+    }
+  };
+  // ---------- REVISI: AURA giok-emas untuk akar besar (billboard pendar + cincin tanah) ----------
+  const MAXA = 420;
+  const auraJ = inst(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: glowMap,
+      color: 0x3dff9e,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+    MAXA,
+  );
+  const auraG = inst(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: glowMap,
+      color: 0xffd257,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+    MAXA,
+  );
+  const auraRingM = inst(
+    new THREE.RingGeometry(0.55, 1, 40).rotateX(-PI / 2),
+    add(0x5dffae, 0.45),
+    MAXA,
+  );
+  let na = 0;
+  /** aura di sekitar akar setinggi h: pendar giok di badan, kilau emas di ujung, cincin di tanah */
+  const auraAt = (x: number, z: number, h: number, w: number, k: number, t: number) => {
+    if (na >= MAXA || k <= 0.02) return;
+    const fl = 0.85 + Math.sin(t * 7 + x * 1.3 + z) * 0.15;
+    o.quaternion.copy(camQ);
+    o.position.set(x, h * 0.45, z);
+    o.scale.set(w * 2.4 * k * fl, h * 1.25 * k, 1);
+    o.updateMatrix();
+    auraJ.setMatrixAt(na, o.matrix);
+    o.position.set(x, h * 0.95, z);
+    o.scale.setScalar(w * 1.6 * k * fl);
+    o.updateMatrix();
+    auraG.setMatrixAt(na, o.matrix);
+    o.quaternion.identity();
+    o.position.set(x, 0.07, z);
+    o.rotation.set(0, t * 1.5, 0);
+    o.scale.setScalar(w * 1.7 * k);
+    o.updateMatrix();
+    auraRingM.setMatrixAt(na, o.matrix);
+    na++;
+  };
+  // ---------- REVISI: RETAKAN BUMI MEMBARA & LEDAKAN (pengganti pohon setelah Enuma Elish menghantam) ----------
+  const crackGeo = (() => {
+    const pos: number[] = [],
+      N = 9;
+    let px = 0;
+    for (let i = 0; i < N; i++) {
+      const z0 = i / N,
+        z1 = (i + 1) / N,
+        nx = i === N - 1 ? 0 : (((i * 73) % 10) / 10 - 0.5) * 0.35,
+        w0 = 0.5 * (1 - z0 * 0.8),
+        w1 = 0.5 * (1 - z1 * 0.8);
+      pos.push(px - w0, 0, z0, nx - w1, 0, z1, nx + w1, 0, z1, px - w0, 0, z0, nx + w1, 0, z1, px + w0, 0, z0);
+      px = nx;
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    return gg;
+  })();
+  const MAXC = 90;
+  const crackDark = inst(
+    crackGeo,
+    new THREE.MeshBasicMaterial({ color: 0x140a04, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    MAXC,
+  );
+  const crackHot = inst(crackGeo, add(0xffc23a, 0.95), MAXC);
+  const crackJade = inst(crackGeo, add(0x46f08e, 0.4), MAXC);
+  crackDark.renderOrder = 2;
+  crackHot.renderOrder = crackJade.renderOrder = 3;
+  let nc = 0;
+  const crackAt = (x: number, z: number, yaw: number, L: number, w: number, k: number, hot: number) => {
+    if (nc >= MAXC || k <= 0.01) return;
+    o.quaternion.identity();
+    o.position.set(x, 0.06 + nc * 0.0006, z);
+    o.rotation.set(0, yaw, 0);
+    o.scale.set(w * 2.2, 1, L * k);
+    o.updateMatrix();
+    crackDark.setMatrixAt(nc, o.matrix);
+    o.position.y += 0.012;
+    o.scale.set(w * 0.75 * hot, 1, L * k);
+    o.updateMatrix();
+    crackHot.setMatrixAt(nc, o.matrix);
+    o.scale.set(w * 1.6 * hot, 1, L * k * 1.02);
+    o.updateMatrix();
+    crackJade.setMatrixAt(nc, o.matrix);
+    nc++;
+  };
+  const booms = Array.from({ length: 8 }, () => {
+    const g0 = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), add(0xfff0b0, 0));
+    const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), add(0xffb825, 0));
+    const jade = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), add(0x46f08e, 0));
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 1, 24, 1, true).translate(0, 0.5, 0), add(0xffe7a0, 0));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 56).rotateX(-PI / 2), add(0xffd257, 0));
+    const flare = glowSprite(0xfff0c0, 1, 0);
+    g0.add(core, shell, jade, col, ring, flare);
+    g0.visible = false;
+    root.add(g0);
+    return { g: g0, core, shell, jade, col, ring, flare };
+  });
+  const MAXRK = 160;
+  const rocks = inst(new THREE.DodecahedronGeometry(0.4, 0), mats().lit, MAXRK);
+  let nrk = 0;
   // ---------- METEOR: UJUNG RANTAI EMAS RAKSASA (Enuma Elish) ----------
   const meteor = new THREE.Group();
   meteor.visible = false;
@@ -945,6 +1163,30 @@ export function createEnkiduFx() {
     meteor.add(m);
     return m;
   });
+  // REVISI MEWAH: mahkota bilah kristal emas berputar mengelilingi ujung rantai + cakram rune giok-emas di pangkal
+  const crownGeo = crystal(0.12, 1.1, 4, 0.25, 0.6);
+  const crown = new THREE.InstancedMesh(crownGeo, add(0xffe08a, 0.8), 12);
+  crown.frustumCulled = false;
+  crown.count = 0;
+  root.add(crown);
+  const runeDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 64),
+    new THREE.MeshBasicMaterial({
+      map: gateMap,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    }),
+  );
+  meteor.add(runeDisc);
+  const runeJade = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.25, 64), add(JADE, 0));
+  meteor.add(runeJade);
+  const meteorFlare = glowSprite(0xfff4d0, 1, 0);
+  root.add(meteorFlare);
   const MOTES = 90;
   const motes = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(0.22, 0),
@@ -1036,6 +1278,10 @@ export function createEnkiduFx() {
       else camQ.identity();
       void camWorld;
       np = nl = nt = nh = nr = nv = 0;
+      ng = na = nc = nrk = 0;
+      crown.count = 0;
+      meteorFlare.material.opacity = 0;
+      for (const b of booms) b.g.visible = false;
       for (const tr of trees) tr.visible = false;
       for (let i = 0; i < wN.length; i++) wN[i] = 0;
       for (const s of slashes) s.g.visible = false;
@@ -1299,6 +1545,8 @@ export function createEnkiduFx() {
                     yaw + (i % 2 ? 1.57 : -1.57),
                     0.25 + hh * 0.2,
                   );
+                  if (i % 2 === 0)
+                    auraAt(v.x + (v.x2 - v.x) * f, v.z + (v.z2 - v.z) * f, (1.2 + hh * 1.3) * 1.2, 0.9, gr, t);
                 }
               }
               break;
@@ -1367,6 +1615,16 @@ export function createEnkiduFx() {
                   yaw + sd * 1.57,
                   0.2 + hh * 0.25,
                 );
+                // REVISI: aura giok-emas pada dinding akar besar
+                if (i % 2 === 0)
+                  auraAt(
+                    v.x + (v.x2 - v.x) * f,
+                    v.z + (v.z2 - v.z) * f,
+                    (1.9 + hh * 1.6) * 1.15,
+                    1.2,
+                    gr,
+                    t,
+                  );
               }
               break;
             }
@@ -1388,28 +1646,90 @@ export function createEnkiduFx() {
                   i === 0 ? 0.08 : 0.35 + hh * 0.2,
                 );
               }
+              // REVISI: akar LUAS beraura; duri KECIL dikelilingi rumput tipis
+              if (v.r > 1.5) auraAt(v.x, v.z, v.r * 1.8, v.r * 0.9, gr, t);
+              else grassRing(v.x, v.z, v.r * 0.9, 9, sm2(v.t / 0.2) * Math.max(0, fade) * 1.1, v.s);
               break;
             }
-            case 23: {
-              // REVISI: pohon kecil tumbuh di sekitar kawah Enuma Elish
-              const tr = trees[tiN++];
-              if (!tr) break;
-              const grow = sm2(v.t / 0.9),
-                wither = v.t > v.dur - 1 ? Math.max(0, (v.dur - v.t) / 1) : 1;
-              tr.visible = grow * wither > 0.01;
-              tr.position.set(v.x, 0, v.z);
-              tr.rotation.set(Math.sin(t * 1.2 + v.s) * 0.03, v.s * 1.3, 0);
-              tr.scale.setScalar(v.r * 1.6 * Math.max(0.01, grow * (1.15 - 0.15 * grow)) * wither);
+            case 23:
+              // REVISI: pohon setelah Enuma Elish DIHAPUS (diganti retakan & ledakan, k 24/25)
+              void tiN;
+              break;
+            case 24: {
+              // retakan bumi membara menjalar dari kawah (x,z) → (x2,z2)
+              const L = Math.hypot(v.x2 - v.x, v.z2 - v.z),
+                yaw = Math.atan2(v.x2 - v.x, v.z2 - v.z),
+                grow = sm2(v.t / 0.35),
+                hot = Math.max(0.05, 1 - u * 0.85) * (0.85 + Math.sin(t * 9 + v.s) * 0.15);
+              crackAt(v.x, v.z, yaw, L, v.r, grow * Math.max(0, fade), hot);
+              // cabang kecil
+              if (v.s % 2 === 0)
+                crackAt(
+                  v.x + (v.x2 - v.x) * 0.55,
+                  v.z + (v.z2 - v.z) * 0.55,
+                  yaw + (v.s % 4 ? 0.7 : -0.7),
+                  L * 0.35,
+                  v.r * 0.6,
+                  sm2((v.t - 0.15) / 0.3) * Math.max(0, fade),
+                  hot,
+                );
+              break;
+            }
+            case 25: {
+              // ledakan emas-giok berlapis: inti, kulit, kubah giok, kolom cahaya, cincin & batu terlempar
+              const B = booms.find((b) => !b.g.visible);
+              if (!B) break;
+              const R = v.r,
+                ek = sm2(u * 1.6),
+                fo = Math.max(0, 1 - u) ** 1.4;
+              B.g.visible = true;
+              B.g.position.set(v.x, 0, v.z);
+              B.core.position.y = R * 0.25;
+              B.core.scale.setScalar(R * (0.25 + ek * 0.5));
+              (B.core.material as THREE.MeshBasicMaterial).opacity = 0.95 * fo;
+              B.shell.position.y = R * 0.2;
+              B.shell.scale.set(R * (0.4 + ek * 0.9), R * (0.3 + ek * 0.6), R * (0.4 + ek * 0.9));
+              (B.shell.material as THREE.MeshBasicMaterial).opacity = 0.55 * fo;
+              B.jade.position.y = R * 0.1;
+              B.jade.scale.set(R * (0.5 + ek * 1.1), R * (0.2 + ek * 0.45), R * (0.5 + ek * 1.1));
+              B.jade.rotation.y = t;
+              (B.jade.material as THREE.MeshBasicMaterial).opacity = 0.3 * fo;
+              B.col.scale.set(R * 0.22 * (1 + ek), R * 6 * sm2(u * 4), R * 0.22 * (1 + ek));
+              (B.col.material as THREE.MeshBasicMaterial).opacity = 0.7 * fo;
+              B.ring.position.y = 0.1;
+              B.ring.scale.setScalar(R * (0.4 + sm2(u * 1.2) * 2.4));
+              (B.ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * fo;
+              B.flare.position.set(0, R * 0.5, 0);
+              B.flare.scale.setScalar(R * (2 + ek * 3));
+              B.flare.material.opacity = Math.max(0, 1 - u * 2.2);
+              for (let i = 0; i < 12 && nrk < MAXRK; i++) {
+                const a = (i / 12) * TAU + v.s,
+                  sp = R * (0.6 + ((i * 37) % 10) / 10),
+                  tt = Math.min(u * v.dur, 1.4);
+                o.quaternion.identity();
+                o.position.set(
+                  v.x + Math.cos(a) * sp * tt * 1.4,
+                  Math.max(0.2, sp * 1.6 * tt - 9 * tt * tt),
+                  v.z + Math.sin(a) * sp * tt * 1.4,
+                );
+                o.rotation.set(t * 4 + i, t * 3, 0);
+                o.scale.setScalar((0.6 + (i % 3) * 0.35) * (R / 6) * Math.max(0, 1 - u * 0.8));
+                o.updateMatrix();
+                rocks.setMatrixAt(nrk++, o.matrix);
+              }
               break;
             }
             case 18: {
               // portal Enuma: rantai melesat dari portal tanah ke tubuh Enkidu yang melompat ke langit
               portal(v.x, v.z, v.r * 1.9, Math.min(1, v.t * 3) * fade, t + v.s, v.s % 2 ? -1 : 1);
-              if (enk && v.s % 2 === 0) {
+              // REVISI: SEMUA portal melepas rantai (dulu hanya separuh → ada portal kosong tanpa rantai)
+              if (enk) {
                 const ext = sm2((v.t - (v.s % 6) * 0.05) / 0.7);
                 if (ext > 0.01)
                   curveChain(v.x, 0, v.z, enk.x, enk.y + 1, enk.z, ext, 1.2, t * 4 + v.s, 1.6, 0.3);
               }
+              // rumput tipis & tanaman kecil tumbuh mengelilingi portal
+              grassRing(v.x, v.z, v.r * 2.1, 10, sm2(v.t / 0.6) * Math.max(0, fade) * 1.3, v.s);
               break;
             }
             case 19: {
@@ -1559,6 +1879,33 @@ export function createEnkiduFx() {
             m.scale.setScalar(0.55 + i * 0.28 + Math.sin(t * 6 + i) * 0.04);
             (m.material as THREE.MeshBasicMaterial).opacity = 0.85 * f;
           });
+          // REVISI MEWAH: cakram rune di pangkal, mahkota 12 bilah emas mengorbit, kilau bintang di mata tombak
+          runeDisc.position.set(0, 0, -0.25);
+          runeDisc.rotation.set(0, 0, -t * 1.6);
+          runeDisc.scale.setScalar(1.05 + Math.sin(t * 4) * 0.04);
+          (runeDisc.material as THREE.MeshBasicMaterial).opacity = 0.75 * f;
+          runeJade.position.set(0, 0, -0.24);
+          runeJade.rotation.set(0, 0, t * 0.9);
+          (runeJade.material as THREE.MeshBasicMaterial).opacity = 0.55 * f;
+          {
+            const sc = (0.5 + 0.5 * f) * (MS / 5.2),
+              cr = 1.15 * sc * 1.3;
+            for (let i = 0; i < 12; i++) {
+              const a = (i / 12) * TAU + t * 1.8;
+              o.position.set(enk.x + Math.cos(a) * cr, baseY - sc * 0.2 + Math.sin(t * 3 + i) * 0.4, enk.z + Math.sin(a) * cr);
+              dir.set(Math.cos(a) * 0.35, -1, Math.sin(a) * 0.35).normalize();
+              q.setFromUnitVectors(up, dir);
+              o.quaternion.copy(q);
+              o.scale.setScalar(sc * 0.9 * f);
+              o.updateMatrix();
+              crown.setMatrixAt(i, o.matrix);
+            }
+            crown.count = 12;
+            crown.instanceMatrix.needsUpdate = true;
+            meteorFlare.position.set(enk.x, enk.y + 0.5, enk.z);
+            meteorFlare.scale.setScalar(sc * (2.4 + Math.sin(t * 18) * 0.3));
+            meteorFlare.material.opacity = 0.9 * f;
+          }
           for (let i = 0; i < MOTES; i++) {
             const ph = (t * 0.8 + i * 0.173) % 1,
               a = i * 2.39 + t * 2;
@@ -1609,6 +1956,13 @@ export function createEnkiduFx() {
         wBody[i]!.count = wGold[i]!.count = wJade[i]!.count = wN[i]!;
       wHalo.count = nh;
       portalA.count = portalB.count = portalRim.count = portalGlow.count = np;
+      portalJade.count = portalJadeOuter.count = portalJadeGlow.count = np;
+      grass.count = ng;
+      auraJ.count = auraG.count = auraRingM.count = na;
+      crackDark.count = crackHot.count = crackJade.count = nc;
+      rocks.count = nrk;
+      for (const m of [portalJade, portalJadeOuter, portalJadeGlow, grass, auraJ, auraG, auraRingM, crackDark, crackHot, crackJade, rocks])
+        m.instanceMatrix.needsUpdate = true;
       link.count = linkGold.count = linkJade.count = nl;
       tips.count = tipsGold.count = tipsJade.count = nt;
       roots.count = nr;
