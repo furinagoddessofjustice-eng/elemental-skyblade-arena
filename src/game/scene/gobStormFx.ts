@@ -86,8 +86,10 @@ export function createGobStormFx() {
   return {
     root,
     update(g: Game, t: number, dt: number, cam: THREE.Camera) {
-      const w = g.active === 4 ? g.gobWall : null,
+      // REVISI: langit di belakang Gate of Babylon harus BERSIH — awan merah & petir badai dihapus total.
+      const w = null as Game["gobWall"],
         p = g.p;
+      void t;
       k = Math.max(0, Math.min(1, k + (w ? dt * 1.6 : -dt * 1.2)));
       if (k <= 0.01) {
         if (root.visible) {
