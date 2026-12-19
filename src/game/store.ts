@@ -62,6 +62,12 @@ export interface Hud {
   practice: PracticeHud | null;
   /** Xbalaque: sisa detik Aura Api Purba. */
   xbalAura: number;
+  /** HERO BARU Heracles: sisa kebangkitan God Hand (0..11), sisa detik Frenzied Rampage, kuda-kuda R aktif,
+   *  dan resistansi tertinggi yang sudah didapat (label + persen). */
+  hercRevives: number;
+  hercRage: number;
+  hercGuard: boolean;
+  hercRes: string;
   /** REVISI Kekasih: tombol tampil hanya saat Firman & Rukkhadevata satu tim. */
   loversOn: boolean;
   loversCd: number;
@@ -128,6 +134,10 @@ export const useHud = create<Hud>(() => ({
   gilEaEnergy: 0,
   practice: null,
   xbalAura: 0,
+  hercRevives: 11,
+  hercRage: 0,
+  hercGuard: false,
+  hercRes: "",
   loversOn: false,
   loversCd: 0,
   loversActive: false,
