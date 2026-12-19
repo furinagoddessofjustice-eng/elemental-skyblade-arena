@@ -4048,134 +4048,201 @@ function xbalaque(): HeroView {
 function heracles(): HeroView {
   const S = HERC.scale;
   const r = makeRig(S);
-  // bahu & pinggul lebih lebar untuk tubuh raksasa (dibaca animeBody untuk otot bahu)
-  r.armL.position.set(0.255, 0.44, 0);
-  r.armR.position.set(-0.255, 0.44, 0);
-  r.legL.position.x = 0.105;
-  r.legR.position.x = -0.105;
-  r.head.position.y = 0.66;
-  r.head.scale.setScalar(0.86);
-  const SKIN = 0x7a4a2e, SKIN2 = 0x5c341e, SKIN3 = 0x93603c, HAIR = 0x120e0e, HAIR2 = 0x231a18;
-  const IRON = 0x3a3836, IRON2 = 0x56524e, LEATH = 0x4a3222, LEATH2 = 0x33241a, SKIRT = 0x5a5048, SKIRT2 = 0x40382f;
+  // REVISI BERSERKER (Fate/stay night): demigod ±2,5 m — bahu SANGAT lebar, dada tebal menonjol, trapezius masif
+  r.armL.position.set(0.3, 0.45, 0);
+  r.armR.position.set(-0.3, 0.45, 0);
+  r.legL.position.x = 0.12;
+  r.legR.position.x = -0.12;
+  r.head.position.set(0, 0.665, 0.03);
+  r.head.scale.setScalar(0.84);
+  // kulit ABU TEMBAGA GELAP seperti batu perunggu (bukan cokelat manusia)
+  const SKIN = 0x3e3735, SKIN2 = 0x2d2827, SKIN3 = 0x524844, VEIN = 0x272221, HAIR = 0x111012, HAIR2 = 0x1e1c1e;
+  const IRON = 0x45464b, IRON2 = 0x9a9ca3, LEATH = 0x2b2624, LEATH2 = 0x211d1c;
+  const DARK = 0x20222a, LOIN = 0x252834, PLATE = 0x6c6e74, PLATE2 = 0x4b4d53;
   const STONE = 0x4b4641, STONE2 = 0x6d6760, STONE3 = 0x2e2b28;
-  const J = animeBody(r, { skin: SKIN, top: LEATH2, arm: SKIN, hand: SKIN2, leg: SKIN, boot: SKIN2, w: 1.5, jointed: true });
+  const J = animeBody(r, { skin: SKIN, top: SKIN, arm: SKIN, hand: SKIN2, leg: SKIN, boot: SKIN2, w: 1.6, jointed: true });
   const fores = J.fore, shins = J.shin;
-  // ===== torso raksasa: dada lebar, perut kotak-kotak, punggung V, trapezius tebal
+  // ===== torso raksasa
   const tp = new PB();
-  tp.add(lathe([[0.15, -0.03], [0.158, 0.08], [0.185, 0.2], [0.222, 0.31], [0.232, 0.39], [0.2, 0.455], [0.1, 0.5], [0.06, 0.51]], 32), SKIN, Z, Z, [1, 1, 0.68]);
+  tp.add(lathe([[0.165, -0.03], [0.172, 0.08], [0.205, 0.2], [0.25, 0.31], [0.268, 0.39], [0.232, 0.46], [0.115, 0.515], [0.07, 0.525]], 36), SKIN, Z, Z, [1, 1, 0.74]);
   for (const sd of [-1, 1]) {
-    // otot dada
-    tp.add(sph(0.11, 20, 16), SKIN, [sd * 0.088, 0.335, 0.088], Z, [1.2, 0.72, 0.55])
-      .add(sph(0.1, 16, 12), SKIN3, [sd * 0.09, 0.355, 0.1], Z, [1.0, 0.45, 0.4]);
-    // perut 6 kotak
-    for (let i = 0; i < 3; i++) tp.add(sph(0.04, 12, 10), i ? SKIN : SKIN3, [sd * 0.042, 0.205 - i * 0.068, 0.096 - i * 0.004], Z, [1.15, 0.82, 0.48]);
-    // otot samping (serratus) & lats
-    for (let i = 0; i < 3; i++) tp.add(sph(0.028, 10, 8), SKIN2, [sd * 0.13, 0.27 - i * 0.045, 0.07], [0, 0, sd * 0.5], [1.4, 0.6, 0.5]);
-    tp.add(sph(0.12, 16, 12), SKIN, [sd * 0.14, 0.3, -0.04], Z, [0.8, 1.2, 0.7]);
-    // trapezius tebal dari leher ke bahu
-    tp.add(taper([[sd * 0.04, 0.53, -0.02], [sd * 0.13, 0.49, -0.02], [sd * 0.22, 0.45, 0]], 0.06, 0.07, 10, 12), SKIN);
-    // punggung berotot
-    tp.add(sph(0.09, 14, 12), SKIN2, [sd * 0.07, 0.34, -0.11], Z, [1.1, 1.0, 0.5]);
+    // dada (pectoralis) besar, terbelah tegas di tengah, bayangan tegas di bawah
+    tp.add(sph(0.128, 22, 16), SKIN, [sd * 0.1, 0.345, 0.1], Z, [1.22, 0.74, 0.62])
+      .add(sph(0.11, 18, 12), SKIN3, [sd * 0.1, 0.37, 0.118], Z, [1.0, 0.42, 0.42])
+      .add(sph(0.11, 16, 10), SKIN2, [sd * 0.1, 0.288, 0.11], Z, [1.12, 0.2, 0.5]);
+    // perut 8 kotak simetris, terpahat dalam
+    for (let i = 0; i < 4; i++)
+      tp.add(sph(0.043, 14, 10), i % 2 ? SKIN : SKIN3, [sd * 0.047, 0.24 - i * 0.058, 0.112 - i * 0.004], Z, [1.15, 0.76, 0.52]);
+    // serratus (rusuk) & oblique samping
+    for (let i = 0; i < 4; i++) tp.add(sph(0.03, 10, 8), SKIN2, [sd * 0.158, 0.3 - i * 0.04, 0.078], [0, 0, sd * 0.55], [1.5, 0.55, 0.5]);
+    tp.add(sph(0.06, 12, 10), SKIN, [sd * 0.135, 0.08, 0.075], [0, 0, sd * 0.2], [0.8, 1.35, 0.7]);
+    tp.add(box(0.012, 0.16, 0.012), VEIN, [sd * 0.105, 0.1, 0.112], [0, 0, sd * -0.25]);
+    // lats (punggung V) & otot punggung
+    tp.add(sph(0.135, 16, 12), SKIN, [sd * 0.165, 0.3, -0.04], Z, [0.82, 1.28, 0.76]);
+    tp.add(sph(0.1, 14, 12), SKIN2, [sd * 0.075, 0.35, -0.12], Z, [1.15, 1.05, 0.52]);
+    tp.add(sph(0.07, 12, 10), SKIN, [sd * 0.06, 0.16, -0.11], Z, [1, 1.3, 0.5]);
+    // TRAPEZIUS MASIF: menjulang dari bahu, menyatu tinggi ke leher di samping telinga
+    tp.add(taper([[sd * 0.035, 0.6, -0.03], [sd * 0.14, 0.545, -0.035], [sd * 0.27, 0.47, 0]], 0.095, 0.08, 12, 12), SKIN)
+      .add(sph(0.1, 16, 12), SKIN, [sd * 0.1, 0.545, -0.035], Z, [1.15, 0.85, 0.95])
+      .add(sph(0.06, 12, 10), SKIN3, [sd * 0.08, 0.575, 0.0], Z, [1.0, 0.6, 0.7]);
   }
+  // garis tengah dada & perut (linea alba) + alur tulang belakang
+  tp.add(box(0.012, 0.13, 0.02), SKIN2, [0, 0.35, 0.155])
+    .add(box(0.01, 0.22, 0.014), SKIN2, [0, 0.13, 0.122])
+    .add(box(0.014, 0.4, 0.016), SKIN2, [0, 0.27, -0.155]);
   // leher tebal
-  tp.add(new THREE.CylinderGeometry(0.068, 0.085, 0.16, 16), SKIN, [0, 0.54, 0]);
-  // sabuk kulit tebal + gesper besi
-  tp.add(lathe([[0.158, -0.05], [0.162, 0.0], [0.158, 0.05]], 36), LEATH, Z, Z, [1, 1, 0.7])
-    .add(tor(0.16, 0.009, TAU, 36), IRON2, [0, 0.04, 0], [PI / 2, 0, 0], [1, 0.7, 1])
-    .add(tor(0.162, 0.009, TAU, 36), IRON2, [0, -0.04, 0], [PI / 2, 0, 0], [1, 0.7, 1])
-    .add(box(0.08, 0.07, 0.02), IRON, [0, 0, 0.115])
-    .add(box(0.05, 0.04, 0.024), IRON2, [0, 0, 0.118]);
+  tp.add(new THREE.CylinderGeometry(0.088, 0.105, 0.17, 16), SKIN, [0, 0.555, 0.01]);
+  // SABUK TEMPUR TEBAL: kulit gelap + pinggiran besi + gesper CINCIN perak di depan
+  tp.add(lathe([[0.176, -0.065], [0.182, 0.0], [0.176, 0.065]], 40), LEATH, Z, Z, [1, 1, 0.76])
+    .add(tor(0.178, 0.01, TAU, 40), IRON, [0, 0.058, 0], [PI / 2, 0, 0], [1, 0.76, 1])
+    .add(tor(0.18, 0.01, TAU, 40), IRON, [0, -0.058, 0], [PI / 2, 0, 0], [1, 0.76, 1])
+    .add(box(0.1, 0.085, 0.02), LEATH2, [0, 0, 0.132])
+    .add(tor(0.036, 0.011, TAU, 20), IRON2, [0, 0, 0.145])
+    .add(box(0.012, 0.05, 0.016), IRON2, [0, 0, 0.146]);
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * TAU + 0.22;
+    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.35) continue;
+    tp.add(sph(0.011, 6, 5), IRON2, [Math.sin(a) * 0.183, 0, Math.cos(a) * 0.183 * 0.76]);
+  }
   // bekas luka di dada
-  tp.add(box(0.13, 0.008, 0.006), SKIN2, [0.02, 0.3, 0.135], [0, 0, 0.6]).add(box(0.08, 0.007, 0.006), SKIN2, [-0.07, 0.24, 0.12], [0, 0, -0.4]);
+  tp.add(box(0.13, 0.008, 0.006), SKIN2, [0.02, 0.31, 0.16], [0, 0, 0.6]).add(box(0.08, 0.007, 0.006), SKIN2, [-0.07, 0.25, 0.135], [0, 0, -0.4]);
   tp.build(r.torso);
-  // ===== lengan raksasa: deltoid, bisep, trisep; lengan bawah tebal + BRACER besi-kulit berpaku; tinju besar
+  // ===== lengan raksasa: deltoid bulat raksasa, bisep & trisep tebal, TAJI TANDUK di siku, gelang besi berpaku keling
   for (const [i, arm] of [[0, r.armL], [1, r.armR]] as const) {
     const sd = i === 0 ? 1 : -1;
     new PB()
-      .add(sph(0.098, 18, 14), SKIN, [sd * 0.01, -0.02, 0], Z, [1.15, 1.05, 1.05])
-      .add(sph(0.075, 16, 12), SKIN3, [0, -0.15, 0.03], Z, [1.0, 1.35, 0.95])
-      .add(sph(0.07, 14, 10), SKIN2, [0, -0.16, -0.03], Z, [1.0, 1.3, 0.9])
+      .add(sph(0.12, 20, 16), SKIN, [sd * 0.015, -0.015, 0], Z, [1.18, 1.05, 1.08])
+      .add(sph(0.08, 14, 10), SKIN3, [sd * 0.035, 0.0, 0.035], Z, [0.9, 0.8, 0.7])
+      .add(sph(0.084, 16, 12), SKIN3, [0, -0.16, 0.035], Z, [1.0, 1.35, 0.95])
+      .add(sph(0.08, 14, 10), SKIN2, [0, -0.17, -0.035], Z, [1.0, 1.3, 0.9])
+      .add(box(0.01, 0.14, 0.01), VEIN, [sd * 0.02, -0.17, 0.09], [0, 0, sd * 0.15])
       .build(arm);
     const fp = new PB()
-      .add(sph(0.068, 14, 12), SKIN, [0, -0.06, 0.008], Z, [1.0, 1.4, 1.0])
-      .add(new THREE.CylinderGeometry(0.066, 0.06, 0.15, 18), LEATH, [0, -0.19, 0])
-      .add(new THREE.CylinderGeometry(0.07, 0.07, 0.022, 18), IRON, [0, -0.125, 0])
-      .add(new THREE.CylinderGeometry(0.066, 0.066, 0.022, 18), IRON, [0, -0.255, 0])
-      // tinju besar
-      .add(sph(0.062, 16, 12), SKIN2, [0, -0.315, 0.008], Z, [0.95, 1.05, 0.85])
-      .add(box(0.085, 0.03, 0.06), SKIN2, [0, -0.335, 0.03]);
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * TAU;
-      fp.aim(cone(0.011, 0.03, 5), IRON2, [Math.sin(a) * 0.068, -0.19, Math.cos(a) * 0.068], [Math.sin(a), 0, Math.cos(a)]);
+      .add(sph(0.078, 14, 12), SKIN, [0, -0.07, 0.008], Z, [1.05, 1.45, 1.02])
+      .add(box(0.01, 0.13, 0.01), VEIN, [0, -0.13, 0.07], [0.1, 0, 0])
+      // pelat siku & TAJI TANDUK runcing yang mencuat ke belakang
+      .add(box(0.07, 0.11, 0.025), IRON, [0, -0.05, -0.07], [0.15, 0, 0])
+      .aim(shard(0.045, 0.24, 0.2), PLATE2, [0, -0.02, -0.09], [0, 0.6, -0.8])
+      .aim(shard(0.026, 0.16, 0.2), PLATE, [0, -0.06, -0.085], [0, 0.35, -0.94])
+      // gelang besi tebal bergandengan paku keling di pergelangan
+      .add(new THREE.CylinderGeometry(0.078, 0.076, 0.075, 20), IRON, [0, -0.245, 0])
+      .add(tor(0.078, 0.009, TAU, 20), IRON2, [0, -0.21, 0], [PI / 2, 0, 0])
+      .add(tor(0.077, 0.009, TAU, 20), IRON2, [0, -0.282, 0], [PI / 2, 0, 0])
+      // telapak tangan besar + jari kekar bercakar
+      .add(sph(0.07, 16, 12), SKIN2, [0, -0.33, 0.01], Z, [1.0, 1.05, 0.82])
+      .add(box(0.1, 0.034, 0.066), SKIN2, [0, -0.355, 0.03]);
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU;
+      fp.add(sph(0.011, 6, 5), IRON2, [Math.sin(a) * 0.08, -0.245, Math.cos(a) * 0.08]);
     }
-    // rantai putus menjuntai di pergelangan
-    for (let k = 0; k < 4; k++) fp.add(tor(0.018, 0.005, TAU, 10), IRON2, [sd * 0.05, -0.27 - k * 0.028, 0.03], [k % 2 ? 0 : PI / 2, 0.3, 0]);
+    for (let k = 0; k < 4; k++) {
+      const x = (k - 1.5) * 0.024;
+      fp.add(sph(0.017, 8, 6), SKIN, [x, -0.38, 0.06], Z, [0.9, 1.1, 1.2]).aim(cone(0.008, 0.022, 5), STONE3, [x, -0.392, 0.078], [0, -0.6, 0.8]);
+    }
+    fp.add(sph(0.02, 8, 6), SKIN, [sd * 0.05, -0.335, 0.05], Z, [1, 1.2, 1]);
     fp.build(fores[i]!);
   }
-  // ===== kaki: paha & betis berotot, telanjang kaki dengan jari
+  // ===== kaki: paha & betis berotot, CELANA KAIN GELAP menutup pangkal paha, gelang besi di pergelangan, kaki telanjang kekar
   for (const [i, leg] of [[0, r.legL], [1, r.legR]] as const) {
-    new PB().add(sph(0.1, 16, 12), SKIN, [0, -0.17, 0.02], Z, [1.0, 1.7, 0.95]).add(sph(0.07, 14, 10), SKIN3, [0, -0.32, 0.045], Z, [1.0, 1.1, 0.8]).build(leg);
     new PB()
-      .add(sph(0.07, 14, 10), SKIN, [0, -0.13, -0.035], Z, [1.0, 1.6, 0.9])
-      .add(new THREE.CylinderGeometry(0.06, 0.064, 0.07, 14), LEATH2, [0, -0.36, -0.004])
-      .add(sph(0.06, 14, 10), SKIN2, [0, -0.445, 0.04], Z, [1.05, 0.55, 1.7])
-      .add(sph(0.015, 8, 6), SKIN2, [0.03, -0.45, 0.12], Z)
-      .add(sph(0.014, 8, 6), SKIN2, [0.0, -0.45, 0.125], Z)
-      .add(sph(0.013, 8, 6), SKIN2, [-0.028, -0.45, 0.118], Z)
-      .build(shins[i]!);
-  }
-  // ===== rok perang: lembaran kulit berlapis (2 lapis) yang berayun, tepi compang-camping
-  const flaps: THREE.Group[] = [];
-  for (let layer = 0; layer < 2; layer++) {
-    const n = 12, rr = 0.165 + layer * 0.012;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + layer * 0.26;
-      const fg = grp(r.hips, Math.sin(a) * rr, -0.02 - layer * 0.05, Math.cos(a) * rr * 0.72);
-      fg.rotation.y = a;
-      const len = 0.3 + R(i + layer * 13) * 0.08 - layer * 0.07;
-      new PB()
-        .add(cloth(0.1, 0.11, len, 0.012, 0.05, 4, 6), layer ? SKIRT : SKIRT2, [0, 0, 0.004])
-        .add(box(0.1, 0.016, 0.014), LEATH2, [0, -0.012, 0.006])
-        .add(sph(0.008, 6, 5), IRON2, [0, -0.03, 0.016])
-        .build(fg);
-      flaps.push(fg);
+      .add(sph(0.112, 18, 14), SKIN, [0, -0.19, 0.02], Z, [1.0, 1.65, 0.98])
+      .add(sph(0.075, 14, 10), SKIN3, [0, -0.33, 0.05], Z, [1.0, 1.1, 0.8])
+      // kain pelindung gelap berserat tebal (pangkal sampai pertengahan paha) — tidak ada kulit telanjang di balik rok
+      .add(new THREE.CylinderGeometry(0.138, 0.13, 0.25, 20), DARK, [0, -0.1, 0.012])
+      .add(tor(0.131, 0.008, TAU, 20), LEATH2, [0, -0.222, 0.012], [PI / 2, 0, 0])
+      .build(leg);
+    const sp = new PB()
+      .add(sph(0.078, 14, 10), SKIN, [0, -0.13, -0.035], Z, [1.0, 1.6, 0.9])
+      .add(new THREE.CylinderGeometry(0.07, 0.072, 0.07, 18), IRON, [0, -0.36, -0.004])
+      .add(tor(0.071, 0.008, TAU, 18), IRON2, [0, -0.33, -0.004], [PI / 2, 0, 0])
+      .add(tor(0.072, 0.008, TAU, 18), IRON2, [0, -0.392, -0.004], [PI / 2, 0, 0])
+      .add(sph(0.066, 14, 10), SKIN2, [0, -0.445, 0.045], Z, [1.08, 0.55, 1.75]);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU;
+      sp.add(sph(0.01, 6, 5), IRON2, [Math.sin(a) * 0.073, -0.36, Math.cos(a) * 0.073 - 0.004]);
     }
+    for (let k = 0; k < 5; k++) sp.add(sph(0.017 - k * 0.0012, 8, 6), SKIN2, [(i ? -1 : 1) * (0.035 - k * 0.017), -0.452, 0.135 - Math.abs(k - 1) * 0.006], Z, [1, 0.8, 1.2]);
+    sp.build(shins[i]!);
   }
-  // ===== kepala: rahang kokoh, alis tebal marah, rambut hitam LIAR panjang menjuntai ke punggung
-  const hd = animeSkull(new PB(), SKIN, false, 1.18);
-  hd.add(sph(0.163, 34, 24), HAIR, [0, 0.05, -0.03], Z, [1.05, 0.93, 1.06])
-    .add(box(0.1, 0.03, 0.02), SKIN2, [0, -0.1, 0.11]); // dagu persegi
+  // kain pinggul gelap (celana dalam) menutup selangkangan
+  new PB().add(lathe([[0.178, 0.03], [0.182, -0.04], [0.17, -0.1], [0.12, -0.16], [0.04, -0.18]], 32), DARK, Z, Z, [1, 1, 0.8]).build(r.hips);
+  // ===== ZIRAH PINGGANG: pelat baja persegi bersusun 3 berpaku, melingkar lebar (elips) & sedikit MEKAR ke luar;
+  // tengah depan terbuka untuk CAWAT BIRU-SLATE robek yang menjuntai sampai bawah lutut
+  const flaps: THREE.Group[] = [];
+  const flare: number[] = [];
+  const RX = 0.285, RZ = 0.225, NT = 16;
+  for (let i = 0; i < NT; i++) {
+    const a = (i / NT) * TAU + PI / NT;
+    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.5) continue; // celah depan → cawat
+    const fg = grp(r.hips, Math.sin(a) * RX, -0.035, Math.cos(a) * RZ);
+    fg.rotation.y = a;
+    const pb = new PB().add(box(0.112, 0.03, 0.018), LEATH2, [0, -0.005, 0.004]);
+    for (let row = 0; row < 3; row++) {
+      const y = -0.07 - row * 0.105, wd = 0.104 + row * 0.006;
+      pb.add(box(wd, 0.1, 0.016), row % 2 ? PLATE2 : PLATE, [0, y, 0.008 + row * 0.006])
+        .add(box(wd, 0.012, 0.02), PLATE2, [0, y - 0.047, 0.01 + row * 0.006]);
+      for (const sx of [-1, 1]) pb.add(sph(0.008, 6, 5), IRON2, [sx * wd * 0.34, y + 0.03, 0.02 + row * 0.006]);
+    }
+    pb.build(fg);
+    flaps.push(fg);
+    flare.push(-0.2);
+  }
+  {
+    const fg = grp(r.hips, 0, -0.03, RZ * 0.82);
+    const pb = new PB().add(cloth(0.15, 0.13, 0.5, 0.012, 0.03, 6, 10), LOIN, [0, 0, 0.004]);
+    // ujung bawah bergerigi / robek
+    for (let k = 0; k < 6; k++) pb.aim(shard(0.014, 0.05 + R(k + 40) * 0.06, 0.15), LOIN, [(k - 2.5) * 0.024, -0.5, 0.02], [R(k + 9) * 0.3 - 0.15, -1, 0.15]);
+    pb.add(box(0.15, 0.025, 0.02), LEATH2, [0, -0.012, 0.008]);
+    pb.build(fg);
+    flaps.push(fg);
+    flare.push(-0.04);
+  }
+  // ===== kepala: rahang kotak menonjol, dahi berkerut, alis menukik, mata cekung merah menyala
+  const hd = animeSkull(new PB(), SKIN, false, 1.25);
+  // rahang kotak kokoh (membulat, bukan balok), tulang pipi, tonjolan alis, kerutan dahi
+  hd.add(sph(0.1, 20, 14), SKIN, [0, -0.098, 0.055], Z, [1.05, 0.55, 0.92])
+    .add(sph(0.05, 14, 10), SKIN3, [0, -0.13, 0.1], Z, [1.3, 0.55, 0.7])
+    .add(sph(0.08, 18, 12), SKIN, [0, 0.045, 0.1], [0.1, 0, 0], [1.45, 0.38, 0.62])
+    .add(sph(0.035, 10, 8), SKIN3, [0.072, -0.03, 0.118], Z, [1.2, 0.6, 0.6])
+    .add(sph(0.035, 10, 8), SKIN3, [-0.072, -0.03, 0.118], Z, [1.2, 0.6, 0.6])
+    .add(taper([[-0.045, 0.09, 0.146], [0, 0.083, 0.152], [0.045, 0.09, 0.146]], 0.0045, 0.0045, 8, 6), SKIN2)
+    .add(taper([[-0.035, 0.112, 0.14], [0, 0.106, 0.145], [0.035, 0.112, 0.14]], 0.004, 0.004, 8, 6), SKIN2)
+    .add(taper([[-0.028, -0.084, 0.15], [0, -0.09, 0.155], [0.028, -0.084, 0.15]], 0.004, 0.004, 8, 6), SKIN2);
+  // mangkuk rambut di belakang (dahi tetap terlihat)
+  hd.add(sph(0.168, 32, 22), HAIR, [0, 0.07, -0.06], Z, [1.08, 0.96, 1.05]);
+  // SURAI HITAM LIAR: helai runcing meliuk seperti kobaran api hitam — naik, mekar ke samping, menjuntai ke punggung
   const locks: { pts: V3[]; r0: number; c: number }[] = [];
   const lock = (pts: V3[], r0: number, c = HAIR) => locks.push({ pts, r0, c });
-  // poni kasar menutupi dahi
-  for (let i = 0; i < 9; i++) {
-    const x = (i - 4) * 0.035, j = R(i + 3) * 0.05;
-    lock([[x * 0.8, 0.17, 0.08], [x * 1.15, 0.12, 0.16], [x * 1.35 + (i % 2 ? 0.025 : -0.025), 0.03 - j, 0.18]], 0.032, i % 3 ? HAIR : HAIR2);
+  for (let i = 0; i < 14; i++) {
+    // pucuk api di atas kepala & pelipis
+    const a = -1.25 + (i / 13) * 2.5, sx = Math.sin(a), j = R(i + 70), cw = i % 2 ? 1 : -1;
+    lock([[sx * 0.1, 0.15, 0.04 - Math.abs(sx) * 0.05], [sx * 0.18, 0.24 + j * 0.04, -0.07], [sx * 0.26 + cw * 0.04, 0.31 + j * 0.06, -0.17], [sx * 0.33 + cw * 0.07, 0.33 + j * 0.08, -0.25 - j * 0.06]], 0.042, i % 3 ? HAIR : HAIR2);
   }
-  // pucuk-pucuk mencuat liar ke atas & samping
-  // gumpalan liar yang mekar ke luar lalu jatuh (bukan jambul tegak)
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU + R(i) * 0.3, rr = 0.12, h0 = 0.15 + R(i) * 0.03;
-    if (Math.cos(a) > 0.55) continue; // bagian depan sudah tertutup poni
-    lock([[Math.sin(a) * rr * 0.55, 0.18, Math.cos(a) * rr * 0.55 - 0.03], [Math.sin(a) * rr * 1.45, h0, Math.cos(a) * rr * 1.45 - 0.05], [Math.sin(a) * rr * 2.0, h0 - 0.12 - R(i + 5) * 0.08, Math.cos(a) * rr * 2.0 - 0.08]], 0.04, i % 2 ? HAIR2 : HAIR);
+  for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
+    // mekar ke samping, ujung melengkung ke atas
+    const y = 0.1 - i * 0.055, j = R(i * 3 + (sd > 0 ? 1 : 5));
+    lock([[sd * 0.14, y, -0.02 - i * 0.01], [sd * 0.25, y + 0.02, -0.05], [sd * (0.34 + j * 0.06), y + 0.08 + j * 0.06, -0.08], [sd * (0.4 + j * 0.06), y + 0.16 + j * 0.08, -0.06]], 0.04, i % 2 ? HAIR2 : HAIR);
   }
-  // rambut panjang menjuntai sampai punggung atas
-  for (let i = 0; i < 13; i++) {
-    const a = PI + (i - 6) * 0.26, sx = Math.sin(a), cz = Math.cos(a);
-    lock([[sx * 0.13, 0.05, cz * 0.12 - 0.03], [sx * 0.2, -0.12, cz * 0.18 - 0.08], [sx * 0.22 + (R(i) - 0.5) * 0.08, -0.32 - R(i + 1) * 0.12, cz * 0.2 - 0.16], [sx * 0.2 + (R(i + 4) - 0.5) * 0.1, -0.5 - R(i + 2) * 0.14, cz * 0.18 - 0.2]], 0.04, i % 2 ? HAIR : HAIR2);
+  for (let i = 0; i < 15; i++) {
+    // juntaian panjang bergelombang di belakang punggung
+    const a = PI + (i - 7) * 0.2, sx = Math.sin(a), cz = Math.cos(a), w = (R(i + 20) - 0.5) * 0.12;
+    lock([[sx * 0.13, 0.08, cz * 0.12 - 0.05], [sx * 0.22 + w, -0.08, cz * 0.2 - 0.1], [sx * 0.26 - w, -0.3 - R(i + 1) * 0.1, cz * 0.24 - 0.16], [sx * 0.3 + w, -0.52 - R(i + 2) * 0.14, cz * 0.22 - 0.24], [sx * 0.34 + w * 2, -0.66 - R(i + 3) * 0.18, cz * 0.18 - 0.2]], 0.045, i % 2 ? HAIR : HAIR2);
   }
-  for (const sd of [-1, 1]) {
-    lock([[sd * 0.14, 0.08, 0.05], [sd * 0.2, -0.04, 0.07], [sd * 0.2, -0.18, 0.05]], 0.034, HAIR2);
-    lock([[sd * 0.15, 0.03, -0.04], [sd * 0.22, -0.12, -0.06], [sd * 0.23, -0.3, -0.08]], 0.034);
+  for (let i = 0; i < 5; i++) {
+    // helai pembingkai wajah dari pelipis
+    const sd = i % 2 ? 1 : -1, j = R(i + 90);
+    lock([[sd * 0.12, 0.13, 0.08], [sd * (0.17 + j * 0.03), 0.06, 0.1], [sd * (0.2 + j * 0.04), -0.06, 0.07], [sd * 0.24, -0.12, 0.02]], 0.026, HAIR2);
   }
-  for (const h of locks) hd.add(taper(h.pts, h.r0, 0.004, 16, 8), h.c);
+  for (const h of locks) hd.add(taper(h.pts, h.r0, 0.003, 16, 8), h.c);
   hd.build(r.head);
-  buildFace(animeFace(new PB(), { eye: 0xff1a1a, eye2: 0xff6a4a, iris3: 0x5a0000, irisGlow: true, lash: 0x0e0808, brow: HAIR, sharp: 1, lip: 0x4a2418, shade: SKIN2, pupil: 0x200000 }), r.head);
-  // alis tebal menukik (marah) & mata menyala merah
+  buildFace(animeFace(new PB(), { eye: 0xff1111, eye2: 0xff5a3a, iris3: 0x4a0000, irisGlow: true, lash: 0x0e0808, brow: HAIR, sharp: 1, lip: 0x2a1f1d, shade: SKIN2, pupil: 0x200000 }), r.head);
+  // alis tebal MENUKIK buas + rongga mata cekung gelap
   const brow = new PB();
-  for (const sd of [-1, 1]) brow.add(box(0.07, 0.018, 0.02), HAIR, [sd * 0.058, 0.055, 0.14], [0, sd * 0.36, sd * 0.42]);
+  for (const sd of [-1, 1])
+    brow.add(taper([[sd * 0.02, 0.04, 0.156], [sd * 0.058, 0.056, 0.152], [sd * 0.098, 0.074, 0.132]], 0.013, 0.006, 10, 8), HAIR)
+      .add(sph(0.03, 10, 8), SKIN2, [sd * 0.056, 0.02, 0.142], Z, [1.3, 0.55, 0.4]);
   brow.build(r.head);
-  const eyeGlow = [-1, 1].map((sd) => { const s = glowSprite(0xff2010, 0.11, 0.9); s.position.set(sd * 0.056, -0.006, 0.16); r.head.add(s); return s; });
+  const eyeGlow = [-1, 1].map((sd) => { const s = glowSprite(0xff1111, 0.12, 0.95); s.position.set(sd * 0.056, -0.004, 0.165); r.head.add(s); return s; });
   // ===== NAMELESS AXE-SWORD: lempeng batu-besi tebal, tepi bergerigi kasar & gompal, gagang terbalut kulit
   const wep = new THREE.Group();
   fores[1]!.add(wep);
@@ -4380,9 +4447,10 @@ function heracles(): HeroView {
       first = false;
       // rok kulit berayun mengikuti langkah & tebasan
       const legSw = Math.max(0, -r.legL.rotation.x, -r.legR.rotation.x);
+      // REVISI: pelat zirah MEKAR ke luar (flare) + makin terdorong keluar saat paha berayun → paha tidak menembus pelat
       flaps.forEach((f, i) => {
         const front = Math.cos(f.rotation.y);
-        f.rotation.x = -0.06 - mv * 0.25 * front - legSw * 0.4 * Math.max(0, front) + Math.sin(t * 2.6 + i) * 0.035;
+        f.rotation.x = (flare[i] ?? -0.06) - mv * 0.25 * front - legSw * 0.75 * Math.max(0, front) - legSw * 0.25 * Math.abs(Math.sin(f.rotation.y)) + Math.sin(t * 2.6 + i) * 0.03;
       });
       bladeGlow.material.opacity = Math.max(G && G.ct < 0 ? 0.3 : 0, slashK * 0.75);
       // mata menyala lebih terang saat mengamuk
