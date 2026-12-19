@@ -2689,11 +2689,13 @@ export const ENKIDU = {
     /** REVISI v21: lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
     /** REVISI Ultimate Enkidu: titik penyatuan rantai kecil DITURUNKAN sedikit (30 → 23) agar proporsional */
     height: 23,
-    /** REVISI v22: tinggi titik rantai kecil MENYATU menjadi rantai raksasa (dulu ±15–20 m di jejak kepala, kini diturunkan) */
-    mergeH: 9,
-    /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu → badan rantai raksasa terbentuk utuh →
-     *  energi emas-hijau berkumpul di ujung → ujung tombak terbentuk bertahap. Ujung TIDAK muncul sebelum badan selesai. */
-    ph: { conv: 0.3, body: 0.58, energy: 0.78 },
+    /** ROMBAK Enuma Elish: titik rantai kecil MENYATU diturunkan lagi (9 → 5 m) — dekat tanah, jauh di bawah Enkidu,
+     *  sehingga ada JEDA terlihat sebelum rantai raksasa tumbuh naik menyambung ke ujung tombak Enkidu. */
+    mergeH: 5,
+    /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu (conv) → JEDA berdenyut (gap) →
+     *  badan rantai raksasa tumbuh dari titik menyatu ke atas sampai Enkidu (body) → energi emas di ujung (energy) →
+     *  ujung tombak terbentuk. Ujung TIDAK muncul sebelum badan selesai. */
+    ph: { conv: 0.26, gap: 0.42, body: 0.7, energy: 0.84 },
     homing: 7.5,
     /** REVISI v14 rantai menyambung: condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
      *  jarak titik jejak, radius tusukan ke udara, lama rantai memudar (ujung → pangkal) & portal menutup */
