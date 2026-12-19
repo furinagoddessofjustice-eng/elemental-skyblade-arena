@@ -388,6 +388,16 @@ export function enkiduHD(): BossRig {
     chainForm.add(g1);
   }
   chainForm.visible = false;
+  // REVISI: pusaran partikel emas-giok — tubuh Enkidu larut berangsur menjadi partikel ini menjelang puncak lengkung
+  const dissolve = grp(root, 0, 0, 0);
+  const motes: THREE.Sprite[] = [];
+  for (let i = 0; i < 36; i++) {
+    const sp = glowSprite(i % 3 === 0 ? 0xffe08a : 0x7dffb4, 0.32 + (i % 4) * 0.08, 0);
+    dissolve.add(sp);
+    motes.push(sp);
+  }
+  dissolve.visible = false;
+  let formS = 0;
   const auraS = glowSprite(0xc8ffd8, 3.4, 0);
   auraS.position.set(0, 1.2, 0);
   root.add(auraS);
@@ -658,12 +668,30 @@ export function enkiduHD(): BossRig {
       blade.visible = bladeK > 0.03;
       blade.scale.setScalar(Math.max(0.03, bladeK));
       // Enuma Elish: tubuh larut jadi rantai → hilang (diganti ujung rantai raksasa di enkiduFx)
-      const f = V.form;
-      chainForm.visible = f > 0.05 && f < 0.75;
-      chainForm.scale.set(1 + f * 0.6, 0.4 + f * 1.2, 1 + f * 0.6);
+      // REVISI: pelarutan BERANGSUR — bentuk dihaluskan (pegas), tubuh mengecil & memudar perlahan sambil terurai jadi
+      // pusaran partikel emas-giok; tidak ada lagi tubuh yang hilang mendadak.
+      formS = ease(formS, V.form, 6, dt);
+      const f = formS,
+        gone = Math.min(1, Math.max(0, (f - 0.3) / 0.62)),
+        goneS = gone * gone * (3 - 2 * gone);
+      const cf = Math.sin(Math.min(1, Math.max(0, (f - 0.05) / 0.9)) * PI);
+      chainForm.visible = cf > 0.02;
+      chainForm.scale.set((1 + f * 0.6) * (0.3 + 0.7 * cf), (0.4 + f * 1.2) * (0.3 + 0.7 * cf), (1 + f * 0.6) * (0.3 + 0.7 * cf));
       chainForm.rotation.y += dt * (2 + f * 9);
-      lift.visible = f < 0.55;
-      lift.scale.setScalar(1 - f * 0.5);
+      lift.visible = goneS < 0.985;
+      lift.scale.setScalar(Math.max(0.02, 1 - goneS * 0.92));
+      lift.position.y = goneS * 0.9;
+      const dk = Math.sin(Math.min(1, gone * 1.15) * PI) + (gone >= 0.87 ? 0.25 * (1 - (f - 0.87) / 0.13) : 0);
+      dissolve.visible = dk > 0.02 && f > 0.25;
+      if (dissolve.visible)
+        for (let i = 0; i < motes.length; i++) {
+          const sp = motes[i]!,
+            ph = (t * (0.35 + (i % 5) * 0.06) + i * 0.0277) % 1,
+            a = i * 2.39 + t * (2.5 + gone * 4),
+            rr = (0.55 - ph * 0.35) * (1 + gone * 0.8);
+          sp.position.set(Math.cos(a) * rr, 0.2 + ph * 2.4, Math.sin(a) * rr);
+          sp.material.opacity = Math.min(1, dk) * 0.85 * Math.sin(ph * PI);
+        }
       orbitK = ease(orbitK, k === 4 || (k >= 7 && k <= 11) ? 1 : 0, 10, dt);
       orbit.visible = orbitK > 0.03;
       orbit.scale.setScalar(Math.max(0.03, orbitK));
