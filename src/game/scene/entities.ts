@@ -12,7 +12,7 @@ import { FX, loversPose, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_F, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
-import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, RUKKHA_HERO } from "../rules";
+import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, HERC_HERO, RUKKHA_HERO } from "../rules";
 import { createBossRigs, type BossRig } from "./bosses";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
@@ -2386,8 +2386,8 @@ export function createEntities() {
     anim.mv += ((p.moving ? 1 : 0) - anim.mv) * (1 - Math.exp(-12 * dt));
     anim.walk += dt * 11 * anim.mv;
     anim.k = p.atkT > 0 ? 1 - p.atkT / p.atkDur : -1;
-    // Anastasya mode tombak memakai combo 6 gerakan; hero lain tetap combo 4
-    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : g.active === FIRMAN_HERO && g.firman.swordT > 0 ? (p.atkStep + FIRMAN.sword.steps - 1) % FIRMAN.sword.steps : g.active === 10 && g.xbal.auraT > 0 ? (p.atkStep + 6) % 7 : g.active === 4 ? (g.gilEaKey ? (p.atkStep + 3) % 4 : (p.atkStep + 4) % 5) : (p.atkStep + 3) % 4;
+    // Anastasya mode tombak memakai combo 6 gerakan; Heracles Frenzied Rampage 6 tebasan liar; hero lain tetap combo 4
+    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : g.active === FIRMAN_HERO && g.firman.swordT > 0 ? (p.atkStep + FIRMAN.sword.steps - 1) % FIRMAN.sword.steps : g.active === 10 && g.xbal.auraT > 0 ? (p.atkStep + 6) % 7 : g.active === HERC_HERO && g.herc.rageT > 0 ? (p.atkStep + 5) % 6 : g.active === 4 ? (g.gilEaKey ? (p.atkStep + 3) % 4 : (p.atkStep + 4) % 5) : (p.atkStep + 3) % 4;
     anim.cast = p.castT;
     let si = 0;
     const shadow = (x: number, z: number, r: number) => {
@@ -2468,7 +2468,7 @@ export function createEntities() {
       tauntRing2.position.set(tz.x, 0.075, tz.z); tauntRing2.rotation.y = -t * 0.8;
       if (Math.random() < dt * 18) emit(7, tz.x + (Math.random() - 0.5) * 3, 0.2, tz.z + (Math.random() - 0.5) * 3, 1, 2, -0.3, 0.8, 0.22);
     }
-    if (p.dashT > 0) emit([0, 1, 2, 3, 1, 5, 6, 7, 9, 10][g.active] ?? 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
+    if (p.dashT > 0) emit([0, 1, 2, 3, 1, 5, 6, 7, 9, 10, 11, 12][g.active] ?? 0, p.x, p.y + 0.9, p.z, 3, 2, 0, 0.35, 0.3);
 
     // PASIF Ea Terbangun: kirim posisi ujung & genggaman Ea ke eaStrikeFx (petir merah tipis / aura energi penuh)
     eaBasicTip.ok = eaBasicGrip.ok = false;
