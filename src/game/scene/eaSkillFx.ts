@@ -35,6 +35,15 @@ export function createEaSkillFx() {
     { m: vortexMaterial({ color: 0xff7a3a, color2: 0xff1a08, bands: 8, twist: 14, speed: 6, flow: 5, rim: 0.5, gain: 1.3 }), w: 0.55, op: 0.85, r0: 0.1, pw: 0.6 },
     { m: vortexMaterial({ color: 0xfff2e0, color2: 0xff6a40, bands: 2, twist: 3, speed: 8, flow: 7, rim: 0.12, hard: 0.12, gain: 1.2 }), w: 0.2, op: 0.95, r0: 0.3, pw: 0.8 },
   ], 7);
+  // REVISI v14 MEWAH: selubung aura EMAS berpilin di luar bor + cincin emas berputar berlawanan + mahkota aura di Gilgamesh
+  const sheath = mk([
+    { m: vortexMaterial({ color: 0xffc040, color2: 0xff3010, bands: 5, twist: 12, speed: -5, flow: 4, rim: 0.8, gain: 1.4 }), w: 1.7, op: 0.32, r0: 0.1, pw: 0.5 },
+    { m: vortexMaterial({ color: 0xffe9a0, color2: 0xff7a20, bands: 9, twist: 18, speed: 7, flow: 6, rim: 0.9, gain: 1.2 }), w: 1.45, op: 0.22, r0: 0.1, pw: 0.5 },
+  ], 12);
+  const GR = 8;
+  const goldRings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.055, 4, 48), add(0xffd060), GR); goldRings.frustumCulled = false; goldRings.count = 0; root.add(goldRings);
+  const crownRings = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 6, 64), add(i === 1 ? 0xff3a20 : 0xffd060)); m.visible = false; root.add(m); return m; });
+  const goldHalo = glowSprite(0xffc040, 7, 0); root.add(goldHalo);
   const RINGS = 12;
   const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.03, 4, 48), add(0xff3a24), RINGS); rings.frustumCulled = false; rings.count = 0; root.add(rings);
   const scarMat = add(0xff2410), scar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5), scarMat); scar.renderOrder = 2; root.add(scar);
@@ -58,7 +67,11 @@ export function createEaSkillFx() {
     ], 6, g);
     const flash = glowSprite(0xff5a3a, 10, 0); root.add(flash);
     const ringM = add(0xffb08a), ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96).rotateX(-PI / 2), ringM); ring.visible = false; root.add(ring);
-    return { g, ls, flash, ring, ringM };
+    // REVISI v14: AWAN PETIR di puncak tiap pilar — pilar lahir dari awan (punya ujung atas), tidak tiba-tiba jatuh dari kosong
+    const capD = new THREE.SpriteMaterial({ map: glowMap, color: 0x12020a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const capR = new THREE.SpriteMaterial({ map: glowMap, color: 0xff2010, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const cap = Array.from({ length: 7 }, (_, j) => { const sp = new THREE.Sprite(j === 0 || j === 4 ? capR : capD); sp.visible = false; sp.renderOrder = 9; root.add(sp); return sp; });
+    return { g, ls, flash, ring, ringM, cap, capD, capR, capBolt: 0 };
   });
   const red = createLightningHD(64, 0xff1608, 0xffd6c8); root.add(red.mesh);
   const black = createLightningHD(48, 0x52000a, 0x040001); root.add(black.mesh);
@@ -73,7 +86,8 @@ export function createEaSkillFx() {
   const hideAll = () => {
     hide(beam); rings.count = 0; scarMat.opacity = 0; muzzle.material.opacity = muzzleCore.material.opacity = endGlow.material.opacity = 0; shock.visible = false;
     clouds.forEach((c) => { c.sp.visible = false; }); rift.material.opacity = riftCore.material.opacity = 0;
-    warns.forEach((w) => { w.visible = false; }); pillars.forEach((p) => { p.g.visible = false; hide(p.ls); p.flash.material.opacity = 0; p.ring.visible = false; });
+    warns.forEach((w) => { w.visible = false; }); pillars.forEach((p) => { p.g.visible = false; hide(p.ls); p.flash.material.opacity = 0; p.ring.visible = false; p.cap.forEach((c) => { c.visible = false; }); });
+    hide(sheath); goldRings.count = 0; crownRings.forEach((m) => { m.visible = false; }); goldHalo.material.opacity = 0;
     auraW.material.opacity = auraW2.material.opacity = 0; (auraD.material as THREE.MeshBasicMaterial).opacity = 0; auraRing.visible = false;
   };
   return {
@@ -99,6 +113,8 @@ export function createEaSkillFx() {
         auraW.position.set(p.x, cy, p.z); auraW.material.opacity = 0.35 * ak * (0.85 + Math.sin(t * 17) * 0.15); auraW.scale.setScalar(4.5 + Math.sin(t * 9) * 0.4);
         auraW2.position.set(p.x, cy, p.z); auraW2.material.opacity = 0.12 * ak; auraW2.scale.setScalar(9);
         auraD.position.set(p.x, cy, p.z); auraD.scale.set(1.25, 1.9, 1.25); (auraD.material as THREE.MeshBasicMaterial).opacity = 0.16 * ak;
+        goldHalo.position.set(p.x, cy + 0.4, p.z); goldHalo.material.opacity = 0.32 * ak * (0.8 + Math.sin(t * 13) * 0.2); goldHalo.scale.setScalar(6 + ch * 3 + Math.sin(t * 7) * 0.5);
+        crownRings.forEach((m, i) => { m.visible = ak > 0.02; m.position.set(p.x, cy + (i - 1) * 0.55, p.z); m.rotation.set(PI / 2 + Math.sin(t * 1.3 + i * 2) * 0.35, Math.cos(t * 1.1 + i) * 0.3, t * (i % 2 ? -4 : 3)); m.scale.setScalar(1.6 + i * 0.35 + Math.sin(t * 5 + i) * 0.08); (m.material as THREE.MeshBasicMaterial).opacity = (i === 1 ? 0.45 : 0.7) * ak; });
         auraRing.visible = ak > 0.02; auraRing.position.set(p.x, p.y + 0.15, p.z); auraRing.rotation.set(PI / 2, 0, t * 3); auraRing.scale.setScalar(2.2 + Math.sin(t * 6) * 0.2); (auraRing.material as THREE.MeshBasicMaterial).opacity = 0.55 * ak;
         if (boltT <= 0 && ak > 0.2 && Math.random() < 0.5) { const a = Math.random() * TAU, h0 = Math.random() * 2.2; (Math.random() < 0.5 ? white : black).strike(p.x + Math.cos(a) * 0.7, p.y + h0, p.z + Math.sin(a) * 0.7, p.x + Math.cos(a + 0.9) * 1.8, p.y + h0 + (Math.random() - 0.5) * 1.6, p.z + Math.sin(a + 0.9) * 1.8, 0.22, 0.1, 1, 0.14); }
         muzzle.position.set(ox, oy, oz); muzzle.material.opacity = (0.35 + ch * 0.5) * fade; muzzle.scale.setScalar(3 + ch * 4 + Math.sin(t * 30) * 0.6);
@@ -111,6 +127,16 @@ export function createEaSkillFx() {
           const L3 = Math.hypot(ex - ox, ey - oy, ez - oz), ax = (ex - ox) / L3, ay = (ey - oy) / L3, az = (ez - oz) / L3;
           const W = K.w * 1.9 * (0.75 + 0.25 * grow) * (1 + Math.sin(t * 24) * 0.03);
           beam.forEach((l, i) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w; l.me.scale.set(w, w, L3); show(l, t, l.op * fade * (i === 1 ? 0.88 + Math.sin(t * 30) * 0.12 : 1), Math.max(0.02, grow)); });
+          sheath.forEach((l) => { l.me.position.set(ox, oy, oz); l.me.lookAt(ex, ey, ez); const w = W * l.w * (1 + Math.sin(t * 9) * 0.05); l.me.scale.set(w, w, L3); show(l, t, l.op * fade, Math.max(0.02, grow)); });
+          {
+            let gn = 0;
+            for (let r = 0; r < GR; r++) {
+              const f = (1 - ((t * 1.1 + r / GR) % 1)) * grow;
+              o.position.set(ox + ax * L3 * f, oy + ay * L3 * f, oz + az * L3 * f); o.lookAt(o.position.x + ax, o.position.y + ay, o.position.z + az); o.rotateZ(-t * 6 - r);
+              const rr = W * (0.15 + 0.85 * Math.pow(f, 0.55)) * 1.35; o.scale.set(rr, rr, rr); o.updateMatrix(); goldRings.setMatrixAt(gn++, o.matrix);
+            }
+            goldRings.count = gn; goldRings.instanceMatrix.needsUpdate = true; (goldRings.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.8 + Math.sin(t * 15) * 0.2);
+          }
           let n = 0;
           for (let r = 0; r < RINGS; r++) {
             const f = ((t * 1.8 + r / RINGS) % 1) * grow;
@@ -147,11 +173,21 @@ export function createEaSkillFx() {
           // lingkar peringatan merah sebelum pilar jatuh
           const wk = s.t < pt.at ? sm((s.t - (pt.at - K.fall - 0.45)) / 0.45) : 0;
           if (wk > 0) { w.visible = true; w.position.set(pt.x, 0.1, pt.z); w.scale.setScalar(R * (0.4 + wk * 0.6)); warnMat[i]!.opacity = 0.75 * wk * (0.75 + Math.sin(t * 20) * 0.25); }
+          // awan petir puncak: menggumpal SEBELUM pilar jatuh, mengikuti target, memudar perlahan setelah pilar selesai
+          const top = pt.big ? 42 : 36, age0 = s.t - pt.at, life0 = pt.big ? 1.2 : 0.7;
+          const capK = sm((s.t - (t0 - 0.7)) / 0.55) * (age0 > 0 ? Math.max(0, 1 - age0 / (life0 + 0.6)) : 1);
+          if (capK > 0.01) {
+            const CR = R * (pt.big ? 2.2 : 1.7) + 3;
+            P.capD.opacity = 0.92 * capK; P.capR.opacity = 0.45 * capK * (0.7 + Math.sin(t * 11 + i) * 0.3);
+            P.cap.forEach((c, j) => { c.visible = true; const a = (j / 7) * TAU + t * (0.6 + (j % 2) * 0.3); const rr = j === 0 ? 0 : CR * (0.45 + (j % 3) * 0.2); c.position.set(pt.x + Math.cos(a) * rr, top + 1.5 + (j % 3) * 0.9, pt.z + Math.sin(a) * rr); c.scale.setScalar(CR * (j === 0 ? 1.6 : 1.1) * (0.8 + 0.2 * capK)); });
+            P.capBolt -= dt;
+            if (P.capBolt <= 0) { P.capBolt = 0.08 + Math.random() * 0.12; const a = Math.random() * TAU, r1 = CR * (0.3 + Math.random() * 0.6); (Math.random() < 0.55 ? red : black).strike(pt.x + Math.cos(a) * r1, top + 1 + Math.random() * 2, pt.z + Math.sin(a) * r1, pt.x + Math.cos(a + 1.4) * r1 * 0.7, top - 1 - Math.random() * 3, pt.z + Math.sin(a + 1.4) * r1 * 0.7, 0.4, 0.16, 2, 0.15); }
+          }
           if (s.t < t0) return;
           const fall = Math.min(1, (s.t - t0) / K.fall), age = s.t - pt.at, life = pt.big ? 1.2 : 0.7;
           const k = age < 0 ? 1 : Math.max(0, 1 - age / life);
           if (k <= 0) return;
-          const top = 44, bot = 0, L = top - bot, W = R * (pt.big ? 1.15 : 0.95) * (age > 0 ? 1 + Math.min(0.3, age * 0.8) : 0.6 + fall * 0.4);
+          const bot = 0, L = top - bot, W = R * (pt.big ? 1.15 : 0.95) * (age > 0 ? 1 + Math.min(0.3, age * 0.8) : 0.6 + fall * 0.4);
           P.g.visible = true; P.g.position.set(pt.x, top, pt.z); P.g.lookAt(pt.x, bot, pt.z);
           P.ls.forEach((l, j) => { l.me.scale.set(W * l.w, W * l.w, L); show(l, t, l.op * k * (j === 1 ? 0.85 + Math.sin(t * 28) * 0.15 : 1), Math.max(0.02, fall)); });
           if (age >= 0) {
