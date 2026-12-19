@@ -82,7 +82,8 @@ export function createEaSkillFx() {
   const auraW = glowSprite(0xff3a20, 5, 0), auraW2 = glowSprite(0xff1406, 9, 0); root.add(auraW, auraW2);
   const auraD = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x050507, transparent: true, opacity: 0, depthWrite: false, fog: false })); auraD.userData["noOutline"] = true; root.add(auraD);
   const auraRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 64), add(0xffffff)); root.add(auraRing);
-  let boltT = 0;
+  let boltT = 0,
+    groundT = 0;
 
   const hideAll = () => {
     hide(beam); rings.count = 0; scarMat.opacity = 0; muzzle.material.opacity = muzzleCore.material.opacity = endGlow.material.opacity = 0; shock.visible = false;
@@ -146,7 +147,15 @@ export function createEaSkillFx() {
             const rr = W * (0.12 + 0.88 * Math.pow(f, 0.55)) * 0.95; o.scale.set(rr, rr, rr); o.updateMatrix(); rings.setMatrixAt(n++, o.matrix);
           }
           rings.count = n; rings.instanceMatrix.needsUpdate = true; (rings.material as THREE.MeshBasicMaterial).opacity = 0.16 * fade;
-          scar.position.set(p.x, 0.09, p.z); scar.rotation.set(0, Math.atan2(s.dx, s.dz), 0); scar.scale.set(W * 1.3, 1, LEN * grow); scarMat.opacity = 0.35 * fade * (0.85 + Math.sin(t * 11) * 0.15);
+          // REVISI v21: parit merah KOTAK di lantai DIHAPUS — diganti bekas sambaran petir di tanah yang muncul sekilas
+          scarMat.opacity = 0;
+          groundT -= dt;
+          while (groundT <= 0 && fade > 0.15) {
+            groundT += 0.035 + Math.random() * 0.04;
+            const f = Math.random() * grow, side = (Math.random() - 0.5) * W * 1.6, gl = 1.5 + Math.random() * 3.5, ga = Math.atan2(s.dx, s.dz) + (Math.random() - 0.5) * 2.2;
+            const gx0 = p.x + s.dx * LEN * f + -s.dz * side, gz0 = p.z + s.dz * LEN * f + s.dx * side;
+            (Math.random() < 0.55 ? red : black).strike(gx0, 0.12, gz0, gx0 + Math.sin(ga) * gl, 0.12, gz0 + Math.cos(ga) * gl, 0.28, 0.16, 2, 0.35);
+          }
           endGlow.position.set(ex, ey, ez); endGlow.material.opacity = 0.6 * fade * grow; endGlow.scale.setScalar(W * 3);
           const sk = Math.min(1, k0 / 0.45); shock.visible = sk < 1; shock.position.set(ox, oy, oz); shock.lookAt(ox + ax, oy + ay, oz + az); shock.scale.setScalar(0.5 + sk * 12); shockMat.opacity = (1 - sk) * (1 - sk) * 0.85;
           // petir merah & hitam merayap di permukaan berkas
