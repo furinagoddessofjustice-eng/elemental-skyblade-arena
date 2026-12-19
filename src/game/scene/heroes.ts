@@ -1,3 +1,4 @@
+// FILE: src/game/scene/heroes.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/game/scene/heroes.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/heroes.ts)
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
@@ -4362,23 +4363,35 @@ function heracles(): HeroView {
           r.torso.rotation.x = mix(0.6, 0.25, u); r.legL.rotation.x = -0.9 * (1 - u); shins[0]!.rotation.x = 1.2 * (1 - u) + 0.2; r.body.position.y -= 0.35 * (1 - u);
         }
       } else if (C) {
-        const E = HERC.e, ct = C.t, t1 = E.roar, t2 = t1 + E.dash, t3 = t2 + E.lift;
-        auraK = 1;
-        if (ct < t1) roarPose(sm(0, t1 * 0.5, ct));
-        else if (ct < t2) {
-          // lari menerjang: badan condong, kaki berlari cepat, senjata terseret di belakang
-          const rp = t * 22, s2 = Math.sin(rp);
-          r.body.rotation.x = 0.5; r.torso.rotation.x = 0.25; r.head.rotation.x = -0.35;
-          r.legL.rotation.x = s2 * 1.0 - 0.3; r.legR.rotation.x = -s2 * 1.0 - 0.3;
-          shins[0]!.rotation.x = 0.4 + Math.max(0, Math.sin(rp + 1.4)) * 1.3; shins[1]!.rotation.x = 0.4 + Math.max(0, Math.sin(rp + 1.4 + PI)) * 1.3;
-          r.armR.rotation.set(0.9, 0, -0.45); wep.rotation.x = PI / 2 + 1.3; r.armL.rotation.set(-s2 * 0.8, 0, 0.4);
+        // REVISI E "Titan Ram": meluncur jauh dengan BAHU KIRI di depan seperti mendobrak tembok
+        const E = HERC.e, ct = C.t, t1 = E.roar;
+        auraK = 1.1;
+        if (ct < t1) {
+          // ancang-ancang: merunduk, bahu diputar ke depan, meraung
+          const u = sm(0, t1, ct);
+          roarPose(sm(0, t1 * 0.6, ct) * (1 - u * 0.6));
+          r.body.rotation.x = 0.35 * u; r.torso.rotation.y = -0.7 * u;
+          r.legL.rotation.x = -0.7 * u; shins[0]!.rotation.x = 0.9 * u; r.legR.rotation.x = 0.55 * u; shins[1]!.rotation.x = 0.5 * u;
+          r.body.position.y -= 0.22 * u;
+        } else if (C.imp < 0) {
+          // meluncur: tubuh condong tajam, bahu kiri menghunjam ke depan, lengan kiri melindungi dada,
+          // senjata digenggam rendah di belakang; kaki menghentak cepat & menyeret tanah
+          const rp = t * 26, s2 = Math.sin(rp);
+          r.body.rotation.set(0.72, 0, 0); r.torso.rotation.set(0.18, -0.85, 0.12); r.hips.rotation.y = -0.35;
+          r.head.rotation.set(-0.5, 0.55, 0);
+          r.armL.rotation.set(-0.55, 0, 0.15); fores[0]!.rotation.x = -1.75;
+          r.armR.rotation.set(0.85, 0, -0.35); fores[1]!.rotation.x = -0.35; wep.rotation.x = PI / 2 + 1.35;
+          r.legL.rotation.x = s2 * 0.85 - 0.55; r.legR.rotation.x = -s2 * 0.85 - 0.2;
+          shins[0]!.rotation.x = 0.5 + Math.max(0, Math.sin(rp + 1.4)) * 1.2; shins[1]!.rotation.x = 0.5 + Math.max(0, Math.sin(rp + 1.4 + PI)) * 1.2;
+          r.body.position.y -= 0.18;
         } else {
-          const up = sm(t2, t3, ct), dn = sm(t3, t3 + 0.12, ct);
-          r.armR.rotation.set(mix(-3.0 * up, -1.0, dn), 0, -0.15); r.armL.rotation.set(mix(-2.9 * up, -1.0, dn), 0, 0.15);
-          fores[0]!.rotation.x = fores[1]!.rotation.x = -0.25; wep.rotation.x = mix(PI / 2 + 0.9, PI - 0.5, dn);
-          r.torso.rotation.x = mix(-0.4 * up, 0.55, dn); r.head.rotation.x = mix(-0.3, 0.25, dn);
-          r.legL.rotation.x = -0.7 * dn; shins[0]!.rotation.x = 1.0 * dn + 0.2; r.body.position.y -= 0.3 * dn;
-          slashK = dn;
+          // benturan: tubuh tersentak ke belakang sedikit lalu kembali berdiri sambil mendengus
+          const u = sm(C.imp, C.imp + E.rec, ct), hit = 1 - sm(C.imp, C.imp + 0.12, ct);
+          r.body.rotation.set(mix(0.72, 0, u) - 0.15 * hit, 0, 0); r.torso.rotation.set(mix(0.18, 0.2, u), mix(-0.85, 0, u), 0);
+          r.armL.rotation.set(mix(-0.55, -0.15, u), 0, mix(0.15, 0.32, u)); fores[0]!.rotation.x = mix(-1.75, -0.5, u);
+          r.armR.rotation.set(mix(0.85, -0.3, u), 0, -0.3); wep.rotation.x = PI / 2 + mix(1.35, 1.05, u);
+          r.legL.rotation.x = mix(-0.8, 0, u); shins[0]!.rotation.x = mix(1.0, 0.2, u); r.legR.rotation.x = mix(0.5, 0, u);
+          r.body.position.y -= mix(0.3, 0, u);
         }
       } else if (G) {
         auraK = 0.9;
