@@ -1,3 +1,4 @@
+// FILE: src/game/scene/enkiduFx.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // REVISI TOTAL — Efek jurus ENKIDU (Arena Latihan) setara kualitas Gate of Babylon Gilgamesh, warna EMAS BERCAMPUR HIJAU.
 // Semua portal terbuka DI TANAH (tidak ada portal di belakang/udara). Senjata = harta yang sama dengan Gilgamesh (treasury.ts)
 // dengan aura emas + hijau. Rantai = mata rantai emas beraura hijau dengan ujung tombak emas (seperti rantai Enkidu milik Gilgamesh).
@@ -385,6 +386,8 @@ export function createEnkiduFx() {
   const linkJade = inst(new THREE.TorusGeometry(0.16, 0.085, 4, 10), add(JADE, 0.06), LINKS);
   let nl = 0,
     lp = 0;
+  /** REVISI Enuma Elish v2: true selama menggambar ultimate → lapisan aura HIJAU disembunyikan (rantai emas murni) */
+  let noJade = false;
   const chainLine = (
     x1: number,
     y1: number,
@@ -414,7 +417,8 @@ export function createEnkiduFx() {
         o.scale.set(sc * 0.76, sc * 1.28, sc * 1.06);
         o.updateMatrix();
         linkGold.setMatrixAt(nl, o.matrix);
-        o.scale.set(sc * 0.8, sc * 1.3, sc * 1.1);
+        if (noJade) o.scale.setScalar(0);
+        else o.scale.set(sc * 0.8, sc * 1.3, sc * 1.1);
         o.updateMatrix();
         linkJade.setMatrixAt(nl, o.matrix);
       } else {
@@ -891,9 +895,16 @@ export function createEnkiduFx() {
     RAW[nRaw * 3 + 2] = z;
     nRaw++;
   };
-  const pathChain = (frac: number, sc: number, withTip = true, sc0 = -1) => {
+  const pathChain = (frac: number, sc: number, withTip = true, sc0 = -1, cut = 2, band = 0.14) => {
     // sc0 >= 0: ukuran mata rantai menebal halus dari sc0 (pangkal) ke sc (ujung)
-    const scAt = (u: number) => (sc0 < 0 ? sc : sc0 + (sc - sc0) * (u * u * (3 - 2 * u)));
+    // cut < 1: rantai LARUT dari ujung → pangkal (posisi mata rantai DIAM, hanya mengecil & hilang — tidak ditarik balik)
+    const scAt0 = (u: number) => (sc0 < 0 ? sc : sc0 + (sc - sc0) * (u * u * (3 - 2 * u)));
+    const scAt = (u: number) => {
+      if (cut > 1.5) return scAt0(u);
+      const w = Math.max(0, Math.min(1, (u - (cut - band)) / band)),
+        m = 1 - w * w * (3 - 2 * w);
+      return scAt0(u) * m;
+    };
     // haluskan
     let n = 0;
     const put = (x: number, y: number, z: number) => {
@@ -944,11 +955,19 @@ export function createEnkiduFx() {
           ex = px + dx * f,
           ey = py + dy * f,
           ez = pz + dz * f;
-        chainLine(px, py, pz, ex, ey, ez, scAt(total > 0 ? lim / total : 1));
+        const sE = scAt(total > 0 ? lim / total : 1);
+        if (sE > 0.05) chainLine(px, py, pz, ex, ey, ez, sE);
         if (withTip) tipAt(ex, ey, ez, dx, dy, dz, sc);
         return;
       }
-      chainLine(px, py, pz, x, y, z, scAt(total > 0 ? (acc + d * 0.5) / total : 1));
+      const sM = scAt(total > 0 ? (acc + d * 0.5) / total : 1);
+      if (sM > 0.05) chainLine(px, py, pz, x, y, z, sM);
+      // serbuk emas di garis larut
+      if (cut < 1.5 && total > 0) {
+        const uu = (acc + d * 0.5) / total;
+        if (Math.abs(uu - cut + band * 0.5) < band * 0.5 && (i & 1) === 0)
+          glowAt(x, y, z, sc * 0.9, 0xffd977, 0.9);
+      }
       acc += d;
       px = x;
       py = y;
@@ -1192,6 +1211,7 @@ export function createEnkiduFx() {
   meteorGold.scale.setScalar(5.6);
   meteor.add(meteorGold);
   const meteorJade = new THREE.Mesh(meteorBody.geometry, add(JADE, 0.12));
+  meteorJade.visible = false; // REVISI v2: tanpa lapisan hijau di ujung tombak
   meteorJade.scale.setScalar(6.2);
   meteor.add(meteorJade);
   // REVISI v21: kilau emas di titik menyatu rantai kecil → rantai raksasa
@@ -1231,9 +1251,9 @@ export function createEnkiduFx() {
     ngl++;
   };
   // energi emas-kehijauan yang berkumpul di ujung sebelum mata tombak raksasa terbentuk
-  const tipCore = glowSprite(0xe6ff8a, 1, 0),
-    tipHalo = glowSprite(0x7dffb0, 1, 0),
-    forgeFlash = glowSprite(0xc8ffd8, 1, 0);
+  const tipCore = glowSprite(0xfff0b0, 1, 0),
+    tipHalo = glowSprite(0xffc94a, 1, 0),
+    forgeFlash = glowSprite(0xfff4d0, 1, 0);
   root.add(tipCore, tipHalo, forgeFlash);
   let forgeT = 0,
     tipFlashT = 0,
@@ -1243,7 +1263,7 @@ export function createEnkiduFx() {
   let mergeFixSk: unknown = null;
   const meteorGlow = glowSprite(0xffe08a, 14, 0.7);
   meteor.add(meteorGlow);
-  const meteorGlow2 = glowSprite(0x9dffc0, 30, 0.35);
+  const meteorGlow2 = glowSprite(0xffd27a, 30, 0.35);
   meteor.add(meteorGlow2);
   // REVISI: aura EMAS megah — api emas memanjang ke atas, cincin emas berputar di pangkal, kilau emas
   const meteorFlame = Array.from({ length: 5 }, (_, i) => {
@@ -1453,7 +1473,10 @@ export function createEnkiduFx() {
           }
           const hitT0 = s0.hitT ?? -1,
             af0 = hitT0 >= 0 ? s0.t - hitT0 : -1;
-          bundK = af0 < 0 ? sm2(s0.t / 0.6) : 1 - sm2((af0 - ENKIDU.s12.fade * 0.6) / (ENKIDU.s12.fade * 0.6 + 0.3));
+          bundK =
+            af0 < 0
+              ? sm2(s0.t / 0.6)
+              : 1 - sm2((af0 - ENKIDU.s12.hold - ENKIDU.s12.fade * 0.8) / 0.55);
           mergeOk = true;
         } else {
           mergeSk = null;
@@ -1501,10 +1524,8 @@ export function createEnkiduFx() {
           // badan raksasa terbentuk → rantai kecil menipis di dekat titik menyatu (terserap ke rantai utama)
           chainLine(px, py, pz, x, y, z, sc * (1 + u * 0.45) * (1 - 0.5 * bodyK * u));
           // cahaya HIJAU terang mengalir di sepanjang rantai kecil (denyut bergerak ke atas = mengumpulkan energi)
-          if (j % 3 === 0) {
-            const pulse = 0.55 + 0.45 * Math.sin(u * 14 - t * 9 + ph);
-            glowAt(x, y, z, 1.5 + u * 1.6 + convK * 0.8, j % 6 === 0 ? 0x6dffa0 : 0x3ee08a, ext * pulse * (0.6 + 0.5 * convK));
-          }
+          // REVISI v2: cahaya EMAS lembut & stabil (tanpa kelap-kelip hijau)
+          if (j % 4 === 0) glowAt(x, y, z, 1.2 + u * 1.2 + convK * 0.6, 0xffd36a, ext * 0.4 * (0.6 + 0.4 * convK));
           px = x;
           py = y;
           pz = z;
@@ -1512,6 +1533,7 @@ export function createEnkiduFx() {
       };
       void camWorld;
       np = nl = nt = nh = nr = nv = 0;
+      noJade = false;
       ngl = 0;
       tipCore.material.opacity = tipHalo.material.opacity = forgeFlash.material.opacity = 0;
       mergeFlare.material.opacity = 0;
@@ -2124,10 +2146,15 @@ export function createEnkiduFx() {
         const sk = pr.enk.sk;
         const U12 = ENKIDU.s12;
         if (enk && sk && sk.k === 12 && sk.tr && sk.tr.length >= 3) {
+          noJade = true;
           const hitT = sk.hitT ?? -1,
             af = hitT >= 0 ? sk.t - hitT : -1,
-            tipK = af < 0 ? tipF : Math.max(0, 1 - af / 0.35),
-            frac = af < 0 ? bodyK : 1 - sm2(Math.max(0, (af - 0.2) / (U12.fade - 0.2)));
+            // REVISI v2: setelah menghantam, ujung tombak MENANCAP (hold), lalu larut perlahan; badan rantai larut dari
+            // ujung → pangkal (mata rantai tidak bergerak/ditarik balik), baru rantai kecil & portal menghilang.
+            dis = af < 0 ? 0 : sm2(Math.max(0, af - U12.hold) / U12.fade),
+            tipK = af < 0 ? tipF : 1 - sm2(Math.max(0, af - U12.hold) / 0.5),
+            frac = af < 0 ? bodyK : 1,
+            cut = af < 0 ? 2 : 1.14 * (1 - dis);
           const SC = 5.4 * (0.3 + 0.7 * bodyK);
           nRaw = 0;
           const tr = sk.tr,
@@ -2162,7 +2189,8 @@ export function createEnkiduFx() {
               rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
             }
             rawPush(hx, hy, hz);
-            if (frac > 0.005) pathChain(frac, SC, false, bodyK < 0.999 ? Math.min(SC, 1.5 + (SC - 1.5) * bodyK * bodyK) : -1);
+            if (frac > 0.005 && cut > 0)
+              pathChain(frac, SC, false, bodyK < 0.999 ? Math.min(SC, 1.5 + (SC - 1.5) * bodyK * bodyK) : -1, cut);
 
             // Aura energi emas berpilin di badan rantai (warna EMAS, bukan hijau)
             const forging = bodyK < 1 ? Math.sin(bodyK * PI) : 0;
@@ -2179,7 +2207,7 @@ export function createEnkiduFx() {
                 mergeP.z + bz * u + Math.sin(a) * rr,
                 0.9 + (i % 3) * 0.4,
                 0xffdf7a, // EMAS murni, tanpa kelap-kelip hijau
-                (0.35 + forging * 0.9) * (af < 0 ? 1 : frac),
+                (0.35 + forging * 0.9) * (af < 0 ? 1 : (1 - dis) * (u < cut ? 1 : 0)),
               );
             }
           }
@@ -2215,8 +2243,8 @@ export function createEnkiduFx() {
           }
 
           mergeFlare.position.copy(mergeP);
-          mergeFlare.material.opacity = 0.55 * bundK * (0.5 + 0.5 * convK) * (0.85 + Math.sin(t * 9) * 0.15);
-          mergeFlare.scale.setScalar(9 + Math.sin(t * 6) * 0.8);
+          mergeFlare.material.opacity = 0.5 * bundK * (0.5 + 0.5 * convK);
+          mergeFlare.scale.setScalar(9);
 
           // Meteor / Ujung Tombak Raksasa: tepat berada di kepala serangan menukik ke bawah
           meteor.visible = tipK > 0.01;
@@ -2227,7 +2255,7 @@ export function createEnkiduFx() {
             meteor.rotateZ(t * 4);
 
             const solid = tipSolid;
-            meteor.scale.setScalar(tipGS);
+            meteor.scale.setScalar(tipGS * (af < 0 ? 1 : 0.25 + 0.75 * tipK));
             meteorBody.visible = solid > 0.02;
             meteorBody.scale.setScalar(5.2 * Math.max(0.02, solid));
             (meteorGold.material as THREE.MeshBasicMaterial).opacity = (0.55 + 0.4 * (1 - solid)) * f;
@@ -2267,8 +2295,7 @@ export function createEnkiduFx() {
             motes.count = MOTES;
             motes.instanceMatrix.needsUpdate = true;
           }
-        }
-
+          noJade = false;
           // lingkar sasaran di tanah (hanya saat menukik ke pemain di tanah)
           const aimGround = af < 0 && !(sk.air ?? false) && sk.t > U12.leap;
           target.visible = aimGround;
