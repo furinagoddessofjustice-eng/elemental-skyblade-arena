@@ -4057,10 +4057,12 @@ function heracles(): HeroView {
   r.head.position.set(0, 0.665, 0.03);
   r.head.scale.setScalar(0.84);
   // kulit ABU TEMBAGA GELAP seperti batu perunggu (bukan cokelat manusia)
-  const SKIN = 0x3e3735, SKIN2 = 0x2d2827, SKIN3 = 0x524844, VEIN = 0x272221, HAIR = 0x111012, HAIR2 = 0x1e1c1e;
-  const IRON = 0x45464b, IRON2 = 0x9a9ca3, LEATH = 0x2b2624, LEATH2 = 0x211d1c;
-  const DARK = 0x20222a, LOIN = 0x252834, PLATE = 0x6c6e74, PLATE2 = 0x4b4d53;
-  const STONE = 0x4b4641, STONE2 = 0x6d6760, STONE3 = 0x2e2b28;
+  // REVISI v22 (referensi Fate/stay night): kulit COKELAT-ABU keunguan seperti perunggu tua, bayangan otot tegas;
+  // bracer & gelang kaki HITAM bercincin PERAK; pelat rok ABU TERANG persegi; cawat biru-slate gelap; pedang batu HIJAU-ABU.
+  const SKIN = 0x5c4d49, SKIN2 = 0x3f3330, SKIN3 = 0x75645e, VEIN = 0x3b2f2c, HAIR = 0x121013, HAIR2 = 0x232026;
+  const IRON = 0x232328, IRON2 = 0xb4b7bf, LEATH = 0x2d2826, LEATH2 = 0x1e1a19;
+  const DARK = 0x252a38, LOIN = 0x2e3446, PLATE = 0x9a9ca2, PLATE2 = 0x6f7178;
+  const STONE = 0x5a5f50, STONE2 = 0x7b8070, STONE3 = 0x373a31;
   const J = animeBody(r, { skin: SKIN, top: SKIN, arm: SKIN, hand: SKIN2, leg: SKIN, boot: SKIN2, w: 1.6, jointed: true });
   const fores = J.fore, shins = J.shin;
   // ===== torso raksasa
@@ -4126,9 +4128,10 @@ function heracles(): HeroView {
       .aim(shard(0.045, 0.24, 0.2), PLATE2, [0, -0.02, -0.09], [0, 0.6, -0.8])
       .aim(shard(0.026, 0.16, 0.2), PLATE, [0, -0.06, -0.085], [0, 0.35, -0.94])
       // gelang besi tebal bergandengan paku keling di pergelangan
-      .add(new THREE.CylinderGeometry(0.078, 0.076, 0.075, 20), IRON, [0, -0.245, 0])
-      .add(tor(0.078, 0.009, TAU, 20), IRON2, [0, -0.21, 0], [PI / 2, 0, 0])
-      .add(tor(0.077, 0.009, TAU, 20), IRON2, [0, -0.282, 0], [PI / 2, 0, 0])
+      .add(new THREE.CylinderGeometry(0.084, 0.08, 0.1, 20), IRON, [0, -0.24, 0])
+      .add(tor(0.084, 0.011, TAU, 20), IRON2, [0, -0.193, 0], [PI / 2, 0, 0])
+      .add(tor(0.082, 0.009, TAU, 20), IRON2, [0, -0.235, 0], [PI / 2, 0, 0])
+      .add(tor(0.08, 0.011, TAU, 20), IRON2, [0, -0.288, 0], [PI / 2, 0, 0])
       // telapak tangan besar + jari kekar bercakar
       .add(sph(0.07, 16, 12), SKIN2, [0, -0.33, 0.01], Z, [1.0, 1.05, 0.82])
       .add(box(0.1, 0.034, 0.066), SKIN2, [0, -0.355, 0.03]);
@@ -4154,9 +4157,9 @@ function heracles(): HeroView {
       .build(leg);
     const sp = new PB()
       .add(sph(0.078, 14, 10), SKIN, [0, -0.13, -0.035], Z, [1.0, 1.6, 0.9])
-      .add(new THREE.CylinderGeometry(0.07, 0.072, 0.07, 18), IRON, [0, -0.36, -0.004])
-      .add(tor(0.071, 0.008, TAU, 18), IRON2, [0, -0.33, -0.004], [PI / 2, 0, 0])
-      .add(tor(0.072, 0.008, TAU, 18), IRON2, [0, -0.392, -0.004], [PI / 2, 0, 0])
+      .add(new THREE.CylinderGeometry(0.074, 0.076, 0.085, 18), IRON, [0, -0.36, -0.004])
+      .add(tor(0.075, 0.01, TAU, 18), IRON2, [0, -0.322, -0.004], [PI / 2, 0, 0])
+      .add(tor(0.076, 0.01, TAU, 18), IRON2, [0, -0.398, -0.004], [PI / 2, 0, 0])
       .add(sph(0.066, 14, 10), SKIN2, [0, -0.445, 0.045], Z, [1.08, 0.55, 1.75]);
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * TAU;
@@ -4229,6 +4232,11 @@ function heracles(): HeroView {
     const a = PI + (i - 7) * 0.2, sx = Math.sin(a), cz = Math.cos(a), w = (R(i + 20) - 0.5) * 0.12;
     lock([[sx * 0.13, 0.08, cz * 0.12 - 0.05], [sx * 0.22 + w, -0.08, cz * 0.2 - 0.1], [sx * 0.26 - w, -0.3 - R(i + 1) * 0.1, cz * 0.24 - 0.16], [sx * 0.3 + w, -0.52 - R(i + 2) * 0.14, cz * 0.22 - 0.24], [sx * 0.34 + w * 2, -0.66 - R(i + 3) * 0.18, cz * 0.18 - 0.2]], 0.045, i % 2 ? HAIR : HAIR2);
   }
+  // REVISI v22: surai panjang LIAR berkibar ke belakang (seperti referensi) — helai tebal melambai ke belakang-samping
+  for (let i = 0; i < 12; i++) {
+    const sd = i % 2 ? 1 : -1, j = R(i + 140), y = 0.16 - (i >> 1) * 0.06;
+    lock([[sd * 0.1, y, -0.1], [sd * (0.2 + j * 0.05), y + 0.04, -0.26], [sd * (0.3 + j * 0.08), y - 0.02 + j * 0.06, -0.42], [sd * (0.42 + j * 0.1), y + 0.06 + j * 0.08, -0.58], [sd * (0.5 + j * 0.12), y + 0.14 + j * 0.1, -0.7]], 0.05, i % 3 ? HAIR : HAIR2);
+  }
   for (let i = 0; i < 5; i++) {
     // helai pembingkai wajah dari pelipis
     const sd = i % 2 ? 1 : -1, j = R(i + 90);
@@ -4248,29 +4256,34 @@ function heracles(): HeroView {
   const wep = new THREE.Group();
   fores[1]!.add(wep);
   wep.position.set(0, -0.315, 0.01);
+  wep.scale.setScalar(1.08);
+  // REVISI v22: NAMELESS AXE-SWORD seperti referensi — lempeng batu RAKSASA (hampir setinggi Heracles), punggung lurus,
+  // ujung melengkung, permukaan hijau-abu berlumut/gompal, dan SATU sisi tajam bergerigi kasar hitam-putih.
   const blade: [number, number][] = [
-    [-0.06, 0.14], [-0.115, 0.2], [-0.12, 0.32], [-0.1, 0.38], [-0.125, 0.48], [-0.11, 0.6], [-0.13, 0.7], [-0.105, 0.8],
-    [-0.115, 0.9], [-0.085, 0.98], [-0.06, 1.06], [-0.01, 1.11], [0.04, 1.07], [0.075, 1.0], [0.1, 0.92], [0.085, 0.85],
-    [0.11, 0.76], [0.095, 0.66], [0.12, 0.56], [0.1, 0.46], [0.115, 0.36], [0.095, 0.27], [0.11, 0.19], [0.06, 0.14],
+    [-0.06, 0.15], [-0.085, 0.3], [-0.092, 0.6], [-0.097, 0.9], [-0.1, 1.18], [-0.085, 1.36], [-0.035, 1.47],
+    [0.04, 1.5], [0.12, 1.46], [0.175, 1.34], [0.2, 1.12], [0.212, 0.86], [0.2, 0.6], [0.172, 0.38], [0.125, 0.22], [0.06, 0.15],
   ];
   const wp = new PB()
     .add(plate(blade, 0.07, 0.012), STONE)
-    // punggung bilah lebih tebal (kesan lempeng batu)
-    .add(plate(blade.map(([x, y]) => [x * 0.55, y * 0.985 + 0.01] as [number, number]), 0.1, 0.01), STONE3)
-    // gompal & retakan di permukaan
-    .add(box(0.04, 0.012, 0.11), STONE3, [-0.04, 0.42, 0], [0, 0, 0.5])
-    .add(box(0.05, 0.01, 0.11), STONE3, [0.03, 0.66, 0], [0, 0, -0.7])
-    .add(box(0.035, 0.01, 0.11), STONE3, [-0.02, 0.86, 0], [0, 0, 0.9]);
-  // tepi tajam yang lebih terang & gerigi
+    // punggung bilah lebih tebal (kesan lempeng batu) di sisi punggung
+    .add(plate(blade.map(([x, y]) => [x * 0.5 - 0.03, y * 0.985 + 0.01] as [number, number]), 0.095, 0.01), STONE3);
+  // noda lumut & gompal di permukaan
   for (let k = 0; k < 9; k++) {
-    const y = 0.2 + k * 0.095;
-    for (const sd of [-1, 1]) wp.aim(cone(0.018, 0.05 + R(k * 3 + sd) * 0.03, 4), STONE2, [sd * (0.105 + R(k + sd) * 0.015), y, 0], [sd, 0.25, 0]);
+    const y = 0.3 + k * 0.13, x = -0.02 + R(k + 11) * 0.12;
+    wp.add(box(0.05 + R(k + 3) * 0.05, 0.012, 0.078), k % 2 ? STONE3 : STONE2, [x, y, 0], [0, 0, (R(k + 7) - 0.5) * 1.6]);
   }
-  // pangkal: kerah besi kasar + gagang terbalut kulit + pommel batu
-  wp.add(box(0.16, 0.05, 0.11), IRON, [0, 0.13, 0])
-    .add(new THREE.CylinderGeometry(0.03, 0.033, 0.27, 12), LEATH2, [0, -0.02, 0]);
-  for (let k = 0; k < 6; k++) wp.add(tor(0.034, 0.007, TAU, 12), LEATH, [0, 0.09 - k * 0.042, 0], [PI / 2, 0, 0.3]);
-  wp.add(oct(0.05), STONE, [0, -0.17, 0], [0.4, 0.3, 0]);
+  // gerigi tajam kasar di sisi tajam: gigi HITAM dengan kilap PUTIH di ujung (seperti referensi)
+  for (let k = 0; k < 15; k++) {
+    const y = 0.24 + k * 0.078, e2 = y < 0.38 ? 0.15 + (y - 0.24) * 0.35 : y > 1.12 ? 0.2 - (y - 1.12) * 0.25 : 0.205;
+    const len = 0.06 + R(k * 5 + 2) * 0.05;
+    wp.aim(cone(0.024, len, 4), 0x141419, [e2, y, 0], [1, -0.35, 0]);
+    wp.aim(cone(0.009, len * 0.55, 4), 0xdfe4ea, [e2 + len * 0.45, y - len * 0.16, 0], [1, -0.35, 0]);
+  }
+  // pangkal: kerah besi kasar + gagang panjang terbalut kulit + pommel batu
+  wp.add(box(0.2, 0.05, 0.11), IRON, [0.03, 0.13, 0])
+    .add(new THREE.CylinderGeometry(0.03, 0.033, 0.3, 12), LEATH2, [0, -0.04, 0]);
+  for (let k = 0; k < 7; k++) wp.add(tor(0.034, 0.007, TAU, 12), LEATH, [0, 0.09 - k * 0.04, 0], [PI / 2, 0, 0.3]);
+  wp.add(oct(0.05), STONE, [0, -0.2, 0], [0.4, 0.3, 0]);
   wp.build(wep);
   // jejak merah pada bilah saat menebas (aditif)
   const bladeGlow = new THREE.Mesh(plate(blade.map(([x, y]) => [x * 1.12, y * 1.01] as [number, number]), 0.02, 0), new THREE.MeshBasicMaterial({ color: 0xff1a10, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -4313,7 +4326,9 @@ function heracles(): HeroView {
       wep.rotation.set(PI / 2 + 1.05, 0, 0);
       r.body.position.set(0, bob * 0.05 - 0.04 * still + breath * 0.008, 0);
       r.body.rotation.set(0, 0, 0);
-      let auraK = rage ? 1 : 0.25, slashK = 0;
+      // REVISI v22: aura makin pekat tiap nyawa God Hand hilang; nyawa tinggal 1 → aura menyeramkan (penuh)
+      const lostL = Math.max(0, HERC.god.lives - X.lives), lastLife = X.lives <= 1 && g.active === 11;
+      let auraK = rage ? 1.5 : lastLife ? 1.6 : 0.25 + lostL * 0.05, slashK = 0;
       const k = a.k, C = X.charge, G = X.guard, N = X.nine;
       const roarPose = (u: number) => {
         r.torso.rotation.x = mix(r.torso.rotation.x, -0.35, u); r.head.rotation.x = mix(r.head.rotation.x, -0.65, u);
@@ -4467,20 +4482,20 @@ function heracles(): HeroView {
       });
       bladeGlow.material.opacity = Math.max(G && G.ct < 0 ? 0.3 : 0, slashK * 0.75);
       // mata menyala lebih terang saat mengamuk
-      const eg = (rage || N ? 1 : 0.65) + Math.sin(t * 9) * 0.12;
-      for (const s of eyeGlow) { s.material.opacity = eg; s.scale.setScalar(rage || N ? 0.16 : 0.11); }
+      const eg = (rage || N || lastLife ? 1 : 0.65) + Math.sin(t * 9) * 0.12;
+      for (const s of eyeGlow) { s.material.opacity = eg; s.scale.setScalar(lastLife ? 0.22 : rage || N ? 0.16 : 0.11); }
       if (X.reviveT <= 0) reviveS.material.opacity = 0;
       // aura hitam-merah: asap gelap naik + nyala merah berputar
       darkS.forEach((s, i) => {
         const u = (t * 0.55 + i / darkS.length) % 1, a2 = i * 2.4 + t * 0.8;
         s.position.set(Math.sin(a2) * 0.42, 0.15 + u * 1.9, Math.cos(a2) * 0.34);
-        s.scale.setScalar(0.6 + u * 0.7);
-        s.material.opacity = auraK * 0.4 * Math.sin(u * PI);
+        s.scale.setScalar((0.6 + u * 0.7) * (auraK > 1 ? 1.45 : 1));
+        s.material.opacity = Math.min(0.85, auraK * 0.4) * Math.sin(u * PI);
       });
       redS.forEach((s, i) => {
         const u = (t * 0.8 + i / redS.length) % 1, a2 = -i * 2.1 - t * 1.6;
         s.position.set(Math.sin(a2) * 0.36, 0.2 + u * 1.7, Math.cos(a2) * 0.3);
-        s.scale.setScalar(0.35 + (1 - u) * 0.4);
+        s.scale.setScalar((0.35 + (1 - u) * 0.4) * (auraK > 1 ? 1.4 : 1));
         s.material.opacity = Math.min(1, auraK * 0.55) * Math.sin(u * PI);
       });
       const P = r.root.position;
