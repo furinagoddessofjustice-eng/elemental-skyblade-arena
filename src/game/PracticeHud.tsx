@@ -179,6 +179,16 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
   const C = ENKIDU.clash;
   const ask = c.ph === 0 || c.ph === 2;
   const mash = c.ph === 1 || c.ph === 3 || c.ph === 4;
+  if (c.ph === 6) {
+    const w = (c.win ?? 0) > 0;
+    return (
+      <div className="pointer-events-none absolute bottom-44 right-3 z-30">
+        <p className={`rounded-md border px-2 py-1 text-right font-display text-[10px] font-black tracking-wider shadow ${w ? "border-[#ffd257]/70 bg-[#5a4008]/80 text-[#fff1c0]" : "border-emerald-300/70 bg-emerald-950/80 text-emerald-100"}`}>
+          {w ? "GATE OF BABYLON MENDOMINASI! ENKIDU −50% HP" : "AGE OF BABYLON MENANG! GILGAMESH JATUH −50% HP"}
+        </p>
+      </div>
+    );
+  }
   if (!ask && !mash) return null;
   const left = Math.max(0, Math.ceil(C.wait - c.t));
   const enuma = c.ph >= 2;
