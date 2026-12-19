@@ -2418,6 +2418,9 @@ export const GIL_EA_SK = {
     hover: 2.6,
     push: 7,
     gain: 1.6,
+    /** REVISI v21: slow BERAT pada musuh yang terkena laser (gerak ×0,25) selama 2,5 dtk setelah tick terakhir */
+    slowMul: 0.25,
+    slowDur: 2.5,
   },
   /** REVISI: R = terjangan PUSARAN Ea beruntun (gaya pusaran Arthur, lebih megah: topan merah-hitam + petir). Satu tekan = `dashes` terjangan. */
   /** REVISI: R ditekan MANUAL sampai 5× — tiap tekan = satu terjangan. Luncuran lebih pelan (`dash` dtk) tapi jauh lebih
@@ -2623,7 +2626,8 @@ export const ENKIDU = {
     charge: 2.0,
     fall: 0.9,
     /** REVISI v14: tinggi dinerf (34 → 20) agar lengkung rantai raksasa terlihat utuh dari jauh */
-    height: 20,
+    /** REVISI v21: lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
+    height: 30,
     homing: 7.5,
     /** REVISI v14 rantai menyambung: condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
      *  jarak titik jejak, radius tusukan ke udara, lama rantai memudar (ujung → pangkal) & portal menutup */
@@ -2689,7 +2693,8 @@ export const ENKIDU = {
     dist: 46,
     gilUp: 8,
     gilSpan: 36,
-    charge: 2.6,
+    /** REVISI v21: 2,6 → 5,2 dtk — fase mengisi kini memutar urutan Enuma Elish PLAYABLE (portal kaki → Ea → badai → putar) */
+    charge: 5.2,
     push: 2.8,
     /** REVISI v14: ledakan lebih lama — rantai Enkidu yang menang tetap di langit lalu memudar dari ujung ke portal */
     boom: 4.4,
