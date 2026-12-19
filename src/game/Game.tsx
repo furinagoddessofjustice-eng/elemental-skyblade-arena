@@ -32,6 +32,7 @@ import {
   clashHeight,
   clashKnock,
   type PracticeAI,
+  ZONE_NAME_SHORT,
 } from "./engine";
 import { createFrameProbe } from "./performance";
 import { cam, held, input, joy, keys } from "./input";
@@ -71,6 +72,7 @@ import {
   ascension,
   BASE_HP,
   ENKIDU,
+  HERC_HERO,
 } from "./rules";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
@@ -78,6 +80,7 @@ import { createRegionFx } from "./scene/regionFx";
 import { createDendroFx } from "./scene/dendroFx";
 import { createHydroFx } from "./scene/hydroFx";
 import { createPyroFx } from "./scene/pyroFx";
+import { createHeracleFx } from "./scene/heracleFx";
 import { createAnaFrostFx } from "./scene/anaFrostFx";
 import { createGilEaFx } from "./scene/gilEaFx";
 import { createEaStrikeFx } from "./scene/eaStrikeFx";
@@ -133,6 +136,8 @@ const NUM_COLORS = [
   "#38a6ff",
   // 11: Xbalaque (Pyro) — JINGGA API
   "#ff7a1f",
+  // 12: HERO BARU Berserker Heracles (Physical) — HITAM pekat ber-pendar merah darah
+  "#0a0406",
 ];
 const _proj = new THREE.Vector3();
 /** HP: antialias dimatikan (hemat memori GPU besar, mencegah crash). */
@@ -400,6 +405,13 @@ function syncHud() {
     gilEaEnergy: g.gilEaEnergy ?? 0,
     practice: practiceStats(g),
     xbalAura: g.xbal.auraT,
+    hercRevives: Math.max(0, g.herc.lives - 1),
+    hercRage: g.herc.rageT,
+    hercGuard: !!g.herc.guard && g.herc.guard.ct < 0,
+    hercRes: g.herc.res
+      .map((v, z) => (v > 0 ? `${ZONE_NAME_SHORT[z] ?? ""} ${Math.round(v * 100)}%` : ""))
+      .filter(Boolean)
+      .join(" · "),
     pegasus: g.peg?.t ?? 0,
     plunge: g.plunge !== null,
     envLabel,
@@ -444,6 +456,7 @@ function Scene({
   // REVISI: efek air Firman sebelumnya TIDAK pernah dipasang ke scene (skill Firman tak terlihat) — sekarang dirender
   const hydroFx = useMemo(createHydroFx, []);
   const pyroFx = useMemo(createPyroFx, []);
+  const heracleFx = useMemo(createHeracleFx, []);
   // REVISI Anastasya R: ARENA BEKU off-field 10 dtk
   const anaFrostFx = useMemo(createAnaFrostFx, []);
   // REVISI Gilgamesh playable: Enuma Elish dengan sinematik setara World Boss Gilgamesh
@@ -558,7 +571,7 @@ function Scene({
     gcam.current += ((gilSky ? 1 : 0) - gcam.current) * (1 - Math.exp(-2.5 * dt));
     // REVISI: saat Enuma Elish kamera IKUT Gilgamesh naik & turun (target = tinggi tubuhnya), sedikit mundur agar Ea & hempasan terlihat
     tgt.current.y +=
-      (p.y * (1 - 0.1 * gcam.current) + CAM_HEIGHT + bossFraming * 2.5 - tgt.current.y) *
+      (p.y * (1 - 0.1 * gcam.current) + CAM_HEIGHT + (game.active === HERC_HERO ? 0.55 : 0) + bossFraming * 2.5 - tgt.current.y) *
       (xbalSky ? 1 - Math.exp(-14 * dt) : gilSky ? 1 - Math.exp(-9 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
@@ -568,7 +581,9 @@ function Scene({
       (portrait ? 1.25 : 1) *
       Math.max(cam.zoom, worldBoss ? 1.65 : 1) *
       (1 + xcam.current * 1.1) *
-      (1 + gcam.current * 0.85);
+      (1 + gcam.current * 0.85) *
+      // Heracles 1,45× lebih tinggi: kamera sedikit mundur agar tubuh & senjatanya tetap utuh di layar
+      (game.active === HERC_HERO ? 1.14 : 1);
     const cp = Math.cos(cam.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
@@ -863,6 +878,7 @@ function Scene({
       dendroFx.root.visible =
       hydroFx.root.visible =
       pyroFx.root.visible =
+      heracleFx.root.visible =
         !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
     guard("kingFx", () => kingFx.update(game, t, c));
@@ -871,6 +887,7 @@ function Scene({
     guard("dendroFx", () => dendroFx.update(game, t, c));
     guard("hydroFx", () => hydroFx.update(game, t, c));
     guard("pyroFx", () => pyroFx.update(game, t, c));
+    guard("heracleFx", () => heracleFx.update(game, t, c));
     guard("gilEaFx", () => {
       if (lobby) gilEaFx.root.visible = false;
       else gilEaFx.update(game, t, c);
@@ -932,8 +949,10 @@ function Scene({
                     ? "0 0 3px #062a5a, 1px 1px 0 #062a5a, 0 0 8px #6fd0ff99"
                     : n.c === 11
                       ? "0 0 3px #4a0f02, 1px 1px 0 #4a0f02, 0 0 8px #ffb04a99"
-                      : "";
-          el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : "";
+                      : n.c === 12
+                        ? "0 0 2px #ff2a1a, 0 0 6px #d0101a, 1px 1px 0 #ff3a2a, -1px -1px 0 #7a0008"
+                        : "";
+          el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : n.c === 12 ? "0.6px #ff3a2acc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
         el.style.display = "block";
@@ -969,6 +988,7 @@ function Scene({
       <primitive object={dendroFx.root} />
       <primitive object={hydroFx.root} />
       <primitive object={pyroFx.root} />
+      <primitive object={heracleFx.root} />
       <primitive object={anaFrostFx.root} />
       <primitive object={gilEaFx.root} />
       <primitive object={eaStrikeFx.root} />
