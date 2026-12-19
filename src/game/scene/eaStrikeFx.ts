@@ -5,6 +5,7 @@
 //  · petir merah TIPIS bercabang menjalar dari bilah Ea; saat Energi Ea PENUH: Ea diselimuti aura emas-merah & petir hitam.
 // Murni membaca g.gilEaHits / g.gilEaEnergy; pool tetap & dibatasi.
 import * as THREE from "three";
+import { clashPlayableEa } from "./clashPlayable";
 import type { Game } from "../engine";
 import { GIL_EA } from "../rules";
 import { glowSprite } from "./builders";
@@ -80,7 +81,7 @@ export function createEaStrikeFx() {
       red.n = 0; black.n = 0;
       arcs.forEach((a) => (a.g.visible = false)); streaks.forEach((s) => (s.visible = false));
       drills.forEach((d) => (d.g.visible = false)); vort.forEach((v) => (v.g.visible = false));
-      const on = g.active === 4 && !!g.gilEaKey && !g.ea && g.phase === "playing";
+      const on = g.active === 4 && !!g.gilEaKey && !g.ea && g.phase === "playing" && !clashPlayableEa(g);
       tipGlow.material.opacity = goldGlow.material.opacity = 0;
       if (!on) { red.geo.setDrawRange(0, 0); black.geo.setDrawRange(0, 0); eaBasicTip.ok = false; return; }
       let ai = 0, si = 0, di = 0, vi = 0;
