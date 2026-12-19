@@ -156,4 +156,31 @@ describe("Berserker Heracles (Physical)", () => {
     for (let i = 0; i < 600 && g.phase === "playing"; i++) { g.p.iframe = 0; step(g, input, 1 / 60); }
     expect(g.phase).toBe("dead");
   });
+  it("REVISI v3: E Titan Ram knocks enemies back — world boss included", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    const e = front(g, 9);
+    e.kind = 2; e.r = 2;
+    const z0 = e.z;
+    input.skill = true; step(g, input, 1 / 60); input.skill = false;
+    run(g, input, 2);
+    expect(e.z).toBeGreaterThan(z0 + 1);
+    expect(g.herc.scars.length).toBeGreaterThan(0);
+  });
+  it("REVISI v3: counter is a 3-hit combo and R cooldown is short", () => {
+    expect(HEROES[HERC_HERO]!.rCd).toBeLessThanOrEqual(3);
+    expect(HERC.r.hits.length).toBe(3);
+  });
+  it("REVISI v3: Rampage speeds up attacks", () => {
+    expect(HERC.t.spd).toBeGreaterThan(0);
+  });
+  it("REVISI v3: Nine Lives leaves slash scars on the ground", () => {
+    const { g, input } = arena();
+    g.p.iframe = 999;
+    front(g, 4);
+    g.active = HERC_HERO;
+    input.burst = true; step(g, input, 1 / 60); input.burst = false;
+    run(g, input, HERC.q.stance + HERC.q.n * HERC.q.gap + 0.3);
+    expect(g.herc.scars.length).toBeGreaterThanOrEqual(HERC.q.n);
+  });
 });
