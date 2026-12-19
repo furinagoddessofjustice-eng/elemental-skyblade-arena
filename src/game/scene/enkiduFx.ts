@@ -1283,6 +1283,10 @@ export function createEnkiduFx() {
     ...wJade,
   ];
   const camWorld = new THREE.Vector3();
+  // REVISI v20 ENUMA ELISH: titik MENYATU — rantai-rantai kecil dari portal naik & bertemu di sini, lalu dari titik ini ke
+  // atas baru menjadi SATU rantai raksasa (ukuran mata rantai = kerah ujung tombak raksasa)
+  const mergeP = new THREE.Vector3();
+  const MERGE_H = 8;
   return {
     root,
     update(g: Game, t: number, _dt: number, cam?: THREE.Camera) {
@@ -1297,8 +1301,25 @@ export function createEnkiduFx() {
       V.form = pr?.enk.form ?? 0;
       V.guard = pr?.enk.guardT ?? 0;
       V.vuln = pr?.enk.vulnT ?? 0;
+      V.clash = pr?.clash?.ph ?? 0;
       if (cam) cam.getWorldQuaternion(camQ);
       else camQ.identity();
+      let mergeOk = false,
+        mergeIdx = -1;
+      {
+        const s0 = pr?.enk.sk;
+        if (enk && s0 && s0.k === 12 && s0.tr && s0.tr.length >= 3) {
+          const tr0 = s0.tr;
+          for (let i = 0; i < tr0.length / 3; i++)
+            if (tr0[i * 3 + 1]! >= MERGE_H) {
+              mergeIdx = i;
+              break;
+            }
+          if (mergeIdx >= 0) mergeP.set(tr0[mergeIdx * 3]!, tr0[mergeIdx * 3 + 1]!, tr0[mergeIdx * 3 + 2]!);
+          else mergeP.set(enk.x, enk.y + 1, enk.z);
+          mergeOk = true;
+        }
+      }
       void camWorld;
       np = nl = nt = nh = nr = nv = 0;
       ng = na = nc = nrk = ncr = 0;
@@ -1765,8 +1786,13 @@ export function createEnkiduFx() {
               // REVISI: SEMUA portal melepas rantai (dulu hanya separuh → ada portal kosong tanpa rantai)
               if (enk) {
                 const ext = sm2((v.t - (v.s % 6) * 0.05) / 0.7);
-                if (ext > 0.01)
-                  curveChain(v.x, 0, v.z, enk.x, enk.y + 1, enk.z, ext, 1.2, t * 4 + v.s, 1.6, 0.3);
+                // REVISI v20: rantai KECIL dari tiap portal menuju titik menyatu (bukan langsung ke tubuh Enkidu)
+                if (ext > 0.01) {
+                  const mx = mergeOk ? mergeP.x : enk.x,
+                    my = mergeOk ? mergeP.y : enk.y + 1,
+                    mz = mergeOk ? mergeP.z : enk.z;
+                  curveChain(v.x, 0, v.z, mx, my, mz, ext, 1.2, t * 4 + v.s, 1.0, 0.3);
+                }
               }
               // REVISI: rumput tipis & tanaman kecil tumbuh DI LUAR portal (melewati cincin giok), bukan di atas portal
               grassRing(v.x, v.z, v.r * 3.6, 9, sm2(v.t / 0.6) * Math.max(0, fade) * 1.3, v.s);
@@ -1904,17 +1930,32 @@ export function createEnkiduFx() {
             grow = Math.min(1, sk.t / 0.5),
             tipK = af < 0 ? grow : Math.max(0, 1 - af / 0.35),
             frac = af < 0 ? 1 : 1 - sm2(Math.max(0, (af - 0.2) / (U12.fade - 0.2)));
-          const SC = 3.2 * (0.6 + 0.4 * grow);
+          // REVISI v20: rantai raksasa seukuran kerah ujung tombak (MS 7) & hanya dari titik menyatu ke atas;
+          // di bawahnya = berkas rantai kecil dari portal yang berpilin lalu bertemu di titik menyatu
+          const SC = 5.4 * (0.55 + 0.45 * grow);
           nRaw = 0;
           const tr = sk.tr,
             m = tr.length / 3,
-            stp = Math.max(1, Math.ceil(m / 130));
-          for (let i = 0; i < m; i += stp) rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+            i0 = Math.max(0, mergeIdx),
+            stp = Math.max(1, Math.ceil((m - i0) / 130));
+          if (mergeIdx >= 0) for (let i = i0; i < m; i += stp) rawPush(tr[i * 3]!, tr[i * 3 + 1]!, tr[i * 3 + 2]!);
+          {
+            const bk = af < 0 ? sm2(sk.t / 0.6) : Math.min(1, frac * 4),
+              ox0 = sk.ox ?? tr[0]!,
+              oz0 = sk.oz ?? tr[2]!;
+            if (bk > 0.01)
+              for (let i = 0; i < 7; i++) {
+                const a = (i / 7) * TAU + t * 0.6;
+                curveChain(ox0 + Math.cos(a) * 3.6, 0.1, oz0 + Math.sin(a) * 3.6, mergeP.x, mergeP.y, mergeP.z, bk, 1.6, t * 2.5 + i * 0.9, 1.3 + (i % 2) * 0.35, 0.25);
+              }
+          }
           const hx = af < 0 ? enk.x : tr[tr.length - 3]!,
             hy = af < 0 ? enk.y : tr[tr.length - 2]!,
             hz = af < 0 ? enk.z : tr[tr.length - 1]!;
-          rawPush(hx, hy, hz);
-          if (frac > 0.005) pathChain(frac, SC, false);
+          if (mergeIdx >= 0) {
+            rawPush(hx, hy, hz);
+            if (frac > 0.005) pathChain(frac, SC, false);
+          }
           meteor.visible = tipK > 0.01;
           if (meteor.visible) {
             const f = tipK;
