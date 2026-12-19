@@ -28,6 +28,7 @@ import {
   practiceCast,
   practiceClash,
   practiceClashPress,
+  setPracticeAuto,
   clashHeight,
   type PracticeAI,
 } from "./engine";
@@ -318,6 +319,11 @@ export function practiceClashStart() {
 }
 export function practiceClashButton() {
   practiceClashPress(game);
+  syncHud();
+}
+/** REVISI MODE AI: Gilgamesh (AI) vs Enkidu (AI) */
+export function practiceAuto(on: boolean) {
+  setPracticeAuto(game, on);
   syncHud();
 }
 /** Keluar dari arena latihan tanpa menyentuh simpanan story. */
