@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { playableEaGrip, playableEaTip } from "./gilEaFx";
 import { clashEa } from "./clashFx";
 import { eaBasicGrip, eaBasicTip } from "./eaStrikeFx";
+import { clashPlayableEa } from "./clashPlayable";
 /** REVISI v17: petir Ea lama tidak dipakai (diganti petir HD di gilEaFx). */
 const LEGACY_EA_ARCS = false as boolean;
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -2471,7 +2472,7 @@ export function createEntities() {
 
     // PASIF Ea Terbangun: kirim posisi ujung & genggaman Ea ke eaStrikeFx (petir merah tipis / aura energi penuh)
     eaBasicTip.ok = eaBasicGrip.ok = false;
-    if (g.gilEaKey && !g.ea && !g.gilBreak && g.active === 4 && eaTip && eaGrip) {
+    if (g.gilEaKey && !g.ea && !g.gilBreak && g.active === 4 && eaTip && eaGrip && !clashPlayableEa(g)) {
       eaTip.updateWorldMatrix(true, false); eaTip.getWorldPosition(eaPoint);
       eaBasicTip.x = eaPoint.x; eaBasicTip.y = eaPoint.y; eaBasicTip.z = eaPoint.z; eaBasicTip.ok = true;
       eaGrip.getWorldPosition(eaPoint); eaBasicGrip.x = eaPoint.x; eaBasicGrip.y = eaPoint.y; eaBasicGrip.z = eaPoint.z; eaBasicGrip.ok = true;
@@ -2498,7 +2499,8 @@ export function createEntities() {
     // REVISI v13: petir Ea memudar selama `hold` & HILANG sebelum Gilgamesh turun (tidak ikut terbawa ke bawah)
     const eaEnd = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold;
     // REVISI v17: petir lama (kotak bergetar & halo merah tebal) DIMATIKAN — petir HD alami kini digambar di gilEaFx.
-    const eaOn = !!g.ea && g.active === 4 && g.ea.t < eaEnd;
+    const eaQ = g.ea ?? clashPlayableEa(g); // REVISI v21: adu Enuma Elish memakai ulti playable
+    const eaOn = !!eaQ && g.active === 4 && eaQ.t < eaEnd;
     eaCharge.visible = false;
     if (eaOn && eaTip) {
       eaTip.updateWorldMatrix(true, false);
