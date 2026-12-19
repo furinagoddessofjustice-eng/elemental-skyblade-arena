@@ -2,6 +2,7 @@
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
 import { playableEaGrip, playableEaTip } from "./gilEaFx";
+import { clashEa } from "./clashFx";
 import { eaBasicGrip, eaBasicTip } from "./eaStrikeFx";
 /** REVISI v17: petir Ea lama tidak dipakai (diganti petir HD di gilEaFx). */
 const LEGACY_EA_ARCS = false as boolean;
@@ -2474,6 +2475,18 @@ export function createEntities() {
       eaTip.updateWorldMatrix(true, false); eaTip.getWorldPosition(eaPoint);
       eaBasicTip.x = eaPoint.x; eaBasicTip.y = eaPoint.y; eaBasicTip.z = eaPoint.z; eaBasicTip.ok = true;
       eaGrip.getWorldPosition(eaPoint); eaBasicGrip.x = eaPoint.x; eaBasicGrip.y = eaPoint.y; eaBasicGrip.z = eaPoint.z; eaBasicGrip.ok = true;
+    }
+    // REVISI v20: adu Enuma Elish vs Enkidu — kirim ujung & genggaman Ea ke clashFx (berkas keluar dari ujung Ea)
+    {
+      const clp = g.practice?.clash;
+      clashEa.ok = false;
+      if (clp && clp.ph >= 3 && clp.ph <= 5 && g.active === 4 && eaTip) {
+        eaTip.updateWorldMatrix(true, false); eaTip.getWorldPosition(eaPoint);
+        clashEa.tx = eaPoint.x; clashEa.ty = eaPoint.y; clashEa.tz = eaPoint.z;
+        if (eaGrip) { eaGrip.getWorldPosition(eaPoint); clashEa.gx = eaPoint.x; clashEa.gy = eaPoint.y; clashEa.gz = eaPoint.z; }
+        else { clashEa.gx = clashEa.tx; clashEa.gy = clashEa.ty; clashEa.gz = clashEa.tz; }
+        clashEa.ok = true;
+      }
     }
     // T "Hempasan Aura Ea": kirim posisi ujung Ea ke gilEaFx
     if (g.gilBreak && !g.ea && g.active === 4 && eaTip) {
