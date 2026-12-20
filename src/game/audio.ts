@@ -658,7 +658,7 @@ const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 // ================================================================
 /** REVISI v9: instrumen khas Nusantara (gamelan saron, bonang, suling) & Jepang (koto, shakuhachi). */
 /** REVISI LOBBY: + harpa Celtic, tin whistle, santur Persia & ney (seruling buluh Timur Tengah). */
-type Inst = "pad" | "choir" | "bell" | "pluck" | "oud" | "lead" | "erhu" | "brass" | "flute" | "gamelan" | "bonang" | "suling" | "koto" | "shaku" | "suona" | "guzheng" | "lyre" | "strings" | "harp" | "whistle" | "santur" | "ney";
+type Inst = "pad" | "choir" | "bell" | "pluck" | "oud" | "lead" | "erhu" | "brass" | "flute" | "gamelan" | "bonang" | "suling" | "koto" | "shaku" | "suona" | "guzheng" | "lyre" | "strings" | "harp" | "whistle" | "santur" | "ney" | "qanun" | "neyS";
 interface Theme {
   bpm: number;
   /** Akor per birama: nada pertama = akar (dimainkan bass), sisanya untuk pad & ostinato. */
@@ -993,6 +993,34 @@ function playInst(bus: AudioNode, inst: Inst, n: number, t: number, dur: number,
       const ng = ctx.createGain(); env(ng, t, vol * 0.55, 0.1, Math.max(0.12, dur * 0.7), 0.25);
       s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.5);
     }
+  } else if (inst === "qanun") {
+    // REVISI v5 QANUN (kecapi Arab 3 senar per nada): petikan jernih & berkilau, gema panjang. Nada panjang dimainkan
+    //  dengan TREMOLO (rish) yang meredup — ciri khas qanun — tanpa desis/derau sama sekali.
+    const sus = Math.min(2.2, 1.1 + dur * 0.5);
+    const pluckQ = (t0: number, v: number) => {
+      const gq = ctx!.createGain(), fl = ctx!.createBiquadFilter(); fl.type = "lowpass";
+      fl.frequency.setValueAtTime(6200, t0); fl.frequency.exponentialRampToValueAtTime(1400, t0 + sus * 0.5);
+      env(gq, t0, v, 0.002, 0.01, sus); fl.connect(gq).connect(bus);
+      osc(fl, "triangle", f, t0, t0 + sus, -4); osc(fl, "triangle", f, t0, t0 + sus, 5); osc(fl, "sine", f * 2, t0, t0 + sus * 0.5, 2);
+    };
+    pluckQ(t, vol);
+    if (dur > 0.7) { const n2 = Math.min(7, Math.floor((dur - 0.15) / 0.11)); for (let k = 1; k <= n2; k++) pluckQ(t + k * 0.11, vol * (0.55 - k * 0.05)); }
+  } else if (inst === "neyS") {
+    // REVISI v5 NEY LEMBUT (lobby): nada bulat & merdu — desah napas hanya sekilas di awal (tidak "gersak"), vibrato
+    //  pelan yang masuk perlahan, sendokan nada halus khas maqam.
+    env(g, t, vol, 0.1, dur * 0.9, 0.35); g.connect(bus);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = Math.min(5000, f * 4); lp.connect(g);
+    const o = osc(lp, "sine", f, t, t + dur + 0.4);
+    o.frequency.setValueAtTime(f * 0.97, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.14);
+    if (dur > 0.35) vibrato(o, t, t + dur + 0.4, 4.6, 14, 0.35);
+    const g2 = ctx.createGain(); g2.gain.value = 0.18; g2.connect(lp); osc(g2, "triangle", f * 2, t, t + dur + 0.4);
+    const g3 = ctx.createGain(); g3.gain.value = 0.06; g3.connect(lp); osc(g3, "sine", f * 3, t, t + dur + 0.4);
+    if (noiseBuf) {
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(6000, f * 2); bp.Q.value = 5;
+      const ng = ctx.createGain(); env(ng, t, vol * 0.1, 0.03, 0.04, 0.1);
+      s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.2);
+    }
   } else if (inst === "koto") {
     // REVISI: koto (kecapi Jepang) lebih INDAH — senar sutra dipetik kuku (tsume): transien petikan, harmonik berlapis yang
     //  meredup tidak serempak (harmonik atas lebih cepat), resonansi badan kayu kiri, gema panjang, dan tekukan nada
@@ -1256,69 +1284,63 @@ const Lc = {
   Eb: [51, 63, 67, 70], Bb: [46, 62, 65, 70], E: [52, 64, 68, 71], Bm: [47, 59, 62, 66], A: [45, 57, 64, 69], Db: [49, 61, 65, 68],
   Fm: [41, 60, 65, 68], Ab: [44, 60, 63, 68], Cmaj: [48, 60, 64, 67],
 };
+// REVISI v5: akor tambahan untuk maqam hijaz pada G & nahawand pada D
+const Lg = { G: [43, 59, 62, 67], Ab: [44, 60, 63, 68], A7: [45, 61, 64, 69], Bbm: [46, 61, 65, 70], F2: [41, 60, 65, 69], E: [52, 64, 68, 71] };
+/** REVISI v5: 6 lagu lobby bernuansa Timur Tengah & Babilonia — 16 birama per putaran × 3 putaran (± 2–3 menit),
+ *  instrumen jernih & merdu (qanun, ney lembut, oud, lira, santur, gesek & paduan suara), tanpa desis "pasir". */
 const LOBBY_THEMES: Theme[] = [
-  // 0 · CELTIC — Mists of Avalon (D dorian): tin whistle di atas harpa yang mengalir, bodhrán lembut
-  { bpm: 84, chords: [Lc.Dm, Lc.C, Lc.Dm, Lc.Am, Lc.F, Lc.C, Lc.G, Lc.Am], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
-    melody: ["D5 . E5 F5 A5 . G5 F5", "E5 . C5 . E5 G5 . .", "F5 . E5 D5 A5 . D6 .", "C6 . A5 . E5 . . .",
-             "F5 . A5 . C6 . A5 G5", "E5 . G5 . C6 . G5 E5", "D5 . F5 . G5 . B5 .", "A5 . . . - . . ."],
-    lead: "whistle", leadVol: 0.05, arp: "01231321", arpInst: "harp", arpVol: 0.03, pad: "strings", padVol: 0.016,
-    drums: { t: "X..x..x." }, fill: { t: "X..x.xxx" } },
-  // 1 · CELTIC — Highland Dawn (G mayor, irama jig): riang, harpa & whistle, bodhrán berderap
-  { bpm: 112, chords: [Lc.Gh, Lc.Em, Lc.Cw, Lc.D, Lc.Gh, Lc.Cw, Lc.Am, Lc.D], bass: "0..0..0.", bassType: "triangle", bassVol: 0.05,
-    melody: ["G5 A5 B5 . D6 . B5 G5", "E5 . G5 . B5 . A5 G5", "E5 G5 C6 . B5 A5 G5 .", "F#5 . A5 . D6 . . .",
-             "B5 . D6 B5 A5 G5 A5 B5", "C6 . E6 . D6 C6 B5 .", "A5 . C6 . B5 A5 G5 E5", "F#5 . D5 . - . . ."],
-    lead: "whistle", leadVol: 0.048, arp: "0-1-2-1-", arpInst: "harp", arpVol: 0.03, pad: "strings", padVol: 0.014,
-    drums: { t: "X..x.x..", h: "x.xx.xx." }, fill: { t: "X.x.xxxx" } },
-  // 2 · ARABIAN — Sands of Al-Andalus (D hijaz): ney bernapas, petikan oud, darbuka
-  { bpm: 88, chords: [Lc.D, Lc.D, Lc.Gm, Lc.Cm, Lc.Bb, Lc.Eb, Lc.D, Lc.D], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
-    melody: ["D5 . Eb5 . F#5 . G5 .", "A5 . . G5 F#5 . Eb5 D5", "G5 . A5 . Bb5 . A5 G5", "C6 . Bb5 . A5 . G5 .",
-             "Bb5 . A5 . G5 . F#5 G5", "Eb5 . G5 . Bb5 . . .", "A5 . G5 . F#5 . Eb5 .", "D5 . . . - . . ."],
-    lead: "ney", leadVol: 0.055, arp: "01210121", arpInst: "oud", arpVol: 0.028, pad: "strings", padVol: 0.014,
-    drums: { d: "D..TD.T." }, fill: { d: "D.TTDTTT" } },
-  // 3 · ARABIAN — Caravan of Stars (E hijaz, irama maqsum): seruling & oud melintasi gurun malam
-  { bpm: 100, chords: [Lc.E, [41, 60, 65, 69], Lc.E, Lc.Dm, Lc.Am, Lc.E, [41, 60, 65, 69], Lc.E], bass: "0.0..0..", bassType: "triangle", bassVol: 0.055,
-    melody: ["E5 F5 G#5 . A5 . G#5 F5", "E5 . . . F5 . A5 .", "B5 . C6 . B5 A5 G#5 .", "A5 . F5 . D5 . . .",
-             "A5 . B5 C6 D6 . C6 B5", "B5 . A5 G#5 F5 . G#5 .", "A5 . G#5 F5 E5 . F5 .", "E5 . . . - . . ."],
-    lead: "flute", leadVol: 0.05, arp: "0-1-2-1-", arpInst: "oud", arpVol: 0.032, pad: "pad", padVol: 0.012,
-    drums: { d: "D.TD.DT.", k: "x......." }, fill: { d: "D.TTDTTT" } },
-  // 4 · CHINESE — Jade Pavilion (G pentatonik): erhu syahdu, guzheng mengalir, gong istana
-  { bpm: 76, chords: [Lc.Gh, Lc.Em, Lc.Cw, Lc.D, Lc.Gh, Lc.Am, Lc.Em, Lc.Gh], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
-    melody: ["D5 . E5 . G5 . A5 .", "B5 . . A5 G5 . E5 .", "E5 . G5 . A5 . . .", "D5 . . . - . . .",
-             "G5 . A5 . B5 . D6 .", "E6 . D6 B5 A5 . . .", "G5 . E5 . D5 . E5 .", "G5 . . . - . . ."],
-    lead: "erhu", leadVol: 0.05, arp: "0-2-1-3-", arpInst: "guzheng", arpVol: 0.032, pad: "pad", padVol: 0.012,
-    drums: { t: "X.......", h: "....x..." }, gongEvery: 4 },
-  // 5 · CHINESE — Moonlit Lotus (D pentatonik): guzheng solo di kolam teratai, lonceng & gesek lembut
-  { bpm: 66, chords: [Lc.D, Lc.Bm, Lc.G, Lc.A, Lc.D, Lc.G, Lc.Bm, Lc.D], bass: "0.......", bassType: "triangle", bassVol: 0.05,
-    melody: ["A5 . B5 . D6 . . .", "B5 . A5 . F#5 . . .", "E5 . F#5 . A5 . B5 .", "A5 . . . E5 . . .",
-             "F#5 . A5 . B5 . D6 E6", "D6 . B5 . A5 . . .", "F#5 . E5 . D5 . E5 .", "D5 . . . - . . ."],
-    lead: "guzheng", leadVol: 0.07, arp: "0---2---", arpInst: "bell", arpVol: 0.02, pad: "strings", padVol: 0.016,
-    drums: {}, gongEvery: 8 },
-  // 6 · JAPANESE — Sakura Breeze (tangga nada in): shakuhachi berbisik, petikan koto, kelopak berguguran
-  { bpm: 72, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "0.......", bassType: "triangle", bassVol: 0.05,
-    melody: ["D5 . . Eb5 G5 . . .", "A5 . Bb5 . A5 . G5 .", "G5 . A5 . D6 . . .", "A5 . . . - . . .",
-             "Bb5 . A5 . G5 . Eb5 .", "D5 . Eb5 . G5 . . .", "A5 . G5 . Eb5 . D5 .", "D5 . . . - . . ."],
-    lead: "shaku", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "koto", arpVol: 0.022, pad: "strings", padVol: 0.013,
-    drums: { t: "X......." } },
-  // 7 · JAPANESE — Dawn over Fuji (tangga nada yo): koto cerah & taiko membangun semangat fajar
-  { bpm: 96, chords: [Lc.Em, Lc.Gh, Lc.Am, Lc.Em, Lc.Gh, Lc.Dsus, Lc.Am, Lc.Em], bass: "0...0.0.", bassType: "triangle", bassVol: 0.055,
-    melody: ["E5 . G5 A5 B5 . A5 G5", "D6 . B5 . A5 . G5 .", "A5 . B5 . E6 . D6 B5", "B5 . . . - . . .",
-             "G5 A5 B5 . D6 . E6 .", "D6 . B5 . A5 . . .", "E5 . G5 . A5 . B5 A5", "E5 . . . - . . ."],
-    lead: "koto", leadVol: 0.075, arp: "01230123", arpInst: "koto", arpVol: 0.018, pad: "pad", padVol: 0.011,
-    drums: { t: "X..x.X..", k: "x...x..." }, fill: { t: "X.x.XxXx" } },
-  // 8 · PERSIAN — Gardens of Persepolis (dastgah Shur): ney & santur di taman istana, tombak berirama
-  { bpm: 80, chords: [Lc.Dm, Lc.Eb, Lc.Dm, Lc.Cm, Lc.Bb, Lc.Gm, Lc.Eb, Lc.Dm], bass: "0...0.0.", bassType: "triangle", bassVol: 0.055,
-    melody: ["D5 . Eb5 . F5 . G5 .", "G5 . F5 . Eb5 . D5 .", "A5 . G5 . F5 . Eb5 F5", "G5 . . . Eb5 . . .",
-             "F5 . G5 . A5 . Bb5 .", "Bb5 . A5 . G5 . . .", "G5 . F5 . Eb5 . F5 .", "D5 . . . - . . ."],
-    lead: "ney", leadVol: 0.055, arp: "01213121", arpInst: "santur", arpVol: 0.026, pad: "strings", padVol: 0.014,
-    drums: { d: "D..TD.T." }, fill: { d: "D.TTDTTT" } },
-  // 9 · PERSIAN — Nights of Isfahan (dastgah Chahargah): santur memimpin, paduan suara lirih di malam berbintang
-  { bpm: 70, chords: [Lc.Cmaj, Lc.Db, Lc.Cmaj, Lc.Fm, Lc.Ab, Lc.G, Lc.Db, Lc.Cmaj], bass: "0...0...", bassType: "triangle", bassVol: 0.05,
-    melody: ["G5 . Ab5 . B5 . C6 .", "Db6 . C6 . Ab5 . F5 .", "E5 . G5 . C6 . B5 .", "C6 . . . Ab5 . . .",
-             "Ab5 . G5 . F5 . E5 .", "F5 . G5 . B5 . D6 .", "Db6 . C6 . B5 . Ab5 .", "C6 . . . - . . ."],
-    lead: "santur", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "oud", arpVol: 0.022, pad: "choir", padVol: 0.016,
+  // 0 · BABYLONIAN — Gates of Uruk (C hijaz): ney lembut di atas lira Ur, paduan suara kuil, timpani & gong perunggu
+  { bpm: 72, chords: [Lc.C, Lc.C, Lc.Db, Lc.C, Lc.Fm, Lc.Db, Lc.C, Lc.C, Lg.Bbm, Lc.Fm, Lc.Db, Lc.C, Lc.Fm, Lc.Db, Lc.C, Lc.C], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
+    melody: ["C5 . . . Db5 . E5 .", "F5 . E5 . Db5 . C5 .", "Db5 . . F5 E5 . Db5 .", "C5 . . . - . . .",
+             "F5 . G5 . Ab5 . G5 F5", "E5 . F5 . Db5 . . .", "E5 . F5 G5 . . E5 .", "C5 . . . - . G4 .",
+             "Bb4 . C5 . Db5 . F5 .", "Ab5 . G5 F5 E5 . F5 .", "Db5 . E5 . F5 . G5 .", "E5 . . . - . . .",
+             "C6 . Bb5 . Ab5 . G5 .", "F5 . Ab5 . G5 . Db5 .", "E5 . F5 . E5 . Db5 .", "C5 . . . - . . ."],
+    lead: "neyS", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "lyre", arpVol: 0.026, pad: "choir", padVol: 0.016,
+    drums: { timp: "x.......", d: "....D..." }, fill: { timp: "x...x.x.", d: "D...D.TT" }, gongEvery: 8 },
+  // 1 · BABYLONIAN — Hanging Gardens (A nahawand): qanun bertremolo, oud mengalun, gesek hangat, darbuka lembut
+  { bpm: 84, chords: [Lc.Am, Lc.Am, Lc.Dm, Lg.E, Lc.F, Lc.Dm, Lg.E, Lc.Am, Lc.F, Lc.G, Lc.C, Lc.Am, Lc.Dm, Lg.E, Lc.Am, Lc.Am], bass: "0...0.0.", bassType: "triangle", bassVol: 0.05,
+    melody: ["E5 . A5 . B5 . C6 .", "B5 . A5 . G#5 . A5 .", "F5 . A5 . D6 . C6 B5", "B5 . . . G#5 . E5 .",
+             "A5 . C6 . F6 . E6 D6", "D6 . C6 . A5 . F5 .", "G#5 . A5 . B5 . D6 .", "C6 . B5 . A5 . . .",
+             "C6 . A5 . F5 . A5 .", "B5 . G5 . D5 . G5 .", "E5 . G5 . C6 . E6 .", "D6 . C6 . A5 . . .",
+             "F5 . A5 . D6 . F6 .", "E6 . D6 . B5 . G#5 .", "A5 . B5 C6 B5 . G#5 .", "A5 . . . - . . ."],
+    lead: "qanun", leadVol: 0.06, arp: "01210121", arpInst: "oud", arpVol: 0.022, pad: "strings", padVol: 0.016,
+    drums: { d: "D...T.T." }, fill: { d: "D.T.DTTT" } },
+  // 2 · DESERT · DARBUKA (request) — Caravan of the Darbuka (D hijaz, irama maqsum): darbuka & riq berderap,
+  //     ostinato oud, qanun & ney bersahutan melintasi bukit pasir di bawah bintang
+  { bpm: 104, chords: [Lc.D, Lc.D, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.D, Lc.D, Lc.Bb, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.Eb, Lc.D, Lc.D], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
+    melody: ["D5 . Eb5 F#5 G5 . F#5 Eb5", "D5 . . . A4 . D5 .", "Eb5 . F#5 . G5 . A5 Bb5", "A5 . G5 F#5 Eb5 . D5 .",
+             "G5 . A5 Bb5 C6 . Bb5 A5", "G5 . Eb5 . C5 . Eb5 .", "F#5 . G5 A5 G5 F#5 Eb5 .", "D5 . . . - . . .",
+             "Bb5 . A5 . Bb5 C6 D6 .", "C6 . Bb5 . G5 . Eb5 .", "F#5 G5 A5 . D6 . A5 .", "Bb5 . A5 G5 . . D5 .",
+             "C6 . Bb5 A5 G5 . Eb5 .", "G5 . Bb5 . Eb6 . D6 C6", "Bb5 A5 G5 F#5 Eb5 . F#5 .", "D5 . . . - . D5 ."],
+    lead: "qanun", leadVol: 0.058, arp: "0.10.12.", arpInst: "oud", arpVol: 0.026, pad: "strings", padVol: 0.012,
+    drums: { d: "DT.TD.T.", h: "..x...x.", k: "x...x..." }, fill: { d: "D.TTDTTT" } },
+  // 3 · SUFI — Whirling Dervish (G hijaz): ney sufi yang khusyuk, santur, paduan suara & daf berdenyut seperti tarian berputar
+  { bpm: 92, chords: [Lg.G, Lg.G, Lg.Ab, Lg.G, Lc.Cm, Lg.Ab, Lg.G, Lg.G, Lc.Fm, Lc.Cm, Lg.Ab, Lg.G, Lc.Cm, Lg.Ab, Lg.G, Lg.G], bass: "0..0..0.", bassType: "triangle", bassVol: 0.055,
+    melody: ["G4 . . . Ab4 . B4 .", "C5 . B4 . Ab4 . G4 .", "Ab4 . . C5 B4 . Ab4 .", "G4 . . . - . . .",
+             "C5 . D5 . Eb5 . D5 C5", "B4 . C5 . Ab4 . . .", "B4 . C5 D5 . . B4 .", "G4 . . . - . D5 .",
+             "F5 . Eb5 . D5 . C5 .", "Eb5 . D5 C5 B4 . C5 .", "Ab4 . B4 . C5 . D5 .", "B4 . . . - . . .",
+             "G5 . F5 . Eb5 . D5 .", "C5 . Eb5 . D5 . Ab4 .", "B4 . C5 . B4 . Ab4 .", "G4 . . . - . . ."],
+    lead: "neyS", leadVol: 0.065, arp: "0-1-2-1-", arpInst: "santur", arpVol: 0.022, pad: "choir", padVol: 0.018,
+    drums: { t: "X..x..x.", h: "....x..." }, fill: { t: "X..xx.xx" } },
+  // 4 · ARABIAN — Moon over the Euphrates (E hijaz): nokturno santur & lira, gesek lembut di tepi sungai malam
+  { bpm: 66, chords: [Lg.E, Lg.F2, Lg.E, Lc.Dm, Lc.Am, Lg.F2, Lg.E, Lg.E, Lc.Dm, Lc.Am, Lg.F2, Lg.E, Lc.Dm, Lg.F2, Lg.E, Lg.E], bass: "0...0...", bassType: "triangle", bassVol: 0.05,
+    melody: ["B4 . . . C5 . B4 .", "A5 . . . G#5 . F5 .", "E5 . F5 . G#5 . A5 .", "B5 . . . - . . .",
+             "C6 . B5 . A5 . E5 .", "F5 . A5 . C6 . . .", "B5 . A5 G#5 F5 . G#5 .", "E5 . . . - . . .",
+             "D5 . F5 . A5 . D6 .", "C6 . B5 . A5 . E5 .", "F5 . G#5 . A5 . C6 .", "B5 . . . G#5 . . .",
+             "A5 . F5 . D5 . F5 .", "A5 . C6 . D6 . C6 .", "B5 . A5 . G#5 . F5 .", "E5 . . . - . . ."],
+    lead: "santur", leadVol: 0.058, arp: "0---2-1-", arpInst: "lyre", arpVol: 0.022, pad: "strings", padVol: 0.017,
+    drums: { d: "D......T" }, fill: { d: "D...D.TT" } },
+  // 5 · ARABIAN — Lament of Ishtar (D nahawand): gesek ekspresif, qanun bertremolo, paduan suara & darbuka pelan
+  { bpm: 76, chords: [Lc.Dm, Lc.Dm, Lc.Gm, Lg.A7, Lc.Bb, Lc.Gm, Lg.A7, Lc.Dm, Lc.F, Lc.C, Lc.Dm, Lg.A7, Lc.Gm, Lg.A7, Lc.Dm, Lc.Dm], bass: "0...0.0.", bassType: "triangle", bassVol: 0.055,
+    melody: ["A4 . D5 . E5 . F5 .", "E5 . D5 . C#5 . D5 .", "Bb4 . D5 . G5 . F5 E5", "E5 . . . C#5 . A4 .",
+             "D5 . F5 . Bb5 . A5 G5", "G5 . F5 . D5 . Bb4 .", "C#5 . E5 . G5 . F5 E5", "D5 . . . - . . .",
+             "A5 . . C6 A5 . F5 .", "G5 . E5 . C5 . E5 .", "F5 . A5 . D6 . C6 A5", "E5 . . . - . . .",
+             "Bb5 . A5 . G5 . D5 .", "E5 . G5 . C#6 . A5 .", "A5 . G5 F5 E5 . C#5 .", "D5 . . . - . . ."],
+    lead: "strings", leadVol: 0.05, arp: "01231321", arpInst: "qanun", arpVol: 0.02, pad: "choir", padVol: 0.016,
     drums: { d: "D...D.T." }, fill: { d: "D.T.DTTT" } },
 ];
-const LOBBY_REPS = 2;            // tiap lagu = 8 birama × 2 (± 35–60 dtk), putaran ke-2 melodi naik 1 oktaf di 4 birama terakhir
+const LOBBY_REPS = 3;            // REVISI v5: 16 birama × 3 putaran (± 2–3 mnt). Putaran 2: gesek menggandakan melodi; putaran 3: klimaks naik 1 oktaf
+const LOBBY_SR = 32000;          // render 32 kHz (cukup untuk musik ini) → memori buffer ±35% lebih hemat di HP
 const lobbyCache = new Map<number, AudioBuffer>();
 const lobbyRendering = new Map<number, Promise<AudioBuffer | null>>();
 let lobbyBus: GainNode | null = null;
@@ -1336,7 +1358,7 @@ function renderLobbyTrack(i: number): Promise<AudioBuffer | null> {
   const th = LOBBY_THEMES[i]!, sr = ctx.sampleRate, sd = 60 / th.bpm / 2, steps = th.chords.length * 8 * LOBBY_REPS;
   const len = steps * sd + 4;    // + ekor gema
   let off: OfflineAudioContext;
-  try { off = new Off(1, Math.ceil(len * sr), sr); } catch { return Promise.resolve(null); }
+  try { off = new Off(1, Math.ceil(len * LOBBY_SR), LOBBY_SR); } catch { try { off = new Off(1, Math.ceil(len * sr), sr); } catch { return Promise.resolve(null); } }
   const prevCtx = ctx, prevCache = melodyCache;
   try {
     ctx = off as unknown as AudioContext; introMuteSteps = 32;   // 4 birama intro tanpa perkusi
@@ -1354,14 +1376,22 @@ function renderLobbyTrack(i: number): Promise<AudioBuffer | null> {
     bus.gain.setValueAtTime(0.0001, 0); bus.gain.linearRampToValueAtTime(1, sd * 8);
     bus.gain.setValueAtTime(1, (steps - 16) * sd); bus.gain.linearRampToValueAtTime(0.0001, steps * sd + 1.5);
     const base = th.melody.map(parseBar);
-    // putaran ke-2: 4 birama terakhir naik 1 oktaf utuh (bila tidak terlalu tinggi) → klimaks sebelum lagu memudar
+    // putaran terakhir: separuh akhir naik 1 oktaf utuh (bila tidak terlalu tinggi) → klimaks sebelum lagu memudar
+    const half = th.melody.length / 2;
     const lift = th.melody.map((b, bi) => {
       const bar = parseBar(b), top = Math.max(0, ...bar.map((x) => x[1]));
-      return bi >= 4 && top + 12 <= 93 ? bar.map(([st, n, l]) => [st, n + 12, l] as [number, number, number]) : bar;
+      return bi >= half && top + 12 <= 93 ? bar.map(([st, n, l]) => [st, n + 12, l] as [number, number, number]) : bar;
     });
+    const cyc = th.chords.length * 8;
     for (let s2 = 0; s2 < steps; s2++) {
-      melodyCache = s2 >= steps / 2 ? lift : base;
+      const rep2 = Math.floor(s2 / cyc);
+      melodyCache = rep2 >= LOBBY_REPS - 1 && LOBBY_REPS > 1 ? lift : base;
       scheduleStep(th, bus, s2 * sd + 0.001, s2);
+      // putaran ke-2 dst: seksi gesek menggandakan nada panjang melodi 1 oktaf di bawah → lebih penuh & merdu
+      if (rep2 >= 1 && th.lead !== "strings") {
+        const bar = Math.floor(s2 / 8) % th.chords.length, ii = s2 % 8;
+        for (const [st, n, l] of base[bar] ?? []) if (st === ii && l >= 2) playInst(bus, "strings", n - 12, s2 * sd + 0.001, sd * l, th.leadVol * 0.32);
+      }
     }
   } catch { return Promise.resolve(null); }
   finally { ctx = prevCtx; melodyCache = prevCache; introMuteSteps = 0; }
