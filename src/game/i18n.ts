@@ -6,7 +6,7 @@ export const LANG_NAME: Record<Lang, string> = { en: "English", id: "Bahasa Indo
 
 type Entry = Record<Lang, string>;
 const D = {
-  tagline: { en: "Legends of the Five Realms", id: "Legenda Lima Peradaban", zh: "五大文明传说", ja: "五つの文明の伝説", ar: "أساطير الحضارات الخمس" },
+  tagline: { en: "Legends Across Every Realm", id: "Legenda Lintas Dunia", zh: "跨越万界的传说", ja: "全世界をめぐる伝説", ar: "أساطير عبر كل العوالم" },
   play: { en: "PLAY", id: "MAIN", zh: "开始游戏", ja: "プレイ", ar: "العب" },
   playSub: { en: "Choose chapter & region", id: "Pilih chapter & wilayah", zh: "选择章节与区域", ja: "章と地域を選択", ar: "اختر الفصل والمنطقة" },
   heroes: { en: "HEROES", id: "HERO", zh: "英雄", ja: "ヒーロー", ar: "الأبطال" },
@@ -99,7 +99,7 @@ const D = {
   inParty: { en: "IN PARTY", id: "DI PARTY", zh: "已在队伍", ja: "加入中", ar: "في الفريق" },
   join: { en: "ADD", id: "MASUK", zh: "加入", ja: "加入", ar: "أضف" },
   controls: { en: "WASD move · Click attack · E skill · R/T skills · Q burst · Space dash · 1–3 switch hero", id: "WASD gerak · Klik serang · E skill · R/T skill · Q burst · Spasi dash · 1–3 ganti hero", zh: "WASD 移动 · 点击攻击 · E 技能 · R/T 技能 · Q 爆发 · 空格 冲刺 · 1–3 切换英雄", ja: "WASD 移動 · クリック 攻撃 · E スキル · R/T スキル · Q 奥義 · Space ダッシュ · 1–3 交代", ar: "WASD حركة · نقر هجوم · E مهارة · R/T مهارات · Q انفجار · مسافة اندفاع · 1–3 تبديل" },
-  version: { en: "Season I · Five Realms", id: "Season I · Lima Peradaban", zh: "第一赛季 · 五大文明", ja: "シーズンI · 五つの文明", ar: "الموسم الأول · الحضارات الخمس" },
+  version: { en: "Season I · World of Legends", id: "Season I · Dunia Para Legenda", zh: "第一赛季 · 传奇世界", ja: "シーズンI · 伝説の世界", ar: "الموسم الأول · عالم الأساطير" },
 } satisfies Record<string, Entry>;
 
 export type TKey = keyof typeof D;
