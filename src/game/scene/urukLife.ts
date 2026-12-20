@@ -1,0 +1,599 @@
+// REVISI JELAJAH URUK — KEHIDUPAN KOTA: warga Uruk beraktivitas (berjalan di jalan & pasar, menjunjung guci, pedagang di
+// kios, petani di ladang), KERETA KUDA mondar-mandir di jalan prosesi / jalan melingkar / jalan luar tembok, penjaga
+// Gerbang Ishtar, serta AULA SINGGASANA: RAJA GILGAMESH duduk di singgasana emas, para penjaga istana & pelayannya SIDURI.
+// Warga digambar dengan InstancedMesh (≈9 draw call untuk seratusan orang); dibuat hanya saat kamera mendekati kota.
+import * as THREE from "three";
+import { cone, cyl, sph, outline, type V3 } from "./builders";
+import { merge, put, rng } from "./oasisKit";
+import { gilgamesh } from "./heroes";
+import * as W from "../urukWorld";
+
+const PI = Math.PI,
+  TAU = PI * 2;
+const Z: V3 = [0, 0, 0];
+const { CY } = W;
+export interface UrukLife {
+  group: THREE.Group;
+  update(t: number, dt: number, cam: THREE.Vector3, camF: number, camS: number): void;
+}
+/** yaw dunia dari arah lokal kota (df, ds) */
+const yawOfLocal = (df: number, ds: number) => Math.atan2(W.FX * df + W.SX * ds, W.FZ * df + W.SZ * ds);
+const lit = (vc = true) => new THREE.MeshLambertMaterial({ vertexColors: vc });
+
+// ---------------------------------------------------------------- rute: disampel ulang tiap ±1,5 m, tinggi lantai dihitung sekali
+interface Path {
+  x: Float32Array;
+  z: Float32Array;
+  y: Float32Array;
+  c: Float32Array;
+  len: number;
+  loop: boolean;
+}
+function samplePath(rt: W.Route): Path {
+  const xs: number[] = [],
+    zs: number[] = [];
+  for (let i = 0; i < rt.pts.length - 1; i++) {
+    const [ax, az] = rt.pts[i]!,
+      [bx, bz] = rt.pts[i + 1]!,
+      n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5));
+    for (let k = 0; k < n; k++) {
+      xs.push(ax + ((bx - ax) * k) / n);
+      zs.push(az + ((bz - az) * k) / n);
+    }
+  }
+  const last = rt.pts[rt.pts.length - 1]!;
+  xs.push(last[0]);
+  zs.push(last[1]);
+  const N = xs.length,
+    x = new Float32Array(xs),
+    z = new Float32Array(zs),
+    y = new Float32Array(N),
+    c = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const fl = W.exploreFloor(x[i]!, z[i]!);
+    y[i] = fl >= W.BLOCK ? CY : Math.max(0, fl);
+    if (i) c[i] = c[i - 1]! + Math.hypot(x[i]! - x[i - 1]!, z[i]! - z[i - 1]!);
+  }
+  return { x, z, y, c, len: c[N - 1]!, loop: rt.loop };
+}
+const _pp = { x: 0, y: 0, z: 0, yaw: 0 };
+function pathAt(p: Path, u: number, dir: number) {
+  let lo = 0,
+    hi = p.c.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (p.c[m]! <= u) lo = m;
+    else hi = m;
+  }
+  const seg = p.c[hi]! - p.c[lo]! || 1,
+    w = Math.min(1, Math.max(0, (u - p.c[lo]!) / seg));
+  _pp.x = p.x[lo]! + (p.x[hi]! - p.x[lo]!) * w;
+  _pp.z = p.z[lo]! + (p.z[hi]! - p.z[lo]!) * w;
+  _pp.y = p.y[lo]! + (p.y[hi]! - p.y[lo]!) * w;
+  const dx = (p.x[hi]! - p.x[lo]!) * dir,
+    dz = (p.z[hi]! - p.z[lo]!) * dir;
+  _pp.yaw = Math.atan2(dx, dz);
+  return _pp;
+}
+const angLerp = (a: number, b: number, k: number) => a + ((((b - a + PI * 3) % TAU) - PI) * k);
+
+// ---------------------------------------------------------------- bagian tubuh warga (putih → diwarnai per instance)
+function partGeos() {
+  const g = (fn: (L: THREE.BufferGeometry[]) => void) => {
+    const L: THREE.BufferGeometry[] = [];
+    fn(L);
+    return merge(L);
+  };
+  const WH = 0xffffff;
+  return {
+    kilt: g((L) => {
+      put(L, cyl(0.19, 0.27, 0.92, 10), WH, [0, 0.96, 0]);
+      put(L, sph(0.2, 10, 6), WH, [0, 1.38, 0], Z, [1.25, 0.45, 0.85]);
+    }),
+    gown: g((L) => {
+      put(L, new THREE.LatheGeometry([new THREE.Vector2(0.001, 0.04), new THREE.Vector2(0.34, 0.04), new THREE.Vector2(0.27, 0.5), new THREE.Vector2(0.2, 1.0), new THREE.Vector2(0.2, 1.38), new THREE.Vector2(0.12, 1.46), new THREE.Vector2(0.001, 1.47)], 12), WH);
+    }),
+    head: g((L) => {
+      put(L, cyl(0.06, 0.07, 0.16, 7), WH, [0, 1.47, 0]);
+      put(L, sph(0.13, 12, 9), WH, [0, 1.62, 0.005], Z, [0.92, 1.05, 1]);
+      put(L, sph(0.03, 5, 4), WH, [0, 1.6, 0.13]);
+    }),
+    hairM: g((L) => {
+      put(L, new THREE.SphereGeometry(0.137, 12, 8, 0, TAU, 0, PI * 0.55), WH, [0, 1.625, -0.01]);
+    }),
+    hairW: g((L) => {
+      put(L, new THREE.SphereGeometry(0.142, 12, 8, 0, TAU, 0, PI * 0.6), WH, [0, 1.63, -0.012]);
+      put(L, new THREE.BoxGeometry(0.24, 0.46, 0.07), WH, [0, 1.42, -0.12]);
+      put(L, sph(0.07, 7, 5), WH, [0, 1.72, -0.11]);
+    }),
+    beard: g((L) => {
+      put(L, new THREE.BoxGeometry(0.17, 0.16, 0.08), WH, [0, 1.5, 0.1]);
+    }),
+    leg: g((L) => {
+      put(L, cyl(0.07, 0.055, 0.5, 7), WH, [0, -0.25, 0]);
+      put(L, new THREE.BoxGeometry(0.1, 0.06, 0.2), WH, [0, -0.52, 0.04]);
+    }),
+    arm: g((L) => {
+      put(L, cyl(0.055, 0.045, 0.56, 7), WH, [0, -0.28, 0]);
+      put(L, sph(0.055, 6, 5), WH, [0, -0.6, 0]);
+    }),
+    load: g((L) => {
+      put(L, cyl(0.15, 0.11, 0.28, 9), WH, [0, 1.92, 0]);
+      put(L, sph(0.16, 9, 6), WH, [0, 1.98, 0], Z, [1, 0.6, 1]);
+      put(L, new THREE.TorusGeometry(0.1, 0.03, 4, 10), WH, [0, 1.78, 0], [PI / 2, 0, 0]);
+    }),
+  };
+}
+const CLOTH = [0xe8e0cc, 0xdccca4, 0xe8e0cc, 0x2a3e7a, 0x9a2a22, 0xc0902a, 0x4a6a3a, 0x7a4a8a, 0xf0ece0];
+const SKIN = [0xb07a50, 0x9a6a44, 0xc08a5e, 0x8a5a38];
+const HAIR = [0x1a120c, 0x2a1a10, 0x140e0a, 0x3a2414];
+const LOADC = [0xa0603a, 0x8a5a30, 0xc8b090];
+
+// ---------------------------------------------------------------- penjaga Babilonia (helm perunggu, tunik, perisai, tombak)
+function guardGeo(tunic: number) {
+  const L: THREE.BufferGeometry[] = [];
+  const SK = 0xb07a50,
+    BR = 0xc0903a,
+    DK = 0x1a120c;
+  for (const lg of [-1, 1]) {
+    put(L, cyl(0.075, 0.06, 0.55, 7), SK, [lg * 0.1, 0.3, 0]);
+    put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [lg * 0.1, 0.04, 0.04]);
+    put(L, cyl(0.085, 0.075, 0.2, 7), 0x5a3a20, [lg * 0.1, 0.16, 0]);
+  }
+  put(L, cyl(0.21, 0.3, 0.5, 12), tunic, [0, 0.78, 0]);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * TAU;
+    put(L, new THREE.BoxGeometry(0.06, 0.08, 0.02), 0xe0b048, [Math.sin(a) * 0.3, 0.55, Math.cos(a) * 0.3], [0, a, 0]);
+  }
+  put(L, cyl(0.2, 0.22, 0.48, 12), tunic, [0, 1.25, 0]);
+  put(L, cyl(0.23, 0.23, 0.08, 12), 0xe0b048, [0, 1.02, 0]);
+  put(L, sph(0.22, 10, 6), 0xb8a070, [0, 1.42, 0], Z, [1.25, 0.5, 0.9]); // bahu berlapis
+  put(L, new THREE.BoxGeometry(0.3, 0.34, 0.04), BR, [0, 1.27, 0.2]); // pelindung dada
+  put(L, cyl(0.06, 0.07, 0.14, 7), SK, [0, 1.52, 0]);
+  put(L, sph(0.13, 12, 9), SK, [0, 1.66, 0.005]);
+  put(L, new THREE.BoxGeometry(0.2, 0.22, 0.1), DK, [0, 1.53, 0.09]); // janggut ikal
+  for (let k = 0; k < 4; k++) put(L, cyl(0.022, 0.022, 0.2, 4), DK, [(k - 1.5) * 0.045, 1.42, 0.12]);
+  put(L, cone(0.145, 0.32, 12), BR, [0, 1.86, 0]); // helm runcing
+  put(L, cyl(0.15, 0.15, 0.05, 12), BR, [0, 1.72, 0]);
+  put(L, sph(0.02, 4, 3), DK, [0.045, 1.67, 0.12]);
+  put(L, sph(0.02, 4, 3), DK, [-0.045, 1.67, 0.12]);
+  // lengan
+  put(L, cyl(0.055, 0.05, 0.55, 7), SK, [0.27, 1.14, 0.02], [0.1, 0, 0.12]);
+  put(L, cyl(0.055, 0.05, 0.55, 7), SK, [-0.26, 1.18, 0.12], [-0.7, 0, -0.08]);
+  // perisai bundar (lengan kiri) & tombak tegak (tangan kanan)
+  put(L, cyl(0.42, 0.42, 0.05, 18), BR, [0.38, 1.1, 0.12], [0, 0, PI / 2]);
+  put(L, sph(0.08, 8, 6), 0xe0b048, [0.42, 1.1, 0.12]);
+  put(L, new THREE.TorusGeometry(0.4, 0.025, 4, 18), 0xe0b048, [0.405, 1.1, 0.12], [0, PI / 2, 0]);
+  put(L, cyl(0.025, 0.025, 2.7, 5), 0x4a3422, [-0.3, 1.35, 0.32]);
+  put(L, cone(0.06, 0.28, 6), 0xd8d8d0, [-0.3, 2.82, 0.32]);
+  return merge(L);
+}
+// ---------------------------------------------------------------- SIDURI (pelayan setia Raja): gaun putih berpanel biru, rambut gelap panjang, lempeng tanah liat
+function siduriGeo() {
+  const L: THREE.BufferGeometry[] = [];
+  const SK = 0xe8c4a0,
+    WH = 0xf4f0e6,
+    BL = 0x34509a,
+    GD = 0xe0b048,
+    HR = 0x2a1810;
+  put(L, new THREE.LatheGeometry([new THREE.Vector2(0.001, 0.02), new THREE.Vector2(0.36, 0.02), new THREE.Vector2(0.3, 0.45), new THREE.Vector2(0.22, 0.95), new THREE.Vector2(0.18, 1.02)], 18), WH);
+  put(L, new THREE.BoxGeometry(0.26, 0.9, 0.03), BL, [0, 0.5, 0.29], [-0.08, 0, 0]); // panel biru depan
+  put(L, cyl(0.2, 0.19, 0.08, 14), GD, [0, 1.02, 0]); // sabuk emas
+  put(L, cyl(0.16, 0.2, 0.42, 14), WH, [0, 1.24, 0]);
+  put(L, sph(0.17, 12, 6), WH, [0, 1.42, 0], Z, [1.2, 0.45, 0.85]);
+  put(L, new THREE.TorusGeometry(0.1, 0.018, 5, 14), GD, [0, 1.47, 0.02], [PI / 2 - 0.2, 0, 0]); // kalung
+  put(L, cyl(0.05, 0.055, 0.12, 8), SK, [0, 1.52, 0]);
+  put(L, sph(0.125, 14, 10), SK, [0, 1.65, 0.005], Z, [0.9, 1.04, 0.98]);
+  // rambut gelap panjang berponi + hiasan emas
+  put(L, new THREE.SphereGeometry(0.135, 14, 9, 0, TAU, 0, PI * 0.58), HR, [0, 1.665, -0.012]);
+  put(L, new THREE.BoxGeometry(0.27, 0.72, 0.07), HR, [0, 1.34, -0.11]);
+  for (const sd of [-1, 1]) put(L, new THREE.BoxGeometry(0.06, 0.4, 0.06), HR, [sd * 0.12, 1.5, 0.03]);
+  put(L, new THREE.TorusGeometry(0.135, 0.012, 4, 18, PI), GD, [0, 1.72, 0.02], [-0.25, 0, 0]);
+  for (const sd of [-1, 1]) put(L, sph(0.018, 5, 4), 0x2a1a30, [sd * 0.042, 1.66, 0.115]);
+  put(L, new THREE.BoxGeometry(0.05, 0.012, 0.01), 0xb06a5a, [0, 1.59, 0.118]);
+  // lengan bersarung putih memegang lempeng tanah liat di depan dada
+  for (const sd of [-1, 1]) {
+    put(L, cyl(0.06, 0.07, 0.36, 8), WH, [sd * 0.24, 1.25, 0.05], [-0.4, 0, sd * 0.1]);
+    put(L, cyl(0.05, 0.06, 0.3, 8), WH, [sd * 0.17, 1.1, 0.2], [-1.4, 0, -sd * 0.5]);
+    put(L, sph(0.045, 6, 5), SK, [sd * 0.08, 1.12, 0.3]);
+  }
+  put(L, new THREE.BoxGeometry(0.22, 0.28, 0.04), 0x9a6a44, [0, 1.17, 0.31], [-0.5, 0, 0]);
+  for (let k = 0; k < 5; k++) put(L, new THREE.BoxGeometry(0.16, 0.012, 0.005), 0x5a3a20, [0, 1.07 + k * 0.045, 0.335 - k * 0.022], [-0.5, 0, 0]);
+  return merge(L);
+}
+// ---------------------------------------------------------------- KERETA KUDA
+interface Cart {
+  root: THREE.Group;
+  legs: THREE.Object3D[];
+  wheels: THREE.Mesh;
+  path: Path;
+  u: number;
+  dir: number;
+  sp: number;
+  yaw: number;
+}
+function cartParts() {
+  const horse = (coat: number) => {
+    const L: THREE.BufferGeometry[] = [];
+    const MN = 0x1a120c;
+    put(L, sph(0.5, 14, 10), coat, [0, 1.35, 0.95], Z, [0.85, 0.9, 1.75]);
+    put(L, sph(0.46, 12, 8), coat, [0, 1.38, 0.35], Z, [0.9, 0.95, 1]);
+    put(L, cyl(0.2, 0.3, 0.95, 10), coat, [0, 1.85, 1.75], [0.65, 0, 0]);
+    put(L, sph(0.22, 10, 8), coat, [0, 2.2, 2.12], Z, [0.85, 0.8, 1.5]);
+    put(L, cyl(0.1, 0.14, 0.4, 8), coat, [0, 2.07, 2.42], [1.25, 0, 0]);
+    for (const sd of [-1, 1]) put(L, cone(0.05, 0.16, 5), coat, [sd * 0.09, 2.42, 1.98]);
+    put(L, new THREE.BoxGeometry(0.06, 0.38, 0.9), MN, [0, 2.0, 1.66], [0.65, 0, 0]); // surai
+    put(L, cyl(0.07, 0.03, 0.85, 6), MN, [0, 1.05, -0.12], [-0.5, 0, 0]); // ekor
+    // tali kekang & pelana kulit
+    put(L, new THREE.TorusGeometry(0.42, 0.04, 4, 14), 0x5a3a20, [0, 1.7, 1.55], [0.7, 0, 0]);
+    put(L, new THREE.BoxGeometry(0.75, 0.1, 0.6), 0x8a1c1c, [0, 1.82, 0.8]);
+    return merge(L);
+  };
+  const leg = (coat: number) => {
+    const L: THREE.BufferGeometry[] = [];
+    put(L, cyl(0.1, 0.07, 1.0, 7), coat, [0, -0.5, 0]);
+    put(L, cyl(0.08, 0.09, 0.14, 7), 0x2a2018, [0, -1.02, 0.02]);
+    return merge(L);
+  };
+  const cart = (() => {
+    const L: THREE.BufferGeometry[] = [];
+    const WD = 0x7a5232,
+      WD2 = 0x5a3a22;
+    put(L, new THREE.BoxGeometry(1.7, 0.18, 2.1), WD, [0, 0.95, -1.6]);
+    for (const sd of [-1, 1]) {
+      put(L, new THREE.BoxGeometry(0.08, 0.45, 2.1), WD2, [sd * 0.83, 1.25, -1.6]);
+      put(L, cyl(0.05, 0.05, 2.6, 5), WD2, [sd * 0.42, 1.1, 0.2], [PI / 2 - 0.06, 0, 0]); // tiang penarik
+    }
+    put(L, new THREE.BoxGeometry(1.7, 0.45, 0.08), WD2, [0, 1.25, -2.62]);
+    put(L, cyl(0.05, 0.05, 1.9, 6), 0x3a2a1a, [0, 0.6, -1.9], [0, 0, PI / 2]); // as roda
+    // muatan: guci & karung
+    for (let k = 0; k < 4; k++) put(L, cyl(0.16, 0.13, 0.5, 8), k % 2 ? 0xa0603a : 0xb8804a, [-0.45 + k * 0.3, 1.3, -2.1]);
+    put(L, sph(0.32, 8, 6), 0xc8b090, [0.35, 1.3, -1.3], Z, [1, 0.7, 1.2]);
+    put(L, sph(0.28, 8, 6), 0xb8a080, [-0.35, 1.28, -1.25], Z, [1, 0.7, 1.2]);
+    // kusir duduk di depan
+    put(L, new THREE.BoxGeometry(0.6, 0.12, 0.35), WD, [0, 1.25, -0.6]);
+    put(L, cyl(0.17, 0.22, 0.55, 9), 0xe8e0cc, [0, 1.6, -0.62]);
+    put(L, sph(0.12, 10, 8), 0xb07a50, [0, 2.0, -0.6]);
+    put(L, new THREE.SphereGeometry(0.125, 10, 6, 0, TAU, 0, PI * 0.55), 0x1a120c, [0, 2.01, -0.61]);
+    put(L, new THREE.BoxGeometry(0.15, 0.14, 0.08), 0x1a120c, [0, 1.9, -0.5]);
+    for (const sd of [-1, 1]) {
+      put(L, cyl(0.055, 0.05, 0.5, 6), 0xe8e0cc, [sd * 0.2, 1.42, -0.45], [PI / 2 - 0.2, 0, 0]);
+      put(L, cyl(0.05, 0.05, 0.5, 6), 0xb07a50, [sd * 0.18, 1.6, -0.35], [-0.9, 0, 0]);
+    }
+    return merge(L);
+  })();
+  const wheels = (() => {
+    const L: THREE.BufferGeometry[] = [];
+    for (const sd of [-1, 1]) {
+      put(L, new THREE.TorusGeometry(0.58, 0.06, 6, 20), 0x4a3420, [sd * 0.95, 0, 0], [0, PI / 2, 0]);
+      put(L, cyl(0.12, 0.12, 0.16, 8), 0x3a2a1a, [sd * 0.95, 0, 0], [0, 0, PI / 2]);
+      for (let k = 0; k < 6; k++) put(L, new THREE.BoxGeometry(0.04, 1.1, 0.05), 0x5a3a22, [sd * 0.95, 0, 0], [(k / 6) * PI, 0, 0]);
+    }
+    return merge(L);
+  })();
+  return { horse, leg, cart, wheels };
+}
+
+export function createUrukLife(detail: number): UrukLife {
+  const group = new THREE.Group();
+  group.name = "uruk-life";
+  const r = rng(20251);
+  const LY = W.urukLayout(),
+    RT = W.urukRoutes();
+  const walkP = RT.walk.map(samplePath),
+    cartP = RT.cart.map(samplePath);
+  // ================================================================ WARGA
+  type Npc = { kind: 0 | 1 | 2; p: number; u: number; dir: number; sp: number; x: number; y: number; z: number; yaw: number; ph: number; fem: boolean; load: boolean; sc: number; bend: number };
+  const npcs: Npc[] = [];
+  const budget = Math.round(70 + 60 * detail);
+  const totalLen = walkP.reduce((a, p) => a + p.len, 0);
+  walkP.forEach((p, i) => {
+    const n = Math.max(1, Math.round((budget * p.len) / totalLen));
+    for (let k = 0; k < n; k++)
+      npcs.push({ kind: 0, p: i, u: r() * p.len, dir: r() < 0.5 ? 1 : -1, sp: 1.0 + r() * 0.6, x: 0, y: 0, z: 0, yaw: 0, ph: r() * TAU, fem: r() < 0.45, load: r() < 0.3, sc: 1.02 + r() * 0.12, bend: 0 });
+  });
+  // pedagang di belakang meja kios (menghadap pembeli)
+  for (const st of LY.stalls) {
+    const c = Math.cos(st.yaw),
+      sn = Math.sin(st.yaw);
+    const [x, z] = W.toWorld(st.f - c * 0.3, st.s - sn * 0.3);
+    npcs.push({ kind: 1, p: -1, u: 0, dir: 1, sp: 0, x, y: CY, z, yaw: yawOfLocal(c, sn), ph: r() * TAU, fem: r() < 0.4, load: false, sc: 1.05, bend: 0 });
+  }
+  // petani membungkuk di ladang
+  const crops = LY.fields.filter((f) => f.kind < 3);
+  for (let k = 0; k < Math.min(18, crops.length); k++) {
+    const fd = crops[Math.floor(r() * crops.length)]!;
+    const [x, z] = W.toWorld(fd.f + (r() - 0.5) * 6, fd.s + (r() - 0.5) * 8);
+    npcs.push({ kind: 2, p: -1, u: 0, dir: 1, sp: 0, x, y: CY, z, yaw: r() * TAU, ph: r() * TAU, fem: r() < 0.35, load: false, sc: 1.04, bend: 0 });
+  }
+  const N = npcs.length,
+    G = partGeos();
+  const nM = npcs.filter((n) => !n.fem).length,
+    nW = N - nM,
+    nL = npcs.filter((n) => n.load).length;
+  const mk = (geo: THREE.BufferGeometry, count: number) => {
+    const m = new THREE.InstancedMesh(geo, lit(), Math.max(1, count));
+    m.count = count;
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(m);
+    return m;
+  };
+  const I = {
+    kilt: mk(G.kilt, nM),
+    gown: mk(G.gown, nW),
+    head: mk(G.head, N),
+    hairM: mk(G.hairM, nM),
+    hairW: mk(G.hairW, nW),
+    beard: mk(G.beard, nM),
+    leg: mk(G.leg, N * 2),
+    arm: mk(G.arm, N * 2),
+    load: mk(G.load, nL),
+  };
+  const col = new THREE.Color();
+  {
+    let iM = 0,
+      iW = 0,
+      iL = 0;
+    npcs.forEach((n, i) => {
+      const skin = SKIN[Math.floor(r() * SKIN.length)]!,
+        cl = CLOTH[Math.floor(r() * CLOTH.length)]!,
+        hr = HAIR[Math.floor(r() * HAIR.length)]!;
+      I.head.setColorAt(i, col.setHex(skin));
+      for (const k of [0, 1]) {
+        I.leg.setColorAt(i * 2 + k, col.setHex(skin));
+        I.arm.setColorAt(i * 2 + k, col.setHex(skin));
+      }
+      if (n.fem) {
+        I.gown.setColorAt(iW, col.setHex(cl));
+        I.hairW.setColorAt(iW, col.setHex(hr));
+        iW++;
+      } else {
+        I.kilt.setColorAt(iM, col.setHex(cl));
+        I.hairM.setColorAt(iM, col.setHex(r() < 0.3 ? 0xe8e0cc : hr));
+        I.beard.setColorAt(iM, col.setHex(hr));
+        iM++;
+      }
+      if (n.load) I.load.setColorAt(iL++, col.setHex(LOADC[Math.floor(r() * LOADC.length)]!));
+    });
+  }
+  // ================================================================ KERETA KUDA
+  const CP = cartParts(),
+    COATS = [0x6a4024, 0x8a4a22, 0xd8d0c0, 0x2a2420, 0x9a6a3a];
+  const carts: Cart[] = [];
+  const cartMat = lit();
+  cartP.forEach((path, i) => {
+    const coat = COATS[i % COATS.length]!;
+    const root = new THREE.Group();
+    const hg = CP.horse(coat),
+      lg = CP.leg(coat);
+    root.add(new THREE.Mesh(hg, cartMat), new THREE.Mesh(CP.cart, cartMat));
+    const legs: THREE.Object3D[] = [];
+    for (const [x, z] of [
+      [0.2, 1.55],
+      [-0.2, 1.55],
+      [0.2, 0.25],
+      [-0.2, 0.25],
+    ] as const) {
+      const pv = new THREE.Group();
+      pv.position.set(x, 1.08, z);
+      pv.add(new THREE.Mesh(lg, cartMat));
+      root.add(pv);
+      legs.push(pv);
+    }
+    const wheels = new THREE.Mesh(CP.wheels, cartMat);
+    wheels.position.set(0, 0.6, -1.9);
+    root.add(wheels);
+    root.scale.setScalar(1.12);
+    group.add(root);
+    carts.push({ root, legs, wheels, path, u: r() * path.len, dir: i % 2 ? -1 : 1, sp: 2.4 + r() * 0.8, yaw: 0 });
+  });
+  // ================================================================ PENJAGA GERBANG & ISTANA, SIDURI, RAJA GILGAMESH
+  const palace = new THREE.Group();
+  group.add(palace);
+  const gRed = guardGeo(0x8a1c1c),
+    gBlue = guardGeo(0x2456b8),
+    gMat = lit();
+  const place = (o: THREE.Object3D, f: number, s: number, y: number, df: number, ds: number) => {
+    const [x, z] = W.toWorld(f, s);
+    o.position.set(x, y, z);
+    o.rotation.y = yawOfLocal(df, ds);
+  };
+  const guards: THREE.Mesh[] = [];
+  const PL = W.PALACE,
+    FL = CY + PL.floor;
+  PL.guards.forEach(([f, s], i) => {
+    const m = new THREE.Mesh(i % 2 ? gBlue : gRed, gMat);
+    m.scale.setScalar(1.1);
+    const inside = s < PL.s1;
+    place(m, f, s, inside ? FL : CY, inside && Math.abs(f) > 9 ? -Math.sign(f) : 0, inside && Math.abs(f) > 9 ? 0 : 1);
+    palace.add(m);
+    guards.push(m);
+  });
+  for (const sd of [-1, 1]) {
+    const m = new THREE.Mesh(sd > 0 ? gBlue : gRed, gMat);
+    m.scale.setScalar(1.1);
+    place(m, W.WALL_R + 8.5, sd * 7.6, CY, 1, 0);
+    group.add(m);
+    guards.push(m);
+  }
+  const siduri = new THREE.Mesh(siduriGeo(), lit());
+  siduri.scale.setScalar(1.06);
+  place(siduri, PL.siduri.f, PL.siduri.s, FL + 1.2, -0.35, 1);
+  palace.add(siduri);
+  // --- Raja Gilgamesh duduk bersandar di singgasana: satu tangan menopang dagu, satu di sandaran lengan
+  const king = gilgamesh();
+  outline(king.root);
+  king.root.children.forEach((c, i) => {
+    if (i > 0 && c !== king.rig.body) c.visible = false;
+  });
+  king.root.traverse((o) => {
+    if (o.name === "ea-charge-tip") o.visible = false;
+  });
+  const kr = king.rig;
+  const pose = (t: number) => {
+    kr.legL.rotation.set(-1.42, 0.12, 0.08);
+    kr.legR.rotation.set(-1.5, -0.18, -0.02);
+    king.shins[0]!.rotation.x = 1.32;
+    king.shins[1]!.rotation.x = 1.5;
+    kr.armL.rotation.set(-0.42, 0, 0.28);
+    king.fores[0]!.rotation.x = -1.0;
+    kr.armR.rotation.set(-0.62, 0, -0.32);
+    king.fores[1]!.rotation.x = -2.05;
+    kr.torso.rotation.set(-0.06 + Math.sin(t * 1.2) * 0.012, 0.05, 0);
+    kr.hips.rotation.set(0, 0, 0);
+  };
+  pose(0);
+  const kingHolder = new THREE.Group();
+  kingHolder.add(king.root);
+  palace.add(kingHolder);
+  // ukur model terpose → tinggi dudukan singgasana pas di bawah paha, kaki menapak undakan
+  kingHolder.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(king.root);
+  const hipW = new THREE.Vector3();
+  kr.hips.getWorldPosition(hipW);
+  const feet = bb.min.y,
+    seatH = Math.max(0.45, hipW.y - feet - 0.1);
+  const daisTop = FL + 1.2;
+  king.root.position.y = -feet;
+  place(kingHolder, PL.throne.f, PL.throne.s + 0.35, daisTop, 0, 1);
+  {
+    const L: THREE.BufferGeometry[] = [];
+    const GD = 0xe8bc58,
+      GD2 = 0xc8922a,
+      RD = 0x8a1c1c;
+    put(L, new THREE.BoxGeometry(1.5, seatH, 1.05), GD2, [0, seatH / 2, -0.15]);
+    put(L, new THREE.BoxGeometry(1.4, 0.12, 1.0), RD, [0, seatH + 0.05, -0.12]);
+    put(L, new THREE.BoxGeometry(1.6, 2.6, 0.18), GD, [0, seatH + 1.2, -0.72]);
+    put(L, new THREE.BoxGeometry(1.3, 2.2, 0.06), RD, [0, seatH + 1.2, -0.62]);
+    put(L, new THREE.CylinderGeometry(0.85, 0.85, 0.12, 24, 1, false, 0, PI), GD, [0, seatH + 2.5, -0.72], [PI / 2, 0, PI / 2]);
+    for (const sd of [-1, 1]) {
+      put(L, new THREE.BoxGeometry(0.18, 0.55, 1.05), GD, [sd * 0.82, seatH + 0.3, -0.15]);
+      put(L, sph(0.16, 10, 8), GD, [sd * 0.82, seatH + 0.62, 0.35]); // kepala singa sandaran lengan
+      put(L, cone(0.12, 0.5, 6), GD, [sd * 0.62, seatH + 2.75, -0.72]);
+      put(L, new THREE.BoxGeometry(0.22, seatH, 0.22), GD2, [sd * 0.68, seatH / 2, 0.32]);
+    }
+    for (let k = 0; k < 5; k++) put(L, sph(0.07, 6, 5), 0xc0141e, [(k - 2) * 0.28, seatH + 2.3, -0.62]);
+    const throne = new THREE.Mesh(merge(L), lit());
+    place(throne, PL.throne.f, PL.throne.s + 0.35, daisTop, 0, 1);
+    palace.add(throne);
+  }
+  // ================================================================ UPDATE
+  const _m = new THREE.Matrix4(),
+    _m2 = new THREE.Matrix4(),
+    _t = new THREE.Matrix4(),
+    _r = new THREE.Matrix4(),
+    _q = new THREE.Quaternion(),
+    _p = new THREE.Vector3(),
+    _s = new THREE.Vector3(),
+    _up = new THREE.Vector3(0, 1, 0);
+  let acc = 0;
+  return {
+    group,
+    update(t, dt, cam, camF, camS) {
+      // istana hanya digambar bila kamera dekat
+      const nearPal = Math.hypot(camF, camS + 110) < 75;
+      palace.visible = nearPal;
+      if (nearPal) {
+        pose(t);
+        // Raja melirik ke arah pemain/kamera
+        const [hx, hz] = W.toWorld(PL.throne.f, PL.throne.s);
+        const want = Math.atan2(cam.x - hx, cam.z - hz) - kingHolder.rotation.y;
+        const w = ((want + PI * 3) % TAU) - PI;
+        kr.head.rotation.set(0.08, Math.max(-0.7, Math.min(0.7, w)) * 0.8, 0.1);
+        siduri.position.y = FL + 1.2 + Math.sin(t * 1.4) * 0.006;
+      }
+      for (const [i, gm] of guards.entries()) gm.rotation.z = Math.sin(t * 0.9 + i) * 0.008;
+      acc += dt;
+      if (acc < 1 / 40) return;
+      const step = acc;
+      acc = 0;
+      // --- kereta kuda
+      for (const c of carts) {
+        c.u += c.sp * step * c.dir;
+        if (c.u > c.path.len) {
+          c.u = c.path.len;
+          c.dir = -1;
+        } else if (c.u < 0) {
+          c.u = 0;
+          c.dir = 1;
+        }
+        const q = pathAt(c.path, c.u, c.dir);
+        c.yaw = angLerp(c.yaw, q.yaw, Math.min(1, step * 3));
+        c.root.position.set(q.x, q.y, q.z);
+        c.root.rotation.y = c.yaw;
+        const gait = c.u * 2.6;
+        c.legs.forEach((l, k) => {
+          l.rotation.x = Math.sin(gait + (k === 0 || k === 3 ? 0 : PI)) * 0.45;
+        });
+        c.wheels.rotation.x = (c.u * c.dir) / 0.6;
+      }
+      // --- warga
+      let iM = 0,
+        iW = 0,
+        iL = 0;
+      for (let i = 0; i < N; i++) {
+        const n = npcs[i]!;
+        let sw = 0,
+          bob = 0,
+          armExtra = 0;
+        if (n.kind === 0) {
+          const p = walkP[n.p]!;
+          n.u += n.sp * step * n.dir;
+          if (p.loop) n.u = ((n.u % p.len) + p.len) % p.len;
+          else if (n.u > p.len) {
+            n.u = p.len;
+            n.dir = -1;
+          } else if (n.u < 0) {
+            n.u = 0;
+            n.dir = 1;
+          }
+          const q = pathAt(p, n.u, n.dir);
+          // berjalan di lajur kanan (tidak saling tembus saat berpapasan)
+          const lat = 0.9 * n.dir;
+          n.x = q.x + Math.cos(q.yaw) * lat;
+          n.z = q.z - Math.sin(q.yaw) * lat;
+          n.y = q.y;
+          n.yaw = angLerp(n.yaw, q.yaw, Math.min(1, step * 6));
+          const ph = (n.u / 0.55) * n.dir + n.ph;
+          sw = Math.sin(ph) * 0.55;
+          bob = Math.abs(Math.cos(ph)) * 0.04;
+        } else if (n.kind === 1) {
+          armExtra = -0.5 - Math.max(0, Math.sin(t * 1.3 + n.ph)) * 0.8;
+          bob = Math.sin(t * 1.1 + n.ph) * 0.005;
+        } else {
+          n.bend = 0.7 + Math.sin(t * 0.9 + n.ph) * 0.25;
+          armExtra = -0.9 - Math.sin(t * 1.8 + n.ph) * 0.35;
+        }
+        const s = n.sc;
+        _q.setFromAxisAngle(_up, n.yaw);
+        _m.compose(_p.set(n.x, n.y + bob, n.z), _q, _s.set(s, s, s));
+        // badan atas (bisa membungkuk dari pinggul)
+        _m2.copy(_m);
+        if (n.bend) _m2.multiply(_t.makeTranslation(0, 0.95, 0)).multiply(_r.makeRotationX(n.bend)).multiply(_t.makeTranslation(0, -0.95, 0));
+        if (n.fem) {
+          I.gown.setMatrixAt(iW, _m2);
+          I.hairW.setMatrixAt(iW, _m2);
+          iW++;
+        } else {
+          I.kilt.setMatrixAt(iM, _m2);
+          I.hairM.setMatrixAt(iM, _m2);
+          I.beard.setMatrixAt(iM, _m2);
+          iM++;
+        }
+        I.head.setMatrixAt(i, _m2);
+        if (n.load) I.load.setMatrixAt(iL++, _m2);
+        for (const k of [0, 1]) {
+          const sd = k ? -1 : 1;
+          const legM = _r.copy(_m).multiply(_t.makeTranslation(sd * 0.1, 0.55, 0)).multiply(_t.makeRotationX(sd * sw));
+          I.leg.setMatrixAt(i * 2 + k, legM);
+          const armSw = n.load && k === 0 ? -2.8 : -sd * sw * 0.8 + armExtra;
+          const armM = _r.copy(_m2).multiply(_t.makeTranslation(sd * 0.25, 1.38, 0)).multiply(_t.makeRotationX(armSw));
+          armM.multiply(_t.makeRotationZ(sd * 0.08));
+          I.arm.setMatrixAt(i * 2 + k, armM);
+        }
+      }
+      for (const m of Object.values(I)) m.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
