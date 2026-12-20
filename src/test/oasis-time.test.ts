@@ -30,9 +30,9 @@ describe("Arena Enkidu: waktu & cuaca", () => {
 });
 
 describe("Lagu lobby", () => {
-  it("ada 10 lagu dengan nama unik dan durasi seragam 3 menit", () => {
-    expect(LOBBY_TRACK_COUNT).toBe(10);
-    expect(new Set(LOBBY_TRACK_INFO.map((t) => t.name)).size).toBe(10);
+  it("ada 11 lagu dengan nama unik dan durasi seragam 3 menit", () => {
+    expect(LOBBY_TRACK_COUNT).toBe(11);
+    expect(new Set(LOBBY_TRACK_INFO.map((t) => t.name)).size).toBe(11);
     expect(LOBBY_TRACK_SECONDS).toBe(180);
   });
 });
