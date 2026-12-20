@@ -123,7 +123,8 @@ export function buildThroneHall(
   const L: THREE.BufferGeometry[] = [];
   const PL = W.PALACE,
     FL = PL.floorY,
-    WALL = 0xd8c4a0,
+    // REVISI URUK HD v4: bata aula disamakan dengan bata ziggurat (puncak istana tak lagi beda warna)
+    WALL = 0xc29d6e,
     LAP = 0x2456b8,
     LAP2 = 0x1a3f8e,
     GLD = 0xe8bc58,
@@ -382,7 +383,7 @@ export function buildThroneHall(
   void detail;
   // --- atap aula (disembunyikan saat kamera masuk) + langit-langit balok cedar
   const RL: THREE.BufferGeometry[] = [];
-  put(RL, new THREE.BoxGeometry(WS + 1.0, 1.0, WF + 1.0), 0x9a7c58, P(cf, 0, FL + PL.h + 0.5), ROT);
+  put(RL, new THREE.BoxGeometry(WS + 1.0, 1.0, WF + 1.0), 0xb08a5c, P(cf, 0, FL + PL.h + 0.5), ROT);
   put(RL, new THREE.BoxGeometry(WS + 1.4, 0.45, WF + 1.4), GLD, P(cf, 0, FL + PL.h + 1.15), ROT);
   for (let f = PL.f0 + 2; f < PL.f1; f += 2.6)
     put(RL, new THREE.BoxGeometry(WS - 2, 0.5, 0.45), 0x6a4426, P(f, 0, FL + PL.h - 0.25), ROT);
@@ -1373,43 +1374,7 @@ export function buildCityDetail(
     });
     m.computeBoundingSphere();
     group.add(m);
-    // talang air kayu radial melintasi petak (dari parit tembok ke tepi ladang)
-    const WOOD = 0x7a5432;
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * TAU + 0.11;
-      for (let rr = W.FIELD.r0 + 1; rr < W.FIELD.r0 + W.FIELD.bw * W.FIELD.nb - 4; rr += 3) {
-        const f = Math.cos(a) * rr,
-          s = Math.sin(a) * rr;
-        const [x, z] = toWorld(f, s);
-        if (
-          W.riverDist(x, z) < W.RIVER_HALF_W + 10 ||
-          (f > 0 && Math.abs(s) < 16) ||
-          W.bridgeCorridor(x, z) > 0.1
-        )
-          continue;
-        const th = a;
-        put(L, new THREE.BoxGeometry(0.9, 0.08, 3.02), WOOD, P(f, s, CY + 0.5), [0, yawL(th), 0]);
-        for (const sd of [-1, 1]) {
-          const [qx, , qz] = P(f - Math.sin(th) * sd * 0.45, s + Math.cos(th) * sd * 0.45, 0);
-          put(
-            L,
-            new THREE.BoxGeometry(0.08, 0.32, 3.02),
-            0x6a4626,
-            [qx, CY + 0.66, qz],
-            [0, yawL(th), 0],
-          );
-        }
-        put(L, new THREE.BoxGeometry(0.74, 0.04, 3.02), 0x3a7a96, P(f, s, CY + 0.6), [
-          0,
-          yawL(th),
-          0,
-        ]);
-        for (const sd of [-1, 1]) {
-          const [qx, , qz] = P(f - Math.sin(th) * sd * 0.4, s + Math.cos(th) * sd * 0.4, 0);
-          put(L, cyl(0.06, 0.07, 0.6, 5), 0x5a3a1e, [qx, CY + 0.25, qz]);
-        }
-      }
-    }
+    // REVISI URUK HD v4: talang kayu diganti saluran irigasi berair yang tersambung ke sungai (lihat urukCity.ts)
   }
 }
 
