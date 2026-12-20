@@ -36,17 +36,28 @@ import {
   Eye,
   Axe,
   Skull,
+  Music,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Languages,
+  Monitor,
+  Globe,
+  Target,
+  ChevronRight,
   type LucideIcon,
   createLucideIcon,
 } from "lucide-react";
 import { saveParty, useHud } from "./store";
-import { useSettings, type Quality } from "./settings";
+import { LANGS, useSettings, type Quality } from "./settings";
+import { LANG_NAME, useT, type TKey } from "./i18n";
+import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby";
 import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
 import { Lock, LockOpen, KeyRound } from "lucide-react";
 import { held, input, joy } from "./input";
-import { initAudio, isLobbyMusicPlaying, setMusicEnabled, startLobbyMusic, stopLobbyMusic } from "./audio";
+import { initAudio, isLobbyMusicPlaying, playLobbyTrack, setMusicEnabled, skipLobbyTrack, startLobbyMusic, stopLobbyMusic } from "./audio";
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
@@ -199,14 +210,14 @@ function chapterUnlocked(c: Chapter, cleared: number[], highest: number) {
 }
 
 /** Kartu "PILIH CHAPTER / WILAYAH": nama wilayah & ikon budaya/elemen untuk 5 babak peradaban. */
-const CHAPTER_CARDS: Record<number, { title: string; label: string; icon: LucideIcon; tint: string }> = {
-  1: { title: "Chapter I", label: "Gletser Neraka", icon: Snowflake, tint: "from-sky-400/30 to-cyan-200/5 border-sky-300/50 text-sky-200" },
-  2: { title: "Chapter II", label: "Kaldera Api Agni", icon: Flame, tint: "from-orange-500/30 to-red-400/5 border-orange-400/50 text-orange-200" },
-  3: { title: "Chapter III", label: "Candi Nusantara Majapahit", icon: Trees, tint: "from-lime-500/30 to-emerald-300/5 border-lime-400/50 text-lime-200" },
-  4: { title: "Chapter IV", label: "Sakura & Kastil Sengoku", icon: Flower2, tint: "from-pink-400/30 to-rose-200/5 border-pink-300/50 text-pink-200" },
-  5: { title: "Chapter V", label: "Dinasti Qin & Karst Karang", icon: Landmark, tint: "from-emerald-500/30 to-teal-300/5 border-emerald-400/50 text-emerald-200" },
-  6: { title: "Chapter VI", label: "Kemegahan Persia Cyrus", icon: Sun, tint: "from-amber-400/30 to-yellow-200/5 border-amber-300/50 text-amber-200" },
-  7: { title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
+const CHAPTER_CARDS: Record<number, { key: TKey; title: string; label: string; icon: LucideIcon; tint: string }> = {
+  1: { key: "ch1", title: "Chapter I", label: "Gletser Neraka", icon: Snowflake, tint: "from-sky-400/30 to-cyan-200/5 border-sky-300/50 text-sky-200" },
+  2: { key: "ch2", title: "Chapter II", label: "Kaldera Api Agni", icon: Flame, tint: "from-orange-500/30 to-red-400/5 border-orange-400/50 text-orange-200" },
+  3: { key: "ch3", title: "Chapter III", label: "Candi Nusantara Majapahit", icon: Trees, tint: "from-lime-500/30 to-emerald-300/5 border-lime-400/50 text-lime-200" },
+  4: { key: "ch4", title: "Chapter IV", label: "Sakura & Kastil Sengoku", icon: Flower2, tint: "from-pink-400/30 to-rose-200/5 border-pink-300/50 text-pink-200" },
+  5: { key: "ch5", title: "Chapter V", label: "Dinasti Qin & Karst Karang", icon: Landmark, tint: "from-emerald-500/30 to-teal-300/5 border-emerald-400/50 text-emerald-200" },
+  6: { key: "ch6", title: "Chapter VI", label: "Kemegahan Persia Cyrus", icon: Sun, tint: "from-amber-400/30 to-yellow-200/5 border-amber-300/50 text-amber-200" },
+  7: { key: "ch7", title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
 };
 
 /** REVISI v7: layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
@@ -230,21 +241,61 @@ const LOADING_TIPS = [
   "Grafik Rendah di Pengaturan membuat game jauh lebih lancar di HP lama.",
   "Combo terakhir Anastasya: ia melesat ke langit lalu menembakkan tombak es yang meledak dan membekukan.",
 ];
-/** Latar loading: pemandangan Kota Uruk (CSS/SVG, tanpa file gambar) + gradasi agar teks terbaca. */
-function UrukBackdrop() {
+/** REVISI LOADING v2: latar loading "Lima Peradaban" — langit malam berbintang, kabut senja & siluet lima negeri
+ *  (menhir Celtic, kubah & menara Arab, pagoda Tiongkok, torii & Fuji Jepang, ziggurat & tiang Persia). Murni CSS/SVG. */
+function RealmsBackdrop() {
   return (
     <>
-      {/* Latar tanpa file gambar: langit senja Kota Uruk + siluet zigurat (murni CSS/SVG) */}
-      <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(to bottom, #1b1430 0%, #5a2a3a 38%, #c8643a 62%, #e9a85a 74%, #3a2418 100%)" }} />
-      <svg aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 w-full" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice">
-        <circle cx="820" cy="150" r="70" fill="#f6c879" opacity="0.55" />
-        <path d="M0 330 L120 300 L200 315 L320 290 L420 305 L520 280 L640 300 L760 285 L880 305 L1000 290 L1100 300 L1200 285 V400 H0 Z" fill="#4a2a1c" opacity="0.8" />
-        <path d="M430 330 V290 H470 V250 H510 V215 H545 V185 H655 V215 H690 V250 H730 V290 H770 V330 Z" fill="#2a160e" />
-        <rect x="585" y="150" width="30" height="35" fill="#2a160e" />
-        <path d="M0 360 L1200 360 V400 H0 Z" fill="#1c0f09" />
+      <div aria-hidden className="tob-boot-sky absolute inset-0" />
+      <div aria-hidden className="tob-stars absolute inset-0" />
+      <div aria-hidden className="tob-mist absolute inset-0" />
+      <svg aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] w-full" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="tobFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a2440" /><stop offset="1" stopColor="#1b1226" /></linearGradient>
+          <linearGradient id="tobNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1a1020" /><stop offset="1" stopColor="#07050b" /></linearGradient>
+          <radialGradient id="tobMoon"><stop offset="0" stopColor="#fff3d0" /><stop offset=".6" stopColor="#ffd98a" stopOpacity=".55" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0" /></radialGradient>
+        </defs>
+        <circle cx="1180" cy="120" r="120" fill="url(#tobMoon)" opacity=".55" />
+        <circle cx="1180" cy="120" r="44" fill="#fff1cc" opacity=".9" />
+        {/* lapis jauh: Gunung Fuji & pegunungan */}
+        <path d="M0 380 L160 330 L300 350 L420 300 L520 330 L640 250 L700 225 L760 250 L880 330 L1000 300 L1120 340 L1260 290 L1400 330 L1600 300 V500 H0 Z" fill="url(#tobFar)" />
+        <path d="M676 236 L700 225 L724 236 L712 246 L700 240 L688 246 Z" fill="#e8dcef" opacity=".7" />
+        {/* lapis dekat: lima peradaban */}
+        <g fill="url(#tobNear)">
+          {/* Celtic: lingkaran menhir */}
+          <path d="M60 430 h22 v-70 l-4 -10 h-14 l-4 10 Z M100 430 h26 v-90 h-26 Z M92 338 h42 v-10 h-42 Z M146 430 h20 v-62 l-3 -8 h-14 l-3 8 Z" />
+          {/* Arabian: kubah bawang & menara */}
+          <path d="M240 430 V360 Q240 318 285 300 Q330 318 330 360 V430 Z M282 300 v-18 h6 v18 Z M350 430 V300 l8 -10 l8 10 V430 Z M352 300 h12 v-8 h-12 Z" />
+          {/* Chinese: pagoda bertingkat */}
+          <path d="M520 430 V400 h-20 l14 -12 h12 V372 h-16 l12 -11 h10 V346 h-12 l10 -10 h8 V322 h-8 l12 -14 l12 14 h-8 V336 h8 l10 10 h-12 V361 h10 l12 11 h-16 V388 h12 l14 12 h-20 V430 Z" />
+          {/* Japanese: torii */}
+          <path d="M860 430 V352 h-26 l-6 -12 h108 l-6 12 h-26 V430 h-10 V352 h-24 V430 Z M842 366 h86 v-8 h-86 Z" />
+          {/* Persian/Mesopotamia: ziggurat & tiang Persepolis */}
+          <path d="M1060 430 V402 h20 V376 h22 V352 h24 V330 h60 V352 h24 V376 h22 V402 h20 V430 Z" />
+          <path d="M1330 430 V330 h10 V430 Z M1370 430 V320 h10 V430 Z M1410 430 V330 h10 V430 Z M1320 330 h110 v-12 h-110 Z" />
+          <path d="M0 430 Q400 410 800 425 T1600 420 V500 H0 Z" />
+        </g>
       </svg>
-      <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ink via-ink/55 to-ink/25" />
+      <div aria-hidden className="absolute inset-0 bg-linear-to-t from-[#05060f] via-[#05060f]/30 to-transparent" />
     </>
+  );
+}
+/** Lambang permainan: cincin rune berputar + kristal lima elemen. */
+function Emblem({ size = 92 }: { size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 120 120" className="drop-shadow-[0_0_18px_rgba(245,190,80,.45)]">
+      <defs><linearGradient id="tobGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2c4" /><stop offset=".5" stopColor="#f2b544" /><stop offset="1" stopColor="#8a5414" /></linearGradient></defs>
+      <g className="tob-ring"><circle cx="60" cy="60" r="54" fill="none" stroke="url(#tobGold)" strokeWidth="1.5" strokeDasharray="2 5" /></g>
+      <g className="tob-ring-rev">
+        <circle cx="60" cy="60" r="45" fill="none" stroke="url(#tobGold)" strokeWidth="2" />
+        {[0, 72, 144, 216, 288].map((a, i) => (
+          <circle key={a} cx={60 + Math.cos((a - 90) * Math.PI / 180) * 45} cy={60 + Math.sin((a - 90) * Math.PI / 180) * 45} r="5"
+            fill={["#9fe6ff", "#ffd56b", "#b9a2ff", "#ff7a4a", "#7cf0a6"][i]} stroke="#1a1208" strokeWidth="1.5" />
+        ))}
+      </g>
+      <path d="M60 22 L74 60 L60 98 L46 60 Z" fill="url(#tobGold)" stroke="#3a2208" strokeWidth="1.5" />
+      <path d="M60 22 L60 98 M46 60 L74 60" stroke="#fff6da" strokeOpacity=".7" strokeWidth="1" />
+    </svg>
   );
 }
 /** Tips berganti tiap 3.2 dtk selama loading. */
@@ -252,58 +303,77 @@ function useRotatingTip(active: boolean) {
   const [tip, setTip] = useState(() => Math.floor(Math.random() * LOADING_TIPS.length));
   useEffect(() => {
     if (!active) return;
-    const id = window.setInterval(() => setTip((t) => (t + 1) % LOADING_TIPS.length), 3200);
+    const id = window.setInterval(() => setTip((t) => (t + 1) % LOADING_TIPS.length), 3800);
     return () => window.clearInterval(id);
   }, [active]);
   return LOADING_TIPS[tip] ?? LOADING_TIPS[0]!;
 }
 function TipBox({ tip }: { tip: string }) {
+  const { t } = useT();
   return (
-    <div className="mt-3 max-w-md rounded-xl border border-holy/30 bg-ink/70 px-4 py-2.5 text-left backdrop-blur-sm">
-      <p className="text-[9px] font-bold tracking-[0.3em] text-holy">TIPS & TRIK</p>
-      <p key={tip} className="mt-0.5 text-[11px] leading-snug text-primary-foreground/85 animate-in fade-in duration-500">{tip}</p>
+    <div className="tob-glass mt-3 w-full max-w-lg rounded-xl px-4 py-2.5 text-start">
+      <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[0.3em] text-holy"><Sparkles className="size-3" />{t("tips")}</p>
+      <p key={tip} className="mt-0.5 text-[11px] leading-snug text-primary-foreground/85 animate-in fade-in duration-500" dir="ltr">{tip}</p>
+    </div>
+  );
+}
+function GoldBar({ p, pulse = false }: { p: number; pulse?: boolean }) {
+  return (
+    <div className="relative h-2 w-full overflow-hidden rounded-full border border-holy/30 bg-black/50">
+      <div className={`tob-bar absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ${pulse ? "animate-pulse" : ""}`} style={{ width: `${Math.round(p * 100)}%` }} />
+      <div className="tob-bar-glint absolute inset-y-0 left-0 w-1/3" />
     </div>
   );
 }
 export function LoadingCover() {
   const { text, sub } = useLoading();
+  const { t } = useT();
   const tip = useRotatingTip(!!text);
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    if (!text) { setP(0); return; }
+    const t0 = performance.now();
+    const id = window.setInterval(() => setP(Math.min(0.92, 1 - Math.exp(-(performance.now() - t0) / 900))), 80);
+    return () => window.clearInterval(id);
+  }, [text]);
   if (!text) return null;
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-end gap-2 overflow-hidden bg-ink px-6 pb-[9vh] text-center text-primary-foreground">
-      <UrukBackdrop />
-      <div className="relative flex flex-col items-center gap-2">
-        <p className="text-[10px] font-bold tracking-[0.35em] text-holy uppercase">Memuat Arena</p>
-        <h2 className="font-display text-2xl font-black tracking-wider text-holy drop-shadow">{text}</h2>
+    <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden bg-[#05060f] px-6 text-center text-primary-foreground">
+      <RealmsBackdrop />
+      <div className="relative flex w-full max-w-lg flex-col items-center gap-2">
+        <Emblem size={64} />
+        <p className="text-[10px] font-bold tracking-[0.4em] text-holy uppercase">{t("loadingArena")}</p>
+        <h2 className="tob-title font-display text-2xl font-black sm:text-3xl">{text}</h2>
         {sub && <p className="text-xs text-primary-foreground/75">{sub}</p>}
-        <div className="h-1 w-56 overflow-hidden rounded-full bg-primary-foreground/15">
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-holy" />
-        </div>
+        <div className="mt-1 w-64"><GoldBar p={p} /></div>
         <TipBox tip={tip} />
       </div>
     </div>
   );
 }
-/** REVISI v8: loading pertama saat game dibuka (latar pemandangan Uruk + tips), menutupi lobby yang sedang dibangun. */
+/** REVISI LOADING v2: layar pertama saat game dibuka — lambang berputar, judul emas, progres bertahap. */
 export function BootCover() {
   const { done, progress } = useBoot();
+  const { t } = useT();
   const [gone, setGone] = useState(false);
   const tip = useRotatingTip(!done);
   useEffect(() => { startBootWatch(); }, []);
-  useEffect(() => { if (!done) return undefined; { const id = window.setTimeout(() => setGone(true), 600); return () => window.clearTimeout(id); } }, [done]);
+  useEffect(() => { if (!done) return undefined; { const id = window.setTimeout(() => setGone(true), 650); return () => window.clearTimeout(id); } }, [done]);
   if (gone) return null;
+  const step = progress < 0.28 ? t("bootStep1") : progress < 0.55 ? t("bootStep2") : progress < 0.82 ? t("bootStep3") : t("bootStep4");
   return (
-    <div className={`pointer-events-auto fixed inset-0 z-[90] flex flex-col items-center justify-end overflow-hidden bg-ink px-6 pb-[8vh] text-center text-primary-foreground transition-opacity duration-500 ${done ? "opacity-0" : "opacity-100"}`}>
-      <UrukBackdrop />
-      <div className="relative flex w-full max-w-md flex-col items-center gap-2">
-        <p className="text-[10px] font-bold tracking-[0.35em] text-holy">PETUALANGAN LANGIT URUK</p>
-        <h1 className="font-display text-3xl font-black tracking-wider text-holy drop-shadow">TALES OF BABYLONIA</h1>
-        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-primary-foreground/15">
-          <div className="h-full rounded-full bg-holy transition-[width] duration-300" style={{ width: `${Math.round(progress * 100)}%` }} />
-        </div>
-        <p className="font-mono text-[10px] text-primary-foreground/60">Memuat Kota Uruk… {Math.round(progress * 100)}%</p>
+    <div className={`pointer-events-auto fixed inset-0 z-[90] flex flex-col items-center justify-center overflow-hidden bg-[#05060f] px-6 text-center text-primary-foreground transition-opacity duration-600 ${done ? "opacity-0" : "opacity-100"}`}>
+      <RealmsBackdrop />
+      <div className="relative flex w-full max-w-lg flex-col items-center gap-1.5">
+        <Emblem size={96} />
+        <p className="mt-1 text-[10px] font-bold tracking-[0.45em] text-holy/90 uppercase">{t("tagline")}</p>
+        <h1 className="tob-title font-display text-4xl font-black sm:text-5xl">TALES OF BABYLONIA</h1>
+        <div className="tob-rule my-1 w-3/4" />
+        <div className="mt-1 w-full max-w-sm"><GoldBar p={progress} /></div>
+        <p className="flex w-full max-w-sm justify-between font-mono text-[10px] text-primary-foreground/65"><span>{step}…</span><span>{Math.round(progress * 100)}%</span></p>
         <TipBox tip={tip} />
       </div>
+      <p className="absolute bottom-3 text-[9px] tracking-[0.3em] text-primary-foreground/35">{t("version")}</p>
     </div>
   );
 }
@@ -624,6 +694,7 @@ function Overlay({
 
 /** Lobby: pilih maks 3 hero untuk party + daftar hero untuk dimasukkan / dikeluarkan. */
 function PartyPicker() {
+  const { t } = useT();
   const party = useHud((st) => st.party);
   const kingOpen = isKingUnlocked();
   const isLocked = (i: number) => i === KING_HERO && !kingOpen;
@@ -639,17 +710,17 @@ function PartyPicker() {
   const [view, setView] = useState<number | null>(null);
   const firstOpen = HEROES.findIndex((_, i) => !isLocked(i));
   return (
-    <div className="w-full rounded-2xl border border-holy/30 bg-ink/90 p-3 text-left shadow-xl">
+    <div className="w-full rounded-2xl border border-holy/15 bg-ink/50 p-3 text-start">
       {view !== null && <HeroViewer start={view} allowed={(i) => !isLocked(i)} onClose={() => setView(null)} />}
       <button type="button" onClick={() => setView(members[0] ?? Math.max(0, firstOpen))}
         className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-holy/60 bg-holy/15 py-2 font-display text-[11px] font-black tracking-[0.2em] text-holy active:scale-[0.98]">
-        <Eye className="size-4" /> LIHAT DETAIL HERO (PERDEKAT 3D)
+        <Eye className="size-4" /> {t("viewHero")}
       </button>
       <div className="mb-2 flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-display text-xs font-black tracking-[0.2em] text-holy">
-          <Users className="size-3.5" /> PARTY ({members.length}/{PARTY_SIZE})
+          <Users className="size-3.5" /> {t("partyCount")} ({members.length}/{PARTY_SIZE})
         </span>
-        <span className="text-[10px] text-primary-foreground/60">Ketuk hero untuk masuk / keluar</span>
+        <span className="text-[10px] text-primary-foreground/60">{t("tapHero")}</span>
       </div>
       {/* 3 slot party */}
       <div className="grid grid-cols-3 gap-2">
@@ -661,7 +732,7 @@ function PartyPicker() {
             return (
               <div key={slot} className="flex h-16 flex-col items-center justify-center rounded-xl border border-dashed border-primary-foreground/30 bg-ink/40 text-primary-foreground/50">
                 <Plus className="size-4" />
-                <span className="text-[9px] font-bold">SLOT {slot + 1}</span>
+                <span className="text-[9px] font-bold">{t("slot")} {slot + 1}</span>
               </div>
             );
           }
@@ -702,7 +773,7 @@ function PartyPicker() {
               {locked ? <Lock className="size-3.5 text-holy" /> : <L.icon className={`size-3.5 ${L.text}`} />}
               <span className="w-full truncate text-center text-[9px] font-bold">{locked ? "???" : h.name}</span>
               <span className={`text-[8px] font-bold ${inParty ? "text-holy" : "text-primary-foreground/50"}`}>
-                {locked ? `Lantai ${SECRET_STAGE}` : inParty ? "DI PARTY" : "MASUK"}
+                {locked ? `${t("floor")} ${SECRET_STAGE}` : inParty ? t("inParty") : t("join")}
               </span>
             </button>
             {!locked && (
@@ -721,68 +792,151 @@ function PartyPicker() {
 
 type MenuPanel = "home" | "chapter" | "party" | "settings" | "practice";
 
-const QUALITY_LABEL = ["RENDAH", "SEDANG", "TINGGI"] as const;
-const QUALITY_HINT = [
-  "Paling ringan untuk HP lemah: resolusi & objek pemandangan dikurangi, tanpa anti-aliasing.",
-  "Seimbang: tepi halus (anti-aliasing), pemandangan sedikit dikurangi.",
-  "Grafik penuh: semua detail pemandangan & resolusi tajam. Butuh HP/PC kuat.",
-] as const;
-
 function Slider({ label, value, onChange, left, right }: { label: string; value: number; onChange: (v: number) => void; left: string; right: string }) {
   return (
-    <label className="flex w-full flex-col gap-1 text-left">
+    <label className="flex w-full flex-col gap-1 text-start">
       <span className="flex items-center justify-between text-[11px] font-bold tracking-widest text-primary-foreground/85">
         {label}<span className="font-mono text-holy">{Math.round(value * 100)}%</span>
       </span>
-      <input type="range" min={0} max={100} step={1} value={Math.round(value * 100)} onChange={(e) => onChange(Number(e.target.value) / 100)} className="lobby-range w-full" aria-label={label} />
+      <input type="range" min={0} max={100} step={1} value={Math.round(value * 100)} onChange={(e) => onChange(Number(e.target.value) / 100)} className="lobby-range w-full" aria-label={label} dir="ltr" />
       <span className="flex justify-between text-[9px] text-primary-foreground/50"><span>{left}</span><span>{right}</span></span>
     </label>
   );
 }
+function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-holy">{icon}{children}</p>;
+}
+const CULTURE_TINT: Record<Culture, string> = {
+  celtic: "text-emerald-300 border-emerald-400/50", arabian: "text-amber-300 border-amber-400/50", chinese: "text-red-300 border-red-400/50",
+  japanese: "text-pink-300 border-pink-400/50", persian: "text-sky-300 border-sky-400/50",
+};
 
-/** Pengaturan: kualitas grafis, penerangan, volume, penghitung FPS. Tersimpan otomatis. */
+/** Pengaturan: grafis, penerangan, volume, musik + pilihan lagu tema lobby, bahasa, FPS. Tersimpan otomatis. */
 function SettingsPanel() {
   const st = useSettings();
+  const { t } = useT();
+  const now = useLobby((l) => l.track);
+  const QL = [t("qLow"), t("qMid"), t("qHigh")];
+  const QH = [t("qHint0"), t("qHint1"), t("qHint2")];
+  const pick = (i: number) => { st.set({ lobbyTrack: i }); if (i >= 0) { initAudio(); playLobbyTrack(i); } };
   return (
     <div className="flex w-full flex-col gap-4">
-      <div className="flex flex-col gap-1.5 text-left">
-        <span className="text-[11px] font-bold tracking-widest text-primary-foreground/85">KUALITAS GRAFIS</span>
+      <div className="flex flex-col gap-1.5 text-start">
+        <SectionTitle icon={<Languages className="size-3.5" />}>{t("language")}</SectionTitle>
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+          {LANGS.map((l) => (
+            <button key={l} type="button" onClick={() => st.set({ lang: l })}
+              className={`rounded-lg border px-1 py-2 text-[11px] font-bold active:scale-95 ${st.lang === l ? "border-holy bg-holy text-ink" : "border-primary-foreground/20 bg-ink/70 text-primary-foreground/85"}`}>
+              {LANG_NAME[l]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5 text-start">
+        <SectionTitle icon={<Monitor className="size-3.5" />}>{t("gfx")}</SectionTitle>
         <div className="grid grid-cols-3 gap-1.5">
-          {QUALITY_LABEL.map((q, i) => (
-            <button key={q} type="button" onClick={() => st.set({ quality: i as Quality })}
+          {QL.map((q, i) => (
+            <button key={i} type="button" onClick={() => st.set({ quality: i as Quality })}
               className={`rounded-lg border py-2 font-display text-[11px] font-black tracking-wider active:scale-95 ${st.quality === i ? "border-holy bg-holy text-ink" : "border-primary-foreground/25 bg-ink/70 text-primary-foreground/80"}`}>
               {q}
             </button>
           ))}
         </div>
-        <p className="text-[10px] leading-snug text-primary-foreground/60">{QUALITY_HINT[st.quality]} Detail pemandangan berlaku penuh saat chapter dimulai.</p>
+        <p className="text-[10px] leading-snug text-primary-foreground/60">{QH[st.quality]} {t("qNote")}</p>
       </div>
-      <Slider label="PENERANGAN" value={st.brightness} onChange={(v) => st.set({ brightness: v })} left="Gelap" right="Terang" />
-      <Slider label="VOLUME SUARA" value={st.volume} onChange={(v) => st.set({ volume: v })} left="Senyap" right="Keras" />
+      <Slider label={t("bright")} value={st.brightness} onChange={(v) => st.set({ brightness: v })} left={t("dark")} right={t("light")} />
+      <Slider label={t("volume")} value={st.volume} onChange={(v) => st.set({ volume: v })} left={t("mute")} right={t("loud")} />
       <label className="flex items-center justify-between rounded-lg border border-primary-foreground/20 bg-ink/60 px-3 py-2 text-[11px] font-bold tracking-widest">
-        <span className="flex flex-col text-left">MUSIK LATAR<span className="text-[9px] font-normal tracking-normal text-primary-foreground/55">Matikan musik, efek suara tetap terdengar</span></span>
+        <span className="flex flex-col text-start">{t("music")}<span className="text-[9px] font-normal tracking-normal text-primary-foreground/55">{t("musicSub")}</span></span>
         <input type="checkbox" checked={st.music} onChange={(e) => {
           const on = e.target.checked;
           st.set({ music: on });
           setMusicEnabled(on);
           if (on && useHud.getState().phase === "menu") { initAudio(); startLobbyMusic(); }
-        }} className="size-4 accent-amber-400" aria-label="Musik latar" />
+        }} className="size-4 accent-amber-400" aria-label={t("music")} />
       </label>
+      <div className="flex flex-col gap-1.5 text-start">
+        <SectionTitle icon={<Music className="size-3.5" />}>{t("lobbyMusic")}</SectionTitle>
+        <p className="text-[10px] leading-snug text-primary-foreground/55">{t("lobbyMusicSub")}</p>
+        <button type="button" onClick={() => pick(-1)}
+          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] font-bold active:scale-[0.98] ${st.lobbyTrack < 0 ? "border-holy bg-holy/20 text-holy" : "border-primary-foreground/20 bg-ink/60"}`}>
+          <Shuffle className="size-3.5" /> {t("shuffle")}
+        </button>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {LOBBY_TRACK_INFO.map((tk, i) => (
+            <button key={tk.name} type="button" onClick={() => pick(i)} disabled={!st.music}
+              className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-start active:scale-[0.98] disabled:opacity-40 ${st.lobbyTrack === i ? "border-holy bg-holy/20" : "border-primary-foreground/15 bg-ink/60"}`}>
+              <span className={`flex size-7 shrink-0 items-center justify-center rounded-md border bg-ink/80 ${CULTURE_TINT[tk.culture]}`}>
+                {now === i ? <span className="tob-eq" data-on="true"><i /><i /><i /></span> : <Music className="size-3.5" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[11px] font-bold" dir="ltr">{tk.name}</span>
+                <span className={`block text-[9px] font-bold tracking-widest uppercase ${CULTURE_TINT[tk.culture].split(" ")[0]}`}>{CULTURE_LABEL[tk.culture]}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="flex items-center justify-between rounded-lg border border-primary-foreground/20 bg-ink/60 px-3 py-2 text-[11px] font-bold tracking-widest">
-        TAMPILKAN FPS
+        {t("fps")}
         <input type="checkbox" checked={st.showFps} onChange={(e) => st.set({ showFps: e.target.checked })} className="size-4 accent-amber-400" />
       </label>
     </div>
   );
 }
 
-/** REVISI LOBBY (landscape-first): latar = pemandangan 3D Kota Uruk, menu di kiri, panel di kanan. */
+/** Pemutar musik lobby (kanan bawah): budaya, judul, ekualiser, lagu sebelum/berikut. */
+function NowPlaying() {
+  const { t } = useT();
+  const music = useSettings((s) => s.music);
+  const { track, playing } = useLobby();
+  const info = LOBBY_TRACK_INFO[track] ?? LOBBY_TRACK_INFO[0]!;
+  const skip = (d: 1 | -1) => { initAudio(); if (useSettings.getState().lobbyTrack >= 0) useSettings.getState().set({ lobbyTrack: -1 }); skipLobbyTrack(d); };
+  return (
+    <div className="tob-glass pointer-events-auto flex items-center gap-2 rounded-2xl px-2.5 py-1.5" dir="ltr">
+      <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg border bg-ink/80 ${CULTURE_TINT[info.culture]}`}>
+        <span className="tob-eq" data-on={playing && music ? "true" : "false"}><i /><i /><i /><i /></span>
+      </span>
+      <span className="min-w-0 max-w-[11rem]">
+        <span className="block text-[8px] font-bold tracking-[0.25em] text-holy/80">{!music ? t("musicOff") : playing ? t("nowPlaying") : t("tapForMusic")}</span>
+        <span className="block truncate font-display text-[11px] font-black">{info.name}</span>
+        <span className={`block text-[8px] font-bold tracking-widest uppercase ${CULTURE_TINT[info.culture].split(" ")[0]}`}>{CULTURE_LABEL[info.culture]}</span>
+      </span>
+      <button type="button" aria-label="Previous" disabled={!music} onClick={() => skip(-1)} className="flex size-7 items-center justify-center rounded-full border border-primary-foreground/20 active:scale-90 disabled:opacity-40"><SkipBack className="size-3.5" /></button>
+      <button type="button" aria-label="Next" disabled={!music} onClick={() => skip(1)} className="flex size-7 items-center justify-center rounded-full border border-holy/50 text-holy active:scale-90 disabled:opacity-40"><SkipForward className="size-3.5" /></button>
+    </div>
+  );
+}
+
+/** Party di dok bawah-kiri: tiga bingkai hero berwarna elemen. */
+function PartyDock({ onOpen }: { onOpen: () => void }) {
+  const party = useHud((st) => st.party);
+  const { t } = useT();
+  return (
+    <button type="button" onClick={onOpen} className="tob-glass pointer-events-auto flex items-center gap-1.5 rounded-2xl px-2 py-1.5 active:scale-[0.98]" aria-label={t("heroParty")}>
+      <span className="px-1 text-[8px] font-bold tracking-[0.25em] text-holy">{t("partyCount")}</span>
+      {Array.from({ length: PARTY_SIZE }, (_, k) => {
+        const i = party[k]; const L = i !== undefined ? LOOK[i] : undefined; const h = i !== undefined ? HEROES[i] : undefined;
+        return (
+          <span key={k} className={`relative flex size-9 items-center justify-center rounded-full border-2 bg-ink/80 ${L ? L.ring : "border-dashed border-primary-foreground/30"}`} title={h?.name}>
+            {L ? <L.icon className={`size-4 ${L.text}`} /> : <Plus className="size-3.5 text-primary-foreground/40" />}
+          </span>
+        );
+      })}
+    </button>
+  );
+}
+
+/** REVISI LOBBY v2 (gaya MMORPG modern): latar = arena 3D sesuai lagu tema, logo + menu ubin di kiri,
+ *  panel kaca di kanan, party & pemutar musik di dok bawah. Arab otomatis RTL. */
 function MainMenu() {
   const [data] = useState<OfflineData>(() => getOfflineData());
   const [cleared] = useState<number[]>(() => getClearedChapters());
   const [panel, setPanel] = useState<MenuPanel>("home");
+  const { t, rtl } = useT();
+  const curtain = useLobby((l) => l.curtain);
   const party = useHud((st) => st.party);
-  const partyNames = party.map((i) => HEROES[i]?.name).filter(Boolean).join(" · ") || "Belum ada hero";
+  const partyNames = party.map((i) => HEROES[i]?.name).filter(Boolean).join(" · ") || t("noHero");
   // MUSIK LOBBY: putar saat Main Menu tampil (termasuk kembali dari pause/tamat). Bila browser menahan
   // AudioContext (autoplay policy), musik dinyalakan pada klik/sentuhan/tombol pertama di lobby.
   useEffect(() => {
@@ -799,75 +953,92 @@ function MainMenu() {
       stopLobbyMusic(0.8);
     };
   }, []);
-  const title = panel === "practice" ? "ARENA LATIHAN" : panel === "chapter" ? "PILIH CHAPTER / WILAYAH" : panel === "party" ? "KARAKTER & PARTY" : panel === "settings" ? "PENGATURAN" : "";
-  const item = (id: MenuPanel, icon: ReactNode, label: string, sub?: string) => (
-    <button type="button" onClick={() => { initAudio(); setPanel(panel === id ? "home" : id); }}
-      className={`lobby-item group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left active:scale-[0.98] ${panel === id ? "border-holy bg-holy/20" : "border-primary-foreground/15 bg-ink/55 hover:border-holy/50"}`}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-holy/40 bg-ink/70 text-holy">{icon}</span>
+  const title = panel === "practice" ? t("training") : panel === "chapter" ? t("chooseChapter") : panel === "party" ? t("heroParty") : panel === "settings" ? t("settings") : "";
+  const open = (id: MenuPanel) => { initAudio(); setPanel(panel === id ? "home" : id); };
+  const tile = (id: MenuPanel, icon: ReactNode, label: string, sub?: string) => (
+    <button type="button" onClick={() => open(id)} data-on={panel === id}
+      className="tob-tile lobby-tile group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start active:scale-[0.98]">
+      <span className="tob-icon lobby-tile-icon flex size-9 shrink-0 items-center justify-center rounded-lg text-holy">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-xs font-black tracking-[0.18em] text-primary-foreground">{label}</span>
+        <span className="block font-display text-[13px] font-black tracking-[0.16em] text-primary-foreground">{label}</span>
         {sub && <span className="block truncate text-[10px] text-primary-foreground/55">{sub}</span>}
       </span>
+      <ChevronRight className={`size-4 shrink-0 text-holy/60 transition-transform group-hover:translate-x-0.5 ${rtl ? "rotate-180" : ""}`} />
     </button>
   );
 
   return (
-    <div className="lobby pointer-events-auto absolute inset-0 text-primary-foreground">
-      {/* gradasi tipis agar teks terbaca — pemandangan Uruk tetap terlihat di tengah/kanan */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-r from-ink/85 via-ink/30 to-transparent" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-ink/70 to-transparent" />
+    <div className="lobby pointer-events-auto absolute inset-0 text-primary-foreground" dir={rtl ? "rtl" : "ltr"}>
+      {/* tirai saat latar lobby berganti (arena baru dibangun di baliknya) */}
+      <div aria-hidden className={`tob-curtain pointer-events-none absolute inset-0 z-20 bg-[#05060f] ${curtain ? "opacity-100" : "opacity-0"}`} />
+      {/* vignette: teks terbaca, pemandangan tetap terlihat di tengah */}
+      <div aria-hidden className={`pointer-events-none absolute inset-0 ${rtl ? "bg-linear-to-l" : "bg-linear-to-r"} from-[#05060f]/90 via-[#05060f]/35 to-transparent`} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-[#05060f]/80 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-[#05060f]/60 to-transparent" />
 
-      <aside className="lobby-side relative flex h-full flex-col justify-center gap-3">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-holy/40 bg-holy/10 px-2.5 py-0.5 text-[9px] font-bold tracking-[0.3em] text-holy uppercase">
-            <Sparkles className="size-3" /> Petualangan Langit Uruk
+      <aside className="lobby-side relative z-10 flex h-full flex-col justify-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="lobby-emblem shrink-0"><Emblem size={58} /></span>
+          <div className="min-w-0">
+            <p className="lobby-tagline text-[9px] font-bold tracking-[0.35em] text-holy/90 uppercase">{t("tagline")}</p>
+            <h1 className="lobby-title tob-title font-display font-black" dir="ltr">TALES OF<br />BABYLONIA</h1>
           </div>
-          <h1 className="lobby-title mt-1.5 font-display font-black tracking-wider text-transparent drop-shadow-2xl bg-clip-text bg-linear-to-b from-primary-foreground via-holy to-amber-300">
-            TALES OF<br />BABYLONIA
-          </h1>
-          {data.highestWave > 1 && (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-holy/90">
-              <Trophy className="size-3.5" /> Rekor Lantai {data.highestWave} · Chapter tamat {cleared.length}/{CHAPTERS.length}
-            </p>
-          )}
         </div>
-        <button type="button" onClick={() => { initAudio(); setPanel(panel === "chapter" ? "home" : "chapter"); }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-holy bg-linear-to-r from-amber-400 via-holy to-amber-500 py-3 font-display text-sm font-black tracking-[0.2em] text-ink shadow-[0_0_22px_rgba(251,191,36,0.35)] active:scale-[0.98]">
-          <BookOpen className="size-4" /> MAIN · CHAPTER
+        <div className="tob-rule" />
+        {data.highestWave > 1 && (
+          <p className="lobby-record inline-flex items-center gap-1.5 text-[10px] text-holy/90">
+            <Trophy className="size-3.5" /> {t("record")} {data.highestWave} · {t("chaptersDone")} {cleared.length}/{CHAPTERS.length}
+          </p>
+        )}
+        <button type="button" onClick={() => open("chapter")}
+          className="tob-play lobby-play mt-1 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#fff2c4]/60 py-3 font-display text-ink active:scale-[0.98]">
+          <Play className="size-5 fill-ink" />
+          <span className="flex flex-col items-start leading-none">
+            <span className="text-base font-black tracking-[0.25em]">{t("play")}</span>
+            <span className="mt-0.5 text-[9px] font-bold tracking-wider opacity-80">{t("playSub")}</span>
+          </span>
         </button>
         <nav className="flex flex-col gap-1.5">
-          {item("party", <Users className="size-4" />, "KARAKTER & PARTY", partyNames)}
-          {item("practice", <Swords className="size-4" />, "ARENA LATIHAN", "Oasis malam · Samsak & duel Enkidu")}
-          {item("settings", <Settings2 className="size-4" />, "PENGATURAN", "Grafis · Penerangan · Suara · FPS")}
-          <div className="[&>button]:w-full [&>button]:justify-start [&>button]:rounded-xl [&>button]:py-5 [&>button]:font-display [&>button]:text-xs [&>button]:tracking-[0.18em]">
-            <BossTestMenu />
-          </div>
+          {tile("party", <Users className="size-4" />, t("heroParty"), partyNames)}
+          {tile("practice", <Target className="size-4" />, t("training"), t("trainingSub"))}
+          {tile("settings", <Settings2 className="size-4" />, t("settings"), t("settingsSub"))}
+          <BossTestMenu label={t("bossTest")} tile />
         </nav>
-        <p className="hidden text-[9px] leading-snug text-primary-foreground/55 pointer-fine:block">
-          WASD gerak · Klik serang · E skill · R rantai/senjata · Q burst · Spasi dash · 1–3 ganti hero
-        </p>
+        <p className="lobby-hint hidden text-[9px] leading-snug text-primary-foreground/50 pointer-fine:block">{t("controls")}</p>
       </aside>
 
+      {/* tombol cepat kanan atas */}
+      <div className={`absolute top-[max(.6rem,env(safe-area-inset-top))] z-10 flex gap-1.5 ${rtl ? "left-[max(.75rem,env(safe-area-inset-left))]" : "right-[max(.75rem,env(safe-area-inset-right))]"} ${panel !== "home" ? "hidden" : ""}`}>
+        <button type="button" onClick={triggerLandscapeFullscreen} aria-label={t("fullscreen")} className="tob-glass flex size-9 items-center justify-center rounded-full text-holy active:scale-90"><Maximize className="size-4" /></button>
+        <button type="button" onClick={() => open("settings")} aria-label={t("settings")} className="tob-glass flex size-9 items-center justify-center rounded-full text-holy active:scale-90"><Globe className="size-4" /></button>
+      </div>
+
+      {/* dok bawah: party & pemutar musik */}
+      <div className="lobby-dock absolute z-10 flex items-end justify-between gap-2" dir="ltr">
+        <div className={rtl ? "order-2" : ""}><PartyDock onOpen={() => open("party")} /></div>
+        <div className={rtl ? "order-1" : ""}><NowPlaying /></div>
+      </div>
+
       {panel !== "home" && (
-        <section className="lobby-panel absolute flex flex-col overflow-hidden rounded-2xl border border-holy/30 bg-ink/88 shadow-2xl backdrop-blur-md">
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-primary-foreground/10 px-4 py-2.5">
+        <section className="lobby-panel tob-glass absolute z-10 flex flex-col overflow-hidden rounded-2xl">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-holy/15 bg-linear-to-r from-holy/10 to-transparent px-4 py-2.5">
             <h2 className="font-display text-sm font-black tracking-[0.25em] text-holy">{title}</h2>
-            <button type="button" onClick={() => setPanel("home")} aria-label="Tutup" className="flex size-7 items-center justify-center rounded-full border border-primary-foreground/25 active:scale-95">
+            <button type="button" onClick={() => setPanel("home")} aria-label={t("close")} className="flex size-7 items-center justify-center rounded-full border border-primary-foreground/25 active:scale-95">
               <X className="size-4" />
             </button>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
             {panel === "party" && <PartyPicker />}
             {panel === "settings" && <SettingsPanel />}
-            {panel === "practice" && <PracticePanel />}
+            {panel === "practice" && <div dir="ltr"><PracticePanel /></div>}
             {panel === "chapter" && (
               <>
-          <div className="lobby-chapters lobby-chapter-row w-full gap-2.5">
+                <div className="lobby-chapters lobby-chapter-row w-full gap-2.5">
                   {CHAPTERS.map((c) => {
                     const open = chapterUnlocked(c, cleared, data.highestWave);
                     const done = cleared.includes(c.id);
                     const last = data.lastWave >= c.from && data.lastWave <= c.to && data.lastWave > c.from ? data.lastWave : 0;
-                    const range = c.from === c.to ? `Lantai ${c.from}+` : `Lantai ${c.from}–${c.to}`;
+                    const range = c.from === c.to ? `${t("floor")} ${c.from}+` : `${t("floors")} ${c.from}–${c.to}`;
                     const card = CHAPTER_CARDS[c.id] ?? CHAPTER_CARDS[1]!;
                     const Icon = card.icon;
                     return (
@@ -877,35 +1048,35 @@ function MainMenu() {
                         aria-disabled={!open}
                         onClick={open ? () => startChapterAt(c, c.from) : undefined}
                         onKeyDown={open ? (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); startChapterAt(c, c.from); } } : undefined}
-                        className={`chapter-card relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-linear-to-br p-3 text-left transition ${card.tint} ${open ? "cursor-pointer shadow-[0_0_18px_rgba(251,191,36,0.18)] hover:brightness-110 active:scale-[0.98]" : "cursor-not-allowed opacity-55 grayscale"}`}>
+                        className={`chapter-card relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-linear-to-br p-3 text-start transition ${card.tint} ${open ? "cursor-pointer shadow-[0_0_18px_rgba(251,191,36,0.18)] hover:brightness-110 active:scale-[0.98]" : "cursor-not-allowed opacity-55 grayscale"}`}>
                         <div className="flex items-center gap-2.5">
-                          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-current/40 bg-ink/70">
+                          <div className="tob-icon flex size-11 shrink-0 items-center justify-center rounded-xl">
                             {open ? <Icon className="size-5" /> : <Lock className="size-4 text-primary-foreground/70" />}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-[9px] font-bold tracking-[0.28em] uppercase opacity-90">{card.title}</p>
+                            <p className="text-[9px] font-bold tracking-[0.28em] uppercase opacity-90">{c.id === 7 ? t("secret") : `${t("chapter")} ${card.title.replace("Chapter ", "")}`}</p>
                             <p className="flex items-center gap-1 font-display text-sm leading-tight font-black text-primary-foreground">
-                              {card.label} {done && <CheckCircle2 className="size-3.5 shrink-0 text-holy" />}
+                              {t(card.key)} {done && <CheckCircle2 className="size-3.5 shrink-0 text-holy" />}
                             </p>
                           </div>
                         </div>
-                        <p className="text-[10px] text-primary-foreground/70">{range} · Boss: {c.boss}{done ? " · TAMAT" : ""}</p>
+                        <p className="text-[10px] text-primary-foreground/70">{range} · {t("boss")}: {c.boss}{done ? ` · ${t("cleared")}` : ""}</p>
                         {open ? (
                           <div className="mt-auto flex flex-col gap-1">
                             <button type="button" onClick={(ev) => { ev.stopPropagation(); startChapterAt(c, c.from); }}
-                              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-holy bg-holy px-3 py-2 font-display text-[10px] font-black tracking-[0.15em] text-ink active:scale-95">
-                              <Swords className="size-3.5" /> MASUK MEDAN PERANG
+                              className="tob-play flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#fff2c4]/50 px-3 py-2 font-display text-[10px] font-black tracking-[0.15em] text-ink active:scale-95">
+                              <Swords className="size-3.5" /> {t("enter")}
                             </button>
                             {last > 0 && (
                               <button type="button" onClick={(ev) => { ev.stopPropagation(); startChapterAt(c, last); }}
                                 className="w-full rounded-lg border border-primary-foreground/30 bg-ink/60 px-3 py-1.5 font-display text-[10px] font-black text-primary-foreground active:scale-95">
-                                LANJUTKAN · LANTAI {last}
+                                {t("resume")} {last}
                               </button>
                             )}
                           </div>
                         ) : (
                           <p className="mt-auto rounded-lg border border-primary-foreground/20 bg-ink/60 px-2 py-2 text-center font-display text-[9px] font-black tracking-wider text-primary-foreground/75">
-                            TERKUNCI (Selesaikan Chapter Sebelumnya)
+                            {t("locked")}
                           </p>
                         )}
                       </div>
@@ -913,7 +1084,7 @@ function MainMenu() {
                   })}
                 </div>
                 {!chapterUnlocked(CHAPTERS[CHAPTERS.length - 1]!, cleared, data.highestWave) && (
-                  <p className="mt-2 text-center text-[10px] text-primary-foreground/60">Tamatkan chapter sebelumnya untuk membuka chapter berikutnya.</p>
+                  <p className="mt-2 text-center text-[10px] text-primary-foreground/60">{t("lockedHint")}</p>
                 )}
               </>
             )}
@@ -928,12 +1099,13 @@ function MainMenu() {
 function ChapterClear({ wave, onLobby }: { wave: number; onLobby: () => void }) {
   const c = chapterOf(wave);
   const next = CHAPTERS.find((x) => x.id === c.id + 1);
+  const { t, rtl } = useT();
   useEffect(() => { markChapterCleared(c.id); }, [c.id]);
   return (
-    <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-ink/90 px-6 py-5 text-center text-primary-foreground">
-      <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">Chapter {c.id} · {c.name}</p>
-      <h1 className="font-display text-5xl font-black tracking-[0.2em] text-holy drop-shadow-lg sm:text-6xl">TAMAT</h1>
-      <p className="max-w-sm text-sm text-primary-foreground/85">{c.boss} telah ditaklukkan.</p>
+    <div dir={rtl ? "rtl" : "ltr"} className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-ink/90 px-6 py-5 text-center text-primary-foreground">
+      <p className="text-xs font-bold tracking-[0.35em] text-holy uppercase">{t("chapter")} {c.id} · {c.name}</p>
+      <h1 className="font-display text-5xl font-black tracking-[0.2em] text-holy drop-shadow-lg sm:text-6xl">{t("theEnd")}</h1>
+      <p className="max-w-sm text-sm text-primary-foreground/85">{c.boss} {t("conquered")}</p>
       <div className="flex w-full max-w-xs flex-col gap-2">
         {next && (
           <Button
@@ -941,11 +1113,11 @@ function ChapterClear({ wave, onLobby }: { wave: number; onLobby: () => void }) 
             onClick={() => startChapterAt(next, next.from)}
             className="rounded-xl border border-holy bg-holy py-5 font-display text-sm font-black tracking-wider text-ink active:scale-95"
           >
-            LANJUT CHAPTER {next.id} · LANTAI {next.from}
+            {t("nextChapter")} {next.id} · {t("floor")} {next.from}
           </Button>
         )}
         <Button type="button" variant="outline" onClick={onLobby} className="rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-bold text-primary-foreground">
-          <Home className="size-4" /> KEMBALI KE LOBBY
+          <Home className="size-4" /> {t("toLobby")}
         </Button>
       </div>
     </div>
@@ -954,6 +1126,9 @@ function ChapterClear({ wave, onLobby }: { wave: number; onLobby: () => void }) 
 
 export function Hud() {
   const s = useHud();
+  const { t, rtl, lang } = useT();
+  // atribut <html lang> mengikuti bahasa pilihan (font sistem CJK/Arab & pembaca layar)
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [flash, setFlash] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [showBuffs, setShowBuffs] = useState(false);
@@ -1034,22 +1209,22 @@ export function Hud() {
 
   if (isPaused) {
     return (
-      <div className="pause-shell pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain bg-ink/85 px-4 py-4 text-center text-primary-foreground backdrop-blur-md">
+      <div dir={rtl ? "rtl" : "ltr"} className="pause-shell pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain bg-ink/85 px-4 py-4 text-center text-primary-foreground backdrop-blur-md">
         <div className="inline-flex items-center gap-2 rounded-full border border-holy/40 bg-holy/10 px-4 py-1 text-xs font-bold tracking-widest text-holy uppercase">
           <Pause className="size-3.5 fill-holy" />
-          <span>Permainan Dijeda</span>
+          <span>{t("paused")}</span>
         </div>
 
         <h2 className="font-display text-4xl font-black tracking-wider text-primary-foreground sm:text-5xl">
-          PAUSE
+          {t("pauseTitle")}
         </h2>
 
         <div className="rounded-2xl border border-primary-foreground/20 bg-ink/60 px-6 py-2.5 text-xs text-primary-foreground/80">
           <p>
-            {s.practice ? <>Arena Latihan · <strong className="text-holy">{s.practice.mode === "dummy" ? "Samsak Enkidu" : "Duel Enkidu"}</strong></> : <>Pertarungan: <strong className="text-holy">Wave {s.wave}</strong> · Sisa Musuh: <strong>{s.left}</strong></>}
+            {s.practice ? <>Arena Latihan · <strong className="text-holy">{s.practice.mode === "dummy" ? "Samsak Enkidu" : "Duel Enkidu"}</strong></> : <>{t("battle")}: <strong className="text-holy">{t("floor")} {s.wave}</strong> · {t("enemiesLeft")}: <strong>{s.left}</strong></>}
           </p>
           <p className="mt-1">
-            Pahlawan: <strong>{HEROES[s.active]?.name}</strong> ({HEROES[s.active]?.element})
+            {t("hero")}: <strong>{HEROES[s.active]?.name}</strong> ({HEROES[s.active]?.element})
           </p>
         </div>
 
@@ -1060,7 +1235,7 @@ export function Hud() {
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-holy bg-holy py-5 font-display text-base font-bold text-ink shadow-lg hover:bg-holy/90 active:scale-95"
           >
             <Play className="size-4 fill-ink" />
-            <span>LANJUTKAN BERMAIN</span>
+            <span>{t("resumeGame")}</span>
           </Button>
 
           <Button
@@ -1070,7 +1245,7 @@ export function Hud() {
             className="flex w-full items-center justify-center gap-2 rounded-xl border-holy/40 bg-holy/10 py-4 font-display text-xs font-bold tracking-wider text-holy hover:bg-holy/20 active:scale-95"
           >
             <Maximize className="size-4" />
-            <span>LAYAR PENUH (LANDSCAPE)</span>
+            <span>{t("fullscreen")}</span>
           </Button>
 
           <Button
@@ -1080,7 +1255,7 @@ export function Hud() {
             className="flex w-full items-center justify-center gap-2 rounded-xl border-primary-foreground/30 bg-ink/60 py-4 font-display text-xs font-semibold text-primary-foreground hover:bg-ink active:scale-95"
           >
             <RotateCcw className="size-4" />
-            <span>{s.practice ? "ULANGI LATIHAN" : `ULANGI STAGE ${s.wave}`}</span>
+            <span>{s.practice ? t("retryTraining") : `${t("retryStage")} ${s.wave}`}</span>
           </Button>
 
           <Button
@@ -1090,7 +1265,7 @@ export function Hud() {
             className="flex w-full items-center justify-center gap-2 rounded-xl py-4 font-display text-xs font-semibold active:scale-95"
           >
             <Home className="size-4" />
-            <span>KEMBALI KE MENU UTAMA</span>
+            <span>{t("toMenu")}</span>
           </Button>
         </div>
       </div>
@@ -1100,13 +1275,13 @@ export function Hud() {
   if (s.phase === "dead")
     return (
       <Overlay
-        title="Kamu Gugur"
-        sub={`Lantai ${s.wave} · ${s.kills} musuh dikalahkan`}
-        cta={`ULANGI LANTAI ${s.wave}`}
+        title={t("fallen")}
+        sub={`${t("floor")} ${s.wave} · ${s.kills} ${t("enemiesDefeated")}`}
+        cta={`${t("retryFloor")} ${s.wave}`}
         onCta={() => (s.bossTest ? begin() : startChapterAt(chapterOf(s.wave), s.wave))}
       >
         {s.stacks > 0 && <p className="text-sm text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
-        <button type="button" onClick={handleExitToMenu} className="text-xs text-primary-foreground/70 underline">Kembali ke Lobby</button>
+        <button type="button" onClick={handleExitToMenu} className="text-xs text-primary-foreground/70 underline">{t("toLobby")}</button>
       </Overlay>
     );
 
@@ -1114,8 +1289,8 @@ export function Hud() {
     return (
       <Overlay
         title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat"}
-        sub={`Stage ${s.wave} Selesai · ${s.kills} musuh dikalahkan`}
-        cta="KEMBALI KE LOBBY"
+        sub={`${t("stageClear")} · ${t("floor")} ${s.wave} · ${s.kills} ${t("enemiesDefeated")}`}
+        cta={t("toLobby")}
         onCta={() => { if (s.kingWin) markChapterCleared(CHAPTERS[CHAPTERS.length - 1]!.id); handleExitToMenu(); }}
       >
         {!s.kingWin && <BossTestMenu />}
