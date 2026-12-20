@@ -62,7 +62,7 @@ import { initAudio, isLobbyMusicPlaying, playLobbyTrack, setMusicEnabled, skipLo
 import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
-import { BossTrainingPanel, ClashPrompt, EaEnergyRing, PracticeMeter, PracticePanel } from "./PracticeHud";
+import { BossTrainingPanel, ClashPrompt, EaEnergyRing, ExploreHud, PracticeMeter, PracticePanel } from "./PracticeHud";
 import { beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
@@ -956,7 +956,7 @@ function CreditsButton() {
 function NowPlaying() {
   const { t } = useT();
   const music = useSettings((s) => s.music);
-  const { track, playing } = useLobby();
+  const { track, playing, fileMissing } = useLobby();
   const info = LOBBY_TRACK_INFO[track] ?? LOBBY_TRACK_INFO[0]!;
   const skip = (d: 1 | -1) => { initAudio(); if (useSettings.getState().lobbyTrack >= 0) useSettings.getState().set({ lobbyTrack: -1 }); skipLobbyTrack(d); };
   return (
@@ -967,6 +967,7 @@ function NowPlaying() {
       <span className="min-w-0 max-w-[11rem]">
         <span className="block text-[8px] font-bold tracking-[0.25em] text-holy/80">{!music ? t("musicOff") : playing ? t("nowPlaying") : t("tapForMusic")}</span>
         <span className="block truncate font-display text-[11px] font-black">{info.name}</span>
+        {info.file && fileMissing && <span className="block truncate text-[7px] text-primary-foreground/60">versi orisinal · taruh file di public{info.file}</span>}
         <span className={`block text-[8px] font-bold tracking-widest uppercase ${CULTURE_TINT[info.culture].split(" ")[0]}`}>{CULTURE_LABEL[info.culture]}</span>
       </span>
       <button type="button" aria-label="Previous" disabled={!music} onClick={() => skip(-1)} className="flex size-7 items-center justify-center rounded-full border border-primary-foreground/20 active:scale-90 disabled:opacity-40"><SkipBack className="size-3.5" /></button>
@@ -1457,8 +1458,9 @@ export function Hud() {
       )}
 
       {!s.practice && <BossTestMenu compact />}
-      {s.practice && <PracticeMeter p={s.practice} />}
-      {s.practice && <BossTrainingPanel p={s.practice} />}
+      {s.practice && !s.practice.explore && <PracticeMeter p={s.practice} />}
+      {s.practice && !s.practice.explore && <BossTrainingPanel p={s.practice} />}
+      {s.practice?.explore && <ExploreHud e={s.practice.explore} />}
       {s.practice?.clash && <ClashPrompt p={s.practice} />}
 
       {/* Bar Boss: ringkas di atas tengah, peringatan satu baris kecil (tidak menutupi layar) */}
