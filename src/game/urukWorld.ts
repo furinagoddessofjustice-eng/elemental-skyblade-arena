@@ -320,9 +320,9 @@ export const ZIG = {
     { half: 25, top: 42 },
   ],
   /** tangga utama: lebar |s| < w, dari f0 (tanah) naik ke f1 (puncak tingkat 3) */
-  stair: { w: 6.5, f0: 100, f1: 25, top: 42 },
+  stair: { w: 6.5, f0: 100, f1: 25, top: 42, n: 140 },
   /** tangga samping di muka depan tingkat 1 (naik menyamping) */
-  side: { f0: 46.5, f1: 53, s0: 44, s1: 12, top: 15 },
+  side: { f0: 46.5, f1: 53, s0: 44, s1: 12, top: 15, n: 48 },
   /** mahkota kuil emas di atas atap aula */
   crown: { half: 8, top: 64 },
   shrine: { half: 8, top: 64 },
@@ -373,6 +373,11 @@ export const MOAT_BRIDGES = [PI / 2, -PI / 2, PI];
 export const POOLS = [
   { f0: 70, f1: 98, s0: 14, s1: 30 },
   { f0: 70, f1: 98, s0: -30, s1: -14 },
+  // REVISI URUK HD v5: 4 KOLAM TAMAN ISTANA berpancuran di kiri-kanan istana (simetris, di luar jalur jembatan parit)
+  { f0: 16, f1: 38, s0: 78, s1: 100 },
+  { f0: -38, f1: -16, s0: 78, s1: 100 },
+  { f0: 16, f1: 38, s0: -100, s1: -78 },
+  { f0: -38, f1: -16, s0: -100, s1: -78 },
 ];
 /** 2 TAMAN GANTUNG bertingkat mengapit pelataran depan istana */
 export const GARDENS = [-1, 1].map((sd) => ({
@@ -385,7 +390,8 @@ export const GARDENS = [-1, 1].map((sd) => ({
   ],
 }));
 /** Kuil Putih Anu (ziggurat kecil) di belakang istana */
-export const TEMPLE = { f: -92, s: 0, half: 13, top: 8, shrine: 6, shrineH: 5 };
+// REVISI URUK HD v5: Kuil Putih diperkecil & dirombak (dulu kotak putih polos 26 m yang terlalu besar di belakang istana)
+export const TEMPLE = { f: -90, s: 0, half: 9.5, top: 6, shrine: 4.5, shrineH: 4.2 };
 export const CANAL = {
   r0: 118,
   r1: 130,
@@ -481,10 +487,39 @@ export function inStreet(f: number, s: number, pad: number) {
 
 // ---------------------------------------------------------------- LADANG & SAWAH (petak polar di luar tembok)
 /** petak ladang: pita radial selebar BW mulai FIELD_R0; tiap pita dibagi NJ[b] petak tangensial */
-export const FIELD = { r0: WALL_R + 18, bw: 15, nb: 7 };
-export const FIELD_NJ = Array.from({ length: FIELD.nb }, (_, b) =>
-  Math.floor((TAU * (FIELD.r0 + (b + 0.5) * FIELD.bw)) / 21),
-);
+// REVISI URUK HD v5 (SAWAH TIDAK NYAMBUNG): dulu 7 cincin ladang selebar 15 m MELINTANG sungai → petak terpotong sungai,
+// sisa-sisa petak acak & celah pasir. Kini 2 zona yang MENGIKUTI kelokan sungai: zona dalam (tembok → tebing dalam) &
+// zona luar (tebing luar → tepi dataran), masing-masing 2 jalur. Semua jalur memakai pembagian sudut yang SAMA (96)
+// → pematang lurus sambung-menyambung seperti petak sawah Mesopotamia, saluran irigasi di garis pematang.
+export const FIELD = { r0: WALL_R + 16, bw: 15, nb: 4, nj: 96, bank: RIVER_HALF_W + 9 };
+export const FIELD_NJ = Array.from({ length: FIELD.nb }, () => FIELD.nj);
+/** batas radial jalur ladang b (0..3) pada sudut lokal a: [r awal, r akhir] */
+export function fieldBand(b: number, a: number): [number, number] {
+  const rr = ringR(a);
+  const [rs, re] = b < 2 ? [FIELD.r0, rr - FIELD.bank] : [rr + FIELD.bank, FLAT_R - 10];
+  const h = b % 2;
+  return [rs + ((re - rs) * h) / 2, rs + ((re - rs) * (h + 1)) / 2];
+}
+/** jalur & kolom petak pada titik lokal (f,s) — null bila bukan zona ladang */
+export function fieldCell(f: number, s: number): { b: number; j: number } | null {
+  const rr = Math.hypot(f, s),
+    a = Math.atan2(s, f);
+  for (let b = 0; b < FIELD.nb; b++) {
+    const [r0, r1] = fieldBand(b, a);
+    if (rr >= r0 && rr < r1) {
+      const j = Math.floor(((a + PI) / TAU) * FIELD.nj) % FIELD.nj;
+      return { b, j };
+    }
+  }
+  return null;
+}
+/** pola tanam teratur per jalur (berulang tiap 6 petak = jarak antar saluran irigasi) */
+const FIELD_PATTERN = [
+  [0, 1, 0, 3, 1, 0],
+  [2, 2, 5, 2, 2, 5],
+  [2, 5, 2, 2, 5, 2],
+  [0, 1, 4, 0, 1, 6],
+];
 /** jenis petak: 0 gandum emas, 1 jelai hijau, 2 SAWAH berair, 3 sayur, 4 kebun buah, 5 kebun kurma, 6 bera dibajak; -1 bukan ladang */
 export const FIELD_KINDS = 7;
 export interface Parcel {
@@ -506,7 +541,7 @@ function fieldBlocked(f: number, s: number) {
   for (const b of RIVER_BRIDGES)
     if (Math.cos(th - b.a) > 0 && Math.abs(r * Math.sin(th - b.a)) < b.w + 7) return true;
   const [x, z] = toWorld(f, s);
-  if (riverDist(x, z) < RIVER_HALF_W + 9) return true;
+  if (riverDist(x, z) < RIVER_HALF_W + 5) return true;
   if (r > FLAT_R - 6) return true;
   return false;
 }
@@ -573,13 +608,12 @@ function buildLayout() {
   const parcels: Parcel[] = [];
   const kindMap = new Uint8Array(160 * FIELD.nb).fill(255);
   for (let b = 0; b < FIELD.nb; b++) {
-    const NJ = FIELD_NJ[b]!,
-      r0 = FIELD.r0 + b * FIELD.bw,
-      r1 = r0 + FIELD.bw;
+    const NJ = FIELD_NJ[b]!;
     for (let j = 0; j < NJ; j++) {
       const a0 = (j / NJ) * TAU - PI,
         a1 = ((j + 1) / NJ) * TAU - PI,
-        am = (a0 + a1) / 2,
+        am = (a0 + a1) / 2;
+      const [r0, r1] = fieldBand(b, am),
         rm = (r0 + r1) / 2;
       const pts: [number, number][] = [
         [rm, am],
@@ -589,33 +623,7 @@ function buildLayout() {
         [r1 - 1, a1 - 0.004],
       ];
       if (pts.some(([q, a]) => fieldBlocked(Math.cos(a) * q, Math.sin(a) * q))) continue;
-      const q = r();
-      // dekat sungai lebih banyak sawah & kebun kurma; dekat tembok lebih banyak gandum & sayur
-      const [x, z] = toWorld(Math.cos(am) * rm, Math.sin(am) * rm);
-      const wet = riverDist(x, z) < 55;
-      const kind = wet
-        ? q < 0.42
-          ? 2
-          : q < 0.62
-            ? 5
-            : q < 0.78
-              ? 1
-              : q < 0.9
-                ? 3
-                : 0
-        : q < 0.3
-          ? 0
-          : q < 0.48
-            ? 1
-            : q < 0.6
-              ? 3
-              : q < 0.72
-                ? 4
-                : q < 0.82
-                  ? 2
-                  : q < 0.9
-                    ? 5
-                    : 6;
+      const kind = FIELD_PATTERN[b]![j % 6]!;
       parcels.push({ b, j, kind, r0, r1, a0, a1 });
       kindMap[b * 160 + j] = kind;
     }
@@ -650,6 +658,9 @@ function buildLayout() {
     bx(P.f1 + 4.5 - 0.8, P.f1 + 4.5 + 0.8, s - 0.8, s + 0.8, FY + P.h);
   for (const sd of [-1, 1])
     bx(P.f1 + 0.2, P.f1 + 3.6, sd * (P.door + 1.6) - 0.8, sd * (P.door + 1.6) + 0.8, FY + 4);
+  // REVISI URUK HD v5: singa emas di kaki tangga agung (padat)
+  for (const sd of [-1, 1])
+    bx(ZIG.stair.f0 + 3.9, ZIG.stair.f0 + 8.1, sd * (ZIG.stair.w + 2.5) - 1.1, sd * (ZIG.stair.w + 2.5) + 1.1, CY + 3.4);
   // paviliun biru di sudut depan teras tingkat 1
   for (const sd of [-1, 1]) bx(32, 42, sd * 32 - 5, sd * 32 + 5, CY + ZIG.tiers[0]!.top + 9);
   // Gerbang Ishtar & gerbang belakang (menara)
@@ -805,10 +816,17 @@ export function cityFloor(f: number, s: number): number {
     as = Math.abs(s);
   const Z = ZIG;
   for (const t of Z.tiers) if (af < t.half && as < t.half) y = Math.max(y, CY + t.top);
-  if (as < Z.stair.w && f > Z.stair.f1 && f < Z.stair.f0)
-    y = Math.max(y, CY + (Z.stair.top * (Z.stair.f0 - f)) / (Z.stair.f0 - Z.stair.f1));
-  if (f > Z.side.f0 && f < Z.side.f1 && as > Z.side.s1 && as < Z.side.s0)
-    y = Math.max(y, CY + (Z.side.top * (Z.side.s0 - as)) / (Z.side.s0 - Z.side.s1));
+  // REVISI URUK HD v5 (BUG TENGGELAM DI TANGGA): dulu tabrakan tangga berupa LERENG mulus sementara yang digambar
+  // anak tangga setinggi 0.8 m → kaki karakter terbenam di separuh depan tiap anak tangga. Kini tinggi lantai =
+  // PUNCAK anak tangga yang sedang diinjak (persis bentuk yang digambar, anak tangga 0.3 m).
+  if (as < Z.stair.w && f > Z.stair.f1 && f < Z.stair.f0) {
+    const k = Math.min(Z.stair.n - 1, Math.floor(((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n));
+    y = Math.max(y, CY + (Z.stair.top * (k + 1)) / Z.stair.n);
+  }
+  if (f > Z.side.f0 && f < Z.side.f1 && as > Z.side.s1 && as < Z.side.s0) {
+    const k = Math.min(Z.side.n - 1, Math.floor(((Z.side.s0 - as) / (Z.side.s0 - Z.side.s1)) * Z.side.n));
+    y = Math.max(y, CY + (Z.side.top * (k + 1)) / Z.side.n);
+  }
   // aula singgasana di puncak: lantai & undakan singgasana
   if (inPalaceHall(f, s)) {
     y = Math.max(y, palaceDaisY(f, s));
@@ -835,11 +853,11 @@ export function urukSurfaceY(x: number, z: number): number {
     r = Math.hypot(f, s);
   const g = groundY(x, z);
   if (r >= CITY_GROUND_R) return g;
-  let y = CY;
-  if (r > FLAT_R) {
-    const e = (r - FLAT_R) / (CITY_GROUND_R - FLAT_R);
-    y = Math.max(CY * (1 - e) + g * e, g);
-  }
+  // REVISI URUK HD v5: di luar dataran kota = medan gurun arena PERSIS (dulu dicampur → punggung bukit pasir bergerigi
+  // di tepi kota); di jalur jalan prosesi tanah mengikuti jalan (dulu tanah kota menimbun ujung jalan → jalan "terpotong").
+  let y = r > FLAT_R ? g : CY;
+  const rm = roadMask(x, z);
+  if (rm > 0) y = y * (1 - rm) + g * rm;
   const rd = riverDist(x, z);
   if (rd < RIVER_HALF_W + 8) {
     let m = 1 - sm(RIVER_HALF_W - 3, RIVER_HALF_W + 7, rd);
@@ -1055,8 +1073,8 @@ export function urukRoutes() {
   // jalan keliling luar tembok & pematang sawah
   walk.push({ pts: arc(WALL_R + 10, 0.15, TAU - 0.15, 180), loop: false });
   walk.push(
-    { pts: arc(FIELD.r0 + FIELD.bw * 2, 0.2, 2.1, 80), loop: false },
-    { pts: arc(FIELD.r0 + FIELD.bw * 2, -0.2, -2.1, 80), loop: false },
+    { pts: arc(FIELD.r0 + 13, 0.2, 2.1, 80), loop: false },
+    { pts: arc(FIELD.r0 + 13, -0.2, -2.1, 80), loop: false },
   );
   const cart: Route[] = [
     {
