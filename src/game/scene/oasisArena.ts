@@ -48,10 +48,11 @@ function triGeo(pos: number[], col: number[]) {
   g.computeVertexNormals();
   return g;
 }
-// value-noise 1D halus untuk siluet pegunungan
-function noise1(seed: number) {
+/** REVISI v4: noise PERIODIK (periode p bilangan bulat) → siluet gunung menyambung mulus di sudut 0°/360°
+ *  (dulu ada "patahan" tegak seperti kotak di cakrawala). */
+function noiseP(seed: number) {
   const r = rng(seed), T = Array.from({ length: 512 }, () => r());
-  return (x: number) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return T[i & 511]! * (1 - u) + T[(i + 1) & 511]! * u; };
+  return (x: number, p: number) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f), a = ((i % p) + p) % p, b = (a + 1) % p; return T[a]! * (1 - u) + T[b]! * u; };
 }
 
 // ---------------------------------------------------------------- POHON KURMA HD
@@ -144,29 +145,43 @@ function moonTexture() {
 }
 /** Lantai pasir alami (gundukan, riak angin, butiran, kerikil). Tekstur tunggal 1024². */
 function floorTexture() {
+  // REVISI v4: tekstur SEAMLESS — setiap gundukan/riak/kerikil yang menyentuh tepi digambar ulang di sisi seberang,
+  // jadi saat diulang (repeat) tidak ada lagi garis lurus/patahan terang-gelap di lantai arena.
   const S = 1024, cv = document.createElement("canvas"); cv.width = cv.height = S;
   const x = cv.getContext("2d")!;
   x.fillStyle = "#c9a46e"; x.fillRect(0, 0, S, S);
   const r = rng(91);
+  const wrap = (px: number, py: number, m: number, draw: (ox: number, oy: number) => void) => {
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      if (px + ox + m < 0 || px + ox - m > S || py + oy + m < 0 || py + oy - m > S) continue;
+      draw(ox, oy);
+    }
+  };
   for (let i = 0; i < 90; i++) {
     const px = r() * S, py = r() * S, rr = 60 + r() * 180, lit = r() < 0.5;
-    const g = x.createRadialGradient(px, py, 0, px, py, rr);
-    g.addColorStop(0, lit ? "rgba(236,204,150,0.35)" : "rgba(150,112,70,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
-    x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+    wrap(px, py, rr, (ox, oy) => {
+      const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rr);
+      g.addColorStop(0, lit ? "rgba(236,204,150,0.35)" : "rgba(150,112,70,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = g; x.fillRect(px + ox - rr, py + oy - rr, rr * 2, rr * 2);
+    });
   }
   for (let i = 0; i < 150; i++) {
     const y0 = r() * S, x0 = r() * S, len = 120 + r() * 260, amp = 4 + r() * 6, f = 0.015 + r() * 0.02, ph = r() * 6;
-    for (const [col, off] of [["rgba(255,236,196,0.16)", 0], ["rgba(120,86,50,0.14)", 3]] as const) {
-      x.strokeStyle = col; x.lineWidth = 2; x.beginPath();
-      for (let k = 0; k <= 24; k++) { const px = x0 + (k / 24) * len, py = y0 + off + Math.sin(px * f + ph) * amp + (k / 24) * len * 0.12; if (k) x.lineTo(px, py); else x.moveTo(px, py); }
-      x.stroke();
-    }
+    wrap(x0 + len / 2, y0 + len * 0.06, len * 0.6 + 20, (ox, oy) => {
+      for (const [col, off] of [["rgba(255,236,196,0.16)", 0], ["rgba(120,86,50,0.14)", 3]] as const) {
+        x.strokeStyle = col; x.lineWidth = 2; x.beginPath();
+        for (let k = 0; k <= 24; k++) { const px = x0 + (k / 24) * len, py = y0 + off + Math.sin(px * f + ph) * amp + (k / 24) * len * 0.12; if (k) x.lineTo(px + ox, py + oy); else x.moveTo(px + ox, py + oy); }
+        x.stroke();
+      }
+    });
   }
   for (let i = 0; i < 26000; i++) { const px = r() * S, py = r() * S, v = 150 + r() * 90; x.fillStyle = `rgba(${v | 0},${(v * 0.8) | 0},${(v * 0.55) | 0},${0.18 + r() * 0.2})`; x.fillRect(px, py, 1 + (r() < 0.2 ? 1 : 0), 1); }
   for (let i = 0; i < 380; i++) {
-    const px = r() * S, py = r() * S, rr = 1.5 + r() * 3.5, v = 90 + r() * 70;
-    x.fillStyle = "rgba(70,50,30,0.35)"; x.beginPath(); x.ellipse(px + 1.5, py + 1.5, rr, rr * 0.7, 0, 0, TAU); x.fill();
-    x.fillStyle = `rgb(${v | 0},${(v * 0.85) | 0},${(v * 0.7) | 0})`; x.beginPath(); x.ellipse(px, py, rr, rr * 0.7, r() * 3, 0, TAU); x.fill();
+    const px = r() * S, py = r() * S, rr = 1.5 + r() * 3.5, v = 90 + r() * 70, rot = r() * 3;
+    wrap(px, py, rr + 3, (ox, oy) => {
+      x.fillStyle = "rgba(70,50,30,0.35)"; x.beginPath(); x.ellipse(px + ox + 1.5, py + oy + 1.5, rr, rr * 0.7, 0, 0, TAU); x.fill();
+      x.fillStyle = `rgb(${v | 0},${(v * 0.85) | 0},${(v * 0.7) | 0})`; x.beginPath(); x.ellipse(px + ox, py + oy, rr, rr * 0.7, rot, 0, TAU); x.fill();
+    });
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5); return t;
 }
@@ -276,14 +291,16 @@ export function createOasisArena(R: number) {
   // ---- tanah luar: bukit pasir dengan punggung tajam & pencahayaan bulan yang dipanggang
   const OUT = R + 560;
   const gh = (x: number, z: number, d: number) => {
-    const u = Math.min(1, Math.max(0, d - (R + 6)) / 90);
-    const w1 = x * 0.016 + z * 0.006 + Math.sin(z * 0.009 + x * 0.002) * 1.8;
-    const crest = Math.pow(1 - Math.abs(Math.sin(w1)), 3.2) * 14;                 // punggung barchan
-    const w2 = x * 0.007 - z * 0.012 + Math.sin(x * 0.006) * 2.2;
-    const crest2 = Math.pow(1 - Math.abs(Math.sin(w2)), 2.6) * 9;
-    const roll = Math.sin(x * 0.035 + Math.sin(z * 0.021) * 2) * 3 + Math.sin(z * 0.043 + x * 0.017) * 2.5;
-    const far = Math.max(0, d - (R + 200)) / 300;
-    return -0.6 + u * (roll + 5 + crest + crest2 * (0.6 + far)) * (1 + far * 0.6);
+    // REVISI v4: bukit pasir BULAT & landai (bukan punggung runcing bergerigi). Naik halus dari tepi arena.
+    const u0 = Math.min(1, Math.max(0, d - (R + 6)) / 110), u = u0 * u0 * (3 - 2 * u0);
+    const sm = (v: number) => { const q = 0.5 + 0.5 * v; return q * q * (3 - 2 * q); };
+    const w1 = x * 0.011 + z * 0.005 + Math.sin(z * 0.006 + x * 0.002) * 1.4;
+    const dune1 = sm(Math.sin(w1)) * 11;
+    const w2 = x * 0.005 - z * 0.009 + Math.sin(x * 0.004) * 1.6;
+    const dune2 = sm(Math.sin(w2)) * 8;
+    const roll = Math.sin(x * 0.021 + Math.sin(z * 0.013) * 1.5) * 2 + Math.sin(z * 0.027 + x * 0.011) * 1.6;
+    const far = Math.min(1, Math.max(0, d - (R + 200)) / 300);
+    return -0.6 + u * (roll + 3 + dune1 + dune2 * (0.7 + far * 0.5)) * (1 + far * 0.35);
   };
   const ponds = [{ a: 0.55, d: R + 42, r: 30 }, { a: 2.5, d: R + 60, r: 22 }, { a: 4.3, d: R + 38, r: 18 }, { a: 5.5, d: R + 85, r: 26 }];
   const pondAt = (x: number, z: number) => { let m = 0; for (const p of ponds) { const px = Math.cos(p.a) * p.d, pz = Math.sin(p.a) * p.d, dd = Math.hypot(x - px, z - pz); m = Math.max(m, 1 - Math.min(1, Math.max(0, dd - p.r) / 22)); } return m; };
@@ -291,7 +308,9 @@ export function createOasisArena(R: number) {
   {
     const seg = Math.round(260 * Math.max(0.7, detail)), rings = Math.round(64 * Math.max(0.7, detail));
     const pos = new Float32Array((rings + 1) * seg * 3), col = new Float32Array((rings + 1) * seg * 3), idx: number[] = [];
-    const sandLit = new THREE.Color(0x8d7aa0), sandMid = new THREE.Color(0x5a4a5e), sandDark = new THREE.Color(0x2a2236), wet = new THREE.Color(0x1d2a2a);
+    // REVISI v4: warna pasir hangat diterangi bulan (bukan ungu); dekat arena = senada lantai pasir arena
+    const sandLit = new THREE.Color(0xa48c6a), sandMid = new THREE.Color(0x6f5d49), sandDark = new THREE.Color(0x3a312c), wet = new THREE.Color(0x26302c);
+    const sandNear = new THREE.Color(0x7c6b56), hazeC = new THREE.Color(0x2a2f4c);
     const tc = new THREE.Color();
     for (let j = 0; j <= rings; j++) for (let i = 0; i < seg; i++) {
       const a = (i / seg) * TAU, d = R + 3.2 + (OUT - R - 3.2) * Math.pow(j / rings, 1.75);
@@ -299,14 +318,15 @@ export function createOasisArena(R: number) {
       const nx = groundY(x - e, z) - groundY(x + e, z), nz = groundY(x, z - e) - groundY(x, z + e);
       _v.set(nx, 2 * e, nz).normalize();
       const lam = Math.max(0, _v.dot(moonDir)), pm = pondAt(x, z);
-      const fade = Math.min(1, Math.max(0, d - (R + 260)) / 300);   // jauh = lebih biru/gelap (perspektif udara)
-      tc.copy(sandDark).lerp(sandMid, Math.min(1, lam * 1.6)).lerp(sandLit, Math.pow(lam, 3) * 0.9);
-      tc.lerp(wet, pm * 0.85).lerp(new THREE.Color(0x1e2446), fade * 0.55);
+      const fade = Math.min(1, Math.max(0, d - (R + 260)) / 300);   // jauh = sedikit kebiruan (perspektif udara)
+      const near = 1 - Math.min(1, Math.max(0, d - (R + 4)) / 45);   // sambungan mulus dengan lantai arena
+      tc.copy(sandDark).lerp(sandMid, Math.min(1, lam * 2.2)).lerp(sandLit, Math.pow(Math.min(1, lam * 1.25), 3) * 0.85);
+      tc.lerp(sandNear, near * 0.8).lerp(wet, pm * 0.85).lerp(hazeC, fade * 0.35);
       const o = (j * seg + i) * 3; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; col[o] = tc.r; col[o + 1] = tc.g; col[o + 2] = tc.b;
     }
     for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
       const i2 = (i + 1) % seg, A = j * seg + i, B = j * seg + i2, C = (j + 1) * seg + i2, D = (j + 1) * seg + i;
-      idx.push(A, C, B, A, D, C);
+      idx.push(A, B, C, A, C, D);   // REVISI v4: urutan sisi diperbaiki → permukaan menghadap ke atas (dulu terbalik & ter-cull = "pasir hilang")
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     // warna sudah berisi pencahayaan bulan → material Basic (tanpa hitung cahaya ulang, ringan) + kabut
@@ -321,12 +341,13 @@ export function createOasisArena(R: number) {
       { d: R + 770, h: 48, v: 130, big: 6, c: 0x19213f, top: 0x2f3a62, seed: 37 },
     ];
     for (const ly of layers) {
-      const n1 = noise1(ly.seed), n2 = noise1(ly.seed + 5), n3 = noise1(ly.seed + 9);
+      const n1 = noiseP(ly.seed), n2 = noiseP(ly.seed + 5), n3 = noiseP(ly.seed + 9), B3 = Math.round(ly.big * 3);
       const N = 640, pos: number[] = [], col: number[] = [];
       const cB = new THREE.Color(ly.c), cT = new THREE.Color(ly.top), cM = new THREE.Color(0x5a6492);
       const H = (u: number) => {
-        const m = n1(u * ly.big), ridge = 1 - Math.abs(n2(u * ly.big * 3.1) * 2 - 1);
-        return Math.max(0, ly.h + ly.v * (0.75 * m * m + 0.22 * ridge * m + 0.05 * n3(u * 150)) - (m < 0.3 ? ly.v * 0.2 : 0));
+        // punggung gunung LEMBUT: tanpa puncak runcing (ridge kuadrat, bukan |x|) & detail halus frekuensi rendah
+        const m = n1(u * ly.big, ly.big), q = n2(u * B3, B3) * 2 - 1, ridge = 1 - q * q;
+        return Math.max(0, ly.h + ly.v * (0.75 * m * m + 0.2 * ridge * m + 0.03 * n3(u * 60, 60)) - ly.v * 0.2 * (1 - Math.min(1, m / 0.3)));
       };
       for (let i = 0; i < N; i++) {
         const u0 = i / N, u1 = (i + 1) / N, a0 = u0 * TAU, a1 = u1 * TAU, h0 = H(u0), h1 = H(u1);
