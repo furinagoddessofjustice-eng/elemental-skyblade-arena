@@ -1363,8 +1363,7 @@ export function createEnkiduFx() {
     uX = new THREE.Vector3(),
     uY = new THREE.Vector3(),
     uZ = new THREE.Vector3(),
-    uM = new THREE.Matrix4(),
-    escV = new THREE.Vector3();
+    uM = new THREE.Matrix4();
   /** basis stabil: sumbu `ax` (Y untuk mata rantai, Z untuk ujung tombak) = arah jalur, X = sumbu samping */
   const basisQ = (dx: number, dy: number, dz: number, axisZ: boolean, out: THREE.Quaternion) => {
     const T = axisZ ? uZ : uY;
@@ -2180,52 +2179,97 @@ export function createEnkiduFx() {
               glowAt(P[0]! + uX.x, P[1]! + uX.y, P[2]! + uX.z, 0.9 + (i % 3) * 0.4, 0xffdf7a, (0.3 + forging * 0.9) * (1 - dis));
             }
           }
-          // ---- REVISI v3 RANTAI PENGIRING: beberapa rantai kecil IKUT MELESAT naik bersama Enkidu, berpilin menyusuri jalur
-          // rantai raksasa (sedikit tertinggal di belakang kepala), lalu ikut MENGHANTAM di sekitar sasaran. Menancap & memudar
-          // bersama rantai raksasa setelah benturan.
-          if (sk.t > 0.08 && dis < 0.995) {
+          // ---- REVISI v4 RANTAI PENGIRING (tidak ada lagi potongan rantai melayang di langit):
+          //  (a) NAIK: tiap rantai keluar dari portal tanahnya sendiri, berpilin naik mengitari kolom rantai raksasa mengikuti
+          //      Enkidu — SELALU menyambung dari portal. Saat tukikan dimulai rantai ini ditarik kembali masuk ke portalnya.
+          //  (b) TUKIKAN → SELESAI: rantai menyembur dari portal-portal baru di sekitar pemain dan menghantam titik acak
+          //      (data siklus dari engine sk.esc), lalu ditarik pulang ke portal. Terus berulang sampai rantai raksasa habis.
+          {
             const NE = U12.escorts,
-              Ltot = c && lut ? H + (lut[lut.length - 1] ?? 0) : H,
+              dv = sk.dv,
               P = UP_,
               D = UD_,
-              rise = sm2(sk.t / 0.5);
-            for (let i = 0; i < NE; i++) {
-              const lag = 2.5 + (i % 4) * 2.1 + Math.floor(i / 4) * 1.3,
-                head = Math.max(0, Math.min(Ltot, hs) - lag * rise),
-                len = 15 + (i % 3) * 4,
-                tail = Math.max(0, head - len),
-                R0 = 3.0 + (i % 3) * 1.1,
-                a0 = (i / NE) * TAU,
-                seg = 1.5;
-              if (head - tail < 0.5) continue;
-              let px = 0,
-                py = 0,
-                pz = 0,
-                first = true;
-              const cut = cutU < 1.5 ? tail + (head - tail) * Math.max(0, cutU) : head;
-              for (let sAt = tail; sAt <= cut + 1e-3; sAt += seg) {
-                const sC = Math.min(sAt, cut);
-                enkUltAt(ox, oz, H, c, lut, sC, P, D);
-                // jari-jari pilinan menyempit dekat pangkal (keluar dari portal) & dekat sasaran (ikut menghantam di dekatnya)
-                const rad = R0 * Math.min(1, sC / 6 + 0.15) * Math.min(1, (Ltot - sC) / 9 + 0.3),
-                  a = a0 + sC * 0.16 + t * 1.4;
-                basisQ(D[0]!, D[1]!, D[2]!, false, q);
-                escV.set(Math.cos(a) * rad, 0, Math.sin(a) * rad).applyQuaternion(q);
-                const x = P[0]! + escV.x,
-                  y = Math.max(0.1, P[1]! + escV.y),
-                  z = P[2]! + escV.z;
-                if (!first) chainLine(px, py, pz, x, y, z, 1.35 + (i % 2) * 0.25, true);
-                px = x;
-                py = y;
-                pz = z;
-                first = false;
+              rise = sm2(sk.t / 0.45),
+              back = dv === undefined ? 1 : 1 - sm2((sk.t - dv) / 0.45);
+            if (rise * back > 0.01)
+              for (let i = 0; i < NE; i++) {
+                const j = i * 5 + 2,
+                  pa = (j / U12.portals) * TAU * 2,
+                  pr0 = 4 + (j % 6) * 3,
+                  lag = 2 + (i % 4) * 1.6,
+                  top = Math.max(0, Math.min(H, hs) - lag) * rise * back,
+                  dirS = i % 2 ? 1 : -1,
+                  sc = 1.3 + (i % 2) * 0.25,
+                  seg = 1.2;
+                if (top < 0.3) continue;
+                let px = ox + Math.cos(pa) * pr0,
+                  py = 0.05,
+                  pz = oz + Math.sin(pa) * pr0;
+                for (let y = seg; ; y += seg) {
+                  const yy = Math.min(y, top),
+                    // keluar tegak dari portal, lalu merapat ke kolom raksasa dan berpilin
+                    w = sm2(yy / 7),
+                    rad = pr0 * (1 - w) + (2.8 + (i % 3) * 0.9) * w,
+                    a = pa * (1 - w) + (pa + dirS * (yy * 0.22 + t * 1.3)) * w,
+                    x = ox + Math.cos(a) * rad,
+                    z = oz + Math.sin(a) * rad;
+                  chainLine(px, py, pz, x, yy, z, sc, true);
+                  px = x;
+                  py = yy;
+                  pz = z;
+                  if (yy >= top) break;
+                }
+                glowAt(px, py, pz, 1.5 + Math.sin(t * 12 + i) * 0.3, 0xffe08a, 0.85);
               }
-              // ujung kecil bercahaya emas di kepala tiap rantai pengiring
-              if (!first) {
-                glowAt(px, py, pz, 1.6 + Math.sin(t * 12 + i) * 0.3, 0xffe08a, 0.9 * (1 - dis));
-                glowAt(px, py, pz, 3.2, 0x6dffa0, 0.35 * (1 - dis));
+            const esc = sk.esc,
+              ES = U12.esc;
+            if (esc)
+              for (let i = 0; i < NE; i++) {
+                const b = i * 6,
+                  st = esc[b + 5] ?? -1;
+                if (st < 0) continue;
+                const ph = sk.t - st,
+                  end = ES.ext + ES.hold + ES.ret;
+                if (ph < 0 || ph > end + 0.25) continue;
+                const px0 = esc[b + 1]!,
+                  pz0 = esc[b + 2]!,
+                  tx = esc[b + 3]!,
+                  tz = esc[b + 4]!,
+                  // portal membuka sebelum rantai keluar & menutup setelah rantai masuk kembali
+                  pk = Math.min(1, ph / 0.12) * (1 - sm2((ph - end) / 0.25));
+                portal(px0, pz0, 1.5, pk, t + i, i % 2 ? -1 : 1);
+                const ext = ph < ES.ext ? sm2(ph / ES.ext) : ph < ES.ext + ES.hold ? 1 : 1 - sm2((ph - ES.ext - ES.hold) / ES.ret);
+                if (ext <= 0.01) continue;
+                // busur: naik tegak dari portal → melengkung tinggi → menghujam sasaran dari atas
+                const dx = tx - px0,
+                  dz = tz - pz0,
+                  hh = 6 + (i % 3) * 1.5,
+                  c1x = px0 + dx * 0.1,
+                  c1z = pz0 + dz * 0.1,
+                  c2x = tx - dx * 0.05,
+                  c2z = tz - dz * 0.05,
+                  N = 16,
+                  sc = 1.25 + (i % 2) * 0.2;
+                let qx = px0,
+                  qy = 0.05,
+                  qz = pz0;
+                for (let k2 = 1; k2 <= N; k2++) {
+                  const u = (k2 / N) * ext,
+                    v = 1 - u,
+                    b1 = 3 * v * v * u,
+                    b2 = 3 * v * u * u,
+                    b3 = u * u * u,
+                    x = v * v * v * px0 + b1 * c1x + b2 * c2x + b3 * tx,
+                    y = Math.max(0.05, b1 * hh * 1.15 + b2 * hh * 1.05),
+                    z = v * v * v * pz0 + b1 * c1z + b2 * c2z + b3 * tz;
+                  chainLine(qx, qy, qz, x, y, z, sc, true);
+                  qx = x;
+                  qy = y;
+                  qz = z;
+                }
+                glowAt(qx, qy, qz, 1.4, 0xfff0b0, 0.8);
+                if (ph >= ES.ext && ph < ES.ext + 0.22) glowAt(tx, 0.3, tz, 4.5, 0xffd36a, 0.9 * (1 - (ph - ES.ext) / 0.22));
               }
-            }
           }
           // ---- rantai kecil bagian dalam dari portal raksasa asal (selain rantai dari 36 portal kecil)
           if (bundK > 0.01)
