@@ -3,13 +3,14 @@
 import { create } from "zustand";
 import { useSettings } from "./settings";
 
-export type Culture = "babylonian" | "arabian" | "desert" | "sufi" | "egyptian" | "levantine" | "nabataean";
+export type Culture = "babylonian" | "arabian" | "desert" | "sufi" | "egyptian" | "levantine" | "nabataean" | "sufidb";
 /** REVISI v5: latar lobby SATU saja → Arena Enkidu (oasis + kota Uruk di kejauhan, indeks 7).
  *  Arena lain tidak dibangun di lobby sama sekali → lobby lebih ringan. */
-export const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7, egyptian: 7, levantine: 7, nabataean: 7 };
+export const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7, egyptian: 7, levantine: 7, nabataean: 7, sufidb: 7 };
 export const CULTURE_LABEL: Record<Culture, string> = {
   babylonian: "Babylonian", arabian: "Arabian", desert: "Desert · Darbuka", sufi: "Sufi",
   egyptian: "Egyptian · Darbuka", levantine: "Levantine", nabataean: "Nabataean · Petra",
+  sufidb: "Sufi · Darbuka",
 };
 
 /** REVISI v20: 10 lagu Timur Tengah & Babilonia — SEMUA berdurasi sama persis (3:00).
@@ -20,12 +21,12 @@ export const LOBBY_TRACK_INFO: { name: string; culture: Culture }[] = [
   { name: "Hanging Gardens", culture: "babylonian" },
   { name: "Caravan of the Darbuka", culture: "desert" },
   { name: "Whirling Dervish", culture: "sufi" },
-  { name: "Nights of Baghdad", culture: "arabian" },
-  { name: "Moonlit Euphrates", culture: "arabian" },
-  { name: "Sands of Rub' al Khali", culture: "desert" },
-  { name: "Daughter of the Nile", culture: "egyptian" },
-  { name: "Rose of Damascus", culture: "levantine" },
-  { name: "Petra by Starlight", culture: "nabataean" },
+  { name: "Nights of Baghdad", culture: "sufidb" },
+  { name: "Moonlit Euphrates", culture: "sufi" },
+  { name: "Sands of Rub' al Khali", culture: "sufidb" },
+  { name: "Daughter of the Nile", culture: "sufidb" },
+  { name: "Rose of Damascus", culture: "sufi" },
+  { name: "Petra by Starlight", culture: "sufi" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
 
