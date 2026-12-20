@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame, practiceCast, setPracticeMode, startPractice, step, type Input } from "../game/engine";
 import { ENKIDU } from "../game/rules";
+import { enkEscImpact, enkEscState } from "../game/enkiduUltPath";
 
 const idle = (): Input => ({ mx: 0, my: 0, camYaw: 0, attack: false, skill: false, burst: false, dash: false, switchTo: -1 });
 function gym() {
@@ -40,31 +41,25 @@ describe("Enkidu Enuma Elish accuracy", () => {
     expect(d).toBeLessThan(ENKIDU.s12.r);
   });
 });
-describe("Enkidu Enuma Elish escort chains (v4)", () => {
-  it("escort chains strike from their own ground portals near the player until the ult ends", () => {
-    const { g } = gym();
-    practiceCast(g, 12);
-    const k = g.practice!.enk;
-    let seen = 0,
-      maxPortalD = 0,
-      lastStrikeAfterHit = -1;
-    for (let i = 0; i < 60 * 14; i++) {
-      g.p.iframe = 999;
-      step(g, idle(), 1 / 60);
-      const sk = k.sk;
-      if (!sk || sk.k !== 12 || !sk.esc) continue;
-      for (let j = 0; j < ENKIDU.s12.escorts; j++) {
-        const b = j * 6;
-        if ((sk.esc[b + 5] ?? -1) < 0) continue;
-        seen++;
-        const d = Math.hypot(sk.esc[b + 1]! - sk.esc[b + 3]!, sk.esc[b + 2]! - sk.esc[b + 4]!);
-        maxPortalD = Math.max(maxPortalD, d);
-        if ((sk.hitT ?? -1) >= 0) lastStrikeAfterHit = Math.max(lastStrikeAfterHit, sk.esc[b + 5]! - sk.hitT!);
+describe("Enkidu Enuma Elish escort chains (v5)", () => {
+  it("escort chain tips move continuously (never jump) and strike repeatedly after the giant chain hits", () => {
+    const E = ENKIDU.s12.esc,
+      NE = ENKIDU.s12.escorts,
+      win = ENKIDU.s12.hold + ENKIDU.s12.fade * 0.55,
+      O = [0, 0, 0],
+      dt = 1 / 120;
+    let hits = 0;
+    for (let i = 0; i < NE; i++) {
+      enkEscState(i, NE, -0.5, E, win, O);
+      let px = O[0]!, pz = O[1]!, pp = O[2]!;
+      for (let af = 0; af < win + 1; af += dt) {
+        enkEscState(i, NE, af, E, win, O);
+        expect(Math.hypot(O[0]! - px, O[1]! - pz)).toBeLessThan(0.6);
+        expect(Math.abs(O[2]! - pp)).toBeLessThan(1.2);
+        px = O[0]!; pz = O[1]!; pp = O[2]!;
+        if (enkEscImpact(i, NE, af - dt, af, E, win) >= 0) hits++;
       }
     }
-    expect(seen).toBeGreaterThan(0);
-    expect(maxPortalD).toBeLessThanOrEqual(ENKIDU.s12.esc.pMax + 1e-6);
-    // serangan pengiring masih muncul setelah rantai raksasa menghantam (terus menyerang sampai habis)
-    expect(lastStrikeAfterHit).toBeGreaterThan(0);
+    expect(hits).toBeGreaterThanOrEqual(NE);
   });
 });
