@@ -420,26 +420,25 @@ export function triggerLandscapeFullscreen() {
   }
 }
 
-let landscapeDismissed = false;
+/** REVISI v20: GAME WAJIB LANDSCAPE — mode tegak (portrait) dihapus. Di HP/tablet yang dipegang tegak, layar
+ *  diganti ajakan memiringkan HP (tidak bisa ditutup) & permainan dijeda otomatis sampai layar kembali mendatar.
+ *  Tombol layar penuh juga mencoba mengunci orientasi landscape (Android Chrome). */
 function LandscapePrompt() {
-  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [dismissed, setDismissedState] = useState(landscapeDismissed);
-  const setDismissed = (v: boolean) => { landscapeDismissed = v; setDismissedState(v); };
-  // REVISI v8: notifikasi miringkan HP baru muncul SETELAH loading selesai (tidak tiba-tiba di atas layar kosong)
+  const [isPortrait, setIsPortrait] = useState(false);
   const booted = useBoot((st) => st.done);
   const loadingText = useLoading((st) => st.text);
 
   useEffect(() => {
-    const checkOrientation = () => {
-      const isMobile = window.innerWidth <= 900;
-      const isPortrait = window.innerHeight > window.innerWidth;
-      setIsPortraitMobile(isMobile && isPortrait);
+    const touch = typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || "ontouchstart" in window);
+    const check = () => {
+      const p = touch && window.innerHeight > window.innerWidth;
+      setIsPortrait(p);
+      // jeda otomatis saat HP ditegakkan di tengah pertarungan (tidak ada input yang hilang / mati mendadak)
+      if (p && useHud.getState().phase === "playing" && !useHud.getState().paused) useHud.setState({ paused: true });
     };
-
-    // REVISI PERFORMA: cek orientasi di-debounce (resize di HP terpanggil puluhan kali per detik)
     let tid = 0;
-    const onResize = () => { window.clearTimeout(tid); tid = window.setTimeout(checkOrientation, 150); };
-    checkOrientation();
+    const onResize = () => { window.clearTimeout(tid); tid = window.setTimeout(check, 120); };
+    check();
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", onResize);
     return () => {
@@ -449,38 +448,27 @@ function LandscapePrompt() {
     };
   }, []);
 
-  if (!isPortraitMobile || dismissed || !booted || loadingText) return null;
+  if (!isPortrait || !booted || loadingText) return null;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink px-6 text-center text-primary-foreground select-none">
-      <div className="flex size-20 items-center justify-center rounded-2xl border-2 border-holy/60 bg-holy/10 shadow-[0_0_25px_rgba(255,215,0,0.25)]">
+    <div className="pointer-events-auto fixed inset-0 z-[90] flex flex-col items-center justify-center bg-ink px-6 text-center text-primary-foreground select-none">
+      <div className="flex size-20 animate-pulse items-center justify-center rounded-2xl border-2 border-holy/60 bg-holy/10 shadow-[0_0_25px_rgba(255,215,0,0.25)]">
         <RotateCcw className="size-10 text-holy" />
       </div>
       <h2 className="mt-5 font-display text-2xl font-bold tracking-wide text-holy">
         Miringkan HP ke Landscape
       </h2>
       <p className="mt-2 max-w-xs text-xs text-primary-foreground/80 leading-relaxed">
-        Gunakan kedua jempol untuk mengontrol joystick dan kombo skill dengan sudut pandang arena 3D yang lebih luas.
+        Game ini hanya bisa dimainkan mendatar (landscape). Permainan dijeda dan otomatis siap lagi begitu HP dimiringkan.
       </p>
-
       <div className="mt-6 flex w-full max-w-xs flex-col gap-3">
         <Button
           type="button"
-          onClick={() => {
-            triggerLandscapeFullscreen();
-            setDismissed(true);
-          }}
+          onClick={() => triggerLandscapeFullscreen()}
           className="rounded-xl border border-holy bg-holy/90 py-3 font-display text-sm font-bold tracking-wider text-ink shadow-lg active:scale-95"
         >
-          ⚡ AKTIFKAN LAYAR PENUH
+          ⚡ LAYAR PENUH + KUNCI LANDSCAPE
         </Button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="text-xs text-primary-foreground/60 underline hover:text-primary-foreground"
-        >
-          Tetap Main Mode Tegak
-        </button>
       </div>
     </div>
   );
@@ -836,6 +824,7 @@ function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode
 const CULTURE_TINT: Record<Culture, string> = {
   babylonian: "text-sky-300 border-sky-400/50", arabian: "text-amber-300 border-amber-400/50",
   desert: "text-orange-300 border-orange-400/50", sufi: "text-emerald-300 border-emerald-400/50",
+  egyptian: "text-yellow-300 border-yellow-400/50", levantine: "text-rose-300 border-rose-400/50", nabataean: "text-red-300 border-red-400/50",
 };
 
 /** Pengaturan: grafis, penerangan, volume, musik + pilihan lagu tema lobby, bahasa, FPS. Tersimpan otomatis. */
@@ -870,6 +859,18 @@ function SettingsPanel() {
           ))}
         </div>
         <p className="text-[10px] leading-snug text-primary-foreground/60">{QH[st.quality]} {t("qNote")}</p>
+      </div>
+      <div className="flex flex-col gap-1.5 text-start">
+        <SectionTitle icon={<Sun className="size-3.5" />}>{t("arenaTime")}</SectionTitle>
+        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+          {([[-1, t("tAuto")], [0, t("tDawn")], [1, t("tMorning")], [2, t("tNoon")], [3, t("tDusk")], [4, t("tNight")], [5, t("tRain")]] as const).map(([v, lbl]) => (
+            <button key={v} type="button" onClick={() => st.set({ oasisTime: v })}
+              className={`rounded-lg border px-1 py-2 text-[10px] font-bold leading-tight active:scale-95 ${st.oasisTime === v ? "border-holy bg-holy text-ink" : "border-primary-foreground/20 bg-ink/70 text-primary-foreground/85"}`}>
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] leading-snug text-primary-foreground/60">{t("arenaTimeSub")}</p>
       </div>
       <Slider label={t("bright")} value={st.brightness} onChange={(v) => st.set({ brightness: v })} left={t("dark")} right={t("light")} />
       <Slider label={t("volume")} value={st.volume} onChange={(v) => st.set({ volume: v })} left={t("mute")} right={t("loud")} />
