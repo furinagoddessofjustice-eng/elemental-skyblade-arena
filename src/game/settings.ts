@@ -18,8 +18,12 @@ export interface Settings {
   lobbyTrack: number;
   /** Bahasa antarmuka */
   lang: Lang;
-  /** REVISI v20: waktu Arena Enkidu — -1 otomatis (24 jam game = 24 menit nyata), 0 subuh berkabut, 1 pagi, 2 siang, 3 senja, 4 malam, 5 hujan */
+  /** REVISI v21: CUACA utama — -1 otomatis (24 jam game = 24 menit nyata), 0 subuh gelap, 1 siang, 2 sore, 3 malam, 4 tengah malam */
   oasisTime: number;
+  /** REVISI v21: hujan (terpisah dari waktu) */
+  weatherRain: boolean;
+  /** REVISI v21: berkabut (terpisah dari waktu) */
+  weatherFog: boolean;
 }
 export type Lang = "en" | "id" | "zh" | "ja" | "ar";
 export const LANGS: Lang[] = ["en", "id", "zh", "ja", "ar"];
@@ -32,7 +36,7 @@ function defaultLang(): Lang {
   } catch { /* SSR */ }
   return "id";
 }
-const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true, lobbyTrack: -1, lang: "id", oasisTime: -1 };
+const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true, lobbyTrack: -1, lang: "id", oasisTime: -1, weatherRain: false, weatherFog: false };
 
 function load(): Settings {
   try {
@@ -45,7 +49,8 @@ function load(): Settings {
     return { quality: q, brightness: clamp(v.brightness, DEFAULTS.brightness), volume: clamp(v.volume, DEFAULTS.volume), showFps: !!v.showFps, music: v.music !== false,
       lobbyTrack: typeof v.lobbyTrack === "number" && Number.isInteger(v.lobbyTrack) && v.lobbyTrack >= -1 && v.lobbyTrack < 10 ? v.lobbyTrack : -1,
       lang: LANGS.includes(v.lang as Lang) ? (v.lang as Lang) : defaultLang(),
-      oasisTime: typeof v.oasisTime === "number" && Number.isInteger(v.oasisTime) && v.oasisTime >= -1 && v.oasisTime <= 5 ? v.oasisTime : -1 };
+      oasisTime: typeof v.oasisTime === "number" && Number.isInteger(v.oasisTime) && v.oasisTime >= -1 && v.oasisTime <= 4 ? v.oasisTime : -1,
+      weatherRain: v.weatherRain === true, weatherFog: v.weatherFog === true };
   } catch {
     return DEFAULTS;
   }
@@ -55,8 +60,8 @@ export const useSettings = create<Settings & { set: (p: Partial<Settings>) => vo
   ...load(),
   set: (p) => {
     setState(p);
-    const { quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime } = get();
-    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime })); } catch { /* storage penuh/diblokir */ }
+    const { quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime, weatherRain, weatherFog } = get();
+    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music, lobbyTrack, lang, oasisTime, weatherRain, weatherFog })); } catch { /* storage penuh/diblokir */ }
   },
 }));
 
