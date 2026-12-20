@@ -102,6 +102,8 @@ export interface PracticeHud {
   gStag?: number;
   /** REVISI MODE AI: Gilgamesh dikendalikan AI melawan Enkidu */
   auto?: boolean;
+  /** REVISI JELAJAH URUK: lokasi, percakapan & posisi pemain (null = tidak menjelajah) */
+  explore?: { zone: string; talk: string; x: number; z: number; yaw: number } | null;
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
