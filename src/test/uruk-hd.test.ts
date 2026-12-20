@@ -81,4 +81,41 @@ describe("Uruk HD v4", () => {
     const [x, z] = W.toWorld(W.CITY_GROUND_R + 0.01, 0);
     expect(Math.abs(W.urukSurfaceY(x, z) - W.groundY(x, z))).toBeLessThan(0.05);
   });
+});// REVISI URUK HD v5: tangga istana, sawah, jalan arena ↔ Uruk & kolam taman istana
+describe("Uruk HD v5", () => {
+  it("lantai tangga agung = puncak anak tangga yang digambar (tidak tenggelam)", () => {
+    const S = W.ZIG.stair;
+    for (let k = 0; k < S.n; k += 7) {
+      const f = S.f0 - ((k + 0.5) * (S.f0 - S.f1)) / S.n;
+      const [x, z] = W.toWorld(f, 0);
+      expect(Math.abs(W.exploreFloor(x, z) - (W.CY + (S.top * (k + 1)) / S.n))).toBeLessThan(1e-6);
+    }
+  });
+  it("petak sawah tidak pernah menyentuh sungai & tidak saling tumpang", () => {
+    const L = W.urukLayout();
+    const seen = new Set<string>();
+    for (const p of L.parcels) {
+      const key = `${p.b}:${p.j}`;
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+      const am = (p.a0 + p.a1) / 2,
+        rr = W.ringR(am);
+      expect(p.r1 <= rr - W.RIVER_HALF_W || p.r0 >= rr + W.RIVER_HALF_W).toBe(true);
+    }
+    expect(L.parcels.length).toBeGreaterThan(250);
+  });
+  it("jalan prosesi arena → Gerbang Ishtar menyambung (tanah = jalan, tanpa potongan)", () => {
+    for (let d = W.GATE_D - 60; d < W.GATE_D; d += 4) {
+      const x = W.CDX * d,
+        z = W.CDZ * d;
+      if (W.riverDist(x, z) < W.RIVER_HALF_W + 2) continue;
+      expect(Math.abs(W.urukSurfaceY(x, z) - W.groundY(x, z))).toBeLessThan(0.05);
+    }
+  });
+  it("4 kolam taman istana berair & tidak menutup jalur jembatan parit", () => {
+    for (const p of W.POOLS.slice(2)) {
+      expect(W.cityWater((p.f0 + p.f1) / 2, (p.s0 + p.s1) / 2)).toBe(true);
+      expect(Math.min(Math.abs(p.f0), Math.abs(p.f1))).toBeGreaterThan(W.MOAT.bridgeW + 2);
+    }
+  });
 });
