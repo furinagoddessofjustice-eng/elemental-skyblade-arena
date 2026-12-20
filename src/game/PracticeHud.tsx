@@ -40,7 +40,7 @@ export function PracticePanel() {
         <Swords className="size-6 shrink-0 text-red-300" />
         <span className="min-w-0">
           <span className="block font-display text-sm font-black tracking-wider">AJAK DUEL ENKIDU</span>
-          <span className="block text-[10px] text-primary-foreground/70">Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 10× World Boss.</span>
+          <span className="block text-[10px] text-primary-foreground/70">Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 8× World Boss.</span>
         </span>
       </button>
     </div>
