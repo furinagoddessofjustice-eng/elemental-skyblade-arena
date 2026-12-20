@@ -825,6 +825,7 @@ const CULTURE_TINT: Record<Culture, string> = {
   babylonian: "text-sky-300 border-sky-400/50", arabian: "text-amber-300 border-amber-400/50",
   desert: "text-orange-300 border-orange-400/50", sufi: "text-emerald-300 border-emerald-400/50",
   egyptian: "text-yellow-300 border-yellow-400/50", levantine: "text-rose-300 border-rose-400/50", nabataean: "text-red-300 border-red-400/50",
+  sufidb: "text-teal-300 border-teal-400/50",
 };
 
 /** Pengaturan: grafis, penerangan, volume, musik + pilihan lagu tema lobby, bahasa, FPS. Tersimpan otomatis. */
@@ -862,10 +863,18 @@ function SettingsPanel() {
       </div>
       <div className="flex flex-col gap-1.5 text-start">
         <SectionTitle icon={<Sun className="size-3.5" />}>{t("arenaTime")}</SectionTitle>
-        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-          {([[-1, t("tAuto")], [0, t("tDawn")], [1, t("tMorning")], [2, t("tNoon")], [3, t("tDusk")], [4, t("tNight")], [5, t("tRain")]] as const).map(([v, lbl]) => (
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+          {([[-1, t("tAuto")], [0, t("tDawn")], [1, t("tNoon")], [2, t("tMorning")], [3, t("tNight")], [4, t("tMidnight")]] as const).map(([v, lbl]) => (
             <button key={v} type="button" onClick={() => st.set({ oasisTime: v })}
               className={`rounded-lg border px-1 py-2 text-[10px] font-bold leading-tight active:scale-95 ${st.oasisTime === v ? "border-holy bg-holy text-ink" : "border-primary-foreground/20 bg-ink/70 text-primary-foreground/85"}`}>
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {([["weatherRain", t("tRain")], ["weatherFog", t("tFog")]] as const).map(([k, lbl]) => (
+            <button key={k} type="button" aria-pressed={st[k]} onClick={() => st.set({ [k]: !st[k] })}
+              className={`rounded-lg border px-1 py-2 text-[10px] font-bold leading-tight active:scale-95 ${st[k] ? "border-holy bg-holy text-ink" : "border-primary-foreground/20 bg-ink/70 text-primary-foreground/85"}`}>
               {lbl}
             </button>
           ))}
