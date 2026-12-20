@@ -640,7 +640,7 @@ export function createWorld() {
       if (arenaIdx === 4) uruk.get();
       // REVISI v20: Arena Enkidu punya siklus waktu 24 jam (= 24 menit) & cuaca sendiri (Pengaturan → Waktu Arena Enkidu)
       const oasisTh = arenaIdx === 7 ? oasis.get() : null;
-      if (oasisTh) oasisTh.update(t, camera.position, useSettings.getState().oasisTime);
+      if (oasisTh) { const ws = useSettings.getState(); oasisTh.update(t, camera.position, ws.oasisTime, ws.weatherRain, ws.weatherFog); }
       sky.visible = arenaIdx !== 7;
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2 && i !== 3; if (i === 4 && terrain.visible) terrain.children.forEach((c) => { c.visible = true; }); });   // Lantai 75 & 100 memakai lantai arena sendiri
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
