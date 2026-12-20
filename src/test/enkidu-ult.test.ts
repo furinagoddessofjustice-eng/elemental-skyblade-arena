@@ -40,3 +40,31 @@ describe("Enkidu Enuma Elish accuracy", () => {
     expect(d).toBeLessThan(ENKIDU.s12.r);
   });
 });
+describe("Enkidu Enuma Elish escort chains (v4)", () => {
+  it("escort chains strike from their own ground portals near the player until the ult ends", () => {
+    const { g } = gym();
+    practiceCast(g, 12);
+    const k = g.practice!.enk;
+    let seen = 0,
+      maxPortalD = 0,
+      lastStrikeAfterHit = -1;
+    for (let i = 0; i < 60 * 14; i++) {
+      g.p.iframe = 999;
+      step(g, idle(), 1 / 60);
+      const sk = k.sk;
+      if (!sk || sk.k !== 12 || !sk.esc) continue;
+      for (let j = 0; j < ENKIDU.s12.escorts; j++) {
+        const b = j * 6;
+        if ((sk.esc[b + 5] ?? -1) < 0) continue;
+        seen++;
+        const d = Math.hypot(sk.esc[b + 1]! - sk.esc[b + 3]!, sk.esc[b + 2]! - sk.esc[b + 4]!);
+        maxPortalD = Math.max(maxPortalD, d);
+        if ((sk.hitT ?? -1) >= 0) lastStrikeAfterHit = Math.max(lastStrikeAfterHit, sk.esc[b + 5]! - sk.hitT!);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(maxPortalD).toBeLessThanOrEqual(ENKIDU.s12.esc.pMax + 1e-6);
+    // serangan pengiring masih muncul setelah rantai raksasa menghantam (terus menyerang sampai habis)
+    expect(lastStrikeAfterHit).toBeGreaterThan(0);
+  });
+});
