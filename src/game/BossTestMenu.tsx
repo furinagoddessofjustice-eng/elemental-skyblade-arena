@@ -1,19 +1,26 @@
 import { useState } from "react";
-import { ArrowRight, Copy, Swords } from "lucide-react";
+import { ArrowRight, ChevronRight, Copy, Swords } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ARENA_NAMES, WORLD_BOSS_STAGES, bossDef, bossTestBuffs, bossType, worldArena } from "./rules";
 import { beginWorldBoss, performanceReport } from "./Game";
 import { withLoading } from "./loading";
 
-export function BossTestMenu({ compact = false }: { compact?: boolean }) {
+/** label = teks tombol (diterjemahkan pemanggil); tile = gaya ubin menu lobby. */
+export function BossTestMenu({ compact = false, label = "TES WORLD BOSS", tile = false }: { compact?: boolean; label?: string; tile?: boolean }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
-      <Button variant="ghost" aria-label="Tes World Boss" title="Tes World Boss" className={compact ? "pointer-events-auto combat-practice absolute left-3 size-9 border border-holy/50 bg-ink/80 text-holy" : "gap-2 border border-holy/60 bg-ink/80 text-holy"}>
-        <Swords className="size-4" />{!compact && "TES WORLD BOSS"}
-      </Button>
+      {tile
+        ? <button type="button" aria-label={label} className="tob-tile lobby-tile group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start active:scale-[0.98]">
+            <span className="tob-icon lobby-tile-icon flex size-9 shrink-0 items-center justify-center rounded-lg text-holy"><Swords className="size-4" /></span>
+            <span className="min-w-0 flex-1 font-display text-[13px] font-black tracking-[0.16em] text-primary-foreground">{label}</span>
+            <ChevronRight className="size-4 shrink-0 text-holy/60 rtl:rotate-180" />
+          </button>
+        : <Button variant="ghost" aria-label={label} title={label} className={compact ? "pointer-events-auto combat-practice absolute left-3 size-9 border border-holy/50 bg-ink/80 text-holy" : "gap-2 border border-holy/60 bg-ink/80 text-holy"}>
+            <Swords className="size-4" />{!compact && label}
+          </Button>}
     </DialogTrigger>
     <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg border-holy/40 bg-ink text-primary-foreground">
       <DialogHeader><DialogTitle className="font-display text-holy">World Boss</DialogTitle><DialogDescription className="text-primary-foreground/70">Ascension sesuai stage · Berkat tempur · HP penuh</DialogDescription></DialogHeader>
