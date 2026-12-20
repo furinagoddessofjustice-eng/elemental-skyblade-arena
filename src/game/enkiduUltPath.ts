@@ -222,3 +222,80 @@ export function enkUltAt(
 export function enkUltLen(H: number, lut: readonly number[] | null | undefined) {
   return H + (lut ? (lut[ENK_LUT_N] ?? 0) : 0);
 }
+// ======================= REVISI v5 RANTAI PENGIRING (satu sumber untuk engine.ts & enkiduFx.ts) =======================
+// Tiap rantai pengiring keluar dari PORTAL TANAH-nya sendiri di dekat Enkidu, berpilin mengikuti JALUR RANTAI RAKSASA
+// (naik bersama Enkidu → melengkung → menukik ke pemain) sedikit di belakang kepala rantai — SELALU satu rantai utuh,
+// tidak pernah putus / muncul tiba-tiba. Setelah rantai raksasa menghantam, ujung tiap rantai pengiring berulang kali
+// DITARIK NAIK (`pull` m) lalu MENGHUJAM lagi ke titik acak di sekitar titik hantam sampai rantai raksasa habis.
+
+export type EnkEscCfg = {
+  period: number;
+  /** fraksi siklus: tarik naik (0..up) → hujam (up..up+dn) → menancap */
+  up: number;
+  dn: number;
+  pull: number;
+  spread: number;
+};
+
+/** acak deterministik (sama di engine & visual) */
+function h01(a: number, b: number) {
+  const x = Math.sin(a * 12.9898 + b * 78.233 + 0.517) * 43758.5453;
+  return x - Math.floor(x);
+}
+/** titik hantam ke-n rantai pengiring i (offset horizontal dari titik hantam rantai raksasa) */
+export function enkEscOff(i: number, n: number, spread: number, O: number[]) {
+  const a = h01(i + 1, n + 3) * Math.PI * 2,
+    r = (0.35 + 0.65 * Math.sqrt(h01(n + 7, i + 11))) * spread;
+  O[0] = Math.cos(a) * r;
+  O[1] = Math.sin(a) * r;
+}
+const _o1 = [0, 0],
+  _o2 = [0, 0];
+/** waktu siklus rantai i (af = detik sejak rantai raksasa menghantam, dibatasi `win`) */
+function escCt(i: number, NE: number, af: number, E: EnkEscCfg, win: number) {
+  return Math.min(af, win) - 0.15 - (i * E.period) / NE;
+}
+/** keadaan rantai pengiring i: O[0],O[1] = offset titik hantam saat ini, O[2] = tarikan naik ujung (m, ke belakang jalur) */
+export function enkEscState(i: number, NE: number, af: number, E: EnkEscCfg, win: number, O: number[]) {
+  O[2] = 0;
+  if (af < 0) {
+    enkEscOff(i, -1, E.spread, O);
+    return;
+  }
+  const ct = escCt(i, NE, af, E, win);
+  if (ct < 0) {
+    enkEscOff(i, -1, E.spread, O);
+    return;
+  }
+  const n = Math.floor(ct / E.period),
+    f = ct / E.period - n,
+    s2 = (x: number) => {
+      const c = Math.max(0, Math.min(1, x));
+      return c * c * (3 - 2 * c);
+    };
+  enkEscOff(i, n - 1, E.spread, _o1);
+  enkEscOff(i, n, E.spread, _o2);
+  if (f < E.up) {
+    const k = s2(f / E.up);
+    O[0] = _o1[0]! + (_o2[0]! - _o1[0]!) * k;
+    O[1] = _o1[1]! + (_o2[1]! - _o1[1]!) * k;
+    O[2] = E.pull * k;
+  } else if (f < E.up + E.dn) {
+    O[0] = _o2[0]!;
+    O[1] = _o2[1]!;
+    O[2] = E.pull * (1 - s2((f - E.up) / E.dn));
+  } else {
+    const o = f < E.up ? _o1 : _o2;
+    O[0] = o[0]!;
+    O[1] = o[1]!;
+  }
+}
+/** nomor hantaman rantai i yang terjadi di antara af0 → af1 (−1 bila tidak ada) */
+export function enkEscImpact(i: number, NE: number, af0: number, af1: number, E: EnkEscCfg, win: number) {
+  if (af1 < 0 || af0 >= win) return -1;
+  const c0 = escCt(i, NE, af0, E, win),
+    c1 = escCt(i, NE, af1, E, win),
+    n = Math.floor(c1 / E.period),
+    at = (n + E.up + E.dn) * E.period;
+  return n >= 0 && c0 < at && c1 >= at ? n : -1;
+}
