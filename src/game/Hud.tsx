@@ -241,7 +241,7 @@ const LOADING_TIPS = [
   "Grafik Rendah di Pengaturan membuat game jauh lebih lancar di HP lama.",
   "Combo terakhir Anastasya: ia melesat ke langit lalu menembakkan tombak es yang meledak dan membekukan.",
 ];
-/** REVISI LOADING v2: latar loading "Lima Peradaban" — langit malam berbintang, kabut senja & siluet lima negeri
+/** REVISI LOADING v2: latar loading "Lintas Dunia" — langit malam berbintang, kabut senja & siluet lima negeri
  *  (menhir Celtic, kubah & menara Arab, pagoda Tiongkok, torii & Fuji Jepang, ziggurat & tiang Persia). Murni CSS/SVG. */
 function RealmsBackdrop() {
   return (
@@ -280,21 +280,46 @@ function RealmsBackdrop() {
     </>
   );
 }
-/** Lambang permainan: cincin rune berputar + kristal lima elemen. */
+/** REVISI LOGO v3: lambang baru — pedang suci bersayap di depan bola dunia (garis bujur-lintang = banyak negeri/peradaban),
+ *  cincin rune emas berputar dua arah & permata merah di gagang. Tidak lagi memakai 5 titik "lima negara". */
 function Emblem({ size = 92 }: { size?: number }) {
+  const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 120 120" className="drop-shadow-[0_0_18px_rgba(245,190,80,.45)]">
-      <defs><linearGradient id="tobGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2c4" /><stop offset=".5" stopColor="#f2b544" /><stop offset="1" stopColor="#8a5414" /></linearGradient></defs>
-      <g className="tob-ring"><circle cx="60" cy="60" r="54" fill="none" stroke="url(#tobGold)" strokeWidth="1.5" strokeDasharray="2 5" /></g>
-      <g className="tob-ring-rev">
-        <circle cx="60" cy="60" r="45" fill="none" stroke="url(#tobGold)" strokeWidth="2" />
-        {[0, 72, 144, 216, 288].map((a, i) => (
-          <circle key={a} cx={60 + Math.cos((a - 90) * Math.PI / 180) * 45} cy={60 + Math.sin((a - 90) * Math.PI / 180) * 45} r="5"
-            fill={["#9fe6ff", "#ffd56b", "#b9a2ff", "#ff7a4a", "#7cf0a6"][i]} stroke="#1a1208" strokeWidth="1.5" />
+    <svg aria-hidden width={size} height={size} viewBox="0 0 120 120" className="drop-shadow-[0_0_18px_rgba(245,190,80,.5)]">
+      <defs>
+        <linearGradient id="tobGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff4cc" /><stop offset=".45" stopColor="#f2b544" /><stop offset="1" stopColor="#7a4610" /></linearGradient>
+        <linearGradient id="tobBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#cfe6ff" /><stop offset=".5" stopColor="#ffffff" /><stop offset="1" stopColor="#8fb2d8" /></linearGradient>
+        <radialGradient id="tobGlobe" cx=".4" cy=".35" r=".75"><stop offset="0" stopColor="#3b5a9a" /><stop offset=".7" stopColor="#152246" /><stop offset="1" stopColor="#070b1c" /></radialGradient>
+        <radialGradient id="tobGem" cx=".35" cy=".35" r=".7"><stop offset="0" stopColor="#ffd1d1" /><stop offset=".5" stopColor="#e0283c" /><stop offset="1" stopColor="#5a0610" /></radialGradient>
+      </defs>
+      <g className="tob-ring">
+        <circle cx="60" cy="60" r="55" fill="none" stroke="url(#tobGold)" strokeWidth="1.2" strokeDasharray="1.5 4" />
+        {ticks.map((a) => (
+          <line key={a} x1={60 + Math.cos(a * Math.PI / 180) * 50} y1={60 + Math.sin(a * Math.PI / 180) * 50}
+            x2={60 + Math.cos(a * Math.PI / 180) * (a % 45 === 0 ? 45.5 : 48)} y2={60 + Math.sin(a * Math.PI / 180) * (a % 45 === 0 ? 45.5 : 48)}
+            stroke="url(#tobGold)" strokeWidth={a % 45 === 0 ? 2 : 1} />
         ))}
       </g>
-      <path d="M60 22 L74 60 L60 98 L46 60 Z" fill="url(#tobGold)" stroke="#3a2208" strokeWidth="1.5" />
-      <path d="M60 22 L60 98 M46 60 L74 60" stroke="#fff6da" strokeOpacity=".7" strokeWidth="1" />
+      <g className="tob-ring-rev"><circle cx="60" cy="60" r="43" fill="none" stroke="url(#tobGold)" strokeWidth="2" strokeDasharray="22 4 3 4" /></g>
+      {/* bola dunia */}
+      <circle cx="60" cy="60" r="30" fill="url(#tobGlobe)" stroke="url(#tobGold)" strokeWidth="2" />
+      <g fill="none" stroke="#f6d27a" strokeOpacity=".55" strokeWidth=".9">
+        <ellipse cx="60" cy="60" rx="12" ry="30" /><ellipse cx="60" cy="60" rx="23" ry="30" />
+        <path d="M31 50 Q60 44 89 50 M30 60 H90 M31 70 Q60 76 89 70" />
+      </g>
+      {/* sayap */}
+      <g fill="url(#tobGold)" stroke="#3a2208" strokeWidth=".8">
+        <path d="M54 62 C40 56 26 46 14 30 C22 33 28 34 34 34 C28 38 30 41 36 42 C31 45 33 48 40 50 C36 53 40 56 47 57 Z" />
+        <path d="M66 62 C80 56 94 46 106 30 C98 33 92 34 86 34 C92 38 90 41 84 42 C89 45 87 48 80 50 C84 53 80 56 73 57 Z" />
+      </g>
+      {/* pedang */}
+      <path d="M60 12 L65 22 L64.5 76 L55.5 76 L55 22 Z" fill="url(#tobBlade)" stroke="#2a3a55" strokeWidth="1" />
+      <path d="M60 15 V75" stroke="#ffffff" strokeOpacity=".8" strokeWidth=".8" />
+      <path d="M42 76 Q60 70 78 76 L76 81 Q60 77 44 81 Z" fill="url(#tobGold)" stroke="#3a2208" strokeWidth="1" />
+      <rect x="57" y="81" width="6" height="17" rx="1.5" fill="#5a2a10" stroke="#2a1205" strokeWidth=".8" />
+      <path d="M57 85 h6 M57 89 h6 M57 93 h6" stroke="#f2b544" strokeWidth=".9" />
+      <circle cx="60" cy="102" r="4.2" fill="url(#tobGold)" stroke="#3a2208" strokeWidth=".8" />
+      <circle cx="60" cy="78.5" r="3.2" fill="url(#tobGem)" stroke="#3a2208" strokeWidth=".7" />
     </svg>
   );
 }
