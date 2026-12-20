@@ -1,3 +1,5 @@
+// Source path: src/game/scene/urukLife.ts
+
 // REVISI JELAJAH URUK — KEHIDUPAN KOTA: warga Uruk beraktivitas (berjalan di jalan & pasar, menjunjung guci, pedagang di
 // kios, petani di ladang), KERETA KUDA mondar-mandir di jalan prosesi / jalan melingkar / jalan luar tembok, penjaga
 // Gerbang Ishtar, serta AULA SINGGASANA: RAJA GILGAMESH duduk di singgasana emas, para penjaga istana & pelayannya SIDURI.
@@ -97,6 +99,15 @@ function partGeos() {
       put(L, cyl(0.06, 0.07, 0.16, 7), WH, [0, 1.47, 0]);
       put(L, sph(0.13, 12, 9), WH, [0, 1.62, 0.005], Z, [0.92, 1.05, 1]);
       put(L, sph(0.03, 5, 4), WH, [0, 1.6, 0.13]);
+    }),
+    face: g((L) => {
+      // mata, alis, hidung, dan mulut mikro memberi tiap siluet warga ekspresi terbaca tanpa menambah draw call.
+      for (const sd of [-1, 1]) {
+        put(L, sph(0.018, 7, 5), WH, [sd * 0.045, 1.66, 0.122]);
+        put(L, new THREE.BoxGeometry(0.038, 0.009, 0.012), WH, [sd * 0.045, 1.69, 0.119]);
+      }
+      put(L, sph(0.021, 7, 5), WH, [0, 1.615, 0.137]);
+      put(L, new THREE.BoxGeometry(0.055, 0.009, 0.009), WH, [0, 1.565, 0.122]);
     }),
     hairM: g((L) => {
       put(L, new THREE.SphereGeometry(0.137, 12, 8, 0, TAU, 0, PI * 0.55), WH, [0, 1.625, -0.01]);
@@ -323,6 +334,7 @@ export function createUrukLife(detail: number): UrukLife {
     kilt: mk(G.kilt, nM),
     gown: mk(G.gown, nW),
     head: mk(G.head, N),
+    face: mk(G.face, N),
     hairM: mk(G.hairM, nM),
     hairW: mk(G.hairW, nW),
     beard: mk(G.beard, nM),
@@ -340,6 +352,7 @@ export function createUrukLife(detail: number): UrukLife {
         cl = CLOTH[Math.floor(r() * CLOTH.length)]!,
         hr = HAIR[Math.floor(r() * HAIR.length)]!;
       I.head.setColorAt(i, col.setHex(skin));
+      I.face.setColorAt(i, col.setHex(0x26190f));
       for (const k of [0, 1]) {
         I.leg.setColorAt(i * 2 + k, col.setHex(skin));
         I.arm.setColorAt(i * 2 + k, col.setHex(skin));
@@ -401,7 +414,7 @@ export function createUrukLife(detail: number): UrukLife {
   };
   const guards: THREE.Mesh[] = [];
   const PL = W.PALACE,
-    FL = CY + PL.floor;
+    FL = PL.floorY;
   PL.guards.forEach(([f, s], i) => {
     const m = new THREE.Mesh(i % 2 ? gBlue : gRed, gMat);
     m.scale.setScalar(1.1);
@@ -492,7 +505,7 @@ export function createUrukLife(detail: number): UrukLife {
     group,
     update(t, dt, cam, camF, camS) {
       // istana hanya digambar bila kamera dekat
-      const nearPal = Math.hypot(camF, camS + 110) < 75;
+      const nearPal = Math.hypot(camF, camS) < 90;
       palace.visible = nearPal;
       if (nearPal) {
         pose(t);
@@ -582,6 +595,7 @@ export function createUrukLife(detail: number): UrukLife {
           iM++;
         }
         I.head.setMatrixAt(i, _m2);
+        I.face.setMatrixAt(i, _m2);
         if (n.load) I.load.setMatrixAt(iL++, _m2);
         for (const k of [0, 1]) {
           const sd = k ? -1 : 1;
