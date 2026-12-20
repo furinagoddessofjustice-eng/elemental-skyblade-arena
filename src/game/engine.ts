@@ -1415,6 +1415,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       akashaMul *
       fullPower *
       (source === HERC_HERO && g.herc.rageT > 0 ? 1 + HERC.t.atk : 1) * // REVISI v22: buff ATK raungan Frenzied Rampage
+      (source === HERC_HERO ? hercPow(g) : 1) * // REVISI v4: kekuatan Heracles naik BERTAHAP per nyawa hilang
       (0.9 + rnd() * 0.2),
     g.orbsT > 0 || (g.rinCritT ?? 0) > 0,
     o.crit ? 0 : rnd(),
@@ -2425,8 +2426,10 @@ function doAttack(g: Game) {
         ? FIRMAN.sword.steps
         : g.active === XBAL_HERO && g.xbal.auraT > 0
           ? 7
-          : g.active === HERC_HERO && g.herc.rageT > 0
-            ? 6
+          : g.active === HERC_HERO
+            ? g.herc.rageT > 0
+              ? 6
+              : HERC.atk.dmg.length
             : 4);
 }
 
@@ -16745,6 +16748,9 @@ export interface EnkiduSkill {
   /** ROMBAK Enuma Elish: panjang busur kepala di sepanjang jalur (kolom + kurva) & tabel panjang busur kurva tukikan */
   hs?: number;
   lut?: number[];
+  /** REVISI v4: waktu mulai tukikan Enuma Elish & data serangan rantai pengiring (per rantai: siklus, portal x/z, sasaran x/z, mulai) */
+  dv?: number;
+  esc?: number[];
 }
 /** REVISI GYM: proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
  *  (tanah / udara di belakang Enkidu), MELESAT KELUAR dulu (`rise` dtk sejauh `rh` searah normal portal) baru mengejar pemain
@@ -18951,6 +18957,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
             t: 1.4,
           };
           sfx(g, "king_chain");
+          sk.dv = sk.t;
         }
         const u0 = Math.min(1, Math.max(0, (sk.t - C) / (sk.fl ?? U.fall)));
         // REVISI v3 AKURASI: ujung jalur (P2 & P3 digeser bersama → bentuk lengkung tetap) terus mengejar posisi pemain
@@ -19046,6 +19053,47 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         puff(g, 9, x, 0.8, z, 40, 12);
         g.shake = 1.4;
         sfx(g, "holy_boom");
+      }
+    }
+    // REVISI v4 RANTAI PENGIRING: selama rantai raksasa menukik SAMPAI habis, tiap rantai pengiring berkali-kali keluar dari
+    // PORTAL TANAH-nya sendiri (posisi acak di sekitar pemain) lalu menghantam titik acak di dekat pemain. Data siklus
+    // disimpan di sk.esc agar enkiduFx menggambar rantai yang SAMA (selalu menyambung dari portal → tidak ada yang putus).
+    if (sk.dv !== undefined) {
+      const ES = U.esc,
+        NE = U.escorts,
+        esc = sk.esc ?? (sk.esc = new Array<number>(NE * 6).fill(-1)),
+        h0 = sk.hitT ?? -1,
+        open = h0 < 0 || sk.t - h0 < U.hold + U.fade * 0.55;
+      for (let i = 0; i < NE; i++) {
+        const le = sk.t - sk.dv - 0.12 - (i * ES.period) / NE;
+        if (le < 0) continue;
+        const n = Math.floor(le / ES.period),
+          b = i * 6;
+        if (n !== esc[b] && open) {
+          const a = rnd() * TAU,
+            rr = Math.sqrt(rnd()) * ES.spread,
+            sx = p.x + Math.cos(a) * rr,
+            sz = p.z + Math.sin(a) * rr,
+            pa = rnd() * TAU,
+            pd = ES.pMin + rnd() * (ES.pMax - ES.pMin);
+          esc[b] = n;
+          esc[b + 1] = sx + Math.cos(pa) * pd;
+          esc[b + 2] = sz + Math.sin(pa) * pd;
+          esc[b + 3] = sx;
+          esc[b + 4] = sz;
+          esc[b + 5] = sk.t;
+        }
+        const st = esc[b + 5]!;
+        if (st < 0) continue;
+        const ph = sk.t - st;
+        if (ph >= ES.ext && ph - dt < ES.ext) {
+          const x = esc[b + 3]!,
+            z = esc[b + 4]!;
+          if (enkIfr(g) <= 0 && p.y < 3 && Math.hypot(p.x - x, p.z - z) < ES.r) enkHurt(g, e.atk * ES.dmg, false);
+          addFx(g, FX.RING, x, 0.1, z, 0.45, ES.r * 1.6, 0, 9);
+          puff(g, 9, x, 0.4, z, 10, 6);
+          g.shake = Math.max(g.shake, 0.25);
+        }
       }
     }
     const hitT = sk.hitT ?? -1;
@@ -19198,6 +19246,10 @@ function hercStrike(
   return n;
 }
 /** Serang biasa: 4 tebasan berat (Rampage: 6 tebasan liar cepat). Damage jatuh saat bilah benar-benar mengayun. */
+/** REVISI v4: pengali kekuatan Heracles — lemah di awal, menguat BERTAHAP tiap nyawa God Hand yang hilang */
+function hercPow(g: Game) {
+  return HERC.god.base + hercLost(g) * HERC.god.atkPer;
+}
 function hercAttack(g: Game, s: number) {
   const p = g.p,
     X = g.herc,
@@ -19233,12 +19285,25 @@ function hercAttack(g: Game, s: number) {
     return dur;
   }
   const A = HERC.atk,
-    i = (s % 4) as 0 | 1 | 2 | 3,
-    fin = i === 3;
+    NA = A.dmg.length,
+    i = (s % NA) as 0 | 1 | 2 | 3 | 4,
+    fin = i === NA - 1;
+  // REVISI v4 pamungkas: Heracles MELOMPAT maju selama melayang (gerak bertahap, bukan teleport) lalu mendarat menebas
+  if (fin) {
+    const N = 10;
+    for (let j = 1; j <= N; j++)
+      sched(g, (A.hitAt[i] * 0.95 * j) / N, () => {
+        if (g.active !== HERC_HERO) return;
+        const q = constrainTerrain(g.wave, p.x + Math.sin(p.yaw) * (A.jumpFwd / N), p.z + Math.cos(p.yaw) * (A.jumpFwd / N));
+        p.x = q.x;
+        p.z = q.z;
+      });
+    sfx(g, "herc_war");
+  }
   sched(g, A.hitAt[i], () => {
     if (g.active !== HERC_HERO) return;
-    // 0 diagonal turun · 1 balik naik · 2 sapuan mendatar lebar · 3 hantaman vertikal ke tanah
-    hercSlash(g, 1.8, fin ? 1.9 : 1.5, fin ? 2 : 1, A.range[i], [0.75, -0.6, 0.08, 1.57][i] ?? 0);
+    // 0 diagonal turun · 1 balik naik · 2 sapuan kanan · 3 sapuan balik kiri · 4 LOMPAT + tebasan dua tangan dari atas
+    hercSlash(g, 1.8, fin ? 1.9 : 1.5, fin ? 2 : 1, A.range[i], [0.75, -0.6, 0.08, -0.08, 1.57][i] ?? 0);
     const n = hercStrike(g, p.x, p.z, p.yaw, A.range[i], A.half[i], A.dmg[i], { knock: A.knock[i], big: fin ? 3 : 1.5 });
     if (fin) {
       const fx = p.x + Math.sin(p.yaw) * 3,
@@ -19255,8 +19320,10 @@ function hercAttack(g: Game, s: number) {
     }
     sfx(g, "herc_swing");
   });
-  p.x += Math.sin(p.yaw) * (fin ? 0.9 : 0.6);
-  p.z += Math.cos(p.yaw) * (fin ? 0.9 : 0.6);
+  if (!fin) {
+    p.x += Math.sin(p.yaw) * 0.6;
+    p.z += Math.cos(p.yaw) * 0.6;
+  }
   return A.dur[i];
 }
 /** E Titan Ram: raungan singkat → MELUNCUR JAUH dengan bahu kiri di depan (mendobrak) → benturan dahsyat.
