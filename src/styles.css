@@ -39,7 +39,10 @@
   --color-boss: oklch(0.66 0.23 25);
   --color-ink: oklch(0.2 0.04 265);
   --color-wind: oklch(0.78 0.22 152);
-  --font-display: "Cinzel", ui-serif, Georgia, serif;
+  /* REVISI v5: judul memakai Cinzel (huruf prasasti klasik), teks isi memakai Nunito yang bulat & mudah dibaca.
+     Arab memakai Noto Kufi Arabic; Cina/Jepang memakai font sistem yang paling rapi. */
+  --font-display: "Cinzel", "Noto Kufi Arabic", ui-serif, Georgia, serif;
+  --font-sans: "Nunito", "Noto Kufi Arabic", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Yu Gothic UI", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
 }
 
 @utility dmg-num {
@@ -179,7 +182,15 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
+  /* REVISI v5: huruf Cinzel sedikit lebih renggang agar judul HUD tidak berdempet */
+  .font-display { letter-spacing: 0.04em; font-feature-settings: "liga" 1, "kern" 1; }
+  /* Arab: huruf Latin besar-renggang mengganggu tulisan Arab → rapatkan */
+  [dir="rtl"] .font-display, [dir="rtl"] [class*="tracking-"] { letter-spacing: 0; }
 }
 
 /* Combat rails leave the centre open, including short landscape phones (Tales of Babylonia HUD). */
