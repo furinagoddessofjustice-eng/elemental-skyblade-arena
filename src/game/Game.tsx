@@ -1,3 +1,5 @@
+// Source path: src/game/Game.tsx
+
 // FILE: src/game/Game.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Game.tsx)
 // Canvas, single stepper, camera rig and input wiring. The simulation lives in ./engine.
 import {
@@ -168,6 +170,19 @@ const lobLay = oasisLayout(PRACTICE_R);
 const lobCd = new THREE.Vector2(lobLay.cityX, lobLay.cityZ).normalize();
 const lobS = { t: 0, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
 const _lp = new THREE.Vector3(), _ll = new THREE.Vector3(), _lp2 = new THREE.Vector3(), _ll2 = new THREE.Vector3();
+/** Sampel lintasan sungai berdasarkan jarak kumulatif (bukan indeks diskret) agar kamera tidak melompat. */
+function riverAtDistance(rv: [number, number, number][], distance: number, out: THREE.Vector3) {
+  const end = rv[rv.length - 1]![2];
+  const d = Math.max(0, Math.min(end, distance));
+  let lo = 0, hi = rv.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (rv[mid]![2] <= d) lo = mid;
+    else hi = mid;
+  }
+  const a = rv[lo]!, b = rv[hi]!, w = (d - a[2]) / Math.max(0.001, b[2] - a[2]);
+  return out.set(a[0] + (b[0] - a[0]) * w, 0, a[1] + (b[1] - a[1]) * w);
+}
 function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: THREE.Vector3) {
   const R = PRACTICE_R, cx = lobCd.x, cz = lobCd.y, sx = -cz, sz = cx;
   if (i === 0) { const a = 0.6 + T * 0.03; pos.set(Math.sin(a) * 150, 46, Math.cos(a) * 150); look.set(0, 4, 0); }
@@ -178,8 +193,10 @@ function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: TH
   else if (i === 3) { const lat = -55 + u * 110, d = lobLay.gateD - 70; pos.set(cx * d + sx * lat, 26, cz * d + sz * lat); look.set(cx * (lobLay.gateD + 60), 30, cz * (lobLay.gateD + 60)); }
   else if (i === 6) {
     // REVISI v21: menyusuri Sungai Eufrat — kamera rendah di atas air, memandang ke hilir
-    const rv = lobLay.river, f = 0.3 + u * 0.12, fi = f * (rv.length - 1), i0 = Math.floor(fi), [ax, az] = rv[i0]!, [bx, bz] = rv[Math.min(rv.length - 1, i0 + 22)]!;
-    pos.set(ax, 11, az); look.set(bx, 4, bz);
+    const rv = lobLay.river, f = 0.3 + u * 0.12, total = rv[rv.length - 1]![2];
+    const here = riverAtDistance(rv, total * f, _lp2);
+    const ahead = riverAtDistance(rv, total * f + 150, _ll2);
+    pos.set(here.x, 11, here.z); look.set(ahead.x, 4, ahead.z);
   }
   else if (i === 4) { const p0 = lobLay.ponds[0]!, a = p0.a + (u - 0.5) * 0.14; pos.set(Math.cos(a) * (R + 3), 7, Math.sin(a) * (R + 3)); look.set(Math.cos(p0.a) * (p0.d + 30), 3, Math.sin(p0.a) * (p0.d + 30)); }
   else { const a = T * 0.02; pos.set(Math.sin(a) * 55, 125, Math.cos(a) * 55); look.set(-Math.sin(a) * 10, 0, -Math.cos(a) * 10); }
