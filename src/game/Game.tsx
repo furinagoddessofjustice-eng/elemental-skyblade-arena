@@ -74,7 +74,9 @@ import {
   BASE_HP,
   ENKIDU,
   HERC_HERO,
+  PRACTICE_R,
 } from "./rules";
+import { oasisLayout } from "./scene/oasisArena";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { createRegionFx } from "./scene/regionFx";
@@ -156,6 +158,41 @@ const LOBBY_CAM: Record<number, { r: number; h: number; bob: number; far: number
   7: { r: 40, h: 4.5, bob: 0.6, far: 60, lookH: 10 }, // Arabian → Oasis malam (langit berbintang)
 };
 
+// ================================================================ REVISI v20: KAMERA SINEMATIK LOBBY (Arena Enkidu)
+// 6 sudut pandang bergantian: orbit tinggi · menyusuri tepi arena · jalan prosesi ke Gerbang Ishtar · melintas di depan
+// istana & ziggurat Uruk · dari udara (atas) · tepi oasis. Tiap sudut bergerak pelan sendiri; perpindahan dicampur
+// 5 detik dengan kurva halus + pegas teredam → tidak ada patahan/"ceket" sama sekali.
+const LOB_SHOT = 16, LOB_FADE = 5, LOB_ORDER = [0, 1, 2, 3, 5, 4] as const;
+const lobLay = oasisLayout(PRACTICE_R);
+const lobCd = new THREE.Vector2(lobLay.cityX, lobLay.cityZ).normalize();
+const lobS = { t: 0, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const _lp = new THREE.Vector3(), _ll = new THREE.Vector3(), _lp2 = new THREE.Vector3(), _ll2 = new THREE.Vector3();
+function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: THREE.Vector3) {
+  const R = PRACTICE_R, cx = lobCd.x, cz = lobCd.y, sx = -cz, sz = cx;
+  if (i === 0) { const a = 0.6 + T * 0.03; pos.set(Math.sin(a) * 150, 46, Math.cos(a) * 150); look.set(0, 4, 0); }
+  else if (i === 1) { const a = 2 + u * 0.5; pos.set(Math.cos(a) * (R + 6), 9, Math.sin(a) * (R + 6)); look.set(Math.cos(a + 0.38) * R, 5, Math.sin(a + 0.38) * R); }
+  else if (i === 2) { const d = R + 15 + u * 90; pos.set(cx * d + sx * 16, 14, cz * d + sz * 16); look.set(cx * lobLay.cityD, 55, cz * lobLay.cityD); }
+  else if (i === 3) { const lat = -90 + u * 180; pos.set(cx * 300 + sx * lat, 48, cz * 300 + sz * lat); look.set(cx * lobLay.cityD, 60, cz * lobLay.cityD); }
+  else if (i === 4) { const p0 = lobLay.ponds[0]!, a = p0.a + (u - 0.5) * 0.14; pos.set(Math.cos(a) * (R + 3), 7, Math.sin(a) * (R + 3)); look.set(Math.cos(p0.a) * (p0.d + 30), 3, Math.sin(p0.a) * (p0.d + 30)); }
+  else { const a = T * 0.02; pos.set(Math.sin(a) * 55, 125, Math.cos(a) * 55); look.set(-Math.sin(a) * 10, 0, -Math.cos(a) * 10); }
+}
+function lobbyCamera(dt: number, c: THREE.PerspectiveCamera) {
+  lobS.t += Math.min(dt, 0.05);
+  const T = lobS.t, n = Math.floor(T / LOB_SHOT), local = T - n * LOB_SHOT;
+  const cur = LOB_ORDER[n % LOB_ORDER.length]!, nxt = LOB_ORDER[(n + 1) % LOB_ORDER.length]!;
+  lobbyShot(cur, local / LOB_SHOT, T, _lp, _ll);
+  const w0 = Math.min(1, Math.max(0, (local - (LOB_SHOT - LOB_FADE)) / LOB_FADE));
+  if (w0 > 0) {
+    const w = w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10);   // smootherstep
+    lobbyShot(nxt, (local - LOB_SHOT) / LOB_SHOT, T, _lp2, _ll2);
+    _lp.lerp(_lp2, w); _ll.lerp(_ll2, w);
+  }
+  if (!lobS.init) { lobS.pos.copy(_lp); lobS.look.copy(_ll); lobS.init = true; }
+  const k = 1 - Math.exp(-3 * Math.min(dt, 0.05));
+  lobS.pos.lerp(_lp, k); lobS.look.lerp(_ll, k);
+  c.position.copy(lobS.pos); c.lookAt(lobS.look);
+}
+
 function guard(name: string, fn: () => void) {
   try {
     fn();
@@ -186,7 +223,7 @@ class CrashGuard extends Component<{ children: ReactNode }, { failed: boolean }>
  * - Saat bermain: maksimal ~60 fps dengan jarak antar-frame RATA. Layar 120/144 Hz dulu dipaksa menggambar 120×/detik →
  *   GPU HP kepanasan, frame naik-turun (terasa patah-patah) dan audio ikut kresek. Kini digambar tiap k frame layar
  *   (120 Hz → 60 fps stabil, 90 Hz tetap 90, 60 Hz tetap 60) — kualitas grafis tidak diturunkan sama sekali.
- * - Di lobby / layar chapter: ±15 fps seperti sebelumnya (hemat baterai).
+ * - REVISI v20: lobby / layar chapter memakai pacing yang sama (±60 fps rata) agar kamera sinematik mulus.
  */
 function FrameDriver({ idle }: { idle: boolean }) {
   const advance = useThree((st) => st.advance);
@@ -204,9 +241,8 @@ function FrameDriver({ idle }: { idle: boolean }) {
       prev = now;
       if (gap > 4 && gap < 50) rafMs += (gap - rafMs) * 0.05; // perkiraan refresh rate layar
       if (document.hidden) return;
-      if (idle) {
-        if (now - lastDraw < 66) return;
-      } else {
+      // REVISI v20: lobby & layar chapter kini juga ±60 fps rata (dulu ±15 fps → kamera lobby terasa patah-patah)
+      {
         const k = Math.max(1, Math.floor(16.67 / rafMs + 0.1)); // 60 Hz→1, 90 Hz→1, 120 Hz→2, 144 Hz→2
         if (++n % k !== 0) return;
       }
@@ -591,10 +627,9 @@ function Scene({
       (xbalSky ? 1 - Math.exp(-14 * dt) : gilSky ? 1 - Math.exp(-9 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
-    const portrait = st.size.height > st.size.width;
+    // REVISI v20: game WAJIB landscape → pengali jarak kamera mode tegak dihapus
     const dist =
       CAM_DIST *
-      (portrait ? 1.25 : 1) *
       Math.max(cam.zoom, worldBoss ? 1.65 : 1) *
       (1 + xcam.current * 1.1) *
       (1 + gcam.current * 0.85) *
@@ -617,11 +652,14 @@ function Scene({
         if (!lb.curtain) { useLobby.setState({ curtain: true }); lobbySwapAt.current = t + 0.6; }
         else if (t >= lobbySwapAt.current) { lobbyScene.current = lb.scene; lobbyOpenAt.current = t + 0.45; }
       } else if (lb.curtain && t >= lobbyOpenAt.current) useLobby.setState({ curtain: false });
-      const lc = LOBBY_CAM[lobbyScene.current] ?? LOBBY_CAM[4]!;
-      const ly = cam.yaw;
-      c.position.set(Math.sin(ly) * lc.r, lc.h + Math.sin(t * 0.15) * lc.bob, Math.cos(ly) * lc.r);
-      c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
-    }
+      if (lobbyScene.current === 7) lobbyCamera(dt, c);
+      else {
+        const lc = LOBBY_CAM[lobbyScene.current] ?? LOBBY_CAM[4]!;
+        const ly = cam.yaw;
+        c.position.set(Math.sin(ly) * lc.r, lc.h + Math.sin(t * 0.15) * lc.bob, Math.cos(ly) * lc.r);
+        c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
+      }
+    } else lobS.init = false;
     // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
     // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
     // pandangan diangkat ke arah Gilgamesh di langit supaya terlihat jelas saat mengangkat Ea.
