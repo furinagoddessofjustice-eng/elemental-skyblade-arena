@@ -2,6 +2,7 @@
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
 import { useSettings } from "./settings";
 import { mobZone } from "./rules";
+import { LOBBY_TRACK_COUNT, LOBBY_TRACK_INFO, sceneOfTrack, useLobby } from "./lobby";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** 0..1 dari slider Volume (Pengaturan). 0.8 ≈ volume lama (0.5). */
@@ -656,7 +657,8 @@ const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 // Semua nada di rentang yang terdengar di speaker HP (bass ≥ ~80 Hz + harmonik), volume musik di bawah efek suara.
 // ================================================================
 /** REVISI v9: instrumen khas Nusantara (gamelan saron, bonang, suling) & Jepang (koto, shakuhachi). */
-type Inst = "pad" | "choir" | "bell" | "pluck" | "oud" | "lead" | "erhu" | "brass" | "flute" | "gamelan" | "bonang" | "suling" | "koto" | "shaku" | "suona" | "guzheng" | "lyre" | "strings";
+/** REVISI LOBBY: + harpa Celtic, tin whistle, santur Persia & ney (seruling buluh Timur Tengah). */
+type Inst = "pad" | "choir" | "bell" | "pluck" | "oud" | "lead" | "erhu" | "brass" | "flute" | "gamelan" | "bonang" | "suling" | "koto" | "shaku" | "suona" | "guzheng" | "lyre" | "strings" | "harp" | "whistle" | "santur" | "ney";
 interface Theme {
   bpm: number;
   /** Akor per birama: nada pertama = akar (dimainkan bass), sisanya untuk pad & ostinato. */
@@ -951,6 +953,46 @@ function playInst(bus: AudioNode, inst: Inst, n: number, t: number, dur: number,
     env(g, t, vol, Math.min(0.35, dur * 0.3), dur * 0.85, 0.45); fl.connect(g).connect(bus);
     const o = osc(fl, "sawtooth", f, t, t + dur + 0.5, -7); osc(fl, "sawtooth", f, t, t + dur + 0.5, 7);
     if (dur > 0.6) vibrato(o, t, t + dur + 0.5, 5, 6, 0.3);
+  } else if (inst === "harp") {
+    // HARPA CELTIC: senar kawat dipetik — transien terang, gema panjang yang meredup lembut, sedikit harmonik oktaf
+    const sus = Math.min(2.6, 1.4 + dur * 0.6);
+    const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.setValueAtTime(5200, t); fl.frequency.exponentialRampToValueAtTime(900, t + sus * 0.7);
+    env(g, t, vol, 0.002, 0.01, sus); fl.connect(g).connect(bus);
+    osc(fl, "triangle", f, t, t + sus); osc(fl, "sine", f, t, t + sus, 3);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.22, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + sus * 0.35); g2.connect(fl); osc(g2, "sine", f * 2, t, t + sus * 0.4);
+  } else if (inst === "whistle") {
+    // TIN WHISTLE: nada murni tinggi, "chiff" napas di awal, vibrato cepat pada nada panjang, sedikit ornamen naik
+    env(g, t, vol, 0.025, dur * 0.9, 0.12); g.connect(bus);
+    const o = osc(g, "sine", f, t, t + dur + 0.2);
+    o.frequency.setValueAtTime(f * 1.03, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.035);
+    if (dur > 0.4) vibrato(o, t, t + dur + 0.2, 6.2, 11, 0.18);
+    const g2 = ctx.createGain(); g2.gain.value = 0.12; g2.connect(g); osc(g2, "triangle", f * 2, t, t + dur + 0.2);
+    if (noiseBuf) {
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(9000, f * 3); bp.Q.value = 2.5;
+      const ng = ctx.createGain(); env(ng, t, vol * 0.3, 0.01, 0.03, 0.06);
+      s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.15);
+    }
+  } else if (inst === "santur") {
+    // SANTUR PERSIA: senar dipukul palu kecil — dua senar sedikit beda nada (berkilau), serangan sangat cepat, dengung logam
+    const sus = Math.min(2.0, 1.1 + dur * 0.4);
+    const fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.setValueAtTime(7000, t); fl.frequency.exponentialRampToValueAtTime(1600, t + sus * 0.5);
+    env(g, t, vol, 0.0015, 0.01, sus); fl.connect(g).connect(bus);
+    osc(fl, "sawtooth", f, t, t + sus, -6); osc(fl, "triangle", f, t, t + sus, 6);
+    const g2 = ctx.createGain(); env(g2, t, vol * 0.25, 0.001, 0.01, 0.25); g2.connect(bus); osc(g2, "sine", f * 3.01, t, t + 0.3);
+  } else if (inst === "ney") {
+    // NEY: seruling buluh — sangat bernapas, serangan pelan, sendokan nada & vibrato lebar khas maqam/dastgah
+    env(g, t, vol, 0.12, dur * 0.9, 0.3); g.connect(bus);
+    const o = osc(g, "sine", f, t, t + dur + 0.35);
+    o.frequency.setValueAtTime(f * 0.955, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.16);
+    if (dur > 0.35) vibrato(o, t, t + dur + 0.35, 5, 20, 0.3);
+    const g2 = ctx.createGain(); g2.gain.value = 0.14; g2.connect(g); osc(g2, "triangle", f * 2, t, t + dur + 0.35);
+    if (noiseBuf) {
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f * 1.6; bp.Q.value = 1.2;
+      const ng = ctx.createGain(); env(ng, t, vol * 0.55, 0.1, Math.max(0.12, dur * 0.7), 0.25);
+      s.connect(bp).connect(ng).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.5);
+    }
   } else if (inst === "koto") {
     // REVISI: koto (kecapi Jepang) lebih INDAH — senar sutra dipetik kuku (tsume): transien petikan, harmonik berlapis yang
     //  meredup tidak serempak (harmonik atas lebih cepat), resonansi badan kayu kiri, gema panjang, dan tekukan nada
@@ -1202,46 +1244,87 @@ export function stopGameplayMusic(fade = 0.8) {
 }
 
 // ================================================================
-// REVISI LOBBY: PLAYLIST 4 LAGU YANG BERGANTI SENDIRI
-// Dulu lobby hanya 4 akor yang diulang terus (sepi & membosankan). Sekarang 4 lagu lengkap (melodi, iringan, bass,
-// perkusi) diputar bergiliran secara acak tanpa mengulang lagu yang sama berturut-turut. Tiap lagu di-render SEKALI
-// (OfflineAudioContext, mono) lalu diputar sebagai satu buffer → beban audio ~nol. Saat lagu selesai, jeda singkat,
-// lalu lagu berikutnya masuk. Begitu masuk pertempuran, lobby memudar & berhenti total (tidak mengganggu permainan).
+// REVISI LOBBY v2: 10 LAGU TEMA (Celtic · Arabian · Chinese · Japanese · Persian — masing-masing 2 lagu)
+// Semua lagu lobby BERBEDA dari musik pertempuran (tema chapter & World Boss di atas tidak dipakai di lobby).
+// Tiap lagu: intro tanpa perkusi → melodi utama → pengulangan dengan variasi oktaf, plus gema ruang (delay
+// berumpan-balik) agar terdengar luas. Lagu di-render SEKALI (OfflineAudioContext, mono) → beban CPU ~nol.
+// Lagu bisa dipilih di Pengaturan (atau ACAK), dan tiap budaya mengganti pemandangan latar lobby.
 // ================================================================
-const L_C = [48, 60, 64, 67], L_G = [43, 59, 62, 67], L_Am = [45, 60, 64, 69], L_F = [41, 60, 65, 69], L_Em = [40, 59, 64, 67], L_Dm = [50, 62, 65, 69];
-const LOBBY_TRACKS: { name: string; th: Theme }[] = [
-  { name: "Skyblade Overture", th: {
-    bpm: 92, chords: [L_C, L_G, L_Am, L_F, L_C, L_G, L_F, L_G], bass: "0...0.1.", bassType: "triangle", bassVol: 0.06,
-    melody: ["E5 . G5 . C6 . B5 .", "D6 . . . G5 . . .", "C6 . B5 . A5 . E5 .", "F5 . A5 . C6 . . .",
-             "E6 . D6 . C6 . G5 .", "B5 . . . D6 . . .", "C6 . A5 . F5 . A5 .", "G5 . . . - . . ."],
-    lead: "flute", leadVol: 0.045, arp: "01231232", arpInst: "bell", arpVol: 0.018, pad: "strings", padVol: 0.02,
-    drums: { k: "x...x...", s: "....x...", h: "x.x.x.x." }, fill: { s: "....x.xx" } } },
-  { name: "Langit Senja", th: {
-    bpm: 74, chords: [L_Am, L_F, L_C, L_G, L_Am, L_Dm, L_F, L_Em], bass: "0.......", bassType: "triangle", bassVol: 0.06,
-    melody: ["A4 . C5 . E5 . . .", "F5 . E5 . C5 . . .", "G5 . . . E5 . D5 .", "D5 . . . - . . .",
-             "A5 . G5 . E5 . . .", "F5 . D5 . A4 . . .", "C5 . D5 . E5 . F5 .", "E5 . . . - . . ."],
-    lead: "koto", leadVol: 0.055, arp: "0-1-2-1-", arpInst: "pluck", arpVol: 0.022, pad: "strings", padVol: 0.018,
-    drums: { h: "....x..." } } },
-  { name: "Jalan Para Pahlawan", th: {
-    bpm: 108, chords: [L_Dm, L_C, L_F, L_G, L_Dm, L_C, L_Am, L_Dm], bass: "0.0.0.0.", bassType: "sawtooth", bassVol: 0.05,
-    melody: ["D5 . F5 . A5 . G5 F5", "E5 . . . C5 . E5 .", "F5 . A5 . C6 . A5 .", "B5 . . . G5 . . .",
-             "D6 . C6 . A5 . F5 .", "E5 . G5 . C6 . . .", "A5 . G5 . E5 . C5 .", "D5 . . . - . . ."],
-    lead: "suling", leadVol: 0.045, arp: "01210121", arpInst: "oud", arpVol: 0.026, pad: "pad", padVol: 0.014,
-    drums: { d: "D..TD.T.", k: "x...x...", h: "..x...x." }, fill: { d: "D.TTDTTT" } } },
-  { name: "Kristal Elemen", th: {
-    bpm: 84, chords: [L_Em, L_C, L_Am, L_G, L_Em, L_C, L_Dm, L_Em], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
-    melody: ["E5 . G5 . A5 . B5 .", "D6 . B5 . A5 . . .", "G5 . A5 . E5 . D5 .", "E5 . . . - . . .",
-             "B5 . D6 . E6 . D6 B5", "A5 . B5 . G5 . . .", "E5 . G5 . A5 . G5 E5", "E5 . . . - . . ."],
-    lead: "bell", leadVol: 0.05, arp: "0-2-1-3-", arpInst: "gamelan", arpVol: 0.022, pad: "choir", padVol: 0.016,
-    drums: { t: "X.......", h: "..x...x." }, gongEvery: 4 } },
+const Lc = {
+  Dm: [50, 62, 65, 69], C: [48, 60, 64, 67], Am: [45, 60, 64, 69], F: [41, 60, 65, 69], G: [43, 59, 62, 67], Gh: [43, 62, 67, 71],
+  Em: [52, 64, 67, 71], Cw: [48, 64, 67, 72], D: [50, 62, 66, 69], Dsus: [50, 62, 67, 69], Gm: [43, 62, 67, 70], Cm: [48, 60, 63, 67],
+  Eb: [51, 63, 67, 70], Bb: [46, 62, 65, 70], E: [52, 64, 68, 71], Bm: [47, 59, 62, 66], A: [45, 57, 64, 69], Db: [49, 61, 65, 68],
+  Fm: [41, 60, 65, 68], Ab: [44, 60, 63, 68], Cmaj: [48, 60, 64, 67],
+};
+const LOBBY_THEMES: Theme[] = [
+  // 0 · CELTIC — Mists of Avalon (D dorian): tin whistle di atas harpa yang mengalir, bodhrán lembut
+  { bpm: 84, chords: [Lc.Dm, Lc.C, Lc.Dm, Lc.Am, Lc.F, Lc.C, Lc.G, Lc.Am], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
+    melody: ["D5 . E5 F5 A5 . G5 F5", "E5 . C5 . E5 G5 . .", "F5 . E5 D5 A5 . D6 .", "C6 . A5 . E5 . . .",
+             "F5 . A5 . C6 . A5 G5", "E5 . G5 . C6 . G5 E5", "D5 . F5 . G5 . B5 .", "A5 . . . - . . ."],
+    lead: "whistle", leadVol: 0.05, arp: "01231321", arpInst: "harp", arpVol: 0.03, pad: "strings", padVol: 0.016,
+    drums: { t: "X..x..x." }, fill: { t: "X..x.xxx" } },
+  // 1 · CELTIC — Highland Dawn (G mayor, irama jig): riang, harpa & whistle, bodhrán berderap
+  { bpm: 112, chords: [Lc.Gh, Lc.Em, Lc.Cw, Lc.D, Lc.Gh, Lc.Cw, Lc.Am, Lc.D], bass: "0..0..0.", bassType: "triangle", bassVol: 0.05,
+    melody: ["G5 A5 B5 . D6 . B5 G5", "E5 . G5 . B5 . A5 G5", "E5 G5 C6 . B5 A5 G5 .", "F#5 . A5 . D6 . . .",
+             "B5 . D6 B5 A5 G5 A5 B5", "C6 . E6 . D6 C6 B5 .", "A5 . C6 . B5 A5 G5 E5", "F#5 . D5 . - . . ."],
+    lead: "whistle", leadVol: 0.048, arp: "0-1-2-1-", arpInst: "harp", arpVol: 0.03, pad: "strings", padVol: 0.014,
+    drums: { t: "X..x.x..", h: "x.xx.xx." }, fill: { t: "X.x.xxxx" } },
+  // 2 · ARABIAN — Sands of Al-Andalus (D hijaz): ney bernapas, petikan oud, darbuka
+  { bpm: 88, chords: [Lc.D, Lc.D, Lc.Gm, Lc.Cm, Lc.Bb, Lc.Eb, Lc.D, Lc.D], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
+    melody: ["D5 . Eb5 . F#5 . G5 .", "A5 . . G5 F#5 . Eb5 D5", "G5 . A5 . Bb5 . A5 G5", "C6 . Bb5 . A5 . G5 .",
+             "Bb5 . A5 . G5 . F#5 G5", "Eb5 . G5 . Bb5 . . .", "A5 . G5 . F#5 . Eb5 .", "D5 . . . - . . ."],
+    lead: "ney", leadVol: 0.055, arp: "01210121", arpInst: "oud", arpVol: 0.028, pad: "strings", padVol: 0.014,
+    drums: { d: "D..TD.T." }, fill: { d: "D.TTDTTT" } },
+  // 3 · ARABIAN — Caravan of Stars (E hijaz, irama maqsum): seruling & oud melintasi gurun malam
+  { bpm: 100, chords: [Lc.E, [41, 60, 65, 69], Lc.E, Lc.Dm, Lc.Am, Lc.E, [41, 60, 65, 69], Lc.E], bass: "0.0..0..", bassType: "triangle", bassVol: 0.055,
+    melody: ["E5 F5 G#5 . A5 . G#5 F5", "E5 . . . F5 . A5 .", "B5 . C6 . B5 A5 G#5 .", "A5 . F5 . D5 . . .",
+             "A5 . B5 C6 D6 . C6 B5", "B5 . A5 G#5 F5 . G#5 .", "A5 . G#5 F5 E5 . F5 .", "E5 . . . - . . ."],
+    lead: "flute", leadVol: 0.05, arp: "0-1-2-1-", arpInst: "oud", arpVol: 0.032, pad: "pad", padVol: 0.012,
+    drums: { d: "D.TD.DT.", k: "x......." }, fill: { d: "D.TTDTTT" } },
+  // 4 · CHINESE — Jade Pavilion (G pentatonik): erhu syahdu, guzheng mengalir, gong istana
+  { bpm: 76, chords: [Lc.Gh, Lc.Em, Lc.Cw, Lc.D, Lc.Gh, Lc.Am, Lc.Em, Lc.Gh], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
+    melody: ["D5 . E5 . G5 . A5 .", "B5 . . A5 G5 . E5 .", "E5 . G5 . A5 . . .", "D5 . . . - . . .",
+             "G5 . A5 . B5 . D6 .", "E6 . D6 B5 A5 . . .", "G5 . E5 . D5 . E5 .", "G5 . . . - . . ."],
+    lead: "erhu", leadVol: 0.05, arp: "0-2-1-3-", arpInst: "guzheng", arpVol: 0.032, pad: "pad", padVol: 0.012,
+    drums: { t: "X.......", h: "....x..." }, gongEvery: 4 },
+  // 5 · CHINESE — Moonlit Lotus (D pentatonik): guzheng solo di kolam teratai, lonceng & gesek lembut
+  { bpm: 66, chords: [Lc.D, Lc.Bm, Lc.G, Lc.A, Lc.D, Lc.G, Lc.Bm, Lc.D], bass: "0.......", bassType: "triangle", bassVol: 0.05,
+    melody: ["A5 . B5 . D6 . . .", "B5 . A5 . F#5 . . .", "E5 . F#5 . A5 . B5 .", "A5 . . . E5 . . .",
+             "F#5 . A5 . B5 . D6 E6", "D6 . B5 . A5 . . .", "F#5 . E5 . D5 . E5 .", "D5 . . . - . . ."],
+    lead: "guzheng", leadVol: 0.07, arp: "0---2---", arpInst: "bell", arpVol: 0.02, pad: "strings", padVol: 0.016,
+    drums: {}, gongEvery: 8 },
+  // 6 · JAPANESE — Sakura Breeze (tangga nada in): shakuhachi berbisik, petikan koto, kelopak berguguran
+  { bpm: 72, chords: [Jd, Jbb, Jg, Ja, Jd, Jeb, Jg, Jd], bass: "0.......", bassType: "triangle", bassVol: 0.05,
+    melody: ["D5 . . Eb5 G5 . . .", "A5 . Bb5 . A5 . G5 .", "G5 . A5 . D6 . . .", "A5 . . . - . . .",
+             "Bb5 . A5 . G5 . Eb5 .", "D5 . Eb5 . G5 . . .", "A5 . G5 . Eb5 . D5 .", "D5 . . . - . . ."],
+    lead: "shaku", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "koto", arpVol: 0.022, pad: "strings", padVol: 0.013,
+    drums: { t: "X......." } },
+  // 7 · JAPANESE — Dawn over Fuji (tangga nada yo): koto cerah & taiko membangun semangat fajar
+  { bpm: 96, chords: [Lc.Em, Lc.Gh, Lc.Am, Lc.Em, Lc.Gh, Lc.Dsus, Lc.Am, Lc.Em], bass: "0...0.0.", bassType: "triangle", bassVol: 0.055,
+    melody: ["E5 . G5 A5 B5 . A5 G5", "D6 . B5 . A5 . G5 .", "A5 . B5 . E6 . D6 B5", "B5 . . . - . . .",
+             "G5 A5 B5 . D6 . E6 .", "D6 . B5 . A5 . . .", "E5 . G5 . A5 . B5 A5", "E5 . . . - . . ."],
+    lead: "koto", leadVol: 0.075, arp: "01230123", arpInst: "koto", arpVol: 0.018, pad: "pad", padVol: 0.011,
+    drums: { t: "X..x.X..", k: "x...x..." }, fill: { t: "X.x.XxXx" } },
+  // 8 · PERSIAN — Gardens of Persepolis (dastgah Shur): ney & santur di taman istana, tombak berirama
+  { bpm: 80, chords: [Lc.Dm, Lc.Eb, Lc.Dm, Lc.Cm, Lc.Bb, Lc.Gm, Lc.Eb, Lc.Dm], bass: "0...0.0.", bassType: "triangle", bassVol: 0.055,
+    melody: ["D5 . Eb5 . F5 . G5 .", "G5 . F5 . Eb5 . D5 .", "A5 . G5 . F5 . Eb5 F5", "G5 . . . Eb5 . . .",
+             "F5 . G5 . A5 . Bb5 .", "Bb5 . A5 . G5 . . .", "G5 . F5 . Eb5 . F5 .", "D5 . . . - . . ."],
+    lead: "ney", leadVol: 0.055, arp: "01213121", arpInst: "santur", arpVol: 0.026, pad: "strings", padVol: 0.014,
+    drums: { d: "D..TD.T." }, fill: { d: "D.TTDTTT" } },
+  // 9 · PERSIAN — Nights of Isfahan (dastgah Chahargah): santur memimpin, paduan suara lirih di malam berbintang
+  { bpm: 70, chords: [Lc.Cmaj, Lc.Db, Lc.Cmaj, Lc.Fm, Lc.Ab, Lc.G, Lc.Db, Lc.Cmaj], bass: "0...0...", bassType: "triangle", bassVol: 0.05,
+    melody: ["G5 . Ab5 . B5 . C6 .", "Db6 . C6 . Ab5 . F5 .", "E5 . G5 . C6 . B5 .", "C6 . . . Ab5 . . .",
+             "Ab5 . G5 . F5 . E5 .", "F5 . G5 . B5 . D6 .", "Db6 . C6 . B5 . Ab5 .", "C6 . . . - . . ."],
+    lead: "santur", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "oud", arpVol: 0.022, pad: "choir", padVol: 0.016,
+    drums: { d: "D...D.T." }, fill: { d: "D.T.DTTT" } },
 ];
-const LOBBY_REPS = 2;            // tiap lagu = 8 birama × 2 (± 35–52 dtk)
+const LOBBY_REPS = 2;            // tiap lagu = 8 birama × 2 (± 35–60 dtk), putaran ke-2 melodi naik 1 oktaf di 4 birama terakhir
 const lobbyCache = new Map<number, AudioBuffer>();
 const lobbyRendering = new Map<number, Promise<AudioBuffer | null>>();
 let lobbyBus: GainNode | null = null;
 let lobbySrc: AudioBufferSourceNode | null = null;
+let lobbySrcGain: GainNode | null = null;
 let lobbyOn = false;
-let lobbyIdx = -1;
 let lobbyGen = 0;
 let lobbyName = "";
 function renderLobbyTrack(i: number): Promise<AudioBuffer | null> {
@@ -1250,18 +1333,36 @@ function renderLobbyTrack(i: number): Promise<AudioBuffer | null> {
   const W = window as unknown as { OfflineAudioContext?: typeof OfflineAudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
   const Off = W.OfflineAudioContext ?? W.webkitOfflineAudioContext;
   if (!ctx || !Off) return Promise.resolve(null);
-  const th = LOBBY_TRACKS[i]!.th, sr = ctx.sampleRate, sd = 60 / th.bpm / 2, steps = th.chords.length * 8 * LOBBY_REPS;
-  const len = steps * sd + 3;    // + ekor gema
+  const th = LOBBY_THEMES[i]!, sr = ctx.sampleRate, sd = 60 / th.bpm / 2, steps = th.chords.length * 8 * LOBBY_REPS;
+  const len = steps * sd + 4;    // + ekor gema
   let off: OfflineAudioContext;
   try { off = new Off(1, Math.ceil(len * sr), sr); } catch { return Promise.resolve(null); }
   const prevCtx = ctx, prevCache = melodyCache;
   try {
-    ctx = off as unknown as AudioContext; melodyCache = th.melody.map(parseBar); introMuteSteps = 32;   // 4 birama intro tanpa perkusi
-    const bus = off.createGain(); bus.connect(off.destination);
+    ctx = off as unknown as AudioContext; introMuteSteps = 32;   // 4 birama intro tanpa perkusi
+    const bus = off.createGain();
+    // GEMA RUANG: dua delay berumpan-balik + lowpass → kesan aula/lembah yang luas tanpa convolver (ringan)
+    const dry = off.createGain(); dry.gain.value = 0.86; bus.connect(dry).connect(off.destination);
+    const wet = off.createGain(); wet.gain.value = 0.24; wet.connect(off.destination);
+    for (const [dt, fb] of [[0.29, 0.34], [0.43, 0.28]] as const) {
+      const d = off.createDelay(1); d.delayTime.value = dt;
+      const f = off.createGain(); f.gain.value = fb;
+      const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+      bus.connect(d); d.connect(lp).connect(f).connect(d); lp.connect(wet);
+    }
     // masuk lembut & keluar memudar di 2 birama terakhir
     bus.gain.setValueAtTime(0.0001, 0); bus.gain.linearRampToValueAtTime(1, sd * 8);
     bus.gain.setValueAtTime(1, (steps - 16) * sd); bus.gain.linearRampToValueAtTime(0.0001, steps * sd + 1.5);
-    for (let s2 = 0; s2 < steps; s2++) scheduleStep(th, bus, s2 * sd + 0.001, s2);
+    const base = th.melody.map(parseBar);
+    // putaran ke-2: 4 birama terakhir naik 1 oktaf utuh (bila tidak terlalu tinggi) → klimaks sebelum lagu memudar
+    const lift = th.melody.map((b, bi) => {
+      const bar = parseBar(b), top = Math.max(0, ...bar.map((x) => x[1]));
+      return bi >= 4 && top + 12 <= 93 ? bar.map(([st, n, l]) => [st, n + 12, l] as [number, number, number]) : bar;
+    });
+    for (let s2 = 0; s2 < steps; s2++) {
+      melodyCache = s2 >= steps / 2 ? lift : base;
+      scheduleStep(th, bus, s2 * sd + 0.001, s2);
+    }
   } catch { return Promise.resolve(null); }
   finally { ctx = prevCtx; melodyCache = prevCache; introMuteSteps = 0; }
   const p = off.startRendering().then((buf) => {
@@ -1273,22 +1374,44 @@ function renderLobbyTrack(i: number): Promise<AudioBuffer | null> {
   lobbyRendering.set(i, p);
   return p;
 }
-function pickNextLobby() {
-  if (lobbyIdx < 0) return Math.floor(Math.random() * LOBBY_TRACKS.length);
-  let n = Math.floor(Math.random() * (LOBBY_TRACKS.length - 1));
-  if (n >= lobbyIdx) n++;
+function fixedTrack() { const f = useSettings.getState().lobbyTrack; return f >= 0 && f < LOBBY_TRACK_COUNT ? f : -1; }
+function pickNextLobby(cur: number) {
+  const f = fixedTrack(); if (f >= 0) return f;
+  let n = Math.floor(Math.random() * (LOBBY_TRACK_COUNT - 1));
+  if (n >= cur) n++;
   return n;
 }
-function playNextLobby(gen: number) {
+/** Umumkan lagu yang dipilih → HUD menampilkan judulnya & Game mengganti latar lobby sesuai budayanya. */
+function announce(i: number) { useLobby.setState({ track: i, scene: sceneOfTrack(i) }); }
+function fadeOutSrc(fade: number) {
+  const src = lobbySrc, g = lobbySrcGain;
+  lobbySrc = null; lobbySrcGain = null;
+  if (!ctx || !src || !g) return;
+  const t = ctx.currentTime;
+  src.onended = null;
+  g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); g.gain.linearRampToValueAtTime(0.0001, t + fade);
+  try { src.stop(t + fade + 0.05); } catch { /* sudah berhenti */ }
+}
+function playLobbyIndex(i: number, gen: number) {
   if (!lobbyOn || gen !== lobbyGen || !ctx) return;
-  const i = pickNextLobby();
+  announce(i);
+  if (lobbyName !== LOBBY_TRACK_INFO[i]!.name) useLobby.setState({ playing: false });   // ekualiser diam selama lagu baru disiapkan
   void renderLobbyTrack(i).then((buf) => {
     if (!buf || !lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
-    lobbyIdx = i; lobbyName = LOBBY_TRACKS[i]!.name;
-    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(lobbyBus);
-    src.onended = () => { if (lobbySrc === src) lobbySrc = null; if (lobbyOn && gen === lobbyGen) setTimeout(() => playNextLobby(gen), 1500); };
-    src.start(ctx.currentTime + 0.1);
-    lobbySrc = src;
+    fadeOutSrc(0.6);
+    lobbyName = LOBBY_TRACK_INFO[i]!.name;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.8); g.connect(lobbyBus);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(g);
+    src.onended = () => {
+      if (lobbySrc !== src) return;
+      lobbySrc = null; lobbySrcGain = null; useLobby.setState({ playing: false });
+      if (lobbyOn && gen === lobbyGen) setTimeout(() => playLobbyIndex(pickNextLobby(i), gen), 1200);
+    };
+    src.start(ctx.currentTime + 0.05);
+    lobbySrc = src; lobbySrcGain = g;
+    useLobby.setState({ playing: true });
+    // siapkan lagu berikutnya di belakang layar (saat HP menganggur) agar pergantian lagu instan
+    if (fixedTrack() < 0) setTimeout(() => { if (lobbyOn && gen === lobbyGen) void renderLobbyTrack((i + 1 + Math.floor(Math.random() * (LOBBY_TRACK_COUNT - 1))) % LOBBY_TRACK_COUNT); }, 6000);
   });
 }
 export function startLobbyMusic() {
@@ -1306,19 +1429,30 @@ export function startLobbyMusic() {
   lobbyBus.gain.setValueAtTime(0.0001, ctx.currentTime);
   lobbyBus.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 1.5);
   lobbyBus.connect(master);
-  playNextLobby(gen);
+  const f = fixedTrack();
+  playLobbyIndex(f >= 0 ? f : useLobby.getState().track, gen);
 }
+/** Putar lagu lobby tertentu sekarang juga (dari Pengaturan / tombol lagu di lobby). */
+export function playLobbyTrack(i: number) {
+  const idx = ((i % LOBBY_TRACK_COUNT) + LOBBY_TRACK_COUNT) % LOBBY_TRACK_COUNT;
+  if (!lobbyOn) { announce(idx); startLobbyMusic(); return; }
+  lobbyGen++;
+  playLobbyIndex(idx, lobbyGen);
+}
+/** Lagu berikut (+1) / sebelumnya (-1). */
+export function skipLobbyTrack(dir: 1 | -1) { playLobbyTrack(useLobby.getState().track + dir); }
 export function stopLobbyMusic(fade = 0.8) {
   if (!lobbyOn) return;
   lobbyOn = false; lobbyGen++;
-  const bus = lobbyBus, src = lobbySrc;
-  lobbyBus = null; lobbySrc = null;
+  const bus = lobbyBus;
+  fadeOutSrc(Math.max(0.05, fade));
+  lobbyBus = null;
+  useLobby.setState({ playing: false });
   if (!ctx || !bus) return;
   const t = ctx.currentTime, f = Math.max(0.05, fade);
   bus.gain.cancelScheduledValues(t);
   bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), t);
   bus.gain.linearRampToValueAtTime(0.0001, t + f);
-  if (src) { src.onended = null; try { src.stop(t + f + 0.05); } catch { /* sudah berhenti */ } }
   setTimeout(() => { try { bus.disconnect(); } catch { /* sudah terputus */ } }, f * 1000 + 300);
 }
 export function isLobbyMusicPlaying() {
