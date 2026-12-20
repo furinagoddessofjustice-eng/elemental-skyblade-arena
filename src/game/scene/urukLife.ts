@@ -834,6 +834,31 @@ export function createUrukLife(detail: number): UrukLife {
     }
     for (let k = 0; k < 5; k++)
       put(L, sph(0.07, 6, 5), 0xc0141e, [(k - 2) * 0.28, seatH + 2.3, -0.62]);
+    // REVISI URUK HD v5: singgasana lebih megah — sandaran tinggi bersayap emas, cakram matahari bersinar di puncak,
+    // kaki cakar singa, bantal merah berumbai & alas kaki emas berundak.
+    for (const sd of [-1, 1]) {
+      for (let q = 0; q < 5; q++) {
+        const g = new THREE.BoxGeometry(0.75 - q * 0.08, 0.18, 0.08);
+        g.rotateZ(sd * (0.35 + q * 0.12));
+        put(L, g, q % 2 ? GD2 : GD, [sd * (1.05 + q * 0.06), seatH + 1.3 + q * 0.36, -0.74]);
+      }
+      put(L, sph(0.2, 10, 8), GD2, [sd * 0.68, 0.14, 0.32], Z, [1.3, 0.7, 1.6]); // cakar singa
+      put(L, sph(0.2, 10, 8), GD2, [sd * 0.68, 0.14, -0.62], Z, [1.3, 0.7, 1.4]);
+      put(L, new THREE.BoxGeometry(0.22, seatH, 0.22), GD2, [sd * 0.68, seatH / 2, -0.62]);
+      put(L, sph(0.09, 6, 5), 0x2456b8, [sd * 0.82, seatH + 0.62, 0.52]);
+    }
+    put(L, new THREE.TorusGeometry(0.62, 0.07, 8, 32), GD, [0, seatH + 3.55, -0.78]);
+    put(L, new THREE.CylinderGeometry(0.5, 0.5, 0.06, 32), 0xffd870, [0, seatH + 3.55, -0.8], [PI / 2, 0, 0]);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * TAU;
+      const g = new THREE.BoxGeometry(0.06, 0.34, 0.04);
+      g.rotateZ(a);
+      put(L, g, GD, [Math.sin(-a) * 0.86, seatH + 3.55 + Math.cos(a) * 0.86, -0.78]);
+    }
+    put(L, new THREE.BoxGeometry(0.2, 0.6, 0.12), GD, [0, seatH + 3.0, -0.76]);
+    put(L, new THREE.BoxGeometry(1.5, 0.16, 0.7), GD2, [0, 0.08, 0.75]); // alas kaki
+    put(L, new THREE.BoxGeometry(1.3, 0.1, 0.55), RD, [0, 0.2, 0.75]);
+    for (let k = 0; k < 7; k++) put(L, cone(0.04, 0.16, 5), GD, [(k - 3) * 0.2, seatH - 0.05, 0.42], [PI, 0, 0]);
     const throne = new THREE.Mesh(merge(L), lit());
     place(throne, PL.throne.f + 0.35, PL.throne.s, daisTop, 1, 0);
     palace.add(throne);
