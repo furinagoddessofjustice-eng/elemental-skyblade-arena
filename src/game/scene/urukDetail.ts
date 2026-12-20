@@ -133,6 +133,7 @@ export function buildThroneHall(
     MAR2 = 0xdcd2bc;
   const box = (f: number, s: number, y0: number, ws: number, h: number, df: number, col: number) =>
     put(L, new THREE.BoxGeometry(ws, h, df), col, P(f, s, y0 + h / 2), ROT);
+  const palaceTop = () => PL.floorY + 1.35 + 5.6;
   const cf = (PL.f0 + PL.f1) / 2,
     WF = PL.f1 - PL.f0,
     WS = PL.s1 - PL.s0,
@@ -235,6 +236,82 @@ export function buildThroneHall(
   };
   for (const s of PL.front) column(PL.f1 - 0.9, s, 0.78);
   for (const [f, s] of PL.cols) column(f, s, 0.72);
+  // REVISI URUK HD v5 (GLITCH "TEMBOK TAK TERLIHAT" DI DEPAN AULA): kotak tabrakan serambi (4 tiang), 2 lamassu & 4 menara
+  // sudut aula sudah ada di urukWorld tetapi TIDAK PERNAH DIGAMBAR → karakter tertahan benda tak kasatmata. Kini semuanya
+  // dibangun tepat di kotak tabrakannya: serambi bertiang + atap ambang, lamassu banteng bersayap, menara sudut bergerigi.
+  {
+    const PF = PL.f1 + 4.5;
+    for (const s of [-11, -6.5, 6.5, 11]) column(PF, s, 0.72);
+    const yL = FL + PL.h - 3.4;
+    box(PF, 0, yL, 25, 1.8, 2.0, WALL);
+    box(PF + 1.02, 0, yL + 0.4, 24, 1.0, 0.1, LAP);
+    box(PF + 1.05, 0, yL + 1.5, 24.4, 0.25, 0.14, GLD);
+    box((PL.f1 + PF) / 2 + 0.4, 0, FL + PL.h - 1.6, 25, 0.7, PF - PL.f1 + 1.6, WALL); // atap serambi
+    box((PL.f1 + PF) / 2 + 0.4, 0, FL + PL.h - 0.9, 25.4, 0.3, PF - PL.f1 + 2.0, GLD);
+    for (let k = 0; k < 13; k++) {
+      const [x, , z] = P(PF + 1.08, -11.5 + k * (23 / 12), 0);
+      put(L, sph(0.3, 10, 6), 0xf4ecd8, [x, yL + 0.9, z], ROT, [1, 1, 0.3]);
+      put(L, sph(0.12, 8, 6), GLD, [x, yL + 0.9, z], ROT, [1, 1, 0.5]);
+    }
+    // LAMASSU: banteng bersayap berkepala manusia bermahkota tanduk, di atas alas lazuardi (menghadap tangga)
+    for (const sd of [-1, 1]) {
+      const fc = PL.f1 + 1.9,
+        sc = sd * (PL.door + 1.6);
+      box(fc, sc, FL, 1.6, 0.7, 3.4, LAP2);
+      box(fc, sc, FL + 0.7, 1.7, 0.12, 3.5, GLD);
+      box(fc - 0.2, sc, FL + 1.5, 1.15, 1.35, 2.6, 0xd8c8a8); // badan
+      for (const lf of [-1, 1])
+        for (const ls of [-1, 1]) box(fc - 0.2 + lf * 0.95, sc + ls * 0.38, FL + 0.82, 0.35, 0.75, 0.35, 0xccbc9a); // kaki
+      // sayap bergaris bulu (dua sisi, menyapu ke belakang & atas)
+      for (const ws of [-1, 1])
+        for (let q = 0; q < 4; q++) {
+          const g = new THREE.BoxGeometry(0.1, 0.32, 2.6 - q * 0.35);
+          g.rotateX(-0.42);
+          put(L, g, q % 2 ? GLD2 : 0xe4d6b6, P(fc - 0.55 - q * 0.05, sc + ws * 0.62, FL + 2.3 + q * 0.33), ROT);
+        }
+      put(L, sph(0.42, 12, 10), 0xe0d2b2, P(fc + 1.25, sc, FL + 3.0)); // kepala
+      put(L, new THREE.BoxGeometry(0.62, 0.7, 0.32), 0x3a2a1e, P(fc + 1.45, sc, FL + 2.55), ROT); // janggut keriting
+      put(L, cyl(0.38, 0.42, 0.62, 14), GLD, [...P(fc + 1.22, sc, FL + 3.55)] as V3); // mahkota bertanduk
+      for (let q = 0; q < 3; q++) put(L, new THREE.TorusGeometry(0.4, 0.05, 6, 18), GLD2, P(fc + 1.22, sc, FL + 3.33 + q * 0.18), [PI / 2, 0, 0]);
+    }
+    // MENARA SUDUT aula (6 × 6 m, lebih tinggi dari atap) — bata, pita lazuardi & emas, gerigi bertingkat Babilonia
+    for (const ef of [PL.f0, PL.f1])
+      for (const es of [PL.s0, PL.s1]) {
+        const H = PL.h + 6;
+        box(ef, es, FL - 0.3, 6, H + 0.3, 6, WALL);
+        box(ef, es, FL + H - 4.2, 6.3, 1.4, 6.3, LAP);
+        box(ef, es, FL + H - 2.6, 6.4, 0.3, 6.4, GLD);
+        box(ef, es, FL + 0.0, 6.12, 0.9, 6.12, LAP2);
+        for (let k = -1; k <= 1; k++)
+          for (const sd of [-1, 1]) {
+            box(ef + k * 2.1, es + sd * 2.75, FL + H, 0.5, 1.4, 1.1, 0xc6a272);
+            box(ef + sd * 2.75, es + k * 2.1, FL + H, 1.1, 1.4, 0.5, 0xc6a272);
+          }
+        put(L, cyl(0.5, 0.3, 0.5, 10), GLD, P(ef, es, FL + H + 0.25));
+        const [fx, fy, fz] = P(ef, es, FL + H + 0.6);
+        addFire(group, anim, fx, fy, fz, 1.8, true);
+      }
+    // BALDAKIN emas di atas singgasana: 4 tiang ramping + atap bertepi lazuardi & cakram bersayap
+    const tf = PL.throne.f,
+      top = palaceTop();
+    for (const df of [-2.2, 2.4])
+      for (const ds of [-4.6, 4.6]) {
+        const [x, , z] = P(tf + df, ds, 0);
+        const y0 = W.palaceDaisY(tf + df, ds);
+        put(L, cyl(0.16, 0.2, top - y0, 12), GLD, [x, (top + y0) / 2, z]);
+        put(L, cyl(0.32, 0.32, 0.25, 12), GLD2, [x, y0 + 0.12, z]);
+      }
+    box(tf + 0.1, 0, top, 9.8, 0.4, 5.2, GLD2);
+    box(tf + 0.1, 0, top + 0.4, 10.2, 0.35, 5.6, LAP);
+    box(tf + 0.1, 0, top + 0.75, 9.4, 0.25, 4.8, GLD);
+    for (const sd of [-1, 1]) {
+      const g = new THREE.BoxGeometry(3.2, 0.5, 0.12);
+      g.rotateZ(sd * -0.25);
+      put(L, g, GLD, P(tf + 2.75, sd * 1.9, top + 1.45), ROT);
+    }
+    put(L, new THREE.TorusGeometry(0.6, 0.12, 8, 24), GLD, P(tf + 2.75, 0, top + 1.5), ROT);
+    put(L, sph(0.42, 12, 10), 0xffd870, P(tf + 2.75, 0, top + 1.5), Z, [1, 1, 0.4]);
+  }
   // cakram matahari Babilonia emas di dinding belakang
   {
     const [x, , z] = P(inF0 + 0.15, 0, 0);
