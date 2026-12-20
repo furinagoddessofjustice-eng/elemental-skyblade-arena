@@ -113,7 +113,10 @@ import {
   ENKIDU_BOSS,
   bossesBefore,
 } from "./rules";
-import { enkUltAt, enkUltCurve, enkUltLen, enkUltLut } from "./enkiduUltPath";
+import { enkEscImpact, enkEscOff, enkUltAt, enkUltCurve, enkUltLen, enkUltLut } from "./enkiduUltPath";
+const _escP = [0, 0, 0],
+  _escD = [0, 0, 0],
+  _escO = [0, 0];
 
 export const FX = {
   SLASH: 0,
@@ -19055,45 +19058,26 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         sfx(g, "holy_boom");
       }
     }
-    // REVISI v4 RANTAI PENGIRING: selama rantai raksasa menukik SAMPAI habis, tiap rantai pengiring berkali-kali keluar dari
-    // PORTAL TANAH-nya sendiri (posisi acak di sekitar pemain) lalu menghantam titik acak di dekat pemain. Data siklus
-    // disimpan di sk.esc agar enkiduFx menggambar rantai yang SAMA (selalu menyambung dari portal → tidak ada yang putus).
-    if (sk.dv !== undefined) {
+    // REVISI v5 RANTAI PENGIRING: rantai pengiring menempel di jalur rantai raksasa sejak awal (visual di enkiduFx).
+    // Setelah rantai raksasa menghantam, ujung tiap rantai berulang kali menghujam titik acak di sekitar titik hantam
+    // (rumus sama persis dengan visual: enkEscImpact / enkEscOff) sampai rantai raksasa mulai memudar.
+    if ((sk.hitT ?? -1) >= 0 && !sk.air && sk.c0 && sk.lut) {
       const ES = U.esc,
         NE = U.escorts,
-        esc = sk.esc ?? (sk.esc = new Array<number>(NE * 6).fill(-1)),
-        h0 = sk.hitT ?? -1,
-        open = h0 < 0 || sk.t - h0 < U.hold + U.fade * 0.55;
+        af1 = sk.t - sk.hitT!,
+        af0 = af1 - dt,
+        win = U.hold + U.fade * 0.55;
+      enkUltAt(sk.ox ?? e.x, sk.oz ?? e.z, U.height, sk.c0, sk.lut, enkUltLen(U.height, sk.lut), _escP, _escD);
       for (let i = 0; i < NE; i++) {
-        const le = sk.t - sk.dv - 0.12 - (i * ES.period) / NE;
-        if (le < 0) continue;
-        const n = Math.floor(le / ES.period),
-          b = i * 6;
-        if (n !== esc[b] && open) {
-          const a = rnd() * TAU,
-            rr = Math.sqrt(rnd()) * ES.spread,
-            sx = p.x + Math.cos(a) * rr,
-            sz = p.z + Math.sin(a) * rr,
-            pa = rnd() * TAU,
-            pd = ES.pMin + rnd() * (ES.pMax - ES.pMin);
-          esc[b] = n;
-          esc[b + 1] = sx + Math.cos(pa) * pd;
-          esc[b + 2] = sz + Math.sin(pa) * pd;
-          esc[b + 3] = sx;
-          esc[b + 4] = sz;
-          esc[b + 5] = sk.t;
-        }
-        const st = esc[b + 5]!;
-        if (st < 0) continue;
-        const ph = sk.t - st;
-        if (ph >= ES.ext && ph - dt < ES.ext) {
-          const x = esc[b + 3]!,
-            z = esc[b + 4]!;
-          if (enkIfr(g) <= 0 && p.y < 3 && Math.hypot(p.x - x, p.z - z) < ES.r) enkHurt(g, e.atk * ES.dmg, false);
-          addFx(g, FX.RING, x, 0.1, z, 0.45, ES.r * 1.6, 0, 9);
-          puff(g, 9, x, 0.4, z, 10, 6);
-          g.shake = Math.max(g.shake, 0.25);
-        }
+        const n = enkEscImpact(i, NE, af0, af1, ES, win);
+        if (n < 0) continue;
+        enkEscOff(i, n, ES.spread, _escO);
+        const x = _escP[0]! + _escO[0]!,
+          z = _escP[2]! + _escO[1]!;
+        if (enkIfr(g) <= 0 && p.y < 3 && Math.hypot(p.x - x, p.z - z) < ES.r) enkHurt(g, e.atk * ES.dmg, false);
+        addFx(g, FX.RING, x, 0.1, z, 0.45, ES.r * 1.6, 0, 9);
+        puff(g, 9, x, 0.4, z, 10, 6);
+        g.shake = Math.max(g.shake, 0.25);
       }
     }
     const hitT = sk.hitT ?? -1;
