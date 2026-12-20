@@ -1,4 +1,5 @@
 // FILE: src/game/rules.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
+import { exploreActive, exploreClamp } from "./urukWorld";
 // FILE: src/game/rules.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/rules.ts)
 // Pure game rules: no React, no three.js.
 export const ARENA_R = 20;
@@ -639,6 +640,8 @@ export function regularArenaR(stage: number) {
 }
 export function constrainTerrain(stage: number, x: number, z: number) {
   if (stage === PRACTICE_STAGE) {
+    // REVISI JELAJAH URUK: batas dunia = padang pasir luas (tembok & sungai ditangani exploreStep di engine)
+    if (exploreActive()) return exploreClamp(x, z);
     // ARENA LATIHAN Oasis: lingkaran super luas (5× arena biasa)
     const length = Math.hypot(x, z),
       scale = length > PRACTICE_R ? PRACTICE_R / length : 1;
