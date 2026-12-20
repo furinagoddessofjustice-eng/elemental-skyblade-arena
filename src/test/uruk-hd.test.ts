@@ -1,0 +1,58 @@
+// Source path: src/test/uruk-hd.test.ts
+
+// REVISI URUK HD v3: jembatan lengkung, undakan singgasana, rute warga berperan & Enkidu berlalu-lalang di kota
+import { describe, expect, it } from "vitest";
+import * as W from "@/game/urukWorld";
+
+describe("Uruk HD v3", () => {
+  it("jembatan kanal melengkung: puncak lebih tinggi dari ujung, ujung menyambung ke jalan", () => {
+    const a = W.RING_BRIDGES[0]!;
+    const mid = (W.CANAL.r0 + W.CANAL.r1) / 2;
+    const top = W.cityBridgeY(Math.cos(a) * mid, Math.sin(a) * mid);
+    const end = W.cityBridgeY(Math.cos(a) * (W.CANAL.r0 - 0.5), Math.sin(a) * (W.CANAL.r0 - 0.5));
+    expect(top).toBeGreaterThan(end + 0.8);
+    expect(Math.abs(end - (W.CY + 0.8))).toBeLessThan(0.6);
+  });
+  it("tinggi lantai jembatan berubah halus (tanpa anak tangga tak terlihat)", () => {
+    const a = W.RING_BRIDGES[1]!;
+    let prev = NaN;
+    for (let r = W.CANAL.r0 - 0.8; r < W.CANAL.r1 + 0.8; r += 0.25) {
+      const y = W.cityFloor(Math.cos(a) * r, Math.sin(a) * r);
+      expect(y).not.toBe(W.BLOCK);
+      if (!Number.isNaN(prev)) expect(Math.abs(y - prev)).toBeLessThan(0.45);
+      prev = y;
+    }
+  });
+  it("undakan singgasana naik ke arah dinding belakang; singgasana & Siduri di undakan teratas", () => {
+    const P = W.PALACE;
+    const front = W.palaceDaisY(-5, 0),
+      top = W.palaceDaisY(P.throne.f, P.throne.s);
+    expect(top).toBeGreaterThan(front);
+    expect(W.palaceDaisY(P.siduri.f, P.siduri.s)).toBeCloseTo(top, 5);
+  });
+  it("rute bangsawan & pembawa air tidak menembus bangunan", () => {
+    const RT = W.urukRoutes();
+    expect(RT.noble.length).toBeGreaterThanOrEqual(6);
+    expect(RT.water.length).toBeGreaterThanOrEqual(8);
+    for (const rt of [...RT.noble, ...RT.water])
+      for (let i = 0; i < rt.pts.length - 1; i++) {
+        const [ax, az] = rt.pts[i]!,
+          [bx, bz] = rt.pts[i + 1]!;
+        for (let k = 0; k <= 8; k++) {
+          const x = ax + ((bx - ax) * k) / 8,
+            z = az + ((bz - az) * k) / 8;
+          expect(W.exploreFloor(x, z)).not.toBe(W.BLOCK);
+        }
+      }
+  });
+  it("Enkidu di kota bisa diajak bicara bila didekati, dan diam bila tidak ada", () => {
+    const [x, z] = W.toWorld(60, 30);
+    const y = W.exploreFloor(x, z);
+    W.setUrukEnkidu([60, 30, y]);
+    const line = W.exploreTalk(x + 1, z + 1, 0);
+    expect(line.length).toBeGreaterThan(0);
+    expect(line).toMatch(/Enkidu|Gilgamesh|kawan|sahabat/i);
+    W.setUrukEnkidu(null);
+    expect(W.urukEnkidu()).toBeNull();
+  });
+});
