@@ -46,6 +46,7 @@ import {
 } from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
+import { useLobby } from "./lobby";
 import { createWorld } from "./scene/world";
 import { createEntities } from "./scene/entities";
 import { BootCover, Hud, LoadingCover } from "./Hud";
@@ -145,6 +146,16 @@ const MOBILE =
   typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 /** Error per lapisan dicatat sekali saja (tidak membanjiri konsol) — game tetap berjalan. */
 const guardSeen = new Set<string>();
+/** Kamera lobby per arena latar: r = jari-jari orbit, h = tinggi, far = titik pandang di seberang, lookH = tinggi titik pandang. */
+const LOBBY_CAM: Record<number, { r: number; h: number; bob: number; far: number; lookH: number }> = {
+  4: { r: 33, h: 19, bob: 2, far: 30, lookH: 8 },     // Kota Uruk (cadangan)
+  5: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 },    // Celtic → taman candi hijau Majapahit
+  2: { r: 26, h: 10, bob: 1.2, far: 34, lookH: 7 },   // Chinese → Colosseum Qin
+  3: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 },    // Persian → Istana Persepolis
+  6: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 },    // Japanese → Kastil Azuchi
+  7: { r: 40, h: 4.5, bob: 0.6, far: 60, lookH: 10 }, // Arabian → Oasis malam (langit berbintang)
+};
+
 function guard(name: string, fn: () => void) {
   try {
     fn();
@@ -469,6 +480,10 @@ function Scene({
   const tgt = useRef(new THREE.Vector3(0, CAM_HEIGHT, 0));
   /** 0..1 bobot kamera sinematik Enuma Elish boss. */
   const cine = useRef(0);
+  // REVISI LOBBY v2: arena latar lobby yang sedang tampil + jadwal tirai pergantian latar
+  const lobbyScene = useRef(useLobby.getState().scene);
+  const lobbySwapAt = useRef(0);
+  const lobbyOpenAt = useRef(0);
   const xcam = useRef(0);
   /** REVISI: Enuma Elish Gilgamesh terbang lebih tinggi — kamera mundur agar Gilgamesh & ledakan terlihat utuh. */
   const gcam = useRef(0);
@@ -593,12 +608,19 @@ function Scene({
       tgt.current.z + Math.cos(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
     );
     c.lookAt(tgt.current);
-    // Lobby: kamera sinematik mengitari Kota Uruk perlahan (tinggi & jauh) — istana, ziggurat & sungai terlihat
+    // Lobby: kamera sinematik mengitari arena latar perlahan. REVISI LOBBY v2: latar berganti mengikuti budaya
+    // lagu tema (Celtic → taman candi hijau Majapahit, Arabian → oasis malam, Chinese → Colosseum Qin, Japanese → Kastil Azuchi,
+    // Persian → Istana Persepolis). Pergantian latar ditutup tirai gelap singkat agar pembangunan arena tak terlihat.
     if (game.phase === "menu" && !useHud.getState().paused) {
-      const ly = cam.yaw,
-        lr = 33;
-      c.position.set(Math.sin(ly) * lr, 19 + Math.sin(t * 0.15) * 2, Math.cos(ly) * lr);
-      c.lookAt(-Math.sin(ly) * 30, 8, -Math.cos(ly) * 30);
+      const lb = useLobby.getState();
+      if (lb.scene !== lobbyScene.current) {
+        if (!lb.curtain) { useLobby.setState({ curtain: true }); lobbySwapAt.current = t + 0.6; }
+        else if (t >= lobbySwapAt.current) { lobbyScene.current = lb.scene; lobbyOpenAt.current = t + 0.45; }
+      } else if (lb.curtain && t >= lobbyOpenAt.current) useLobby.setState({ curtain: false });
+      const lc = LOBBY_CAM[lobbyScene.current] ?? LOBBY_CAM[4]!;
+      const ly = cam.yaw;
+      c.position.set(Math.sin(ly) * lc.r, lc.h + Math.sin(t * 0.15) * lc.bob, Math.cos(ly) * lc.r);
+      c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
     }
     // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
     // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
@@ -853,11 +875,11 @@ function Scene({
     dark.current += (dkTarget - dark.current) * (1 - Math.exp(-DUSK_SPEED * dt));
     // REVISI ANTI-CRASH: tiap lapisan grafis dijaga sendiri — bila satu efek error, frame itu dilewati
     // (game tetap jalan) alih-alih seluruh layar jadi putih.
-    // REVISI LOBBY: di lobby (bukan saat jeda) latar selalu pemandangan Kota Uruk yang ringan & indah
+    // REVISI LOBBY v2: di lobby (bukan saat jeda) latar = arena budaya lagu tema yang sedang diputar
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () =>
       lobby
-        ? world.update(t, dt, c, pxScale, 0, 4, 0, 0, 1, false, false, false, false, false, false)
+        ? world.update(t, dt, c, pxScale, 0, lobbyScene.current, 0, 0, 1, false, false, false, false, false, false)
         : world.update(
             t,
             dt,
