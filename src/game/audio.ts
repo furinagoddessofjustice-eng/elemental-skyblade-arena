@@ -1435,14 +1435,15 @@ const LOBBY_THEMES: Theme[] = [
              "G5 . Bb5 . A5 . G5 .", "F5 . E5 . C#5 . E5 .", "D5 . E5 F5 E5 . D5 .", "D5 . . . - . . ."],
     lead: "neyS", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "oudS", arpVol: 0.03, pad: "strings", padVol: 0.012,
     drums: { db: "D...k.T.D...T...", df: "x...x..." }, fill: { db: "D...k.T.D.k.T.kT" }, soft: true, wet: 0.32 },
-  // 5 · SUFI — Moonlit Euphrates (A kurd): ney mengalun pelan, harpa berdenting seperti riak sungai, paduan suara jauh
-  { bpm: 66, chords: [Lc.Am, Lc.Bb, Lc.Am, Lc.Am, Lc.Gm, Lc.F, Lc.Gm, Lc.Am, Lc.Dm, Lc.C, Lc.Bb, Lc.Am, Lc.F, Lc.Gm, Lc.Bb, Lc.Am], bass: "0...0...", bassType: "triangle", bassVol: 0.042,
-    melody: ["E5 . . . D5 . C5 .", "D5 . . . Bb4 . . .", "C5 . Bb4 . A4 . . .", "- . . . E4 . A4 .",
-             "Bb4 . D5 . G5 . . .", "F5 . E5 . F5 . A5 .", "G5 . F5 . D5 . Bb4 .", "C5 . Bb4 . A4 . . .",
-             "F5 . A5 . D6 . . .", "C6 . . . G5 . E5 .", "F5 . D5 . Bb4 . D5 .", "E5 . . . - . . .",
-             "A5 . G5 . F5 . . .", "G5 . F5 . D5 . . .", "D5 . C5 . Bb4 . C5 .", "A4 . . . - . . ."],
-    lead: "neyS", leadVol: 0.062, arp: "0-1-2-3-", arpInst: "harp", arpVol: 0.022, pad: "choir", padVol: 0.014,
-    drums: { db: "D.......T...k...", df: "x.......", }, fill: { db: "D.......T.k.T.k." }, soft: true, wet: 0.36 },
+  // 5 · DESERT · DARBUKA — Bazaar of Uruk (A hijaz kar, irama maqsum cepat): oud & qanun berlari, riq bergemerincing,
+  //     darbuka berderap seperti keramaian pasar — REVISI: tidak lagi pelan ala Sufi
+  { bpm: 112, chords: [Lc.A, Lc.A, Lc.Dm, Lc.A, Lc.Gm, Lc.Dm, Lc.A, Lc.A, Lc.F, Lc.Gm, Lc.A, Lc.Dm, Lc.Gm, Lc.Bb, Lc.A, Lc.A], bass: "0.00.0.0", bassType: "triangle", bassVol: 0.055,
+    melody: ["A4 Bb4 C#5 . D5 . C#5 Bb4", "A4 . . E5 . . A4 .", "D5 E5 F5 . A5 . F5 E5", "E5 F5 E5 D5 C#5 . A4 .",
+             "Bb4 . D5 . G5 F5 E5 D5", "F5 . E5 D5 . . A4 .", "C#5 D5 E5 F5 E5 D5 C#5 .", "A4 . . . - . E5 .",
+             "F5 . A5 . C6 . A5 F5", "G5 . Bb5 . D6 . Bb5 G5", "A5 Bb5 A5 G5 F5 E5 C#5 .", "D5 . F5 . A5 . . .",
+             "G5 F5 E5 . D5 . Bb4 .", "D5 . F5 . Bb5 . A5 G5", "F5 E5 D5 C#5 Bb4 . C#5 .", "A4 . . . - . A4 ."],
+    lead: "oud", leadVol: 0.06, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.01,
+    drums: { db: "D.T.k.T.D.kkT.k.", rq: "x.x.X.x.x.x.X.xx", k: "x...x..." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
   // 6 · SUFI · DARBUKA — Sands of Rub' al Khali (E hijaz): oud tremolo lembut memimpin, santur berkilau, saidi pelan
   { bpm: 80, chords: [Lc.E, Lc.E, Ld.Fh, Lc.E, Lc.Am, Lc.Dm, Ld.Fh, Lc.E, Lc.Am, Lc.G, Ld.Fh, Lc.E, Lc.Dm, Lc.Am, Ld.Fh, Lc.E], bass: "0...0.0.", bassType: "triangle", bassVol: 0.045,
     melody: ["E5 . F5 . G#5 . . .", "A5 . G#5 . F5 . E5 .", "F5 . A5 . C6 . A5 .", "G#5 . . . E5 . . .",
@@ -1467,14 +1468,24 @@ const LOBBY_THEMES: Theme[] = [
              "Eb5 . G5 . C6 . G5 .", "F#5 . A5 . C6 . A5 .", "Bb5 . A5 . G5 . F#5 .", "G5 . . . - . . ."],
     lead: "neyS", leadVol: 0.06, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.016, pad: "strings", padVol: 0.013,
     drums: { db: "D...k.T.D...T.k.", df: "x...x..." }, fill: { db: "D...k.T.D.k.T.kT" }, soft: true, wet: 0.32 },
-  // 9 · SUFI — Petra by Starlight (E kurd): ney panjang mengalun, santur & oud lembut, daf berdenyut seperti napas
-  { bpm: 64, chords: [Lc.Em, Ld.Fh, Lc.Em, Lc.Em, Lc.Am, Lc.G, Ld.Fh, Lc.Em, Lc.C, Lc.Dm, Lc.Em, Lc.Em, Lc.Am, Lc.Dm, Ld.Fh, Lc.Em], bass: "0...0...", bassType: "triangle", bassVol: 0.042,
-    melody: ["B4 . . . E5 . F5 .", "A5 . G5 . F5 . . .", "G5 . F5 . E5 . . .", "- . . . B4 . E5 .",
-             "C5 . E5 . A5 . . .", "B5 . A5 . G5 . D5 .", "F5 . A5 . G5 . F5 .", "E5 . . . - . . .",
-             "E5 . G5 . C6 . . .", "D6 . C6 . A5 . F5 .", "G5 . F5 . E5 . G5 .", "E5 . . . - . . .",
-             "A5 . C6 . E6 . . .", "D6 . C6 . A5 . F5 .", "A5 . G5 . F5 . G5 .", "E5 . . . - . . ."],
-    lead: "neyS", leadVol: 0.062, arp: "0-1-2-1-", arpInst: "santur", arpVol: 0.016, pad: "choir", padVol: 0.015,
-    drums: { db: "D.......k...T...", df: "x...x..." }, fill: { db: "D.......k.T.T.k." }, soft: true, wet: 0.36 },
+  // 9 · DESERT · DARBUKA — Oasis Dabke (E hijaz, irama ayyoub/dabke): ney cerah & qanun saling sahut, darbuka & riq lincah
+  { bpm: 120, chords: [Lc.E, Lc.E, Lc.Am, Lc.E, Ld.Fh, Lc.E, Lc.Am, Lc.E, Lc.Dm, Lc.Am, Ld.Fh, Lc.E, Lc.Am, Lc.Dm, Ld.Fh, Lc.E], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
+    melody: ["E5 F5 G#5 . A5 . G#5 F5", "E5 . B4 . E5 . . .", "A5 . C6 B5 A5 . G#5 .", "F5 G#5 F5 E5 . . E5 .",
+             "F5 . A5 . C6 . B5 A5", "G#5 . F5 . E5 . . .", "C6 B5 A5 G#5 A5 . E5 .", "E5 . . . - . B4 .",
+             "D5 . F5 . A5 . D6 .", "C6 . A5 . E5 . A5 .", "F5 G#5 A5 . C6 . A5 .", "G#5 . . . E5 . . .",
+             "A5 . B5 C6 B5 A5 G#5 .", "F5 . A5 . D6 . C6 B5", "A5 G#5 F5 . E5 . F5 .", "E5 . . . - . E5 ."],
+    lead: "neyS", leadVol: 0.062, arp: "01210121", arpInst: "qanun", arpVol: 0.018, pad: "strings", padVol: 0.01,
+    drums: { db: "D..kT.T.D..kT.k.", rq: "x.xxX.x.x.xxX.x.", k: "x..x..x." }, fill: { db: "D.kkT.TkD.TkTkTT", rq: "XxXxX.x.XxXxX.X." } },
+  // 10 · PENGGANTI ORISINAL untuk "Whirling of Leaves and Petals" (dipakai HANYA bila file rekaman berlisensi
+  //      belum ada di public/music/). Komposisi baru: D mayor-lidia ceria, seruling melompat-lompat seperti daun
+  //      tertiup angin, santur berkilau, darbuka & riq ringan — BUKAN salinan melodi lagu mana pun.
+  { bpm: 116, chords: [Lc.D, Lc.D, Lc.G, Lc.A, Lc.Bm, Lc.G, Lc.A, Lc.D, Lc.G, Lc.A, Lc.Bm, Lc.D, Lc.Em, Lc.G, Lc.A, Lc.D], bass: "0..0..0.", bassType: "triangle", bassVol: 0.05,
+    melody: ["F#5 A5 . D6 . A5 F#5 .", "E5 F#5 A5 . B5 . A5 .", "G5 B5 . D6 . C#6 B5 .", "A5 . E5 . C#5 . E5 .",
+             "F#5 . B5 . D6 . C#6 B5", "B5 A5 G5 . D5 . G5 .", "A5 B5 C#6 . E6 . C#6 .", "D6 . . . - . A5 .",
+             "B5 . D6 . G6 . D6 B5", "C#6 . E6 . A5 . C#6 .", "D6 C#6 B5 . F#5 . B5 .", "A5 . F#5 . D5 . . .",
+             "G5 . B5 . E6 . B5 G5", "D6 . B5 . G5 . B5 .", "C#6 B5 A5 G5 F#5 . E5 .", "D5 . . . - . . ."],
+    lead: "flute", leadVol: 0.058, arp: "0-1-2-1-", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.012,
+    drums: { db: "D...T.k.D.k.T...", rq: "x.x.X.x.x.x.X.x." }, fill: { db: "D.TkT.k.D.TkTkTT" } },
 ];
 // ================================================================ REVISI v20: PEMUTAR LOBBY "STREAMING" (ganti lagu INSTAN)
 // Dulu satu lagu (2–3 menit) di-render UTUH dulu sebelum mulai berbunyi → di HP butuh beberapa detik tiap pindah lagu.
@@ -1543,7 +1554,19 @@ function getFirstChunk(i: number): Promise<AudioBuffer | null> {
   firstChunkBusy.set(i, p);
   return p;
 }
-interface LobbyPlay { i: number; gen: number; t0: number; next: number; nBars: number; barDur: number; g: GainNode; srcs: AudioBufferSourceNode[]; busy: boolean; done: boolean }
+interface LobbyPlay { i: number; gen: number; t0: number; next: number; nBars: number; barDur: number; g: GainNode; srcs: AudioBufferSourceNode[]; busy: boolean; done: boolean; dur: number }
+/** REVISI: rekaman audio milik pemain (public/music/…) — diunduh & di-decode sekali, null = file tidak ada */
+const fileBuf = new Map<string, Promise<AudioBuffer | null>>();
+function loadTrackFile(url: string): Promise<AudioBuffer | null> {
+  let p = fileBuf.get(url);
+  if (!p) {
+    const c = ctx;
+    p = !c ? Promise.resolve(null) : fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab && ab.byteLength > 1024 ? c.decodeAudioData(ab) : null)).catch(() => null);
+    fileBuf.set(url, p);
+  }
+  return p;
+}
 let lobbyBus: GainNode | null = null;
 let lobbyCur: LobbyPlay | null = null;
 let lobbyPump: ReturnType<typeof setInterval> | null = null;
@@ -1584,7 +1607,7 @@ function pumpLobby() {
   if (!ctx || !pl || pl.done || !lobbyOn) return;
   const now = ctx.currentTime;
   if (pl.next >= pl.nBars) {
-    if (now > pl.t0 + LOBBY_TRACK_SECONDS + 1.2) {
+    if (now > pl.t0 + pl.dur + 1.2) {
       pl.done = true; useLobby.setState({ playing: false });
       const gen = pl.gen, nxt = pickNextLobby(pl.i);
       setTimeout(() => { if (lobbyOn && gen === lobbyGen) playLobbyIndex(nxt, gen); }, 900);
@@ -1611,6 +1634,27 @@ function playLobbyIndex(i: number, gen: number) {
   if (!lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
   announce(i);
   stopPlay(lobbyCur, 0.35); lobbyCur = null;
+  const file = LOBBY_TRACK_INFO[i]!.file;
+  if (file) {
+    useLobby.setState({ playing: false });
+    void loadTrackFile(file).then((buf) => {
+      if (!lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
+      if (!buf) { useLobby.setState({ fileMissing: true }); playSynth(); return; }
+      useLobby.setState({ fileMissing: false });
+      const t0 = ctx.currentTime + 0.05, g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(1, t0 + 1.2);
+      g.gain.setValueAtTime(1, Math.max(t0 + 1.3, t0 + buf.duration - 3)); g.gain.linearRampToValueAtTime(0.0001, t0 + buf.duration);
+      g.connect(lobbyBus);
+      const pl: LobbyPlay = { i, gen, t0, next: 1, nBars: 1, barDur: buf.duration, g, srcs: [], busy: false, done: false, dur: buf.duration - 1.2 };
+      lobbyCur = pl; lobbyName = LOBBY_TRACK_INFO[i]!.name;
+      scheduleChunk(pl, buf, 0);
+      useLobby.setState({ playing: true });
+    });
+    return;
+  }
+  playSynth();
+  function playSynth() {
+  if (!ctx) return;
   const nBars = lobbyBars(i), barDur = 240 / lobbyBpm(i);
   const start = (buf: AudioBuffer | null) => {
     if (!buf || !lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
@@ -1620,7 +1664,7 @@ function playLobbyIndex(i: number, gen: number) {
     g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(1, t0 + Math.min(2, barDur));
     g.gain.setValueAtTime(1, t0 + (nBars - 2) * barDur); g.gain.linearRampToValueAtTime(0.0001, t0 + LOBBY_TRACK_SECONDS + 1.2);
     g.connect(lobbyBus);
-    const pl: LobbyPlay = { i, gen, t0, next: chunkEnd(0, nBars), nBars, barDur, g, srcs: [], busy: false, done: false };
+    const pl: LobbyPlay = { i, gen, t0, next: chunkEnd(0, nBars), nBars, barDur, g, srcs: [], busy: false, done: false, dur: LOBBY_TRACK_SECONDS };
     lobbyCur = pl; lobbyName = LOBBY_TRACK_INFO[i]!.name;
     scheduleChunk(pl, buf, 0);
     useLobby.setState({ playing: true });
@@ -1629,6 +1673,7 @@ function playLobbyIndex(i: number, gen: number) {
   const hit = firstChunk.get(i);
   if (hit) start(hit);
   else { useLobby.setState({ playing: false }); void getFirstChunk(i).then(start); }
+  }
 }
 export function startLobbyMusic() {
   initAudio();
