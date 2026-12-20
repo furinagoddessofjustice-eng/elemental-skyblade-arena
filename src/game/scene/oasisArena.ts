@@ -117,7 +117,10 @@ function floorTexture() {
 }
 
 // ---------------------------------------------------------------- LANGIT MALAM
-/** Bima Sakti + airglow cakrawala: kubah langit additive (dihitung di shader dari arah pandang, tanpa tekstur). */
+/** REVISI URUK HD v4 (BUG LINGKARAN BESAR): kubah langit r 1450–1480 lebih jauh dari bidang jauh kamera (far 1200) →
+ *  bagian kubah di tengah pandangan TERPOTONG bidang jauh & tampak sebagai lingkaran hitam raksasa. Kini semua kubah
+ *  langit & bintang dipaku ke bidang jauh di shader (z = w) sehingga tidak pernah terpotong, berapa pun jaraknya.
+ * Bima Sakti + airglow cakrawala: kubah langit additive (dihitung di shader dari arah pandang, tanpa tekstur). */
 function milkyWayDome(radius: number, band: THREE.Vector3) {
   // pusat galaksi terletak PADA pita, agak tinggi di langit (arah berlawanan bulan)
   const c0 = new THREE.Vector3().crossVectors(band, new THREE.Vector3(0, 1, 0)).normalize();
@@ -126,7 +129,7 @@ function milkyWayDome(radius: number, band: THREE.Vector3) {
   if (core.y < 0) core.y = -core.y;
   const mat = new THREE.ShaderMaterial({
     uniforms: { uBand: { value: band.clone() }, uCore: { value: core.normalize() }, uVis: { value: 1 } },
-    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
       varying vec3 vDir; uniform vec3 uBand; uniform vec3 uCore; uniform float uVis;
       float h(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -189,7 +192,7 @@ function starField(radius: number, count: number, r: () => number, band: THREE.V
     vertexShader: `attribute vec3 aCol; attribute float aSize; attribute float aPh; uniform float uT; uniform float uVis; varying vec3 vC;
       void main(){ float tw = 0.78 + 0.22*sin(uT*(1.3 + fract(aPh)*2.4) + aPh) * step(2.0, aSize);
         vec3 d = normalize(position); float ext = smoothstep(0.0, 0.25, d.y);   // redup di dekat cakrawala (ekstingsi atmosfer)
-        vC = aCol * tw * (0.35 + 0.65*ext) * uVis; gl_PointSize = aSize * (0.4 + 0.6 * uVis); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        vC = aCol * tw * (0.35 + 0.65*ext) * uVis; gl_PointSize = aSize * (0.4 + 0.6 * uVis); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `varying vec3 vC; void main(){ vec2 p = gl_PointCoord - 0.5; float d = dot(p,p)*4.0; float a = exp(-d*3.2) + 0.25*exp(-d*0.8)*step(0.0,1.0-d);
         if (a < 0.02) discard; gl_FragColor = vec4(vC * a, 1.0); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
@@ -315,7 +318,7 @@ function waterMaterial(rad: number, W: Record<string, { value: unknown }>) {
 function daySkyDome(radius: number, U: Record<string, { value: unknown }>) {
   const mat = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
       varying vec3 vDir; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uCloudCol;
       uniform float uSunVis; uniform float uGold; uniform float uCloud; uniform float uT; uniform float uFlash; uniform float uNight;
