@@ -22,6 +22,7 @@ import {
   setPracticeMode,
   resetPracticeMeter,
   practiceStats,
+  setPracticeExplore,
   setPracticeAI,
   setPracticeTele,
   practiceResetBoss,
@@ -387,8 +388,20 @@ export function practiceAuto(on: boolean) {
   setPracticeAuto(game, on);
   syncHud();
 }
+/** REVISI JELAJAH URUK: jalan-jalan bebas dari arena oasis ke Kerajaan Uruk (tanpa pertarungan). */
+export function practiceExplore(on: boolean) {
+  setPracticeExplore(game, on);
+  cam.zoom = on ? 1.05 : 1.3;
+  cam.pitch = on ? 0.3 : 0.38;
+  syncHud();
+}
+export function beginExplore() {
+  beginPractice("dummy");
+  practiceExplore(true);
+}
 /** Keluar dari arena latihan tanpa menyentuh simpanan story. */
 export function leavePractice() {
+  setPracticeExplore(game, false);
   game.practice = null;
   game.enemies = [];
   game.tele = [];
