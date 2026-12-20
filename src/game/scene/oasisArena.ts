@@ -440,6 +440,9 @@ export function createOasisArena(R: number) {
   const { CITY_A, CX, CZ, cityMask, pondAt, CDX, CDZ, GATE_D, roadY, roadMask, riverMask, groundY } = UW;
   void CX; void CZ;
   const ponds = UW.PONDS;
+  let desertColors: (x: number, z: number, n: THREE.Vector3, outN: THREE.Color, outD: THREE.Color) => void = () => {};
+  let desertMat: THREE.Material | null = null;
+  const bridgeCam = new THREE.Vector3(1e5, 0, 1e5);   // REVISI URUK HD v5: posisi kamera untuk jembatan angkat
   const RIV = UW.riverPath(), RW = UW.RIVER_HALF_W;
   {
     const seg = Math.round(400 * Math.max(0.7, detail)), rings = Math.round(128 * Math.max(0.7, detail));
@@ -451,20 +454,30 @@ export function createOasisArena(R: number) {
     const sandLit = new THREE.Color(0xa48c6a), sandMid = new THREE.Color(0x6f5d49), sandDark = new THREE.Color(0x3a312c), wet = new THREE.Color(0x26302c);
     const sandNear = new THREE.Color(0x7c6b56), hazeC = new THREE.Color(0x2a2f4c);
     const tc = new THREE.Color();
-    for (let j = 0; j <= rings; j++) for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * TAU, d = R + 3.2 + (OUT - R - 3.2) * Math.pow(j / rings, 1.75);
-      const x = Math.cos(a) * d, z = Math.sin(a) * d, y = groundY(x, z), e = 0.8;
-      const nx = groundY(x - e, z) - groundY(x + e, z), nz = groundY(x, z - e) - groundY(x, z + e);
-      _v.set(nx, 2 * e, nz).normalize();
-      const lam = Math.max(0, _v.dot(moonDir)), pm = Math.max(pondAt(x, z), riverMask(x, z) * 0.9);
+    // REVISI URUK HD v5: rumus warna pasir gurun dijadikan fungsi → dipakai juga oleh pasir di luar tembok Uruk (sama persis)
+    desertColors = (x, z, n, outN, outD) => {
+      const d = Math.hypot(x, z);
+      const lam = Math.max(0, n.dot(moonDir)), pm = Math.max(pondAt(x, z), riverMask(x, z) * 0.9);
       const fade = Math.min(1, Math.max(0, d - (R + 260)) / 300);   // jauh = sedikit kebiruan (perspektif udara)
       const near = 1 - Math.min(1, Math.max(0, d - (R + 4)) / 45);   // sambungan mulus dengan lantai arena
-      tc.copy(sandDark).lerp(sandMid, Math.min(1, lam * 2.2)).lerp(sandLit, Math.pow(Math.min(1, lam * 1.25), 3) * 0.85);
-      tc.lerp(sandNear, near * 0.8).lerp(wet, pm * 0.85).lerp(hazeC, fade * 0.35);
+      outN.copy(sandDark).lerp(sandMid, Math.min(1, lam * 2.2)).lerp(sandLit, Math.pow(Math.min(1, lam * 1.25), 3) * 0.85);
+      outN.lerp(sandNear, near * 0.8).lerp(wet, pm * 0.85).lerp(hazeC, fade * 0.35);
+      const ls = Math.max(0, n.dot(sunBake));
+      outD.copy(dDark).lerp(dMid, Math.min(1, ls * 1.6)).lerp(dLit, Math.pow(Math.min(1, ls * 1.1), 4) * 0.8);
+      outD.lerp(dNear, near * 0.85).lerp(dWet, pm * 0.8).lerp(dHaze, fade * 0.45);
+    };
+    const UR = UW.FLAT_R + 25;
+    for (let j = 0; j <= rings; j++) for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * TAU, d = R + 3.2 + (OUT - R - 3.2) * Math.pow(j / rings, 1.75);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d, e = 0.8;
+      let y = groundY(x, z);
+      const nx = groundY(x - e, z) - groundY(x + e, z), nz = groundY(x, z - e) - groundY(x, z + e);
+      _v.set(nx, 2 * e, nz).normalize();
+      desertColors(x, z, _v, tc, td);
+      // REVISI URUK HD v5 (GLITCH BUKIT PASIR DI SEKITAR URUK): segitiga gurun yang kasar (±12 m) dulu menembus tanah kota
+      // yang halus → punggung pasir bergerigi. Di bawah tanah kota (r < FLAT_R+25) vertex gurun diturunkan & tak terlihat.
+      if (Math.hypot(x - UW.CX, z - UW.CZ) < UR) y = Math.min(y, UW.CY) - 4;
       const o = (j * seg + i) * 3; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; col[o] = tc.r; col[o + 1] = tc.g; col[o + 2] = tc.b;
-      const ls = Math.max(0, _v.dot(sunBake));
-      td.copy(dDark).lerp(dMid, Math.min(1, ls * 1.6)).lerp(dLit, Math.pow(Math.min(1, ls * 1.1), 4) * 0.8);
-      td.lerp(dNear, near * 0.85).lerp(dWet, pm * 0.8).lerp(dHaze, fade * 0.45);
       colD[o] = td.r; colD[o + 1] = td.g; colD[o + 2] = td.b;
     }
     for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
@@ -475,6 +488,7 @@ export function createOasisArena(R: number) {
     // warna sudah berisi pencahayaan → material Basic (ringan) + kabut; REVISI v20: + detail pasir HD & campuran siang/malam
     const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); patchDual(gm, U, { sand: true });
     group.add(new THREE.Mesh(g, gm));
+    desertMat = gm;
   }
   // ---- pegunungan gurun jauh: 3 lapis siluet (pengganti batu mesa tabung). Warna kabut malam dipanggang langsung
   //      (tanpa kabut scene) → lapis terjauh paling pudar kebiruan, tepi atas tersentuh cahaya bulan.
@@ -611,30 +625,134 @@ export function createOasisArena(R: number) {
         }`,
     }));
     rm.frustumCulled = false; group.add(rm);
-    // REVISI URUK HD v2: lima jembatan batu megah dengan ramp landai agar pemain tidak macet/tenggelam
-    for (const br of UW.RIVER_BRIDGES) {
-      const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a);
-      const [x, z] = UW.toWorld(c * mid, sn * mid), yaw = -UW.CITY_A + PI / 2 - br.a;
-      const spanLen = UW.BRIDGE_HALF_L * 2 + 4;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.9, spanLen), new THREE.MeshLambertMaterial({ color: 0xd2bc94 }));
-      deck.position.set(x, UW.BRIDGE_Y - 0.35, z); deck.rotation.y = yaw; group.add(deck);
-      const curbMat = new THREE.MeshLambertMaterial({ color: 0x2456b8 });
-      const goldMat = new THREE.MeshLambertMaterial({ color: 0xe0b048 });
-      for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, spanLen), curbMat);
-        rail.position.set(x + Math.cos(yaw) * side * (br.w - 0.45), UW.BRIDGE_Y + 0.45, z - Math.sin(yaw) * side * (br.w - 0.45));
-        rail.rotation.y = yaw; group.add(rail);
-        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, spanLen + 0.2), goldMat);
-        topRail.position.set(x + Math.cos(yaw) * side * (br.w - 0.45), UW.BRIDGE_Y + 1.05, z - Math.sin(yaw) * side * (br.w - 0.45));
-        topRail.rotation.y = yaw; group.add(topRail);
+    // REVISI URUK HD v5: JEMBATAN SUNGAI DIROMBAK — jembatan batu-bata Babilonia berlengkung: pilar pemecah arus di air,
+    // lengkung voussoir di kedua sisi, pagar bata berpita lazuardi & tutup emas, tiang ujung bermahkota emas. Jembatan
+    // UTAMA di depan Gerbang Ishtar = JEMBATAN ANGKAT (bascule): dua daun tengah terangkat saat perahu layar lewat, diapit
+    // 4 menara mesin lazuardi bergerbang atas & rantai perunggu. Tabrakan tetap sama (onRiverBridge) → jalur tidak berubah.
+    const bridgeLeaves: { a: THREE.Group; b: THREE.Group; chains: THREE.Mesh[]; tops: THREE.Vector3[]; g: THREE.Group }[] = [];
+    let mainBridgeF = 0;
+    {
+      const brickM = new THREE.MeshLambertMaterial({ vertexColors: true });
+      for (const br of UW.RIVER_BRIDGES) {
+        const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a);
+        const [x, z] = UW.toWorld(c * mid, sn * mid), yaw = -UW.CITY_A + PI / 2 - br.a;
+        const spanLen = UW.BRIDGE_HALF_L * 2 + 4, H = spanLen / 2, w = br.w;
+        const bg = new THREE.Group(); bg.position.set(x, UW.BRIDGE_Y, z); bg.rotation.y = yaw; group.add(bg);
+        const BL: THREE.BufferGeometry[] = [];
+        const bx = (sx: number, sy: number, sz: number, px: number, py: number, pz: number, col: number, rot?: V3) => put(BL, new THREE.BoxGeometry(sx, sy, sz), col, [px, py, pz], rot);
+        const GAP = br.main ? 12 : 0, PIER = br.main ? GAP / 2 + 1.6 : H / 3;
+        const BRICK = 0xc4a47a, BRICK2 = 0xb08e64, LAPC = 0x2456b8, GOLD = 0xe0b048, PAVE = 0xd8c49c;
+        // geladak (bagian tetap) — permukaan atas = BRIDGE_Y + 0.1
+        const decks: [number, number][] = br.main ? [[-H, -GAP / 2], [GAP / 2, H]] : [[-H, H]];
+        for (const [z0, z1] of decks) {
+          bx(w * 2, 0.9, z1 - z0, 0, -0.35, (z0 + z1) / 2, PAVE);
+          for (let q = z0 + 1.5; q < z1 - 0.5; q += 3) bx(w * 2 - 1.4, 0.04, 0.12, 0, 0.11, q, 0xb8a47e); // nat ubin
+        }
+        // pilar pemecah arus
+        for (const pz of [-PIER, PIER]) {
+          bx(w * 2 + 1.2, 4.2, 3.0, 0, -4.6 + 2.1, pz, BRICK2);
+          for (const e of [-1, 1]) put(BL, new THREE.CylinderGeometry(0, 1.6, 4.2, 4, 1), BRICK2, [e * (w + 0.8), -2.5, pz], [0, PI / 4, 0], [0.6, 1, 1]);
+        }
+        if (!br.main) bx(w * 2 + 1.2, 4.2, 3.0, 0, -2.5, 0, BRICK2);
+        // lengkung voussoir di kedua muka jembatan (antara tumpuan)
+        const supports = br.main ? [-H, -PIER, PIER, H] : [-H, -PIER, 0, PIER, H];
+        for (const sd of [-1, 1])
+          for (let k = 0; k < supports.length - 1; k++) {
+            const za = supports[k]! + (k === 0 ? 0 : 1.5), zb = supports[k + 1]! - (k === supports.length - 2 ? 0 : 1.5);
+            if (br.main && k === 1) continue; // celah daun angkat
+            const zc = (za + zb) / 2, rad = (zb - za) / 2, N = 12;
+            for (let q = 0; q <= N; q++) {
+              const th = (q / N) * PI, zz = zc - Math.cos(th) * rad, yy = -0.8 - (1 - Math.sin(th)) * 2.6;
+              bx(0.5, 0.45, (PI * rad) / N + 0.1, sd * (w + 0.05), yy, zz, q % 2 ? 0xe0cfa8 : BRICK, [th - PI / 2, 0, 0]);
+            }
+            bx(0.3, 0.6, zb - za, sd * (w + 0.1), -0.55, zc, LAPC); // pita lazuardi di bawah pagar
+          }
+        // pagar bata + tutup emas + tiang bermahkota (pada bagian tetap)
+        for (const [z0, z1] of decks)
+          for (const sd of [-1, 1]) {
+            bx(0.6, 1.0, z1 - z0, sd * (w - 0.3), 0.6, (z0 + z1) / 2, BRICK);
+            bx(0.62, 0.3, z1 - z0, sd * (w - 0.3), 0.75, (z0 + z1) / 2, LAPC);
+            bx(0.75, 0.16, z1 - z0 + 0.05, sd * (w - 0.3), 1.18, (z0 + z1) / 2, GOLD);
+            for (let q = z0 + 0.4; q <= z1 - 0.3; q += Math.max(2.5, (z1 - z0 - 0.7) / Math.max(1, Math.round((z1 - z0) / 3.5)))) {
+              bx(0.9, 1.6, 0.9, sd * (w - 0.3), 0.8, q, BRICK2);
+              bx(1.0, 0.14, 1.0, sd * (w - 0.3), 1.66, q, GOLD);
+              put(BL, sph(0.22, 8, 6), GOLD, [sd * (w - 0.3), 1.9, q]);
+            }
+          }
+        // tiang ujung (pylon) lazuardi di keempat sudut jembatan
+        for (const ez of [-H, H])
+          for (const sd of [-1, 1]) {
+            const ph = br.main ? 5.5 : 3.4;
+            bx(1.7, ph, 1.7, sd * (w + 0.2), ph / 2, ez, LAPC);
+            bx(1.9, 0.3, 1.9, sd * (w + 0.2), ph + 0.15, ez, GOLD);
+            for (let q = 0; q < 3; q++) bx(1.74, 0.12, 1.74, sd * (w + 0.2), 0.8 + q * (ph / 3), ez, 0xf0e0b0);
+            put(BL, cone(0.6, 1.2, 4), GOLD, [sd * (w + 0.2), ph + 0.9, ez], [0, PI / 4, 0]);
+            if (br.main) { // singa emas di atas alas di luar pylon
+              const lz = ez + Math.sign(ez) * 2.8;
+              bx(1.6, 1.0, 3.4, sd * (w - 0.9), 0.5, lz, LAPC);
+              bx(1.0, 1.0, 2.4, sd * (w - 0.9), 1.5, lz, 0xdcb866);
+              put(BL, sph(0.68, 10, 8), 0xc89a48, [sd * (w - 0.9), 2.2, lz - Math.sign(ez) * 1.1]);
+              put(BL, sph(0.44, 10, 8), 0xdcb866, [sd * (w - 0.9), 2.1, lz - Math.sign(ez) * 1.6]);
+            }
+          }
+        // menara mesin jembatan angkat + gerbang atas
+        const tops: THREE.Vector3[] = [];
+        if (br.main) {
+          for (const tz of [-PIER, PIER])
+            for (const sd of [-1, 1]) {
+              const TH = 11, tx = sd * (w + 1.0);
+              bx(2.6, TH, 2.6, tx, TH / 2 - 0.4, tz, BRICK);
+              bx(2.7, 1.2, 2.7, tx, TH * 0.55, tz, LAPC);
+              bx(2.8, 0.25, 2.8, tx, TH * 0.55 + 0.7, tz, GOLD);
+              bx(2.9, 0.6, 2.9, tx, TH - 0.1, tz, LAPC);
+              for (const cx of [-1, 1]) for (const cz of [-1, 1]) bx(0.7, 0.9, 0.7, tx + cx * 1.0, TH + 0.6, tz + cz * 1.0, BRICK2);
+              put(BL, cyl(0.5, 0.5, 2.9, 12), 0x8a5a2a, [tx, TH - 1.4, tz - Math.sign(tz) * 1.4], [0, 0, PI / 2]); // gulungan katrol
+              tops.push(new THREE.Vector3(tx * 0.82, TH - 1.4, tz - Math.sign(tz) * 1.6));
+            }
+          for (const tz of [-PIER, PIER]) { // balok gerbang atas
+            bx(w * 2 + 2, 1.4, 1.6, 0, 11.3, tz, BRICK);
+            bx(w * 2 + 2.1, 0.5, 1.7, 0, 10.6, tz, LAPC);
+            bx(w * 2 + 2.2, 0.2, 1.8, 0, 12.1, tz, GOLD);
+            for (let q = -3; q <= 3; q++) put(BL, sph(0.25, 8, 6), 0xf4ecd8, [q * 2.2, 10.6, tz + Math.sign(tz) * 0.9]);
+          }
+        }
+        bg.add(new THREE.Mesh(merge(BL), brickM));
+        // daun angkat (bascule) — engsel di tepi celah, ujung bebas di tengah
+        if (br.main) {
+          const leaf = (dir: number) => {
+            const pv = new THREE.Group(); pv.position.set(0, 0, dir * GAP / 2); bg.add(pv);
+            const LL: THREE.BufferGeometry[] = [], half = GAP / 2;
+            put(LL, new THREE.BoxGeometry(w * 2 - 0.2, 0.7, half - 0.08), 0x8a6238, [0, -0.25, -dir * (half / 2)]);
+            for (let q = 0; q < 5; q++) put(LL, new THREE.BoxGeometry(w * 2 - 0.3, 0.06, 0.18), 0x5a3a22, [0, 0.12, -dir * (0.6 + q * 1.15)]);
+            for (const sd of [-1, 1]) {
+              put(LL, new THREE.BoxGeometry(0.25, 0.9, half - 0.2), 0x5a3a22, [sd * (w - 0.35), 0.55, -dir * (half / 2)]);
+              put(LL, new THREE.BoxGeometry(0.32, 0.12, half - 0.1), GOLD, [sd * (w - 0.35), 1.05, -dir * (half / 2)]);
+              put(LL, new THREE.BoxGeometry(0.5, 0.25, 0.5), GOLD, [sd * (w - 0.6), 0.15, -dir * (half - 0.4)]);
+            }
+            put(LL, new THREE.BoxGeometry(w * 2 - 0.2, 0.35, 0.5), LAPC, [0, -0.45, -dir * (half - 0.3)]);
+            pv.add(new THREE.Mesh(merge(LL), brickM));
+            return pv;
+          };
+          const la = leaf(1), lb = leaf(-1);
+          const chainM = new THREE.MeshLambertMaterial({ color: 0x6a4a2a });
+          const chains: THREE.Mesh[] = [];
+          for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1, 5), chainM); bg.add(m); chains.push(m); }
+          bridgeLeaves.push({ a: la, b: lb, chains, tops, g: bg });
+          // posisi jembatan utama di sepanjang sungai (pecahan 0..1) → perahu menunggu / lewat
+          let best = 1e9;
+          for (let i = 0; i < RIV.length; i++) { const dd = Math.hypot(RIV[i]![0] - x, RIV[i]![1] - z); if (dd < best) { best = dd; mainBridgeF = i / (RIV.length - 1); } }
+        }
       }
-      // ramp landai & pilar penahan di kedua sisi jembatan
-      for (const sign of [-1, 1]) {
-        const [bx, bz] = UW.toWorld(c * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)), sn * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)));
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xc4ac82 }));
-        ramp.position.set(bx, UW.BRIDGE_Y - 0.4, bz); ramp.rotation.y = yaw; group.add(ramp);
-        const abut = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2 + 2.5, 2.2, 4), curbMat);
-        abut.position.set(bx, UW.BRIDGE_Y - 0.95, bz); abut.rotation.y = yaw; group.add(abut);
+      // ramp landai & tumpuan di kedua ujung semua jembatan (tetap)
+      for (const br of UW.RIVER_BRIDGES) {
+        const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a), yaw = -UW.CITY_A + PI / 2 - br.a;
+        for (const sign of [-1, 1]) {
+          const [bx2, bz2] = UW.toWorld(c * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)), sn * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)));
+          const ramp = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xc4ac82 }));
+          ramp.position.set(bx2, UW.BRIDGE_Y - 0.4, bz2); ramp.rotation.y = yaw; group.add(ramp);
+          const abut = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2 + 2.5, 2.2, 4), new THREE.MeshLambertMaterial({ color: 0xb08e64 }));
+          abut.position.set(bx2, UW.BRIDGE_Y - 0.95, bz2); abut.rotation.y = yaw; group.add(abut);
+        }
       }
     }
     // alang-alang, kurma & batu di tebing
@@ -659,7 +777,7 @@ export function createOasisArena(R: number) {
     }
     put(L, triGeo(rp, rc), 0);
     // perahu layar (felucca) hanyut pelan menyusuri arus
-    const boats: { m: THREE.Group; u: number; sd: number }[] = [];
+    const boats: { m: THREE.Group; u: number; sd: number; f: number }[] = [];
     for (let k = 0; k < 5; k++) {
       const b = new THREE.Group(), BL: THREE.BufferGeometry[] = [];
       put(BL, new THREE.BoxGeometry(2.2, 0.8, 7.5), 0x5a3a22, [0, 0.1, 0]);
@@ -670,11 +788,44 @@ export function createOasisArena(R: number) {
       for (let q = 0; q < 3; q++) sc.push(0.92, 0.88, 0.78);
       put(BL, triGeo(sail, sc), 0);
       b.add(new THREE.Mesh(merge(BL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, sd: k % 2 ? 1 : -1 });
+      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, sd: k % 2 ? 1 : -1, f: 0.17 + k * 0.17 });
     }
+    // REVISI URUK HD v5: perahu kini bergerak bertahap (bisa menunggu jembatan angkat dibuka)
+    const rivLen = RIV[RIV.length - 1]![2];
+    let lastT = -1, open = 0;
+    const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
     anim.push((t) => {
+      const dt = lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
+      // jembatan angkat: buka bila ada perahu mendekat (≤ 45 m) & kamera/pemain jauh (> 55 m) dari jembatan
+      let want = false;
+      const bl = bridgeLeaves[0];
+      const camFar = bl ? Math.hypot(bridgeCam.x - bl.g.position.x, bridgeCam.z - bl.g.position.z) > 55 : false;
       for (const bt of boats) {
-        const f = ((bt.u + t * 0.0016) % 0.9) + 0.05, fi = f * (RIV.length - 1), i0 = Math.floor(fi), w = fi - i0;
+        const ahead = (mainBridgeF - bt.f) * rivLen;
+        if (ahead > -10 && ahead < 45) want = true;
+        // berhenti menunggu di depan jembatan bila daun belum terbuka penuh
+        const stop = bl && ahead > 9 && ahead < 22 && open < 0.97;
+        if (!stop) bt.f += dt * 0.0016;
+        if (bt.f > 0.95) bt.f = 0.05;
+      }
+      open = Math.min(1, Math.max(0, open + (want && camFar ? dt * 0.25 : -dt * 0.3)));
+      if (bl) {
+        const e = open * open * (3 - 2 * open), ang = e * 1.25;
+        bl.a.rotation.x = ang; bl.b.rotation.x = -ang;
+        // rantai perunggu: dari katrol menara ke ujung daun
+        bl.a.updateMatrix(); bl.b.updateMatrix();
+        for (let k = 0; k < 4; k++) {
+          const lf = k < 2 ? bl.b : bl.a, top = bl.tops[k]!, sd = k % 2 ? 1 : -1;
+          const hw = UW.RIVER_BRIDGES[0]!.w - 0.6, half = 6;
+          _q.set(sd * hw, 0.2, (lf === bl.a ? -1 : 1) * (half - 0.4)).applyMatrix4(lf.matrix);
+          _p.copy(top); _p.x = Math.sign(top.x) === sd ? top.x : -top.x;
+          const ch = bl.chains[k]!, len = _p.distanceTo(_q);
+          ch.position.copy(_p).add(_q).multiplyScalar(0.5); ch.scale.set(1, len, 1);
+          ch.quaternion.setFromUnitVectors(_up, _q.clone().sub(_p).normalize());
+        }
+      }
+      for (const bt of boats) {
+        const f = bt.f, fi = f * (RIV.length - 1), i0 = Math.floor(fi), w = fi - i0;
         const [ax, az] = RIV[i0]!, [bx, bz] = RIV[i0 + 1]!;
         const x = ax + (bx - ax) * w, z = az + (bz - az) * w, tl = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / tl, tz = (bz - az) / tl;
         bt.m.position.set(x - tz * 6 * bt.sd, -0.5 + Math.sin(t * 1.3 + bt.u * 20) * 0.08, z + tx * 6 * bt.sd);
@@ -682,7 +833,7 @@ export function createOasisArena(R: number) {
       }
     });
   }
-  const city = buildUrukCity(group, anim, detail, (rad) => waterMaterial(rad, WU));
+  const city = buildUrukCity(group, anim, detail, (rad) => waterMaterial(rad, WU), desertMat ? { mat: desertMat, colors: desertColors } : undefined);
   // ---- REVISI v20: JALAN PROSESI HD dari tepi arena sampai Gerbang Ishtar — ubin batu bertekstur, bingkai batu kapur,
   //      pita lazuardi, tiang lampu anglo, kurma, patung singa Babilonia & panji berselang-seling, plus perkemahan kafilah.
   {
@@ -901,6 +1052,7 @@ export function createOasisArena(R: number) {
         skyDome.position.set(cam.x, 0, cam.z); sky.position.set(cam.x, 0, cam.z);
         moon.position.set(-190 + cam.x, 250, -600 + cam.z);
       }
+      if (cam) bridgeCam.copy(cam);
       city.update(t, dt, cam ?? null);
       // langit
       SU.uTop.value.copy(Q.top); SU.uMid.value.copy(Q.mid); SU.uBot.value.copy(Q.bot); SU.uCloudCol.value.copy(Q.cloud); SU.uSunCol.value.copy(Q.sun);
