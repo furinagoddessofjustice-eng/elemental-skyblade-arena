@@ -16,17 +16,20 @@ export const CULTURE_LABEL: Record<Culture, string> = {
 /** REVISI v20: 10 lagu Timur Tengah & Babilonia — SEMUA berdurasi sama persis (3:00).
  *  Urutan HARUS sama dengan LOBBY_THEMES di audio.ts. */
 export const LOBBY_TRACK_SECONDS = 180;
-export const LOBBY_TRACK_INFO: { name: string; culture: Culture }[] = [
+/** REVISI: `file` = rekaman audio berlisensi milik pemain (taruh di public/music/). Bila file belum ada,
+ *  diputar komposisi orisinal pengganti bernuansa ceria (seruling + darbuka) agar lobby tetap berbunyi. */
+export const LOBBY_TRACK_INFO: { name: string; culture: Culture; file?: string }[] = [
   { name: "Gates of Uruk", culture: "babylonian" },
   { name: "Hanging Gardens", culture: "babylonian" },
   { name: "Caravan of the Darbuka", culture: "desert" },
   { name: "Whirling Dervish", culture: "sufi" },
   { name: "Nights of Baghdad", culture: "sufidb" },
-  { name: "Moonlit Euphrates", culture: "sufi" },
+  { name: "Bazaar of Uruk", culture: "desert" },
   { name: "Sands of Rub' al Khali", culture: "sufidb" },
   { name: "Daughter of the Nile", culture: "sufidb" },
   { name: "Rose of Damascus", culture: "sufi" },
-  { name: "Petra by Starlight", culture: "sufi" },
+  { name: "Oasis Dabke", culture: "desert" },
+  { name: "Whirling of Leaves and Petals", culture: "sufidb", file: "/music/whirling-of-leaves-and-petals.mp3" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
 
@@ -41,7 +44,7 @@ export function sceneOfTrack(i: number) {
  * scene   = arena latar lobby yang diminta (mengikuti budaya lagu)
  * curtain = tirai gelap saat latar lobby berganti (menutupi pembangunan arena)
  */
-export const useLobby = create<{ track: number; playing: boolean; scene: number; curtain: boolean }>(() => {
+export const useLobby = create<{ track: number; playing: boolean; scene: number; curtain: boolean; fileMissing?: boolean }>(() => {
   const fixed = useSettings.getState().lobbyTrack;
   const track = fixed >= 0 && fixed < LOBBY_TRACK_COUNT ? fixed : Math.floor(Math.random() * LOBBY_TRACK_COUNT);
   return { track, playing: false, scene: sceneOfTrack(track), curtain: false };
