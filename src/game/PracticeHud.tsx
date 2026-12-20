@@ -1,5 +1,7 @@
 // ARENA LATIHAN (bukan story) — panel lobby, papan damage di layar, dan cincin Energi Ea Gilgamesh.
 import { useState } from "react";
+import { L } from "./i18nGame";
+import { useSettings } from "./settings";
 import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
 import { ENKIDU, HEROES } from "./rules";
 import { useHud, type PracticeHud } from "./store";
@@ -10,20 +12,21 @@ const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `$
 
 /** Isi panel "ARENA LATIHAN" di lobby. */
 export function PracticePanel() {
+  useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const party = useHud((s) => s.party);
   const gil = party.includes(4);
-  const go = (mode: "dummy" | "duel") => withLoading("Arena Latihan · Oasis Malam", mode === "dummy" ? "Enkidu · Samsak" : "Enkidu · Duel", () => beginPractice(mode));
+  const go = (mode: "dummy" | "duel") => withLoading(L("Arena Latihan · Oasis Malam"), L(mode === "dummy" ? "Enkidu · Samsak" : "Enkidu · Duel"), () => beginPractice(mode));
   return (
     <div className="flex flex-col gap-3 text-primary-foreground">
       <div className="rounded-2xl border border-emerald-300/30 bg-linear-to-br from-emerald-900/50 via-ink/70 to-indigo-950/70 p-3">
-        <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-emerald-200 uppercase"><Moon className="size-3.5" /> Padang Pasir · Oasis Malam</p>
-        <p className="mt-1 font-display text-base font-black leading-tight">Enkidu — Rantai Surgawi</p>
+        <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-emerald-200 uppercase"><Moon className="size-3.5" /> {L("Padang Pasir · Oasis Malam")}</p>
+        <p className="mt-1 font-display text-base font-black leading-tight">{L("Enkidu — Rantai Surgawi")}</p>
         <p className="mt-1 text-[11px] leading-snug text-primary-foreground/75">
-          Arena kosong 5× lebih luas dari arena biasa. Bukan bagian story — progres chapter tidak berubah. Semua hero bisa menguji damage maksimalnya di sini.
+          {L("Arena kosong 5× lebih luas dari arena biasa. Bukan bagian story — progres chapter tidak berubah. Semua hero bisa menguji damage maksimalnya di sini.")}
         </p>
         {gil && (
           <p className="mt-2 rounded-lg border border-[#ffd257]/50 bg-[#ffd257]/10 px-2 py-1.5 text-[10px] font-bold text-[#ffe08a]">
-            Gilgamesh di party: FULL POWER (damage ×1.5, cooldown & Energi Ea lebih cepat). Enkidu jauh lebih tebal dan agresif saat duel.
+            {L("Gilgamesh di party: FULL POWER (damage ×1.5, cooldown & Energi Ea lebih cepat). Enkidu jauh lebih tebal dan agresif saat duel.")}
           </p>
         )}
       </div>
@@ -31,16 +34,16 @@ export function PracticePanel() {
         className="flex items-center gap-3 rounded-xl border border-holy/60 bg-holy/15 px-3 py-3 text-left active:scale-[0.98]">
         <Target className="size-6 shrink-0 text-holy" />
         <span className="min-w-0">
-          <span className="block font-display text-sm font-black tracking-wider">SAMSAK ENKIDU</span>
-          <span className="block text-[10px] text-primary-foreground/70">Enkidu diam. Damage dihitung, HP-nya tidak berkurang.</span>
+          <span className="block font-display text-sm font-black tracking-wider">{L("SAMSAK ENKIDU")}</span>
+          <span className="block text-[10px] text-primary-foreground/70">{L("Enkidu diam. Damage dihitung, HP-nya tidak berkurang.")}</span>
         </span>
       </button>
       <button type="button" onClick={() => go("duel")}
         className="flex items-center gap-3 rounded-xl border border-red-400/60 bg-red-500/15 px-3 py-3 text-left active:scale-[0.98]">
         <Swords className="size-6 shrink-0 text-red-300" />
         <span className="min-w-0">
-          <span className="block font-display text-sm font-black tracking-wider">AJAK DUEL ENKIDU</span>
-          <span className="block text-[10px] text-primary-foreground/70">Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 8× World Boss.</span>
+          <span className="block font-display text-sm font-black tracking-wider">{L("AJAK DUEL ENKIDU")}</span>
+          <span className="block text-[10px] text-primary-foreground/70">{L("Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 8× World Boss.")}</span>
         </span>
       </button>
     </div>
@@ -49,6 +52,7 @@ export function PracticePanel() {
 
 /** Papan damage di layar selama arena latihan. */
 export function PracticeMeter({ p }: { p: PracticeHud }) {
+  useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const critRate = p.hits ? Math.round((p.crits / p.hits) * 100) : 0;
   const row = (label: string, value: string, strong = false) => (
     <div className="flex items-baseline justify-between gap-3">
@@ -63,11 +67,11 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
       </p>
       {row("Total", fmt(p.total), true)}
       {row("DPS", fmt(p.dps))}
-      {row("DPS 5 dtk", fmt(p.dps5))}
-      {row("Hit terbesar", fmt(p.maxHit))}
-      {row("Jumlah hit", `${p.hits}`)}
-      {row("Kritikal", `${p.crits} · ${critRate}%`)}
-      {row("Waktu", `${p.time.toFixed(1)} dtk`)}
+      {row(L("DPS 5 dtk"), fmt(p.dps5))}
+      {row(L("Hit terbesar"), fmt(p.maxHit))}
+      {row(L("Jumlah hit"), `${p.hits}`)}
+      {row(L("Kritikal"), `${p.crits} · ${critRate}%`)}
+      {row(L("Waktu"), `${p.time.toFixed(1)} ${L("dtk")}`)}
       {p.top.length > 1 && (
         <div className="mt-1 border-t border-primary-foreground/10 pt-1">
           {p.top.map((t) => (
@@ -78,17 +82,17 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
           ))}
         </div>
       )}
-      {p.mode === "duel" && <p className="mt-1 text-center text-[9px] text-primary-foreground/70">Menang {p.wins} · Kalah {p.losses}</p>}
+      {p.mode === "duel" && <p className="mt-1 text-center text-[9px] text-primary-foreground/70">{L("Menang")} {p.wins} · {L("Kalah")} {p.losses}</p>}
       <div className="mt-1.5 grid grid-cols-2 gap-1">
         <button type="button" onClick={practiceReset} className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95">
           <RotateCcw className="size-3" /> RESET
         </button>
         <button type="button" onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
           className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}>
-          {p.mode === "dummy" ? <><Swords className="size-3" /> DUEL</> : <><Dumbbell className="size-3" /> SAMSAK</>}
+          {p.mode === "dummy" ? <><Swords className="size-3" /> DUEL</> : <><Dumbbell className="size-3" /> {L("SAMSAK")}</>}
         </button>
         <button type="button" onClick={leavePractice} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
-          <LogOut className="size-3" /> KELUAR ARENA
+          <LogOut className="size-3" /> {L("KELUAR ARENA")}
         </button>
       </div>
       {p.gil && <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold text-[#ffd257]"><Zap className="size-3" /> GILGAMESH FULL POWER</p>}
@@ -98,6 +102,7 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
 
 /** REVISI Gym Mode: "Boss Training Panel" yang bisa dilipat di pojok kanan atas. */
 export function BossTrainingPanel({ p }: { p: PracticeHud }) {
+  useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const [open, setOpen] = useState(true);
   const AIS: { id: PracticeHud["ai"]; label: string }[] = [
     { id: "passive", label: "Passive Dummy" }, { id: "spar", label: "Telegraphed Sparring" }, { id: "rival", label: "Rival Overdrive" },
@@ -112,17 +117,17 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
       {open && (
         <div className="flex flex-col gap-2 border-t border-emerald-400/20 p-2">
           <div className="flex items-center justify-between text-[9px] font-bold">
-            <span className="text-primary-foreground/70">FASE {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}</span>
+            <span className="text-primary-foreground/70">{L("FASE")} {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}</span>
             {p.skill > 0 && <span className="truncate pl-2 text-[#F59E0B]">{p.skill}. {ENKIDU.names[p.skill]}</span>}
           </div>
           {p.shield > 0 && (
             <div>
-              <p className="flex items-center gap-1 text-[9px] font-bold text-[#F59E0B]"><Shield className="size-3" /> PERISAI BUMI</p>
+              <p className="flex items-center gap-1 text-[9px] font-bold text-[#F59E0B]"><Shield className="size-3" /> {L("PERISAI BUMI")}</p>
               <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/15"><div className="h-full bg-linear-to-r from-[#10B981] to-[#F59E0B]" style={{ width: `${Math.round(p.shield * 100)}%` }} /></div>
             </div>
           )}
           <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">Status AI Boss</p>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">{L("Status AI Boss")}</p>
             <div className="flex flex-col gap-1">
               {AIS.map((a) => (
                 <button key={a.id} type="button" onClick={() => practiceAI(a.id)}
@@ -133,7 +138,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
             </div>
           </div>
           <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">Uji Skill</p>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">{L("Uji Skill")}</p>
             <div className="grid grid-cols-6 gap-1">
               {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
                 <button key={n} type="button" title={ENKIDU.names[n]} onClick={() => practiceSkill(n)}
@@ -146,13 +151,13 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
           {p.gil && (
             <button type="button" onClick={() => practiceAuto(!p.auto)}
               className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}>
-              {p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU"}
+              {L(p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU")}
             </button>
           )}
           {p.gil && p.canClash && !p.auto && (
             <button type="button" onClick={practiceClashStart}
               className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95">
-              ⚔ ADU KEKUATAN vs ENKIDU
+              {L("⚔ ADU KEKUATAN vs ENKIDU")}
             </button>
           )}
           <div className="grid grid-cols-2 gap-1">
@@ -161,7 +166,7 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
               {p.tele ? <Eye className="size-3" /> : <EyeOff className="size-3" />} TELEGRAPH {p.tele ? "ON" : "OFF"}
             </button>
             <button type="button" onClick={practiceBossReset} className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95">
-              <RefreshCw className="size-3" /> RESET BOSS
+              <RefreshCw className="size-3" /> {L("RESET BOSS")}
             </button>
           </div>
         </div>
@@ -174,6 +179,7 @@ const CLASH_CSS = `
 @keyframes clashPulse{0%,100%{transform:scale(1);box-shadow:0 0 18px 6px rgba(255,210,80,.7),0 0 40px 14px rgba(16,185,129,.45)}50%{transform:scale(1.07);box-shadow:0 0 30px 12px rgba(255,230,140,.95),0 0 60px 22px rgba(220,30,30,.55)}}`;
 /** REVISI GYM: peringatan & tombol khusus ADU KEKUATAN (Gate of Babylon vs Age of Babylon → Enuma Elish vs Enuma Elish). */
 export function ClashPrompt({ p }: { p: PracticeHud }) {
+  useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const c = p.clash;
   if (!c) return null;
   const C = ENKIDU.clash;
@@ -184,7 +190,7 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
     return (
       <div className="pointer-events-none absolute bottom-44 right-3 z-30">
         <p className={`rounded-md border px-2 py-1 text-right font-display text-[10px] font-black tracking-wider shadow ${w ? "border-[#ffd257]/70 bg-[#5a4008]/80 text-[#fff1c0]" : "border-emerald-300/70 bg-emerald-950/80 text-emerald-100"}`}>
-          {w ? "GATE OF BABYLON MENDOMINASI! ENKIDU −50% HP" : "AGE OF BABYLON MENANG! GILGAMESH JATUH −50% HP"}
+          {L(w ? "GATE OF BABYLON MENDOMINASI! ENKIDU −50% HP" : "AGE OF BABYLON MENANG! GILGAMESH JATUH −50% HP")}
         </p>
       </div>
     );
@@ -201,13 +207,13 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
       <style>{CLASH_CSS}</style>
       {ask && (
         <p className="rounded-md border border-red-400/60 bg-red-950/70 px-2 py-0.5 text-right font-display text-[9px] font-black tracking-wider text-red-100 shadow">
-          {c.ph === 0 ? "⚠ ENKIDU MENGAJAK ADU KEKUATAN!" : "⚠ ENKIDU MENARIK ENUMA ELISH DARI BUMI!"} · {left} DTK
+          {L(c.ph === 0 ? "⚠ ENKIDU MENGAJAK ADU KEKUATAN!" : "⚠ ENKIDU MENARIK ENUMA ELISH DARI BUMI!")} · {left} {L("DTK")}
         </p>
       )}
       <button type="button" onPointerDown={(ev) => { ev.preventDefault(); practiceClashButton(); }}
         style={{ animation: "clashPulse 0.9s ease-in-out infinite" }}
         className={`pointer-events-auto rounded-full border-2 px-4 py-2 font-display text-[11px] font-black tracking-[0.12em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}>
-        {c.ph === 0 ? "ADU GATE OF BABYLON" : c.ph === 2 ? "ENUMA ELISH" : "TEKAN BERULANG!"}
+        {L(c.ph === 0 ? "ADU GATE OF BABYLON" : c.ph === 2 ? "ENUMA ELISH" : "TEKAN BERULANG!")}
       </button>
       {mash && <ClashMeter bal={c.bal ?? 0} />}
     </div>
@@ -229,6 +235,7 @@ const EA_RING_CSS = `
 @keyframes eaBolt{0%,100%{opacity:0}8%,22%{opacity:1}30%{opacity:.2}38%{opacity:.95}50%{opacity:0}}`;
 /** Cincin Energi Ea di sekeliling tombol Q Gilgamesh. Mengisi merah-emas; penuh = aura emas & merah + petir hitam. */
 export function EaEnergyRing({ energy, unlocked, pos }: { energy: number; unlocked: boolean; pos: string }) {
+  useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const f = Math.max(0, Math.min(1, energy / 100));
   const full = unlocked && f >= 1;
   const R = 36, C = 2 * Math.PI * R;
@@ -258,7 +265,7 @@ export function EaEnergyRing({ energy, unlocked, pos }: { energy: number; unlock
       {unlocked && !full && (
         <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-1.5 text-[9px] font-black tabular-nums text-red-300">EA {Math.floor(f * 100)}%</span>
       )}
-      {full && <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-1.5 text-[9px] font-black text-[#ffd257]">EA PENUH</span>}
+      {full && <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-1.5 text-[9px] font-black text-[#ffd257]">{L("EA PENUH")}</span>}
     </span>
   );
 }
