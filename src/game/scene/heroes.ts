@@ -1414,7 +1414,7 @@ function gilArsenal(foreR: THREE.Object3D, foreL: THREE.Object3D) {
   return { list: [sword, spear, axe, keris, bow], setString };
 }
 
-export function gilgamesh(): HeroView & { rig: Rig } {
+export function gilgamesh(): HeroView & { rig: Rig; shins: THREE.Object3D[]; fores: THREE.Object3D[] } {
   // REVISI HD (referensi Fate/Extella & artwork zirah emas): wajah tajam mata merah, rambut emas disisir ke atas-belakang
   // berjumbai runcing + beberapa helai jatuh di dahi, anting emas, zirah emas berlapis (dada bergaris navy, pauldron bulat
   // besar 3 lapis, gauntlet & greave emas), dalaman navy, KAIN MERAH panjang di pinggang yang berkibar lentur (SkinnedMesh + pegas).
@@ -1644,7 +1644,7 @@ export function gilgamesh(): HeroView & { rig: Rig } {
     }
   }
   let eaSc=0;
-  return {root:r.root,rig:r,update(g,a,emit){r.body.rotation.y=0;
+  return {root:r.root,rig:r,shins,fores,update(g,a,emit){r.body.rotation.y=0;
     const hero=Array.isArray((g as Partial<Game>).heroes);
     const dt=Math.min(1/30,Math.max(1/240,a.dt||1/60)),t=a.t,mv=a.mv,still=1-Math.min(1,mv*2.5);
     const clc=hero?(g as Game).practice?.clash??null:null,clFake=hero?clashPlayableEa(g as Game):null,clOn=!!clc&&clc.ph>0&&!clFake;
