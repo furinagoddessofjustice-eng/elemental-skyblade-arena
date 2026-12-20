@@ -1,5 +1,6 @@
 // FILE: src/game/Hud.tsx  (salin SELURUH isi di bawah ini, ganti total isi file src/game/Hud.tsx)
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from "react";
+import { createPortal } from "react-dom";
 import {
   Heart,
   Mountain,
@@ -65,6 +66,7 @@ import { BossTrainingPanel, ClashPrompt, EaEnergyRing, PracticeMeter, PracticePa
 import { beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
+import { L as LG } from "./i18nGame";
 
 const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: string }[] = [
   { icon: Snowflake, text: "text-cryo", ring: "border-cryo", bg: "bg-cryo", title: "Cryo Blade" },
@@ -832,8 +834,8 @@ function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode
   return <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-holy">{icon}{children}</p>;
 }
 const CULTURE_TINT: Record<Culture, string> = {
-  celtic: "text-emerald-300 border-emerald-400/50", arabian: "text-amber-300 border-amber-400/50", chinese: "text-red-300 border-red-400/50",
-  japanese: "text-pink-300 border-pink-400/50", persian: "text-sky-300 border-sky-400/50",
+  babylonian: "text-sky-300 border-sky-400/50", arabian: "text-amber-300 border-amber-400/50",
+  desert: "text-orange-300 border-orange-400/50", sufi: "text-emerald-300 border-emerald-400/50",
 };
 
 /** Pengaturan: grafis, penerangan, volume, musik + pilihan lagu tema lobby, bahasa, FPS. Tersimpan otomatis. */
@@ -906,7 +908,37 @@ function SettingsPanel() {
         {t("fps")}
         <input type="checkbox" checked={st.showFps} onChange={(e) => st.set({ showFps: e.target.checked })} className="size-4 accent-amber-400" />
       </label>
+      <CreditsButton />
     </div>
+  );
+}
+
+/** REVISI v5: tombol kecil Credit — siapa pembuat game ini. */
+function CreditsButton() {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="mx-auto mt-1 flex items-center gap-1.5 rounded-full border border-holy/40 bg-ink/60 px-3 py-1 text-[10px] font-bold tracking-[0.2em] text-holy/90 active:scale-95">
+        <Sparkles className="size-3" /> {t("credits")}
+      </button>
+      {open && createPortal(
+        <div className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm" role="dialog" aria-label={t("credits")} onClick={() => setOpen(false)}>
+          <div className="tob-glass relative w-full max-w-xs rounded-2xl border border-holy/50 px-6 py-6 text-center" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="absolute top-2 end-2 flex size-7 items-center justify-center rounded-full border border-primary-foreground/25 text-primary-foreground/80 active:scale-90"><X className="size-3.5" /></button>
+            <p className="font-display text-[10px] font-black tracking-[0.35em] text-holy/80">{t("credits")}</p>
+            <div className="mx-auto my-3 h-px w-24 bg-gradient-to-r from-transparent via-holy to-transparent" />
+            <p className="text-[10px] tracking-[0.25em] text-primary-foreground/60 uppercase">{t("createdBy")}</p>
+            <p className="mt-2 font-display text-lg font-black tracking-wide text-primary-foreground" dir="ltr">Firman Maula Rosyadi</p>
+            <p className="my-1 text-sm text-pink-300">&amp;</p>
+            <p className="font-display text-lg font-black tracking-wide text-[#a6ec5c]" dir="ltr">Rukkhadevata</p>
+            <p className="mt-3 text-[10px] italic text-primary-foreground/60">{t("withLove")} 💞</p>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -933,24 +965,6 @@ function NowPlaying() {
   );
 }
 
-/** Party di dok bawah-kiri: tiga bingkai hero berwarna elemen. */
-function PartyDock({ onOpen }: { onOpen: () => void }) {
-  const party = useHud((st) => st.party);
-  const { t } = useT();
-  return (
-    <button type="button" onClick={onOpen} className="tob-glass pointer-events-auto flex items-center gap-1.5 rounded-2xl px-2 py-1.5 active:scale-[0.98]" aria-label={t("heroParty")}>
-      <span className="px-1 text-[8px] font-bold tracking-[0.25em] text-holy">{t("partyCount")}</span>
-      {Array.from({ length: PARTY_SIZE }, (_, k) => {
-        const i = party[k]; const L = i !== undefined ? LOOK[i] : undefined; const h = i !== undefined ? HEROES[i] : undefined;
-        return (
-          <span key={k} className={`relative flex size-9 items-center justify-center rounded-full border-2 bg-ink/80 ${L ? L.ring : "border-dashed border-primary-foreground/30"}`} title={h?.name}>
-            {L ? <L.icon className={`size-4 ${L.text}`} /> : <Plus className="size-3.5 text-primary-foreground/40" />}
-          </span>
-        );
-      })}
-    </button>
-  );
-}
 
 /** REVISI LOBBY v2 (gaya MMORPG modern): latar = arena 3D sesuai lagu tema, logo + menu ubin di kiri,
  *  panel kaca di kanan, party & pemutar musik di dok bawah. Arab otomatis RTL. */
@@ -1040,8 +1054,8 @@ function MainMenu() {
 
       {/* dok bawah: party & pemutar musik */}
       <div className="lobby-dock absolute z-10 flex items-end justify-between gap-2" dir="ltr">
-        <div className={rtl ? "order-2" : ""}><PartyDock onOpen={() => open("party")} /></div>
-        <div className={rtl ? "order-1" : ""}><NowPlaying /></div>
+        {/* REVISI v5: dok party dihapus — party & hero cukup di menu PARTY */}
+        <div className={rtl ? "me-auto" : "ms-auto"}><NowPlaying /></div>
       </div>
 
       {panel !== "home" && (
@@ -1313,7 +1327,7 @@ export function Hud() {
   if (s.phase === "victory")
     return (
       <Overlay
-        title={s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat"}
+        title={LG(s.kingWin ? "Trial of Humanity Dimenangkan" : s.bossTest ? "World Boss Ditaklukkan" : "Dunia Babylonia Selamat")}
         sub={`${t("stageClear")} · ${t("floor")} ${s.wave} · ${s.kills} ${t("enemiesDefeated")}`}
         cta={t("toLobby")}
         onCta={() => { if (s.kingWin) markChapterCleared(CHAPTERS[CHAPTERS.length - 1]!.id); handleExitToMenu(); }}
@@ -1321,10 +1335,10 @@ export function Hud() {
         {!s.kingWin && <BossTestMenu />}
         <p className="max-w-sm text-sm text-primary-foreground/90">
           {s.kingWin
-            ? <><span className="block font-display text-base italic text-holy">“{KING.text.win}”</span><span className="mt-2 block">Gilgamesh (Sovereign) kini terbuka permanen di tim-mu.</span></>
+            ? <><span className="block font-display text-base italic text-holy">“{LG(KING.text.win)}”</span><span className="mt-2 block">{LG("Gilgamesh (Sovereign) kini terbuka permanen di tim-mu.")}</span></>
             : s.bossTest
-            ? "Latihan selesai"
-            : "Keempat World Boss telah ditaklukkan dan cahaya fajar kembali menyinari arena langit."}
+            ? LG("Latihan selesai")
+            : LG("Keempat World Boss telah ditaklukkan dan cahaya fajar kembali menyinari arena langit.")}
         </p>
         {s.stacks > 0 && <p className="text-sm font-bold text-holy">Boss Slayer Ascension ×{s.stacks}</p>}
       </Overlay>
@@ -1356,7 +1370,7 @@ export function Hud() {
         <button
           type="button"
           onClick={() => setShowBuffs((v) => !v)}
-          aria-label="Lihat buff aktif"
+          aria-label={LG("Lihat buff aktif")}
           aria-expanded={showBuffs}
           className={`relative flex size-8 items-center justify-center rounded-xl border bg-ink/55 backdrop-blur-sm transition-transform active:scale-90 ${showBuffs ? "border-holy text-holy" : "border-primary-foreground/25 text-primary-foreground"}`}
         >
@@ -1366,15 +1380,15 @@ export function Hud() {
       </div>
       {showBuffs && (
         <div className="combat-practice pointer-events-auto absolute z-30 mt-8 w-56 rounded-xl border border-holy/30 bg-ink/85 p-2.5 text-left text-[10px] shadow-xl backdrop-blur-md">
-          <p className="mb-1 font-display text-[10px] font-black tracking-[0.2em] text-holy">BUFF AKTIF</p>
-          {s.envLabel && <p className="truncate text-primary-foreground/70">{s.envLabel}</p>}
-          <p className="text-primary-foreground/70">{s.kills} musuh dikalahkan</p>
+          <p className="mb-1 font-display text-[10px] font-black tracking-[0.2em] text-holy">{LG("BUFF AKTIF")}</p>
+          {s.envLabel && <p className="truncate text-primary-foreground/70">{LG(s.envLabel)}</p>}
+          <p className="text-primary-foreground/70">{s.kills} {LG("musuh dikalahkan")}</p>
           {s.stacks > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sparkles className="size-3" /> Boss Slayer Ascension ×{s.stacks}</p>}
           {s.covenant > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sparkles className="size-3 text-amber-300" /> CR +{RIN_E.critRate * 100}% · CDM +{RIN_E.critDamage * 100}% · {Math.ceil(s.covenant)}s</p>}
           {s.pegasus > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-holy"><Sun className="size-3 text-amber-300" /> Pegasus · {Math.ceil(s.pegasus)}s</p>}
-          {s.akasha > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-[#a6ec5c]"><Leaf className="size-3" /> Akasha Blessing: Kec. serang +25% · Damage +20% · CD E −2s · {Math.ceil(s.akasha)}s</p>}
-          {s.sanctuary > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-[#a6ec5c]"><Link className="size-3" /> Segel Irminsul · Damage tim −20% · {Math.ceil(s.sanctuary)}s</p>}
-          {!hasBuff && <p className="mt-1 text-primary-foreground/50">Belum ada buff aktif.</p>}
+          {s.akasha > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-[#a6ec5c]"><Leaf className="size-3" /> {LG("Akasha Blessing: Kec. serang +25% · Damage +20% · CD E −2s")} · {Math.ceil(s.akasha)}s</p>}
+          {s.sanctuary > 0 && <p className="mt-1 flex items-center gap-1 font-bold text-[#a6ec5c]"><Link className="size-3" /> {LG("Segel Irminsul · Damage tim −20%")} · {Math.ceil(s.sanctuary)}s</p>}
+          {!hasBuff && <p className="mt-1 text-primary-foreground/50">{LG("Belum ada buff aktif.")}</p>}
         </div>
       )}
 
@@ -1383,7 +1397,7 @@ export function Hud() {
         <Button
           variant="ghost"
           type="button"
-          aria-label="Jeda Permainan"
+          aria-label={LG("Jeda Permainan")}
           onClick={handlePause}
           className="flex size-9 items-center justify-center rounded-xl border border-primary-foreground/30 bg-ink/55 p-0 text-primary-foreground shadow-md backdrop-blur-sm transition-transform hover:border-holy hover:bg-ink active:scale-90"
         >
@@ -1406,7 +1420,7 @@ export function Hud() {
               disabled={lockedHero}
               title={h.name}
               type="button"
-              aria-label={`Ganti ke ${h.name}`}
+              aria-label={`${LG("Ganti ke")} ${h.name}`}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 initAudio();
@@ -1442,7 +1456,7 @@ export function Hud() {
         <div className="combat-boss absolute left-1/2 z-10 -translate-x-1/2">
           <div className="flex items-end justify-between gap-2 px-0.5">
             <p className="truncate font-display text-[11px] font-black tracking-[0.18em] text-primary-foreground drop-shadow">
-              {s.boss.name.toUpperCase()}
+              {LG(s.boss.name).toUpperCase()}
             </p>
             {s.boss.maxLives > 1 && (
               <div className="flex shrink-0 gap-0.5" aria-label={`Nyawa ${s.boss.lives} dari ${s.boss.maxLives}`}>
@@ -1463,23 +1477,23 @@ export function Hud() {
             <p className="mt-0.5 text-center text-[9px] font-bold text-holy">BREAK · {s.boss.staggerT.toFixed(1)}s</p>
           ) : s.bossWarn ? (
             <p key={s.bossWarn} className="mx-auto mt-1 w-fit max-w-full truncate rounded-md border border-holy/40 bg-ink/70 px-2 py-0.5 text-center text-[9px] font-black tracking-wide text-holy">
-              ⚠ {s.bossWarn}
+              ⚠ {LG(s.bossWarn)}
             </p>
           ) : s.bossAttack ? (
-            <p className="mt-0.5 truncate text-center text-[9px] font-bold text-amber-300 drop-shadow">{s.bossAttack}</p>
+            <p className="mt-0.5 truncate text-center text-[9px] font-bold text-amber-300 drop-shadow">{LG(s.bossAttack)}</p>
           ) : null}
           {/* Dialog boss & banner ditumpuk RAPI di bawah bar HP boss (satu kolom, tidak saling menimpa / menutupi layar) */}
           {s.bossLine && (
             <div key={s.bossLine.sub} className="mx-auto mt-1 w-fit max-w-full animate-in rounded-md border border-holy/50 bg-ink/65 px-2 py-0.5 text-center duration-300 fade-in">
               <p className="truncate text-[9px] leading-tight">
-                <span className="mr-1 font-display font-black tracking-widest text-red-400">{s.bossLine.text}</span>
-                <span className="font-bold italic text-holy/90">“{s.bossLine.sub}”</span>
+                <span className="mr-1 font-display font-black tracking-widest text-red-400">{LG(s.bossLine.text)}</span>
+                <span className="font-bold italic text-holy/90">“{LG(s.bossLine.sub)}”</span>
               </p>
             </div>
           )}
           {s.banner && (
             <p key={s.banner} className="mx-auto mt-1 w-fit max-w-full animate-in truncate rounded-md bg-ink/45 px-2 py-0.5 text-center font-display text-[10px] font-black tracking-widest text-holy drop-shadow duration-300 fade-in">
-              {s.banner}
+              {LG(s.banner)}
             </p>
           )}
         </div>
@@ -1490,8 +1504,8 @@ export function Hud() {
         <div key={s.bossLine.sub} className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center px-4 animate-in duration-300 fade-in slide-in-from-top-2">
           <div className="relative max-w-sm rounded-xl border border-holy/70 bg-ink/75 px-4 pt-4 pb-2 shadow-[0_0_20px_rgba(255,60,40,0.35)] backdrop-blur-sm">
             <span className="absolute -top-2.5 left-3 rounded-md border border-holy bg-gradient-to-r from-amber-400 via-holy to-amber-500 px-2 py-0.5 font-display text-[9px] font-black tracking-[0.3em] text-ink">GILGAMESH</span>
-            <p className="text-center font-display text-xl font-black tracking-widest text-red-500 drop-shadow-[0_2px_8px_rgba(255,0,0,0.6)] sm:text-2xl">{s.bossLine.text}</p>
-            <p className="mt-0.5 text-center text-[10px] font-bold italic text-holy sm:text-xs">“{s.bossLine.sub}”</p>
+            <p className="text-center font-display text-xl font-black tracking-widest text-red-500 drop-shadow-[0_2px_8px_rgba(255,0,0,0.6)] sm:text-2xl">{LG(s.bossLine.text)}</p>
+            <p className="mt-0.5 text-center text-[10px] font-bold italic text-holy sm:text-xs">“{LG(s.bossLine.sub)}”</p>
           </div>
         </div>
       )}
@@ -1500,7 +1514,7 @@ export function Hud() {
       {s.banner && !s.boss && (
         <div key={s.banner} className="absolute inset-x-0 top-[24%] flex animate-in justify-center px-4 text-center duration-300 fade-in zoom-in-90">
           <span className="max-w-[80vw] rounded-lg bg-ink/45 px-3 py-1 font-display text-sm font-black tracking-widest text-holy drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] sm:text-xl">
-            {s.banner}
+            {LG(s.banner)}
           </span>
         </div>
       )}
@@ -1536,7 +1550,7 @@ export function Hud() {
         {/* Rukkhadevata: Segel Irminsul (−20% damage tim) & Akasha Blessing — satu baris hijau daun, tidak menumpuk */}
         {(s.sanctuary > 0 || s.akasha > 0) && (
           <div className="mt-0.5 flex items-center justify-between gap-2 px-0.5 text-[9px] font-bold text-[#a6ec5c] drop-shadow">
-            <span>{s.sanctuary > 0 ? `Segel Irminsul −20% ${s.sanctuary.toFixed(1)}s` : ""}</span>
+            <span>{s.sanctuary > 0 ? `${LG("Segel Irminsul")} −20% ${s.sanctuary.toFixed(1)}s` : ""}</span>
             <span>{s.akasha > 0 ? `Akasha ${s.akasha.toFixed(1)}s` : ""}</span>
           </div>
         )}
@@ -1547,10 +1561,10 @@ export function Hud() {
           </div>
         )}
         {s.firmanSword > 0 && (
-          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#7cc8ff] drop-shadow">Pedang Hitam · auto kritikal {s.firmanSword.toFixed(1)}s</div>
+          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#7cc8ff] drop-shadow">{LG("Pedang Hitam · auto kritikal")} {s.firmanSword.toFixed(1)}s</div>
         )}
         {s.active === 10 && s.xbalAura > 0 && (
-          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff8a3a] drop-shadow">Aura Api Purba · 7 jurus · reaksi Pyro {s.xbalAura.toFixed(1)}s</div>
+          <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff8a3a] drop-shadow">{LG("Aura Api Purba · 7 jurus · reaksi Pyro")} {s.xbalAura.toFixed(1)}s</div>
         )}
         {/* HERO BARU Heracles — God Hand: 11 orb kebangkitan (total 12 nyawa), orb padam satu per satu tiap bangkit */}
         {s.party.includes(11) && (
@@ -1569,7 +1583,7 @@ export function Hud() {
         )}
         {s.active === 11 && (s.hercRage > 0 || s.hercGuard) && (
           <div className="mt-0.5 px-0.5 text-[9px] font-bold text-[#ff5a4a] drop-shadow">
-            {s.hercRage > 0 ? `Frenzied Rampage · Super Armor ${s.hercRage.toFixed(1)}s` : "Eye of the Mind · siap menangkis"}
+            {s.hercRage > 0 ? `Frenzied Rampage · Super Armor ${s.hercRage.toFixed(1)}s` : LG("Eye of the Mind · siap menangkis")}
           </div>
         )}
       </div>
