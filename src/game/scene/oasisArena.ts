@@ -608,23 +608,30 @@ export function createOasisArena(R: number) {
         }`,
     }));
     rm.frustumCulled = false; group.add(rm);
-    // REVISI URUK HD: tiga jembatan batu nyata di atas lingkar Eufrat (sesuai collision engine).
+    // REVISI URUK HD v2: lima jembatan batu megah dengan ramp landai agar pemain tidak macet/tenggelam
     for (const br of UW.RIVER_BRIDGES) {
-      const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.RIVER_RING;
+      const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a);
       const [x, z] = UW.toWorld(c * mid, sn * mid), yaw = -UW.CITY_A + PI / 2 - br.a;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.9, RW * 2 + 13), new THREE.MeshLambertMaterial({ color: 0xcbb38b }));
+      const spanLen = UW.BRIDGE_HALF_L * 2 + 4;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.9, spanLen), new THREE.MeshLambertMaterial({ color: 0xd2bc94 }));
       deck.position.set(x, UW.BRIDGE_Y - 0.35, z); deck.rotation.y = yaw; group.add(deck);
-      const curbMat = new THREE.MeshLambertMaterial({ color: 0x8a6c48 });
+      const curbMat = new THREE.MeshLambertMaterial({ color: 0x2456b8 });
+      const goldMat = new THREE.MeshLambertMaterial({ color: 0xe0b048 });
       for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.1, RW * 2 + 12), curbMat);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, spanLen), curbMat);
         rail.position.set(x + Math.cos(yaw) * side * (br.w - 0.45), UW.BRIDGE_Y + 0.45, z - Math.sin(yaw) * side * (br.w - 0.45));
         rail.rotation.y = yaw; group.add(rail);
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, spanLen + 0.2), goldMat);
+        topRail.position.set(x + Math.cos(yaw) * side * (br.w - 0.45), UW.BRIDGE_Y + 1.05, z - Math.sin(yaw) * side * (br.w - 0.45));
+        topRail.rotation.y = yaw; group.add(topRail);
       }
-      // batu penahan di kedua tepi sungai
+      // ramp landai & pilar penahan di kedua sisi jembatan
       for (const sign of [-1, 1]) {
-        const [bx, bz] = UW.toWorld(c * (mid + sign * (RW + 6)), sn * (mid + sign * (RW + 6)));
-        const abut = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2 + 2, 1.6, 4), curbMat);
-        abut.position.set(bx, UW.BRIDGE_Y - 0.75, bz); abut.rotation.y = yaw; group.add(abut);
+        const [bx, bz] = UW.toWorld(c * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)), sn * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)));
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xc4ac82 }));
+        ramp.position.set(bx, UW.BRIDGE_Y - 0.4, bz); ramp.rotation.y = yaw; group.add(ramp);
+        const abut = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2 + 2.5, 2.2, 4), curbMat);
+        abut.position.set(bx, UW.BRIDGE_Y - 0.95, bz); abut.rotation.y = yaw; group.add(abut);
       }
     }
     // alang-alang, kurma & batu di tebing
