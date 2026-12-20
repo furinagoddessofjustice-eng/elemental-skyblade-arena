@@ -827,6 +827,28 @@ export function cityFloor(f: number, s: number): number {
     }
   return y;
 }
+/** REVISI URUK HD v4: SATU sumber tinggi permukaan tanah kota untuk GAMBAR & TABRAKAN (dulu lempeng tanah digambar rata di
+ *  CY sementara lantai jelajah memakai medan gurun → karakter tenggelam di ladang/tepi sungai, dan sungai tertutup tanah).
+ *  Rata CY sampai FLAT_R, lalu melandai mulus ke medan gurun di CITY_GROUND_R; lembah tebing sungai (tanggul rata di jalur jembatan). */
+export function urukSurfaceY(x: number, z: number): number {
+  const [f, s] = toLocal(x, z),
+    r = Math.hypot(f, s);
+  const g = groundY(x, z);
+  if (r >= CITY_GROUND_R) return g;
+  let y = CY;
+  if (r > FLAT_R) {
+    const e = (r - FLAT_R) / (CITY_GROUND_R - FLAT_R);
+    y = Math.max(CY * (1 - e) + g * e, g);
+  }
+  const rd = riverDist(x, z);
+  if (rd < RIVER_HALF_W + 8) {
+    let m = 1 - sm(RIVER_HALF_W - 3, RIVER_HALF_W + 7, rd);
+    const bc = bridgeCorridor(x, z);
+    if (bc > 0) m *= 1 - bc * sm(RIVER_HALF_W - 1, RIVER_HALF_W + 2.5, rd);
+    y = y * (1 - m) - 2.6 * m;
+  }
+  return y;
+}
 /** tinggi lantai dunia jelajah pada titik dunia (x,z) */
 export function exploreFloor(x: number, z: number): number {
   const d = Math.hypot(x, z);
@@ -841,8 +863,11 @@ export function exploreFloor(x: number, z: number): number {
   }
   const [f, s] = toLocal(x, z);
   const c = cityFloor(f, s);
-  const g = Math.max(0, groundY(x, z));
-  return c === -Infinity ? g : c >= BLOCK ? c : Math.max(c, g);
+  if (c >= BLOCK) return c;
+  if (Math.hypot(f, s) >= CITY_GROUND_R) return Math.max(0, groundY(x, z));
+  // REVISI URUK HD v4: lantai = permukaan tanah yang DIGAMBAR (urukSurfaceY); benda/jembatan/teras di atasnya tetap menang
+  const sy = urukSurfaceY(x, z);
+  return Math.max(0, c === -Infinity ? sy : c <= CY + 1e-3 ? Math.min(c, sy) : c);
 }
 const _cand: [number, number][] = [];
 /** langkah pemain dari (ox,oz) ke (nx,nz) — tidak menembus dinding, bisa naik tangga, MENGGESER menyusuri dinding
