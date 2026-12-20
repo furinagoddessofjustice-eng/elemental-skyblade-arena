@@ -4411,7 +4411,8 @@ function heracles(): HeroView {
   }
   // ---- REVISI v4 GAGANG (referensi): batang genggam di sisi lubang dibalut kain MIRING rapat, lalu di atas lubang
   // gagang atas yang lebar menyatu dan MERUNCING ke atas, melengkung sedikit, seluruhnya dibalut kain gelap berlapis.
-  const GRIP = 0x4a4e60, GRIP2 = 0x6a6f86, GRIP3 = 0x2c2f3c;
+  // REVISI v5: plester/kain dibuat lebih GELAP seperti referensi
+  const GRIP = 0x2b2d35, GRIP2 = 0x3d404c, GRIP3 = 0x1b1c22;
   // batang genggam (menutup sisi punggung lubang) — tangan memegang di sini
   wp.add(new THREE.CylinderGeometry(0.05, 0.054, 0.66, 12), GRIP, [-0.062, -0.28, 0]);
   for (let k = 0; k < 17; k++) {
@@ -4419,7 +4420,8 @@ function heracles(): HeroView {
     wp.add(tor(0.054, 0.012, TAU, 12), k % 3 === 1 ? GRIP2 : GRIP3, [-0.062, y, 0], [PI / 2, 0.42, 0], [1, 0.95, 1]);
   }
   // gagang atas: tabung lebar yang MERUNCING & sedikit melengkung ke atas, berbalut pita kain miring
-  const HP: [number, number, number][] = [[0.0, -0.6, 0], [0.012, -0.8, 0], [0.04, -1.0, 0], [0.085, -1.18, 0]];
+  // REVISI v5: gagang atas hampir LURUS (sebelumnya terlalu bengkok), hanya condong sedikit seperti referensi
+  const HP: [number, number, number][] = [[0.0, -0.6, 0], [0.004, -0.8, 0], [0.01, -1.0, 0], [0.02, -1.18, 0]];
   wp.add(taper(HP, 0.1, 0.04, 18, 14), GRIP);
   const hc = new THREE.CatmullRomCurve3(HP.map((q) => new THREE.Vector3(...q)));
   for (let k = 0; k < 15; k++) {
@@ -4427,8 +4429,8 @@ function heracles(): HeroView {
     wp.add(tor(rr + 0.004, 0.011, TAU, 14), k % 3 === 2 ? GRIP2 : GRIP3, [c.x, c.y, 0], [PI / 2, k % 2 ? 0.45 : -0.35, 0], [1, 0.95, 1]);
   }
   // ujung gagang membulat + sobekan kain kecil
-  wp.add(sph(0.042, 10, 8), GRIP, [0.085, -1.18, 0], Z, [1, 1.2, 1])
-    .aim(shard(0.02, 0.1, 0.1), GRIP3, [0.07, -1.13, 0.03], [0.4, 1, 0.15]);
+  wp.add(sph(0.042, 10, 8), GRIP, [0.02, -1.18, 0], Z, [1, 1.2, 1])
+    .aim(shard(0.02, 0.1, 0.1), GRIP3, [0.01, -1.13, 0.03], [0.1, 1, 0.15]);
   // bingkai lubang: tepi batu menebal halus di cabang sisi tajam
   wp.add(taper([[0.12, -0.02, 0], [0.165, -0.24, 0], [0.12, -0.47, 0], [0.04, -0.62, 0]], 0.036, 0.026, 14, 8), BL3);
   wp.build(wepG);
@@ -4507,7 +4509,7 @@ function heracles(): HeroView {
       r.body.rotation.set(0, 0, 0);
       // REVISI v22: aura makin pekat tiap nyawa God Hand hilang; nyawa tinggal 1 → aura menyeramkan (penuh)
       const lostL = Math.max(0, HERC.god.lives - X.lives), lastLife = X.lives <= 1 && g.active === 11;
-      let auraK = rage ? 1.5 : lastLife ? 1.6 : 0.25 + lostL * 0.05, slashK = 0;
+      let auraK = rage ? 1.5 : lastLife ? 1.6 : 0.25 + lostL * 0.05, slashK = 0, basicAtk = false;
       const k = a.k, C = X.charge, G = X.guard, N = X.nine;
       const roarPose = (u: number) => {
         r.torso.rotation.x = mix(r.torso.rotation.x, -0.35, u); r.head.rotation.x = mix(r.head.rotation.x, -0.65, u);
@@ -4655,6 +4657,7 @@ function heracles(): HeroView {
         }
       } else if (k >= 0) {
         const s = a.step, rg = rage;
+        basicAtk = true; // REVISI v5: basic attack TANPA kilau merah di bilah
         const W = rg ? ((HERC.rage.hitAt[s % 6 as 0] ?? 0.08) / (HERC.rage.dur[s % 6 as 0] ?? 0.28)) : (HERC.atk.hitAt[s % HERC.atk.dmg.length as 0] / HERC.atk.dur[s % HERC.atk.dmg.length as 0]);
         const wind = sm(0, W * 0.85, k), cut = sm(W * 0.75, W + 0.1, k), rec = sm(0.7, 1, k);
         slashK = cut * (1 - rec);
@@ -4746,7 +4749,7 @@ function heracles(): HeroView {
         const front = Math.cos(f.rotation.y);
         f.rotation.x = (flare[i] ?? -0.06) - mv * 0.25 * front - legSw * 0.75 * Math.max(0, front) - legSw * 0.25 * Math.abs(Math.sin(f.rotation.y)) + Math.sin(t * 2.6 + i) * 0.03;
       });
-      bladeGlow.material.opacity = Math.max(G && G.ct < 0 ? 0.3 : 0, slashK * 0.75);
+      bladeGlow.material.opacity = basicAtk ? 0 : Math.max(G && G.ct < 0 ? 0.3 : 0, slashK * 0.75);
       // mata menyala lebih terang saat mengamuk
       const eg = (rage || N || lastLife ? 1 : 0.65) + Math.sin(t * 9) * 0.12;
       for (const s of eyeGlow) { s.material.opacity = eg; s.scale.setScalar(lastLife ? 0.22 : rage || N ? 0.16 : 0.11); }
