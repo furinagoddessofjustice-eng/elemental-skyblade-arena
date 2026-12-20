@@ -1495,14 +1495,19 @@ export const HERC = {
   scale: 1.9,
   atk: {
     /** REVISI v22: SEMUA serangan Heracles di-buff (HERO_DAMAGE 8 → 11 dan angka dasar ±+30%) */
-    dmg: [195, 215, 240, 500] as const,
-    dur: [0.56, 0.56, 0.62, 0.9] as const,
+    /** REVISI v4 ROMBAK COMBO: 4 tebasan beruntun (diagonal turun · balik naik · sapuan kanan · sapuan balik kiri) lalu
+     *  PAMUNGKAS: LOMPAT tinggi, pedang digenggam DUA TANGAN di atas kepala, menebas lurus dari atas & menghantam tanah. */
+    dmg: [160, 170, 180, 190, 460] as const,
+    dur: [0.56, 0.56, 0.6, 0.6, 1.1] as const,
     /** jeda ayunan → saat bilah mengenai (sinkron dengan animasi) */
-    hitAt: [0.2, 0.2, 0.24, 0.42] as const,
-    range: [5, 5, 5.4, 6] as const,
-    half: [1.1, 1.1, 1.6, 0.9] as const,
+    hitAt: [0.2, 0.2, 0.23, 0.23, 0.66] as const,
+    range: [5, 5, 5.4, 5.4, 6.2] as const,
+    half: [1.1, 1.1, 1.6, 1.6, 0.95] as const,
     slamR: 5.5,
-    knock: [0.8, 0.8, 1.2, 2] as const,
+    knock: [0.8, 0.8, 1.2, 1.2, 2.4] as const,
+    /** pamungkas: tinggi lompatan (fraksi tinggi tubuh, visual) & jarak maju selama melayang (m) */
+    jumpH: 1.25,
+    jumpFwd: 2.6,
   },
   /** serangan liar selama Frenzied Rampage (6 tebasan, jauh lebih cepat) */
   rage: {
@@ -1521,12 +1526,15 @@ export const HERC = {
   r: { dur: 1.5, swing: 0.9, rise: 0.16, hits: [0.16, 0.36, 0.64] as const, dmgs: [520, 430, 1400] as const, dmg: 1400, range: 7, half: 0.7, stun: 1.4, iframe: 0.5, whiff: 0.25, leap: 1.8, lunge: 2.4 },
   /** REVISI v22 T Frenzied Rampage (raungan super armor): + buff ATK `atk` (+45%) selama aktif & aura jauh lebih tebal */
   /** REVISI v3: + buff KECEPATAN SERANG `spd` (+40%) selama Frenzied Rampage */
-  t: { dur: 6, armor: 0.3, atk: 0.45, spd: 0.4 },
+  /** REVISI v4 NERF: buff ATK 45% → 30%, kecepatan serang 40% → 15% (terlalu cepat & animasi jadi aneh) */
+  t: { dur: 6, armor: 0.3, atk: 0.3, spd: 0.15 },
   q: { stance: 0.55, gap: 0.13, n: 9, raise: 0.5, slam: 0.2, after: 0.75, range: 7.5, ring: 3.2, leap: 4.2, dmg: 800, finDmg: 5500, finR: 9, waveR: 15, waveDmg: 1600 },
   /** REVISI v22 God Hand: tiap nyawa yang HILANG → Crit Rate +`crPer` (10%) & Crit DMG +`cdPer` (20%), dan life steal makin
    *  deras: tiap tebasan yang kena memulihkan (`lsBase` + nyawa hilang × `lsPer`) Max HP tim. Nyawa tinggal 1 → aura menyeramkan
    *  + life steal ekstra `lastLs`. */
-  god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2, crPer: 0.1, cdPer: 0.2, lsBase: 0.004, lsPer: 0.0035, lastLs: 0.015 },
+  /** REVISI v4 NERF BERTAHAP: kekuatan awal (12 nyawa penuh) hanya `base` (70%) dari damage dasar, naik +`atkPer` (6%) per
+   *  nyawa hilang → 11 nyawa hilang = 136%. Bonus kritikal per nyawa juga dikecilkan (10% → 5% rate, 20% → 10% DMG). */
+  god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2, base: 0.7, atkPer: 0.06, crPer: 0.05, cdPer: 0.1, lsBase: 0.004, lsPer: 0.0035, lastLs: 0.015 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
@@ -2707,6 +2715,10 @@ export const ENKIDU = {
     lockAt: 0.86,
     /** REVISI v3: rantai pengiring yang ikut melesat naik & menyusuri jalur rantai raksasa lalu ikut menghantam */
     escorts: 7,
+    /** REVISI v4: serangan rantai pengiring dari portal tanahnya sendiri selama tukikan sampai rantai raksasa habis:
+     *  tiap `period` dtk keluar dari portal baru (jarak pMin–pMax dari sasaran), memanjang `ext` dtk lalu menghantam titik
+     *  acak dalam radius `spread` dari pemain, menancap `hold`, ditarik kembali `ret`. Damage kecil (`dmg` × atk, radius `r`). */
+    esc: { period: 1.05, ext: 0.32, hold: 0.28, ret: 0.35, spread: 3.2, pMin: 7, pMax: 11, r: 2.2, dmg: 0.32 },
     /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu (conv) → JEDA berdenyut (gap) →
      *  badan rantai raksasa tumbuh dari titik menyatu ke atas sampai Enkidu (body) → energi emas di ujung (energy) →
      *  ujung tombak terbentuk. Ujung TIDAK muncul sebelum badan selesai. */
