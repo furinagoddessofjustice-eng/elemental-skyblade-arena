@@ -1,24 +1,22 @@
-// LOBBY: daftar lagu tema lobby (10 lagu · 5 budaya) + pemandangan arena yang menjadi latar lobby.
+// LOBBY: daftar lagu tema lobby (6 lagu Timur Tengah & Babilonia) + pemandangan arena yang menjadi latar lobby.
 // File ini sengaja TANPA dependensi audio/three agar bisa dibaca HUD, Game & audio sekaligus.
 import { create } from "zustand";
 import { useSettings } from "./settings";
 
-export type Culture = "celtic" | "arabian" | "chinese" | "japanese" | "persian";
-/** Latar lobby = indeks arena World Boss yang dirender di belakang menu. */
-export const CULTURE_SCENE: Record<Culture, number> = { celtic: 5, arabian: 7, chinese: 2, japanese: 6, persian: 3 };
-export const CULTURE_LABEL: Record<Culture, string> = { celtic: "Celtic", arabian: "Arabian", chinese: "Chinese", japanese: "Japanese", persian: "Persian" };
+export type Culture = "babylonian" | "arabian" | "desert" | "sufi";
+/** REVISI v5: latar lobby SATU saja → Arena Enkidu (oasis malam + kota Uruk di kejauhan, indeks 7).
+ *  Arena lain tidak dibangun di lobby sama sekali → lobby lebih ringan. */
+export const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7 };
+export const CULTURE_LABEL: Record<Culture, string> = { babylonian: "Babylonian", arabian: "Arabian", desert: "Desert · Darbuka", sufi: "Sufi" };
 
+/** REVISI v5: 6 lagu instrumental Timur Tengah & Babilonia (± 2–3 menit per lagu). Urutan HARUS sama dengan LOBBY_THEMES di audio.ts. */
 export const LOBBY_TRACK_INFO: { name: string; culture: Culture }[] = [
-  { name: "Mists of Avalon", culture: "celtic" },
-  { name: "Highland Dawn", culture: "celtic" },
-  { name: "Sands of Al-Andalus", culture: "arabian" },
-  { name: "Caravan of Stars", culture: "arabian" },
-  { name: "Jade Pavilion", culture: "chinese" },
-  { name: "Moonlit Lotus", culture: "chinese" },
-  { name: "Sakura Breeze", culture: "japanese" },
-  { name: "Dawn over Fuji", culture: "japanese" },
-  { name: "Gardens of Persepolis", culture: "persian" },
-  { name: "Nights of Isfahan", culture: "persian" },
+  { name: "Gates of Uruk", culture: "babylonian" },
+  { name: "Hanging Gardens", culture: "babylonian" },
+  { name: "Caravan of the Darbuka", culture: "desert" },
+  { name: "Whirling Dervish", culture: "sufi" },
+  { name: "Moon over the Euphrates", culture: "arabian" },
+  { name: "Lament of Ishtar", culture: "arabian" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
 
