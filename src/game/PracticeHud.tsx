@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { L } from "./i18nGame";
 import { useSettings } from "./settings";
-import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
+import { Activity, ChevronDown, ChevronUp, Compass, Dumbbell, Eye, EyeOff, LogOut, Map as MapIcon, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
+import { CX, CZ, PALACE, riverPath, toWorld, WALL_R, EXPLORE_R, OASIS_R, CDX, CDZ, GATE_D } from "./urukWorld";
 import { ENKIDU, HEROES } from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginPractice, leavePractice, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
+import { beginExplore, beginPractice, leavePractice, practiceExplore, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
 import { withLoading } from "./loading";
 
 const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
@@ -36,6 +37,14 @@ export function PracticePanel() {
         <span className="min-w-0">
           <span className="block font-display text-sm font-black tracking-wider">{L("SAMSAK ENKIDU")}</span>
           <span className="block text-[10px] text-primary-foreground/70">{L("Enkidu diam. Damage dihitung, HP-nya tidak berkurang.")}</span>
+        </span>
+      </button>
+      <button type="button" onClick={() => withLoading(L("Jelajah Kerajaan Uruk"), L("Arena Oasis → Gerbang Ishtar"), () => beginExplore())}
+        className="flex items-center gap-3 rounded-xl border border-sky-300/60 bg-sky-500/15 px-3 py-3 text-left active:scale-[0.98]">
+        <Compass className="size-6 shrink-0 text-sky-200" />
+        <span className="min-w-0">
+          <span className="block font-display text-sm font-black tracking-wider">{L("JELAJAH URUK")}</span>
+          <span className="block text-[10px] text-primary-foreground/70">{L("Jalan-jalan bebas: Gerbang Ishtar, pasar, ziggurat, istana Raja Gilgamesh & Siduri, ladang sampai Sungai Eufrat.")}</span>
         </span>
       </button>
       <button type="button" onClick={() => go("duel")}
@@ -90,6 +99,9 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
         <button type="button" onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
           className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}>
           {p.mode === "dummy" ? <><Swords className="size-3" /> DUEL</> : <><Dumbbell className="size-3" /> {L("SAMSAK")}</>}
+        </button>
+        <button type="button" onClick={() => practiceExplore(true)} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-sky-300/50 bg-sky-500/15 py-1 text-[9px] font-bold text-sky-100 active:scale-95">
+          <Compass className="size-3" /> {L("JELAJAH URUK")}
         </button>
         <button type="button" onClick={leavePractice} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
           <LogOut className="size-3" /> {L("KELUAR ARENA")}
@@ -267,5 +279,57 @@ export function EaEnergyRing({ energy, unlocked, pos }: { energy: number; unlock
       )}
       {full && <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-1.5 text-[9px] font-black text-[#ffd257]">{L("EA PENUH")}</span>}
     </span>
+  );
+}
+// ---------------------------------------------------------------- REVISI JELAJAH URUK: nama lokasi, percakapan & peta mini
+let _mapRiver = "";
+function mapRiver(sc: (x: number, z: number) => [number, number]) {
+  if (_mapRiver) return _mapRiver;
+  const pts = riverPath();
+  _mapRiver = pts.filter((_, i) => i % 6 === 0).map(([x, z], i) => { const [a, b] = sc(x, z); return `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`; }).join(" ");
+  return _mapRiver;
+}
+export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
+  useSettings((st) => st.lang);
+  const [map, setMap] = useState(true);
+  const S = 128, k = S / (EXPLORE_R * 2 + 20);
+  const sc = (x: number, z: number): [number, number] => [S / 2 + x * k, S / 2 + z * k];
+  const [cx, cz] = sc(CX, CZ), [px, pz] = sc(e.x, e.z), [ox, oz] = sc(0, 0);
+  const [gx, gz] = sc(CDX * GATE_D, CDZ * GATE_D);
+  const [kx, kz] = (() => { const [x, z] = toWorld(PALACE.throne.f, PALACE.throne.s); return sc(x, z); })();
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex flex-col items-center gap-1 px-4">
+        <span className="rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow">{L(e.zone)}</span>
+        {e.talk && <span className="max-w-md rounded-xl border border-primary-foreground/20 bg-ink/80 px-3 py-1.5 text-center text-[11px] leading-snug text-primary-foreground shadow-lg">{L(e.talk)}</span>}
+      </div>
+      <div className="pointer-events-auto absolute right-2 top-24 z-20 flex flex-col items-end gap-1.5">
+        <button type="button" onClick={() => setMap((v) => !v)} className="flex items-center gap-1 rounded-md border border-sky-300/40 bg-ink/75 px-2 py-1 text-[9px] font-bold text-sky-100 active:scale-95">
+          <MapIcon className="size-3" /> {L("PETA")}
+        </button>
+        {map && (
+          <svg width={S} height={S} className="rounded-xl border border-[#ffd257]/30 bg-[#2a2216]/85 shadow-xl">
+            <circle cx={S / 2} cy={S / 2} r={EXPLORE_R * k} fill="#5a4a32" opacity={0.55} />
+            <path d={mapRiver(sc)} stroke="#4aa0c8" strokeWidth={Math.max(2, 32 * k)} fill="none" strokeLinecap="round" opacity={0.9} />
+            <line x1={ox} y1={oz} x2={gx} y2={gz} stroke="#d8c49c" strokeWidth={2} />
+            <circle cx={ox} cy={oz} r={OASIS_R * k} fill="#c8a870" stroke="#ffd257" strokeWidth={1} />
+            <circle cx={cx} cy={cz} r={(WALL_R + 55) * k} fill="#5c7a38" opacity={0.6} />
+            <circle cx={cx} cy={cz} r={WALL_R * k} fill="#a88a60" stroke="#e8d4a8" strokeWidth={1.5} />
+            <circle cx={cx} cy={cz} r={78 * k} fill="none" stroke="#3a8ab0" strokeWidth={1.5} />
+            <rect x={cx - 3} y={cz - 3} width={6} height={6} fill="#e8bc58" />
+            <circle cx={kx} cy={kz} r={2.5} fill="#ff6060" />
+            <g transform={`translate(${px} ${pz}) rotate(${(-e.yaw * 180) / Math.PI + 180})`}>
+              <path d="M0,-5 L3.5,4 L0,2 L-3.5,4 Z" fill="#ffffff" stroke="#000" strokeWidth={0.6} />
+            </g>
+          </svg>
+        )}
+        <button type="button" onClick={() => practiceExplore(false)} className="flex items-center gap-1 rounded-md border border-holy/50 bg-holy/15 px-2 py-1 text-[9px] font-bold active:scale-95">
+          <Swords className="size-3" /> {L("KEMBALI KE ARENA")}
+        </button>
+        <button type="button" onClick={leavePractice} className="flex items-center gap-1 rounded-md border border-primary-foreground/20 bg-ink/70 px-2 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
+          <LogOut className="size-3" /> {L("KELUAR")}
+        </button>
+      </div>
+    </>
   );
 }
