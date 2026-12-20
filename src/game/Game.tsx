@@ -162,7 +162,7 @@ const LOBBY_CAM: Record<number, { r: number; h: number; bob: number; far: number
 // 6 sudut pandang bergantian: orbit tinggi · menyusuri tepi arena · jalan prosesi ke Gerbang Ishtar · melintas di depan
 // istana & ziggurat Uruk · dari udara (atas) · tepi oasis. Tiap sudut bergerak pelan sendiri; perpindahan dicampur
 // 5 detik dengan kurva halus + pegas teredam → tidak ada patahan/"ceket" sama sekali.
-const LOB_SHOT = 16, LOB_FADE = 5, LOB_ORDER = [0, 1, 2, 3, 5, 4] as const;
+const LOB_SHOT = 16, LOB_FADE = 5, LOB_ORDER = [0, 1, 2, 3, 6, 5, 4] as const;
 const lobLay = oasisLayout(PRACTICE_R);
 const lobCd = new THREE.Vector2(lobLay.cityX, lobLay.cityZ).normalize();
 const lobS = { t: 0, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
@@ -172,7 +172,14 @@ function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: TH
   if (i === 0) { const a = 0.6 + T * 0.03; pos.set(Math.sin(a) * 150, 46, Math.cos(a) * 150); look.set(0, 4, 0); }
   else if (i === 1) { const a = 2 + u * 0.5; pos.set(Math.cos(a) * (R + 6), 9, Math.sin(a) * (R + 6)); look.set(Math.cos(a + 0.38) * R, 5, Math.sin(a + 0.38) * R); }
   else if (i === 2) { const d = R + 15 + u * 90; pos.set(cx * d + sx * 16, 14, cz * d + sz * 16); look.set(cx * lobLay.cityD, 55, cz * lobLay.cityD); }
-  else if (i === 3) { const lat = -90 + u * 180; pos.set(cx * 300 + sx * lat, 48, cz * 300 + sz * lat); look.set(cx * lobLay.cityD, 60, cz * lobLay.cityD); }
+  // REVISI v21: kamera kota kini DI LUAR tembok (dulu menembus tembok → sudut jelek) — melintas pelan di depan Gerbang Ishtar,
+  //  prajurit penjaga, istana & ziggurat
+  else if (i === 3) { const lat = -55 + u * 110, d = lobLay.gateD - 70; pos.set(cx * d + sx * lat, 26, cz * d + sz * lat); look.set(cx * (lobLay.gateD + 60), 30, cz * (lobLay.gateD + 60)); }
+  else if (i === 6) {
+    // REVISI v21: menyusuri Sungai Eufrat — kamera rendah di atas air, memandang ke hilir
+    const rv = lobLay.river, f = 0.3 + u * 0.12, fi = f * (rv.length - 1), i0 = Math.floor(fi), [ax, az] = rv[i0]!, [bx, bz] = rv[Math.min(rv.length - 1, i0 + 22)]!;
+    pos.set(ax, 11, az); look.set(bx, 4, bz);
+  }
   else if (i === 4) { const p0 = lobLay.ponds[0]!, a = p0.a + (u - 0.5) * 0.14; pos.set(Math.cos(a) * (R + 3), 7, Math.sin(a) * (R + 3)); look.set(Math.cos(p0.a) * (p0.d + 30), 3, Math.sin(p0.a) * (p0.d + 30)); }
   else { const a = T * 0.02; pos.set(Math.sin(a) * 55, 125, Math.cos(a) * 55); look.set(-Math.sin(a) * 10, 0, -Math.cos(a) * 10); }
 }
