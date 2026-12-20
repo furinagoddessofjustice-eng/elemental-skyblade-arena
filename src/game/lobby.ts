@@ -1,22 +1,31 @@
-// LOBBY: daftar lagu tema lobby (6 lagu Timur Tengah & Babilonia) + pemandangan arena yang menjadi latar lobby.
+// LOBBY: daftar lagu tema lobby (10 lagu Timur Tengah & Babilonia) + pemandangan arena yang menjadi latar lobby.
 // File ini sengaja TANPA dependensi audio/three agar bisa dibaca HUD, Game & audio sekaligus.
 import { create } from "zustand";
 import { useSettings } from "./settings";
 
-export type Culture = "babylonian" | "arabian" | "desert" | "sufi";
-/** REVISI v5: latar lobby SATU saja → Arena Enkidu (oasis malam + kota Uruk di kejauhan, indeks 7).
+export type Culture = "babylonian" | "arabian" | "desert" | "sufi" | "egyptian" | "levantine" | "nabataean";
+/** REVISI v5: latar lobby SATU saja → Arena Enkidu (oasis + kota Uruk di kejauhan, indeks 7).
  *  Arena lain tidak dibangun di lobby sama sekali → lobby lebih ringan. */
-export const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7 };
-export const CULTURE_LABEL: Record<Culture, string> = { babylonian: "Babylonian", arabian: "Arabian", desert: "Desert · Darbuka", sufi: "Sufi" };
+export const CULTURE_SCENE: Record<Culture, number> = { babylonian: 7, arabian: 7, desert: 7, sufi: 7, egyptian: 7, levantine: 7, nabataean: 7 };
+export const CULTURE_LABEL: Record<Culture, string> = {
+  babylonian: "Babylonian", arabian: "Arabian", desert: "Desert · Darbuka", sufi: "Sufi",
+  egyptian: "Egyptian · Darbuka", levantine: "Levantine", nabataean: "Nabataean · Petra",
+};
 
-/** REVISI v5: 6 lagu instrumental Timur Tengah & Babilonia (± 2–3 menit per lagu). Urutan HARUS sama dengan LOBBY_THEMES di audio.ts. */
+/** REVISI v20: 10 lagu Timur Tengah & Babilonia — SEMUA berdurasi sama persis (3:00).
+ *  Urutan HARUS sama dengan LOBBY_THEMES di audio.ts. */
+export const LOBBY_TRACK_SECONDS = 180;
 export const LOBBY_TRACK_INFO: { name: string; culture: Culture }[] = [
   { name: "Gates of Uruk", culture: "babylonian" },
   { name: "Hanging Gardens", culture: "babylonian" },
   { name: "Caravan of the Darbuka", culture: "desert" },
   { name: "Whirling Dervish", culture: "sufi" },
-  { name: "Moon over the Euphrates", culture: "arabian" },
-  { name: "Lament of Ishtar", culture: "arabian" },
+  { name: "Nights of Baghdad", culture: "arabian" },
+  { name: "Moonlit Euphrates", culture: "arabian" },
+  { name: "Sands of Rub' al Khali", culture: "desert" },
+  { name: "Daughter of the Nile", culture: "egyptian" },
+  { name: "Rose of Damascus", culture: "levantine" },
+  { name: "Petra by Starlight", culture: "nabataean" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
 
