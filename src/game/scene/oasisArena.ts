@@ -1,3 +1,5 @@
+// Source path: src/game/scene/oasisArena.ts
+
 // ARENA LATIHAN (vs Enkidu) — padang pasir luas (5× arena biasa) di kawasan OASIS, malam berbintang.
 // REVISI HD: pemandangan luar dirombak total agar natural —
 //  • Batu mesa berbentuk tabung DIHAPUS → diganti 3 lapis punggung pegunungan gurun bergerigi (siluet alami dari
@@ -430,14 +432,14 @@ export function createOasisArena(R: number) {
   }));
 
   // ---- tanah luar: bukit pasir dengan punggung tajam & pencahayaan bulan yang dipanggang
-  const OUT = R + 560;
+  const OUT = R + 900;   // REVISI URUK HD: kota dimundurkan & diperbesar → medan diperluas
   // REVISI JELAJAH URUK: medan (bukit pasir, kolam, jalan prosesi, sungai) dari urukWorld → sama persis dengan tabrakan engine
   const { CITY_A, CX, CZ, cityMask, pondAt, CDX, CDZ, GATE_D, roadY, roadMask, riverMask, groundY } = UW;
   void CX; void CZ;
   const ponds = UW.PONDS;
   const RIV = UW.riverPath(), RW = UW.RIVER_HALF_W;
   {
-    const seg = Math.round(320 * Math.max(0.7, detail)), rings = Math.round(80 * Math.max(0.7, detail));
+    const seg = Math.round(400 * Math.max(0.7, detail)), rings = Math.round(128 * Math.max(0.7, detail));
     const pos = new Float32Array((rings + 1) * seg * 3), col = new Float32Array((rings + 1) * seg * 3), colD = new Float32Array((rings + 1) * seg * 3), idx: number[] = [];
     // REVISI v20: warna SIANG dipanggang juga (matahari tinggi) → dicampur di GPU sesuai jam
     const dLit = new THREE.Color(0xf4d9a4), dMid = new THREE.Color(0xd9b47a), dDark = new THREE.Color(0xa98352), dWet = new THREE.Color(0x6c7a4c), dNear = new THREE.Color(0xd2ac74), dHaze = new THREE.Color(0xc7c9c8);
@@ -475,9 +477,9 @@ export function createOasisArena(R: number) {
   //      (tanpa kabut scene) → lapis terjauh paling pudar kebiruan, tepi atas tersentuh cahaya bulan.
   {
     const layers = [
-      { d: R + 560, h: 16, v: 58, big: 13, c: 0x10132a, top: 0x262b4c, seed: 11, cD: 0x9c7c62, tD: 0xc4a184 },
-      { d: R + 660, h: 30, v: 92, big: 9, c: 0x141a36, top: 0x2a3256, seed: 23, cD: 0x9e8c8e, tD: 0xb9a7a4 },
-      { d: R + 770, h: 48, v: 130, big: 6, c: 0x19213f, top: 0x2f3a62, seed: 37, cD: 0xa2a6ba, tD: 0xbcc2d2 },
+      { d: R + 920, h: 18, v: 58, big: 13, c: 0x10132a, top: 0x262b4c, seed: 11, cD: 0x9c7c62, tD: 0xc4a184 },
+      { d: R + 1010, h: 34, v: 100, big: 9, c: 0x141a36, top: 0x2a3256, seed: 23, cD: 0x9e8c8e, tD: 0xb9a7a4 },
+      { d: R + 1110, h: 54, v: 145, big: 6, c: 0x19213f, top: 0x2f3a62, seed: 37, cD: 0xa2a6ba, tD: 0xbcc2d2 },
     ];
     for (const ly of layers) {
       const n1 = noiseP(ly.seed), n2 = noiseP(ly.seed + 5), n3 = noiseP(ly.seed + 9), B3 = Math.round(ly.big * 3);
@@ -508,7 +510,7 @@ export function createOasisArena(R: number) {
   // ---- air oasis: memantulkan bulan + kilau riak + jalur pantulan bulan
   // REVISI v20: AIR OASIS HD (shader riak, pantulan langit, kilau matahari/bulan, kaustik, buih & riak hujan)
   const WU = { uT: { value: 0 }, uNight: { value: 1 }, uRain: { value: 0 }, uSky: { value: new THREE.Color(0x0b1238) }, uHor: { value: new THREE.Color(0x1e2a58) },
-    uSunDir: { value: moonDir.clone() }, uSunCol: { value: new THREE.Color(0xb8c8ff) }, uFogC: { value: new THREE.Color(0x161c40) }, uFogN: { value: 160 }, uFogF: { value: 900 } };
+    uSunDir: { value: moonDir.clone() }, uSunCol: { value: new THREE.Color(0xb8c8ff) }, uFogC: { value: new THREE.Color(0x161c40) }, uFogN: { value: 220 }, uFogF: { value: 1250 } };
   const nPalm = (k: number) => Math.round(k * detail);
   for (const p of ponds) {
     const px = Math.cos(p.a) * p.d, pz = Math.sin(p.a) * p.d;
@@ -606,6 +608,25 @@ export function createOasisArena(R: number) {
         }`,
     }));
     rm.frustumCulled = false; group.add(rm);
+    // REVISI URUK HD: tiga jembatan batu nyata di atas lingkar Eufrat (sesuai collision engine).
+    for (const br of UW.RIVER_BRIDGES) {
+      const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.RIVER_RING;
+      const [x, z] = UW.toWorld(c * mid, sn * mid), yaw = -UW.CITY_A + PI / 2 - br.a;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.9, RW * 2 + 13), new THREE.MeshLambertMaterial({ color: 0xcbb38b }));
+      deck.position.set(x, UW.BRIDGE_Y - 0.35, z); deck.rotation.y = yaw; group.add(deck);
+      const curbMat = new THREE.MeshLambertMaterial({ color: 0x8a6c48 });
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.1, RW * 2 + 12), curbMat);
+        rail.position.set(x + Math.cos(yaw) * side * (br.w - 0.45), UW.BRIDGE_Y + 0.45, z - Math.sin(yaw) * side * (br.w - 0.45));
+        rail.rotation.y = yaw; group.add(rail);
+      }
+      // batu penahan di kedua tepi sungai
+      for (const sign of [-1, 1]) {
+        const [bx, bz] = UW.toWorld(c * (mid + sign * (RW + 6)), sn * (mid + sign * (RW + 6)));
+        const abut = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2 + 2, 1.6, 4), curbMat);
+        abut.position.set(bx, UW.BRIDGE_Y - 0.75, bz); abut.rotation.y = yaw; group.add(abut);
+      }
+    }
     // alang-alang, kurma & batu di tebing
     const rp: number[] = [], rc: number[] = [], RG = [new THREE.Color(0x2a5a2a), new THREE.Color(0x3a6a2a), new THREE.Color(0x56743a)];
     for (let i = 2; i < RIV.length - 2; i++) {
@@ -681,6 +702,7 @@ export function createOasisArena(R: number) {
       const y = roadY(d);
       for (const sd of [-1, 1]) {
         const ox = CDX * d + sx * (RW + 3) * sd, oz = CDZ * d + sz * (RW + 3) * sd;
+        if (UW.riverDist(ox, oz) < UW.RIVER_HALF_W + 14) continue;   // REVISI URUK HD: jalan menyeberang sungai lewat jembatan
         if (k % 3 === 1) {
           // patung singa Babilonia (berjalan, bersurai) di atas alas berglasir biru
           put(L, new THREE.BoxGeometry(2.4, 1.1, 4.2), 0x2456b8, [ox, y + 0.55, oz], [0, -CITY_A + PI / 2, 0]);
@@ -725,11 +747,11 @@ export function createOasisArena(R: number) {
   const SU = { uTop: { value: new THREE.Color(0x02040f) }, uMid: { value: new THREE.Color(0x0b1238) }, uBot: { value: new THREE.Color(0x1e2a58) },
     uSunDir: { value: new THREE.Vector3(0, -1, 0) }, uSunCol: { value: new THREE.Color(0xfff0d0) }, uCloudCol: { value: new THREE.Color(0x1a2040) },
     uSunVis: { value: 0 }, uGold: { value: 0 }, uCloud: { value: 0.2 }, uT: { value: 0 }, uFlash: { value: 0 }, uNight: { value: 1 } };
-  const skyDome = daySkyDome(940, SU); group.add(skyDome);
+  const skyDome = daySkyDome(1450, SU); group.add(skyDome);
   const sky = new THREE.Group(); group.add(sky);
   const bandN = new THREE.Vector3(0.55, 0.28, 0.79).normalize();
-  const mw = milkyWayDome(960, bandN); sky.add(mw.mesh);
-  const stars = starField(930, Math.round(6500 * Math.max(0.6, detail)), r, bandN);
+  const mw = milkyWayDome(1480, bandN); sky.add(mw.mesh);
+  const stars = starField(1430, Math.round(6500 * Math.max(0.6, detail)), r, bandN);
   sky.add(stars.pts);
   anim.push((t) => { stars.mat.uniforms["uT"]!.value = t; sky.rotation.y = t * 0.0015; });
   // meteor sesekali (garis cahaya tipis yang melintas) — hanya saat malam cerah
@@ -809,10 +831,10 @@ export function createOasisArena(R: number) {
   } });
 
   // ---- REVISI v20: TEMA DINAMIS (dibaca world.ts tiap frame): warna langit, kabut, cahaya mengikuti jam & cuaca
-  const theme = { ...OASIS_THEME_BASE, fogNear: 160, fogFar: 900, lightDir: moonDir.clone(), hour: 0, rain: 0, fogK: 0 };
+  const theme = { ...OASIS_THEME_BASE, fogNear: 220, fogFar: 1250, lightDir: moonDir.clone(), hour: 0, rain: 0, fogK: 0 };
   const P = {
     top: new THREE.Color(), mid: new THREE.Color(), bot: new THREE.Color(), fog: new THREE.Color(), cloud: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), dl: new THREE.Color(), sun: new THREE.Color(),
-    hemiInt: 1.15, dlInt: 1.25, near: 160, far: 900, day: 0, night: 1, gold: 0, sunVis: 0, star: 1, rain: 0, fogK: 0, haze: 0, city: 1, tint: new THREE.Color(1, 1, 1), sunDir: new THREE.Vector3(), lightDir: moonDir.clone(),
+    hemiInt: 1.15, dlInt: 1.25, near: 220, far: 1250, day: 0, night: 1, gold: 0, sunVis: 0, star: 1, rain: 0, fogK: 0, haze: 0, city: 1, tint: new THREE.Color(1, 1, 1), sunDir: new THREE.Vector3(), lightDir: moonDir.clone(),
   };
   const Q = { ...P, top: P.top.clone(), mid: P.mid.clone(), bot: P.bot.clone(), fog: P.fog.clone(), cloud: P.cloud.clone(), hs: P.hs.clone(), hg: P.hg.clone(), dl: P.dl.clone(), sun: P.sun.clone(), tint: P.tint.clone(), sunDir: P.sunDir.clone(), lightDir: P.lightDir.clone() };
   const C = (h: number) => _c.setHex(h);
@@ -841,7 +863,7 @@ export function createOasisArena(R: number) {
     P.sun.setHex(0xfff2da).lerp(C(0xff9a4a), P.gold);
     P.hemiInt = (1.15 + 0.65 * P.day) * (1 - 0.3 * ck.rain) * (1 - 0.42 * ck.deep * P.night);
     P.dlInt = (1.25 + 2.2 * P.day) * (1 - 0.55 * ck.rain) * (1 - 0.4 * ck.fog) * (1 - 0.4 * ck.deep * P.night);
-    const nearN = 160 + (240 - 160) * P.day, farN = 900 + (1150 - 900) * P.day;
+    const nearN = 220 + (300 - 220) * P.day, farN = 1250 + (1500 - 1250) * P.day;   // REVISI URUK HD: kota jauh tetap jelas
     P.near = nearN + (55 - nearN) * ck.rain; P.far = farN + (430 - farN) * ck.rain;
     P.near += (12 - P.near) * ck.fog; P.far += (260 - P.far) * ck.fog;
     P.sunVis = sm(-0.06, 0.05, e) * (1 - ck.rain) * (1 - ck.fog * 0.55);
