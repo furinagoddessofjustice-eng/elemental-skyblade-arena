@@ -187,7 +187,9 @@ function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: TH
   const R = PRACTICE_R, cx = lobCd.x, cz = lobCd.y, sx = -cz, sz = cx;
   if (i === 0) { const a = 0.6 + T * 0.03; pos.set(Math.sin(a) * 150, 46, Math.cos(a) * 150); look.set(0, 4, 0); }
   else if (i === 1) { const a = 2 + u * 0.5; pos.set(Math.cos(a) * (R + 6), 9, Math.sin(a) * (R + 6)); look.set(Math.cos(a + 0.38) * R, 5, Math.sin(a + 0.38) * R); }
-  else if (i === 2) { const d = R + 15 + u * 90; pos.set(cx * d + sx * 16, 14, cz * d + sz * 16); look.set(cx * lobLay.cityD, 55, cz * lobLay.cityD); }
+  // REVISI URUK HD v4: dulu titik pandang setinggi 55 m dari kamera 14 m → kamera mendongak ke langit kosong.
+  //  Kini memandang lurus ke Gerbang Ishtar & ziggurat (tinggi 24 m) sambil maju menyusuri jalan prosesi.
+  else if (i === 2) { const d = R + 15 + u * 90; pos.set(cx * d + sx * 16, 16, cz * d + sz * 16); look.set(cx * lobLay.cityD, 24, cz * lobLay.cityD); }
   // REVISI v21: kamera kota kini DI LUAR tembok (dulu menembus tembok → sudut jelek) — melintas pelan di depan Gerbang Ishtar,
   //  prajurit penjaga, istana & ziggurat
   else if (i === 3) { const lat = -55 + u * 110, d = lobLay.gateD - 70; pos.set(cx * d + sx * lat, 26, cz * d + sz * lat); look.set(cx * (lobLay.gateD + 60), 30, cz * (lobLay.gateD + 60)); }
@@ -199,7 +201,9 @@ function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: TH
     pos.set(here.x, 11, here.z); look.set(ahead.x, 4, ahead.z);
   }
   else if (i === 4) { const p0 = lobLay.ponds[0]!, a = p0.a + (u - 0.5) * 0.14; pos.set(Math.cos(a) * (R + 3), 7, Math.sin(a) * (R + 3)); look.set(Math.cos(p0.a) * (p0.d + 30), 3, Math.sin(p0.a) * (p0.d + 30)); }
-  else { const a = T * 0.02; pos.set(Math.sin(a) * 55, 125, Math.cos(a) * 55); look.set(-Math.sin(a) * 10, 0, -Math.cos(a) * 10); }
+  // REVISI URUK HD v4: PANORAMA UDARA — kamera tinggi di belakang arena, menyapu pelan; arena di depan & seluruh
+  //  Kota Uruk (tembok bundar, sungai, ladang, istana-ziggurat) terlihat utuh dari atas
+  else { const lat = -70 + u * 140, back = 95; pos.set(-cx * back + sx * lat, 235, -cz * back + sz * lat); look.set(cx * lobLay.cityD * 0.55, 0, cz * lobLay.cityD * 0.55); }
 }
 function lobbyCamera(dt: number, c: THREE.PerspectiveCamera) {
   lobS.t += Math.min(dt, 0.05);
