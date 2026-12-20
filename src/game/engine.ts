@@ -1,6 +1,7 @@
 // FILE: src/game/engine.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/game/engine.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/engine.ts)
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
+import { exploreFloor, exploreStep, exploreTalk, exploreZone, setExploreActive, urukLayout } from "./urukWorld";
 import {
   COMBAT,
   HERO_DAMAGE,
@@ -879,6 +880,10 @@ export interface FirmanState {
   slashes?: { x: number; z: number; yaw: number; t: number; r: number; s: number; full: boolean }[];
 }
 export interface Game {
+  /** REVISI JELAJAH URUK: mode jalan-jalan bebas di Arena Enkidu → Kerajaan Uruk (tanpa pertarungan). */
+  explore?: boolean;
+  /** tinggi lantai di bawah pemain saat jelajah (tangga ziggurat, jembatan, aula istana) */
+  exploreY?: number;
   /** REVISI Lantai 75: status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
   qin?: QinState | null;
   hitstop: number;
@@ -1182,6 +1187,9 @@ export function createGame(): Game {
 
 export function startGame(g: Game) {
   Object.assign(g, createGame());
+  g.explore = false;
+  g.exploreY = 0;
+  setExploreActive(false);
   reinf.delete(g);
   g.phase = "playing";
 }
@@ -12245,9 +12253,11 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
                   : 2.4
                 : 0;
   // REVISI v8: penutup busur Anastasya melesat lebih tinggi & cepat ke langit
+  // REVISI JELAJAH: lantai bisa lebih tinggi dari 0 (tangga ziggurat, jembatan, aula istana)
+  const gY = g.explore ? (g.exploreY ?? 0) : 0;
   if (!g.plunge && !g.ea && !xbalBusy(g) && !(g.active === HERC_HERO && g.herc.nine))
-    p.y += (flyY - p.y) * (1 - Math.exp(-(anaUp ? 10 : 6) * dt));
-  if (!flying && !g.ea && p.y < 0.02) p.y = 0;
+    p.y += (flyY + gY - p.y) * (1 - Math.exp(-(anaUp ? 10 : gY < p.y - 0.5 ? 9 : 6) * dt));
+  if (!flying && !g.ea && p.y < gY + 0.02) p.y = gY;
   // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
   const frost = g.active === 0 && h.eT > 0;
   if (frost) {
@@ -12271,6 +12281,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   }
 
   // movement, relative to the camera
+  const exOx = p.x,
+    exOz = p.z;
   let mx = inp.mx;
   let my = inp.my;
   const ml = Math.hypot(mx, my);
@@ -12328,6 +12340,13 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   const boundedPlayer = constrainTerrain(g.wave, p.x, p.z);
   p.x = boundedPlayer.x;
   p.z = boundedPlayer.z;
+  if (g.explore) {
+    // tembok, rumah, kanal & sungai menahan langkah; tangga bisa dinaiki
+    const [ex, ez] = exploreStep(exOx, exOz, p.x, p.z, g.exploreY ?? 0);
+    p.x = ex;
+    p.z = ez;
+    g.exploreY = Math.max(0, Math.min(60, exploreFloor(ex, ez)));
+  }
 
   // Ghost: ganti senjata kapan saja (termasuk saat dash / menyerang)
   if (g.active === GHOST_HERO && skill2 && h.rCd <= 0) ghostSwap(g, h);
@@ -17121,8 +17140,11 @@ export function practiceStats(g: Game) {
     shield: e && e.maxShield > 0 ? e.shield / e.maxShield : 0,
     clash: pr.clash ? { ph: pr.clash.ph, t: pr.clash.t, power: pr.clash.power, bal: pr.clash.bal, win: pr.clash.win } : null,
     gStag: pr.gStagT > 0 ? 1 : pr.gStag,
-    canClash: g.active === 4 && !!e && !pr.clash,
+    canClash: g.active === 4 && !!e && !pr.clash && !g.explore,
     auto: pr.auto,
+    explore: g.explore
+      ? { zone: exploreZone(g.p.x, g.p.z), talk: exploreTalk(g.p.x, g.p.z, g.time), x: g.p.x, z: g.p.z, yaw: g.p.yaw }
+      : null,
   };
 }
 function practiceLog(g: Game, d: number, crit: boolean, source: number) {
@@ -17258,6 +17280,11 @@ function practiceDefeat(g: Game) {
 }
 function updatePractice(g: Game, dt: number) {
   const pr = g.practice!;
+  if (g.explore) {
+    // JELAJAH URUK: tanpa musuh, tanpa damage — HP selalu penuh
+    g.hp = g.maxHp;
+    return;
+  }
   if (g.phase === "dead") practiceDefeat(g);
   pr.bindT = max0(pr.bindT - dt);
   pr.hitCd = max0(pr.hitCd - dt);
@@ -17342,6 +17369,34 @@ function updatePractice(g: Game, dt: number) {
 // =====================================================================================================
 // REVISI MODE AI — Gilgamesh (AI) vs Enkidu (AI). Pemain hanya menonton; HP keduanya sama tebal, pemenang tak menentu.
 // =====================================================================================================
+/** REVISI JELAJAH URUK: keluar dari arena & jalan-jalan bebas sampai batas padang pasir dan Sungai Eufrat. */
+export function setPracticeExplore(g: Game, on: boolean) {
+  const pr = g.practice;
+  if (!pr || !!g.explore === on) return;
+  g.explore = on;
+  setExploreActive(on);
+  pr.auto = false;
+  pr.clash = null;
+  pr.vfx = [];
+  pr.bindT = 0;
+  g.enemies = [];
+  g.tele = [];
+  g.bfx = [];
+  g.timed = [];
+  g.hp = g.maxHp;
+  g.exploreY = 0;
+  if (on) {
+    urukLayout();
+    g.banner = { text: "JELAJAH URUK — IKUTI JALAN PROSESI KE GERBANG ISHTAR", t: 3.2 };
+    sfx(g, "switch");
+  } else {
+    g.p.x = 0;
+    g.p.z = 12;
+    g.p.y = 0;
+    g.p.yaw = Math.PI;
+    setPracticeMode(g, pr.mode);
+  }
+}
 /** Nyalakan/matikan mode AI Gilgamesh vs Enkidu (Gilgamesh harus ada di party). */
 export function setPracticeAuto(g: Game, on: boolean) {
   const pr = g.practice;
