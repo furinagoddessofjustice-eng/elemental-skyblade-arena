@@ -117,7 +117,175 @@ function palm(L: THREE.BufferGeometry[], x: number, y0: number, z: number, h: nu
   }
 }
 
+
+// ---------------------------------------------------------------- REVISI HD v5: KOTA URUK DI KEJAUHAN
+/** Siluet kota Uruk kuno di seberang gurun: tembok kota bermenara, Gerbang Ishtar biru lazuardi berhias emas,
+ *  ratusan rumah bata lumpur beratap datar dengan jendela menyala, ziggurat agung bertingkat dengan kuil & suar
+ *  emas di puncak, obor di tembok, dan kubah cahaya hangat kota di langit malam. Semua statis & digabung → ringan. */
+function urukCity(group0: THREE.Group, groundY: (x: number, z: number) => number, cx: number, cz: number, r: () => number, detail: number, anim: ((t: number) => void)[]) {
+  const S = 1.5, group = new THREE.Group(), L: THREE.BufferGeometry[] = [];
+  group.position.set(cx * (1 - S), 0, cz * (1 - S)); group.scale.setScalar(S); group0.add(group);
+  const face = Math.atan2(-cz, -cx);                 // arah dari kota menuju arena
+  const fx = Math.cos(face), fz = Math.sin(face), sx = -fz, sz = fx;   // maju (ke arena) & samping
+  const at = (f: number, s2: number): [number, number] => [cx + fx * f + sx * s2, cz + fz * f + sz * s2];
+  const rotY = -face + PI / 2;                        // sumbu lokal Z (kedalaman) menghadap arena
+  const base = groundY(cx, cz);
+  const winP: number[] = [], winC: number[] = [];
+  const WC = [new THREE.Color(0xffb35a), new THREE.Color(0xffd27a), new THREE.Color(0xff9a40)];
+  const win = (x: number, y: number, z: number, w: number, h: number) => {
+    // jendela kecil menghadap arena (quad tegak, sejajar muka bangunan)
+    const ax = sx * w / 2, az = sz * w / 2, ox = x + fx * 0.05, oz = z + fz * 0.05, c = WC[Math.floor(r() * 3)]!;
+    winP.push(ox - ax, y, oz - az, ox + ax, y, oz + az, ox + ax, y + h, oz + az, ox - ax, y, oz - az, ox + ax, y + h, oz + az, ox - ax, y + h, oz - az);
+    for (let k = 0; k < 6; k++) winC.push(c.r, c.g, c.b);
+  };
+  const BRICK = [0xb8986e, 0xa88a64, 0xc4a478, 0x9c7f5c, 0xceb084];
+  // tembok kota (setengah lingkaran depan + sisi) bermenara & bergerigi
+  const WR = 118, WH = 11;
+  const segs = 46;
+  for (let i = 0; i < segs; i++) {
+    const a0 = face - PI * 0.62 + (i / segs) * PI * 1.24, a1 = face - PI * 0.62 + ((i + 1) / segs) * PI * 1.24;
+    const x0 = cx + Math.cos(a0) * WR, z0 = cz + Math.sin(a0) * WR, x1 = cx + Math.cos(a1) * WR, z1 = cz + Math.sin(a1) * WR;
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, len = Math.hypot(x1 - x0, z1 - z0) + 0.6, ang = Math.atan2(z1 - z0, x1 - x0);
+    const y0 = groundY(mx, mz);
+    const gate = Math.abs(((a0 + a1) / 2 - face + PI * 3) % TAU - PI) < 0.07;
+    if (gate) continue;
+    put(L, new THREE.BoxGeometry(len, WH, 4), 0x8e7252, [mx, y0 + WH / 2 - 1, mz], [0, -ang, 0]);
+    put(L, new THREE.BoxGeometry(len, 0.8, 4.6), 0x6e5638, [mx, y0 + WH - 0.6, mz], [0, -ang, 0]);
+    for (let k = 0; k < 3; k++) { const u = (k + 0.5) / 3, px = x0 + (x1 - x0) * u, pz = z0 + (z1 - z0) * u; put(L, new THREE.BoxGeometry(1.4, 1.6, 4.4), 0x8e7252, [px, y0 + WH + 0.6, pz], [0, -ang, 0]); }
+    if (i % 4 === 0) {
+      put(L, cyl(4.2, 4.8, WH + 7, 10), 0x9a7c58, [x0, y0 + (WH + 7) / 2 - 1, z0]);
+      for (let k = 0; k < 8; k++) { const ta = (k / 8) * TAU; put(L, new THREE.BoxGeometry(1.5, 1.8, 1.5), 0x9a7c58, [x0 + Math.cos(ta) * 4, y0 + WH + 6.8, z0 + Math.sin(ta) * 4]); }
+      const tf = glowSprite(0xff9a40, 1.6, 0.85); tf.position.set(x0 + fx * 4.4, y0 + WH + 4, z0 + fz * 4.4); tf.scale.set(5, 6, 1); group.add(tf);
+      anim.push((t) => { const q = 1 + Math.sin(t * 8 + i) * 0.14; tf.scale.set(5 * q, 6 * q, 1); });
+    }
+  }
+  // GERBANG ISHTAR: dua menara biru lazuardi, lengkung, pita emas & relief hewan emas
+  {
+    const [gx, gz] = at(WR, 0), gy = groundY(gx, gz);
+    for (const sd of [-1, 1]) {
+      const [tx, tz] = at(WR, sd * 9);
+      put(L, new THREE.BoxGeometry(8, 20, 9), 0x2456b8, [tx, gy + 9, tz], [0, rotY, 0]);
+      for (let k = 0; k < 4; k++) put(L, new THREE.BoxGeometry(8.4, 0.7, 9.4), 0xe0b048, [tx, gy + 3 + k * 4.4, tz], [0, rotY, 0]);
+      for (let k = 0; k < 4; k++) { const [bx, bz] = at(WR, sd * 9 + (k - 1.5) * 1.9); put(L, new THREE.BoxGeometry(1.3, 2, 9.6), 0x2456b8, [bx, gy + 20, bz], [0, rotY, 0]); }
+      for (let k = 0; k < 3; k++) { const [lx, lz] = at(WR + 4.7, sd * 9); put(L, new THREE.BoxGeometry(3.2, 1.6, 0.3), 0xf2c860, [lx, gy + 5.2 + k * 4.4, lz], [0, rotY, 0]); }
+    }
+    put(L, new THREE.BoxGeometry(10, 5, 9), 0x2456b8, [gx, gy + 15, gz], [0, rotY, 0]);
+    put(L, new THREE.TorusGeometry(5, 0.9, 6, 16, PI), 0xe0b048, [gx + fx * 4.6, gy + 11.8, gz + fz * 4.6], [0, rotY, 0]);
+    const gg = glowSprite(0xffc870, 1.4, 0.55); gg.position.set(gx + fx * 5, gy + 8, gz + fz * 5); gg.scale.set(14, 14, 1); group.add(gg);
+    // jalan prosesi menuju gerbang dari arah gurun
+    for (let k = 1; k < 9; k++) {
+      const [px, pz] = at(WR + k * 9, 0), py = groundY(px, pz);
+      for (const sd of [-1, 1]) { const [ox, oz] = at(WR + k * 9, sd * 7); const f = glowSprite(0xffa850, 1.4, 0.8); f.position.set(ox, groundY(ox, oz) + 3.2, oz); f.scale.set(2.2, 3, 1); group.add(f); put(L, cyl(0.3, 0.4, 3, 6), 0x4a3422, [ox, groundY(ox, oz) + 1.5, oz]); }
+      put(L, new THREE.BoxGeometry(10, 0.3, 9.2), 0x6e6150, [px, py + 0.1, pz], [0, rotY, 0]);
+    }
+  }
+  // rumah bata lumpur bertingkat (makin ke tengah makin tinggi) + jendela menyala
+  const nH = Math.round(220 * Math.max(0.6, detail));
+  for (let i = 0; i < nH; i++) {
+    const a = r() * TAU, d = 14 + Math.sqrt(r()) * (WR - 20);
+    const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    if (d < 64) continue;                                // ruang ziggurat
+    { const fw = (x - cx) * fx + (z - cz) * fz, lt = (x - cx) * sx + (z - cz) * sz; if (fw > 0 && Math.abs(lt) < 14) continue; }   // jalan prosesi gerbang → tangga ziggurat
+    const w = 4 + r() * 6, dd = 4 + r() * 6, h = 3 + r() * 5 + (1 - d / WR) * 6, y = groundY(x, z), rot = rotY + (r() < 0.5 ? 0 : PI / 2);
+    put(L, new THREE.BoxGeometry(w, h, dd), BRICK[Math.floor(r() * BRICK.length)]!, [x, y + h / 2 - 0.5, z], [0, rot, 0]);
+    put(L, new THREE.BoxGeometry(w + 0.4, 0.4, dd + 0.4), 0x6a5236, [x, y + h - 0.3, z], [0, rot, 0]);
+    if (r() < 0.35) put(L, new THREE.BoxGeometry(w * 0.45, 2.2, dd * 0.45), BRICK[Math.floor(r() * BRICK.length)]!, [x, y + h + 1, z], [0, rot, 0]);
+    // jendela menghadap arena (hanya rumah di sisi depan agar tidak boros)
+    const dot = (x - cx) * fx + (z - cz) * fz;
+    if (dot > -20) { const nw = 1 + Math.floor(r() * 3); for (let k = 0; k < nw; k++) if (r() < 0.75) win(x + fx * (dd / 2 + 0.05) + sx * (k - (nw - 1) / 2) * 1.6, y + 1 + r() * (h - 2.4), z + fz * (dd / 2 + 0.05) + sz * (k - (nw - 1) / 2) * 1.6, 0.8, 1.1); }
+  }
+  // ZIGGURAT AGUNG Eanna: 4 tingkat, tangga tiga jalur menghadap arena, kuil biru-emas & suar di puncak
+  {
+    const zy = base;
+    const tiers: [number, number, number][] = [[84, 24, 0xa88a60], [64, 20, 0xb4946a], [46, 16, 0xbea074], [30, 12, 0xc8aa7e]];
+    let yy = zy;
+    for (const [w, h, c] of tiers) {
+      put(L, new THREE.BoxGeometry(w, h, w), c, [cx, yy + h / 2, cz], [0, rotY, 0]);
+      put(L, new THREE.BoxGeometry(w + 1, 0.8, w + 1), 0x6e5436, [cx, yy + h, cz], [0, rotY, 0]);
+      // pilaster vertikal (relung khas ziggurat)
+      for (let k = -3; k <= 3; k++) { const [px, pz] = [cx + fx * (w / 2 + 0.3) + sx * k * w / 8, cz + fz * (w / 2 + 0.3) + sz * k * w / 8]; put(L, new THREE.BoxGeometry(1.2, h - 1, 0.8), 0x7e623e, [px, yy + h / 2, pz], [0, rotY, 0]); }
+      yy += h;
+    }
+    // tangga utama (naik sampai tingkat 2) & dua tangga samping (sampai tingkat 1)
+    for (let k = 0; k < 24; k++) {
+      const u = k / 24, [px, pz] = at(80 - u * 48, 0);
+      put(L, new THREE.BoxGeometry(11, 44 / 24 + 0.05, 48 / 24 + 0.3), k % 2 ? 0xd0b088 : 0xc0a078, [px, zy + u * 44 + 44 / 48, pz], [0, rotY, 0]);
+    }
+    for (const sd of [-1, 1]) { const [wx, wz] = at(56, sd * 6.2); put(L, new THREE.BoxGeometry(1.4, 3, 66), 0x8a6c48, [wx, zy + 22, wz], [0, rotY, 0]); }
+    for (const sd of [-1, 1]) for (let k = 0; k < 12; k++) {
+      const u = k / 12, [px, pz] = at(43, sd * (62 - u * 34));
+      put(L, new THREE.BoxGeometry(6, 24 / 12 + 0.05, 3.4), 0xc0a078, [px, zy + u * 24 + 1, pz], [0, rotY + PI / 2, 0]);
+    }
+    // kuil puncak
+    const ty = yy;
+    put(L, new THREE.BoxGeometry(14, 7, 12), 0x1d4fa8, [cx, ty + 3.5, cz], [0, rotY, 0]);
+    put(L, new THREE.BoxGeometry(15, 1, 13), 0xe0b048, [cx, ty + 7.3, cz], [0, rotY, 0]);
+    for (let k = -2; k <= 2; k++) { const [px, pz] = at(6.2, k * 2.6); put(L, cyl(0.45, 0.5, 6.5, 8), 0xe8c060, [px, ty + 3.3, pz]); }
+    put(L, cone(2.2, 6, 8), 0xf2c860, [cx, ty + 10.8, cz]);
+    const beacon = glowSprite(0xffd070, 1.8, 0.95); beacon.position.set(cx, ty + 12, cz); beacon.scale.set(26, 26, 1); group.add(beacon);
+    const ray = glowSprite(0xffe2a0, 1.2, 0.22); ray.position.set(cx, ty + 70, cz); ray.scale.set(10, 140, 1); group.add(ray);
+    anim.push((t) => { const q = 1 + Math.sin(t * 1.6) * 0.08; beacon.scale.set(26 * q, 26 * q, 1); ray.material.opacity = 0.16 + Math.sin(t * 0.7) * 0.06; });
+    // anglo api di tiap sudut tingkat
+    let y2 = zy;
+    for (const [w, h] of tiers) {
+      y2 += h;
+      for (const [a2, b2] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+        const [px, pz] = at(a2 * w / 2 * 0.95, b2 * w / 2 * 0.95);
+        const f = glowSprite(0xff9440, 1.6, 0.9); f.position.set(px, y2 + 1.6, pz); f.scale.set(3.4, 4.2, 1); group.add(f);
+      }
+    }
+    for (let k = 0; k < 12; k++) { if (Math.abs(k - 5.5) < 1.5) continue; const [wx, wz] = at(42.4, (k - 5.5) * 6.5); win(wx, zy + 6, wz, 1, 2); win(wx - fx * 10, zy + 26, wz - fz * 10, 0.9, 1.8); }
+  }
+  // istana & menara kecil di kiri-kanan ziggurat
+  for (const sd of [-1, 1]) {
+    const [px, pz] = at(5, sd * 80), py = groundY(px, pz);
+    put(L, new THREE.BoxGeometry(30, 14, 22), 0xa08058, [px, py + 7, pz], [0, rotY, 0]);
+    put(L, new THREE.BoxGeometry(31, 1, 23), 0xe0b048, [px, py + 14.2, pz], [0, rotY, 0]);
+    for (let k = -3; k <= 3; k++) { const [qx, qz] = at(5 + 11.2, sd * 80 + k * 4); put(L, cyl(0.7, 0.8, 12, 8), 0xd8c098, [qx, py + 6, qz]); win(qx + fx * 0.4, py + 3, qz + fz * 0.4, 1.6, 4.5); }
+  }
+  // kurma di dalam & luar tembok
+  for (let i = 0; i < Math.round(40 * detail); i++) {
+    const a = face + (r() - 0.5) * PI * 1.2, d = WR + 6 + r() * 30, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    palm(L, x, groundY(x, z) - 0.3, z, 9 + r() * 8, r, 0.7);
+  }
+  // jendela menyala (satu mesh, tidak terpengaruh cahaya) + kubah cahaya kota
+  if (winP.length) {
+    const wm = new THREE.Mesh(triGeo(winP, winC), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    group.add(wm);
+  }
+  const dome = glowSprite(0xffa860, 1.2, 0.26); dome.position.set(cx, base + 30, cz); dome.scale.set(340, 120, 1); group.add(dome);
+  anim.push((t) => { dome.material.opacity = 0.22 + Math.sin(t * 0.4) * 0.04; });
+  group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+}
+
 // ---------------------------------------------------------------- TEKSTUR
+/** REVISI HD v5: medali lantai — Bintang Ishtar 8 sudut, cincin ganda & lingkar tanda paku (cuneiform) bertatah emas. */
+function medallionTexture() {
+  const S = 1024, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const g = cv.getContext("2d")!; const c = S / 2;
+  g.translate(c, c);
+  g.strokeStyle = "rgba(255,214,130,1)"; g.fillStyle = "rgba(255,214,130,1)";
+  const ring = (rr: number, w: number) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke(); };
+  ring(500, 10); ring(470, 4); ring(330, 6); ring(312, 3); ring(120, 5);
+  // lingkar tanda paku
+  for (let i = 0; i < 96; i++) {
+    const a = (i / 96) * Math.PI * 2; g.save(); g.rotate(a); g.translate(0, -400);
+    g.beginPath(); g.moveTo(-9, -22); g.lineTo(9, -22); g.lineTo(0, -4); g.closePath(); g.fill();
+    g.fillRect(-2, -6, 4, 16 + (i % 3) * 8); if (i % 4 === 0) { g.beginPath(); g.moveTo(10, 14); g.lineTo(22, 6); g.lineTo(22, 22); g.closePath(); g.fill(); }
+    g.restore();
+  }
+  // bintang Ishtar 8 sudut + sinar bergelombang
+  g.beginPath();
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 120 : 300; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  g.closePath(); g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.lineWidth = 6; g.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8 - Math.PI / 2; g.lineWidth = 4; g.beginPath();
+    for (let k = 0; k <= 20; k++) { const rr = 135 + k * 8.5, w = Math.sin(k * 0.9) * 10; g.lineTo(Math.cos(a) * rr - Math.sin(a) * w, Math.sin(a) * rr + Math.cos(a) * w); }
+    g.stroke();
+  }
+  g.beginPath(); g.arc(0, 0, 46, 0, Math.PI * 2); g.globalAlpha = 0.6; g.fill(); g.globalAlpha = 1;
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx;
+}
 function moonTexture() {
   const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
   const x = cv.getContext("2d")!;
@@ -279,18 +447,47 @@ export function createOasisArena(R: number) {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.5, 160), new THREE.MeshLambertMaterial({ map: floorTexture() }));
   floor.rotation.x = -PI / 2; floor.position.y = 0.004; group.add(floor);
   put(L, new THREE.LatheGeometry([new THREE.Vector2(R + 1.4, 0), new THREE.Vector2(R + 1.8, 0.12), new THREE.Vector2(R + 2.6, 0.3), new THREE.Vector2(R + 3.2, 0.15), new THREE.Vector2(R + 3.4, -0.6)], 200), 0xb48c58, Z);
-  // obor kayu di tepi arena (12 buah)
   const flames: THREE.Sprite[] = [];
+  // REVISI HD v5: pita ubin lazuardi bertepi emas di tepi arena + medali Bintang Ishtar di tengah lantai
+  put(L, new THREE.LatheGeometry([new THREE.Vector2(R + 1.55, 0.13), new THREE.Vector2(R + 2.5, 0.31), new THREE.Vector2(R + 2.5, 0.36), new THREE.Vector2(R + 1.55, 0.18)], 220), 0x2456b8, Z);
+  put(L, new THREE.TorusGeometry(R + 2.52, 0.09, 4, 220), 0xe8bc58, [0, 0.36, 0], [PI / 2, 0, 0]);
+  put(L, new THREE.TorusGeometry(R + 1.55, 0.07, 4, 220), 0xe8bc58, [0, 0.18, 0], [PI / 2, 0, 0]);
+  {
+    const md = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshBasicMaterial({ map: medallionTexture(), color: 0xc89a52, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    md.rotation.x = -PI / 2; md.position.y = 0.02; md.renderOrder = 1; group.add(md);
+    const mg = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshBasicMaterial({ map: (md.material as THREE.MeshBasicMaterial).map, color: 0xffc860, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mg.rotation.x = -PI / 2; mg.position.y = 0.03; group.add(mg);
+    anim.push((t) => { (mg.material as THREE.MeshBasicMaterial).opacity = 0.05 + Math.sin(t * 0.9) * 0.04; });
+  }
+  // REVISI HD v5: 8 pilar lazuardi Babilonia berpita emas dengan mangkuk api di luar tepi arena
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + PI / 8, x = Math.cos(a) * (R + 10), z = Math.sin(a) * (R + 10);
+    put(L, new THREE.BoxGeometry(3.6, 1.4, 3.6), 0x9a8466, [x, 0.5, z], [0, -a, 0]);
+    put(L, new THREE.BoxGeometry(3, 0.5, 3), 0xe0b450, [x, 1.4, z], [0, -a, 0]);
+    put(L, cyl(0.95, 1.1, 13, 14), 0x2456b8, [x, 8, z]);
+    for (const hy of [2.2, 6, 10, 14]) put(L, new THREE.TorusGeometry(1.08, 0.14, 5, 18), 0xe8bc58, [x, hy, z], [PI / 2, 0, 0]);
+    put(L, cyl(1.7, 1.0, 1.1, 14), 0xe0b450, [x, 15, z]);
+    put(L, cyl(1.9, 1.4, 0.9, 14), 0x5a4024, [x, 16, z]);
+    const f = glowSprite(0xffa040, 1.7, 0.95); f.position.set(x, 17.6, z); f.scale.set(3.4, 4.4, 1); group.add(f); flames.push(f);
+    const hz = glowSprite(0xff9a40, 1, 0.18); hz.position.set(x, 16.5, z); hz.scale.set(14, 10, 1); group.add(hz);
+  }
+  // obor kayu di tepi arena (12 buah)
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU + 0.13, x = Math.cos(a) * (R + 2.2), z = Math.sin(a) * (R + 2.2);
     put(L, cyl(0.12, 0.16, 2.6, 6), 0x5a3e24, [x, 1.3, z]); put(L, cyl(0.32, 0.18, 0.35, 8), 0x3a2a1a, [x, 2.7, z]); put(L, new THREE.DodecahedronGeometry(0.5, 0), 0x8a6a48, [x, 0.1, z], [r(), r(), r()], [1.2, 0.5, 1]);
     const f = glowSprite(0xffa040, 1.6, 0.9); f.position.set(x, 3.3, z); f.scale.set(1.4, 2, 1); group.add(f); flames.push(f);
   }
-  anim.push((t) => flames.forEach((f, i) => { const s = 1 + Math.sin(t * 9 + i * 1.7) * 0.12; f.scale.set(1.4 * s, 2 * s, 1); }));
+  const fl0 = flames.map((f) => [f.scale.x, f.scale.y] as const);
+  anim.push((t) => flames.forEach((f, i) => { const s = 1 + Math.sin(t * 9 + i * 1.7) * 0.12; f.scale.set(fl0[i]![0] * s, fl0[i]![1] * s, 1); }));
 
   // ---- tanah luar: bukit pasir dengan punggung tajam & pencahayaan bulan yang dipanggang
   const OUT = R + 560;
-  const gh = (x: number, z: number, d: number) => {
+  // REVISI HD v5: KOTA URUK di kejauhan (searah bulan → siluet indah di bawah cahaya bulan). Tanah di bawahnya diratakan.
+  const CITY_A = Math.atan2(-600, -190) + 0.42, CITY_D = R + 360;
+  const CX = Math.cos(CITY_A) * CITY_D, CZ = Math.sin(CITY_A) * CITY_D;
+  const cityMask = (x: number, z: number) => { const dd = Math.hypot(x - CX, z - CZ); const u = 1 - Math.min(1, Math.max(0, dd - 200) / 70); return u * u * (3 - 2 * u); };
+  const gh = (x: number, z: number, d: number) => { const cm = cityMask(x, z); return cm >= 1 ? 1.2 : ghRaw(x, z, d) * (1 - cm) + 1.2 * cm; };
+  const ghRaw = (x: number, z: number, d: number) => {
     // REVISI v4: bukit pasir BULAT & landai (bukan punggung runcing bergerigi). Naik halus dari tepi arena.
     const u0 = Math.min(1, Math.max(0, d - (R + 6)) / 110), u = u0 * u0 * (3 - 2 * u0);
     const sm = (v: number) => { const q = 0.5 + 0.5 * v; return q * q * (3 - 2 * q); };
@@ -392,7 +589,7 @@ export function createOasisArena(R: number) {
   anim.push((t) => glints.forEach((g, i) => { (g.material as THREE.MeshBasicMaterial).opacity = 0.06 + Math.sin(t * 0.8 + i) * 0.04; g.rotation.z = t * 0.03; }));
   // kurma tunggal & kelompok kecil di padang (bukan di puncak bukit) + semak kering bercabang
   for (let i = 0; i < nPalm(30); i++) {
-    const a = r() * TAU, d = R + 18 + r() * 170, x = Math.cos(a) * d, z = Math.sin(a) * d; if (pondAt(x, z) > 0.2) continue;
+    const a = r() * TAU, d = R + 18 + r() * 170, x = Math.cos(a) * d, z = Math.sin(a) * d; if (pondAt(x, z) > 0.2 || cityMask(x, z) > 0) continue;
     const grp = r() < 0.4 ? 3 : 1;
     for (let k = 0; k < grp; k++) { const ox = x + (r() - 0.5) * 7, oz = z + (r() - 0.5) * 7; palm(L, ox, groundY(ox, oz) - 0.3, oz, 6 + r() * 6, r, 0.8); }
   }
@@ -400,6 +597,7 @@ export function createOasisArena(R: number) {
     const bp: number[] = [], bc: number[] = [], BC = new THREE.Color(0x5a4632), BC2 = new THREE.Color(0x6e5a3a);
     for (let i = 0; i < Math.round(160 * detail); i++) {
       const a = r() * TAU, d = R + 8 + r() * 240, x = Math.cos(a) * d, z = Math.sin(a) * d, y = groundY(x, z);
+      if (cityMask(x, z) > 0) continue;
       for (let b = 0; b < 7; b++) {
         const ba = r() * TAU, el = 0.4 + r() * 0.8, l = 0.6 + r() * 0.7, tx = x + Math.cos(ba) * Math.cos(el) * l, ty = y + Math.sin(el) * l, tz = z + Math.sin(ba) * Math.cos(el) * l;
         bp.push(x - 0.04, y, z, x + 0.04, y, z, tx, ty, tz);
@@ -410,10 +608,11 @@ export function createOasisArena(R: number) {
   }
   // batu-batu gurun berkelompok di kaki bukit (bentuk alami, bukan tabung)
   for (let i = 0; i < Math.round(26 * detail); i++) {
-    const a = r() * TAU, d = R + 60 + r() * 300, x = Math.cos(a) * d, z = Math.sin(a) * d; if (pondAt(x, z) > 0.1) continue;
+    const a = r() * TAU, d = R + 60 + r() * 300, x = Math.cos(a) * d, z = Math.sin(a) * d; if (pondAt(x, z) > 0.1 || cityMask(x, z) > 0) continue;
     const y = groundY(x, z), s0 = 1.2 + r() * 2.6;
     for (let k = 0; k < 3; k++) put(L, new THREE.DodecahedronGeometry(s0 * (0.5 + r() * 0.6), 1), k % 2 ? 0x9a8670 : 0x8a7662, [x + (r() - 0.5) * s0 * 2, y - s0 * 0.2, z + (r() - 0.5) * s0 * 2], [r(), r(), r()], [1.3, 0.5 + r() * 0.25, 1]);
   }
+  urukCity(group, groundY, CX, CZ, r, detail, anim);
   group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
   // ---- langit malam
