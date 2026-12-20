@@ -12256,7 +12256,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   // REVISI JELAJAH: lantai bisa lebih tinggi dari 0 (tangga ziggurat, jembatan, aula istana)
   const gY = g.explore ? (g.exploreY ?? 0) : 0;
   if (!g.plunge && !g.ea && !xbalBusy(g) && !(g.active === HERC_HERO && g.herc.nine))
-    p.y += (flyY + gY - p.y) * (1 - Math.exp(-(anaUp ? 10 : gY < p.y - 0.5 ? 9 : 6) * dt));
+    // REVISI URUK HD v4: saat menjelajah, kaki mengejar lantai/tangga jauh lebih cepat → karakter tidak tampak tenggelam saat menaiki tangga istana
+    p.y += (flyY + gY - p.y) * (1 - Math.exp(-(anaUp ? 10 : g.explore && flyY === 0 ? 16 : gY < p.y - 0.5 ? 9 : 6) * dt));
   if (!flying && !g.ea && p.y < gY + 0.02) p.y = gY;
   // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
   const frost = g.active === 0 && h.eT > 0;
