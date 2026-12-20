@@ -2,6 +2,8 @@
 // ganti pose (diam / berjalan / menyerang), dan baca skill. Dibuat dengan renderer three.js terpisah yang hanya
 // hidup selama panel terbuka (tidak memakai useFrame — game loop tetap satu-satunya di Game.tsx).
 import { useEffect, useRef, useState } from "react";
+import { L } from "./i18nGame";
+import { useSettings } from "./settings";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -22,6 +24,7 @@ type Framing = "full" | "half" | "face";
 type Pose = "idle" | "walk" | "attack";
 
 export function HeroViewer({ start, allowed, onClose }: { start: number; allowed: (i: number) => boolean; onClose: () => void }) {
+  useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const host = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(start);
   const [framing, setFraming] = useState<Framing>("full");
@@ -150,29 +153,29 @@ export function HeroViewer({ start, allowed, onClose }: { start: number; allowed
           <h2 className="font-display text-xl font-black tracking-wider">{h.name}</h2>
           <ul className="mt-1.5 flex flex-col gap-0.5 text-[10px] text-primary-foreground/80">
             {skills.map(([k, n, cd]) => (
-              <li key={k}><span className="mr-1.5 inline-block w-4 rounded bg-holy/20 text-center font-black text-holy">{k}</span>{n}{cd !== undefined ? <span className="text-primary-foreground/50"> · CD {cd} dtk</span> : null}</li>
+              <li key={k}><span className="mr-1.5 inline-block w-4 rounded bg-holy/20 text-center font-black text-holy">{k}</span>{n}{cd !== undefined ? <span className="text-primary-foreground/50"> · CD {cd} {L("dtk")}</span> : null}</li>
             ))}
           </ul>
         </div>
-        <button type="button" onClick={onClose} aria-label="Tutup detail hero" className="pointer-events-auto flex size-9 items-center justify-center rounded-full border border-primary-foreground/30 bg-ink/80 active:scale-95">
+        <button type="button" onClick={onClose} aria-label={L("Tutup detail hero")} className="pointer-events-auto flex size-9 items-center justify-center rounded-full border border-primary-foreground/30 bg-ink/80 active:scale-95">
           <X className="size-5" />
         </button>
       </header>
-      <button type="button" onClick={() => step(-1)} aria-label="Hero sebelumnya" className="absolute top-1/2 left-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-primary-foreground/25 bg-ink/70 active:scale-95"><ChevronLeft className="size-5" /></button>
-      <button type="button" onClick={() => step(1)} aria-label="Hero berikutnya" className="absolute top-1/2 right-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-primary-foreground/25 bg-ink/70 active:scale-95"><ChevronRight className="size-5" /></button>
+      <button type="button" onClick={() => step(-1)} aria-label={L("Hero sebelumnya")} className="absolute top-1/2 left-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-primary-foreground/25 bg-ink/70 active:scale-95"><ChevronLeft className="size-5" /></button>
+      <button type="button" onClick={() => step(1)} aria-label={L("Hero berikutnya")} className="absolute top-1/2 right-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-primary-foreground/25 bg-ink/70 active:scale-95"><ChevronRight className="size-5" /></button>
       <footer className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3">
         <div className="flex flex-wrap justify-center gap-1.5">
-          <button type="button" className={btn(framing === "full")} onClick={() => setFraming("full")}><User className="size-3.5" />Seluruh Badan</button>
-          <button type="button" className={btn(framing === "half")} onClick={() => setFraming("half")}><UserRound className="size-3.5" />Setengah Badan</button>
-          <button type="button" className={btn(framing === "face")} onClick={() => setFraming("face")}><ScanFace className="size-3.5" />Wajah</button>
+          <button type="button" className={btn(framing === "full")} onClick={() => setFraming("full")}><User className="size-3.5" />{L("Seluruh Badan")}</button>
+          <button type="button" className={btn(framing === "half")} onClick={() => setFraming("half")}><UserRound className="size-3.5" />{L("Setengah Badan")}</button>
+          <button type="button" className={btn(framing === "face")} onClick={() => setFraming("face")}><ScanFace className="size-3.5" />{L("Wajah")}</button>
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
-          <button type="button" className={btn(pose === "idle")} onClick={() => setPose("idle")}><Pause className="size-3.5" />Diam</button>
-          <button type="button" className={btn(pose === "walk")} onClick={() => setPose("walk")}><Footprints className="size-3.5" />Berjalan</button>
-          <button type="button" className={btn(pose === "attack")} onClick={() => setPose("attack")}><Swords className="size-3.5" />Menyerang</button>
-          <button type="button" className={btn(spin)} onClick={() => setSpin(!spin)}>{spin ? <RotateCw className="size-3.5" /> : <Play className="size-3.5" />}Putar</button>
+          <button type="button" className={btn(pose === "idle")} onClick={() => setPose("idle")}><Pause className="size-3.5" />{L("Diam")}</button>
+          <button type="button" className={btn(pose === "walk")} onClick={() => setPose("walk")}><Footprints className="size-3.5" />{L("Berjalan")}</button>
+          <button type="button" className={btn(pose === "attack")} onClick={() => setPose("attack")}><Swords className="size-3.5" />{L("Menyerang")}</button>
+          <button type="button" className={btn(spin)} onClick={() => setSpin(!spin)}>{spin ? <RotateCw className="size-3.5" /> : <Play className="size-3.5" />}{L("Putar")}</button>
         </div>
-        <p className="text-[10px] text-primary-foreground/55">Geser untuk memutar · cubit / roda mouse untuk perdekat</p>
+        <p className="text-[10px] text-primary-foreground/55">{L("Geser untuk memutar · cubit / roda mouse untuk perdekat")}</p>
       </footer>
     </div>,
     document.body,
