@@ -12,7 +12,7 @@ import { FX, loversPose, type Fx, type Game } from "../engine";
 import { CAP_Q, PEGASUS, GIL_E, GIL_F, GIL_R, GIL_Q, enkiduSpearPose, shieldActive } from "../rules";
 import { PALETTE, PB, box, cone, crystal, cyl, gem, glowSprite, oct, mats, outline, shard, sph, tor, sheet, type V3 } from "./builders";
 import { addLance, buildHeroes, type Anim } from "./heroes";
-import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, HERC_HERO, RUKKHA_HERO } from "../rules";
+import { ALI_HERO, KING, KING_BOSS, FIRMAN, FIRMAN_HERO, HERC, HERC_HERO, RUKKHA_HERO } from "../rules";
 import { createBossRigs, type BossRig } from "./bosses";
 import { buildFrostMobParts, poseFrostPart, FROST_PARENTS, FROST_SCALE } from "./frostMobs";
 import { buildVolcanoMobParts, poseVolcanoPart, VOLCANO_PARENTS, VOLCANO_SCALE } from "./volcanoMobs";
@@ -2387,7 +2387,7 @@ export function createEntities() {
     anim.walk += dt * 11 * anim.mv;
     anim.k = p.atkT > 0 ? 1 - p.atkT / p.atkDur : -1;
     // Anastasya mode tombak memakai combo 6 gerakan; Heracles Frenzied Rampage 6 tebasan liar; hero lain tetap combo 4
-    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : g.active === FIRMAN_HERO && g.firman.swordT > 0 ? (p.atkStep + FIRMAN.sword.steps - 1) % FIRMAN.sword.steps : g.active === 10 && g.xbal.auraT > 0 ? (p.atkStep + 6) % 7 : g.active === HERC_HERO && g.herc.rageT > 0 ? (p.atkStep + 5) % 6 : g.active === 4 ? (g.gilEaKey ? (p.atkStep + 3) % 4 : (p.atkStep + 4) % 5) : (p.atkStep + 3) % 4;
+    anim.step = g.active === 0 && (g.heroes[0]?.eT ?? 0) > 0 ? (p.anaStep ?? 0) : g.active === FIRMAN_HERO && g.firman.swordT > 0 ? (p.atkStep + FIRMAN.sword.steps - 1) % FIRMAN.sword.steps : g.active === 10 && g.xbal.auraT > 0 ? (p.atkStep + 6) % 7 : g.active === HERC_HERO && g.herc.rageT > 0 ? (p.atkStep + 5) % 6 : g.active === HERC_HERO ? (p.atkStep + HERC.atk.dmg.length - 1) % HERC.atk.dmg.length : g.active === 4 ? (g.gilEaKey ? (p.atkStep + 3) % 4 : (p.atkStep + 4) % 5) : (p.atkStep + 3) % 4;
     anim.cast = p.castT;
     let si = 0;
     const shadow = (x: number, z: number, r: number) => {
