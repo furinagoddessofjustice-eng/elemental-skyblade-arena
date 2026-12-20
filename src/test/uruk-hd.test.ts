@@ -56,3 +56,29 @@ describe("Uruk HD v3", () => {
     expect(W.urukEnkidu()).toBeNull();
   });
 });
+// REVISI URUK HD v4: permukaan tanah yang digambar = lantai jelajah; sungai cincin tidak lagi tertutup tanah kota
+describe("Uruk HD v4", () => {
+  it("lantai jelajah di ladang & tepi sungai sama dengan tanah yang digambar (karakter tidak tenggelam)", () => {
+    for (const [f, s] of [[330, 60], [360, 0], [250, -40], [400, 30], [262, 120]] as const) {
+      const [x, z] = W.toWorld(f, s);
+      const fl = W.exploreFloor(x, z);
+      if (fl >= W.BLOCK) continue;
+      expect(Math.abs(fl - Math.max(0, W.urukSurfaceY(x, z)))).toBeLessThan(0.01);
+    }
+  });
+  it("dasar sungai cincin di bawah permukaan air (air terlihat), tanggul jembatan tetap rata", () => {
+    const pts = W.riverPath();
+    let below = 0;
+    for (let i = 0; i < pts.length; i += 7) {
+      const [x, z] = pts[i]!;
+      const [f, s] = W.toLocal(x, z);
+      if (Math.hypot(f, s) > W.CITY_GROUND_R) continue;
+      if (W.urukSurfaceY(x, z) < -0.9) below++;
+    }
+    expect(below).toBeGreaterThan(5);
+  });
+  it("tepi lempeng kota menyatu dengan medan gurun", () => {
+    const [x, z] = W.toWorld(W.CITY_GROUND_R + 0.01, 0);
+    expect(Math.abs(W.urukSurfaceY(x, z) - W.groundY(x, z))).toBeLessThan(0.05);
+  });
+});
