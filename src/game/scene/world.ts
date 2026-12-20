@@ -270,6 +270,8 @@ export function createWorld() {
         float s = dot(d, uSun);
         // Normal sun, Blood-Ring Eclipse (Stage 100), or Cosmic Black Hole (Stage 75)
         float normalSun = max(0., 1. - uEclipse - uVoidHole - uUruk);
+        // Oasis malam (7): bulan & langit digambar oasisArena → matahari shader dimatikan (tak ada 'bulan kedua')
+        normalSun *= 1. - step(6.5, uArena) * step(uArena, 7.5);
         col += uSunCol * pow(max(s,0.), 20.) * .4 * normalSun;
         col = mix(col, uSunCol, smoothstep(.9965,.9972,s) * normalSun);
         if(uEclipse > .01){
@@ -330,6 +332,9 @@ export function createWorld() {
         float n = fbm(uv);
         float fade = smoothstep(.0,.16,h) * (1.-smoothstep(.6,.95,h));
         float c1 = smoothstep(.52,.54,n), c2 = smoothstep(.62,.64,n);
+        // Arena latihan Oasis (7): langit gurun cerah tanpa awan — langit & bintangnya digambar oleh oasisArena
+        float noCloud = 1. - step(6.5, uArena) * step(uArena, 7.5);
+        c1 *= noCloud; c2 *= noCloud;
         col = mix(col, mix(uSkyMid, uCloudCol, .65), c1*fade*(1.-uVoidHole*.65)*(1.-uUruk*.85));
         col = mix(col, uCloudCol, c2*fade*(1.-uVoidHole*.7)*(1.-uUruk*.9));
         // Broad god rays sweep through the heavenly cloud layer on Stage 100.
