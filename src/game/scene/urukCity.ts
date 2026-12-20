@@ -134,8 +134,6 @@ export function buildUrukCity(
       STEP = detail > 0.7 ? 2.8 : 3.8,
       N = Math.ceil((EXT * 2) / STEP);
     // REVISI URUK HD v3: 3 lapis bertekstur — 0 tanah/ladang (pasir bergelombang), 1 jalan (batu bulat), 2 pelataran (lempeng)
-    const LPos: number[][] = [[], [], []],
-      LCol: number[][] = [[], [], []];
     let cat = 0;
     const cEarth = new THREE.Color(0xb3824c),
       cStreet = new THREE.Color(0xcfa068),
@@ -177,66 +175,197 @@ export function buildUrukCity(
           const du = uA - Math.floor(uA);
           const dr = (rr - W.FIELD.r0 - b * W.FIELD.bw) / W.FIELD.bw;
           // pematang tanah di tepi tiap petak
-          if (dr < 0.08 || dr > 0.92 || du < 0.04 || du > 0.96)
-            return tmp.copy(cSoil).multiplyScalar(0.9 + n * 0.05);
+          // REVISI URUK HD v4: petak kini lembar geometri tersendiri; tanah di bawah/antar petak = pematang tanah rata
           const kd = LY.kindMap[b * 160 + j];
-          if (kd !== undefined && kd < W.FIELD_KINDS)
-            return tmp.copy(kindCol[kd]!).multiplyScalar(0.95 + n * 0.05);
+          if (kd !== undefined && kd < W.FIELD_KINDS && dr >= 0 && du >= 0)
+            return tmp.copy(cSoil).multiplyScalar(1.05 + n * 0.04);
         }
       }
       return tmp.copy(cEarth).lerp(cSand, Math.min(1, Math.max(0, (rr - W.FLAT_R + 40) / 70)));
     };
+    // REVISI URUK HD v4 (AKAR MASALAH TANAH BERGERIGI & BERLUBANG): dulu tiap petak grid 2.8–3.8 m dipilih utuh ke SATU
+    // lapis (pasir/jalan/pelataran) dan petak di atas air dibuang → tepi jalan, cincin ubin lazuardi & tepi kanal berbentuk
+    // tangga zigzag, ada celah antara tanah & air. Kini SATU mesh kontinu ber-indeks: tiap titik membawa bobot campuran
+    // 3 material (disampel 9 titik) yang dicampur halus per piksel di shader → transisi alami, tanpa lubang. Di bawah air
+    // tanah hanya diturunkan (dasar kanal), jadi tepi air ditentukan bentuk mesh air yang presisi.
+    const NV = N + 1,
+      vPos = new Float32Array(NV * NV * 3),
+      vCol = new Float32Array(NV * NV * 3),
+      vW = new Float32Array(NV * NV * 3),
+      vUv = new Float32Array(NV * NV * 2),
+      keep = new Uint8Array(NV * NV);
+    const sub = [-0.33, 0, 0.33];
+    for (let i = 0; i < NV; i++)
+      for (let j = 0; j < NV; j++) {
+        const f = -EXT + i * STEP,
+          sv = -EXT + j * STEP,
+          k = i * NV + j;
+        if (Math.hypot(f, sv) > EXT + STEP * 1.5) continue;
+        keep[k] = 1;
+        let cr = 0,
+          cg = 0,
+          cb = 0;
+        const w3 = [0, 0, 0];
+        for (const a of sub)
+          for (const bb of sub) {
+            const c = colorAt(f + a * STEP, sv + bb * STEP);
+            const k2 = cat === 0 ? 1.0 : 1.08;
+            cr += c.r * k2;
+            cg += c.g * k2;
+            cb += c.b * k2;
+            w3[cat]! += 1;
+          }
+        const wet = W.cityWater(f, sv);
+        const [x, , z] = P(f, sv, 0);
+        // REVISI URUK HD v4 (AKAR MASALAH SUNGAI TAK TERLIHAT & KARAKTER TENGGELAM): lempeng tanah kota (r 445) dulu rata
+        // di CY → menutupi SUNGAI CINCIN (air y −0.55) dan tidak cocok dengan lantai jelajah. Kini tinggi tanah = fungsi
+        // yang sama dengan tabrakan (W.urukSurfaceY): lembah tebing ke sungai, tepi lempeng melandai menyatu ke gurun.
+        const y = wet ? CY - 0.9 : W.urukSurfaceY(x, z) + 0.05;
+        const rd = W.riverDist(x, z);
+        if (rd < W.RIVER_HALF_W + 8) {
+          // tebing basah: tanah lembap → lumpur gelap ke arah air
+          const bank = Math.min(1, Math.max(0, (CY + 0.05 - y) / 1.6));
+          cr = cr * (1 - bank) + bank * 9 * 0.36;
+          cg = cg * (1 - bank) + bank * 9 * 0.34;
+          cb = cb * (1 - bank) + bank * 9 * 0.22;
+        }
+        vPos.set([x, y, z], k * 3);
+        vCol.set([cr / 9, cg / 9, cb / 9], k * 3);
+        vW.set([w3[0]! / 9, w3[1]! / 9, w3[2]! / 9], k * 3);
+        vUv.set([x, z], k * 2);
+      }
+    const idx: number[] = [];
     for (let i = 0; i < N; i++)
       for (let j = 0; j < N; j++) {
-        const f0 = -EXT + i * STEP,
-          s0 = -EXT + j * STEP,
-          f1 = f0 + STEP,
-          s1 = s0 + STEP;
-        const fm = f0 + STEP / 2,
-          sm = s0 + STEP / 2;
-        if (Math.hypot(fm, sm) > EXT) continue;
-        // potong lubang di tempat air kota (kanal, parit, kolam) agar air tidak tembus tanah
-        if (W.cityWater(fm, sm)) continue;
-        const q = [
-          [f0, s0],
-          [f1, s0],
-          [f1, s1],
-          [f0, s1],
-        ] as const;
-        const v = q.map(([f, s]) => P(f, s, CY + 0.05));
-        const c = colorAt(fm, sm);
-        // lapis tekstur dipakai dengan warna-titik yang sedikit dicerahkan (tekstur rata-rata ≈ 0.9)
-        const k2 = cat === 0 ? 1.0 : 1.08;
-        LPos[cat]!.push(...v[0]!, ...v[2]!, ...v[1]!, ...v[0]!, ...v[3]!, ...v[2]!);
-        for (let k = 0; k < 6; k++) LCol[cat]!.push(c.r * k2, c.g * k2, c.b * k2);
+        const a = i * NV + j,
+          b2 = a + NV;
+        if (!keep[a] || !keep[a + 1] || !keep[b2] || !keep[b2 + 1]) continue;
+        idx.push(a, b2 + 1, b2, a, a + 1, b2 + 1);
       }
-    const TEX = [
-      { map: sandTexture(), nrm: sandNormal(), tile: 9 },
-      { map: cobbleTexture(), nrm: null, tile: 4.2 },
-      { map: slabTexture(), nrm: null, tile: 7.5 },
-    ];
-    LPos.forEach((pos, li) => {
-      if (!pos.length) return;
-      const g = triGeo(pos, LCol[li]!);
-      // UV dari koordinat dunia (ubin tidak meregang), skala per lapis
-      const T = TEX[li]!,
-        uv = new Float32Array((pos.length / 3) * 2);
-      for (let i = 0; i < pos.length / 3; i++) {
-        uv[i * 2] = pos[i * 3]! / T.tile;
-        uv[i * 2 + 1] = pos[i * 3 + 2]! / T.tile;
-      }
-      g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-      const mat = new THREE.MeshLambertMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        map: T.map ?? null,
-      });
-      if (T.nrm) {
-        mat.normalMap = T.nrm;
-        mat.normalScale.set(0.55, 0.55);
-      }
-      group.add(new THREE.Mesh(g, mat));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(vPos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(vCol, 3));
+    g.setAttribute("aW", new THREE.BufferAttribute(vW, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(vUv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const nrm = sandNormal();
+    const mat = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      map: sandTexture() ?? null,
     });
+    const tC = cobbleTexture(),
+      tP = slabTexture();
+    if (nrm) {
+      mat.normalMap = nrm;
+      mat.normalScale.set(0.5, 0.5);
+    }
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms["tStreet"] = { value: tC };
+      sh.uniforms["tPlaza"] = { value: tP };
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec3 aW; varying vec3 vGW; varying vec2 vGUv;")
+        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvGW = aW; vGUv = uv;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nuniform sampler2D tStreet; uniform sampler2D tPlaza; varying vec3 vGW; varying vec2 vGUv;",
+        )
+        .replace(
+          "#include <map_fragment>",
+          `vec3 gw = vGW / max(1e-4, vGW.x + vGW.y + vGW.z);
+          vec4 gS = ${mat.map ? "texture2D(map, vGUv / 9.0)" : "vec4(0.9)"};
+          vec4 gC = ${tC ? "texture2D(tStreet, vGUv / 4.2)" : "vec4(0.9)"};
+          vec4 gP = ${tP ? "texture2D(tPlaza, vGUv / 7.5)" : "vec4(0.9)"};
+          diffuseColor *= gS * gw.x + gC * gw.y + gP * gw.z;`,
+        );
+    };
+    if (nrm) {
+      // UV dunia (1 unit = 1 m) → ulang peta normal tiap 9 m, sama dengan peta pasir
+      nrm.repeat.set(1 / 9, 1 / 9);
+    }
+    const ground = new THREE.Mesh(g, mat);
+    ground.name = "uruk-ground";
+    group.add(ground);
+    // cincin ubin lazuardi alun-alun: geometri cincin presisi (dulu ikut grid → zigzag biru)
+    {
+      const rg = new THREE.RingGeometry(75.1, 76.9, 256, 1);
+      const rm = new THREE.Mesh(
+        rg,
+        new THREE.MeshLambertMaterial({
+          color: 0x2856a8,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+      );
+      rm.rotation.x = -PI / 2;
+      rm.position.set(W.CX, CY + 0.07, W.CZ);
+      group.add(rm);
+      const rg2 = new THREE.RingGeometry(74.7, 75.1, 256, 1),
+        rg3 = new THREE.RingGeometry(76.9, 77.3, 256, 1);
+      for (const q of [rg2, rg3]) {
+        const e = new THREE.Mesh(
+          q,
+          new THREE.MeshLambertMaterial({ color: 0xe0b048, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+        );
+        e.rotation.x = -PI / 2;
+        e.position.set(W.CX, CY + 0.07, W.CZ);
+        group.add(e);
+      }
+    }
+    // PETAK LADANG GEOMETRIS: tiap petak = lembar kutub presisi (pematang tanah 1.8 m di antaranya = tanah dasar)
+    {
+      const FP: number[] = [],
+        FC: number[] = [];
+      const fc = new THREE.Color();
+      for (const p of LY.parcels) {
+        const rm = (p.r0 + p.r1) / 2,
+          ia = 0.9 / rm,
+          a0 = p.a0 + ia,
+          a1 = p.a1 - ia,
+          r0 = p.r0 + 0.9,
+          r1 = p.r1 - 0.9;
+        const nA = Math.max(2, Math.ceil(((a1 - a0) * rm) / 3.5)),
+          nR = 3;
+        const base = kindCol[p.kind] ?? cSoil;
+        const vary = 0.93 + ((p.b * 31 + p.j * 17) % 9) * 0.012;
+        for (let u = 0; u < nA; u++)
+          for (let v = 0; v < nR; v++) {
+            const A0 = a0 + ((a1 - a0) * u) / nA,
+              A1 = a0 + ((a1 - a0) * (u + 1)) / nA,
+              R0 = r0 + ((r1 - r0) * v) / nR,
+              R1 = r0 + ((r1 - r0) * (v + 1)) / nR;
+            const q = [
+              [R0, A0],
+              [R1, A0],
+              [R1, A1],
+              [R0, A1],
+            ].map(([rr, aa]) => P(Math.cos(aa!) * rr!, Math.sin(aa!) * rr!, CY + 0.12));
+            FP.push(...q[0]!, ...q[2]!, ...q[1]!, ...q[0]!, ...q[3]!, ...q[2]!);
+            // alur tanam: baris bergantian sedikit lebih gelap (pola teratur)
+            const stripe = p.kind === 2 ? 1 : (u + v) % 2 ? 0.94 : 1.03;
+            fc.copy(base).multiplyScalar(vary * stripe);
+            for (let k = 0; k < 6; k++) FC.push(fc.r, fc.g, fc.b);
+          }
+      }
+      if (FP.length) {
+        const fg = triGeo(FP, FC);
+        const uv = new Float32Array((FP.length / 3) * 2);
+        for (let i = 0; i < FP.length / 3; i++) {
+          uv[i * 2] = FP[i * 3]! / 6;
+          uv[i * 2 + 1] = FP[i * 3 + 2]! / 6;
+        }
+        fg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        group.add(
+          new THREE.Mesh(
+            fg,
+            new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sandTexture() ?? null }),
+          ),
+        );
+      }
+    }
   }
 
   // ================================================================ TEMBOK KOTA bermenara & bergerigi (r 230)
@@ -436,6 +565,105 @@ export function buildUrukCity(
     holder.add(wm);
     group.add(holder);
 
+    // REVISI URUK HD v4: SALURAN IRIGASI berair (pengganti talang kayu): parit keliling di kaki ladang + 16 saluran
+    // radial yang benar-benar tersambung ke sungai (berhenti tepat di tepi air), dilewati jalan → celah gorong batu
+    {
+      const DP: number[] = [];
+      const ditchBlocked = (f: number, s2: number) => {
+        const rr = Math.hypot(f, s2),
+          th = Math.atan2(s2, f);
+        if (f > 0 && Math.abs(s2) < 16) return true;
+        for (const gt of W.GATES)
+          if (!gt.main && Math.cos(th - gt.a) > 0 && Math.abs(rr * Math.sin(th - gt.a)) < gt.w + 5) return true;
+        const [x, z] = toWorld(f, s2);
+        return W.bridgeCorridor(x, z) > 0.05;
+      };
+      const quad = (pts: [number, number][]) => {
+        const [A, B, C, D] = pts;
+        DP.push(A![0], A![1], 0, B![0], B![1], 0, C![0], C![1], 0, A![0], A![1], 0, C![0], C![1], 0, D![0], D![1], 0);
+      };
+      const HW = 0.9,
+        RD = W.FIELD.r0 - 2.6,
+        RE = W.FIELD.r0 + W.FIELD.bw * W.FIELD.nb - 3;
+      // parit keliling
+      const NR = 360;
+      for (let i = 0; i < NR; i++) {
+        const a0 = (i / NR) * TAU,
+          a1 = ((i + 1) / NR) * TAU,
+          am = (a0 + a1) / 2;
+        if (ditchBlocked(Math.cos(am) * RD, Math.sin(am) * RD)) continue;
+        const c0 = Math.cos(a0),
+          s0 = Math.sin(a0),
+          c1 = Math.cos(a1),
+          s1 = Math.sin(a1);
+        quad([
+          [c0 * (RD - HW), s0 * (RD - HW)],
+          [c0 * (RD + HW), s0 * (RD + HW)],
+          [c1 * (RD + HW), s1 * (RD + HW)],
+          [c1 * (RD - HW), s1 * (RD - HW)],
+        ]);
+        if (i % 3 === 0) {
+          rbox(am, RD - HW - 0.25, CY - 0.1, (TAU * RD) / NR * 3 + 0.05, 0.38, 0.5, 0x9c8058);
+          rbox(am, RD + HW + 0.25, CY - 0.1, (TAU * RD) / NR * 3 + 0.05, 0.38, 0.5, 0x9c8058);
+        }
+      }
+      // saluran radial ke sungai
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * TAU + 0.11,
+          c = Math.cos(a),
+          sn = Math.sin(a);
+        let r0: number | null = null;
+        const flush = (r1: number) => {
+          if (r0 !== null && r1 - r0 > 1) {
+            quad([
+              [c * r0 + sn * HW, sn * r0 - c * HW],
+              [c * r1 + sn * HW, sn * r1 - c * HW],
+              [c * r1 - sn * HW, sn * r1 + c * HW],
+              [c * r0 - sn * HW, sn * r0 + c * HW],
+            ]);
+            for (const sd of [-1, 1])
+              for (let rq = r0 + 1.5; rq < r1 - 0.5; rq += 3)
+                put(
+                  L,
+                  new THREE.BoxGeometry(0.5, 0.38, 3.0),
+                  0x9c8058,
+                  P(c * rq - sn * sd * (HW + 0.25), sn * rq + c * sd * (HW + 0.25), CY + 0.09),
+                  [0, yawL(a), 0],
+                );
+          }
+          r0 = null;
+        };
+        for (let rr = RD; rr < RE; rr += 1) {
+          const f = c * rr,
+            s2 = sn * rr;
+          const [x, z] = toWorld(f, s2);
+          const inRiver = W.riverDist(x, z) < W.RIVER_HALF_W + 7.5; // berhenti di bibir tebing → pintu air batu
+          const ok = !inRiver && !ditchBlocked(f, s2);
+          if (ok && r0 === null) r0 = rr;
+          if (!ok) {
+            // pintu air batu di bibir tebing sungai (ujung saluran tersambung ke sungai)
+            if (inRiver && r0 !== null) {
+              put(L, new THREE.BoxGeometry(HW * 2 + 1.6, 1.1, 1.2), 0x9c8058, P(c * rr, sn * rr, CY - 0.4), [0, yawL(a), 0]);
+              put(L, new THREE.BoxGeometry(HW * 2 + 1.8, 0.25, 1.4), 0xc4a87e, P(c * rr, sn * rr, CY + 0.7), [0, yawL(a), 0]);
+            }
+            flush(rr);
+          }
+        }
+        flush(RE);
+      }
+      if (DP.length) {
+        const dg = new THREE.BufferGeometry();
+        dg.setAttribute("position", new THREE.Float32BufferAttribute(DP, 3));
+        const dm = new THREE.Mesh(dg, waterMat(W.FIELD.r0 + 120));
+        const dh = new THREE.Group();
+        dh.position.set(W.CX, CY + 0.17, W.CZ);
+        dh.rotation.y = -Math.atan2(W.FZ, W.FX);
+        dm.rotation.x = PI / 2;
+        dh.add(dm);
+        group.add(dh);
+      }
+    }
+
     // tebing kanal berpagar lazuardi
     for (const rr of [W.CANAL.r0, W.CANAL.r1]) {
       const NS = 140;
@@ -470,7 +698,8 @@ export function buildUrukCity(
   // ================================================================ ISTANA-ZIGGURAT AGUNG
   {
     const Zg = W.ZIG,
-      TC = [0xa27c52, 0xb0895a, 0xbe986a];
+      // REVISI URUK HD v4: satu warna bata untuk SEMUA tingkat (dulu tiap tingkat beda warna → puncak tampak lain)
+      TC = [0xb08a5c, 0xb08a5c, 0xb08a5c];
     let prev = 0;
     Zg.tiers.forEach((t, i) => {
       const y0 = i ? CY + prev : CY - 0.5;
@@ -481,8 +710,8 @@ export function buildUrukCity(
         const u = -t.half + (k * t.half * 2) / n;
         for (const sd of [-1, 1]) {
           if (!(sd > 0 && Math.abs(u) < Zg.stair.w + 1))
-            box(sd * (t.half + 0.3), u, y0, 1.15, t.top - prev, 0.55, 0x8e6a44);
-          box(u, sd * (t.half + 0.3), y0, 0.55, t.top - prev, 1.15, 0x8e6a44);
+            box(sd * (t.half + 0.3), u, y0, 1.15, t.top - prev, 0.55, 0x936f48);
+          box(u, sd * (t.half + 0.3), y0, 0.55, t.top - prev, 1.15, 0x936f48);
         }
       }
       box(
@@ -492,9 +721,20 @@ export function buildUrukCity(
         t.half * 2 + 0.45,
         1.3,
         t.half * 2 + 0.45,
-        i === 2 ? 0x2456b8 : 0x8a6a44,
+        0x2456b8, // pita lazuardi yang sama di semua tingkat
       );
-      box(0, 0, CY + t.top - 0.15, t.half * 2 + 0.7, 0.4, t.half * 2 + 0.7, 0xe0b048);
+      // REVISI URUK HD v4 (BUG LANTAI SINGGASANA): lis emas dulu berupa LEMPENG PENUH setebal 0.4 di atas tiap teras
+      // → permukaannya 0.25 m di atas lantai tabrakan (CY + top) sehingga karakter tampak tenggelam & mozaik aula
+      // tertutup emas polos. Kini lis hanya bingkai keliling di tepi teras; lantai berjalan tetap tepat di CY + top.
+      {
+        const H = t.half + 0.35,
+          wB = 1.1,
+          yL = CY + t.top - 0.15;
+        box(H - wB / 2, 0, yL, H * 2, 0.4, wB, 0xe0b048);
+        box(-H + wB / 2, 0, yL, H * 2, 0.4, wB, 0xe0b048);
+        box(0, H - wB / 2, yL, wB, 0.4, H * 2 - wB * 2, 0xe0b048);
+        box(0, -H + wB / 2, yL, wB, 0.4, H * 2 - wB * 2, 0xe0b048);
+      }
       // tanaman & semak teras
       const nB = Math.round((12 + t.half) * Math.max(0.6, detail));
       for (let k = 0; k < nB; k++) {
