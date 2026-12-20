@@ -14,20 +14,35 @@ export interface Settings {
   showFps: boolean;
   /** REVISI v8: musik latar (lobby, stage, World Boss) nyala/mati — efek suara tetap */
   music: boolean;
+  /** Lagu lobby: -1 = acak (shuffle), 0..9 = selalu putar lagu tersebut */
+  lobbyTrack: number;
+  /** Bahasa antarmuka */
+  lang: Lang;
 }
+export type Lang = "en" | "id" | "zh" | "ja" | "ar";
+export const LANGS: Lang[] = ["en", "id", "zh", "ja", "ar"];
 
 const KEY = "skyblade-settings-v1";
-const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true };
+function defaultLang(): Lang {
+  try {
+    const n = (typeof navigator !== "undefined" ? navigator.language : "id").toLowerCase();
+    if (n.startsWith("en")) return "en"; if (n.startsWith("zh")) return "zh"; if (n.startsWith("ja")) return "ja"; if (n.startsWith("ar")) return "ar";
+  } catch { /* SSR */ }
+  return "id";
+}
+const DEFAULTS: Settings = { quality: 1, brightness: 0.5, volume: 0.8, showFps: false, music: true, lobbyTrack: -1, lang: "id" };
 
 function load(): Settings {
   try {
     if (typeof localStorage === "undefined") return DEFAULTS;
     const raw = localStorage.getItem(KEY);
-    if (!raw) return DEFAULTS;
+    if (!raw) return { ...DEFAULTS, lang: defaultLang() };
     const v = JSON.parse(raw) as Partial<Settings>;
     const q = v.quality === 0 || v.quality === 1 || v.quality === 2 ? v.quality : DEFAULTS.quality;
     const clamp = (n: unknown, d: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
-    return { quality: q, brightness: clamp(v.brightness, DEFAULTS.brightness), volume: clamp(v.volume, DEFAULTS.volume), showFps: !!v.showFps, music: v.music !== false };
+    return { quality: q, brightness: clamp(v.brightness, DEFAULTS.brightness), volume: clamp(v.volume, DEFAULTS.volume), showFps: !!v.showFps, music: v.music !== false,
+      lobbyTrack: typeof v.lobbyTrack === "number" && Number.isInteger(v.lobbyTrack) && v.lobbyTrack >= -1 && v.lobbyTrack < 10 ? v.lobbyTrack : -1,
+      lang: LANGS.includes(v.lang as Lang) ? (v.lang as Lang) : defaultLang() };
   } catch {
     return DEFAULTS;
   }
@@ -37,8 +52,8 @@ export const useSettings = create<Settings & { set: (p: Partial<Settings>) => vo
   ...load(),
   set: (p) => {
     setState(p);
-    const { quality, brightness, volume, showFps, music } = get();
-    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music })); } catch { /* storage penuh/diblokir */ }
+    const { quality, brightness, volume, showFps, music, lobbyTrack, lang } = get();
+    try { localStorage.setItem(KEY, JSON.stringify({ quality, brightness, volume, showFps, music, lobbyTrack, lang })); } catch { /* storage penuh/diblokir */ }
   },
 }));
 
