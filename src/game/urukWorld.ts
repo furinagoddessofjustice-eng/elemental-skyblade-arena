@@ -4,11 +4,16 @@
 // Dipakai bersama oleh engine (tinggi lantai, tabrakan, batas dunia), scene (membangun kota persis di tempat yang sama)
 // dan HUD (nama lokasi & peta mini). Semua acak memakai benih tetap → kota SELALU sama di semua perangkat.
 //
-// REVISI URUK HD (rombak total): kota DIMUNDURKAN & DIPERBESAR (tembok r 190, dulu 140). SUNGAI EUFRAT kini MELINGKARI
-// kota (masuk dari barat-belakang, memutar lewat depan, keluar ke timur) dengan 3 JEMBATAN batu ke gerbang. ISTANA RAJA
-// GILGAMESH = ZIGGURAT AGUNG yang menjulang (3 tingkat + aula singgasana di PUNCAK): Raja & Siduri kini di puncak istana.
-// Istana dilingkari kanal berjembatan + 2 kolam cermin panjang di kaki tangga utama. Rumah bata lumpur padat, pasar,
-// ladang gandum & kebun kurma di dalam & di luar lingkar sungai.
+// REVISI URUK HD v2 (rombak total, mengikuti 2 gambar referensi):
+//  - Kota DIPERLUAS: tembok r 190 → 230, lingkar Sungai Eufrat r 262 → 300 (berkelok alami, tidak bundar sempurna),
+//    5 jembatan sungai, ladang & sawah petak-petak sampai r 370.
+//  - PERBAIKAN BUG JEMBATAN: tepi sungai di jalur jembatan kini berupa tanggul rata (dulu tanahnya menurun 2,5 m di ujung
+//    jembatan → karakter "tenggelam" di tanah & tidak bisa naik lagi ke jembatan).
+//  - PERBAIKAN BUG MACET: rumah kini kotak MIRING sungguhan (dulu digambar lurus tapi tabrakannya kotak pembatas yang
+//    lebih besar → tembok tak terlihat di gang). Langkah pemain bisa menggeser menyusuri dinding miring/melengkung dan
+//    tidak pernah terjebak di dalam benda padat.
+//  - ISTANA-ZIGGURAT dikelilingi PARIT/KOLAM (4 jembatan), aula singgasana di puncak kini MENGHADAP tangga agung,
+//    2 TAMAN GANTUNG mengapit pelataran depan, Kuil Putih Anu di belakang.
 
 /** HARUS sama dengan PRACTICE_R (rules.ts) — dicek di tes. Tidak di-import agar tidak ada import melingkar. */
 export const OASIS_R = 100;
@@ -26,17 +31,18 @@ export function rng(seed: number) {
     return s / 4294967296;
   };
 }
+export const angDiff = (a: number, b: number) => Math.abs(((a - b + PI * 3) % TAU) - PI);
 
 // ---------------------------------------------------------------- KOTA: posisi & sumbu lokal
-/** sudut & jarak pusat kota dari pusat arena (REVISI URUK HD: kota lebih mundur, R+300 → R+430) */
+/** sudut & jarak pusat kota dari pusat arena */
 export const CITY_A = Math.atan2(-600, -190) + 0.42;
 export const CITY_D = R + 430;
 export const CX = Math.cos(CITY_A) * CITY_D;
 export const CZ = Math.sin(CITY_A) * CITY_D;
-/** jari-jari tembok kota (pusat tebal tembok) — REVISI URUK HD: 140 → 190 */
-export const WALL_R = 190;
-export const WALL_T = 7;
-export const WALL_H = 17;
+/** jari-jari tembok kota (pusat tebal tembok) — REVISI URUK HD v2: 190 → 230 */
+export const WALL_R = 230;
+export const WALL_T = 8;
+export const WALL_H = 19;
 export const GATE_D = CITY_D - WALL_R;
 /** tinggi tanah kota (diratakan) */
 export const CY = 1.2;
@@ -60,18 +66,24 @@ export function toWorld(f: number, s: number): [number, number] {
 export const CDX = Math.cos(CITY_A),
   CDZ = Math.sin(CITY_A);
 
-// ---------------------------------------------------------------- SUNGAI EUFRAT (MELINGKARI kota, lalu ke hilir di sisi timur arena)
+// ---------------------------------------------------------------- SUNGAI EUFRAT (MELINGKARI kota, berkelok alami)
 export const RIVER_HALF_W = 16;
-/** jari-jari lingkar sungai di sekeliling kota (lokal) */
-export const RIVER_RING = 262;
+/** jari-jari rata-rata lingkar sungai di sekeliling kota (lokal) */
+export const RIVER_RING = 300;
+/** jari-jari lingkar sungai pada sudut lokal θ — berkelok lembut (nol di depan agar jembatan utama tepat di r 300) */
+export const ringR = (th: number) => RIVER_RING + 7 * Math.sin(2 * th) + 4 * Math.sin(3 * th);
 /** celah lingkar di belakang kota (tempat sungai masuk & keluar) */
-export const RIVER_GAP = 0.45;
+export const RIVER_GAP = 0.42;
 /** JEMBATAN sungai: sudut lokal θ (0 = depan = jalan prosesi) & setengah lebar geladak */
 export const RIVER_BRIDGES = [
-  { a: 0, w: 8.5, main: true },
-  { a: (3 * PI) / 4, w: 6, main: false },
-  { a: (-3 * PI) / 4, w: 6, main: false },
+  { a: 0, w: 9, main: true },
+  { a: (3 * PI) / 4, w: 6.5, main: false },
+  { a: (-3 * PI) / 4, w: 6.5, main: false },
+  { a: PI / 2 - 0.12, w: 5, main: false },
+  { a: -PI / 2 + 0.12, w: 5, main: false },
 ];
+/** panjang setengah geladak jembatan sungai (radial) */
+export const BRIDGE_HALF_L = RIVER_HALF_W + 5;
 export const BRIDGE_Y = CY + 0.65;
 let _river: [number, number, number][] | null = null;
 /** Titik sampel [x, z, jarak kumulatif]. Kurva Catmull-Rom mulus (pecahan rapat & seragam). */
@@ -79,19 +91,20 @@ export function riverPath(_R = R): [number, number, number][] {
   if (_river) return _river;
   const ring: [number, number][] = [];
   const a0 = PI - RIVER_GAP,
-    nR = 30;
+    nR = 40;
   for (let i = 0; i <= nR; i++) {
     const a = a0 - (i / nR) * (2 * a0);
-    ring.push(toWorld(Math.cos(a) * RIVER_RING, Math.sin(a) * RIVER_RING));
+    ring.push(toWorld(Math.cos(a) * ringR(a), Math.sin(a) * ringR(a)));
   }
   // hulu: dari barat jauh, masuk ke lingkar di belakang-barat kota; hilir: keluar di belakang-timur, lalu menyusuri timur arena
   const ctl: [number, number][] = [
-    toWorld(-560, 520),
-    toWorld(-420, 400),
-    toWorld(-330, 300),
+    toWorld(-660, 600),
+    toWorld(-520, 470),
+    toWorld(-400, 350),
     ...ring,
-    toWorld(-330, -300),
-    toWorld(-380, -470),
+    toWorld(-400, -350),
+    toWorld(-450, -520),
+    [600, -520],
     [560, -260],
     [470, -40],
     [380, 170],
@@ -105,7 +118,7 @@ export function riverPath(_R = R): [number, number, number][] {
     px = 0,
     pz = 0;
   for (let i = 0; i < ctl.length - 1; i++) {
-    const SUB = Math.max(2, Math.ceil(Math.hypot(P(i + 1)[0] - P(i)[0], P(i + 1)[1] - P(i)[1]) / 7));
+    const SUB = Math.max(2, Math.ceil(Math.hypot(P(i + 1)[0] - P(i)[0], P(i + 1)[1] - P(i)[1]) / 6));
     for (let k = 0; k < SUB; k++) {
       const t = k / SUB,
         t2 = t * t,
@@ -130,12 +143,11 @@ export function riverPath(_R = R): [number, number, number][] {
   _river = pts;
   return pts;
 }
-let _rb: [number, number, number, number] | null = null;
 let _rg: { cell: number; x0: number; z0: number; nx: number; nz: number; cells: number[][] } | null = null;
-/** jarak ke sungai — REVISI URUK HD: grid ruang (dulu memeriksa SEMUA ruas tiap panggilan → berat saat jelajah) */
+/** jarak ke sungai — grid ruang (cepat) */
 export function riverDist(x: number, z: number) {
   const RIV = riverPath();
-  if (!_rb) {
+  if (!_rg) {
     let a = Infinity,
       b = -Infinity,
       c = Infinity,
@@ -146,7 +158,6 @@ export function riverDist(x: number, z: number) {
       c = Math.min(c, pz);
       d = Math.max(d, pz);
     }
-    _rb = [a, b, c, d];
     const cell = 40,
       x0 = a - 120,
       z0 = c - 120,
@@ -165,7 +176,7 @@ export function riverDist(x: number, z: number) {
     }
     _rg = { cell, x0, z0, nx, nz, cells };
   }
-  const G = _rg!;
+  const G = _rg;
   const gi = Math.floor((x - G.x0) / G.cell),
     gj = Math.floor((z - G.z0) / G.cell);
   if (gi < 0 || gj < 0 || gi >= G.nx || gj >= G.nz) return 1e9;
@@ -185,14 +196,41 @@ export function riverDist(x: number, z: number) {
   }
   return Math.sqrt(best);
 }
-export const riverMask = (x: number, z: number) => 1 - sm(RIVER_HALF_W - 2, RIVER_HALF_W + 20, riverDist(x, z));
+/** koridor jembatan sungai: 1 di jalur jembatan (lebar w + 3), memudar 6 m ke samping; [nilai, indeks jembatan] */
+export function bridgeCorridor(x: number, z: number): number {
+  const [f, s] = toLocal(x, z),
+    r = Math.hypot(f, s);
+  if (Math.abs(r - RIVER_RING) > 70) return 0;
+  const th = Math.atan2(s, f);
+  let best = 0;
+  for (const b of RIVER_BRIDGES) {
+    if (Math.cos(th - b.a) <= 0) continue;
+    const lat = Math.abs(r * Math.sin(th - b.a));
+    best = Math.max(best, 1 - sm(b.w + 3, b.w + 9, lat));
+  }
+  return best;
+}
+/** REVISI: tepi sungai di jalur jembatan = tanggul rata (tanah tidak menurun) → ujung jembatan menyatu dengan jalan */
+export const riverMask = (x: number, z: number) => {
+  const d = riverDist(x, z);
+  const m = 1 - sm(RIVER_HALF_W - 2, RIVER_HALF_W + 20, d);
+  if (m <= 0) return 0;
+  const bc = bridgeCorridor(x, z);
+  return bc > 0 ? m * (1 - bc * sm(RIVER_HALF_W - 1, RIVER_HALF_W + 2.5, d)) : m;
+};
 /** titik dunia di geladak salah satu jembatan sungai? */
 export function onRiverBridge(x: number, z: number) {
   const [f, s] = toLocal(x, z),
     r = Math.hypot(f, s);
-  if (Math.abs(r - RIVER_RING) > RIVER_HALF_W + 12) return false;
+  if (Math.abs(r - RIVER_RING) > BRIDGE_HALF_L + 16) return false;
   const th = Math.atan2(s, f);
-  for (const b of RIVER_BRIDGES) if (Math.cos(th - b.a) > 0 && Math.abs(r * Math.sin(th - b.a)) < b.w) return true;
+  for (const b of RIVER_BRIDGES) {
+    if (Math.cos(th - b.a) <= 0) continue;
+    if (Math.abs(r * Math.sin(th - b.a)) >= b.w) continue;
+    const rc = ringR(b.a),
+      along = r * Math.cos(th - b.a);
+    if (Math.abs(along - rc) < BRIDGE_HALF_L) return true;
+  }
   return false;
 }
 
@@ -213,8 +251,10 @@ export const pondAt = (x: number, z: number) => {
   }
   return m;
 };
-/** radius kota + ladang yang diratakan (lokal) */
-export const FLAT_R = 340;
+/** radius kota + ladang yang diratakan (lokal) — REVISI URUK HD v2: 340 → 370 */
+export const FLAT_R = 370;
+/** jangkauan mesh tanah HD kota (di luar ini medan bukit pasir arena) */
+export const CITY_GROUND_R = FLAT_R + 75;
 /** kota + ladang diratakan sampai FLAT_R dari pusat kota, lalu menyatu ke bukit pasir */
 export const cityMask = (x: number, z: number) => {
   const dd = Math.hypot(x - CX, z - CZ);
@@ -262,14 +302,14 @@ export function groundY(x: number, z: number) {
 /** ISTANA-ZIGGURAT AGUNG: 3 teras raksasa + AULA SINGGASANA di puncak (tempat Raja Gilgamesh & Siduri) */
 export const ZIG = {
   tiers: [
-    { half: 50, top: 14 },
-    { half: 38, top: 28 },
-    { half: 27, top: 42 },
+    { half: 46, top: 15 },
+    { half: 35, top: 29 },
+    { half: 25, top: 42 },
   ],
   /** tangga utama: lebar |s| < w, dari f0 (tanah) naik ke f1 (puncak tingkat 3) */
-  stair: { w: 6, f0: 104, f1: 27, top: 42 },
+  stair: { w: 6.5, f0: 100, f1: 25, top: 42 },
   /** tangga samping di muka depan tingkat 1 (naik menyamping) */
-  side: { f0: 50.5, f1: 57, s0: 47, s1: 13, top: 14 },
+  side: { f0: 46.5, f1: 53, s0: 44, s1: 12, top: 15 },
   /** mahkota kuil emas di atas atap aula */
   crown: { half: 8, top: 64 },
   shrine: { half: 8, top: 64 },
@@ -302,161 +342,257 @@ export const PALACE = {
     [-7.4, 8.8],
   ] as [number, number][],
 };
-/** 2 kolam cermin panjang mengapit kaki tangga utama (air di sekitar istana) */
+/** PARIT/KOLAM yang MENGELILINGI istana-ziggurat (bujur sangkar, jarak Chebyshev di antara i & o) */
+export const MOAT = { i: 54, o: 64, bridgeW: 5.5 };
+/** sisi parit yang dijembatani (θ lokal); depan dilintasi tangga agung */
+export const MOAT_BRIDGES = [PI / 2, -PI / 2, PI];
+/** 2 kolam cermin panjang mengapit tangga agung */
 export const POOLS = [
-  { f0: 58, f1: 100, s0: 15, s1: 33 },
-  { f0: 58, f1: 100, s0: -33, s1: -15 },
+  { f0: 70, f1: 98, s0: 14, s1: 30 },
+  { f0: 70, f1: 98, s0: -30, s1: -14 },
 ];
-export const CANAL = { r0: 114, r1: 126, spokes: [PI / 4, -PI / 4], spokeTo: 182, spokeW: 4, bridgeW: 7 };
+/** 2 TAMAN GANTUNG bertingkat mengapit pelataran depan istana */
+export const GARDENS = [-1, 1].map((sd) => ({
+  f: 85,
+  s: sd * 52,
+  tiers: [
+    { half: 12, top: 4.5 },
+    { half: 8.5, top: 9 },
+    { half: 5, top: 13 },
+  ],
+}));
+/** Kuil Putih Anu (ziggurat kecil) di belakang istana */
+export const TEMPLE = { f: -92, s: 0, half: 13, top: 8, shrine: 6, shrineH: 5 };
+export const CANAL = { r0: 118, r1: 130, spokes: [PI / 4, -PI / 4], spokeTo: 212, spokeW: 4, bridgeW: 7 };
 /** jembatan kanal melingkar: sudut θ (0 = depan) */
 export const RING_BRIDGES = [0, PI / 2, -PI / 2, PI];
-export const RING_STREET = { r0: 150, r1: 157 };
+export const RING_STREET = { r0: 176, r1: 184 };
 /** jembatan kanal cabang (di jalan melingkar) */
-export const SPOKE_BRIDGE_R = 153.5;
+export const SPOKE_BRIDGE_R = 180;
 export const GATES = [
-  { a: 0, w: 8, main: true },
+  { a: 0, w: 9, main: true },
   { a: (3 * PI) / 4, w: 6, main: false },
   { a: (-3 * PI) / 4, w: 6, main: false },
 ];
+/** menara tembok kota (sudut θ) — sama dengan scene */
+export const WALL_TOWERS = (() => {
+  const out: number[] = [];
+  const NT = 52;
+  for (let i = 0; i < NT; i++) {
+    const th = (i / NT) * TAU + PI / NT;
+    if (GATES.some((g) => angDiff(th, g.a) * WALL_R < g.w + (g.main ? 22 : 15))) continue;
+    out.push(th);
+  }
+  return out;
+})();
 export interface House {
   f: number;
   s: number;
+  /** lebar tangensial */
   w: number;
+  /** dalam radial */
   d: number;
   h: number;
   c: number;
   up: number;
   pool: boolean;
+  /** sudut lokal sumbu "d" (radial) */
   yaw: number;
+  /** variasi atap 0..1 */
+  v: number;
 }
+/** kotak tabrakan MIRING: pusat (cf,cs), setengah ukuran (hu sepanjang sudut yaw, hv tegak lurus), puncak */
 export interface Box {
-  f0: number;
-  f1: number;
-  s0: number;
-  s1: number;
+  cf: number;
+  cs: number;
+  hu: number;
+  hv: number;
+  c: number;
+  sn: number;
   top: number;
 }
 /** jalan radial (gang besar) dari jalan melingkar ke tembok */
 export const RADIAL = [PI / 8, (3 * PI) / 8, (5 * PI) / 8, (7 * PI) / 8, PI, -PI / 8, (-3 * PI) / 8, (-5 * PI) / 8, (-7 * PI) / 8, PI / 2, -PI / 2];
-const angDiff = (a: number, b: number) => Math.abs(((a - b + PI * 3) % TAU) - PI);
-function inStreet(f: number, s: number, pad: number) {
+/** pasar jalan raya (di antara kanal & jalan melingkar) dan pasar di balik Gerbang Ishtar */
+export const MARKET_AVE = { f0: 140, f1: 172, w: 24 };
+export const MARKET_GATE = { f0: 192, f1: 222, w: 30 };
+/** jalan/gang: dipakai tata rumah & shader tanah (lebar tambahan pad) */
+export function inStreet(f: number, s: number, pad: number) {
   const r = Math.hypot(f, s),
     th = Math.atan2(s, f);
   if (f > 0 && Math.abs(s) < 10 + pad) return true; // jalan raya gerbang → alun-alun
-  if (r > RING_STREET.r0 - pad * 1.15 && r < RING_STREET.r1 + pad * 1.15) return true;
+  if (r > RING_STREET.r0 - pad && r < RING_STREET.r1 + pad) return true;
   for (const a of RADIAL) if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < 3.6 + pad) return true;
   for (const a of CANAL.spokes) if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW + 2.5 + pad) return true;
   for (const g of GATES) if (!g.main && Math.cos(th - g.a) > 0 && Math.abs(r * Math.sin(th - g.a)) < g.w + 2 + pad) return true;
-  if (f > 160 && Math.abs(s) < 32) return true; // pasar di balik Gerbang Ishtar
-  if (f > 128 && f < 150 && Math.abs(s) < 22) return true; // pasar jalan raya
+  if (f > MARKET_GATE.f0 - pad && Math.abs(s) < MARKET_GATE.w + pad) return true;
+  if (f > MARKET_AVE.f0 - pad && f < MARKET_AVE.f1 + pad && Math.abs(s) < MARKET_AVE.w + pad) return true;
+  if (r > WALL_R - WALL_T / 2 - 4 - pad) return true; // jalan di kaki dalam tembok
   return false;
 }
+
+// ---------------------------------------------------------------- LADANG & SAWAH (petak polar di luar tembok)
+/** petak ladang: pita radial selebar BW mulai FIELD_R0; tiap pita dibagi NJ[b] petak tangensial */
+export const FIELD = { r0: WALL_R + 18, bw: 15, nb: 7 };
+export const FIELD_NJ = Array.from({ length: FIELD.nb }, (_, b) => Math.floor((TAU * (FIELD.r0 + (b + 0.5) * FIELD.bw)) / 21));
+/** jenis petak: 0 gandum emas, 1 jelai hijau, 2 SAWAH berair, 3 sayur, 4 kebun buah, 5 kebun kurma, 6 bera dibajak; -1 bukan ladang */
+export const FIELD_KINDS = 7;
+export interface Parcel {
+  b: number;
+  j: number;
+  kind: number;
+  r0: number;
+  r1: number;
+  a0: number;
+  a1: number;
+}
+function fieldBlocked(f: number, s: number) {
+  const r = Math.hypot(f, s),
+    th = Math.atan2(s, f);
+  if (f > 0 && Math.abs(s) < 15) return true; // jalan prosesi
+  for (const g of GATES) if (!g.main && Math.cos(th - g.a) > 0 && Math.abs(r * Math.sin(th - g.a)) < g.w + 6) return true;
+  for (const b of RIVER_BRIDGES) if (Math.cos(th - b.a) > 0 && Math.abs(r * Math.sin(th - b.a)) < b.w + 7) return true;
+  const [x, z] = toWorld(f, s);
+  if (riverDist(x, z) < RIVER_HALF_W + 9) return true;
+  if (r > FLAT_R - 6) return true;
+  return false;
+}
+
+// ---------------------------------------------------------------- TATA LETAK (rumah, kios, ladang, kotak tabrakan)
 let _layout: ReturnType<typeof buildLayout> | null = null;
 function buildLayout() {
   const r = rng(77017);
   const houses: House[] = [];
-  // rumah mengikuti lingkar kota (bukan kotak-kotak grid) → gang melengkung rapi seperti gambar
-  for (let rr = CANAL.r1 + 11; rr < WALL_R - WALL_T / 2 - 6; rr += 8.6) {
-    if (rr > RING_STREET.r0 - 4.5 && rr < RING_STREET.r1 + 4.5) continue;
-    const n = Math.floor((TAU * rr) / 8.4);
+  // rumah mengikuti lingkar kota → gang melengkung rapat seperti gambar
+  for (let rr = CANAL.r1 + 10; rr < WALL_R - WALL_T / 2 - 8; rr += 8.8) {
+    if (rr > RING_STREET.r0 - 5 && rr < RING_STREET.r1 + 5) continue;
+    const n = Math.floor((TAU * rr) / 8.5);
     const off = r() * TAU;
     for (let i = 0; i < n; i++) {
-      const a = off + (i / n) * TAU + (r() - 0.5) * 0.012,
-        jr = rr + (r() - 0.5) * 1.2;
+      const a = off + (i / n) * TAU,
+        jr = rr + (r() - 0.5) * 0.8;
       const jf = Math.cos(a) * jr,
         js = Math.sin(a) * jr;
-      const w = 5.4 + r() * 2,
-        d = 5.4 + r() * 2,
-        h = 3.8 + r() * 3.6 + (jr < RING_STREET.r0 ? 1.6 : 0),
+      const w = 5.4 + r() * 1.7,
+        d = 5.6 + r() * 1.8,
+        inner = jr < RING_STREET.r0;
+      const h = 3.8 + r() * 3.2 + (inner ? 1.4 : 0),
         c = Math.floor(r() * 6),
         up = r(),
-        pool = r() < 0.08;
-      if (inStreet(jf, js, Math.max(w, d) * 0.42)) continue;
-      houses.push({ f: jf, s: js, w, d, h, c, up: up < 0.34 ? 2.4 + up * 4 : 0, pool, yaw: a });
+        pool = r() < 0.07,
+        v = r();
+      if (inStreet(jf, js, Math.max(w, d) * 0.5 + 0.5)) continue;
+      if (r() < 0.05) continue; // halaman kecil (diisi kurma oleh scene)
+      houses.push({ f: jf, s: js, w, d, h, c, up: up < 0.34 ? 2.6 + up * 4 : 0, pool, yaw: a, v });
     }
   }
-  // kios pasar (atap kain): sudut alun-alun istana, jalan raya & di balik gerbang
+  // kios pasar (atap kain)
   const stalls: { f: number; s: number; yaw: number; c: number }[] = [];
-  for (const base of [PI / 4, -PI / 4, (3 * PI) / 4, (-3 * PI) / 4])
+  for (const sd of [-1, 1])
+    for (let i = 0; i < 6; i++) stalls.push({ f: MARKET_AVE.f0 + 3 + i * 5, s: sd * 15, yaw: sd > 0 ? -PI / 2 : PI / 2, c: Math.floor(r() * 4) });
+  for (const sd of [-1, 1])
+    for (let i = 0; i < 5; i++) stalls.push({ f: MARKET_GATE.f0 + 3 + i * 5, s: sd * 19, yaw: sd > 0 ? -PI / 2 : PI / 2, c: Math.floor(r() * 4) });
+  // pasar kecil di pelataran belakang istana (sudut belakang)
+  for (const base of [(3 * PI) / 4, (-3 * PI) / 4])
     for (let i = 0; i < 4; i++) {
-      const a = base + (i - 1.5) * 0.09,
-        rr = 92 + (i % 2) * 6;
+      const a = base + (i - 1.5) * 0.085,
+        rr = 100 + (i % 2) * 6;
       stalls.push({ f: Math.cos(a) * rr, s: Math.sin(a) * rr, yaw: a + PI, c: Math.floor(r() * 4) });
     }
-  for (const sd of [-1, 1])
-    for (let i = 0; i < 4; i++) stalls.push({ f: 131 + i * 5, s: sd * 15.5, yaw: sd > 0 ? -PI / 2 : PI / 2, c: Math.floor(r() * 4) });
-  for (const sd of [-1, 1])
-    for (let i = 0; i < 4; i++) stalls.push({ f: 163 + i * 5, s: sd * 18, yaw: sd > 0 ? -PI / 2 : PI / 2, c: Math.floor(r() * 4) });
-  // ladang di luar tembok (sebelum sungai) & di seberang sungai (petak-petak + kebun kurma)
-  const fields: { f: number; s: number; w: number; d: number; yaw: number; kind: number }[] = [];
-  for (const rr of [211, 224, 300, 313, 326]) {
-    const n = Math.round((TAU * rr) / 15);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rr * 0.013;
-      if (angDiff(a, 0) * rr < 26 || GATES.some((g) => !g.main && angDiff(a, g.a) * rr < 16)) continue;
-      const f = Math.cos(a) * rr,
-        s = Math.sin(a) * rr;
-      const [wx, wz] = toWorld(f, s);
-      if (riverDist(wx, wz) < RIVER_HALF_W + 10) continue;
-      if (rr > 280 && angDiff(a, PI) < RIVER_GAP + 0.25) continue;
-      fields.push({ f, s, w: 12.4, d: 10.6, yaw: a, kind: Math.floor(r() * 4) });
+  // petak ladang & sawah
+  const parcels: Parcel[] = [];
+  const kindMap = new Uint8Array(160 * FIELD.nb).fill(255);
+  for (let b = 0; b < FIELD.nb; b++) {
+    const NJ = FIELD_NJ[b]!,
+      r0 = FIELD.r0 + b * FIELD.bw,
+      r1 = r0 + FIELD.bw;
+    for (let j = 0; j < NJ; j++) {
+      const a0 = (j / NJ) * TAU - PI,
+        a1 = ((j + 1) / NJ) * TAU - PI,
+        am = (a0 + a1) / 2,
+        rm = (r0 + r1) / 2;
+      const pts: [number, number][] = [
+        [rm, am],
+        [r0 + 1, a0 + 0.004],
+        [r1 - 1, a0 + 0.004],
+        [r0 + 1, a1 - 0.004],
+        [r1 - 1, a1 - 0.004],
+      ];
+      if (pts.some(([q, a]) => fieldBlocked(Math.cos(a) * q, Math.sin(a) * q))) continue;
+      const q = r();
+      // dekat sungai lebih banyak sawah & kebun kurma; dekat tembok lebih banyak gandum & sayur
+      const [x, z] = toWorld(Math.cos(am) * rm, Math.sin(am) * rm);
+      const wet = riverDist(x, z) < 55;
+      const kind = wet ? (q < 0.42 ? 2 : q < 0.62 ? 5 : q < 0.78 ? 1 : q < 0.9 ? 3 : 0) : q < 0.3 ? 0 : q < 0.48 ? 1 : q < 0.6 ? 3 : q < 0.72 ? 4 : q < 0.82 ? 2 : q < 0.9 ? 5 : 6;
+      parcels.push({ b, j, kind, r0, r1, a0, a1 });
+      kindMap[b * 160 + j] = kind;
     }
   }
-  // kotak tabrakan & tinggi lantai (rumah, kios, aula istana, menara gerbang)
+  // ---- kotak tabrakan & tinggi lantai
   const boxes: Box[] = [];
-  const bx = (fc: number, sc: number, hw: number, hd: number, top: number) =>
-    boxes.push({ f0: fc - hd, f1: fc + hd, s0: sc - hw, s1: sc + hw, top });
-  for (const h of houses) {
-    // kotak rumah diputar mengikuti lingkar → pakai kotak pembatas yang sedikit dikecilkan
-    const c = Math.abs(Math.cos(h.yaw)),
-      s = Math.abs(Math.sin(h.yaw));
-    const hf = (h.d / 2) * c + (h.w / 2) * s,
-      hs = (h.d / 2) * s + (h.w / 2) * c;
-    bx(h.f, h.s, hs * 0.92, hf * 0.92, CY + h.h);
-  }
-  for (const st of stalls) bx(st.f, st.s, 1.6, 1.6, CY + 2.6);
+  /** kotak miring: pusat (cf,cs), hu sepanjang sudut lokal yaw, hv tegak lurus */
+  const ob = (cf: number, cs: number, hu: number, hv: number, yaw: number, top: number) =>
+    boxes.push({ cf, cs, hu, hv, c: Math.cos(yaw), sn: Math.sin(yaw), top });
+  /** kotak lurus sumbu kota */
+  const bx = (f0: number, f1: number, s0: number, s1: number, top: number) => ob((f0 + f1) / 2, (s0 + s1) / 2, (f1 - f0) / 2, (s1 - s0) / 2, 0, top);
+  for (const h of houses) ob(h.f, h.s, h.d / 2, h.w / 2, h.yaw, CY + h.h);
+  for (const st of stalls) ob(st.f, st.s, 1.5, 1.5, st.yaw, CY + 2.6);
   // AULA SINGGASANA di puncak: dinding, pintu depan (+f), tiang, singgasana, Siduri & penjaga
   const P = PALACE,
     FY = P.floorY;
-  const wallBox = (f0: number, f1: number, s0: number, s1: number) => boxes.push({ f0, f1, s0, s1, top: FY + P.h });
-  wallBox(P.f0, P.f0 + P.wall, P.s0, P.s1); // belakang
-  wallBox(P.f0, P.f1, P.s0, P.s0 + P.wall); // kiri
-  wallBox(P.f0, P.f1, P.s1 - P.wall, P.s1); // kanan
-  wallBox(P.f1 - P.wall, P.f1, P.s0, -P.door); // depan (kiri pintu)
-  wallBox(P.f1 - P.wall, P.f1, P.door, P.s1); // depan (kanan pintu)
-  for (const [f, s] of P.cols) bx(f, s, 0.9, 0.9, FY + P.h);
-  bx(P.throne.f, P.throne.s, 1.4, 1.0, FY + 6);
-  bx(P.siduri.f, P.siduri.s, 0.45, 0.45, FY + 4);
-  for (const [f, s] of P.guards) bx(f, s, 0.5, 0.5, FY + 3);
-  // menara sudut aula & tiang serambi depan
-  for (const ef of [P.f0, P.f1]) for (const es of [P.s0, P.s1]) bx(ef, es, 2.6, 2.6, FY + P.h + 6);
-  for (const s of [-11, -6.5, 6.5, 11]) bx(P.f1 + 4.5, s, 0.8, 0.8, FY + P.h);
-  // menara Gerbang Ishtar & gerbang belakang
+  bx(P.f0, P.f0 + P.wall, P.s0, P.s1, FY + P.h); // belakang
+  bx(P.f0, P.f1, P.s0, P.s0 + P.wall, FY + P.h); // kiri
+  bx(P.f0, P.f1, P.s1 - P.wall, P.s1, FY + P.h); // kanan
+  bx(P.f1 - P.wall, P.f1, P.s0, -P.door, FY + P.h); // depan (kiri pintu)
+  bx(P.f1 - P.wall, P.f1, P.door, P.s1, FY + P.h); // depan (kanan pintu)
+  for (const [f, s] of P.cols) bx(f - 0.9, f + 0.9, s - 0.9, s + 0.9, FY + P.h);
+  bx(P.throne.f - 1, P.throne.f + 1, P.throne.s - 1.4, P.throne.s + 1.4, FY + 6);
+  bx(P.siduri.f - 0.45, P.siduri.f + 0.45, P.siduri.s - 0.45, P.siduri.s + 0.45, FY + 4);
+  for (const [f, s] of P.guards) bx(f - 0.5, f + 0.5, s - 0.5, s + 0.5, FY + 3);
+  for (const ef of [P.f0, P.f1]) for (const es of [P.s0, P.s1]) bx(ef - 3, ef + 3, es - 3, es + 3, FY + P.h + 6);
+  // serambi depan aula: tiang & lamassu
+  for (const s of [-11, -6.5, 6.5, 11]) bx(P.f1 + 4.5 - 0.8, P.f1 + 4.5 + 0.8, s - 0.8, s + 0.8, FY + P.h);
+  for (const sd of [-1, 1]) bx(P.f1 + 0.2, P.f1 + 3.6, sd * (P.door + 1.6) - 0.8, sd * (P.door + 1.6) + 0.8, FY + 4);
+  // paviliun biru di sudut depan teras tingkat 1
+  for (const sd of [-1, 1]) bx(32, 42, sd * 32 - 5, sd * 32 + 5, CY + ZIG.tiers[0]!.top + 9);
+  // Gerbang Ishtar & gerbang belakang (menara)
   for (const g of GATES) {
-    const ca = Math.cos(g.a),
-      sa = Math.sin(g.a);
+    const hw = g.main ? 6.5 : 4.8,
+      off = g.w + hw;
     for (const sd of [-1, 1]) {
-      const off = g.w + (g.main ? 6.5 : 4.5);
-      const fc = ca * WALL_R - sa * off * sd,
-        sc = sa * WALL_R + ca * off * sd;
-      const hw = g.main ? 6.5 : 4.5;
-      boxes.push({ f0: fc - hw - 1, f1: fc + hw + 1, s0: sc - hw - 1, s1: sc + hw + 1, top: CY + 34 });
+      const fc = Math.cos(g.a) * WALL_R - Math.sin(g.a) * off * sd,
+        sc = Math.sin(g.a) * WALL_R + Math.cos(g.a) * off * sd;
+      ob(fc, sc, g.main ? 7.5 : 5.5, hw, g.a, CY + 34);
     }
   }
+  // menara tembok (menonjol keluar dari tembok)
+  for (const th of WALL_TOWERS) ob(Math.cos(th) * (WALL_R + 1.5), Math.sin(th) * (WALL_R + 1.5), 5.6, 4.7, th, CY + WALL_H + 8);
+  // taman gantung & kuil putih (padat)
+  for (const gd of GARDENS) for (const t of gd.tiers) bx(gd.f - t.half, gd.f + t.half, gd.s - t.half, gd.s + t.half, CY + t.top);
+  bx(TEMPLE.f - TEMPLE.half, TEMPLE.f + TEMPLE.half, TEMPLE.s - TEMPLE.half, TEMPLE.s + TEMPLE.half, CY + TEMPLE.top);
+  bx(TEMPLE.f - TEMPLE.shrine, TEMPLE.f + TEMPLE.shrine, TEMPLE.s - TEMPLE.shrine, TEMPLE.s + TEMPLE.shrine, CY + TEMPLE.top + TEMPLE.shrineH);
   // grid ruang (sel 8 m) agar pencarian kotak cepat
   const CELL = 8,
     N = Math.ceil((WALL_R + 70) / CELL) * 2,
     O = N / 2;
   const grid: number[][] = Array.from({ length: N * N }, () => []);
   boxes.forEach((b, i) => {
-    for (let gi = Math.floor(b.f0 / CELL) + O; gi <= Math.floor(b.f1 / CELL) + O; gi++)
-      for (let gj = Math.floor(b.s0 / CELL) + O; gj <= Math.floor(b.s1 / CELL) + O; gj++)
+    const ef = Math.abs(b.c) * b.hu + Math.abs(b.sn) * b.hv,
+      es = Math.abs(b.sn) * b.hu + Math.abs(b.c) * b.hv;
+    for (let gi = Math.floor((b.cf - ef) / CELL) + O; gi <= Math.floor((b.cf + ef) / CELL) + O; gi++)
+      for (let gj = Math.floor((b.cs - es) / CELL) + O; gj <= Math.floor((b.cs + es) / CELL) + O; gj++)
         if (gi >= 0 && gj >= 0 && gi < N && gj < N) grid[gi * N + gj]!.push(i);
   });
-  return { houses, stalls, fields, boxes, grid, CELL, N, O };
+  return { houses, stalls, parcels, kindMap, boxes, grid, CELL, N, O };
 }
 export function urukLayout() {
   return (_layout ??= buildLayout());
+}
+/** titik lokal di dalam kotak miring? */
+export function inBox(b: Box, f: number, s: number, pad = 0) {
+  const df = f - b.cf,
+    ds = s - b.cs;
+  return Math.abs(df * b.c + ds * b.sn) < b.hu + pad && Math.abs(-df * b.sn + ds * b.c) < b.hv + pad;
 }
 
 // ---------------------------------------------------------------- TINGGI LANTAI & TABRAKAN
@@ -464,8 +600,8 @@ export function urukLayout() {
 export const BLOCK = 1e4;
 /** tinggi anak tangga maksimum yang bisa dinaiki dalam satu langkah */
 export const STEP_UP = 1.35;
-/** batas dunia jelajah (dari pusat arena): di luar ini bukit pasir tinggi — REVISI URUK HD: 585 → 900 */
-export const EXPLORE_R = 900;
+/** batas dunia jelajah (dari pusat arena): di luar ini bukit pasir tinggi */
+export const EXPLORE_R = 950;
 function inGateGap(th: number) {
   for (const g of GATES) if (angDiff(th, g.a) * WALL_R < g.w) return true;
   return false;
@@ -473,6 +609,36 @@ function inGateGap(th: number) {
 export function inPalaceHall(f: number, s: number) {
   const P = PALACE;
   return f > P.f0 && f < P.f1 && s > P.s0 && s < P.s1;
+}
+/** di air kota (kanal, kanal cabang, parit istana, kolam cermin)? — dipakai juga oleh shader tanah */
+export function cityWater(f: number, s: number) {
+  if (onCityBridge(f, s)) return false;
+  const r = Math.hypot(f, s),
+    th = Math.atan2(s, f);
+  if (r > CANAL.r0 && r < CANAL.r1) return true;
+  if (r > CANAL.r1 - 0.5 && r < CANAL.spokeTo)
+    for (const a of CANAL.spokes) if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW) return true;
+  const ch = Math.max(Math.abs(f), Math.abs(s));
+  if (ch > MOAT.i && ch < MOAT.o) {
+    if (f > 0 && Math.abs(s) < ZIG.stair.w + 1.2) return false;
+    for (const a of MOAT_BRIDGES) if (Math.cos(th - a) > 0.7 && Math.abs(r * Math.sin(th - a)) < MOAT.bridgeW) return false;
+    return true;
+  }
+  for (const p of POOLS) if (f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1) return true;
+  return false;
+}
+/** di geladak jembatan kota (kanal, kanal cabang, parit)? */
+function onCityBridge(f: number, s: number) {
+  const r = Math.hypot(f, s),
+    th = Math.atan2(s, f);
+  if (r > CANAL.r0 - 1 && r < CANAL.r1 + 1)
+    for (const a of RING_BRIDGES) if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.bridgeW) return true;
+  if (Math.abs(r - SPOKE_BRIDGE_R) < 5.5)
+    for (const a of CANAL.spokes) if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW + 1) return true;
+  const ch = Math.max(Math.abs(f), Math.abs(s));
+  if (ch > MOAT.i - 1 && ch < MOAT.o + 1)
+    for (const a of MOAT_BRIDGES) if (Math.cos(th - a) > 0.7 && Math.abs(r * Math.sin(th - a)) < MOAT.bridgeW) return true;
+  return false;
 }
 /** tinggi lantai kota pada titik lokal (f,s) — BLOCK bila tidak bisa dilewati; -Infinity bila di luar kota */
 export function cityFloor(f: number, s: number): number {
@@ -482,22 +648,9 @@ export function cityFloor(f: number, s: number): number {
   // tembok kota
   if (Math.abs(r - WALL_R) < WALL_T / 2 && !inGateGap(th)) return BLOCK;
   let y = CY;
-  // kanal melingkar & jembatan
-  if (r > CANAL.r0 && r < CANAL.r1) {
-    let onBridge = false;
-    for (const a of RING_BRIDGES) if (Math.abs(r * Math.sin(th - a)) < CANAL.bridgeW && Math.cos(th - a) > 0) onBridge = true;
-    if (!onBridge) return BLOCK;
-    y = CY + 0.8;
-  }
-  // kanal cabang
-  if (r > CANAL.r1 - 0.5 && r < CANAL.spokeTo)
-    for (const a of CANAL.spokes)
-      if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW) {
-        if (Math.abs(r - SPOKE_BRIDGE_R) < 5.5) y = Math.max(y, CY + 0.8);
-        else return BLOCK;
-      }
-  // kolam cermin di kaki istana
-  for (const p of POOLS) if (f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1) return BLOCK;
+  // air kota & jembatan
+  if (onCityBridge(f, s)) y = CY + 0.8;
+  else if (cityWater(f, s)) return BLOCK;
   // istana-ziggurat (teras bertingkat) + tangga
   const af = Math.abs(f),
     as = Math.abs(s);
@@ -512,14 +665,17 @@ export function cityFloor(f: number, s: number): number {
     if (as < PALACE.dais.s) PALACE.dais.f.forEach((df, i) => { if (f < df) fl = PALACE.floorY + 0.45 * (i + 1); });
     y = Math.max(y, fl);
   }
-  // kotak (rumah, kios, dinding aula, menara gerbang)
+  // kotak (rumah, kios, dinding aula, menara, taman)
   const L = urukLayout(),
     gi = Math.floor(f / L.CELL) + L.O,
     gj = Math.floor(s / L.CELL) + L.O;
   if (gi >= 0 && gj >= 0 && gi < L.N && gj < L.N)
     for (const i of L.grid[gi * L.N + gj]!) {
       const b = L.boxes[i]!;
-      if (f > b.f0 && f < b.f1 && s > b.s0 && s < b.s1) y = Math.max(y, b.top);
+      if (inBox(b, f, s)) {
+        if (b.top >= BLOCK || b.top > y + STEP_UP) return BLOCK;
+        if (b.top > y) y = b.top;
+      }
     }
   return y;
 }
@@ -528,7 +684,8 @@ export function exploreFloor(x: number, z: number): number {
   const d = Math.hypot(x, z);
   if (d > EXPLORE_R) return BLOCK;
   if (d < R + 1.4) return 0; // lantai arena
-  if (riverDist(x, z) < RIVER_HALF_W + 1) return onRiverBridge(x, z) ? BRIDGE_Y : BLOCK;
+  if (onRiverBridge(x, z)) return BRIDGE_Y;
+  if (riverDist(x, z) < RIVER_HALF_W + 1) return BLOCK;
   for (const p of PONDS) {
     const px = Math.cos(p.a) * p.d,
       pz = Math.sin(p.a) * p.d;
@@ -536,15 +693,52 @@ export function exploreFloor(x: number, z: number): number {
   }
   const [f, s] = toLocal(x, z);
   const c = cityFloor(f, s);
-  const g = onRiverBridge(x, z) ? BRIDGE_Y : Math.max(0, groundY(x, z));
-  return c === -Infinity ? g : Math.max(c, c >= BLOCK ? c : g);
+  const g = Math.max(0, groundY(x, z));
+  return c === -Infinity ? g : c >= BLOCK ? c : Math.max(c, g);
 }
-/** langkah pemain dari (ox,oz) ke (nx,nz) — tidak menembus dinding, bisa naik tangga, menggeser di sepanjang dinding */
+const _cand: [number, number][] = [];
+/** langkah pemain dari (ox,oz) ke (nx,nz) — tidak menembus dinding, bisa naik tangga, MENGGESER menyusuri dinding
+ *  (juga dinding miring & melengkung) dan tidak pernah terjebak di dalam benda padat. */
 export function exploreStep(ox: number, oz: number, nx: number, nz: number, y: number): [number, number] {
-  const ok = (x: number, z: number) => exploreFloor(x, z) - y <= STEP_UP;
+  const cur = exploreFloor(ox, oz);
+  const stuck = cur >= BLOCK || cur - y > STEP_UP;
+  const ok = (x: number, z: number) => {
+    const fl = exploreFloor(x, z);
+    return fl < BLOCK && (stuck ? fl - y <= STEP_UP || fl <= cur : fl - y <= STEP_UP);
+  };
   if (ok(nx, nz)) return [nx, nz];
-  if (ok(nx, oz)) return [nx, oz];
-  if (ok(ox, nz)) return [ox, nz];
+  const dx = nx - ox,
+    dz = nz - oz,
+    len = Math.hypot(dx, dz);
+  if (len > 1e-6) {
+    // geser: sumbu dunia, lalu arah diputar ±30°/±60°/±85° (menyusuri dinding miring/melengkung)
+    _cand.length = 0;
+    _cand.push([nx, oz], [ox, nz]);
+    for (const a of [0.52, -0.52, 1.05, -1.05, 1.48, -1.48]) {
+      const c = Math.cos(a),
+        s = Math.sin(a),
+        k = Math.max(0.25, c);
+      _cand.push([ox + (dx * c - dz * s) * k, oz + (dx * s + dz * c) * k]);
+    }
+    for (const [cx, cz] of _cand) if (ok(cx, cz)) return [cx, cz];
+  }
+  if (!stuck) return [ox, oz];
+  // terjebak (mis. terdorong skill ke dalam dinding/air): cari titik bebas terdekat
+  for (let rad = 0.6; rad < 14; rad += 0.6)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * TAU,
+        cx = ox + Math.cos(a) * rad,
+        cz = oz + Math.sin(a) * rad,
+        fl = exploreFloor(cx, cz);
+      if (fl < BLOCK && fl - y <= STEP_UP) return [cx, cz];
+    }
+  for (let rad = 0.6; rad < 30; rad += 1)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * TAU,
+        cx = ox + Math.cos(a) * rad,
+        cz = oz + Math.sin(a) * rad;
+      if (exploreFloor(cx, cz) < BLOCK) return [cx, cz];
+    }
   return [ox, oz];
 }
 /** pembatas kasar (dipakai skill/dash yang memanggil constrainTerrain) */
@@ -567,63 +761,86 @@ export function exploreZone(x: number, z: number): string {
   const [f, s] = toLocal(x, z),
     r = Math.hypot(f, s);
   if (inPalaceHall(f, s)) return "Aula Singgasana Raja Gilgamesh";
-  if (Math.abs(f) < ZIG.tiers[0]!.half + 8 && Math.abs(s) < ZIG.tiers[0]!.half + 8) return "Istana Raja Gilgamesh";
-  if (f > ZIG.tiers[0]!.half && f < ZIG.stair.f0 && Math.abs(s) < 36) return "Tangga Agung Istana";
+  if (Math.abs(f) < ZIG.tiers[0]!.half + 2 && Math.abs(s) < ZIG.tiers[0]!.half + 2) return "Istana Raja Gilgamesh";
+  if (f > ZIG.tiers[0]!.half && f < ZIG.stair.f0 && Math.abs(s) < 12) return "Tangga Agung Istana";
+  if (Math.max(Math.abs(f), Math.abs(s)) < MOAT.o + 2) return "Parit Istana";
+  for (const g of GARDENS) if (Math.abs(f - g.f) < 16 && Math.abs(s - g.s) < 16) return "Taman Gantung Uruk";
+  if (Math.abs(f - TEMPLE.f) < 18 && Math.abs(s - TEMPLE.s) < 18) return "Kuil Putih Anu";
   if (r < CANAL.r1 + 2) return "Alun-alun Istana";
-  if (Math.abs(r - WALL_R) < 26 && Math.abs(s) < 20) return "Gerbang Ishtar";
-  if (r < WALL_R) return f > 128 && Math.abs(s) < 32 ? "Pasar Gerbang Uruk" : "Kota Uruk";
+  if (Math.abs(r - WALL_R) < 26 && Math.abs(s) < 22 && f > 0) return "Gerbang Ishtar";
+  if (r < WALL_R) return f > MARKET_AVE.f0 && Math.abs(s) < 32 ? "Pasar Gerbang Uruk" : "Kota Uruk";
   if (onRiverBridge(x, z)) return "Jembatan Sungai Eufrat";
   if (riverDist(x, z) < RIVER_HALF_W + 26) return "Tepi Sungai Eufrat";
-  if (r < FLAT_R) return "Ladang & Kebun Kurma Uruk";
+  if (r < FLAT_R) return "Ladang, Sawah & Kebun Kurma Uruk";
   if (roadMask(x, z) > 0.3) return "Jalan Prosesi Uruk";
   if (pondAt(x, z) > 0.2) return "Oasis";
   return d > EXPLORE_R - 40 ? "Batas Padang Pasir" : "Padang Pasir";
 }
 
-// ---------------------------------------------------------------- RUTE NPC (warga, kereta kuda)
-export type Route = { pts: [number, number][]; loop: boolean };
+// ---------------------------------------------------------------- RUTE NPC (warga, kereta kuda, patroli prajurit)
+/** y: tinggi tetap (mis. di atas tembok); bila kosong tinggi dihitung dari lantai */
+export type Route = { pts: [number, number][]; loop: boolean; y?: number };
 const arc = (r: number, a0: number, a1: number, n: number): [number, number][] =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = a0 + ((a1 - a0) * i) / n;
     return toWorld(Math.cos(a) * r, Math.sin(a) * r);
   });
-let _routes: { walk: Route[]; cart: Route[] } | null = null;
+let _routes: { walk: Route[]; cart: Route[]; patrol: Route[] } | null = null;
 export function urukRoutes() {
   if (_routes) return _routes;
+  const MR = (MOAT.o + CANAL.r0) / 2 + 6; // pelataran istana (antara parit & kanal)
   const walk: Route[] = [
-    { pts: arc(152.2, 0, TAU, 150), loop: true },
-    { pts: arc(154.8, TAU, 0, 150), loop: true },
-    { pts: arc(108, 0.14, TAU - 0.14, 90), loop: false },
-    { pts: arc(110.5, 0.14, TAU - 0.14, 90), loop: false },
-    { pts: [toWorld(184, 4), toWorld(106, 4)], loop: false },
-    { pts: [toWorld(184, -4), toWorld(106, -4)], loop: false },
+    { pts: arc(RING_STREET.r0 + 2.2, 0, TAU, 180), loop: true },
+    { pts: arc(RING_STREET.r1 - 2.2, TAU, 0, 180), loop: true },
+    { pts: arc(MR + 12, 0.2, PI - 0.25, 70), loop: false },
+    { pts: arc(MR + 12, -0.2, -PI + 0.25, 70), loop: false },
+    { pts: arc(MR + 18, 0.75, 2.2, 40), loop: false },
+    { pts: arc(MR + 18, -0.75, -2.2, 40), loop: false },
+    // jalan raya: gerbang → jembatan kanal → pelataran
+    { pts: [toWorld(WALL_R - 8, 4.5), toWorld(CANAL.r1 + 2, 4.5), toWorld(CANAL.r0 - 3, 4.5), toWorld(ZIG.stair.f0 + 2, 4.5)], loop: false },
+    { pts: [toWorld(WALL_R - 8, -4.5), toWorld(CANAL.r1 + 2, -4.5), toWorld(CANAL.r0 - 3, -4.5), toWorld(ZIG.stair.f0 + 2, -4.5)], loop: false },
     // rakyat & pelayan naik-turun TANGGA AGUNG ke aula singgasana di puncak istana
-    { pts: [toWorld(106, 2.2), toWorld(ZIG.stair.f1 - 1, 2.2), toWorld(PALACE.f1 + 2, 2.2)], loop: false },
-    { pts: [toWorld(106, -2.2), toWorld(ZIG.stair.f1 - 1, -2.2), toWorld(PALACE.f1 + 2, -2.2)], loop: false },
-    { pts: [toWorld(176, -24), toWorld(176, 24)], loop: false },
-    { pts: [toWorld(139, -12), toWorld(139, 12)], loop: false },
+    { pts: [toWorld(ZIG.stair.f0 + 4, 2.4), toWorld(ZIG.stair.f1 - 1, 2.4), toWorld(PALACE.f1 + 2.5, 2.4)], loop: false },
+    { pts: [toWorld(ZIG.stair.f0 + 4, -2.4), toWorld(ZIG.stair.f1 - 1, -2.4), toWorld(PALACE.f1 + 2.5, -2.4)], loop: false },
+    { pts: [toWorld(MARKET_GATE.f0 + 2, -26), toWorld(MARKET_GATE.f0 + 2, 26)], loop: false },
+    { pts: [toWorld(MARKET_AVE.f0 + 14, -11), toWorld(MARKET_AVE.f0 + 14, 11)], loop: false },
+    { pts: [toWorld(MARKET_AVE.f0 + 2, 8), toWorld(MARKET_AVE.f1, 8)], loop: false },
+    { pts: [toWorld(MARKET_AVE.f0 + 2, -8), toWorld(MARKET_AVE.f1, -8)], loop: false },
   ];
   for (const a of RADIAL) {
     const c = Math.cos(a),
       sn = Math.sin(a);
-    walk.push({ pts: [toWorld(c * 159, sn * 159), toWorld(c * 183, sn * 183)], loop: false });
+    walk.push({ pts: [toWorld(c * (RING_STREET.r1 + 2), sn * (RING_STREET.r1 + 2)), toWorld(c * (WALL_R - 9), sn * (WALL_R - 9))], loop: false });
+    if (Math.abs(a) !== PI && Math.abs(Math.abs(a) - PI / 2) > 0.01)
+      walk.push({ pts: [toWorld(c * (CANAL.r1 + 4), sn * (CANAL.r1 + 4)), toWorld(c * (RING_STREET.r0 - 2), sn * (RING_STREET.r0 - 2))], loop: false });
   }
   // jalan prosesi di luar kota (arena ↔ jembatan sungai ↔ gerbang)
   const road = (lat: number, d0: number, d1: number): [number, number][] => [
     [CDX * d0 - CDZ * lat, CDZ * d0 + CDX * lat],
     [CDX * d1 - CDZ * lat, CDZ * d1 + CDX * lat],
   ];
-  walk.push({ pts: road(4.6, R + 8, GATE_D - 6), loop: false }, { pts: road(-4.6, R + 8, GATE_D - 6), loop: false });
-  // jalan keliling luar tembok
-  walk.push({ pts: arc(199, 0.12, TAU - 0.12, 150), loop: false });
+  walk.push({ pts: road(4.6, R + 8, GATE_D - 7), loop: false }, { pts: road(-4.6, R + 8, GATE_D - 7), loop: false });
+  // jalan keliling luar tembok & pematang sawah
+  walk.push({ pts: arc(WALL_R + 10, 0.15, TAU - 0.15, 180), loop: false });
+  walk.push({ pts: arc(FIELD.r0 + FIELD.bw * 2, 0.2, 2.1, 80), loop: false }, { pts: arc(FIELD.r0 + FIELD.bw * 2, -0.2, -2.1, 80), loop: false });
   const cart: Route[] = [
-    { pts: [...road(3.2, R + 10, GATE_D - 2), toWorld(WALL_R - 6, 3.2), toWorld(130, 3.2)], loop: false },
-    { pts: [...road(-3.2, R + 30, GATE_D - 2), toWorld(WALL_R - 6, -3.2), toWorld(130, -3.2)], loop: false },
-    { pts: arc(153.5, 0, TAU, 160), loop: true },
-    { pts: arc(200.5, 0.16, TAU - 0.16, 160), loop: false },
-    { pts: arc(198, TAU - 0.16, 0.16, 160), loop: false },
+    { pts: [...road(3.2, R + 10, GATE_D - 2), toWorld(WALL_R - 8, 3.2), toWorld(CANAL.r1 + 4, 3.2)], loop: false },
+    { pts: [...road(-3.2, R + 30, GATE_D - 2), toWorld(WALL_R - 8, -3.2), toWorld(CANAL.r1 + 4, -3.2)], loop: false },
+    { pts: arc((RING_STREET.r0 + RING_STREET.r1) / 2, 0, TAU, 200), loop: true },
+    { pts: arc(WALL_R + 11.5, 0.17, TAU - 0.17, 200), loop: false },
+    { pts: arc(WALL_R + 8.5, TAU - 0.17, 0.17, 200), loop: false },
   ];
-  _routes = { walk, cart };
+  // PATROLI PRAJURIT: di atas tembok, jalan melingkar, pelataran istana & jalan raya
+  const wy = CY + WALL_H;
+  const patrol: Route[] = [
+    { pts: arc(WALL_R - 0.6, 0.12, 2.2, 90), loop: false, y: wy },
+    { pts: arc(WALL_R - 0.6, -0.12, -2.2, 90), loop: false, y: wy },
+    { pts: arc(WALL_R - 0.6, 2.5, PI + 0.6, 60), loop: false, y: wy },
+    { pts: arc((RING_STREET.r0 + RING_STREET.r1) / 2 - 1.2, PI / 2, -PI / 2 + TAU, 140), loop: false },
+    { pts: arc(MR, 0.25, TAU - 0.25, 140), loop: false },
+    { pts: [toWorld(WALL_R - 10, 0), toWorld(CANAL.r1 + 3, 0)], loop: false },
+  ];
+  _routes = { walk, cart, patrol };
   return _routes;
 }
 
@@ -645,13 +862,15 @@ const TALK = {
   ],
   top: ["Teras Puncak Istana — seluruh Kerajaan Uruk & lingkar Sungai Eufrat terbentang di bawah kakimu."],
   bridge: ["Tukang perahu: Sungai Eufrat memeluk Uruk dari segala arah — hanya lewat jembatan inilah musuh bisa mendekat."],
+  garden: ["Tukang kebun: Air kanal dinaikkan ke tiap teras — karena itulah taman ini seolah tergantung di udara."],
+  farmer: ["Petani: Sawah ini dialiri parit dari Eufrat. Panen jelai & gandum tahun ini melimpah!"],
 };
 /** baris percakapan untuk HUD ("" bila tidak ada yang diajak bicara) */
 export function exploreTalk(x: number, z: number, time: number): string {
   const [f, s] = toLocal(x, z);
   const pick = (a: string[]) => a[Math.floor(time / 6) % a.length]!;
   const P2 = PALACE;
-  // REVISI URUK HD: Raja, Siduri & penjaga istana ada di aula PUNCAK — hanya bicara bila pemain juga di atas
+  // Raja, Siduri & penjaga istana ada di aula PUNCAK — hanya bicara bila pemain juga di atas
   const top = exploreFloor(x, z) > P2.floorY - 3;
   if (top) {
     if (Math.hypot(f - P2.siduri.f, s - P2.siduri.s) < 3.5) return pick(TALK.siduri);
@@ -659,8 +878,11 @@ export function exploreTalk(x: number, z: number, time: number): string {
     for (const [gf, gs] of P2.guards) if (Math.hypot(f - gf, s - gs) < 3) return pick(TALK.guard);
   }
   if (onRiverBridge(x, z)) return pick(TALK.bridge);
-  for (const sd of [-1, 1]) if (Math.hypot(f - (WALL_R + 8.5), s - sd * 7.6) < 3.5) return pick(TALK.guard);
+  for (const sd of [-1, 1]) if (Math.hypot(f - (WALL_R + 9), s - sd * 7.5) < 3.5) return pick(TALK.guard);
   for (const st of urukLayout().stalls) if (Math.hypot(f - st.f, s - st.s) < 3.8) return pick(TALK.vendor);
+  for (const g of GARDENS) if (Math.abs(f - g.f) < 15 && Math.abs(s - g.s) < 15) return pick(TALK.garden);
   if (top && Math.abs(f) < ZIG.tiers[2]!.half && Math.abs(s) < ZIG.tiers[2]!.half) return pick(TALK.top);
+  const r = Math.hypot(f, s);
+  if (r > FIELD.r0 && r < FLAT_R && Math.floor(time / 9) % 3 === 0) return pick(TALK.farmer);
   return "";
 }
