@@ -99,6 +99,9 @@ const D = {
   inParty: { en: "IN PARTY", id: "DI PARTY", zh: "已在队伍", ja: "加入中", ar: "في الفريق" },
   join: { en: "ADD", id: "MASUK", zh: "加入", ja: "加入", ar: "أضف" },
   controls: { en: "WASD move · Click attack · E skill · R/T skills · Q burst · Space dash · 1–3 switch hero", id: "WASD gerak · Klik serang · E skill · R/T skill · Q burst · Spasi dash · 1–3 ganti hero", zh: "WASD 移动 · 点击攻击 · E 技能 · R/T 技能 · Q 爆发 · 空格 冲刺 · 1–3 切换英雄", ja: "WASD 移動 · クリック 攻撃 · E スキル · R/T スキル · Q 奥義 · Space ダッシュ · 1–3 交代", ar: "WASD حركة · نقر هجوم · E مهارة · R/T مهارات · Q انفجار · مسافة اندفاع · 1–3 تبديل" },
+  credits: { en: "CREDITS", id: "KREDIT", zh: "制作人员", ja: "クレジット", ar: "الاعتمادات" },
+  createdBy: { en: "Created by", id: "Dibuat oleh", zh: "制作", ja: "制作", ar: "من صنع" },
+  withLove: { en: "Made with love", id: "Dibuat dengan cinta", zh: "用爱打造", ja: "愛を込めて", ar: "صُنع بحب" },
   version: { en: "Season I · World of Legends", id: "Season I · Dunia Para Legenda", zh: "第一赛季 · 传奇世界", ja: "シーズンI · 伝説の世界", ar: "الموسم الأول · عالم الأساطير" },
 } satisfies Record<string, Entry>;
 
