@@ -638,7 +638,10 @@ export function createWorld() {
       if (arenaIdx === 1) caldera.get().update(t, dt);
       if (arenaIdx === 0) snowVista.get().update(t, dt);
       if (arenaIdx === 4) uruk.get();
-      if (arenaIdx === 7) oasis.get().update(t);
+      // REVISI v20: Arena Enkidu punya siklus waktu 24 jam (= 24 menit) & cuaca sendiri (Pengaturan → Waktu Arena Enkidu)
+      const oasisTh = arenaIdx === 7 ? oasis.get() : null;
+      if (oasisTh) oasisTh.update(t, camera.position, useSettings.getState().oasisTime);
+      sky.visible = arenaIdx !== 7;
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2 && i !== 3; if (i === 4 && terrain.visible) terrain.children.forEach((c) => { c.visible = true; }); });   // Lantai 75 & 100 memakai lantai arena sendiri
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
       clouds.visible = arenaIdx < 0 && !inForest;
@@ -650,7 +653,7 @@ export function createWorld() {
       // REVISI v7: Lantai 61 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
       const uruk4 = arenaIdx === 4;
       const th = irminsul ? IRMINSUL_THEME : uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
-        : arenaIdx === 7 ? OASIS_THEME : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx === 5 ? MAJAPAHIT_THEME : arenaIdx === 6 ? BLOODMOON_THEME : inNusa ? NUSA_THEME : inJapan ? SAKURA_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
+        : arenaIdx === 7 ? (oasisTh ? oasisTh.theme : OASIS_THEME) : arenaIdx === 2 ? QIN_THEME : arenaIdx === 3 ? PERSEPOLIS_THEME : arenaIdx === 5 ? MAJAPAHIT_THEME : arenaIdx === 6 ? BLOODMOON_THEME : inNusa ? NUSA_THEME : inJapan ? SAKURA_THEME : arenaIdx >= 0 ? ARENAS[arenaIdx] ?? WEATHERS[0]! : inChina ? CHINA_THEME : inPersia ? PERSIA_THEME : inVolc ? VOLCANO_THEME : inForest ? FROST_FOREST_THEME : WEATHERS[weatherIdx] ?? WEATHERS[0]!;
       uMoon.value += ((uruk4 ? 1 : 0) - uMoon.value) * (1 - Math.exp(-1.5 * dt));
       const k = 1 - Math.exp(-2.6 * dt);
       const lerpC = (c: THREE.Color, hex: number) => c.lerp(tmp.setHex(hex), k);
@@ -686,8 +689,8 @@ export function createWorld() {
       // REVISI v3 Lantai 50: kabut sedikit lebih jauh agar siluet gunung berapi & gunung tengkorak tampak mengancam
       const persiaView = inPersia || arenaIdx === 3;
       const regionView = inNusa || inJapan || arenaIdx === 5 || arenaIdx === 6;
-      fog.near += ((arenaIdx === 7 ? 160 : regionView ? 100 : persiaView ? 90 : chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
-      fog.far += ((arenaIdx === 7 ? 900 : regionView ? (inJapan ? 760 : 600) : persiaView ? 560 : chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
+      fog.near += ((oasisTh ? oasisTh.theme.fogNear : regionView ? 100 : persiaView ? 90 : chinaView ? 110 : arenaIdx === 1 ? 70 : inVolc ? 40 : inForest ? 22 : 60) - fog.near) * k;
+      fog.far += ((oasisTh ? oasisTh.theme.fogFar : regionView ? (inJapan ? 760 : 600) : persiaView ? 560 : chinaView ? 720 : arenaIdx === 1 ? 560 : inVolc ? 240 : inForest ? 110 : 330) - fog.far) * k;
       if (th.eclipse > 0.5) {
         lightningT -= dt;
         if (lightningT <= 0) {
@@ -701,6 +704,8 @@ export function createWorld() {
       hemi.intensity = ((th.hemiInt - 0.6 * dk) + flash.value * 0.5) * lm;
       dl.intensity = ((th.dlInt - 1.3 * dk) + flash.value * 0.8) * lm;
       fog.color.copy(fogBase).lerp(FOG_NIGHT, dk);
+      // arah cahaya utama: Arena Enkidu mengikuti matahari/bulan; arena lain tetap
+      if (oasisTh) dl.position.copy(oasisTh.theme.lightDir).multiplyScalar(50); else dl.position.copy(sun).multiplyScalar(50);
       sky.position.copy(camera.position);
       clouds.rotation.y = t * 0.004;
       (motes.material as THREE.ShaderMaterial).uniforms["uScale"]!.value = pxScale;
