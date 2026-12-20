@@ -194,25 +194,29 @@
   .combat-boss { top: max(.5rem, env(safe-area-inset-top)); width: min(40vw, 440px); }
   .combat-hp { bottom: max(.5rem, env(safe-area-inset-bottom)); width: min(34vw, 340px); }
 }
-/* ---- REVISI LOBBY (landscape-first) ----
-   Menu di kolom kiri, panel (chapter/party/pengaturan) di kanan, sisanya pemandangan 3D Uruk. */
+/* ---- REVISI LOBBY v2 (gaya MMORPG modern, landscape-first) ----
+   Kolom kiri: logo + menu ubin ikon. Kanan: panel kaca (chapter/hero/pengaturan). Bawah: party & pemutar musik.
+   Tengah tetap terbuka agar pemandangan 3D arena latar terlihat. */
 .menu-shell { min-height: 100%; }
 .lobby-side {
-  width: min(320px, 38vw);
-  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
-  overflow-y: auto;
+  width: min(340px, 40vw);
+  padding: max(.9rem, env(safe-area-inset-top)) 1rem max(4.2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  overflow-y: auto; scrollbar-width: none;
 }
-.lobby-title { font-size: clamp(1.4rem, min(6vh, 3.3vw), 2.7rem); line-height: 1.02; }
+.lobby-side::-webkit-scrollbar { display: none; }
+.lobby-side { justify-content: safe center; }
+[dir="rtl"] .lobby-side { padding-left: 1rem; padding-right: max(1.25rem, env(safe-area-inset-right)); margin-left: auto; }
+.lobby-title { font-size: clamp(1.3rem, min(6vh, 2.55vw), 2.45rem); line-height: .98; white-space: nowrap; }
 .lobby-panel {
   top: max(.75rem, env(safe-area-inset-top));
-  max-height: calc(100% - 2 * max(.75rem, env(safe-area-inset-top)));
+  max-height: calc(100% - 2 * max(.75rem, env(safe-area-inset-top)) - 3.6rem);
   right: max(.75rem, env(safe-area-inset-right));
-  left: calc(min(320px, 38vw) + 1rem);
-  max-width: 720px;
+  left: calc(min(340px, 40vw) + 1rem);
+  max-width: 740px;
   margin-left: auto;
 }
+[dir="rtl"] .lobby-panel { right: calc(min(340px, 40vw) + 1rem); left: max(.75rem, env(safe-area-inset-left)); margin-left: 0; margin-right: auto; }
 .lobby-chapters { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-/* Kartu chapter: grid di layar lebar, scroll horizontal di HP */
 .lobby-chapter-row { display: grid; }
 .lobby-chapter-row > .chapter-card { min-height: 9.5rem; }
 @media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
@@ -220,16 +224,57 @@
   .lobby-chapter-row > .chapter-card { flex: 0 0 min(15.5rem, 78%); scroll-snap-align: start; }
 }
 .lobby-range { accent-color: #f5c542; height: 1.25rem; }
+.lobby-dock { left: max(.75rem, env(safe-area-inset-left)); right: max(.75rem, env(safe-area-inset-right)); bottom: max(.6rem, env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (max-height: 430px) {
-  .lobby-side { gap: .45rem; }
-  .lobby-item { padding-top: .35rem; padding-bottom: .35rem; }
-  .lobby-title { font-size: 1.45rem; }
+  .lobby-side { gap: .4rem; padding-bottom: 4.1rem; }
+  .lobby-tile { padding-top: .3rem; padding-bottom: .3rem; }
+  .lobby-tile-icon { width: 1.9rem; height: 1.9rem; }
+  .lobby-title { font-size: 1.35rem; }
+  .lobby-play { padding-top: .5rem; padding-bottom: .5rem; }
+  .lobby-tagline, .lobby-hint, .lobby-record { display: none; }
+  .lobby-emblem svg { width: 40px; height: 40px; }
 }
-/* Portrait (HP tegak): menu di bawah, panel penuh layar — tetap rapi walau game disarankan landscape */
 @media (orientation: portrait) {
-  .lobby-side { width: 100%; justify-content: flex-end; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
-  .lobby-panel { left: .75rem; right: .75rem; top: max(.75rem, env(safe-area-inset-top)); bottom: max(.75rem, env(safe-area-inset-bottom)); max-width: none; z-index: 5; }
+  .lobby-side { width: 100%; justify-content: flex-end; padding-bottom: max(5rem, env(safe-area-inset-bottom)); }
+  .lobby-panel, [dir="rtl"] .lobby-panel { left: .75rem; right: .75rem; top: max(.75rem, env(safe-area-inset-top)); bottom: max(.75rem, env(safe-area-inset-bottom)); max-height: none; max-width: none; z-index: 5; }
 }
+/* kaca gelap berbingkai emas tipis */
+.tob-glass { background: linear-gradient(180deg, rgba(14,16,34,.82), rgba(8,10,22,.9)); border: 1px solid rgba(255,214,120,.22); box-shadow: 0 10px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(10px); }
+.tob-tile { background: linear-gradient(90deg, rgba(14,16,34,.78), rgba(14,16,34,.45)); border: 1px solid rgba(255,255,255,.09); transition: border-color .2s, background .2s, transform .12s; }
+.tob-tile:hover, .tob-tile[data-on="true"] { border-color: rgba(255,214,120,.65); background: linear-gradient(90deg, rgba(120,86,20,.45), rgba(14,16,34,.55)); }
+.tob-tile[data-on="true"] { box-shadow: inset 3px 0 0 #f5c542; }
+[dir="rtl"] .tob-tile[data-on="true"] { box-shadow: inset -3px 0 0 #f5c542; }
+.tob-icon { background: radial-gradient(circle at 30% 25%, rgba(255,230,160,.28), rgba(30,24,10,.9) 70%); border: 1px solid rgba(255,214,120,.55); box-shadow: 0 0 12px rgba(245,197,66,.18), inset 0 0 8px rgba(255,214,120,.15); }
+/* judul: emas berlapis + kilau yang menyapu pelan */
+.tob-title {
+  background: linear-gradient(100deg, #fff6da 0%, #ffd56b 22%, #c8892a 44%, #fff2c4 50%, #e8a93a 58%, #ffe39a 80%, #b97a22 100%);
+  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(60,30,0,.9)) drop-shadow(0 0 18px rgba(245,180,60,.35));
+  animation: tob-shine 7s ease-in-out infinite; letter-spacing: .06em;
+}
+@keyframes tob-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
+.tob-rule { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,214,120,.8), transparent); }
+.tob-play { background: linear-gradient(100deg, #b8761c, #ffd56b 45%, #f0a830 70%, #b8761c); background-size: 200% 100%; animation: tob-shine 5s ease-in-out infinite; box-shadow: 0 0 24px rgba(245,180,60,.4), inset 0 1px 0 rgba(255,255,255,.6), inset 0 -2px 0 rgba(90,50,0,.45); }
+/* ekualiser kecil pada pemutar musik */
+.tob-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.tob-eq > i { width: 3px; background: #f5c542; border-radius: 1px; animation: tob-eq 1s ease-in-out infinite; }
+.tob-eq > i:nth-child(2) { animation-delay: -.35s; } .tob-eq > i:nth-child(3) { animation-delay: -.7s; } .tob-eq > i:nth-child(4) { animation-delay: -.15s; }
+.tob-eq[data-on="false"] > i { animation: none; height: 3px; opacity: .5; }
+@keyframes tob-eq { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+/* tirai pergantian latar lobby */
+.tob-curtain { transition: opacity .55s ease; }
+/* ---- LAYAR LOADING ---- */
+.tob-boot-sky { background: radial-gradient(ellipse at 50% 115%, #5a2c18 0%, #2a1730 35%, #0d0e25 65%, #05060f 100%); }
+.tob-stars { background-image: radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 32% 8%, #cfe0ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 58% 22%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 76% 12%, #ffe9c4 50%, transparent 51%), radial-gradient(1px 1px at 88% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 45% 35%, #dfe8ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 22% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 68% 42%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 5% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 95% 8%, #fff 50%, transparent 51%);
+  background-size: 420px 300px; animation: tob-twinkle 6s ease-in-out infinite alternate; }
+@keyframes tob-twinkle { from { opacity: .55; } to { opacity: 1; } }
+.tob-ring { animation: tob-spin 18s linear infinite; transform-origin: 50% 50%; }
+.tob-ring-rev { animation: tob-spin 26s linear infinite reverse; transform-origin: 50% 50%; }
+@keyframes tob-spin { to { transform: rotate(360deg); } }
+.tob-bar { background: linear-gradient(90deg, #a8661a, #ffd56b, #fff2c4); box-shadow: 0 0 14px rgba(255,200,90,.7); }
+.tob-bar-glint { background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation: tob-glint 1.6s linear infinite; }
+@keyframes tob-glint { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.tob-mist { background: radial-gradient(ellipse at 50% 100%, rgba(255,170,90,.22), transparent 60%); animation: tob-twinkle 5s ease-in-out infinite alternate; }
 
 /* ---- Overlay (menang/kalah/stage clear): judul menyesuaikan tinggi layar, tidak pernah terpotong ---- */
 .overlay-title { font-size: clamp(1.6rem, 7vmin, 3.75rem); line-height: 1.1; }
