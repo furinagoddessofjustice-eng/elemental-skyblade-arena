@@ -184,3 +184,18 @@ describe("Berserker Heracles (Physical)", () => {
     expect(g.herc.scars.length).toBeGreaterThanOrEqual(HERC.q.n);
   });
 });
+describe("Heracles v4 balance & combo", () => {
+  it("starts weaker and grows stronger step by step per lost life", () => {
+    const G = HERC.god;
+    expect(G.base).toBeLessThan(1);
+    expect(G.base + (G.lives - 1) * G.atkPer).toBeGreaterThan(1);
+  });
+  it("Rampage attack speed bonus is toned down", () => {
+    expect(HERC.t.spd).toBeLessThanOrEqual(0.2);
+  });
+  it("basic combo has several slashes then a jumping two-handed finisher", () => {
+    expect(HERC.atk.dmg.length).toBe(5);
+    expect(HERC.atk.hitAt[4]).toBeGreaterThan(HERC.atk.hitAt[3]);
+    expect(HERC.atk.jumpFwd).toBeGreaterThan(0);
+  });
+});
