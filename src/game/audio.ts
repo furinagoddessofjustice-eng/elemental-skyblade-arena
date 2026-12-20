@@ -1,3 +1,5 @@
+// Source path: src/game/audio.ts
+
 // FILE: src/game/audio.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // Procedural Web Audio synthesizer: every sound is generated, no audio files.
 import { useSettings } from "./settings";
@@ -1494,7 +1496,7 @@ const LOBBY_THEMES: Theme[] = [
 // Sistem suara ini linear (synth + gema delay), sehingga ekor gema tiap potongan yang saling menimpa = hasil render utuh.
 const LOBBY_SR = 32000;          // render 32 kHz (cukup untuk musik ini) → memori buffer hemat di HP
 const CHUNK_TAIL = 3.5;          // ekor gema per potongan (ditumpuk ke potongan berikutnya)
-const AHEAD = 14;                // detik audio yang disiapkan di depan posisi putar
+const AHEAD = 24; // seconds of scheduled audio kept ahead so weak phones do not fall behind chunk rendering
 function lobbyBars(i: number) { const th = LOBBY_THEMES[i]!; return Math.max(16, Math.round(th.bpm * LOBBY_TRACK_SECONDS / 240)); }
 /** tempo efektif: jumlah birama × 240 / tempo = tepat LOBBY_TRACK_SECONDS untuk SEMUA lagu */
 function lobbyBpm(i: number) { return lobbyBars(i) * 240 / LOBBY_TRACK_SECONDS; }
@@ -1573,7 +1575,6 @@ let lobbyPump: ReturnType<typeof setInterval> | null = null;
 let lobbyOn = false;
 let lobbyGen = 0;
 let lobbyName = "";
-let prewarmTimer: ReturnType<typeof setTimeout> | null = null;
 function fixedTrack() { const f = useSettings.getState().lobbyTrack; return f >= 0 && f < LOBBY_TRACK_COUNT ? f : -1; }
 function pickNextLobby(cur: number) {
   const f = fixedTrack(); if (f >= 0) return f;
@@ -1623,12 +1624,6 @@ function pumpLobby() {
     scheduleChunk(pl, buf, b0); pl.next = b1;
     pumpLobby();
   });
-}
-/** Render potongan pertama semua lagu satu per satu di latar → ganti lagu instan. */
-function prewarmLobby(k = 0) {
-  if (prewarmTimer) { clearTimeout(prewarmTimer); prewarmTimer = null; }
-  if (!lobbyOn || k >= LOBBY_TRACK_COUNT) return;
-  void getFirstChunk(k).then(() => { prewarmTimer = setTimeout(() => prewarmLobby(k + 1), 350); });
 }
 function playLobbyIndex(i: number, gen: number) {
   if (!lobbyOn || gen !== lobbyGen || !ctx || !lobbyBus) return;
@@ -1690,10 +1685,9 @@ export function startLobbyMusic() {
   lobbyBus.gain.setValueAtTime(0.0001, ctx.currentTime);
   lobbyBus.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 1.2);
   lobbyBus.connect(master);
-  if (!lobbyPump) lobbyPump = setInterval(pumpLobby, 400);
+  if (!lobbyPump) lobbyPump = setInterval(pumpLobby, 250);
   const f = fixedTrack();
   playLobbyIndex(f >= 0 ? f : useLobby.getState().track, gen);
-  prewarmTimer = setTimeout(() => prewarmLobby(0), 1500);
 }
 /** Putar lagu lobby tertentu sekarang juga (dari Pengaturan / tombol lagu di lobby). */
 export function playLobbyTrack(i: number) {
@@ -1710,7 +1704,6 @@ export function stopLobbyMusic(fade = 0.8) {
   const bus = lobbyBus, f = Math.max(0.05, fade);
   stopPlay(lobbyCur, f); lobbyCur = null;
   if (lobbyPump) { clearInterval(lobbyPump); lobbyPump = null; }
-  if (prewarmTimer) { clearTimeout(prewarmTimer); prewarmTimer = null; }
   firstChunk.clear();   // bebaskan memori untuk gameplay HD; disiapkan ulang saat kembali ke lobby
   lobbyBus = null;
   useLobby.setState({ playing: false });
