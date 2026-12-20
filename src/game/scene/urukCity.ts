@@ -18,11 +18,26 @@
 //    balok kayu cedar menonjol di bawah atap, tangga luar, tenda atap kain, guci tembikar, dan jendela tinggi menyala.
 //  - SAWAH BERPETAK-PETAK di luar tembok: pematang melingkar & radial, petak gandum emas, jelai hijau, sayur,
 //    dan petak sawah berair yang memantulkan langit seperti di foto.
+// REVISI URUK HD v3 (foto Uruk malam + prompt "Upgrade and expand"): tanah bertekstur (batu bulat jalan, lempeng batu
+//    kapur pelataran, pasir bergelombang ber-normal map), aula singgasana monumental berdepan terbuka, 9 jembatan
+//    lengkung, kurma bergoyang, papirus/teratai/semak berbunga, buih tepi air, dermaga & perahu alang-alang, kolam suci
+//    berpancuran singa emas, detail rumah (pintu cedar, kisi, lentera, guci, karpet, sulur), gandum bergoyang & talang air.
+//    Detail baru ada di urukDetail.ts & urukTextures.ts.
 import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, palm, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
 import { createUrukLife, type UrukLife } from "./urukLife";
+import {
+  buildBridges,
+  buildCityDetail,
+  buildThroneHall,
+  houseDetail,
+  stallDetail,
+  SWAY,
+  SwayPalms,
+} from "./urukDetail";
+import { cobbleTexture, sandNormal, sandTexture, slabTexture } from "./urukTextures";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -53,12 +68,23 @@ export function buildUrukCity(
   const L: THREE.BufferGeometry[] = [];
   const r = rng(40417);
   const LY = W.urukLayout();
+  /** REVISI URUK HD v3: semua kurma kota dikumpulkan terpisah → pelepah bergoyang (shader angin) */
+  const swayP = new SwayPalms();
 
   // ---- jendela & celah menyala (MeshBasic → diredupkan siang hari oleh oasisArena)
   const winP: number[] = [],
     winC: number[] = [];
   const WC = [new THREE.Color(0xffb35a), new THREE.Color(0xffd27a), new THREE.Color(0xff9a40)];
-  const win = (f: number, s: number, y: number, w: number, h: number, nf: number, ns: number, c = WC[Math.floor(r() * 3)]!) => {
+  const win = (
+    f: number,
+    s: number,
+    y: number,
+    w: number,
+    h: number,
+    nf: number,
+    ns: number,
+    c = WC[Math.floor(r() * 3)]!,
+  ) => {
     const tf = -ns,
       ts = nf,
       of = f + nf * 0.06,
@@ -74,19 +100,43 @@ export function buildUrukCity(
   const box = (f: number, s: number, y0: number, ws: number, h: number, df: number, col: number) =>
     put(L, new THREE.BoxGeometry(ws, h, df), col, P(f, s, y0 + h / 2), ROT);
   /** kotak miring: diputar sebesar yaw di bidang lokal */
-  const ybox = (f: number, s: number, y0: number, ws: number, h: number, df: number, yaw: number, col: number) =>
-    put(L, new THREE.BoxGeometry(ws, h, df), col, P(f, s, y0 + h / 2), [0, yawL(yaw), 0]);
+  const ybox = (
+    f: number,
+    s: number,
+    y0: number,
+    ws: number,
+    h: number,
+    df: number,
+    yaw: number,
+    col: number,
+  ) => put(L, new THREE.BoxGeometry(ws, h, df), col, P(f, s, y0 + h / 2), [0, yawL(yaw), 0]);
   /** kotak radial: di sudut θ, jari-jari rr; tg = lebar tangensial, rd = tebal radial */
-  const rbox = (th: number, rr: number, y0: number, tg: number, h: number, rd: number, col: number) =>
-    put(L, new THREE.BoxGeometry(tg, h, rd), col, P(Math.cos(th) * rr, Math.sin(th) * rr, y0 + h / 2), [0, yawL(th), 0]);
+  const rbox = (
+    th: number,
+    rr: number,
+    y0: number,
+    tg: number,
+    h: number,
+    rd: number,
+    col: number,
+  ) =>
+    put(
+      L,
+      new THREE.BoxGeometry(tg, h, rd),
+      col,
+      P(Math.cos(th) * rr, Math.sin(th) * rr, y0 + h / 2),
+      [0, yawL(th), 0],
+    );
 
   // ================================================================ TANAH KOTA & SAWAH (grid beresolusi adaptif)
   {
     const EXT = W.CITY_GROUND_R,
       STEP = detail > 0.7 ? 2.8 : 3.8,
       N = Math.ceil((EXT * 2) / STEP);
-    const pos: number[] = [],
-      col: number[] = [];
+    // REVISI URUK HD v3: 3 lapis bertekstur — 0 tanah/ladang (pasir bergelombang), 1 jalan (batu bulat), 2 pelataran (lempeng)
+    const LPos: number[][] = [[], [], []],
+      LCol: number[][] = [[], [], []];
+    let cat = 0;
     const cEarth = new THREE.Color(0xb3824c),
       cStreet = new THREE.Color(0xcfa068),
       cPlaza = new THREE.Color(0xdda868),
@@ -104,13 +154,17 @@ export function buildUrukCity(
       const rr = Math.hypot(f, s),
         th = Math.atan2(s, f);
       const n = Math.sin(f * 0.37 + s * 0.11) * 0.5 + Math.sin(s * 0.29 - f * 0.17) * 0.5;
+      cat = 0;
       if (rr < W.CANAL.r0) {
+        cat = 2;
         if (Math.abs(rr - 76) < 0.9) return tmp.copy(cTile);
-        if (Math.abs(f) < 50 && Math.abs(s) < 50) return tmp.copy(cPlaza).multiplyScalar(0.94 + n * 0.04);
+        if (Math.abs(f) < 50 && Math.abs(s) < 50)
+          return tmp.copy(cPlaza).multiplyScalar(0.94 + n * 0.04);
         return tmp.copy(cPlaza).multiplyScalar(0.97 + n * 0.03);
       }
       if (rr < W.WALL_R + 3) {
         const st = W.inStreet(f, s, 0.4);
+        cat = st ? 1 : 0;
         return tmp.copy(st ? cStreet : cEarth).multiplyScalar(0.93 + n * 0.06);
       }
       // di luar tembok: pematang parit & petak ladang/sawah
@@ -123,9 +177,11 @@ export function buildUrukCity(
           const du = uA - Math.floor(uA);
           const dr = (rr - W.FIELD.r0 - b * W.FIELD.bw) / W.FIELD.bw;
           // pematang tanah di tepi tiap petak
-          if (dr < 0.08 || dr > 0.92 || du < 0.04 || du > 0.96) return tmp.copy(cSoil).multiplyScalar(0.9 + n * 0.05);
+          if (dr < 0.08 || dr > 0.92 || du < 0.04 || du > 0.96)
+            return tmp.copy(cSoil).multiplyScalar(0.9 + n * 0.05);
           const kd = LY.kindMap[b * 160 + j];
-          if (kd !== undefined && kd < W.FIELD_KINDS) return tmp.copy(kindCol[kd]!).multiplyScalar(0.95 + n * 0.05);
+          if (kd !== undefined && kd < W.FIELD_KINDS)
+            return tmp.copy(kindCol[kd]!).multiplyScalar(0.95 + n * 0.05);
         }
       }
       return tmp.copy(cEarth).lerp(cSand, Math.min(1, Math.max(0, (rr - W.FLAT_R + 40) / 70)));
@@ -149,12 +205,38 @@ export function buildUrukCity(
         ] as const;
         const v = q.map(([f, s]) => P(f, s, CY + 0.05));
         const c = colorAt(fm, sm);
-        pos.push(...v[0]!, ...v[2]!, ...v[1]!, ...v[0]!, ...v[3]!, ...v[2]!);
-        for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
+        // lapis tekstur dipakai dengan warna-titik yang sedikit dicerahkan (tekstur rata-rata ≈ 0.9)
+        const k2 = cat === 0 ? 1.0 : 1.08;
+        LPos[cat]!.push(...v[0]!, ...v[2]!, ...v[1]!, ...v[0]!, ...v[3]!, ...v[2]!);
+        for (let k = 0; k < 6; k++) LCol[cat]!.push(c.r * k2, c.g * k2, c.b * k2);
       }
-    const g = triGeo(pos, col);
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    group.add(m);
+    const TEX = [
+      { map: sandTexture(), nrm: sandNormal(), tile: 9 },
+      { map: cobbleTexture(), nrm: null, tile: 4.2 },
+      { map: slabTexture(), nrm: null, tile: 7.5 },
+    ];
+    LPos.forEach((pos, li) => {
+      if (!pos.length) return;
+      const g = triGeo(pos, LCol[li]!);
+      // UV dari koordinat dunia (ubin tidak meregang), skala per lapis
+      const T = TEX[li]!,
+        uv = new Float32Array((pos.length / 3) * 2);
+      for (let i = 0; i < pos.length / 3; i++) {
+        uv[i * 2] = pos[i * 3]! / T.tile;
+        uv[i * 2 + 1] = pos[i * 3 + 2]! / T.tile;
+      }
+      g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      const mat = new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        map: T.map ?? null,
+      });
+      if (T.nrm) {
+        mat.normalMap = T.nrm;
+        mat.normalScale.set(0.55, 0.55);
+      }
+      group.add(new THREE.Mesh(g, mat));
+    });
   }
 
   // ================================================================ TEMBOK KOTA bermenara & bergerigi (r 230)
@@ -166,7 +248,15 @@ export function buildUrukCity(
     for (let i = 0; i < NS; i++) {
       const th = (i / NS) * TAU;
       if (inGate(th, segL * 0.55)) continue;
-      rbox(th, W.WALL_R, CY - 0.5, segL + 0.25, W.WALL_H + 0.5, W.WALL_T, i % 2 ? 0xb68e60 : 0xaf885c);
+      rbox(
+        th,
+        W.WALL_R,
+        CY - 0.5,
+        segL + 0.25,
+        W.WALL_H + 0.5,
+        W.WALL_T,
+        i % 2 ? 0xb68e60 : 0xaf885c,
+      );
       rbox(th, W.WALL_R + W.WALL_T / 2 + 1.2, CY - 0.5, segL + 0.3, 2.4, 2.4, 0x8a6844); // alas miring di luar
       rbox(th, W.WALL_R + 0.4, CY + W.WALL_H - 3.4, segL + 0.3, 0.7, W.WALL_T + 0.4, 0x926e48); // pita bata gelap
       // gerigi bertingkat Babilonia di tepi luar
@@ -226,9 +316,20 @@ export function buildUrukCity(
             const c = row % 2 ? WHT : GLD;
             put(L, new THREE.BoxGeometry(2.5, 1.2, 0.18), c, P(f, sOff, y), ROT); // badan
             put(L, new THREE.BoxGeometry(0.55, 0.75, 0.18), c, P(f, sOff + 1.4, y + 0.6), ROT); // kepala
-            for (const lg of [-0.85, 0.85]) put(L, new THREE.BoxGeometry(0.24, 0.8, 0.18), c, P(f, sOff + lg, y - 0.9), ROT);
-            if (row % 2 === 0) put(L, new THREE.BoxGeometry(0.16, 0.55, 0.18), c, P(f, sOff + 1.7, y + 1.15), [0, CITY_ROT, 0.5]);
-            else put(L, new THREE.BoxGeometry(1.0, 0.2, 0.18), c, P(f, sOff - 1.6, y + 0.4), [0, CITY_ROT, 0.6]);
+            for (const lg of [-0.85, 0.85])
+              put(L, new THREE.BoxGeometry(0.24, 0.8, 0.18), c, P(f, sOff + lg, y - 0.9), ROT);
+            if (row % 2 === 0)
+              put(L, new THREE.BoxGeometry(0.16, 0.55, 0.18), c, P(f, sOff + 1.7, y + 1.15), [
+                0,
+                CITY_ROT,
+                0.5,
+              ]);
+            else
+              put(L, new THREE.BoxGeometry(1.0, 0.2, 0.18), c, P(f, sOff - 1.6, y + 0.4), [
+                0,
+                CITY_ROT,
+                0.6,
+              ]);
           }
       // gerigi bertingkat Babilonia
       for (let k = 0; k < 6; k++) {
@@ -251,7 +352,13 @@ export function buildUrukCity(
       put(L, new THREE.TorusGeometry(G.w, 0.65, 6, 28, PI), GLD, P(ff, 0, CY + 10.2), ROT);
       for (const sd of [-1, 1]) box(ff, sd * G.w, CY, 1.0, 10.2, 1.0, GLD);
       for (let k = -4; k <= 4; k++)
-        put(L, new THREE.BoxGeometry(0.9, 0.9, 0.18), k % 2 ? WHT : GLD, P(ff + Math.sign(ff - F0) * 0.1, k * 1.7, CY + 20.2), [0, CITY_ROT, PI / 4]);
+        put(
+          L,
+          new THREE.BoxGeometry(0.9, 0.9, 0.18),
+          k % 2 ? WHT : GLD,
+          P(ff + Math.sign(ff - F0) * 0.1, k * 1.7, CY + 20.2),
+          [0, CITY_ROT, PI / 4],
+        );
     }
     // gerbang belakang
     for (const g of W.GATES) {
@@ -262,8 +369,16 @@ export function buildUrukCity(
         const off = g.w + 4,
           fc = ca * W.WALL_R - sa * off * sd,
           sc = sa * W.WALL_R + ca * off * sd;
-        put(L, new THREE.BoxGeometry(10, 24, 10), 0xb08758, P(fc, sc, CY + 11.5), [0, yawL(g.a), 0]);
-        put(L, new THREE.BoxGeometry(10.5, 0.9, 10.5), 0x2456b8, P(fc, sc, CY + 19.5), [0, yawL(g.a), 0]);
+        put(L, new THREE.BoxGeometry(10, 24, 10), 0xb08758, P(fc, sc, CY + 11.5), [
+          0,
+          yawL(g.a),
+          0,
+        ]);
+        put(L, new THREE.BoxGeometry(10.5, 0.9, 10.5), 0x2456b8, P(fc, sc, CY + 19.5), [
+          0,
+          yawL(g.a),
+          0,
+        ]);
       }
       rbox(g.a, W.WALL_R, CY + 13, g.w * 2 + 1, 7, 9, 0xa88058);
       rbox(g.a, W.WALL_R + 4.55, CY + 14.2, g.w * 2 - 1, 1.1, 0.2, 0x2456b8);
@@ -287,7 +402,11 @@ export function buildUrukCity(
       const c = Math.cos(a),
         sn = Math.sin(a),
         w = W.CANAL.spokeW;
-      const q = (rr: number, lat: number): [number, number, number] => [c * rr - sn * lat, sn * rr + c * lat, 0];
+      const q = (rr: number, lat: number): [number, number, number] => [
+        c * rr - sn * lat,
+        sn * rr + c * lat,
+        0,
+      ];
       const A = q(W.CANAL.r1 - 0.5, -w),
         B = q(W.CANAL.spokeTo, -w),
         C = q(W.CANAL.spokeTo, w),
@@ -322,32 +441,30 @@ export function buildUrukCity(
       const NS = 140;
       for (let i = 0; i < NS; i++) {
         const th = (i / NS) * TAU;
-        const bridge = W.RING_BRIDGES.some((a) => Math.abs(((th - a + PI * 3) % TAU) - PI) * rr < W.CANAL.bridgeW + 0.5);
-        const spoke = rr === W.CANAL.r1 && W.CANAL.spokes.some((a) => Math.abs(((th - a + PI * 3) % TAU) - PI) * rr < W.CANAL.spokeW);
+        const bridge = W.RING_BRIDGES.some(
+          (a) => Math.abs(((th - a + PI * 3) % TAU) - PI) * rr < W.CANAL.bridgeW + 0.5,
+        );
+        const spoke =
+          rr === W.CANAL.r1 &&
+          W.CANAL.spokes.some(
+            (a) => Math.abs(((th - a + PI * 3) % TAU) - PI) * rr < W.CANAL.spokeW,
+          );
         if (bridge || spoke) continue;
-        rbox(th, rr + (rr === W.CANAL.r0 ? -0.35 : 0.35), CY - 0.4, (TAU * rr) / NS + 0.1, 1.1, 0.75, 0xc4a87e);
-        if (i % 2 === 0) rbox(th, rr + (rr === W.CANAL.r0 ? -0.35 : 0.35), CY + 0.7, 0.55, 0.22, 0.85, 0x2456b8);
+        rbox(
+          th,
+          rr + (rr === W.CANAL.r0 ? -0.35 : 0.35),
+          CY - 0.4,
+          (TAU * rr) / NS + 0.1,
+          1.1,
+          0.75,
+          0xc4a87e,
+        );
+        if (i % 2 === 0)
+          rbox(th, rr + (rr === W.CANAL.r0 ? -0.35 : 0.35), CY + 0.7, 0.55, 0.22, 0.85, 0x2456b8);
       }
     }
-    // jembatan kanal melingkar
-    for (const a of W.RING_BRIDGES) {
-      const mid = (W.CANAL.r0 + W.CANAL.r1) / 2;
-      rbox(a, mid, CY - 0.3, W.CANAL.bridgeW * 2, 1.1, W.CANAL.r1 - W.CANAL.r0 + 4, 0xd2bc94);
-      for (const sd of [-1, 1]) {
-        const t2 = a + (sd * (W.CANAL.bridgeW - 0.3)) / mid;
-        rbox(t2, mid, CY + 0.8, 0.55, 0.95, W.CANAL.r1 - W.CANAL.r0 + 3.2, 0x2456b8);
-        rbox(t2, mid, CY + 1.75, 0.65, 0.16, W.CANAL.r1 - W.CANAL.r0 + 3.4, 0xe0b048);
-      }
-    }
-    // jembatan parit istana (3 sisi)
-    for (const a of W.MOAT_BRIDGES) {
-      const mid = (M.i + M.o) / 2,
-        ca = Math.cos(a),
-        sa = Math.sin(a);
-      put(L, new THREE.BoxGeometry(M.bridgeW * 2, 1.1, M.o - M.i + 4), 0xd2bc94, P(ca * mid, sa * mid, CY + 0.25), [0, yawL(a), 0]);
-      for (const sd of [-1, 1])
-        put(L, new THREE.BoxGeometry(0.55, 1.0, M.o - M.i + 3.2), 0x2456b8, P(ca * mid - sa * sd * (M.bridgeW - 0.3), sa * mid + ca * sd * (M.bridgeW - 0.3), CY + 0.8), [0, yawL(a), 0]);
-    }
+    // REVISI URUK HD v3: jembatan lengkung detail (6 jembatan kanal + 3 parit) → urukDetail.buildBridges
+    buildBridges(group, anim);
   }
 
   // ================================================================ ISTANA-ZIGGURAT AGUNG
@@ -363,24 +480,53 @@ export function buildUrukCity(
       for (let k = 0; k <= n; k++) {
         const u = -t.half + (k * t.half * 2) / n;
         for (const sd of [-1, 1]) {
-          if (!(sd > 0 && Math.abs(u) < Zg.stair.w + 1)) box(sd * (t.half + 0.3), u, y0, 1.15, t.top - prev, 0.55, 0x8e6a44);
+          if (!(sd > 0 && Math.abs(u) < Zg.stair.w + 1))
+            box(sd * (t.half + 0.3), u, y0, 1.15, t.top - prev, 0.55, 0x8e6a44);
           box(u, sd * (t.half + 0.3), y0, 0.55, t.top - prev, 1.15, 0x8e6a44);
         }
       }
-      box(0, 0, CY + t.top - 1.8, t.half * 2 + 0.45, 1.3, t.half * 2 + 0.45, i === 2 ? 0x2456b8 : 0x8a6a44);
+      box(
+        0,
+        0,
+        CY + t.top - 1.8,
+        t.half * 2 + 0.45,
+        1.3,
+        t.half * 2 + 0.45,
+        i === 2 ? 0x2456b8 : 0x8a6a44,
+      );
       box(0, 0, CY + t.top - 0.15, t.half * 2 + 0.7, 0.4, t.half * 2 + 0.7, 0xe0b048);
       // tanaman & semak teras
       const nB = Math.round((12 + t.half) * Math.max(0.6, detail));
       for (let k = 0; k < nB; k++) {
         const side = k % 4,
           u = (r() - 0.5) * t.half * 1.8;
-        const [f, s] = side === 0 ? [t.half - 1.2, u] : side === 1 ? [-t.half + 1.2, u] : side === 2 ? [u, t.half - 1.2] : [u, -t.half + 1.2];
+        const [f, s] =
+          side === 0
+            ? [t.half - 1.2, u]
+            : side === 1
+              ? [-t.half + 1.2, u]
+              : side === 2
+                ? [u, t.half - 1.2]
+                : [u, -t.half + 1.2];
         if (side === 0 && Math.abs(u) < Zg.stair.w + 2) continue;
         if (i === 0 && side === 0 && Math.abs(u) > Zg.side.s1 - 2) continue;
-        put(L, sph(1.1 + r() * 0.8, 7, 5), r() < 0.5 ? 0x2f6a30 : 0x447e36, P(f, s, CY + t.top + 0.7), Z, [1.4, 0.7, 1.4]);
+        put(
+          L,
+          sph(1.1 + r() * 0.8, 7, 5),
+          r() < 0.5 ? 0x2f6a30 : 0x447e36,
+          P(f, s, CY + t.top + 0.7),
+          Z,
+          [1.4, 0.7, 1.4],
+        );
         const [nf, ns] = side === 0 ? [1, 0] : side === 1 ? [-1, 0] : side === 2 ? [0, 1] : [0, -1];
         const vl = 2.5 + r() * 4;
-        put(L, new THREE.BoxGeometry(0.5, vl, 0.5), 0x2a5e2a, P(f + nf * 1.6, s + ns * 1.6, CY + t.top - vl / 2), ROT);
+        put(
+          L,
+          new THREE.BoxGeometry(0.5, vl, 0.5),
+          0x2a5e2a,
+          P(f + nf * 1.6, s + ns * 1.6, CY + t.top - vl / 2),
+          ROT,
+        );
       }
       prev = t.top;
     });
@@ -407,8 +553,26 @@ export function buildUrukCity(
       const f1 = S.f0 - (k * (S.f0 - S.f1)) / NST,
         f2 = S.f0 - ((k + 1) * (S.f0 - S.f1)) / NST,
         top = (S.top * (k + 1)) / NST;
-      box((f1 + f2) / 2, 0, CY - 0.4, S.w * 2, top + 0.4, f1 - f2 + 0.02, k % 2 ? 0xd8c098 : 0xc8ae84);
-      if (k % 2 === 0) for (const sd of [-1, 1]) box((f1 + f2) / 2, sd * (S.w + 0.5), CY - 0.4, 0.95, top + 1.4, (f1 - f2) * 2 + 0.05, 0x9a7650);
+      box(
+        (f1 + f2) / 2,
+        0,
+        CY - 0.4,
+        S.w * 2,
+        top + 0.4,
+        f1 - f2 + 0.02,
+        k % 2 ? 0xd8c098 : 0xc8ae84,
+      );
+      if (k % 2 === 0)
+        for (const sd of [-1, 1])
+          box(
+            (f1 + f2) / 2,
+            sd * (S.w + 0.5),
+            CY - 0.4,
+            0.95,
+            top + 1.4,
+            (f1 - f2) * 2 + 0.05,
+            0x9a7650,
+          );
     }
     // tangga samping di muka tingkat 1
     const SS = Zg.side,
@@ -418,8 +582,17 @@ export function buildUrukCity(
         const s1 = SS.s0 - (k * (SS.s0 - SS.s1)) / NSS,
           s2 = SS.s0 - ((k + 1) * (SS.s0 - SS.s1)) / NSS,
           top = (SS.top * (k + 1)) / NSS;
-        box((SS.f0 + SS.f1) / 2, (sd * (s1 + s2)) / 2, CY - 0.4, s1 - s2 + 0.02, top + 0.4, SS.f1 - SS.f0, k % 2 ? 0xd8c098 : 0xc8ae84);
-        if (k % 2 === 0) box(SS.f1 + 0.4, (sd * (s1 + s2)) / 2, CY - 0.4, (s1 - s2) * 2, top + 1.2, 0.8, 0x9a7650);
+        box(
+          (SS.f0 + SS.f1) / 2,
+          (sd * (s1 + s2)) / 2,
+          CY - 0.4,
+          s1 - s2 + 0.02,
+          top + 0.4,
+          SS.f1 - SS.f0,
+          k % 2 ? 0xd8c098 : 0xc8ae84,
+        );
+        if (k % 2 === 0)
+          box(SS.f1 + 0.4, (sd * (s1 + s2)) / 2, CY - 0.4, (s1 - s2) * 2, top + 1.2, 0.8, 0x9a7650);
       }
     // mahkota kuil emas & suar api di atas aula singgasana
     const T3 = Zg.tiers[2]!.top;
@@ -444,20 +617,43 @@ export function buildUrukCity(
         for (let k = 0; k < 6; k++) {
           const u = (r() - 0.5) * t.half * 1.6,
             v = (r() - 0.5) * t.half * 1.6;
-          put(L, sph(1.2 + r() * 0.7, 7, 5), r() < 0.5 ? 0x2a6a2c : 0x3e843c, P(gd.f + u, gd.s + v, CY + t.top + 0.8), Z, [1.3, 0.7, 1.3]);
+          put(
+            L,
+            sph(1.2 + r() * 0.7, 7, 5),
+            r() < 0.5 ? 0x2a6a2c : 0x3e843c,
+            P(gd.f + u, gd.s + v, CY + t.top + 0.8),
+            Z,
+            [1.3, 0.7, 1.3],
+          );
         }
         prevT = t.top;
       }
       const topT = gd.tiers[gd.tiers.length - 1]!.top;
       const [px, , pz] = P(gd.f, gd.s, 0);
-      palm(L, px, CY + topT, pz, 8, r, 0.9);
+      swayP.add(px, CY + topT, pz, 8, r, 0.9);
     }
     // Kuil Putih Anu di belakang istana
     const TP = W.TEMPLE;
     box(TP.f, TP.s, CY, TP.half * 2, TP.top, TP.half * 2, 0xd4c8a8);
     box(TP.f, TP.s, CY + TP.top, TP.shrine * 2, TP.shrineH, TP.shrine * 2, 0xeee6d2);
-    box(TP.f, TP.s, CY + TP.top + TP.shrineH, TP.shrine * 2 + 0.6, 0.6, TP.shrine * 2 + 0.6, 0x2456b8);
-    box(TP.f, TP.s, CY + TP.top + TP.shrineH + 0.6, TP.shrine * 2 + 0.8, 0.3, TP.shrine * 2 + 0.8, 0xe0b048);
+    box(
+      TP.f,
+      TP.s,
+      CY + TP.top + TP.shrineH,
+      TP.shrine * 2 + 0.6,
+      0.6,
+      TP.shrine * 2 + 0.6,
+      0x2456b8,
+    );
+    box(
+      TP.f,
+      TP.s,
+      CY + TP.top + TP.shrineH + 0.6,
+      TP.shrine * 2 + 0.8,
+      0.3,
+      TP.shrine * 2 + 0.8,
+      0xe0b048,
+    );
     // tangga kuil
     for (let k = 0; k < 12; k++) {
       const f = TP.f + TP.half + 0.8 + k * 0.8;
@@ -471,14 +667,16 @@ export function buildUrukCity(
       const a = (i / 28) * TAU + 0.12;
       if (W.RING_BRIDGES.some((b) => Math.abs(((a - b + PI * 3) % TAU) - PI) < 0.15)) continue;
       const [x, , z] = P(Math.cos(a) * 78, Math.sin(a) * 78, 0);
-      palm(L, x, CY - 0.2, z, 7 + r() * 5, r, detail > 0.7 ? 0.85 : 0.65);
+      swayP.add(x, CY - 0.2, z, 7 + r() * 5, r, detail > 0.7 ? 0.85 : 0.65);
     }
     // kios pasar
     const CLOTH = [0x9a2a22, 0x2a4a8a, 0xd8b060, 0x3a6a3a];
     for (const st of LY.stalls) {
+      stallDetail(st, L, r);
       const c = Math.cos(st.yaw),
         sn = Math.sin(st.yaw);
-      const at = (u: number, v: number, y: number) => P(st.f + c * u - sn * v, st.s + sn * u + c * v, y);
+      const at = (u: number, v: number, y: number) =>
+        P(st.f + c * u - sn * v, st.s + sn * u + c * v, y);
       for (const [u, v] of [
         [-1.4, -1.4],
         [-1.4, 1.4],
@@ -486,14 +684,29 @@ export function buildUrukCity(
         [1.4, 1.4],
       ] as const)
         put(L, cyl(0.07, 0.08, 2.8, 5), 0x5a3e24, at(u, v, CY + 1.4));
-      put(L, new THREE.BoxGeometry(3.2, 0.12, 3.3), CLOTH[st.c]!, at(0, 0, CY + 2.8), [0, yawL(st.yaw), 0]);
-      put(L, new THREE.BoxGeometry(3.25, 0.5, 0.06), CLOTH[(st.c + 2) % 4]!, at(1.68, 0, CY + 2.55), [0, yawL(st.yaw), 0]);
-      put(L, new THREE.BoxGeometry(2.8, 0.9, 1.2), 0x7a5a38, at(0.9, 0, CY + 0.45), [0, yawL(st.yaw), 0]);
+      put(L, new THREE.BoxGeometry(3.2, 0.12, 3.3), CLOTH[st.c]!, at(0, 0, CY + 2.8), [
+        0,
+        yawL(st.yaw),
+        0,
+      ]);
+      put(
+        L,
+        new THREE.BoxGeometry(3.25, 0.5, 0.06),
+        CLOTH[(st.c + 2) % 4]!,
+        at(1.68, 0, CY + 2.55),
+        [0, yawL(st.yaw), 0],
+      );
+      put(L, new THREE.BoxGeometry(2.8, 0.9, 1.2), 0x7a5a38, at(0.9, 0, CY + 0.45), [
+        0,
+        yawL(st.yaw),
+        0,
+      ]);
       for (let k = 0; k < 8; k++) {
         const kind = (k + st.c) % 3;
         const pp = at(0.9 + (r() - 0.5) * 0.7, (k - 3.5) * 0.34, CY + 1.05);
         if (kind === 0) put(L, sph(0.18, 6, 5), r() < 0.5 ? 0xc0602a : 0x8a2a1a, pp);
-        else if (kind === 1) put(L, cyl(0.15, 0.19, 0.42, 7), 0xb07040, [pp[0], pp[1] + 0.12, pp[2]]);
+        else if (kind === 1)
+          put(L, cyl(0.15, 0.19, 0.42, 7), 0xb07040, [pp[0], pp[1] + 0.12, pp[2]]);
         else put(L, sph(0.22, 6, 5), 0xd8c070, pp, Z, [1, 0.6, 1]);
       }
     }
@@ -509,7 +722,13 @@ export function buildUrukCity(
           put(L, sph(0.5, 8, 6), 0xdcb866, [hx + W.FX * 0.7, y + 2.4, hz + W.FZ * 0.7]);
         } else {
           put(L, cyl(0.13, 0.15, 7.5, 6), 0x4a3422, [x, y + 3.75, z]);
-          put(L, new THREE.BoxGeometry(0.08, 3.0, 1.6), sd > 0 ? 0x2456b8 : 0x9a1e1e, [x + W.FX * 0.85, y + 5.6, z + W.FZ * 0.85], [0, CITY_ROT + PI / 2, 0]);
+          put(
+            L,
+            new THREE.BoxGeometry(0.08, 3.0, 1.6),
+            sd > 0 ? 0x2456b8 : 0x9a1e1e,
+            [x + W.FX * 0.85, y + 5.6, z + W.FZ * 0.85],
+            [0, CITY_ROT + PI / 2, 0],
+          );
           put(L, cyl(0.55, 0.28, 0.5, 8), 0xe0b048, [x, y + 7.7, z]);
           addFire(group, anim, x, y + 7.95, z, 1.8, false);
         }
@@ -527,7 +746,8 @@ export function buildUrukCity(
       const dk = new THREE.Color(c).multiplyScalar(0.82).getHex();
       const cf = Math.cos(h.yaw),
         sn = Math.sin(h.yaw);
-      const ofF = (du: number, dv: number) => [h.f + cf * du - sn * dv, h.s + sn * du + cf * dv] as const;
+      const ofF = (du: number, dv: number) =>
+        [h.f + cf * du - sn * dv, h.s + sn * du + cf * dv] as const;
       const [fN, sN] = ofF(h.d / 2 - 0.15, 0);
       ybox(fN, sN, top, h.w, 0.55, 0.3, h.yaw, dk);
       const [fS, sS] = ofF(-h.d / 2 + 0.15, 0);
@@ -539,7 +759,8 @@ export function buildUrukCity(
 
       // pintu & jendela di muka depan
       const [ff, ss] = ofF(h.d / 2, 0);
-      win(ff, ss, CY + 0.05, 1.0, 2.0, cf, sn, WC[2]);
+      // REVISI URUK HD v3: pintu cedar berbingkai / ambang menyala, kisi jendela, lentera, guci, tangga atap, karpet, sulur
+      houseDetail(h, ybox, win, L, r);
       if (h.h > 5) win(ff, ss, CY + h.h - 2.2, 0.6, 0.9, cf, sn);
       // ujung balok kayu menonjol di bawah atap
       for (let k = -2; k <= 2; k++) {
@@ -555,7 +776,16 @@ export function buildUrukCity(
       } else if (h.v < 0.4) {
         // tenda atap
         const TC = [0x9a2a22, 0xd8c8a0, 0x2a4a8a];
-        ybox(h.f, h.s, top + 1.9, h.w * 0.65, 0.08, h.d * 0.65, h.yaw, TC[Math.floor(h.v * 7) % 3]!);
+        ybox(
+          h.f,
+          h.s,
+          top + 1.9,
+          h.w * 0.65,
+          0.08,
+          h.d * 0.65,
+          h.yaw,
+          TC[Math.floor(h.v * 7) % 3]!,
+        );
       } else if (h.v < 0.65) {
         const [px, py, pz] = P(h.f, h.s, top);
         put(L, cyl(0.28, 0.35, 0.85, 7), 0xa0603a, [px, py + 0.45, pz]);
@@ -564,70 +794,8 @@ export function buildUrukCity(
   }
 
   // ================================================================ AULA SINGGASANA (puncak istana)
-  let roof: THREE.Mesh | null = null;
-  {
-    const PL = W.PALACE,
-      WALL = 0xd6c09a,
-      WALL2 = 0xc2a47a,
-      LAP = 0x2456b8,
-      GLD = 0xe8bc58,
-      FL = PL.floorY;
-    const cf = (PL.f0 + PL.f1) / 2,
-      cs = (PL.s0 + PL.s1) / 2,
-      WF = PL.f1 - PL.f0,
-      WS = PL.s1 - PL.s0;
-    // lantai ubin papan catur + permadani merah
-    box(cf, cs, FL - 0.3, WS + 2, 0.3, WF + 2, 0xd8c49c);
-    for (let i = 0; i < 16; i++)
-      for (let j = 0; j < 13; j++)
-        if ((i + j) % 2 === 0) box(PL.f0 + 1.1 + i * 2, PL.s0 + 1.7 + j * 2, FL, 2, 0.03, 2, 0xb8a27c);
-    box((PL.f1 - 1 + PL.dais.f[0]!) / 2, 0, FL + 0.03, 4, 0.04, Math.abs(PL.f1 - 1 - PL.dais.f[0]!), 0x8a1c1c);
-    box((PL.f1 - 1 + PL.dais.f[0]!) / 2, 0, FL + 0.035, 4.6, 0.04, Math.abs(PL.f1 - 1 - PL.dais.f[0]!), 0xe0b048);
-    // undakan singgasana
-    PL.dais.f.forEach((df, i) => {
-      const f0 = PL.f1 - PL.wall;
-      const len = Math.abs(f0 - df);
-      box((f0 + df) / 2, 0, FL + (0.45 * (i + 1)) / 2, PL.s1 - PL.s0 - 4, 0.45 * (i + 1), len, i % 2 ? 0xeee6d2 : 0xdcd2bc);
-      box(df - 0.05, 0, FL + 0.45 * (i + 1) - 0.06, PL.s1 - PL.s0 - 4, 0.08, 0.12, GLD);
-    });
-    // dinding
-    const wall = (f0: number, f1: number, s0: number, s1: number) => {
-      box((f0 + f1) / 2, (s0 + s1) / 2, FL - 0.3, s1 - s0, PL.h + 0.3, f1 - f0, WALL);
-      box((f0 + f1) / 2, (s0 + s1) / 2, FL + PL.h - 2.6, s1 - s0 + 0.3, 1.3, f1 - f0 + 0.3, LAP);
-      box((f0 + f1) / 2, (s0 + s1) / 2, FL + PL.h - 1.2, s1 - s0 + 0.4, 0.3, f1 - f0 + 0.4, GLD);
-      box((f0 + f1) / 2, (s0 + s1) / 2, FL + 2.2, s1 - s0 + 0.2, 0.3, f1 - f0 + 0.2, GLD);
-    };
-    wall(PL.f0, PL.f1, PL.s0, PL.s0 + PL.wall);
-    wall(PL.f0, PL.f0 + PL.wall, PL.s0, PL.s1);
-    wall(PL.f0, PL.f1, PL.s1 - PL.wall, PL.s1);
-    wall(PL.f1 - PL.wall, PL.f1, PL.s0, -PL.door);
-    wall(PL.f1 - PL.wall, PL.f1, PL.door, PL.s1);
-    box(PL.f1 - PL.wall / 2, 0, FL + 8.5, PL.door * 2, PL.h - 8.5, PL.wall, WALL2); // ambang atas pintu
-    for (const sd of [-1, 1]) box(PL.f1 - PL.wall / 2, sd * (PL.door + 0.3), FL, 0.6, 8.5, PL.wall + 0.4, GLD);
-    // tiang kayu cedar berkepala emas
-    for (const [f, s] of PL.cols) {
-      const [x, , z] = P(f, s, 0);
-      put(L, cyl(0.75, 0.85, PL.h - 0.6, 14), 0x8a5a32, [x, FL + (PL.h - 0.6) / 2, z]);
-      put(L, cyl(1.05, 0.8, 0.7, 14), GLD, [x, FL + PL.h - 0.6, z]);
-      put(L, cyl(0.95, 1.05, 0.5, 14), GLD, [x, FL + 0.25, z]);
-    }
-    // cakram matahari Babilonia emas di dinding belakang singgasana
-    {
-      const [x, , z] = P(PL.f0 + PL.wall + 0.15, 0, 0);
-      put(L, new THREE.TorusGeometry(3.4, 0.22, 6, 40), GLD, [x, FL + 7, z], ROT);
-      put(L, new THREE.TorusGeometry(2.2, 0.14, 6, 32), GLD, [x, FL + 7, z], ROT);
-      put(L, sph(1.1, 12, 8), 0xffd870, P(PL.f0 + PL.wall + 0.2, 0, FL + 7), Z, [0.25, 1, 1]);
-      box(PL.f0 + PL.wall + 0.12, 0, FL + 1.2, 9, 5, 0.1, 0x6a141c); // tirai merah
-    }
-    // atap aula
-    {
-      const RL: THREE.BufferGeometry[] = [];
-      put(RL, new THREE.BoxGeometry(WS + 1.0, 1.0, WF + 1.0), 0x9a7c58, P(cf, cs, FL + PL.h + 0.5), ROT);
-      put(RL, new THREE.BoxGeometry(WS + 1.4, 0.45, WF + 1.4), GLD, P(cf, cs, FL + PL.h + 1.15), ROT);
-      roof = new THREE.Mesh(merge(RL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-      group.add(roof);
-    }
-  }
+  // REVISI URUK HD v3: aula monumental berdepan terbuka (tiang lazuardi bergalur, mozaik, relief, permadani, anglo dupa)
+  const roof: THREE.Mesh | null = buildThroneHall(group, anim, detail);
 
   // ================================================================ LADANG & KEBUN KURMA DI LUAR TEMBOK
   {
@@ -638,15 +806,32 @@ export function buildUrukCity(
         const am = (p.a0 + p.a1) / 2,
           rm = (p.r0 + p.r1) / 2;
         const [x, , z] = P(Math.cos(am) * rm, Math.sin(am) * rm, 0);
-        palm(L, x, CY - 0.2, z, 7 + r() * 5, r, 0.75);
+        swayP.add(x, CY - 0.2, z, 7 + r() * 5, r, 0.75);
         palms++;
       }
     }
   }
 
+  // ---- REVISI URUK HD v3: detail kota (buih, kolam suci, papirus, teratai, semak, kerb, dermaga, ladang)
+  {
+    const wmat = waterMat(10) as THREE.ShaderMaterial;
+    const U = wmat.uniforms ?? {};
+    const waterU = {
+      uT: (U["uT"] as { value: number }) ?? { value: 0 },
+      uNight: (U["uNight"] as { value: number }) ?? { value: 1 },
+    };
+    buildCityDetail(group, anim, detail, { L, palms: swayP, waterU });
+    swayP.build(group);
+    anim.push((t) => {
+      SWAY.uT.value = t;
+    });
+  }
   // ---- gabung
   if (winP.length) {
-    const wm = new THREE.Mesh(triGeo(winP, winC), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const wm = new THREE.Mesh(
+      triGeo(winP, winC),
+      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    );
     group.add(wm);
   }
   const dome = glowSprite(0xffa860, 1.2, 0.24);
@@ -656,7 +841,12 @@ export function buildUrukCity(
   anim.push((t) => {
     dome.material.opacity = 0.2 + Math.sin(t * 0.4) * 0.04;
   });
-  group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  group.add(
+    new THREE.Mesh(
+      merge(L),
+      new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    ),
+  );
 
   // ---- warga & penghuni istana: dibuat saat kamera mendekat
   let life: UrukLife | null = null;
@@ -675,7 +865,14 @@ export function buildUrukCity(
         if (near) life.update(t, dt, cam, f, s);
       }
       const PL = W.PALACE;
-      if (roof) roof.visible = !(f > PL.f0 - 1 && f < PL.f1 + 1 && s > PL.s0 - 1 && s < PL.s1 + 1 && cam.y < PL.floorY + PL.h + 3);
+      if (roof)
+        roof.visible = !(
+          f > PL.f0 - 1 &&
+          f < PL.f1 + 1 &&
+          s > PL.s0 - 1 &&
+          s < PL.s1 + 1 &&
+          cam.y < PL.floorY + PL.h + 3
+        );
     },
   };
 }
