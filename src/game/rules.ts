@@ -2715,10 +2715,11 @@ export const ENKIDU = {
     lockAt: 0.86,
     /** REVISI v3: rantai pengiring yang ikut melesat naik & menyusuri jalur rantai raksasa lalu ikut menghantam */
     escorts: 7,
-    /** REVISI v4: serangan rantai pengiring dari portal tanahnya sendiri selama tukikan sampai rantai raksasa habis:
-     *  tiap `period` dtk keluar dari portal baru (jarak pMin–pMax dari sasaran), memanjang `ext` dtk lalu menghantam titik
-     *  acak dalam radius `spread` dari pemain, menancap `hold`, ditarik kembali `ret`. Damage kecil (`dmg` × atk, radius `r`). */
-    esc: { period: 1.05, ext: 0.32, hold: 0.28, ret: 0.35, spread: 3.2, pMin: 7, pMax: 11, r: 2.2, dmg: 0.32 },
+    /** REVISI v5 rantai pengiring: tiap rantai keluar dari portal tanahnya sendiri lalu berpilin MENGIKUTI jalur rantai
+     *  raksasa dari awal sampai akhir (`lag0` + i·`lagStep` m di belakang kepala, jari-jari pilin `rad`). Setelah menghantam,
+     *  ujungnya berulang kali ditarik naik `pull` m lalu menghujam titik acak dalam radius `spread` dari titik hantam,
+     *  tiap `period` dtk, sampai rantai raksasa memudar. Damage kecil (`dmg` × atk, radius `r`). */
+    esc: { period: 0.72, up: 0.5, dn: 0.18, pull: 7, spread: 3.6, lag0: 1.4, lagStep: 1.1, rad: 3.2, r: 2.2, dmg: 0.32 },
     /** Urutan sinematik di puncak (fraksi waktu `charge`): rantai kecil menyatu (conv) → JEDA berdenyut (gap) →
      *  badan rantai raksasa tumbuh dari titik menyatu ke atas sampai Enkidu (body) → energi emas di ujung (energy) →
      *  ujung tombak terbentuk. Ujung TIDAK muncul sebelum badan selesai. */
