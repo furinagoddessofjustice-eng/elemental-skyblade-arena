@@ -199,3 +199,19 @@ describe("Heracles v4 balance & combo", () => {
     expect(HERC.atk.jumpFwd).toBeGreaterThan(0);
   });
 });
+
+describe("Heracles v5 combo cycle", () => {
+  it("holding attack runs all 5 combo steps (incl. the jumping finisher) and moves forward on the finisher", () => {
+    const { g, input } = arena();
+    const seen = new Set<number>();
+    input.attack = true;
+    let maxDur = 0;
+    for (let i = 0; i < 60 * 6; i++) {
+      step(g, input, 1 / 60);
+      seen.add(g.p.atkStep % HERC.atk.dmg.length);
+      maxDur = Math.max(maxDur, g.p.atkDur);
+    }
+    expect(seen.size).toBe(HERC.atk.dmg.length);
+    expect(maxDur).toBeGreaterThanOrEqual(HERC.atk.dur[4] - 1e-6);
+  });
+});
