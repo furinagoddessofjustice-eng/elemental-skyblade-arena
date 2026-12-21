@@ -71,7 +71,18 @@ export const RIVER_HALF_W = 16;
 /** jari-jari rata-rata lingkar sungai di sekeliling kota (lokal) */
 export const RIVER_RING = 300;
 /** jari-jari lingkar sungai pada sudut lokal θ — berkelok lembut (nol di depan agar jembatan utama tepat di r 300) */
-export const ringR = (th: number) => RIVER_RING + 7 * Math.sin(2 * th) + 4 * Math.sin(3 * th);
+// REVISI v24 (JEMBATAN UTAMA SIMETRIS): kelokan sungai DILURUSKAN di sekitar jembatan utama (θ = 0) → sungai memotong
+//  jalan prosesi TEGAK LURUS, tebing kiri & kanan jembatan simetris (dulu sungai miring ±5° → tanah sambungan jembatan
+//  ke Gerbang Ishtar tampak miring/tak simetris). Di luar ±0.3 rad bentuk sungai sama persis seperti sebelumnya.
+const _bend = (th: number) => {
+  const a = Math.abs(th);
+  if (a >= 0.3) return 1;
+  if (a <= 0.04) return 0;
+  const u = (a - 0.04) / 0.26;
+  return u * u * (3 - 2 * u);
+};
+export const ringR = (th: number) =>
+  RIVER_RING + (7 * Math.sin(2 * th) + 4 * Math.sin(3 * th)) * _bend(th);
 /** celah lingkar di belakang kota (tempat sungai masuk & keluar) */
 export const RIVER_GAP = 0.42;
 /** JEMBATAN sungai: sudut lokal θ (0 = depan = jalan prosesi) & setengah lebar geladak */
@@ -473,6 +484,24 @@ export const POOLS = [
   { f0: 16, f1: 38, s0: -100, s1: -78 },
   { f0: -38, f1: -16, s0: -100, s1: -78 },
 ];
+/** REVISI v24 (KOLAM JADI): 6 kolam istana kini KOLAM BERBINGKAI sungguhan — bibir batu kapur setinggi 0.75 m
+ *  (bisa dipijak) mengelilingi air setinggi POOL_WATER_Y (dulu selembar air rata di atas tanah tanpa tepi). */
+export const POOL_WATER_Y = CY + 0.5;
+export const POOL_RIM = 1.1;
+export const POOL_RIM_TOP = CY + 0.75;
+/** titik lokal di dalam air salah satu kolam istana? */
+export function inPool(f: number, s: number) {
+  for (const p of POOLS) if (f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1) return true;
+  return false;
+}
+/** titik lokal di bibir (tepi batu) salah satu kolam istana? */
+export function onPoolRim(f: number, s: number) {
+  const e = POOL_RIM;
+  for (const p of POOLS)
+    if (f > p.f0 - e && f < p.f1 + e && s > p.s0 - e && s < p.s1 + e && !(f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1))
+      return true;
+  return false;
+}
 /** 2 TAMAN GANTUNG bertingkat mengapit pelataran depan istana */
 export const GARDENS = [-1, 1].map((sd) => ({
   f: 87,
@@ -648,11 +677,13 @@ export function fieldCell(f: number, s: number): { b: number; j: number } | null
   return null;
 }
 /** pola tanam teratur per jalur (berulang tiap 6 petak = jarak antar saluran irigasi) */
+// REVISI v24 (SAWAH → LADANG GANDUM DI PADANG PASIR): semua petak kini GANDUM (0 gandum emas, 1 gandum matang pucat)
+//  di atas pasir gurun — dulu sawah berair, kebun kurma & tanah bera bertanah cokelat-hitam bersegitiga.
 const FIELD_PATTERN = [
-  [0, 1, 0, 3, 1, 0],
-  [2, 2, 5, 2, 2, 5],
-  [2, 5, 2, 2, 5, 2],
-  [0, 1, 4, 0, 1, 6],
+  [0, 1, 0, 0, 1, 0],
+  [1, 0, 0, 1, 0, 0],
+  [0, 0, 1, 0, 0, 1],
+  [0, 1, 0, 0, 1, 0],
 ];
 /** jenis petak: 0 gandum emas, 1 jelai hijau, 2 SAWAH berair, 3 sayur, 4 kebun buah, 5 kebun kurma, 6 bera dibajak; -1 bukan ladang */
 export const FIELD_KINDS = 7;
@@ -926,6 +957,8 @@ export function inBox(b: Box, f: number, s: number, pad = 0) {
 export const BLOCK = 1e4;
 /** tinggi anak tangga maksimum yang bisa dinaiki dalam satu langkah */
 export const STEP_UP = 1.35;
+/** REVISI v24: tinggi terjun maksimum per langkah jelajah (lebih dari ini = dianggap tepi berpagar) */
+export const MAX_DROP = 2.4;
 /** batas dunia jelajah (dari pusat arena): di luar ini bukit pasir tinggi */
 export const EXPLORE_R = 950;
 function inGateGap(th: number) {
@@ -1068,27 +1101,31 @@ export function cityFloor(f: number, s: number): number {
   const by = cityBridgeY(f, s);
   if (!Number.isNaN(by)) y = by;
   else if (cityWater(f, s)) return BLOCK;
+  else if (onPoolRim(f, s)) y = POOL_RIM_TOP;
   else if (r < CANAL.spokeTo + 2 && onWaterRail(f, s)) return BLOCK;
   // istana-ziggurat (teras bertingkat) + tangga
   const af = Math.abs(f),
     as = Math.abs(s);
   const Z = ZIG;
-  for (const t of Z.tiers) if (af < t.half && as < t.half) y = Math.max(y, CY + t.top);
+  // REVISI v24 (ZONK GARIS SAMBUNGAN): batas teras/tangga kini INKLUSIF + tumpang 3 cm → tak ada lagi garis selebar 0
+  //  di tepi teras (f = 30/40/50) tempat lantai terbaca tanah sehingga pemain yang tergeser tepat ke garis itu JATUH.
+  const SEAM = 0.03;
+  for (const t of Z.tiers) if (af <= t.half + SEAM && as <= t.half + SEAM) y = Math.max(y, CY + t.top);
   // REVISI URUK HD v5 (BUG TENGGELAM DI TANGGA): dulu tabrakan tangga berupa LERENG mulus sementara yang digambar
   // anak tangga setinggi 0.8 m → kaki karakter terbenam di separuh depan tiap anak tangga. Kini tinggi lantai =
   // PUNCAK anak tangga yang sedang diinjak (persis bentuk yang digambar, anak tangga 0.3 m).
-  if (as < Z.stair.w && f > Z.stair.f1 && f < Z.stair.f0) {
-    const k = Math.min(
+  if (as < Z.stair.w && f >= Z.stair.f1 - SEAM && f < Z.stair.f0) {
+    const k = Math.max(0, Math.min(
       Z.stair.n - 1,
       Math.floor(((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n),
-    );
+    ));
     y = Math.max(y, CY + (Z.stair.top * (k + 1)) / Z.stair.n);
   }
   // REVISI URUK HD v6: 3 pasang tangga samping (tanah → teras 1 → teras 2 → teras 3)
   // REVISI v22 (BUG LUBANG PERANGKAP): dulu bordes hanya 2 m → sela 4–6 m antara bordes & tangga agung = lubang
   // sedalam 20 m tempat pemain jatuh & terjebak. Kini bordes RATA menyambung penuh sampai tepi tangga agung (|s| = w).
   for (const st of SIDE_STAIRS)
-    if (f > st.f0 && f < st.f1 && as >= Z.stair.w && as < st.s0) {
+    if (f >= st.f0 - SEAM && f < st.f1 && as >= Z.stair.w - SEAM && as < st.s0) {
       const k =
         as <= st.s1
           ? st.n - 1
@@ -1106,10 +1143,10 @@ export function cityFloor(f: number, s: number): number {
     const T = TEMPLE,
       tf = Math.abs(f - T.f),
       ts = Math.abs(s - T.s);
-    for (const t of T.tiers) if (tf < t.half && ts < t.half) y = Math.max(y, CY + t.top);
+    for (const t of T.tiers) if (tf <= t.half + SEAM && ts <= t.half + SEAM) y = Math.max(y, CY + t.top);
     const S2 = T.stair;
-    if (ts < S2.w && f < S2.f0 && f > S2.f1) {
-      const k = Math.min(S2.n - 1, Math.floor(((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n));
+    if (ts < S2.w && f < S2.f0 && f >= S2.f1 - SEAM) {
+      const k = Math.max(0, Math.min(S2.n - 1, Math.floor(((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n)));
       y = Math.max(y, CY + (S2.top * (k + 1)) / S2.n);
     }
   }
@@ -1187,9 +1224,13 @@ export function exploreStep(
 ): [number, number] {
   const cur = exploreFloor(ox, oz);
   const stuck = cur >= BLOCK || cur - y > STEP_UP;
+  // REVISI v24 (PAGAR TAK KASATMATA ANTI-ZONK): langkah yang membuat pemain TERJUN > MAX_DROP (tepi teras, tangga
+  //  kembar, bordes, kuil) ditolak seperti menabrak pagar → pemain menggeser menyusuri tepi, tidak pernah jatuh lagi.
   const ok = (x: number, z: number) => {
     const fl = exploreFloor(x, z);
-    return fl < BLOCK && (stuck ? fl - y <= STEP_UP || fl <= cur : fl - y <= STEP_UP);
+    if (fl >= BLOCK) return false;
+    if (!stuck && fl < cur - MAX_DROP) return false;
+    return stuck ? fl - y <= STEP_UP || fl <= cur : fl - y <= STEP_UP;
   };
   if (ok(nx, nz)) return [nx, nz];
   const dx = nx - ox,
