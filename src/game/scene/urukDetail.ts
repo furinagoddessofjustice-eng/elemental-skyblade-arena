@@ -806,7 +806,7 @@ export function buildCityDetail(
       const [x, , z] = P(f, s, 0);
       const sc = 0.6 + rl() * 0.8;
       _m.compose(
-        _p.set(x, W.CITY_WATER_Y + 0.035 + i * 0.00001, z),
+        _p.set(x, (W.inPool(f, s) ? W.POOL_WATER_Y : W.CITY_WATER_Y) + 0.035 + i * 0.00001, z),
         _q.setFromAxisAngle(up, rl() * TAU),
         _s.set(sc, 1, sc),
       );
@@ -815,7 +815,7 @@ export function buildCityDetail(
     fls.forEach(([f, s], i) => {
       const [x, , z] = P(f + 0.15, s + 0.1, 0);
       _m.compose(
-        _p.set(x, W.CITY_WATER_Y + 0.04, z),
+        _p.set(x, (W.inPool(f, s) ? W.POOL_WATER_Y : W.CITY_WATER_Y) + 0.04, z),
         _q.setFromAxisAngle(up, rl() * TAU),
         _s.set(1.1, 1.1, 1.1),
       );
@@ -996,27 +996,66 @@ export function buildCityDetail(
 
   // ------------------------------------------------------------ LADANG: rumpun gandum/jelai bergoyang + talang air kayu
   {
+    // REVISI v24 (LADANG GANDUM DI PADANG PASIR): rumpun gandum HD hemat — 12 batang pita tipis (2 segitiga) + bulir
+    //  berduri silang & 2 daun melengkung. Semua petak kini ditanami gandum (dulu hanya ~40% petak) di atas pasir gurun.
     const TL: THREE.BufferGeometry[] = [];
     const rt = rng(9090);
-    for (let k = 0; k < 9; k++) {
-      const a = rt() * TAU,
-        d = rt() * 0.28,
-        h = 0.8 + rt() * 0.35,
-        lean = (rt() - 0.5) * 0.25;
-      const g = new THREE.BoxGeometry(0.025, h, 0.025);
-      g.translate(0, h / 2, 0);
-      g.rotateZ(lean);
-      g.translate(Math.cos(a) * d, 0, Math.sin(a) * d);
+    {
+      const tp: number[] = [],
+        tc: number[] = [];
+      const cS = new THREE.Color(0xc9a24e),
+        cE = new THREE.Color(0xf4dc98),
+        cL = new THREE.Color(0x9a9a48);
+      const tri = (a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color) => {
+        tp.push(...a, ...b, ...c);
+        tc.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
+      };
+      for (let k = 0; k < 12; k++) {
+        const a = rt() * TAU,
+          d = Math.sqrt(rt()) * 0.32,
+          h = 0.85 + rt() * 0.4,
+          lean = (rt() - 0.5) * 0.35,
+          la = rt() * TAU;
+        const bx = Math.cos(a) * d,
+          bz = Math.sin(a) * d,
+          tx = bx + Math.cos(la) * Math.sin(lean) * h,
+          tz = bz + Math.sin(la) * Math.sin(lean) * h,
+          ty = Math.cos(lean) * h;
+        const px = -Math.sin(la) * 0.018,
+          pz = Math.cos(la) * 0.018;
+        // batang
+        tri([bx - px, 0, bz - pz], [bx + px, 0, bz + pz], [tx + px, ty, tz + pz], cS, cS, cE);
+        tri([bx - px, 0, bz - pz], [tx + px, ty, tz + pz], [tx - px, ty, tz - pz], cS, cE, cE);
+        // bulir (2 belah ketupat bersilang) + duri
+        const el = 0.2,
+          ew = 0.045;
+        for (const [ox, oz] of [[px, pz], [-pz, px]] as [number, number][]) {
+          const s = ew / 0.018;
+          const L0 = [tx, ty - 0.02, tz],
+            L1 = [tx + ox * s, ty + el * 0.45, tz + oz * s],
+            L2 = [tx, ty + el, tz],
+            L3 = [tx - ox * s, ty + el * 0.45, tz - oz * s];
+          tri(L0, L1, L2, cE, cE, cE);
+          tri(L0, L2, L3, cE, cE, cE);
+        }
+        tri([tx - px, ty + el, tz - pz], [tx + px, ty + el, tz + pz], [tx, ty + el + 0.16, tz], cE, cE, cE);
+        // daun melengkung
+        if (k % 3 === 0) {
+          const ldx = Math.cos(la + 1.2) * 0.32,
+            ldz = Math.sin(la + 1.2) * 0.32;
+          tri([bx, 0.15, bz], [bx + px * 2, 0.32, bz + pz * 2], [bx + ldx, 0.42, bz + ldz], cL, cL, cS);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(tp, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(tc, 3));
+      g.computeVertexNormals();
       put(TL, g, 0xffffff);
-      const e = new THREE.BoxGeometry(0.06, 0.2, 0.06);
-      e.translate(Math.cos(a) * d - Math.sin(lean) * h, h + 0.05, Math.sin(a) * d);
-      put(TL, e, 0xf2e2b0);
     }
     const tuft = merge(TL);
     const spots: [number, number, number][] = [];
-    const per = Math.round(26 * detail);
+    const per = Math.round(30 * detail);
     for (const p of LY.parcels) {
-      if (p.kind !== 0 && p.kind !== 1) continue;
       for (let k = 0; k < per; k++) {
         const a = p.a0 + (0.08 + rt() * 0.84) * (p.a1 - p.a0),
           rr = p.r0 + (0.1 + rt() * 0.8) * (p.r1 - p.r0);
@@ -1025,7 +1064,7 @@ export function buildCityDetail(
     }
     const m = new THREE.InstancedMesh(
       tuft,
-      swayMat(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.18, true),
+      swayMat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.18, true),
       spots.length,
     );
     const _m = new THREE.Matrix4(),
@@ -1041,9 +1080,9 @@ export function buildCityDetail(
       m.setMatrixAt(i, _m);
       m.setColorAt(
         i,
-        kd === 0
-          ? col.setHex(0xd8b048).offsetHSL(0, 0, (rt() - 0.5) * 0.08)
-          : col.setHex(0x8aa448).offsetHSL(0, 0, (rt() - 0.5) * 0.08),
+        kd === 1
+          ? col.setHex(0xe8cc78).offsetHSL(0, 0, (rt() - 0.5) * 0.08)
+          : col.setHex(0xffffff).offsetHSL(0, 0, (rt() - 0.5) * 0.1),
       );
     });
     m.computeBoundingSphere();
