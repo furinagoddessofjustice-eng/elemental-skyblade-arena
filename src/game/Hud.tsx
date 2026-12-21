@@ -45,6 +45,7 @@ import {
   Monitor,
   Globe,
   Target,
+  Compass,
   ChevronRight,
   type LucideIcon,
   createLucideIcon,
@@ -63,7 +64,7 @@ import { begin, game } from "./Game";
 import { Button } from "@/components/ui/button";
 import { BossTestMenu } from "./BossTestMenu";
 import { BossTrainingPanel, ClashPrompt, EaEnergyRing, ExploreHud, PracticeMeter, PracticePanel } from "./PracticeHud";
-import { beginPractice, leavePractice } from "./Game";
+import { beginExplore, beginPractice, leavePractice } from "./Game";
 import { HeroViewer } from "./HeroViewer";
 import { startBootWatch, useBoot, useLoading, withLoading } from "./loading";
 import { L as LG } from "./i18nGame";
@@ -1051,6 +1052,16 @@ function MainMenu() {
         <nav className="flex flex-col gap-1.5">
           {tile("party", <Users className="size-4" />, t("heroParty"), partyNames)}
           {tile("practice", <Target className="size-4" />, t("training"), t("trainingSub"))}
+          {/* REVISI URUK HD v6: JELAJAH URUK = menu tersendiri (terpisah dari Arena Enkidu → arena tetap ringan) */}
+          <button type="button" onClick={() => { initAudio(); withLoading(LG("Jelajah Kerajaan Uruk"), LG("Arena Oasis → Gerbang Ishtar"), () => beginExplore()); }}
+            className="tob-tile lobby-tile group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start active:scale-[0.98]">
+            <span className="tob-icon lobby-tile-icon flex size-9 shrink-0 items-center justify-center rounded-lg text-holy"><Compass className="size-4" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[13px] font-black tracking-[0.16em] text-primary-foreground">{LG("JELAJAH URUK")}</span>
+              <span className="block truncate text-[10px] text-primary-foreground/55">{LG("Istana Raja Gilgamesh, Kuil Agung Anu, pasar & ladang")}</span>
+            </span>
+            <ChevronRight className={`size-4 shrink-0 text-holy/60 transition-transform group-hover:translate-x-0.5 ${rtl ? "rotate-180" : ""}`} />
+          </button>
           {tile("settings", <Settings2 className="size-4" />, t("settings"), t("settingsSub"))}
           <BossTestMenu label={t("bossTest")} tile />
         </nav>
