@@ -191,11 +191,12 @@ export function buildBridges(group: THREE.Group, anim: ((t: number) => void)[]) 
       b.cf + b.af * u * b.half + cf_ * lat,
       b.cs + b.as * u * b.half + cs_ * lat,
     ];
-    const yAt = (u: number) =>
-      Math.abs(u) <= 1 ? W.archY(u, b.hump) : CY + 0.8 - (Math.abs(u) - 1) * 4 * 0.5;
-    const NS = 12,
-      U0 = -1.14,
-      U1 = 1.14;
+    // REVISI v22: profil geladak = SAMA PERSIS dengan tabrakan (W.cityDeckY) termasuk ramp ujung sampai tanah
+    const yAt = (u: number) => W.cityDeckY(u, b.hump, b.half);
+    const UE = 1 + W.CITY_BRIDGE_END / b.half;
+    const NS = 16,
+      U0 = -UE,
+      U1 = UE;
     for (let i = 0; i < NS; i++) {
       const ua = U0 + ((U1 - U0) * i) / NS,
         ub = U0 + ((U1 - U0) * (i + 1)) / NS;
@@ -265,7 +266,7 @@ export function buildBridges(group: THREE.Group, anim: ((t: number) => void)[]) 
       }
       // pangkal (abutmen) di kedua tepi
       for (const u of [-1.08, 1.08]) {
-        const [f, s] = at(u, sd * (b.hw - 0.2));
+        const [f, s] = at(u, sd * (b.hw + 0.75)); // REVISI v22: di LUAR geladak (dulu menonjol di jalur jalan)
         const [x, , z] = P(f, s, 0);
         put(
           L,
