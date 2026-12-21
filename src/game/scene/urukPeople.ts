@@ -397,15 +397,23 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
     _s = new THREE.Vector3(1.1, 1.1, 1.1),
     up = new THREE.Vector3(0, 1, 0);
   const headYaw = posts.map(() => 0);
+  // REVISI v25 (ZERO-ALLOCATION): posisi dunia & arah tiap penjaga dihitung SEKALI (dulu toWorld + closure per frame)
+  const pre = sets.map((S) =>
+    S.list.map(([f, s, y, df, ds]) => {
+      const [x, z] = W.toWorld(f, s);
+      return { x, z, y, yaw: yawOfLocal(df, ds) };
+    }),
+  );
   return {
     group,
     update(t, cam) {
       let gi = 0;
-      for (const S of sets) {
-        S.list.forEach(([f, s, y, df, ds], i) => {
+      for (let si = 0; si < sets.length; si++) {
+        const S = sets[si]!,
+          PS = pre[si]!;
+        for (let i = 0; i < PS.length; i++) {
           const id = gi + i;
-          const [x, z] = W.toWorld(f, s);
-          const yaw = yawOfLocal(df, ds);
+          const { x, z, y, yaw } = PS[i]!;
           // hormat: tiap ±11 dtk mengangkat tombak ke depan & menunduk sedikit
           const c = (t + id * 2.7) % 11;
           const sal = c < 1.6 ? Math.sin((c / 1.6) * PI) : 0;
@@ -436,7 +444,7 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
             .multiply(_r.makeRotationX(-sal * 0.55))
             .multiply(_t.makeTranslation(0.26, -1.4, 0));
           S.arm.setMatrixAt(i, _a);
-        });
+        }
         gi += S.list.length;
         S.body.instanceMatrix.needsUpdate =
           S.head.instanceMatrix.needsUpdate =
@@ -464,6 +472,7 @@ export function cityEnkidu(
   paths: CityPath[],
   at: (p: CityPath, u: number, dir: number) => { x: number; y: number; z: number; yaw: number },
 ): CityEnkidu {
+  const enkPos: [number, number, number] = [0, 0, 0];
   const holder = new THREE.Group();
   holder.name = "uruk-enkidu";
   const rig = enkiduHD();
@@ -596,13 +605,22 @@ export function cityEnkidu(
       rm.opacity = fx * 0.85;
       ring.scale.setScalar(1 + (mode === "out" ? timer : 1.3 - timer) * 1.6);
       ring.position.y = 0.06;
-      sparks.forEach((s, k) => {
-        const a = k * 0.63 + t * 1.4,
+      for (let k = 0; k < sparks.length; k++) {
+        const sp = sparks[k]!,
+          a = k * 0.63 + t * 1.4,
           hgt = ((t * 0.9 + k * 0.17) % 1) * 2.6;
-        s.position.set(Math.cos(a) * 0.7, hgt, Math.sin(a) * 0.7);
-        s.material.opacity = fx * 0.8;
-      });
-      W.setUrukEnkidu(vis > 0.5 ? [...W.toLocal(q.x, q.z), q.y] : null);
+        sp.position.set(Math.cos(a) * 0.7, hgt, Math.sin(a) * 0.7);
+        sp.material.opacity = fx * 0.8;
+      }
+      // REVISI v25: tuple posisi dipakai ulang (tanpa array baru per frame)
+      if (vis > 0.5) {
+        const ddx = q.x - W.CX,
+          ddz = q.z - W.CZ;
+        enkPos[0] = ddx * W.FX + ddz * W.FZ;
+        enkPos[1] = ddx * W.SX + ddz * W.SZ;
+        enkPos[2] = q.y;
+        W.setUrukEnkidu(enkPos);
+      } else W.setUrukEnkidu(null);
       void cam;
     },
   };
