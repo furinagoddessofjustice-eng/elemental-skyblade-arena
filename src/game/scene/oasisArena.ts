@@ -18,7 +18,7 @@ const PI = Math.PI, TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
 import { addFire, merge, noiseP, palm, put, rng, triGeo } from "./oasisKit";
 const _v = new THREE.Vector3(), _c = new THREE.Color();
-import { buildUrukCity } from "./urukCity";
+import { buildUrukCity, cityBrickMat } from "./urukCity";
 import * as UW from "../urukWorld";
 // ---------------------------------------------------------------- TEKSTUR
 /** REVISI HD v5: medali lantai — Bintang Ishtar 8 sudut, cincin ganda & lingkar tanda paku (cuneiform) bertatah emas. */
@@ -640,7 +640,8 @@ export function createOasisArena(R: number) {
     const bridgeLeaves: { a: THREE.Group; b: THREE.Group; chains: THREE.Mesh[]; tops: THREE.Vector3[]; g: THREE.Group }[] = [];
     let mainBridgeF = 0;
     {
-      const brickM = new THREE.MeshLambertMaterial({ vertexColors: true });
+      // REVISI v23 (JEMBATAN HD): bata bertekstur detail (dulu warna polos)
+      const brickM = cityBrickMat();
       for (const br of UW.RIVER_BRIDGES) {
         const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a);
         const [x, z] = UW.toWorld(c * mid, sn * mid), yaw = -UW.CITY_A + PI / 2 - br.a;
@@ -792,7 +793,7 @@ export function createOasisArena(R: number) {
         });
         if (tp.length) {
           put(RL, triGeo(tp, tc), 0);
-          const rampMesh = new THREE.Mesh(merge(RL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+          const rampMesh = new THREE.Mesh(merge(RL), cityBrickMat());
           group.add(rampMesh);
         }
       }
@@ -896,19 +897,27 @@ export function createOasisArena(R: number) {
   {
     const RW = 7.5, d0 = R + 3.2, d1 = GATE_D + 2, N = Math.round(90 * Math.max(0.7, detail));
     const sx = -CDZ, sz = CDX;   // arah samping jalan
+    // REVISI v23 (BETON DI CELAH JEMBATAN ANGKAT): dulu pita jalan & bingkainya digambar MENERUS melewati sungai →
+    //  saat daun jembatan angkat terbuka, celahnya tetap tertutup "beton". Kini jalan berhenti di pangkal ramp jembatan
+    //  utama; geladak, ramp & daun angkat jembatan sendiri yang menjadi permukaan jalan di atas sungai.
+    const mb = UW.RIVER_BRIDGES.find((b) => b.main)!;
+    const [mbx, mbz] = UW.toWorld(UW.ringR(mb.a) * Math.cos(mb.a), UW.ringR(mb.a) * Math.sin(mb.a));
+    const dB = mbx * CDX + mbz * CDZ, dSkip = UW.BRIDGE_DECK_HALF + UW.BRIDGE_RAMP - 0.4;
+    const onBr = (d: number) => Math.abs(d - dB) < dSkip;
     const pos: number[] = [], uv: number[] = [];
     for (let i = 0; i <= N; i++) {
       const d = d0 + (d1 - d0) * (i / N), y = roadY(d) + 0.14;
       for (const sd of [-1, 1]) { pos.push(CDX * d + sx * RW * sd, y, CDZ * d + sz * RW * sd); uv.push(sd < 0 ? 0 : 2, (d - d0) / (RW * 2 / 2)); }
     }
     const idx: number[] = [];
-    for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    for (let i = 0; i < N; i++) { const a = i * 2; if (onBr(d0 + (d1 - d0) * ((i + 0.5) / N))) continue; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
     const rm = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: pavingTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
     group.add(rm);
     const segs = Math.round((d1 - d0) / 6);
     for (let i = 0; i < segs; i++) {
       const d = d0 + (i + 0.5) * ((d1 - d0) / segs), y = roadY(d), ang = -CITY_A + PI / 2;
+      if (Math.abs(d - dB) < dSkip + (d1 - d0) / segs / 2) continue;
       for (const sd of [-1, 1]) {
         const ex = CDX * d + sx * (RW + 0.5) * sd, ez = CDZ * d + sz * (RW + 0.5) * sd;
         put(L, new THREE.BoxGeometry(1, 0.55, (d1 - d0) / segs + 0.05), 0xd8c49c, [ex, y + 0.2, ez], [0, ang, 0]);          // bingkai batu kapur
