@@ -187,13 +187,24 @@ export function buildCityWaterworks(
         0x6e6250,
       );
       // lis batu kapur menjorok 6 cm ke air (muka depan + atas)
+      // REVISI v25: lis DIPOTONG TEGAK LURUS (per segmen) di pangkal jembatan & gorong-gorong tangga agung → tidak
+      //  menembus ramp/undakan jembatan. Ujung potongan ditutup muka tegak agar tidak tampak berongga.
+      const m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const cutA = W.copingGap(a[0] - sn[0] * 0.4, a[1] - sn[1] * 0.4),
+        cutB = W.copingGap(b[0] - sn[0] * 0.4, b[1] - sn[1] * 0.4);
       const ox = sn[0] * 0.06,
         oy = sn[1] * 0.06;
-      T.quad("lime", [a[0] + ox, a[1] + oy, TOP], [b[0] + ox, b[1] + oy, TOP], [b[0] + ox, b[1] + oy, COP], [a[0] + ox, a[1] + oy, COP], nw, 0xf4ead8);
-      T.quad("lime", [a[0] + ox, a[1] + oy, COP], [b[0] + ox, b[1] + oy, COP], [cb[0], cb[1], COP], [ca[0], ca[1], COP], [0, 1, 0], 0xf4ead8);
-      T.quad("lime", [ca[0], ca[1], COP], [cb[0], cb[1], COP], [cb[0], cb[1], CY + 0.08], [ca[0], ca[1], CY + 0.08], [-sn[0], 0, -sn[1]], 0xe8dcc4);
+      if (!W.copingGap(m[0] - sn[0] * 0.4, m[1] - sn[1] * 0.4)) {
+        T.quad("lime", [a[0] + ox, a[1] + oy, TOP], [b[0] + ox, b[1] + oy, TOP], [b[0] + ox, b[1] + oy, COP], [a[0] + ox, a[1] + oy, COP], nw, 0xf4ead8);
+        T.quad("lime", [a[0] + ox, a[1] + oy, COP], [b[0] + ox, b[1] + oy, COP], [cb[0], cb[1], COP], [ca[0], ca[1], COP], [0, 1, 0], 0xf4ead8);
+        T.quad("lime", [ca[0], ca[1], COP], [cb[0], cb[1], COP], [cb[0], cb[1], CY + 0.08], [ca[0], ca[1], CY + 0.08], [-sn[0], 0, -sn[1]], 0xe8dcc4);
+        // tutup ujung potongan (muka tegak lurus terhadap tepi air)
+        const tg: V3 = [b[0] - a[0], 0, b[1] - a[1]];
+        const tl = Math.hypot(tg[0], tg[2]) || 1;
+        if (cutB) T.quad("lime", [b[0] + ox, b[1] + oy, TOP], [cb[0], cb[1], CY + 0.08], [cb[0], cb[1], COP], [b[0] + ox, b[1] + oy, COP], [tg[0] / tl, 0, tg[2] / tl], 0xe8dcc4);
+        if (cutA) T.quad("lime", [a[0] + ox, a[1] + oy, COP], [ca[0], ca[1], COP], [ca[0], ca[1], CY + 0.08], [a[0] + ox, a[1] + oy, TOP], [-tg[0] / tl, 0, -tg[2] / tl], 0xe8dcc4);
+      }
       // pagar pembatas bata berlapis lazuardi (di atas lis, sisi darat)
-      const m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       if (W.waterRailGap(m[0] - sn[0] * 0.4, m[1] - sn[1] * 0.4)) continue;
       const ra = rail[i]!,
         rb = rail[(i + 1) % n]!,
