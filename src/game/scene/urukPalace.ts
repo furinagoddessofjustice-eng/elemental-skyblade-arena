@@ -528,6 +528,31 @@ function tier(B: Bld, o: TierOpt, fires: [number, number, number, number][]) {
       ]);
 }
 
+/** REVISI v25: BALUSTRADE batu kapur rendah (tinggi W.TEMPLE.rail.h) — alas, tiang balustre berirama, pegangan & pita
+ *  lazuardi. Segmen sejajar sumbu kota dari (f0,s0) ke (f1,s1) dengan tebal t, alas di y. Tabrakan = kotak yang sama. */
+function balustrade(B: Bld, f0: number, f1: number, s0: number, s1: number, y: number) {
+  const h = W.TEMPLE.rail.h,
+    alongF = f1 - f0 > s1 - s0,
+    len = alongF ? f1 - f0 : s1 - s0,
+    cf = (f0 + f1) / 2,
+    cs = (s0 + s1) / 2,
+    t = alongF ? s1 - s0 : f1 - f0;
+  if (len <= 0.2) return;
+  const bx = (f: number, s: number, y0: number, l: number, hh: number, tt: number, k: PK, tint = 0xffffff) =>
+    alongF ? B.box(k, f, s, y0, tt, hh, l, tint) : B.box(k, f, s, y0, l, hh, tt, tint);
+  bx(cf, cs, y, len, 0.16, t + 0.06, "lime", 0xfff4e4);
+  bx(cf, cs, y + h - 0.13, len + 0.06, 0.13, t + 0.1, "sand", 0xfff0dc);
+  bx(cf, cs, y + h - 0.2, len, 0.06, t * 0.6, "glaze");
+  const n = Math.max(2, Math.round(len / 0.62));
+  for (let k = 0; k <= n; k++) {
+    const u = -len / 2 + (k * len) / n;
+    const f = alongF ? cf + u : cf,
+      s = alongF ? cs : cs + u;
+    const post = k === 0 || k === n || k % 6 === 0;
+    bx(f, s, y + 0.16, post ? 0.34 : 0.16, h - 0.36, post ? t + 0.04 : t * 0.55, post ? "lime" : "sand", 0xfff6ea);
+  }
+}
+
 // ================================================================================================ KOMPLEKS LUAR
 export function buildPalaceComplex(
   group: THREE.Group,
@@ -779,6 +804,18 @@ export function buildPalaceComplex(
         fires,
       ),
     );
+    // REVISI v25: BALUSTRADE NYATA di tepi teras puncak kuil (sama dengan kotak tabrakan W.TEMPLE.rail)
+    {
+      const H = TP.tiers[TP.tiers.length - 1]!.half,
+        y = CY + TP.top + 0.02,
+        t = TP.rail.t,
+        gp = TP.rail.gap;
+      balustrade(B, TP.f - H, TP.f - H + t, TP.s - H, TP.s + H, y);
+      balustrade(B, TP.f - H, TP.f + H, TP.s - H, TP.s - H + t, y);
+      balustrade(B, TP.f - H, TP.f + H, TP.s + H - t, TP.s + H, y);
+      balustrade(B, TP.f + H - t, TP.f + H, TP.s - H, TP.s - gp, y);
+      balustrade(B, TP.f + H - t, TP.f + H, TP.s + gp, TP.s + H, y);
+    }
     // kuil puncak: dinding bata, pilaster batu kapur, frieze lazuardi, mahkota & tanduk suci emas
     const SH = TP.shrine,
       yT = CY + TP.top,
@@ -1407,9 +1444,11 @@ export function buildThroneHallInterior(
     ].map(([x, y]) => new THREE.Vector2(x, y)),
     16,
   );
+  // REVISI v25 (GLITCH SAMPING SINGGASANA): guci dulu berdiri TEPAT di tepi undakan (|s| = 8) → setengah terkubur di
+  //  undakan, setengah melayang. Kini di lantai aula 1.4 m di luar undakan.
   for (const [f, s] of [
-    [-19, -8],
-    [-19, 8],
+    [-19, -9.4],
+    [-19, 9.4],
     [-19, -19],
     [-19, 19],
     [6, -19.6],
