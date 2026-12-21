@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { L } from "./i18nGame";
 import { useSettings } from "./settings";
-import { Activity, ChevronDown, ChevronUp, Compass, Dumbbell, Eye, EyeOff, LogOut, Map as MapIcon, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
+import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Map as MapIcon, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
 import { CX, CZ, PALACE, riverPath, toWorld, WALL_R, EXPLORE_R, OASIS_R, CDX, CDZ, GATE_D } from "./urukWorld";
 import { ENKIDU, HEROES } from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginExplore, beginPractice, leavePractice, practiceExplore, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
+import { beginPractice, leavePractice, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
 import { withLoading } from "./loading";
 
 const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
@@ -37,14 +37,6 @@ export function PracticePanel() {
         <span className="min-w-0">
           <span className="block font-display text-sm font-black tracking-wider">{L("SAMSAK ENKIDU")}</span>
           <span className="block text-[10px] text-primary-foreground/70">{L("Enkidu diam. Damage dihitung, HP-nya tidak berkurang.")}</span>
-        </span>
-      </button>
-      <button type="button" onClick={() => withLoading(L("Jelajah Kerajaan Uruk"), L("Arena Oasis → Gerbang Ishtar"), () => beginExplore())}
-        className="flex items-center gap-3 rounded-xl border border-sky-300/60 bg-sky-500/15 px-3 py-3 text-left active:scale-[0.98]">
-        <Compass className="size-6 shrink-0 text-sky-200" />
-        <span className="min-w-0">
-          <span className="block font-display text-sm font-black tracking-wider">{L("JELAJAH URUK")}</span>
-          <span className="block text-[10px] text-primary-foreground/70">{L("Jalan-jalan bebas: Gerbang Ishtar, pasar, ziggurat, istana Raja Gilgamesh & Siduri, ladang sampai Sungai Eufrat.")}</span>
         </span>
       </button>
       <button type="button" onClick={() => go("duel")}
@@ -99,9 +91,6 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
         <button type="button" onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
           className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}>
           {p.mode === "dummy" ? <><Swords className="size-3" /> DUEL</> : <><Dumbbell className="size-3" /> {L("SAMSAK")}</>}
-        </button>
-        <button type="button" onClick={() => practiceExplore(true)} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-sky-300/50 bg-sky-500/15 py-1 text-[9px] font-bold text-sky-100 active:scale-95">
-          <Compass className="size-3" /> {L("JELAJAH URUK")}
         </button>
         <button type="button" onClick={leavePractice} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
           <LogOut className="size-3" /> {L("KELUAR ARENA")}
@@ -323,9 +312,6 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             </g>
           </svg>
         )}
-        <button type="button" onClick={() => practiceExplore(false)} className="flex items-center gap-1 rounded-md border border-holy/50 bg-holy/15 px-2 py-1 text-[9px] font-bold active:scale-95">
-          <Swords className="size-3" /> {L("KEMBALI KE ARENA")}
-        </button>
         <button type="button" onClick={leavePractice} className="flex items-center gap-1 rounded-md border border-primary-foreground/20 bg-ink/70 px-2 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
           <LogOut className="size-3" /> {L("KELUAR")}
         </button>
