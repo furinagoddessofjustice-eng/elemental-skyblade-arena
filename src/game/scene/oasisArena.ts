@@ -293,7 +293,10 @@ function waterMaterial(rad: number, W: Record<string, { value: unknown }>) {
         float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
         vec3 R = reflect(-V, N);
         vec3 refl = mix(uHor, uSky, smoothstep(0.0, 0.55, R.y));
-        float rr = length(vL) / uR;
+        // REVISI v24 (AIR KOTA TAK TERENDER): uR <= 0 = mode AIR KOTA (kanal, parit, kolam, irigasi) — warna & alpha
+        //  merata di seluruh permukaan. Dulu rr = jarak verteks / uR → kanal & saluran > ~133 m dari pusat memudar
+        //  sampai TRANSPARAN (air "tidak kerender" di sebagian Uruk).
+        float rr = uR > 0.0 ? length(vL) / uR : 0.55;
         vec3 deep = mix(vec3(0.02, 0.22, 0.27), vec3(0.01, 0.04, 0.09), uNight);
         vec3 shallow = mix(vec3(0.20, 0.58, 0.50), vec3(0.04, 0.10, 0.14), uNight);
         vec3 body = mix(deep, shallow, smoothstep(0.4, 0.98, rr));
@@ -771,7 +774,7 @@ export function createOasisArena(R: number) {
               const [wx, wz] = UW.toWorld(c * dd - sn * lat, sn * dd + c * lat);
               return [wx, y, wz];
             };
-            const d0 = UW.BRIDGE_DECK_HALF - 0.05, d1 = UW.BRIDGE_DECK_HALF + UW.BRIDGE_RAMP, y0 = UW.BRIDGE_Y + 0.1, y1 = UW.bridgeRampGround(bi, sign) + 0.05;
+            const d0 = UW.BRIDGE_DECK_HALF - 0.05, d1 = UW.BRIDGE_DECK_HALF + UW.BRIDGE_RAMP, y0 = UW.BRIDGE_Y + 0.1, y1 = UW.bridgeRampGround(bi, sign) + (br.main ? 0.14 : 0.05);
             const w = br.w, N = 6;
             for (let q = 0; q < N; q++) {
               const ka = q / N, kb = (q + 1) / N, da = d0 + (d1 - d0) * ka, db = d0 + (d1 - d0) * kb;
@@ -895,33 +898,47 @@ export function createOasisArena(R: number) {
   // ---- REVISI v20: JALAN PROSESI HD dari tepi arena sampai Gerbang Ishtar — ubin batu bertekstur, bingkai batu kapur,
   //      pita lazuardi, tiang lampu anglo, kurma, patung singa Babilonia & panji berselang-seling, plus perkemahan kafilah.
   {
-    const RW = 7.5, d0 = R + 3.2, d1 = GATE_D + 2, N = Math.round(90 * Math.max(0.7, detail));
+    // REVISI v24 (SAMBUNGAN JALAN ↔ JEMBATAN SIMETRIS): lebar jalan = lebar lajur ramp jembatan utama (dulu 7.5 vs 8.3 m)
+    const RW = UW.RIVER_BRIDGES[0]!.w - 0.7, d0 = R + 3.2, d1 = GATE_D + 2, N = Math.round(90 * Math.max(0.7, detail));
     const sx = -CDZ, sz = CDX;   // arah samping jalan
     // REVISI v23 (BETON DI CELAH JEMBATAN ANGKAT): dulu pita jalan & bingkainya digambar MENERUS melewati sungai →
     //  saat daun jembatan angkat terbuka, celahnya tetap tertutup "beton". Kini jalan berhenti di pangkal ramp jembatan
     //  utama; geladak, ramp & daun angkat jembatan sendiri yang menjadi permukaan jalan di atas sungai.
     const mb = UW.RIVER_BRIDGES.find((b) => b.main)!;
     const [mbx, mbz] = UW.toWorld(UW.ringR(mb.a) * Math.cos(mb.a), UW.ringR(mb.a) * Math.sin(mb.a));
-    const dB = mbx * CDX + mbz * CDZ, dSkip = UW.BRIDGE_DECK_HALF + UW.BRIDGE_RAMP - 0.4;
+    const dB = mbx * CDX + mbz * CDZ, dSkip = UW.BRIDGE_DECK_HALF + UW.BRIDGE_RAMP;
     const onBr = (d: number) => Math.abs(d - dB) < dSkip;
+    // REVISI v24: jalan berhenti TEPAT di ujung ramp di kedua sisi sungai (dulu berhenti di kelipatan ruas 3 m → celah
+    //  tanah tak sama panjang di sisi gerbang & sisi arena). Titik ujung ramp disisipkan ke deret ruas.
+    const dl: number[] = [];
+    for (let i = 0; i <= N; i++) dl.push(d0 + (d1 - d0) * (i / N));
+    dl.push(dB - dSkip, dB + dSkip);
+    dl.sort((a, b) => a - b);
     const pos: number[] = [], uv: number[] = [];
-    for (let i = 0; i <= N; i++) {
-      const d = d0 + (d1 - d0) * (i / N), y = roadY(d) + 0.14;
+    for (const d of dl) {
+      const y = roadY(d) + 0.14;
       for (const sd of [-1, 1]) { pos.push(CDX * d + sx * RW * sd, y, CDZ * d + sz * RW * sd); uv.push(sd < 0 ? 0 : 2, (d - d0) / (RW * 2 / 2)); }
     }
     const idx: number[] = [];
-    for (let i = 0; i < N; i++) { const a = i * 2; if (onBr(d0 + (d1 - d0) * ((i + 0.5) / N))) continue; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    for (let i = 0; i < dl.length - 1; i++) { const a = i * 2; if (onBr((dl[i]! + dl[i + 1]!) / 2) || dl[i + 1]! - dl[i]! < 1e-3) continue; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
     const rm = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: pavingTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
     group.add(rm);
     const segs = Math.round((d1 - d0) / 6);
+    // REVISI v24: bingkai jalan DIPOTONG PRESISI di ujung ramp jembatan (simetris di kedua sisi sungai)
     for (let i = 0; i < segs; i++) {
-      const d = d0 + (i + 0.5) * ((d1 - d0) / segs), y = roadY(d), ang = -CITY_A + PI / 2;
-      if (Math.abs(d - dB) < dSkip + (d1 - d0) / segs / 2) continue;
-      for (const sd of [-1, 1]) {
-        const ex = CDX * d + sx * (RW + 0.5) * sd, ez = CDZ * d + sz * (RW + 0.5) * sd;
-        put(L, new THREE.BoxGeometry(1, 0.55, (d1 - d0) / segs + 0.05), 0xd8c49c, [ex, y + 0.2, ez], [0, ang, 0]);          // bingkai batu kapur
-        put(L, new THREE.BoxGeometry(0.35, 0.2, (d1 - d0) / segs + 0.05), 0x2456b8, [ex - sx * sd * 0.55, y + 0.4, ez - sz * sd * 0.55], [0, ang, 0]);   // pita lazuardi
+      const sa = d0 + i * ((d1 - d0) / segs), sb = sa + (d1 - d0) / segs, ang = -CITY_A + PI / 2;
+      const pieces: [number, number][] = [];
+      if (sb <= dB - dSkip || sa >= dB + dSkip) pieces.push([sa, sb]);
+      else { if (sa < dB - dSkip) pieces.push([sa, dB - dSkip]); if (sb > dB + dSkip) pieces.push([dB + dSkip, sb]); }
+      for (const [pa, pb] of pieces) {
+        if (pb - pa < 0.05) continue;
+        const d = (pa + pb) / 2, y = roadY(d), len = pb - pa + 0.05;
+        for (const sd of [-1, 1]) {
+          const ex = CDX * d + sx * (RW + 0.5) * sd, ez = CDZ * d + sz * (RW + 0.5) * sd;
+          put(L, new THREE.BoxGeometry(1, 0.55, len), 0xd8c49c, [ex, y + 0.2, ez], [0, ang, 0]);          // bingkai batu kapur
+          put(L, new THREE.BoxGeometry(0.35, 0.2, len), 0x2456b8, [ex - sx * sd * 0.55, y + 0.4, ez - sz * sd * 0.55], [0, ang, 0]);   // pita lazuardi
+        }
       }
     }
     let k = 0;
@@ -930,6 +947,7 @@ export function createOasisArena(R: number) {
       for (const sd of [-1, 1]) {
         const ox = CDX * d + sx * (RW + 3) * sd, oz = CDZ * d + sz * (RW + 3) * sd;
         if (UW.riverDist(ox, oz) < UW.RIVER_HALF_W + 14) continue;   // REVISI URUK HD: jalan menyeberang sungai lewat jembatan
+        if (Math.abs(d - dB) < dSkip + 9) continue;   // REVISI v24: pangkal jembatan diisi gapura kembar simetris (di bawah)
         if (k % 3 === 1) {
           // patung singa Babilonia (berjalan, bersurai) di atas alas berglasir biru
           put(L, new THREE.BoxGeometry(2.4, 1.1, 4.2), 0x2456b8, [ox, y + 0.55, oz], [0, -CITY_A + PI / 2, 0]);
@@ -948,6 +966,27 @@ export function createOasisArena(R: number) {
         put(L, cyl(0.24, 0.3, 3.6, 8), 0x9a7c58, [ox - sx * sd * 1.6, y + 2.2, oz - sz * sd * 1.6]);
         put(L, cyl(0.6, 0.3, 0.45, 10), 0xe0b048, [ox - sx * sd * 1.6, y + 4.15, oz - sz * sd * 1.6]);
         addFire(group, anim, ox - sx * sd * 1.6, y + 4.3, oz - sz * sd * 1.6, 2.2);
+      }
+    }
+    // REVISI v24 (PANGKAL JEMBATAN SIMETRIS): di KEDUA ujung ramp jembatan utama — sisi Gerbang Ishtar & sisi arena —
+    //  sepasang singa penjaga berglasir di atas alas lazuardi-emas + tiang anglo menyala, diletakkan cermin persis.
+    for (const side2 of [-1, 1]) {
+      const d = dB + side2 * (dSkip + 2.2), y = roadY(d);
+      for (const sd of [-1, 1]) {
+        const ox = CDX * d + sx * (RW + 2.4) * sd, oz = CDZ * d + sz * (RW + 2.4) * sd, ang = -CITY_A + PI / 2;
+        put(L, new THREE.BoxGeometry(2.8, 1.2, 4.4), 0x2456b8, [ox, y + 0.6, oz], [0, ang, 0]);
+        put(L, new THREE.BoxGeometry(3.0, 0.16, 4.6), 0xe0b048, [ox, y + 1.25, oz], [0, ang, 0]);
+        put(L, new THREE.BoxGeometry(1.5, 1.4, 3), 0xdcb866, [ox, y + 2.0, oz], [0, ang, 0]);
+        // kepala singa menghadap jalan (ke arah sungai)
+        const hx = -CDX * side2, hz = -CDZ * side2;
+        put(L, sph(0.95, 10, 8), 0xc89a48, [ox + hx * 1.6, y + 2.95, oz + hz * 1.6]);
+        put(L, sph(0.6, 10, 8), 0xdcb866, [ox + hx * 2.3, y + 2.85, oz + hz * 2.3]);
+        for (const lg of [-1, 1]) for (const fb of [-1, 1]) put(L, cyl(0.22, 0.25, 1.2, 6), 0xdcb866, [ox + CDX * fb * 1.1 + sx * lg * 0.5, y + 1.65, oz + CDZ * fb * 1.1 + sz * lg * 0.5]);
+        const lx = ox - CDX * side2 * 3.6, lz = oz - CDZ * side2 * 3.6;
+        put(L, new THREE.BoxGeometry(1.0, 0.6, 1.0), 0x2456b8, [lx, y + 0.3, lz], [0, ang, 0]);
+        put(L, cyl(0.26, 0.32, 3.8, 10), 0xd8c49c, [lx, y + 2.5, lz]);
+        put(L, cyl(0.66, 0.32, 0.5, 12), 0xe0b048, [lx, y + 4.6, lz]);
+        addFire(group, anim, lx, y + 4.8, lz, 2.2);
       }
     }
     // perkemahan kafilah di samping jalan: tenda kain bergaris, unta beristirahat, api unggun
