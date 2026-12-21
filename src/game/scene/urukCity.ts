@@ -187,8 +187,8 @@ export function buildUrukCity(
       cSoil = new THREE.Color(0x624c30),
       cDitch = new THREE.Color(0x2d4838),
       cGrass = new THREE.Color(0x526c32),
-      cWheat = new THREE.Color(0xcda24c),
-      cBarley = new THREE.Color(0x7c9444),
+      cWheat = new THREE.Color(0xd6b06a),
+      cBarley = new THREE.Color(0xdcbc7c),
       cWater = new THREE.Color(0x284a56),
       cSand = new THREE.Color(0xc8985c),
       tmp = new THREE.Color();
@@ -215,15 +215,10 @@ export function buildUrukCity(
       if (rr > W.FIELD.r0 - 3 && rr < W.FLAT_R - 6) {
         const fc = W.fieldCell(f, s);
         const kd = fc ? LY.kindMap[fc.b * 160 + fc.j] : undefined;
-        if (kd !== undefined && kd < W.FIELD_KINDS) {
-          soilHit = true;
-          return tmp.copy(cSoil).multiplyScalar(1.05 + n * 0.04);
-        }
-        // parit keliling di kaki ladang & saluran radial → tanah lumpur (bukan pasir gurun)
-        if (Math.abs(rr - (W.FIELD.r0 - 2.6)) < 2.2) {
-          soilHit = true;
-          return tmp.copy(cSoil).multiplyScalar(0.95);
-        }
+        // REVISI v24: pematang & tepi parit = PASIR GURUN (dulu tanah cokelat-hitam → segitiga gelap bersambung di
+        //  antara petak). Tanpa soilHit → seluruh dataran ladang memakai material gurun yang sama dengan arena.
+        if (kd !== undefined && kd < W.FIELD_KINDS) return tmp.copy(cSand).multiplyScalar(1.0 + n * 0.03);
+        if (Math.abs(rr - (W.FIELD.r0 - 2.6)) < 2.2) return tmp.copy(cSand).multiplyScalar(0.97);
       }
       return tmp.copy(cEarth).lerp(cSand, Math.min(1, Math.max(0, (rr - W.FLAT_R + 40) / 70)));
     };
@@ -276,9 +271,10 @@ export function buildUrukCity(
         if (rd < W.RIVER_HALF_W + 8) {
           // tebing basah: tanah lembap → lumpur gelap ke arah air
           const bank = Math.min(1, Math.max(0, (CY + 0.05 - y) / 1.6));
-          cr = cr * (1 - bank) + bank * 9 * 0.36;
-          cg = cg * (1 - bank) + bank * 9 * 0.34;
-          cb = cb * (1 - bank) + bank * 9 * 0.22;
+          // REVISI v24: pasir basah hangat (dulu lumpur cokelat-hitam)
+          cr = cr * (1 - bank * 0.7) + bank * 0.7 * 9 * 0.62;
+          cg = cg * (1 - bank * 0.7) + bank * 0.7 * 9 * 0.5;
+          cb = cb * (1 - bank * 0.7) + bank * 0.7 * 9 * 0.34;
         }
         vPos.set([x, y, z], k * 3);
         vCol.set([cr / 9, cg / 9, cb / 9], k * 3);
@@ -642,66 +638,235 @@ export function buildUrukCity(
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     // REVISI URUK HD v5 (KANAL, PARIT & KOLAM ISTANA TAK TERLIHAT): bidang air diputar rotation.x = +90° → sisi depan
     // segitiga menghadap ke BAWAH dan ter-cull dari kamera di atas. Material kini dua sisi → air kota benar-benar tampil.
-    const wMat = waterMat(W.CANAL.r1 + 10);
+    const wMat = waterMat(-1);
     wMat.side = THREE.DoubleSide;
     const wm = new THREE.Mesh(g, wMat);
     const holder = new THREE.Group();
-    holder.position.set(W.CX, CY + 0.18, W.CZ);
+    holder.position.set(W.CX, W.POOL_WATER_Y, W.CZ);
     holder.rotation.y = -Math.atan2(W.FZ, W.FX);
     wm.rotation.x = PI / 2;
     holder.add(wm);
     group.add(holder);
-    // REVISI URUK HD v5: bingkai batu-lazuardi & PANCURAN emas di 4 kolam taman istana + kurma & semak di sekelilingnya
-    for (const p of W.POOLS.slice(2)) {
-      const cf = (p.f0 + p.f1) / 2,
-        cs = (p.s0 + p.s1) / 2,
-        wf = p.f1 - p.f0,
-        ws = p.s1 - p.s0;
-      for (const sd of [-1, 1]) {
-        box(cf + sd * (wf / 2 + 0.5), cs, CY - 0.6, ws + 2, 0.85, 1.0, 0xd8c49c);
-        box(cf, cs + sd * (ws / 2 + 0.5), CY - 0.6, 1.0, 0.85, wf, 0xd8c49c);
-        box(cf + sd * (wf / 2 + 0.5), cs, CY + 0.25, ws + 2.1, 0.12, 1.1, 0x2456b8);
-        box(cf, cs + sd * (ws / 2 + 0.5), CY + 0.25, 1.1, 0.12, wf + 0.1, 0x2456b8);
-      }
-      // pancuran: kolam bundar bertingkat + tiang emas + semburan air
-      const [x, , z] = P(cf, cs, 0);
-      put(L, cyl(3.2, 3.4, 0.9, 32), 0xd8c49c, [x, CY - 0.1, z]);
-      put(L, cyl(2.8, 2.8, 0.1, 32), 0x3a7c8c, [x, CY + 0.36, z]);
-      put(L, cyl(0.5, 0.7, 2.4, 16), 0xe0b048, [x, CY + 1.2, z]);
-      put(L, cyl(1.5, 0.5, 0.4, 24), 0xe0b048, [x, CY + 2.5, z]);
-      put(L, cyl(1.3, 1.3, 0.06, 24), 0x5aa8c0, [x, CY + 2.68, z]);
-      put(L, cone(0.35, 1.6, 10), 0xbfe6f0, [x, CY + 3.5, z]);
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * TAU + PI / 4,
-          gx = x + Math.cos(a) * 1.25,
-          gz = z + Math.sin(a) * 1.25;
-        put(L, sph(0.28, 8, 6), 0xe8bc58, [gx, CY + 2.55, gz]);
-        put(
-          L,
-          cone(0.12, 1.0, 6),
-          0xbfe6f0,
-          [gx + Math.cos(a) * 0.5, CY + 2.2, gz + Math.sin(a) * 0.5],
-          [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9],
-        );
-      }
-      // kurma di 4 sudut & semak berbunga di tepi
-      for (const sf of [-1, 1])
-        for (const ss of [-1, 1]) {
-          const [px, , pz] = P(cf + sf * (wf / 2 + 2.6), cs + ss * (ws / 2 + 2.6), 0);
-          swayP.add(px, CY - 0.2, pz, 7.5 + r() * 2, r, 0.85);
+    // REVISI v24 (KOLAM ISTANA HD + AIR MANCUR): 6 kolam kini kolam berbingkai lengkap — dinding & bibir batu kapur
+    //  setinggi 0.75 m, pita lazuardi bermotif rosette emas, ubin dasar biru-toska, air setinggi POOL_WATER_Y, plus
+    //  AIR MANCUR BERTINGKAT yang airnya benar-benar JATUH DARI ATAS (tirai air mengalir dari mangkuk atas → tengah →
+    //  kolam, semburan puncak, cipratan & riak beranimasi). Kolam cermin kembar di kaki tangga agung (dulu selembar air
+    //  "belum jadi" di atas tanah) kini simetris kiri-kanan: 2 air mancur + 6 pancuran singa emas melengkung per kolam.
+    {
+      const wu = (waterMat(-1) as THREE.ShaderMaterial).uniforms ?? {};
+      const fallU = {
+        uT: (wu["uT"] as { value: number }) ?? { value: 0 },
+        uNight: (wu["uNight"] as { value: number }) ?? { value: 0 },
+      };
+      const fallMat = new THREE.ShaderMaterial({
+        uniforms: fallU,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        vertexShader: `attribute float aFlow; attribute float aSeed; attribute float aU; varying float vF; varying float vS; varying float vU;
+          void main(){ vF = aFlow; vS = aSeed; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uT; uniform float uNight; varying float vF; varying float vS; varying float vU;
+          float h(float x){ return fract(sin(x * 91.7) * 43758.55); }
+          void main(){
+            float col = floor(vU * 46.0);
+            float sp = 2.6 + h(col + vS) * 1.6;
+            float st = fract(vF * 5.0 - uT * sp + h(col * 1.7 + vS) * 7.0);
+            float streak = smoothstep(0.0, 0.25, st) * (1.0 - smoothstep(0.55, 1.0, st));
+            float thin = 0.55 + 0.45 * sin(vU * 289.0 + vS * 13.0);
+            float a = (0.34 + 0.5 * streak * thin) * smoothstep(0.0, 0.06, vF) * (1.0 - smoothstep(0.93, 1.0, vF));
+            vec3 c = mix(vec3(0.78, 0.94, 1.0), vec3(1.0), streak * 0.7);
+            c *= mix(1.0, 0.32, uNight);
+            gl_FragColor = vec4(c, a * 0.9);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      });
+      const FP: number[] = [],
+        FF: number[] = [],
+        FS: number[] = [],
+        FU: number[] = [];
+      /** tirai air jatuh: tabung terbuka dari (r0, y0) ke (r1, y1) melengkung keluar */
+      const curtain = (x: number, z: number, r0: number, y0: number, r1: number, y1: number, seed: number) => {
+        const NA = 28,
+          NY = 6;
+        for (let i = 0; i < NA; i++)
+          for (let j = 0; j < NY; j++) {
+            const q = (a: number, b: number) => {
+              const ang = (a / NA) * TAU,
+                k = b / NY,
+                rr = r0 + (r1 - r0) * Math.sqrt(k),
+                yy = y0 + (y1 - y0) * k * k;
+              FP.push(x + Math.cos(ang) * rr, yy, z + Math.sin(ang) * rr);
+              FF.push(k);
+              FS.push(seed);
+              FU.push(a / NA);
+            };
+            q(i, j); q(i + 1, j); q(i + 1, j + 1);
+            q(i, j); q(i + 1, j + 1); q(i, j + 1);
+          }
+      };
+      /** semburan melengkung (pita silang) dari titik A ke B dengan puncak setinggi h */
+      const arc = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, h: number, w: number, seed: number) => {
+        const N = 10;
+        const pt = (k: number): [number, number, number] => [
+          ax + (bx - ax) * k,
+          ay + (by - ay) * k + h * 4 * k * (1 - k),
+          az + (bz - az) * k,
+        ];
+        const dx = bx - ax,
+          dz = bz - az,
+          dl = Math.hypot(dx, dz) || 1;
+        const sides: [number, number, number][] = [
+          [(-dz / dl) * w, 0, (dx / dl) * w],
+          [0, w, 0],
+        ];
+        for (const [ox, oy, oz] of sides)
+          for (let i = 0; i < N; i++) {
+            const k0 = i / N,
+              k1 = (i + 1) / N,
+              p0 = pt(k0),
+              p1 = pt(k1);
+            const v = (p: [number, number, number], sg: number, k: number) => {
+              FP.push(p[0] + ox * sg, p[1] + oy * sg, p[2] + oz * sg);
+              FF.push(k);
+              FS.push(seed);
+              FU.push(sg > 0 ? 0.6 : 0.4);
+            };
+            v(p0, -1, k0); v(p1, -1, k1); v(p1, 1, k1);
+            v(p0, -1, k0); v(p1, 1, k1); v(p0, 1, k0);
+          }
+      };
+      const ripples: { m: THREE.Mesh; ph: number }[] = [];
+      const ripMat = new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0.5, depthWrite: false });
+      const ripple = (x: number, y: number, z: number, r0: number) => {
+        for (let k = 0; k < 2; k++) {
+          const m = new THREE.Mesh(new THREE.RingGeometry(r0, r0 + 0.12, 40), ripMat.clone());
+          m.rotation.x = -PI / 2;
+          m.position.set(x, y + 0.03, z);
+          group.add(m);
+          ripples.push({ m, ph: k * 0.5 + r() });
         }
-      for (let k = 0; k < 10; k++) {
-        const u = (k + 0.5) / 10 - 0.5;
-        for (const sd of [-1, 1])
-          put(
-            L,
-            sph(0.7, 7, 5),
-            k % 3 ? 0x2f6a30 : 0x8a3a6a,
-            P(cf + u * wf, cs + sd * (ws / 2 + 1.7), CY + 0.35),
-            Z,
-            [1.3, 0.7, 1.3],
-          );
+      };
+      const WY = W.POOL_WATER_Y,
+        RIM = W.POOL_RIM,
+        RT = W.POOL_RIM_TOP;
+      /** air mancur bertingkat di (f, s) dengan skala k */
+      const fountain = (f: number, s: number, k: number, seed: number) => {
+        const [x, , z] = P(f, s, 0);
+        const yB = RT + 0.15; // bibir mangkuk dasar
+        const ring = (rad: number, tube: number, y: number, col: number) =>
+          put(L, new THREE.TorusGeometry(rad, tube, 8, 48), col, [x, y, z], [PI / 2, 0, 0]);
+        put(L, cyl(3.3 * k, 3.5 * k, yB - (WY - 0.6), 36), 0xe8dcc4, [x, (yB + WY - 0.6) / 2, z]);
+        put(L, cyl(3.05 * k, 3.05 * k, 0.04, 36), 0x2f8aa0, [x, yB + 0.03, z]);
+        ring(3.32 * k, 0.11, yB + 0.04, 0xe0b048);
+        // tiang berukir: lazuardi + cincin emas
+        put(L, cyl(0.55 * k, 0.8 * k, 2.2 * k, 18), 0x2456b8, [x, yB + 1.1 * k, z]);
+        for (const hy of [0.25, 1.1, 2.0]) ring(0.66 * k, 0.07, yB + hy * k, 0xe0b048);
+        // mangkuk tengah (atas mangkuk = y2t)
+        const y2 = yB + 2.4 * k,
+          y2t = y2 + 0.275 * k;
+        put(L, cyl(1.9 * k, 0.55 * k, 0.55 * k, 28), 0xe8dcc4, [x, y2, z]);
+        put(L, cyl(1.78 * k, 1.78 * k, 0.04, 28), 0x58b4cc, [x, y2t + 0.03, z]);
+        ring(1.9 * k, 0.08, y2t + 0.02, 0xe0b048);
+        put(L, cyl(0.35 * k, 0.5 * k, 1.6 * k, 14), 0xe0b048, [x, y2t + 0.8 * k, z]);
+        // mangkuk atas + kuncup emas
+        const y3 = y2 + 1.9 * k,
+          y3t = y3 + 0.2 * k;
+        put(L, cyl(1.0 * k, 0.32 * k, 0.4 * k, 24), 0xe0b048, [x, y3, z]);
+        put(L, cyl(0.9 * k, 0.9 * k, 0.04, 24), 0x6ac4dc, [x, y3t + 0.03, z]);
+        put(L, sph(0.3 * k, 12, 10), 0xffd870, [x, y3t + 0.3 * k, z]);
+        // air: semburan puncak → mangkuk atas → tirai ke mangkuk tengah → tirai ke kolam dasar
+        curtain(x, z, 0.06 * k, y3t + 1.7 * k, 0.8 * k, y3t + 0.05, seed);
+        curtain(x, z, 0.06 * k, y3t + 0.3 * k, 0.06 * k, y3t + 1.7 * k, seed + 0.3);
+        curtain(x, z, 1.02 * k, y3t + 0.02, 1.75 * k, y2t + 0.06, seed + 0.5);
+        curtain(x, z, 1.96 * k, y2t + 0.04, 2.95 * k, yB + 0.06, seed + 0.9);
+        ripple(x, yB + 0.04, z, 2.4 * k);
+        ripple(x, y2t + 0.05, z, 1.2 * k);
+        // semburan lengkung dari 4 kepala singa di tepi mangkuk tengah
+        for (let q = 0; q < 4; q++) {
+          const a = (q / 4) * TAU + PI / 4,
+            ca = Math.cos(a),
+            sa = Math.sin(a);
+          put(L, sph(0.26 * k, 10, 8), 0xe8bc58, [x + ca * 1.95 * k, y2t + 0.12, z + sa * 1.95 * k]);
+          arc(x + ca * 2.05 * k, y2t + 0.12, z + sa * 2.05 * k, x + ca * 3.0 * k, yB + 0.06, z + sa * 3.0 * k, 0.5 * k, 0.07 * k, seed + q);
+        }
+      };
+      W.POOLS.forEach((p, pi) => {
+        const cf = (p.f0 + p.f1) / 2,
+          cs = (p.s0 + p.s1) / 2,
+          wf = p.f1 - p.f0,
+          ws = p.s1 - p.s0;
+        const yb = WY - 1.0;
+        // dasar kolam ubin biru-toska + dinding dalam
+        box(cf, cs, CY + 0.01, ws, 0.05, wf, 0x2a7a90);
+        for (const sd of [-1, 1]) {
+          // dinding & bibir batu kapur (atas = POOL_RIM_TOP), menjorok sedikit ke dalam air
+          box(cf + sd * (wf / 2 + RIM / 2 - 0.05), cs, yb, ws + RIM * 2, RT - yb, RIM + 0.1, 0xe6dac2);
+          box(cf, cs + sd * (ws / 2 + RIM / 2 - 0.05), yb, RIM + 0.1, RT - yb, wf + 0.02, 0xe6dac2);
+          // tutup bibir emas tipis
+          box(cf + sd * (wf / 2 + RIM / 2 - 0.05), cs, RT, ws + RIM * 2 + 0.06, 0.05, RIM + 0.16, 0xd8a83a);
+          box(cf, cs + sd * (ws / 2 + RIM / 2 - 0.05), RT, RIM + 0.16, 0.05, wf + 0.1, 0xd8a83a);
+          // pita lazuardi di muka luar dinding
+          box(cf + sd * (wf / 2 + RIM + 0.03), cs, CY + 0.18, ws + RIM * 2 + 0.06, 0.32, 0.06, 0x2456b8);
+          box(cf, cs + sd * (ws / 2 + RIM + 0.03), CY + 0.18, 0.06, 0.32, wf + RIM * 2 + 0.06, 0x2456b8);
+        }
+        // rosette emas di pita lazuardi (simetris tiap 3 m)
+        for (let u = -wf / 2 + 1.5; u <= wf / 2 - 1.4; u += 3)
+          for (const sd of [-1, 1]) put(L, cyl(0.13, 0.13, 0.05, 12), 0xf2d27a, P(cf + u, cs + sd * (ws / 2 + RIM + 0.07), CY + 0.34), [PI / 2, CITY_ROT, 0]);
+        // tiang sudut berkuncup emas
+        for (const sf of [-1, 1])
+          for (const ss of [-1, 1]) {
+            const ff = cf + sf * (wf / 2 + RIM / 2),
+              sc2 = cs + ss * (ws / 2 + RIM / 2);
+            box(ff, sc2, RT, 1.2, 0.9, 1.2, 0x2456b8);
+            box(ff, sc2, RT + 0.9, 1.35, 0.12, 1.35, 0xe0b048);
+            const [x, , z] = P(ff, sc2, 0);
+            put(L, sph(0.32, 12, 10), 0xffd870, [x, RT + 1.35, z]);
+          }
+        if (pi < 2) {
+          // KOLAM CERMIN: 2 air mancur di sumbu panjang + 3 pancuran singa melengkung di tiap sisi panjang
+          for (const u of [-0.25, 0.25]) fountain(cf + u * wf, cs, 0.8, pi * 3 + u);
+          for (const sd of [-1, 1])
+            for (let q = 0; q < 3; q++) {
+              const ff = cf + (q - 1) * (wf / 3.2),
+                [sx, , sz] = P(ff, cs + sd * (ws / 2 + 0.2), 0),
+                [ex, , ez] = P(ff, cs + sd * (ws / 2 - 3.4), 0);
+              box(ff, cs + sd * (ws / 2 + RIM / 2), RT, 0.7, 0.55, 0.9, 0xe0b048);
+              put(L, sph(0.22, 10, 8), 0xe8bc58, [sx, RT + 0.42, sz]);
+              arc(sx, RT + 0.42, sz, ex, WY, ez, 0.9, 0.06, q + sd + pi);
+              ripple(ex, WY, ez, 0.35);
+            }
+        } else fountain(cf, cs, 1, pi);
+        // kurma di 4 sudut & semak berbunga di tepi (taman)
+        for (const sf of [-1, 1])
+          for (const ss of [-1, 1]) {
+            const [px, , pz] = P(cf + sf * (wf / 2 + 2.8), cs + ss * (ws / 2 + 2.8), 0);
+            swayP.add(px, CY - 0.2, pz, 7.5 + r() * 2, r, 0.85);
+          }
+        for (let k = 0; k < 10; k++) {
+          const u = (k + 0.5) / 10 - 0.5;
+          for (const sd of [-1, 1])
+            put(L, sph(0.7, 7, 5), k % 3 ? 0x2f6a30 : 0x8a3a6a, P(cf + u * wf, cs + sd * (ws / 2 + RIM + 0.9), CY + 0.35), Z, [1.3, 0.7, 1.3]);
+        }
+      });
+      if (FP.length) {
+        const fg = new THREE.BufferGeometry();
+        fg.setAttribute("position", new THREE.Float32BufferAttribute(FP, 3));
+        fg.setAttribute("aFlow", new THREE.Float32BufferAttribute(FF, 1));
+        fg.setAttribute("aSeed", new THREE.Float32BufferAttribute(FS, 1));
+        fg.setAttribute("aU", new THREE.Float32BufferAttribute(FU, 1));
+        fg.computeBoundingSphere();
+        const fm = new THREE.Mesh(fg, fallMat);
+        fm.renderOrder = 3;
+        group.add(fm);
       }
+      anim.push((t) => {
+        for (const rp of ripples) {
+          const u = (t * 0.6 + rp.ph) % 1;
+          rp.m.scale.setScalar(1 + u * 0.9);
+          (rp.m.material as THREE.MeshBasicMaterial).opacity = 0.45 * (1 - u);
+        }
+      });
     }
 
     // REVISI URUK HD v4: SALURAN IRIGASI berair (pengganti talang kayu): parit keliling di kaki ladang + 16 saluran
@@ -827,7 +992,7 @@ export function buildUrukCity(
       if (DP.length) {
         const dg = new THREE.BufferGeometry();
         dg.setAttribute("position", new THREE.Float32BufferAttribute(DP, 3));
-        const dMat = waterMat(W.FLAT_R + 40);
+        const dMat = waterMat(-1);
         dMat.side = THREE.DoubleSide;
         const dm = new THREE.Mesh(dg, dMat);
         const dh = new THREE.Group();
