@@ -57,7 +57,7 @@ import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby
 import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
-import { Lock, LockOpen, KeyRound } from "lucide-react";
+import { Lock, LockOpen, KeyRound, EyeOff } from "lucide-react";
 import { held, input, joy } from "./input";
 import { initAudio, isLobbyMusicPlaying, playLobbyTrack, setMusicEnabled, skipLobbyTrack, startLobbyMusic, stopLobbyMusic } from "./audio";
 import { begin, game } from "./Game";
@@ -984,6 +984,9 @@ function MainMenu() {
   const [data] = useState<OfflineData>(() => getOfflineData());
   const [cleared] = useState<number[]>(() => getClearedChapters());
   const [panel, setPanel] = useState<MenuPanel>("home");
+  // REVISI v22: MODE LIHAT PEMANDANGAN — tombol mata menyembunyikan SEMUA tombol & panel lobby → pemandangan Uruk penuh.
+  //  Ketuk di mana saja (atau tombol mata kecil) untuk menampilkan menu lagi.
+  const [viewOnly, setViewOnly] = useState(false);
   const { t, rtl } = useT();
   const curtain = useLobby((l) => l.curtain);
   const party = useHud((st) => st.party);
@@ -1017,6 +1020,17 @@ function MainMenu() {
       <ChevronRight className={`size-4 shrink-0 text-holy/60 transition-transform group-hover:translate-x-0.5 ${rtl ? "rotate-180" : ""}`} />
     </button>
   );
+
+  if (viewOnly)
+    return (
+      <div className="lobby pointer-events-auto absolute inset-0" onClick={() => setViewOnly(false)} role="button" aria-label="Tampilkan menu">
+        <div aria-hidden className={`tob-curtain pointer-events-none absolute inset-0 z-20 bg-[#05060f] ${curtain ? "opacity-100" : "opacity-0"}`} />
+        <button type="button" onClick={(e) => { e.stopPropagation(); setViewOnly(false); }} aria-label="Tampilkan menu"
+          className="absolute top-[max(.6rem,env(safe-area-inset-top))] right-[max(.75rem,env(safe-area-inset-right))] z-30 flex size-9 items-center justify-center rounded-full bg-black/25 text-holy/70 active:scale-90">
+          <EyeOff className="size-4" />
+        </button>
+      </div>
+    );
 
   return (
     <div className="lobby pointer-events-auto absolute inset-0 text-primary-foreground" dir={rtl ? "rtl" : "ltr"}>
@@ -1070,6 +1084,7 @@ function MainMenu() {
 
       {/* tombol cepat kanan atas */}
       <div className={`absolute top-[max(.6rem,env(safe-area-inset-top))] z-10 flex gap-1.5 ${rtl ? "left-[max(.75rem,env(safe-area-inset-left))]" : "right-[max(.75rem,env(safe-area-inset-right))]"} ${panel !== "home" ? "hidden" : ""}`}>
+        <button type="button" onClick={() => { setPanel("home"); setViewOnly(true); }} aria-label="Lihat pemandangan" title="Lihat pemandangan" className="tob-glass flex size-9 items-center justify-center rounded-full text-holy active:scale-90"><Eye className="size-4" /></button>
         <button type="button" onClick={triggerLandscapeFullscreen} aria-label={t("fullscreen")} className="tob-glass flex size-9 items-center justify-center rounded-full text-holy active:scale-90"><Maximize className="size-4" /></button>
         <button type="button" onClick={() => open("settings")} aria-label={t("settings")} className="tob-glass flex size-9 items-center justify-center rounded-full text-holy active:scale-90"><Globe className="size-4" /></button>
       </div>
