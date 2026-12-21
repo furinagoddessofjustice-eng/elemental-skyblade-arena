@@ -1066,18 +1066,9 @@ function MainMenu() {
         <nav className="flex flex-col gap-1.5">
           {tile("party", <Users className="size-4" />, t("heroParty"), partyNames)}
           {tile("practice", <Target className="size-4" />, t("training"), t("trainingSub"))}
-          {/* REVISI URUK HD v6: JELAJAH URUK = menu tersendiri (terpisah dari Arena Enkidu → arena tetap ringan) */}
-          <button type="button" onClick={() => { initAudio(); withLoading(LG("Jelajah Kerajaan Uruk"), LG("Arena Oasis → Gerbang Ishtar"), () => beginExplore()); }}
-            className="tob-tile lobby-tile group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start active:scale-[0.98]">
-            <span className="tob-icon lobby-tile-icon flex size-9 shrink-0 items-center justify-center rounded-lg text-holy"><Compass className="size-4" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-display text-[13px] font-black tracking-[0.16em] text-primary-foreground">{LG("JELAJAH URUK")}</span>
-              <span className="block truncate text-[10px] text-primary-foreground/55">{LG("Istana Raja Gilgamesh, Kuil Agung Anu, pasar & ladang")}</span>
-            </span>
-            <ChevronRight className={`size-4 shrink-0 text-holy/60 transition-transform group-hover:translate-x-0.5 ${rtl ? "rotate-180" : ""}`} />
-          </button>
+          {/* REVISI v25: tombol JELAJAH URUK dihapus — eksplorasi kini lewat MAIN → Chapter Babylonia */}
           {tile("settings", <Settings2 className="size-4" />, t("settings"), t("settingsSub"))}
-          <BossTestMenu label={t("bossTest")} tile />
+          {/* REVISI v25: TES WORLD BOSS dipindah ke GYM (Latihan) bersama Enkidu */}
         </nav>
         <p className="lobby-hint hidden text-[9px] leading-snug text-primary-foreground/50 pointer-fine:block">{t("controls")}</p>
       </aside>
@@ -1108,61 +1099,28 @@ function MainMenu() {
             {panel === "settings" && <SettingsPanel />}
             {panel === "practice" && <div dir="ltr"><PracticePanel /></div>}
             {panel === "chapter" && (
-              <>
-                <div className="lobby-chapters lobby-chapter-row w-full gap-2.5">
-                  {CHAPTERS.map((c) => {
-                    const open = chapterUnlocked(c, cleared, data.highestWave);
-                    const done = cleared.includes(c.id);
-                    const last = data.lastWave >= c.from && data.lastWave <= c.to && data.lastWave > c.from ? data.lastWave : 0;
-                    const range = c.from === c.to ? `${t("floor")} ${c.from}+` : `${t("floors")} ${c.from}–${c.to}`;
-                    const card = CHAPTER_CARDS[c.id] ?? CHAPTER_CARDS[1]!;
-                    const Icon = card.icon;
-                    return (
-                      <div key={c.id}
-                        role={open ? "button" : undefined}
-                        tabIndex={open ? 0 : -1}
-                        aria-disabled={!open}
-                        onClick={open ? () => startChapterAt(c, c.from) : undefined}
-                        onKeyDown={open ? (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); startChapterAt(c, c.from); } } : undefined}
-                        className={`chapter-card relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-linear-to-br p-3 text-start transition ${card.tint} ${open ? "cursor-pointer shadow-[0_0_18px_rgba(251,191,36,0.18)] hover:brightness-110 active:scale-[0.98]" : "cursor-not-allowed opacity-55 grayscale"}`}>
-                        <div className="flex items-center gap-2.5">
-                          <div className="tob-icon flex size-11 shrink-0 items-center justify-center rounded-xl">
-                            {open ? <Icon className="size-5" /> : <Lock className="size-4 text-primary-foreground/70" />}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[9px] font-bold tracking-[0.28em] uppercase opacity-90">{c.id === 7 ? t("secret") : `${t("chapter")} ${card.title.replace("Chapter ", "")}`}</p>
-                            <p className="flex items-center gap-1 font-display text-sm leading-tight font-black text-primary-foreground">
-                              {t(card.key)} {done && <CheckCircle2 className="size-3.5 shrink-0 text-holy" />}
-                            </p>
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-primary-foreground/70">{range} · {t("boss")}: {c.boss}{done ? ` · ${t("cleared")}` : ""}</p>
-                        {open ? (
-                          <div className="mt-auto flex flex-col gap-1">
-                            <button type="button" onClick={(ev) => { ev.stopPropagation(); startChapterAt(c, c.from); }}
-                              className="tob-play flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#fff2c4]/50 px-3 py-2 font-display text-[10px] font-black tracking-[0.15em] text-ink active:scale-95">
-                              <Swords className="size-3.5" /> {t("enter")}
-                            </button>
-                            {last > 0 && (
-                              <button type="button" onClick={(ev) => { ev.stopPropagation(); startChapterAt(c, last); }}
-                                className="w-full rounded-lg border border-primary-foreground/30 bg-ink/60 px-3 py-1.5 font-display text-[10px] font-black text-primary-foreground active:scale-95">
-                                {t("resume")} {last}
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <p className="mt-auto rounded-lg border border-primary-foreground/20 bg-ink/60 px-2 py-2 text-center font-display text-[9px] font-black tracking-wider text-primary-foreground/75">
-                            {t("locked")}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
+              // REVISI v25: MODE LANTAI 1–100 DINONAKTIFKAN SEMENTARA. Data kroco, mini boss, elite & world boss tetap utuh
+              //  di rules.ts/engine.ts (CHAPTERS, ENEMY_STATS, BOSSES, …) sebagai DATA CADANGAN — hanya tidak ditampilkan.
+              //  Satu-satunya chapter: BABYLONIA → Eksplorasi Kota Uruk.
+              <div className="flex flex-col gap-2.5">
+                <div role="button" tabIndex={0}
+                  onClick={() => { initAudio(); withLoading(LG("Chapter Babylonia"), LG("Eksplorasi Kota Uruk"), () => beginExplore()); }}
+                  onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); initAudio(); withLoading(LG("Chapter Babylonia"), LG("Eksplorasi Kota Uruk"), () => beginExplore()); } }}
+                  className="chapter-card relative flex cursor-pointer flex-col gap-2 overflow-hidden rounded-2xl border border-[#ffd257]/50 bg-linear-to-br from-[#3a2a10]/80 via-ink/70 to-[#0e1a3a]/80 p-3 text-start shadow-[0_0_18px_rgba(251,191,36,0.18)] transition hover:brightness-110 active:scale-[0.98]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="tob-icon flex size-11 shrink-0 items-center justify-center rounded-xl"><Compass className="size-5" /></div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[9px] font-bold tracking-[0.28em] uppercase opacity-90">{LG("Chapter Babylonia")}</p>
+                      <p className="font-display text-sm leading-tight font-black text-primary-foreground">{LG("Eksplorasi Kota Uruk")}</p>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-primary-foreground/70">{LG("Istana Raja Gilgamesh, Kuil Agung Anu, pasar & ladang")}</p>
+                  <button type="button" onClick={(ev) => { ev.stopPropagation(); initAudio(); withLoading(LG("Chapter Babylonia"), LG("Eksplorasi Kota Uruk"), () => beginExplore()); }}
+                    className="tob-play mt-auto flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#fff2c4]/50 px-3 py-2 font-display text-[10px] font-black tracking-[0.15em] text-ink active:scale-95">
+                    <Compass className="size-3.5" /> {t("enter")}
+                  </button>
                 </div>
-                {!chapterUnlocked(CHAPTERS[CHAPTERS.length - 1]!, cleared, data.highestWave) && (
-                  <p className="mt-2 text-center text-[10px] text-primary-foreground/60">{t("lockedHint")}</p>
-                )}
-              </>
+              </div>
             )}
           </div>
         </section>
