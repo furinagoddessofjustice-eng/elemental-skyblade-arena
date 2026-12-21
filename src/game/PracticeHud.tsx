@@ -4,9 +4,9 @@ import { L } from "./i18nGame";
 import { useSettings } from "./settings";
 import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Map as MapIcon, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
 import { CX, CZ, PALACE, riverPath, toWorld, WALL_R, EXPLORE_R, OASIS_R, CDX, CDZ, GATE_D } from "./urukWorld";
-import { ENKIDU, HEROES } from "./rules";
+import { ARENA_NAMES, ENKIDU, GYM_BOSS_STAGES, HEROES, bossDef, bossType, worldArena } from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginPractice, leavePractice, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
+import { beginPractice, beginWorldBoss, leavePractice, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
 import { withLoading } from "./loading";
 
 const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
@@ -47,6 +47,24 @@ export function PracticePanel() {
           <span className="block text-[10px] text-primary-foreground/70">{L("Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 8× World Boss.")}</span>
         </span>
       </button>
+      {/* REVISI v25: aset WORLD BOSS dimigrasikan ke GYM — pilih lawan, tidak harus Enkidu saja */}
+      <p className="mt-1 flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-holy uppercase"><Shield className="size-3.5" /> {L("Lawan World Boss")}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {GYM_BOSS_STAGES.map((stage) => {
+          const boss = bossDef(bossType(stage));
+          const arena = L(ARENA_NAMES[worldArena(stage)] ?? "");
+          return (
+            <button key={stage} type="button" onClick={() => withLoading(boss.name, arena, () => beginWorldBoss(stage))}
+              className="flex items-center gap-3 rounded-xl border border-primary-foreground/25 bg-primary-foreground/5 px-3 py-2.5 text-left active:scale-[0.98]">
+              <Swords className="size-5 shrink-0 text-holy" />
+              <span className="min-w-0">
+                <span className="block font-display text-[13px] font-black tracking-wider">{boss.name}</span>
+                <span className="block truncate text-[10px] text-primary-foreground/65">{arena}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
