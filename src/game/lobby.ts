@@ -1,4 +1,4 @@
-// LOBBY: daftar lagu tema lobby (10 lagu Timur Tengah & Babilonia) + pemandangan arena yang menjadi latar lobby.
+// LOBBY: daftar lagu tema lobby (REVISI v22: 8 lagu darbuka ceria) + pemandangan arena yang menjadi latar lobby.
 // File ini sengaja TANPA dependensi audio/three agar bisa dibaca HUD, Game & audio sekaligus.
 import { create } from "zustand";
 import { useSettings } from "./settings";
@@ -19,16 +19,13 @@ export const LOBBY_TRACK_SECONDS = 180;
 /** REVISI: `file` = rekaman audio berlisensi milik pemain (taruh di public/music/). Bila file belum ada,
  *  diputar komposisi orisinal pengganti bernuansa ceria (seruling + darbuka) agar lobby tetap berbunyi. */
 export const LOBBY_TRACK_INFO: { name: string; culture: Culture; file?: string }[] = [
-  { name: "Gates of Uruk", culture: "babylonian" },
-  { name: "Hanging Gardens", culture: "babylonian" },
   { name: "Caravan of the Darbuka", culture: "desert" },
-  { name: "Whirling Dervish", culture: "sufi" },
-  { name: "Nights of Baghdad", culture: "sufidb" },
   { name: "Bazaar of Uruk", culture: "desert" },
-  { name: "Sands of Rub' al Khali", culture: "sufidb" },
-  { name: "Daughter of the Nile", culture: "sufidb" },
-  { name: "Rose of Damascus", culture: "sufi" },
   { name: "Oasis Dabke", culture: "desert" },
+  { name: "Darbuka Bazaar Fiesta", culture: "desert" },
+  { name: "Desert Drum Rally", culture: "desert" },
+  { name: "Tigris Tabla Groove", culture: "desert" },
+  { name: "Uruk Street Parade", culture: "desert" },
   { name: "Whirling of Leaves and Petals", culture: "sufidb", file: "/music/whirling-of-leaves-and-petals.mp3" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
