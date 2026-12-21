@@ -1389,26 +1389,10 @@ const Lg = { G: [43, 59, 62, 67], Ab: [44, 60, 63, 68], A7: [45, 61, 64, 69], Bb
 /** REVISI v20: akor "bordun" kwint (tanpa terts) untuk maqam ber-¼ nada (bayati, saba, rast) → tidak bentrok dengan Eq/Bq. */
 const Ld = { Dd: [50, 57, 62, 69], Gd: [43, 55, 62, 67], Cd: [48, 55, 60, 67], Bbd: [46, 53, 58, 65], Ad: [45, 57, 60, 69], Fd: [41, 53, 60, 65],
   Eh: [52, 64, 68, 71], Fh: [53, 65, 69, 72] };
-/** REVISI v20: 10 lagu lobby bernuansa Timur Tengah & Babilonia. SEMUA berdurasi sama persis (LOBBY_TRACK_SECONDS = 3:00):
+/** REVISI v22: 8 lagu lobby darbuka ceria. SEMUA berdurasi sama persis (LOBBY_TRACK_SECONDS = 3:00):
  *  jumlah birama tiap lagu disesuaikan dengan tempo-nya (tempo dibulatkan sedikit agar pas 180 dtk). */
 const LOBBY_THEMES: Theme[] = [
-  // 0 · BABYLONIAN — Gates of Uruk (C hijaz): ney lembut di atas lira Ur, paduan suara kuil, timpani & gong perunggu
-  { bpm: 72, chords: [Lc.C, Lc.C, Lc.Db, Lc.C, Lc.Fm, Lc.Db, Lc.C, Lc.C, Lg.Bbm, Lc.Fm, Lc.Db, Lc.C, Lc.Fm, Lc.Db, Lc.C, Lc.C], bass: "0...0...", bassType: "triangle", bassVol: 0.055,
-    melody: ["C5 . . . Db5 . E5 .", "F5 . E5 . Db5 . C5 .", "Db5 . . F5 E5 . Db5 .", "C5 . . . - . . .",
-             "F5 . G5 . Ab5 . G5 F5", "E5 . F5 . Db5 . . .", "E5 . F5 G5 . . E5 .", "C5 . . . - . G4 .",
-             "Bb4 . C5 . Db5 . F5 .", "Ab5 . G5 F5 E5 . F5 .", "Db5 . E5 . F5 . G5 .", "E5 . . . - . . .",
-             "C6 . Bb5 . Ab5 . G5 .", "F5 . Ab5 . G5 . Db5 .", "E5 . F5 . E5 . Db5 .", "C5 . . . - . . ."],
-    lead: "neyS", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "lyre", arpVol: 0.026, pad: "choir", padVol: 0.016,
-    drums: { timp: "x.......", d: "....D..." }, fill: { timp: "x...x.x.", d: "D...D.TT" }, gongEvery: 8 },
-  // 1 · BABYLONIAN — Hanging Gardens (A nahawand): qanun bertremolo, oud mengalun, gesek hangat, darbuka lembut
-  { bpm: 84, chords: [Lc.Am, Lc.Am, Lc.Dm, Lg.E, Lc.F, Lc.Dm, Lg.E, Lc.Am, Lc.F, Lc.G, Lc.C, Lc.Am, Lc.Dm, Lg.E, Lc.Am, Lc.Am], bass: "0...0.0.", bassType: "triangle", bassVol: 0.05,
-    melody: ["E5 . A5 . B5 . C6 .", "B5 . A5 . G#5 . A5 .", "F5 . A5 . D6 . C6 B5", "B5 . . . G#5 . E5 .",
-             "A5 . C6 . F6 . E6 D6", "D6 . C6 . A5 . F5 .", "G#5 . A5 . B5 . D6 .", "C6 . B5 . A5 . . .",
-             "C6 . A5 . F5 . A5 .", "B5 . G5 . D5 . G5 .", "E5 . G5 . C6 . E6 .", "D6 . C6 . A5 . . .",
-             "F5 . A5 . D6 . F6 .", "E6 . D6 . B5 . G#5 .", "A5 . B5 C6 B5 . G#5 .", "A5 . . . - . . ."],
-    lead: "qanun", leadVol: 0.06, arp: "01210121", arpInst: "oud", arpVol: 0.022, pad: "strings", padVol: 0.016,
-    drums: { db: "D...k.T...D.T.k." }, fill: { db: "D.TkT.TkD.TkTkTT" } },
-  // 2 · DESERT · DARBUKA (request) — Caravan of the Darbuka (D hijaz, irama maqsum): darbuka & riq berderap,
+  // 0 · DESERT · DARBUKA (request) — Caravan of the Darbuka (D hijaz, irama maqsum): darbuka & riq berderap,
   //     ostinato oud, qanun & ney bersahutan melintasi bukit pasir di bawah bintang
   { bpm: 104, chords: [Lc.D, Lc.D, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.D, Lc.D, Lc.Bb, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.Eb, Lc.D, Lc.D], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
     melody: ["D5 . Eb5 F#5 G5 . F#5 Eb5", "D5 . . . A4 . D5 .", "Eb5 . F#5 . G5 . A5 Bb5", "A5 . G5 F#5 Eb5 . D5 .",
@@ -1417,27 +1401,7 @@ const LOBBY_THEMES: Theme[] = [
              "C6 . Bb5 A5 G5 . Eb5 .", "G5 . Bb5 . Eb6 . D6 C6", "Bb5 A5 G5 F#5 Eb5 . F#5 .", "D5 . . . - . D5 ."],
     lead: "qanun", leadVol: 0.058, arp: "0.10.12.", arpInst: "oud", arpVol: 0.026, pad: "strings", padVol: 0.012,
     drums: { db: "D.T.k.T.D.k.T.k.", rq: "x.x.X.x.x.x.X.x.", k: "x...x..." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
-  // 3 · SUFI — Whirling Dervish (G hijaz): ney sufi yang khusyuk, santur, paduan suara & daf berdenyut seperti tarian berputar
-  { bpm: 92, chords: [Lg.G, Lg.G, Lg.Ab, Lg.G, Lc.Cm, Lg.Ab, Lg.G, Lg.G, Lc.Fm, Lc.Cm, Lg.Ab, Lg.G, Lc.Cm, Lg.Ab, Lg.G, Lg.G], bass: "0..0..0.", bassType: "triangle", bassVol: 0.055,
-    melody: ["G4 . . . Ab4 . B4 .", "C5 . B4 . Ab4 . G4 .", "Ab4 . . C5 B4 . Ab4 .", "G4 . . . - . . .",
-             "C5 . D5 . Eb5 . D5 C5", "B4 . C5 . Ab4 . . .", "B4 . C5 D5 . . B4 .", "G4 . . . - . D5 .",
-             "F5 . Eb5 . D5 . C5 .", "Eb5 . D5 C5 B4 . C5 .", "Ab4 . B4 . C5 . D5 .", "B4 . . . - . . .",
-             "G5 . F5 . Eb5 . D5 .", "C5 . Eb5 . D5 . Ab4 .", "B4 . C5 . B4 . Ab4 .", "G4 . . . - . . ."],
-    lead: "neyS", leadVol: 0.065, arp: "0-1-2-1-", arpInst: "santur", arpVol: 0.022, pad: "choir", padVol: 0.018,
-    drums: { t: "X..x..x.", h: "....x..." }, fill: { t: "X..xx.xx" } },
-  // ===== REVISI v21: 6 lagu (4–9) DIROMBAK jadi INSTRUMENTAL SUFI yang lembut & menenangkan, darbuka pelan ala
-  //  Timur Tengah (tanpa vokal). Nuansa terinspirasi suasana kota hutan-gurun yang hangat & mengalun (bukan salinan
-  //  lagu mana pun): ney lembut / qanun / oud tremolo memimpin, santur & harpa berdenting, gesek hangat,
-  //  darbuka LEMBUT + daf berdenyut pelan, gema ruang lebih luas.
-  // 4 · SUFI · DARBUKA — Nights of Baghdad (D nahawand): ney lembut di atas petikan oud hangat, baladi pelan
-  { bpm: 76, chords: [Lc.Dm, Lc.Dm, Lc.Gm, Lg.A7, Lc.Bb, Lc.Gm, Lg.A7, Lc.Dm, Lc.F, Lc.C, Lc.Dm, Lc.Bb, Lc.Gm, Lg.A7, Lc.Dm, Lc.Dm], bass: "0...0...", bassType: "triangle", bassVol: 0.045,
-    melody: ["A4 . D5 . E5 . F5 .", "E5 . D5 . . . A4 .", "Bb4 . D5 . G5 . F5 E5", "E5 . . . C#5 . A4 .",
-             "D5 . F5 . Bb5 . A5 G5", "G5 . F5 . E5 . D5 .", "E5 . F5 . E5 . C#5 .", "D5 . . . - . . .",
-             "A5 . . . C6 . A5 .", "G5 . E5 . C5 . E5 .", "F5 . E5 . D5 . F5 .", "D5 . . . Bb4 . . .",
-             "G5 . Bb5 . A5 . G5 .", "F5 . E5 . C#5 . E5 .", "D5 . E5 F5 E5 . D5 .", "D5 . . . - . . ."],
-    lead: "neyS", leadVol: 0.06, arp: "0-1-2-1-", arpInst: "oudS", arpVol: 0.03, pad: "strings", padVol: 0.012,
-    drums: { db: "D...k.T.D...T...", df: "x...x..." }, fill: { db: "D...k.T.D.k.T.kT" }, soft: true, wet: 0.32 },
-  // 5 · DESERT · DARBUKA — Bazaar of Uruk (A hijaz kar, irama maqsum cepat): oud & qanun berlari, riq bergemerincing,
+  // 1 · DESERT · DARBUKA — Bazaar of Uruk (A hijaz kar, irama maqsum cepat): oud & qanun berlari, riq bergemerincing,
   //     darbuka berderap seperti keramaian pasar — REVISI: tidak lagi pelan ala Sufi
   { bpm: 112, chords: [Lc.A, Lc.A, Lc.Dm, Lc.A, Lc.Gm, Lc.Dm, Lc.A, Lc.A, Lc.F, Lc.Gm, Lc.A, Lc.Dm, Lc.Gm, Lc.Bb, Lc.A, Lc.A], bass: "0.00.0.0", bassType: "triangle", bassVol: 0.055,
     melody: ["A4 Bb4 C#5 . D5 . C#5 Bb4", "A4 . . E5 . . A4 .", "D5 E5 F5 . A5 . F5 E5", "E5 F5 E5 D5 C#5 . A4 .",
@@ -1446,31 +1410,7 @@ const LOBBY_THEMES: Theme[] = [
              "G5 F5 E5 . D5 . Bb4 .", "D5 . F5 . Bb5 . A5 G5", "F5 E5 D5 C#5 Bb4 . C#5 .", "A4 . . . - . A4 ."],
     lead: "oud", leadVol: 0.06, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.01,
     drums: { db: "D.T.k.T.D.kkT.k.", rq: "x.x.X.x.x.x.X.xx", k: "x...x..." }, fill: { db: "D.TkTkTkD.TkTkTT", rq: "x.x.X.x.XxXxX.X." } },
-  // 6 · SUFI · DARBUKA — Sands of Rub' al Khali (E hijaz): oud tremolo lembut memimpin, santur berkilau, saidi pelan
-  { bpm: 80, chords: [Lc.E, Lc.E, Ld.Fh, Lc.E, Lc.Am, Lc.Dm, Ld.Fh, Lc.E, Lc.Am, Lc.G, Ld.Fh, Lc.E, Lc.Dm, Lc.Am, Ld.Fh, Lc.E], bass: "0...0.0.", bassType: "triangle", bassVol: 0.045,
-    melody: ["E5 . F5 . G#5 . . .", "A5 . G#5 . F5 . E5 .", "F5 . A5 . C6 . A5 .", "G#5 . . . E5 . . .",
-             "A5 . B5 . C6 . B5 A5", "F5 . A5 . D6 . C6 .", "A5 . G#5 . F5 . A5 .", "E5 . . . - . . .",
-             "C6 . B5 . A5 . . .", "D6 . B5 . G5 . . .", "C6 . A5 . F5 . A5 .", "G#5 . . . - . . .",
-             "F5 . A5 . D6 . . .", "C6 . B5 . A5 . E5 .", "F5 . G#5 . A5 . F5 .", "E5 . . . - . . ."],
-    lead: "oudT", leadVol: 0.05, arp: "0.1.2.1.", arpInst: "santur", arpVol: 0.016, pad: "strings", padVol: 0.012,
-    drums: { db: "D...T...D.D.T...", df: "x...x..." }, fill: { db: "D...T...D.D.T.kT" }, soft: true, wet: 0.3 },
-  // 7 · SUFI · DARBUKA — Daughter of the Nile (D hijaz): qanun bertremolo halus, harpa, paduan suara, maqsum pelan
-  { bpm: 72, chords: [Lc.D, Lc.D, Lc.Eb, Lc.D, Lc.Gm, Lc.Cm, Lc.D, Lc.D, Lc.Bb, Lc.Gm, Lc.Eb, Lc.D, Lc.Cm, Lc.Gm, Lc.Eb, Lc.D], bass: "0...0...", bassType: "triangle", bassVol: 0.045,
-    melody: ["D5 . Eb5 . F#5 . . .", "G5 . F#5 . Eb5 . D5 .", "Eb5 . G5 . Bb5 . G5 .", "F#5 . . . D5 . . .",
-             "G5 . A5 . Bb5 . . .", "C6 . Bb5 . G5 . Eb5 .", "F#5 . G5 . F#5 . Eb5 .", "D5 . . . - . . .",
-             "D6 . . . C6 . Bb5 .", "A5 . G5 . Bb5 . . .", "G5 . Bb5 . Eb6 . D6 .", "A5 . . . F#5 . . .",
-             "G5 . Eb5 . C5 . Eb5 .", "D5 . G5 . Bb5 . A5 .", "G5 . F#5 . Eb5 . F#5 .", "D5 . . . - . . ."],
-    lead: "qanun", leadVol: 0.052, arp: "0-1-2-1-", arpInst: "harp", arpVol: 0.02, pad: "choir", padVol: 0.014,
-    drums: { db: "D.T...T.D...T...", df: "x...x..." }, fill: { db: "D.T...T.D.k.T.kT" }, soft: true, wet: 0.32 },
-  // 8 · SUFI — Rose of Damascus (G nahawand): ney lembut, qanun menjawab, gesek hangat, darbuka pelan
-  { bpm: 74, chords: [Lc.Gm, Lc.Gm, Lc.Cm, Lc.D, Lc.Eb, Lc.Cm, Lc.D, Lc.Gm, Lc.Bb, Lc.F, Lc.Gm, Lc.Eb, Lc.Cm, Lc.D, Lc.Gm, Lc.Gm], bass: "0...0...", bassType: "triangle", bassVol: 0.045,
-    melody: ["D5 . . . G5 . A5 .", "Bb5 . A5 . G5 . . .", "C5 . Eb5 . G5 . F5 .", "F#5 . . . D5 . . .",
-             "Eb5 . G5 . Bb5 . . .", "C6 . Bb5 . G5 . Eb5 .", "F#5 . A5 . F#5 . D5 .", "G5 . . . - . . .",
-             "D6 . . . Bb5 . F5 .", "A5 . C6 . A5 . F5 .", "G5 . Bb5 . D6 . Bb5 .", "G5 . . . Eb5 . . .",
-             "Eb5 . G5 . C6 . G5 .", "F#5 . A5 . C6 . A5 .", "Bb5 . A5 . G5 . F#5 .", "G5 . . . - . . ."],
-    lead: "neyS", leadVol: 0.06, arp: "0.1.2.1.", arpInst: "qanun", arpVol: 0.016, pad: "strings", padVol: 0.013,
-    drums: { db: "D...k.T.D...T.k.", df: "x...x..." }, fill: { db: "D...k.T.D.k.T.kT" }, soft: true, wet: 0.32 },
-  // 9 · DESERT · DARBUKA — Oasis Dabke (E hijaz, irama ayyoub/dabke): ney cerah & qanun saling sahut, darbuka & riq lincah
+  // 2 · DESERT · DARBUKA — Oasis Dabke (E hijaz, irama ayyoub/dabke): ney cerah & qanun saling sahut, darbuka & riq lincah
   { bpm: 120, chords: [Lc.E, Lc.E, Lc.Am, Lc.E, Ld.Fh, Lc.E, Lc.Am, Lc.E, Lc.Dm, Lc.Am, Ld.Fh, Lc.E, Lc.Am, Lc.Dm, Ld.Fh, Lc.E], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
     melody: ["E5 F5 G#5 . A5 . G#5 F5", "E5 . B4 . E5 . . .", "A5 . C6 B5 A5 . G#5 .", "F5 G#5 F5 E5 . . E5 .",
              "F5 . A5 . C6 . B5 A5", "G#5 . F5 . E5 . . .", "C6 B5 A5 G#5 A5 . E5 .", "E5 . . . - . B4 .",
@@ -1478,7 +1418,41 @@ const LOBBY_THEMES: Theme[] = [
              "A5 . B5 C6 B5 A5 G#5 .", "F5 . A5 . D6 . C6 B5", "A5 G#5 F5 . E5 . F5 .", "E5 . . . - . E5 ."],
     lead: "neyS", leadVol: 0.062, arp: "01210121", arpInst: "qanun", arpVol: 0.018, pad: "strings", padVol: 0.01,
     drums: { db: "D..kT.T.D..kT.k.", rq: "x.xxX.x.x.xxX.x.", k: "x..x..x." }, fill: { db: "D.kkT.TkD.TkTkTT", rq: "XxXxX.x.XxXxX.X." } },
-  // 10 · PENGGANTI ORISINAL untuk "Whirling of Leaves and Petals" (dipakai HANYA bila file rekaman berlisensi
+  // ===== REVISI v22: SEMUA lagu lobby = DARBUKA CERIA (gaya ikon oranye yang disukai pemain). Lagu Sufi pelan dihapus.
+  //  Tiap lagu beda maqam, irama, tempo & instrumen utama supaya tidak mirip satu sama lain. Semua komposisi orisinal.
+  // 3 · DESERT · DARBUKA — Darbuka Bazaar Fiesta (G hijaz, irama saidi): oud berlari, santur berkilau, riq ramai
+  { bpm: 126, chords: [Lg.G, Lg.G, Lg.Ab, Lg.G, Lc.Cm, Lc.Cm, Lc.Fm, Lg.G, Lc.Cm, Lg.G, Lc.Cm, Lg.G, Lc.Fm, Lg.Ab, Lg.G, Lg.G], bass: "0.0.00.0", bassType: "triangle", bassVol: 0.058,
+    melody: ["G4 Ab4 B4 C5 D5 . C5 B4", "Ab4 . G4 . D5 . G4 .", "Ab4 B4 C5 . Eb5 . D5 C5", "B4 C5 B4 Ab4 G4 . . .",
+             "C5 . Eb5 . G5 F5 Eb5 D5", "Eb5 D5 C5 . B4 . G4 .", "Ab4 . C5 . F5 Eb5 D5 C5", "B4 . . . - . D5 .",
+             "G5 . F5 Eb5 D5 . Eb5 F5", "G5 Ab5 G5 F5 Eb5 . D5 .", "C5 D5 Eb5 . G5 . Eb5 .", "D5 . B4 . G4 . . .",
+             "F5 . Ab5 . G5 F5 Eb5 D5", "Eb5 . C5 . Ab4 . C5 .", "B4 C5 D5 Eb5 D5 C5 B4 .", "G4 . . . - . G4 ."],
+    lead: "oud", leadVol: 0.062, arp: "0.1.2.1.", arpInst: "santur", arpVol: 0.02, pad: "strings", padVol: 0.01,
+    drums: { db: "D.T.k.D.D.k.T.k.", rq: "x.x.X.x.x.x.X.xx", k: "x..x.x.." }, fill: { db: "D.TkTkD.D.TkTkTT", rq: "XxXxX.x.XxXxX.X." } },
+  // 4 · DESERT · DARBUKA — Desert Drum Rally (A nahawand, irama malfuf cepat): biola kaman memimpin, qanun menjawab
+  { bpm: 136, chords: [Lc.Am, Lc.Am, Lc.Dm, Lc.E, Lc.F, Lc.G, Lc.E, Lc.Am, Lc.Am, Lc.E, Lc.F, Lc.G, Lc.Am, Lc.Dm, Lc.E, Lc.Am], bass: "0..0..0.", bassType: "triangle", bassVol: 0.058,
+    melody: ["A5 . E5 . A5 B5 C6 B5", "A5 G#5 A5 . E5 . . .", "D6 . C6 B5 A5 . F5 .", "G#5 A5 B5 . E5 . . .",
+             "F5 G5 A5 . C6 . A5 .", "G5 A5 B5 . D6 . B5 .", "C6 B5 A5 G#5 A5 B5 G#5 .", "A5 . . . - . E5 .",
+             "A5 C6 E6 . D6 C6 B5 A5", "B5 . G#5 . E5 . G#5 .", "C6 . A5 . F5 . A5 .", "B5 C6 D6 . B5 . . .",
+             "E6 D6 C6 B5 A5 . C6 .", "D6 . F6 . E6 D6 C6 B5", "C6 B5 A5 . G#5 . B5 .", "A5 . . . - . A5 ."],
+    lead: "kaman", leadVol: 0.056, arp: "01210121", arpInst: "qanun", arpVol: 0.018, pad: "strings", padVol: 0.009,
+    drums: { db: "D..T..T.D..T..T.", rq: "x.xxX.x.x.xxX.x.", k: "x..x..x." }, fill: { db: "D.TTk.TTD.TkTkTT", rq: "XxXxXxX.XxXxX.X." } },
+  // 5 · DESERT · DARBUKA — Tigris Tabla Groove (C nahawand, maqsum ber-slap): santur memimpin, oud menggerakkan bass
+  { bpm: 118, chords: [Lc.Cm, Lc.G, Lc.Cm, Lc.G, Lc.Fm, Lc.Cm, Lc.G, Lc.Cm, Lc.Eb, Lc.Eb, Lc.Fm, Lc.G, Lc.Cm, Lc.Fm, Lc.G, Lc.Cm], bass: "0.00.0.0", bassType: "triangle", bassVol: 0.056,
+    melody: ["C5 . Eb5 . G5 . Ab5 G5", "F5 Eb5 D5 . B4 . G4 .", "C5 D5 Eb5 F5 G5 . C6 .", "B5 . G5 . D5 . . .",
+             "Ab5 . G5 F5 Eb5 . F5 .", "G5 . Eb5 . C5 . Eb5 .", "D5 Eb5 F5 . B4 . D5 .", "C5 . . . - . G4 .",
+             "Eb5 . G5 . C6 . Bb5 Ab5", "G5 . Eb5 . Bb4 . Eb5 .", "Ab5 G5 F5 . C6 . Ab5 .", "G5 . . . D5 . . .",
+             "C6 B5 C6 . G5 . Eb5 .", "F5 . Ab5 . G5 F5 Eb5 D5", "Eb5 F5 G5 . D5 . B4 .", "C5 . . . - . C5 ."],
+    lead: "santur", leadVol: 0.06, arp: "0.10.12.", arpInst: "oud", arpVol: 0.026, pad: "strings", padVol: 0.01,
+    drums: { db: "D.TSk.T.D.kST.k.", rq: "x...X...x...X.x.", k: "x...x..." }, fill: { db: "D.TSTkTkD.SkTkSS", rq: "x.x.X.x.XxXxX.X." } },
+  // 6 · DESERT · DARBUKA — Uruk Street Parade (F ajam/mayor, irama ayyoub): seruling riang, qanun, darbuka & riq pawai
+  { bpm: 128, chords: [Lc.F, Lc.F, Lc.Bb, Lc.C, Lc.Dm, Lc.Bb, Lc.C, Lc.F, Lc.F, Lc.C, Lc.Gm, Lc.F, Lc.Bb, Lc.Gm, Lc.C, Lc.F], bass: "0..0.0..", bassType: "triangle", bassVol: 0.055,
+    melody: ["F5 G5 A5 . C6 . A5 F5", "G5 . E5 . C5 . E5 .", "D5 F5 Bb5 . A5 G5 F5 .", "E5 F5 G5 . C5 . . .",
+             "A5 . D6 . C6 Bb5 A5 G5", "F5 . D5 . Bb4 . D5 .", "C5 E5 G5 . Bb5 . G5 E5", "F5 . . . - . C5 .",
+             "A5 Bb5 C6 . F6 . C6 A5", "G5 A5 Bb5 . E6 . C6 .", "D6 C6 Bb5 A5 G5 . Bb5 .", "A5 . F5 . C5 . . .",
+             "Bb5 . D6 . F6 E6 D6 C6", "Bb5 A5 G5 . D5 . G5 .", "C6 Bb5 A5 G5 E5 . G5 .", "F5 . . . - . F5 ."],
+    lead: "flute", leadVol: 0.058, arp: "01210121", arpInst: "qanun", arpVol: 0.02, pad: "strings", padVol: 0.01,
+    drums: { db: "D..kT.D.D..kT.k.", rq: "x.x.X.x.x.x.X.x.", k: "x...x.x." }, fill: { db: "D.kkT.TkD.TkTkTT", rq: "XxXxX.x.XxXxX.X." } },
+  // 7 · PENGGANTI ORISINAL untuk "Whirling of Leaves and Petals" (dipakai HANYA bila file rekaman berlisensi
   //      belum ada di public/music/). Komposisi baru: D mayor-lidia ceria, seruling melompat-lompat seperti daun
   //      tertiup angin, santur berkilau, darbuka & riq ringan — BUKAN salinan melodi lagu mana pun.
   { bpm: 116, chords: [Lc.D, Lc.D, Lc.G, Lc.A, Lc.Bm, Lc.G, Lc.A, Lc.D, Lc.G, Lc.A, Lc.Bm, Lc.D, Lc.Em, Lc.G, Lc.A, Lc.D], bass: "0..0..0.", bassType: "triangle", bassVol: 0.05,
