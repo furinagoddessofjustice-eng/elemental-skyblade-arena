@@ -424,7 +424,7 @@ export function buildCityDetail(
           s = Math.sin(th);
         pts.push([c * rr, s * rr, c * dir, s * dir]);
       }
-      geos.push(foamStrip(pts, CY + 0.2, 1.3));
+      geos.push(foamStrip(pts, W.CITY_WATER_Y + 0.03, 1.3));
     }
     for (const a of C.spokes)
       for (const sd of [-1, 1]) {
@@ -433,7 +433,7 @@ export function buildCityDetail(
           pts: [number, number, number, number][] = [];
         for (let rr = C.r1 + 0.5; rr <= C.spokeTo; rr += 2)
           pts.push([c * rr - s * sd * C.spokeW, s * rr + c * sd * C.spokeW, s * sd, -c * sd]);
-        geos.push(foamStrip(pts, CY + 0.2, 1.0));
+        geos.push(foamStrip(pts, W.CITY_WATER_Y + 0.03, 1.0));
       }
     const sq = (h: number, dir: number) => {
       const pts: [number, number, number, number][] = [];
@@ -459,7 +459,7 @@ export function buildCityDetail(
           ]);
         }
       }
-      geos.push(foamStrip(pts, CY + 0.2, 1.1));
+      geos.push(foamStrip(pts, W.CITY_WATER_Y + 0.03, 1.1));
     };
     sq(M.i, -1);
     sq(M.o, 1);
@@ -538,48 +538,11 @@ export function buildCityDetail(
     for (const [nf, ns] of sides) {
       const along = (u: number, d: number): [number, number] => [nf * d - ns * u, ns * d + nf * u];
       const len = M.o * 2;
-      // dasar kolam ubin lazuardi gelap
-      {
-        const [f, s] = along(0, mid);
-        put(
-          L,
-          new THREE.BoxGeometry(nf ? wd : len, 0.2, nf ? len : wd),
-          LAPD,
-          P(f, s, CY - 1.7),
-          ROT,
-        );
-      }
-      // undakan terendam (3 anak tangga) menyusuri tepi dalam
-      for (let k = 0; k < 3; k++) {
-        const [f, s] = along(0, M.i + 0.45 + k * 0.9);
-        const hgt = 1.45 - k * 0.42;
-        put(
-          L,
-          new THREE.BoxGeometry(nf ? 0.9 : len - 2, hgt, nf ? len - 2 : 0.9),
-          k % 2 ? STONE : 0xb8a07a,
-          P(f, s, CY - 1.6 + hgt / 2),
-          ROT,
-        );
-      }
-      // bingkai ubin lazuardi + garis emas (tepi dalam & luar)
-      for (const d of [M.i - 0.45, M.o + 0.45]) {
-        const [f, s] = along(0, d);
-        const ln = d * 2 + 0.9;
-        put(
-          L,
-          new THREE.BoxGeometry(nf ? 0.9 : ln, 0.32, nf ? ln : 0.9),
-          LAP,
-          P(f, s, CY + 0.02),
-          ROT,
-        );
-        put(
-          L,
-          new THREE.BoxGeometry(nf ? 0.95 : ln, 0.07, nf ? ln : 0.95),
-          GLD,
-          P(f, s, CY + 0.36),
-          ROT,
-        );
-      }
+      // REVISI v23: dasar, undakan & bingkai parit lama (bertumpuk di sudut & menutup jembatan) → urukWater
+      void along;
+      void len;
+      void mid;
+      void wd;
     }
     // PANCURAN SINGA EMAS: kepala singa di tepi dalam memancurkan air melengkung ke kolam
     const arcs: THREE.BufferGeometry[] = [];
@@ -611,7 +574,7 @@ export function buildCityDetail(
       for (let k = 0; k <= 10; k++) {
         const u = k / 10;
         const [ax, , az] = P(f + nf * (0.95 + u * 3.2), s + ns * (0.95 + u * 3.2), 0);
-        pts.push(new THREE.Vector3(ax, CY + 1.15 + u * 0.5 - u * u * 1.45, az));
+        pts.push(new THREE.Vector3(ax, CY + 1.15 + u * 0.7 - u * u * (2.3 + 0.7), az)); // REVISI v23: jatuh ke muka air yang lebih rendah
       }
       arcs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.09, 6, false));
     }
@@ -649,7 +612,7 @@ export function buildCityDetail(
         );
         refl.userData["fire"] = true;
         const [rx, , rz] = P(f - sf * 4.2, s - ss * 4.2, 0);
-        refl.position.set(rx, CY + 0.24, rz);
+        refl.position.set(rx, W.CITY_WATER_Y + 0.06, rz);
         refl.rotation.set(-PI / 2, 0, Math.atan2(sf, ss) + CITY_ROT);
         group.add(refl);
         const ph = r() * 10;
@@ -843,7 +806,7 @@ export function buildCityDetail(
       const [x, , z] = P(f, s, 0);
       const sc = 0.6 + rl() * 0.8;
       _m.compose(
-        _p.set(x, CY + 0.215 + i * 0.00001, z),
+        _p.set(x, W.CITY_WATER_Y + 0.035 + i * 0.00001, z),
         _q.setFromAxisAngle(up, rl() * TAU),
         _s.set(sc, 1, sc),
       );
@@ -852,7 +815,7 @@ export function buildCityDetail(
     fls.forEach(([f, s], i) => {
       const [x, , z] = P(f + 0.15, s + 0.1, 0);
       _m.compose(
-        _p.set(x, CY + 0.22, z),
+        _p.set(x, W.CITY_WATER_Y + 0.04, z),
         _q.setFromAxisAngle(up, rl() * TAU),
         _s.set(1.1, 1.1, 1.1),
       );
@@ -987,10 +950,10 @@ export function buildCityDetail(
       }
     };
     // kanal melingkar: 4 dermaga di tepi luar (r1) menjorok ke air
-    for (const a of [PI / 4 + 0.22, -PI / 4 - 0.22, (3 * PI) / 4 - 0.18, (-3 * PI) / 4 + 0.18]) {
+    for (const a of W.CANAL_DOCKS) {
       const c = Math.cos(a),
         s = Math.sin(a);
-      dock(c * (C.r1 + 1.2), s * (C.r1 + 1.2), -c, -s, 5.2, CY + 0.32, () => CY - 1.6, CY + 0.18);
+      dock(c * (C.r1 + 1.2), s * (C.r1 + 1.2), -c, -s, 5.2, CY + 0.32, () => W.CHANNEL_FLOOR, W.CITY_WATER_Y);
     }
     // Eufrat: dermaga di tepi kota, dekat jembatan sungai
     for (const b of W.RIVER_BRIDGES)
