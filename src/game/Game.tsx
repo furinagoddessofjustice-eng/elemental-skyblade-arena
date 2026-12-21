@@ -217,7 +217,7 @@ function lobbyCamera(dt: number, c: THREE.PerspectiveCamera) {
     _lp.lerp(_lp2, w); _ll.lerp(_ll2, w);
   }
   if (!lobS.init) { lobS.pos.copy(_lp); lobS.look.copy(_ll); lobS.init = true; }
-  const k = 1 - Math.exp(-3 * Math.min(dt, 0.05));
+  const k = 1 - Math.exp(-2.2 * Math.min(dt, 0.05));
   lobS.pos.lerp(_lp, k); lobS.look.lerp(_ll, k);
   c.position.copy(lobS.pos); c.lookAt(lobS.look);
 }
@@ -562,6 +562,10 @@ function Scene({
   const lobbySwapAt = useRef(0);
   const lobbyOpenAt = useRef(0);
   const xcam = useRef(0);
+  // REVISI v22: kamera MULUS — dt diratakan (HP sering memberi jarak frame tak rata → sorot "ceket-ceket") &
+  // sudut putar kamera dihaluskan (geser jari langsung memutar kamera secara patah).
+  const camDt = useRef(1 / 60);
+  const camAng = useRef({ yaw: 0, pitch: 0, init: false });
   /** REVISI: Enuma Elish Gilgamesh terbang lebih tinggi — kamera mundur agar Gilgamesh & ledakan terlihat utuh. */
   const gcam = useRef(0);
   const rideCine = useRef(0);
@@ -655,7 +659,17 @@ function Scene({
     const worldBoss = game.enemies.find((e) => e.kind === 2 && e.boss >= 3 && !e.dead);
     const bossDistance = worldBoss ? Math.hypot(worldBoss.x - p.x, worldBoss.z - p.z) : 30;
     const bossFraming = worldBoss ? Math.max(0, 1 - bossDistance / 32) : 0;
-    const k = 1 - Math.exp(-CAM_FOLLOW * dt);
+    camDt.current += (Math.min(dt, 0.1) - camDt.current) * 0.25;
+    const cdt = camDt.current;
+    const k = 1 - Math.exp(-CAM_FOLLOW * cdt);
+    const ca = camAng.current;
+    if (!ca.init || game.phase !== "playing") { ca.yaw = cam.yaw; ca.pitch = cam.pitch; ca.init = true; }
+    else {
+      const ka = 1 - Math.exp(-22 * cdt);
+      let dy = cam.yaw - ca.yaw;
+      dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+      ca.yaw += dy * ka; ca.pitch += (cam.pitch - ca.pitch) * ka;
+    }
     tgt.current.x += (p.x - tgt.current.x) * k;
     // HERO BARU Xbalaque: saat ulti meteor kamera ikut naik cepat ke luar angkasa & mundur supaya meteor raksasa terlihat utuh
     const xbalSky = game.active === 10 && !!game.xbal.meteor;
@@ -676,12 +690,12 @@ function Scene({
       (1 + gcam.current * 0.85) *
       // Heracles 1,45× lebih tinggi: kamera sedikit mundur agar tubuh & senjatanya tetap utuh di layar
       (game.active === HERC_HERO ? 1.14 : 1);
-    const cp = Math.cos(cam.pitch);
+    const cp = Math.cos(ca.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
-      tgt.current.x + Math.sin(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
-      Math.max(tgt.current.y + Math.sin(cam.pitch) * dist + (Math.random() - 0.5) * sh, 0.4),
-      tgt.current.z + Math.cos(cam.yaw) * cp * dist + (Math.random() - 0.5) * sh,
+      tgt.current.x + Math.sin(ca.yaw) * cp * dist + (Math.random() - 0.5) * sh,
+      Math.max(tgt.current.y + Math.sin(ca.pitch) * dist + (Math.random() - 0.5) * sh, 0.4),
+      tgt.current.z + Math.cos(ca.yaw) * cp * dist + (Math.random() - 0.5) * sh,
     );
     c.lookAt(tgt.current);
     // Lobby: kamera sinematik mengitari arena latar perlahan. REVISI LOBBY v2: latar berganti mengikuti budaya
@@ -693,7 +707,7 @@ function Scene({
         if (!lb.curtain) { useLobby.setState({ curtain: true }); lobbySwapAt.current = t + 0.6; }
         else if (t >= lobbySwapAt.current) { lobbyScene.current = lb.scene; lobbyOpenAt.current = t + 0.45; }
       } else if (lb.curtain && t >= lobbyOpenAt.current) useLobby.setState({ curtain: false });
-      if (lobbyScene.current === 7) lobbyCamera(dt, c);
+      if (lobbyScene.current === 7) lobbyCamera(cdt, c);
       else {
         const lc = LOBBY_CAM[lobbyScene.current] ?? LOBBY_CAM[4]!;
         const ly = cam.yaw;
@@ -1158,6 +1172,7 @@ export default function GameScreen() {
         cam,
         begin,
         bossTest: beginWorldBoss,
+        explore: beginExplore,
         sim(seconds: number) {
           for (let i = 0; i < seconds * 60; i++) step(game, input, 1 / 60);
         },
@@ -1258,7 +1273,7 @@ export default function GameScreen() {
             frameloop="never"
             flat
             dpr={1}
-            camera={{ fov: 55, near: 0.1, far: 1200, position: [0, 5, 10] }}
+            camera={{ fov: 55, near: 0.3, far: 3000, position: [0, 5, 10] }}
             gl={{ antialias: aa, powerPreference: "high-performance" }}
             onCreated={({ gl }) => {
               // REVISI ANTI-CRASH: bila GPU HP kehabisan memori, WebGL "hilang" → tampilkan layar pemulihan, bukan layar putih
