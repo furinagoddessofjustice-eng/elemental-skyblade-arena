@@ -661,12 +661,13 @@ export function buildPalaceComplex(
         4.6,
       );
       // bordes rata di puncak
+      // REVISI v22: bordes lebar menyambung sampai tepi tangga agung (tidak ada lubang di tengah)
       B.box(
         "pave",
         fm,
-        sd * (st.s1 - W.SIDE_LANDING / 2),
+        (sd * (st.s1 + W.ZIG.stair.w)) / 2,
         base,
-        W.SIDE_LANDING,
+        st.s1 - W.ZIG.stair.w,
         CY + st.top - base,
         dw,
         0xf6eee4,
@@ -845,6 +846,7 @@ export function buildPalaceComplex(
     }
   }
   // ---- 2 TAMAN GANTUNG (reskin HD)
+  const GW: THREE.BufferGeometry[] = [];
   for (const gd of W.GARDENS) {
     let prevT = 0;
     gd.tiers.forEach((t, i) => {
@@ -894,6 +896,64 @@ export function buildPalaceComplex(
     const topT = gd.tiers[gd.tiers.length - 1]!.top;
     const [px, , pz] = P(gd.f, gd.s, 0);
     swayP.add(px, CY + topT, pz, 8, r, 0.9);
+    // REVISI v22: AIR TAMAN GANTUNG — tiap teras punya saluran air keliling berbatas batu kapur & tutup emas, air terjun
+    //  kecil mengalir dari teras atas ke teras bawah di muka depan, dan kolam penampung berbingkai di kaki taman.
+    gd.tiers.forEach((t, i) => {
+      const yT = CY + t.top,
+        c = t.half - 1.5,
+        cw = 1.1;
+      for (const [nf, ns] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const len = c * 2 + cw;
+        const ff = gd.f + nf * c,
+          ss = gd.s + ns * c;
+        const wsz = nf ? len : cw,
+          dfz = nf ? cw : len;
+        put(GW, new THREE.BoxGeometry(wsz, 0.06, dfz), 0x3a9cc8, P(ff, ss, yT + 0.2), ROT);
+        // pembatas: batu kapur di kedua tepi + tutup emas
+        for (const e of [-1, 1]) {
+          const ef = ff + nf * e * (cw / 2 + 0.17),
+            es = ss + ns * e * (cw / 2 + 0.17);
+          B.box("lime", ef, es, yT - 0.02, nf ? len + 0.68 : 0.34, 0.5, nf ? 0.34 : len + 0.68);
+          B.box("gold", ef, es, yT + 0.48, nf ? len + 0.72 : 0.38, 0.07, nf ? 0.38 : len + 0.72);
+        }
+      }
+      // air terjun di muka depan (+f) dari teras ini ke teras di bawahnya / tanah
+      const yLow = i ? CY + gd.tiers[i - 1]!.top + 0.2 : CY + 0.2;
+      put(GW, new THREE.BoxGeometry(2.6, yT + 0.2 - yLow, 0.14), 0x7cc8e8, P(gd.f + t.half + 0.12, gd.s, (yT + 0.2 + yLow) / 2), ROT);
+      B.box("gold", gd.f + t.half + 0.25, gd.s, yT - 0.1, 3.2, 0.3, 0.5);
+    });
+    // kolam penampung di kaki taman (depan)
+    {
+      const h0 = gd.tiers[0]!.half,
+        pf = gd.f + h0 + 2.6;
+      put(GW, new THREE.BoxGeometry(7, 0.06, 4), 0x3a9cc8, P(pf, gd.s, CY + 0.42), ROT);
+      for (const e of [-1, 1]) {
+        B.box("lime", pf + e * 2.2, gd.s, CY - 0.3, 7.8, 0.85, 0.4);
+        B.box("lime", pf, gd.s + e * 3.7, CY - 0.3, 0.4, 0.85, 4.8);
+      }
+      B.box("lapis", pf, gd.s, CY - 0.3, 7, 0.5, 4);
+    }
+  }
+  if (GW.length) {
+    const gwm = new THREE.Mesh(
+      merge(GW),
+      new THREE.MeshPhongMaterial({
+        vertexColors: true,
+        emissive: 0x0c2a3c,
+        shininess: 90,
+        specular: 0x9fd8ff,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      }),
+    );
+    gwm.renderOrder = 2;
+    group.add(gwm);
   }
   B.build(group);
   // ---- api obor (dibatasi agar draw call tetap hemat)
@@ -1160,9 +1220,11 @@ export function buildThroneHallInterior(
   }
   // --- karpet kerajaan merah berbingkai emas dari pintu ke undakan
   const d0 = PL.dais.f[0]!;
-  box((PL.f1 + d0) / 2, 0, FL + 0.02, 5.2, 0.05, PL.f1 - d0, 0xd8a83a);
-  box((PL.f1 + d0) / 2, 0, FL + 0.025, 4.4, 0.05, PL.f1 - d0, 0x8a1c1c);
-  for (let k = 0; k < 9; k++) box(d0 + 2 + k * 3.6, 0, FL + 0.03, 1.6, 0.05, 1.6, 0xd9a83a);
+  // REVISI v22 (GLITCH WARNA): dulu lapisan karpet hanya berselisih 5 mm → berkedip (z-fighting) saat kamera bergerak.
+  //  Kini tiap lapis berjarak ≥ 3 cm (bingkai emas → karpet merah → medali emas).
+  box((PL.f1 + d0) / 2, 0, FL + 0.02, 5.2, 0.06, PL.f1 - d0, 0xd8a83a);
+  box((PL.f1 + d0) / 2, 0, FL + 0.02, 4.4, 0.1, PL.f1 - d0 - 0.4, 0x8a1c1c);
+  for (let k = 0; k < 9; k++) box(d0 + 2 + k * 3.6, 0, FL + 0.02, 1.6, 0.14, 1.6, 0xd9a83a);
   // --- UNDAKAN RENDAH (2 × 0.3 m) batu kapur bertepi emas & muka lazuardi
   PL.dais.f.forEach((df, i) => {
     const h = PL.dais.step * (i + 1),
@@ -1170,7 +1232,7 @@ export function buildThroneHallInterior(
       w = PL.dais.s * 2 - i * 0.8;
     B.box("sand", (inF0 + df) / 2, 0, FL, w, h, len, i % 2 ? 0xffffff : 0xf0e0c8);
     B.box("gold", df - 0.06, 0, FL + h - 0.06, w + 0.04, 0.08, 0.14);
-    B.box("glaze", df - 0.03, 0, FL + 0.03, w + 0.02, h - 0.1, 0.06);
+    B.box("glaze", df + 0.03, 0, FL + 0.03, w - 0.1, h - 0.12, 0.06); // REVISI v22: tidak sebidang dengan muka undakan
   });
   box(
     (inF0 + PL.dais.f[1]!) / 2 + 0.6,
