@@ -547,10 +547,14 @@ export function createUrukLife(detail: number): UrukLife {
   const nM = npcs.filter((n) => !n.fem).length,
     nW = N - nM,
     nL = npcs.filter((n) => n.load).length;
+  const crowdSphere = new THREE.Sphere(new THREE.Vector3(W.CX, W.CY + 4, W.CZ), W.WALL_R + 40);
   const mk = (geo: THREE.BufferGeometry, count: number) => {
     const m = new THREE.InstancedMesh(geo, lit(), Math.max(1, count));
     m.count = count;
-    m.frustumCulled = false;
+    // REVISI v25 (FRUSTUM CULLING PINTAR): culling AKTIF dengan bola batas tetap seluas kota (instans bergerak di dalamnya)
+    //  → seluruh kelompok warga tidak digambar saat kota di luar pandangan; per-NPC di belakang kamera dibekukan di update().
+    m.frustumCulled = true;
+    m.boundingSphere = crowdSphere;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(m);
     return m;
@@ -939,14 +943,32 @@ export function createUrukLife(detail: number): UrukLife {
     _s = new THREE.Vector3(),
     _up = new THREE.Vector3(0, 1, 0);
   let acc = 0;
+  // REVISI v25 (ZERO-ALLOCATION): semua titik tetap dihitung sekali, daftar mesh instans disimpan (tanpa Object.values per frame)
+  const [throneX, throneZ] = W.toWorld(PL.throne.f, PL.throne.s);
+  const [cityCX, cityCZ] = W.toWorld(0, 0);
+  const instList = Object.values(I);
+  /** REVISI v25: titik (x,z) terlihat kamera? (dekat = selalu; selain itu di dalam kerucut pandang ±115° yang longgar) */
+  let vcx = 0,
+    vcz = 0;
+  const seen = (x: number, z: number) => {
+    const dx = x - vcx,
+      dz = z - vcz,
+      d2 = dx * dx + dz * dz;
+    if (d2 < 196 || !W.urukView.set) return true;
+    const dot = dx * W.urukView.dx + dz * W.urukView.dz;
+    return dot > -0.42 * Math.sqrt(d2);
+  };
   return {
     group,
     update(t, dt, cam, camF, camS) {
+      vcx = cam.x;
+      vcz = cam.z;
       const nearPal = Math.hypot(camF, camS) < 105;
       palace.visible = nearPal;
       if (nearPal) {
         pose(t);
-        const [hx, hz] = W.toWorld(PL.throne.f, PL.throne.s);
+        const hx = throneX,
+          hz = throneZ;
         const want = Math.atan2(cam.x - hx, cam.z - hz) - kingHolder.rotation.y;
         const w = ((want + PI * 3) % TAU) - PI;
         kr.head.rotation.set(0.08, Math.max(-0.7, Math.min(0.7, w)) * 0.8, 0.1);
@@ -954,7 +976,7 @@ export function createUrukLife(detail: number): UrukLife {
       }
       gp.update(t, cam);
       enk.update(t, dt, cam);
-      for (const [i, gm] of guards.entries()) gm.rotation.z = Math.sin(t * 0.9 + i) * 0.008;
+      for (let i = 0; i < guards.length; i++) guards[i]!.rotation.z = Math.sin(t * 0.9 + i) * 0.008;
 
       acc += dt;
       if (acc < 1 / 40) return;
@@ -974,6 +996,7 @@ export function createUrukLife(detail: number): UrukLife {
           p.dir = 1;
         }
         const q = pathAt(path, p.u, p.dir);
+        if (!seen(q.x, q.z)) continue; // di belakang kamera: transformasi dibekukan (memori tetap)
         p.mesh.position.set(q.x, q.y, q.z);
         p.mesh.rotation.y = q.yaw;
         const bob = Math.abs(Math.sin(p.u / 0.6 + p.ph)) * 0.035;
@@ -992,12 +1015,12 @@ export function createUrukLife(detail: number): UrukLife {
         }
         const q = pathAt(c.path, c.u, c.dir);
         c.yaw = angLerp(c.yaw, q.yaw, Math.min(1, step * 3));
+        if (!seen(q.x, q.z)) continue;
         c.root.position.set(q.x, q.y, q.z);
         c.root.rotation.y = c.yaw;
         const gait = c.u * 2.6;
-        c.legs.forEach((l, k) => {
-          l.rotation.x = Math.sin(gait + (k === 0 || k === 3 ? 0 : PI)) * 0.45;
-        });
+        for (let k = 0; k < c.legs.length; k++)
+          c.legs[k]!.rotation.x = Math.sin(gait + (k === 0 || k === 3 ? 0 : PI)) * 0.45;
         c.wheels.rotation.x = (c.u * c.dir) / 0.6;
       }
 
@@ -1025,8 +1048,7 @@ export function createUrukLife(detail: number): UrukLife {
               const k = Math.max(0, Math.min(1, n.wait! / 4.5));
               n.bend = Math.sin(k * PI) * 0.45;
               // menghadap puncak istana (pusat kota)
-              const [cx, cz] = W.toWorld(0, 0);
-              n.yaw = angLerp(n.yaw, Math.atan2(cx - n.x, cz - n.z), Math.min(1, step * 3));
+              n.yaw = angLerp(n.yaw, Math.atan2(cityCX - n.x, cityCZ - n.z), Math.min(1, step * 3));
             }
           } else {
             n.bend = 0;
@@ -1090,6 +1112,15 @@ export function createUrukLife(detail: number): UrukLife {
           n.bend = 0.7 + Math.sin(t * 0.9 + n.ph) * 0.25;
           armExtra = -0.9 - Math.sin(t * 1.8 + n.ph) * 0.35;
         }
+        // REVISI v25: NPC di belakang kamera → indeks instans tetap dimajukan, matriks lama dibiarkan (dibekukan)
+        if (!seen(n.x, n.z)) {
+          if (n.fem) iW++;
+          else iM++;
+          if (n.load) iL++;
+          if (n.kind === 5) iB++;
+          else if (n.kind === 6) iS++;
+          continue;
+        }
         const s = n.sc;
         _q.setFromAxisAngle(_up, n.yaw);
         _m.compose(_p.set(n.x, n.y + bob, n.z), _q, _s.set(s, s, s));
@@ -1122,7 +1153,7 @@ export function createUrukLife(detail: number): UrukLife {
             .multiply(_t.makeRotationX(0.55));
           I.broom.setMatrixAt(iB++, _r);
         } else if (n.kind === 6) I.sash.setMatrixAt(iS++, _m2);
-        for (const k of [0, 1]) {
+        for (let k = 0; k < 2; k++) {
           const sd = k ? -1 : 1;
           const legM = _r
             .copy(_m)
@@ -1138,7 +1169,7 @@ export function createUrukLife(detail: number): UrukLife {
           I.arm.setMatrixAt(i * 2 + k, armM);
         }
       }
-      for (const m of Object.values(I)) m.instanceMatrix.needsUpdate = true;
+      for (let k = 0; k < instList.length; k++) instList[k]!.instanceMatrix.needsUpdate = true;
     },
   };
 }
