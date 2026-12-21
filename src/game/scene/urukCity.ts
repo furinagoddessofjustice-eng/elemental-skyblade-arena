@@ -798,7 +798,7 @@ export function buildUrukCity(
           ws = p.s1 - p.s0;
         const yb = WY - 1.0;
         // dasar kolam ubin biru-toska + dinding dalam
-        box(cf, cs, CY + 0.01, ws, 0.05, wf, 0x2a7a90);
+        box(cf, cs, CY + 0.02, ws, 0.05, wf, 0x2a7a90); // REVISI v25: +0.02 m di atas lantai dasar (anti z-fighting)
         for (const sd of [-1, 1]) {
           // dinding & bibir batu kapur (atas = POOL_RIM_TOP), menjorok sedikit ke dalam air
           box(cf + sd * (wf / 2 + RIM / 2 - 0.05), cs, yb, ws + RIM * 2, RT - yb, RIM + 0.1, 0xe6dac2);
@@ -1221,7 +1221,11 @@ export function buildUrukCity(
   return {
     update(t, dt, cam) {
       if (!cam) return;
-      const [f, s] = W.toLocal(cam.x, cam.z);
+      // REVISI v25 (ZERO-ALLOCATION): koordinat lokal kamera dihitung langsung (tanpa tuple baru per frame)
+      const ddx = cam.x - W.CX,
+        ddz = cam.z - W.CZ,
+        f = ddx * W.FX + ddz * W.FZ,
+        s = ddx * W.SX + ddz * W.SZ;
       const near = W.exploreActive();
       if (near && !explore) {
         explore = new THREE.Group();
