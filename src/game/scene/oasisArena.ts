@@ -514,10 +514,18 @@ export function createOasisArena(R: number) {
         const facing = Math.max(0, -(Math.cos(a0) * moonDir.x + Math.sin(a0) * moonDir.z));
         const slope = Math.max(0, (h0 - h1) / (ly.d * TAU / N)) ;   // lereng menghadap bulan sedikit terang
         const tt = cT.clone().lerp(cM, Math.min(0.5, facing * 0.25 + slope * 0.6));
-        pos.push(x0, -10, z0, x1, -10, z1, x1, h1, z1, x0, -10, z0, x1, h1, z1, x0, h0, z0);
+        // REVISI v22 (GUNUNG HILANG SAAT KAMERA TINGGI): dulu tiap lapis hanya DINDING TEGAK setipis kertas → dilihat dari
+        //  atas nyaris tak tampak. Kini gunung bervolume: lereng depan landai ke arah kota + lereng belakang menjauh.
+        const fw0 = 30 + h0 * 1.6, fw1 = 30 + h1 * 1.6, bw0 = 50 + h0 * 2.4, bw1 = 50 + h1 * 2.4;
+        const fx0 = Math.cos(a0) * (ly.d - fw0), fz0 = Math.sin(a0) * (ly.d - fw0), fx1 = Math.cos(a1) * (ly.d - fw1), fz1 = Math.sin(a1) * (ly.d - fw1);
+        const bx0 = Math.cos(a0) * (ly.d + bw0), bz0 = Math.sin(a0) * (ly.d + bw0), bx1 = Math.cos(a1) * (ly.d + bw1), bz1 = Math.sin(a1) * (ly.d + bw1);
+        pos.push(fx0, -10, fz0, fx1, -10, fz1, x1, h1, z1, fx0, -10, fz0, x1, h1, z1, x0, h0, z0);
+        pos.push(x0, h0, z0, x1, h1, z1, bx1, -10, bz1, x0, h0, z0, bx1, -10, bz1, bx0, -10, bz0);
         col.push(cB.r, cB.g, cB.b, cB.r, cB.g, cB.b, tt.r, tt.g, tt.b, cB.r, cB.g, cB.b, tt.r, tt.g, tt.b, tt.r, tt.g, tt.b);
+        col.push(tt.r, tt.g, tt.b, tt.r, tt.g, tt.b, cB.r, cB.g, cB.b, tt.r, tt.g, tt.b, cB.r, cB.g, cB.b, cB.r, cB.g, cB.b);
         const sunF = Math.max(0, Math.cos(a0) * 0.6 - Math.sin(a0) * 0.3), dd = dT.clone().lerp(dM, Math.min(0.45, sunF * 0.3 + slope * 0.5));
         colD.push(dB.r, dB.g, dB.b, dB.r, dB.g, dB.b, dd.r, dd.g, dd.b, dB.r, dB.g, dB.b, dd.r, dd.g, dd.b, dd.r, dd.g, dd.b);
+        colD.push(dd.r, dd.g, dd.b, dd.r, dd.g, dd.b, dB.r, dB.g, dB.b, dd.r, dd.g, dd.b, dB.r, dB.g, dB.b, dB.r, dB.g, dB.b);
       }
       const mg2 = triGeo(pos, col); mg2.setAttribute("colorDay", new THREE.Float32BufferAttribute(colD, 3));
       const mm2 = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }); patchDual(mm2, U, { haze: true });
@@ -636,7 +644,7 @@ export function createOasisArena(R: number) {
       for (const br of UW.RIVER_BRIDGES) {
         const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a);
         const [x, z] = UW.toWorld(c * mid, sn * mid), yaw = -UW.CITY_A + PI / 2 - br.a;
-        const spanLen = UW.BRIDGE_HALF_L * 2 + 4, H = spanLen / 2, w = br.w;
+        const spanLen = UW.BRIDGE_DECK_HALF * 2, H = spanLen / 2, w = br.w;
         const bg = new THREE.Group(); bg.position.set(x, UW.BRIDGE_Y, z); bg.rotation.y = yaw; group.add(bg);
         const BL: THREE.BufferGeometry[] = [];
         const bx = (sx: number, sy: number, sz: number, px: number, py: number, pz: number, col: number, rot?: V3) => put(BL, new THREE.BoxGeometry(sx, sy, sz), col, [px, py, pz], rot);
@@ -743,15 +751,49 @@ export function createOasisArena(R: number) {
           for (let i = 0; i < RIV.length; i++) { const dd = Math.hypot(RIV[i]![0] - x, RIV[i]![1] - z); if (dd < best) { best = dd; mainBridgeF = i / (RIV.length - 1); } }
         }
       }
-      // ramp landai & tumpuan di kedua ujung semua jembatan (tetap)
-      for (const br of UW.RIVER_BRIDGES) {
-        const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a), yaw = -UW.CITY_A + PI / 2 - br.a;
-        for (const sign of [-1, 1]) {
-          const [bx2, bz2] = UW.toWorld(c * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)), sn * (mid + sign * (UW.BRIDGE_HALF_L + 1.5)));
-          const ramp = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xc4ac82 }));
-          ramp.position.set(bx2, UW.BRIDGE_Y - 0.4, bz2); ramp.rotation.y = yaw; group.add(ramp);
-          const abut = new THREE.Mesh(new THREE.BoxGeometry(br.w * 2 + 2.5, 2.2, 4), new THREE.MeshLambertMaterial({ color: 0xb08e64 }));
-          abut.position.set(bx2, UW.BRIDGE_Y - 0.95, bz2); abut.rotation.y = yaw; group.add(abut);
+      // REVISI v22: RAMP LANDAI menyatu dengan geladak — permukaan atas persis sama dengan tabrakan (UW.riverBridgeY):
+      // turun mulus dari geladak (BRIDGE_Y + 0.1) ke tanah tanggul. Dulu kotak tumpuan menonjol di atas geladak & tabrakan
+      // langsung turun ke tanah → kaki pemain/NPC terbenam di ujung jembatan. Batu tepi + pita lazuardi di kedua sisi.
+      {
+        const RL: THREE.BufferGeometry[] = [];
+        const tp: number[] = [], tc: number[] = [];
+        const quad = (a: number[], b: number[], c: number[], d: number[], col: THREE.Color) => {
+          tp.push(...a, ...b, ...c, ...a, ...c, ...d);
+          for (let q = 0; q < 6; q++) tc.push(col.r, col.g, col.b);
+        };
+        const cTop = new THREE.Color(0xd8c49c), cSide = new THREE.Color(0xb08e64), cCurb = new THREE.Color(0xe6d6ae), cLap = new THREE.Color(0x2456b8);
+        UW.RIVER_BRIDGES.forEach((br, bi) => {
+          const c = Math.cos(br.a), sn = Math.sin(br.a), mid = UW.ringR(br.a);
+          for (const sign of [-1, 1]) {
+            const P = (d: number, lat: number, y: number) => {
+              const dd = mid + sign * d;
+              const [wx, wz] = UW.toWorld(c * dd - sn * lat, sn * dd + c * lat);
+              return [wx, y, wz];
+            };
+            const d0 = UW.BRIDGE_DECK_HALF - 0.05, d1 = UW.BRIDGE_DECK_HALF + UW.BRIDGE_RAMP, y0 = UW.BRIDGE_Y + 0.1, y1 = UW.bridgeRampGround(bi, sign) + 0.05;
+            const w = br.w, N = 6;
+            for (let q = 0; q < N; q++) {
+              const ka = q / N, kb = (q + 1) / N, da = d0 + (d1 - d0) * ka, db = d0 + (d1 - d0) * kb;
+              const ya = y0 + (y1 - y0) * ka, yb = y0 + (y1 - y0) * kb;
+              const shade = cTop.clone().multiplyScalar(q % 2 ? 0.97 : 1.02);
+              // permukaan jalan ramp
+              quad(P(da, -w + 0.7, ya), P(da, w - 0.7, ya), P(db, w - 0.7, yb), P(db, -w + 0.7, yb), shade);
+              for (const sd of [-1, 1]) {
+                const li = sd * (w - 0.7), lo = sd * w, hc = 0.32;
+                // batu tepi (curb) sedikit lebih tinggi, dengan pita lazuardi di sisi luar
+                quad(P(da, li, ya + hc), P(da, lo, ya + hc), P(db, lo, yb + hc), P(db, li, yb + hc), cCurb);
+                quad(P(da, li, ya), P(da, li, ya + hc), P(db, li, yb + hc), P(db, li, yb), cCurb);
+                quad(P(da, lo, ya + hc), P(da, lo, ya - 0.25), P(db, lo, yb - 0.25), P(db, lo, yb + hc), cLap);
+                // dinding sayap bata menutup sela di bawah ramp sampai tanah
+                quad(P(da, lo, ya - 0.25), P(da, lo, y1 - 1.6), P(db, lo, y1 - 1.6), P(db, lo, yb - 0.25), cSide);
+              }
+            }
+          }
+        });
+        if (tp.length) {
+          put(RL, triGeo(tp, tc), 0);
+          const rampMesh = new THREE.Mesh(merge(RL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+          group.add(rampMesh);
         }
       }
     }
@@ -777,8 +819,20 @@ export function createOasisArena(R: number) {
     }
     put(L, triGeo(rp, rc), 0);
     // perahu layar (felucca) hanyut pelan menyusuri arus
-    const boats: { m: THREE.Group; u: number; sd: number; f: number }[] = [];
-    for (let k = 0; k < 5; k++) {
+    const boats: { m: THREE.Group; u: number; sd: number; f: number; dir: number }[] = [];
+    // REVISI v22: perahu HANYA berlayar di ruas sungai antara dua jembatan tetap yang mengapit jembatan angkat (bolak-balik),
+    // dan menepi ke TENGAH celah jembatan angkat saat lewat. Dulu perahu menembus jembatan tetap & pilar jembatan angkat.
+    const rivLen0 = RIV[RIV.length - 1]![2];
+    const bridgeFs = UW.RIVER_BRIDGES.map((br) => {
+      const mid = UW.ringR(br.a), [bx0, bz0] = UW.toWorld(Math.cos(br.a) * mid, Math.sin(br.a) * mid);
+      let best = 1e18, bf = 0;
+      for (let i = 0; i < RIV.length; i++) { const dd = Math.hypot(RIV[i]![0] - bx0, RIV[i]![1] - bz0); if (dd < best) { best = dd; bf = i / (RIV.length - 1); } }
+      return { f: bf, main: br.main };
+    });
+    const mainF0 = bridgeFs.find((b) => b.main)?.f ?? 0.5, margin = 30 / rivLen0;
+    const boatLo = Math.max(0.03, ...bridgeFs.filter((b) => !b.main && b.f < mainF0).map((b) => b.f + margin));
+    const boatHi = Math.min(0.97, ...bridgeFs.filter((b) => !b.main && b.f > mainF0).map((b) => b.f - margin));
+    for (let k = 0; k < 4; k++) {
       const b = new THREE.Group(), BL: THREE.BufferGeometry[] = [];
       put(BL, new THREE.BoxGeometry(2.2, 0.8, 7.5), 0x5a3a22, [0, 0.1, 0]);
       put(BL, new THREE.BoxGeometry(1.6, 0.5, 6.4), 0x7a5232, [0, 0.45, 0]);
@@ -788,7 +842,7 @@ export function createOasisArena(R: number) {
       for (let q = 0; q < 3; q++) sc.push(0.92, 0.88, 0.78);
       put(BL, triGeo(sail, sc), 0);
       b.add(new THREE.Mesh(merge(BL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, sd: k % 2 ? 1 : -1, f: 0.17 + k * 0.17 });
+      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, sd: k % 2 ? 1 : -1, f: boatLo + (boatHi - boatLo) * (0.12 + k * 0.25), dir: k % 2 ? 1 : -1 });
     }
     // REVISI URUK HD v5: perahu kini bergerak bertahap (bisa menunggu jembatan angkat dibuka)
     const rivLen = RIV[RIV.length - 1]![2];
@@ -801,12 +855,13 @@ export function createOasisArena(R: number) {
       const bl = bridgeLeaves[0];
       const camFar = bl ? Math.hypot(bridgeCam.x - bl.g.position.x, bridgeCam.z - bl.g.position.z) > 55 : false;
       for (const bt of boats) {
-        const ahead = (mainBridgeF - bt.f) * rivLen;
-        if (ahead > -10 && ahead < 45) want = true;
+        const ahead = (mainBridgeF - bt.f) * rivLen * bt.dir;
+        if (ahead > -14 && ahead < 45) want = true;
         // berhenti menunggu di depan jembatan bila daun belum terbuka penuh
-        const stop = bl && ahead > 9 && ahead < 22 && open < 0.97;
-        if (!stop) bt.f += dt * 0.0016;
-        if (bt.f > 0.95) bt.f = 0.05;
+        const stop = bl && ahead > 12 && ahead < 26 && open < 0.97;
+        if (!stop) bt.f += dt * 0.0016 * bt.dir;
+        if (bt.f > boatHi) { bt.f = boatHi; bt.dir = -1; }
+        if (bt.f < boatLo) { bt.f = boatLo; bt.dir = 1; }
       }
       open = Math.min(1, Math.max(0, open + (want && camFar ? dt * 0.25 : -dt * 0.3)));
       if (bl) {
@@ -828,8 +883,10 @@ export function createOasisArena(R: number) {
         const f = bt.f, fi = f * (RIV.length - 1), i0 = Math.floor(fi), w = fi - i0;
         const [ax, az] = RIV[i0]!, [bx, bz] = RIV[i0 + 1]!;
         const x = ax + (bx - ax) * w, z = az + (bz - az) * w, tl = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / tl, tz = (bz - az) / tl;
-        bt.m.position.set(x - tz * 6 * bt.sd, -0.5 + Math.sin(t * 1.3 + bt.u * 20) * 0.08, z + tx * 6 * bt.sd);
-        bt.m.rotation.set(Math.sin(t * 0.9 + bt.u * 9) * 0.03, Math.atan2(tx, tz), Math.sin(t * 1.1 + bt.u * 7) * 0.04);
+        // jarak lateral dari tengah sungai: 6 m biasanya, 0 m (tengah celah 12 m) saat dekat jembatan angkat
+        const nearMain = Math.abs((mainBridgeF - f) * rivLen), lat = 6 * Math.min(1, Math.max(0, (nearMain - 14) / 30));
+        bt.m.position.set(x - tz * lat * bt.sd, -0.5 + Math.sin(t * 1.3 + bt.u * 20) * 0.08, z + tx * lat * bt.sd);
+        bt.m.rotation.set(Math.sin(t * 0.9 + bt.u * 9) * 0.03, Math.atan2(tx, tz) + (bt.dir < 0 ? PI : 0), Math.sin(t * 1.1 + bt.u * 7) * 0.04);
       }
     });
   }
