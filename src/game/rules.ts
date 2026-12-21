@@ -1723,6 +1723,9 @@ export const WORLD_BOSS_BY_STAGE: Record<number, number> = {
   50: 5,
   60: 6,
 };
+/** REVISI v25 (GYM): world boss yang bisa dilawan dari GYM bersama Enkidu — Gajah Mada, Oda Nobunaga, Qin Shi Huang,
+ *  Cyrus the Great (masing-masing di arenanya sendiri) + Ujian Kemanusiaan (Raja Gilgamesh) agar unlock tetap bisa diraih. */
+export const GYM_BOSS_STAGES = [30, 40, 50, 60, SECRET_STAGE] as const;
 export function bossType(wave: number) {
   if (wave === SECRET_STAGE) return KING_BOSS;
   if (isWorldBossWave(wave)) return WORLD_BOSS_BY_STAGE[wave] ?? 3;
