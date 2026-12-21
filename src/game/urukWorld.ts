@@ -376,26 +376,33 @@ export const ZIG = {
  *  [0] tanah → teras 1, [1] teras 1 → teras 2, [2] teras 2 → teras 3 (puncak). */
 export const SIDE_STAIRS = [
   { f0: 50, f1: 57, s0: 48, s1: 14, y0: 0, top: 20, n: 67 },
-  { f0: 40, f1: 46.5, s0: 37, s1: 14, y0: 20, top: 37, n: 57 },
-  { f0: 30, f1: 36, s0: 28, s1: 12, y0: 37, top: 52, n: 50 },
+  // REVISI v23: tangga samping teras 1→2 & 2→3 dirampingkan (6.5 → 5.5 m) → jalur teras di depannya lebih lega
+  { f0: 40, f1: 45.5, s0: 36, s1: 14, y0: 20, top: 37, n: 57 },
+  { f0: 30, f1: 35.5, s0: 28, s1: 12, y0: 37, top: 52, n: 50 },
 ];
 /** REVISI URUK HD v6: pilar monumental batu kapur mengapit tangga agung (pusat f, |s|, alas & puncak teras) */
 export const ZIG_COLS = [
   // REVISI v22: pilar kini BERDIRI DI ATAS bordes tangga samping (dulu dari dasar lubang di sela tangga)
-  { f: 51.4, s: 10.4, y0: 20, top: 37 },
-  { f: 41.4, s: 10.4, y0: 37, top: 52 },
+  // REVISI v23: pilar dipindah ke SUDUT LUAR bordes (dulu di tengah bordes → jalan sempit & tersandung)
+  { f: 56, s: 9.3, y0: 20, top: 37 },
+  { f: 44.5, s: 9.3, y0: 37, top: 52 },
 ];
 /** pintu samping aula singgasana (dinding kiri & kanan) → koridor & balkon teras puncak */
 export const SIDE_DOOR = { f0: -3, f1: 3, h: 8 };
 /** panjang bordes (landing) rata di ujung atas tiap tangga samping */
 export const SIDE_LANDING = 2;
 /** paviliun kerajaan di sudut teras 1 (pusat f, s) */
+// REVISI v23: paviliun bujur sangkar 8 × 8 m & digeser ke sudut → kaki tangga samping teras 1→2 tidak terhimpit
 export const PAVILIONS: [number, number][] = [
-  [45, 44],
-  [45, -44],
-  [-45, 44],
-  [-45, -44],
+  [45, 45],
+  [45, -45],
+  [-45, 45],
+  [-45, -45],
 ];
+/** REVISI v23: setengah sisi paviliun sudut */
+export const PAVILION_HALF = 4;
+/** REVISI v23: pagar tangga (tabrakan = yang digambar) — tebal pagar tangga agung & pagar luar tangga samping */
+export const STAIR_RAIL = { grand: 1.1, side: 0.9 };
 /** pagar balkon di tepi tiap teras: celah depan |s| < gap (tempat tangga tiba) */
 export const TERRACE_RAIL = { h: 1.5, t: 0.7, gaps: [14.5, 14.5, 12.5] };
 /** AULA SINGGASANA di puncak istana — pintu menghadap tangga utama (+f), singgasana di belakang (-f) */
@@ -447,6 +454,11 @@ export const PALACE = {
   /** serambi depan (porch) bertiang */
   porch: { f: 26.5, s: [-15, -9.5, 9.5, 15] },
 };
+/** REVISI v23 (PARIT & KANAL HD): muka air kanal/parit DITURUNKAN di bawah tanah kota, dasar saluran dalam,
+ *  dinding penahan batu di kedua tepi + dermaga (quay) berpaving selebar QUAY di sisi darat + pagar pembatas. */
+export const CITY_WATER_Y = CY - 1.15;
+export const CHANNEL_FLOOR = CY - 3.6;
+export const QUAY = 6;
 /** PARIT/KOLAM yang MENGELILINGI istana-ziggurat (bujur sangkar, jarak Chebyshev di antara i & o) */
 export const MOAT = { i: 60, o: 70, bridgeW: 5.5 };
 /** sisi parit yang dijembatani (θ lokal); depan dilintasi tangga agung */
@@ -561,6 +573,23 @@ export const RADIAL = [
   -PI / 2,
 ];
 /** pasar jalan raya (di antara kanal & jalan melingkar) dan pasar di balik Gerbang Ishtar */
+/** REVISI v23 (TATA RUMAH): GANG MELINGKAR di antara deret rumah — tiap rumah kini MENGHADAP jalan/gang
+ *  (dulu deret tengah tidak punya akses jalan & separuh rumah membelakangi jalan). [r tengah, setengah lebar] */
+export const LANES: [number, number][] = [
+  [156, 3],
+  [203, 3],
+];
+/** deret rumah: r = garis muka (tepi jalan), dir = arah muka rumah (+1 keluar / −1 ke pusat) */
+export const HOUSE_ROWS: { r: number; dir: number }[] = [
+  { r: 130 + 6.4, dir: -1 }, // menghadap dermaga kanal
+  { r: 153, dir: 1 }, // menghadap gang 156
+  { r: 159, dir: -1 },
+  { r: 176, dir: 1 }, // menghadap jalan melingkar
+  { r: 184, dir: -1 },
+  { r: 200, dir: 1 }, // menghadap gang 203
+  { r: 206, dir: -1 },
+  { r: 222, dir: 1 }, // menghadap jalan kaki tembok
+];
 export const MARKET_AVE = { f0: 140, f1: 172, w: 24 };
 export const MARKET_GATE = { f0: 192, f1: 222, w: 30 };
 /** jalan/gang: dipakai tata rumah & shader tanah (lebar tambahan pad) */
@@ -569,6 +598,12 @@ export function inStreet(f: number, s: number, pad: number) {
     th = Math.atan2(s, f);
   if (f > 0 && Math.abs(s) < 10 + pad) return true; // jalan raya gerbang → alun-alun
   if (r > RING_STREET.r0 - pad && r < RING_STREET.r1 + pad) return true;
+  for (const [lr, lw] of LANES) if (Math.abs(r - lr) < lw + pad) return true;
+  if (r > CANAL.r1 - pad && r < CANAL.r1 + QUAY + pad) return true; // dermaga kanal
+  if (r > CANAL.r1 && r < CANAL.spokeTo + QUAY)
+    for (const a of CANAL.spokes)
+      if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW + QUAY + pad)
+        return true;
   for (const a of RADIAL)
     if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < 3.6 + pad) return true;
   for (const a of CANAL.spokes)
@@ -650,27 +685,48 @@ let _layout: ReturnType<typeof buildLayout> | null = null;
 function buildLayout() {
   const r = rng(77017);
   const houses: House[] = [];
-  // rumah mengikuti lingkar kota → gang melengkung rapat seperti gambar
-  for (let rr = CANAL.r1 + 10; rr < WALL_R - WALL_T / 2 - 8; rr += 8.8) {
-    if (rr > RING_STREET.r0 - 5 && rr < RING_STREET.r1 + 5) continue;
-    const n = Math.floor((TAU * rr) / 8.5);
+  // REVISI v23 (TATA RUMAH MENGHADAP JALAN): rumah berderet PUNGGUNG-KE-PUNGGUNG di antara jalan/gang melingkar.
+  //  Muka (pintu) tiap rumah rata di tepi jalan/gang yang dihadapinya → tak ada lagi rumah tanpa akses jalan atau
+  //  rumah yang membelakangi jalan. Sumbu "d" rumah (yaw) = arah muka; dalam rumah ke belakang bervariasi.
+  for (const row of HOUSE_ROWS) {
+    const n = Math.floor((TAU * row.r) / 8.6);
     const off = r() * TAU;
     for (let i = 0; i < n; i++) {
-      const a = off + (i / n) * TAU,
-        jr = rr + (r() - 0.5) * 0.8;
-      const jf = Math.cos(a) * jr,
-        js = Math.sin(a) * jr;
-      const w = 5.4 + r() * 1.7,
-        d = 5.6 + r() * 1.8,
-        inner = jr < RING_STREET.r0;
+      const a = off + (i / n) * TAU;
+      const w = 5.4 + r() * 1.6,
+        d = 5.4 + r() * 1.6;
+      const rc = row.r - row.dir * (d / 2 + 0.25); // muka rumah 0.25 m dari tepi jalan
+      const jf = Math.cos(a) * rc,
+        js = Math.sin(a) * rc;
+      const inner = row.r < RING_STREET.r0;
       const h = 3.8 + r() * 3.2 + (inner ? 1.4 : 0),
         c = Math.floor(r() * 6),
         up = r(),
         pool = r() < 0.07,
         v = r();
-      if (inStreet(jf, js, Math.max(w, d) * 0.5 + 0.5)) continue;
+      if (inStreet(jf, js, Math.max(w, d) * 0.5 - 0.6)) continue;
+      // sudut-sudut rumah juga tidak boleh masuk jalan radial/kanal cabang
+      const ta = -Math.sin(a),
+        tb = Math.cos(a);
+      if (
+        [-1, 1].some((e) =>
+          inStreet(jf + ta * e * (w / 2 + 0.3), js + tb * e * (w / 2 + 0.3), -0.2),
+        )
+      )
+        continue;
       if (r() < 0.05) continue; // halaman kecil (diisi kurma oleh scene)
-      houses.push({ f: jf, s: js, w, d, h, c, up: up < 0.34 ? 2.6 + up * 4 : 0, pool, yaw: a, v });
+      houses.push({
+        f: jf,
+        s: js,
+        w,
+        d,
+        h,
+        c,
+        up: up < 0.34 ? 2.6 + up * 4 : 0,
+        pool,
+        yaw: row.dir > 0 ? a : a + PI,
+        v,
+      });
     }
   }
   // kios pasar (atap kain)
@@ -790,7 +846,13 @@ function buildLayout() {
   });
   // paviliun biru di 4 sudut teras tingkat 1 (di luar jalur tangga samping)
   for (const pf of PAVILIONS)
-    bx(pf[0] - 4, pf[0] + 4, pf[1] - 5, pf[1] + 5, CY + ZIG.tiers[0]!.top + 10);
+    bx(
+      pf[0] - PAVILION_HALF,
+      pf[0] + PAVILION_HALF,
+      pf[1] - PAVILION_HALF,
+      pf[1] + PAVILION_HALF,
+      CY + ZIG.tiers[0]!.top + 10,
+    );
   // Gerbang Ishtar & gerbang belakang (menara)
   for (const g of GATES) {
     const hw = g.main ? 6.5 : 4.8,
@@ -877,6 +939,16 @@ export function inPalaceHall(f: number, s: number) {
 /** di air kota (kanal, kanal cabang, parit istana, kolam cermin)? — dipakai juga oleh shader tanah */
 export function cityWater(f: number, s: number) {
   if (onCityBridge(f, s)) return false;
+  // parit di bawah tangga agung mengalir lewat GORONG-GORONG berlengkung (lantai = tangga)
+  if (f > 0 && Math.abs(s) < ZIG.stair.w + STAIR_RAIL.grand && f > MOAT.i - 1 && f < MOAT.o + 1)
+    return false;
+  if (cityChannel(f, s)) return true;
+  for (const p of POOLS) if (f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1) return true;
+  return false;
+}
+/** REVISI v23: SALURAN AIR DALAM kota (kanal melingkar, kanal cabang, parit istana) — termasuk di bawah jembatan &
+ *  gorong-gorong tangga agung → air mengalir menerus (tidak terputus di tiap jembatan). */
+export function cityChannel(f: number, s: number) {
   const r = Math.hypot(f, s),
     th = Math.atan2(s, f);
   if (r > CANAL.r0 && r < CANAL.r1) return true;
@@ -884,14 +956,54 @@ export function cityWater(f: number, s: number) {
     for (const a of CANAL.spokes)
       if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW) return true;
   const ch = Math.max(Math.abs(f), Math.abs(s));
-  if (ch > MOAT.i && ch < MOAT.o) {
-    if (f > 0 && Math.abs(s) < ZIG.stair.w + 1.2) return false;
-    for (const a of MOAT_BRIDGES)
-      if (Math.cos(th - a) > 0.7 && Math.abs(r * Math.sin(th - a)) < MOAT.bridgeW) return false;
-    return true;
-  }
-  for (const p of POOLS) if (f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1) return true;
+  return ch > MOAT.i && ch < MOAT.o;
+}
+/** REVISI v23: 4 dermaga kayu di tepi luar kanal melingkar (sudut θ) — pagar tepi kanal terbuka di sini */
+export const CANAL_DOCKS = [PI / 4 + 0.22, -PI / 4 - 0.22, (3 * PI) / 4 - 0.18, (-3 * PI) / 4 + 0.18];
+/** REVISI v23: tebal pagar pembatas tepi saluran (di atas lis batu, sisi darat) */
+export const WATER_RAIL = 0.6;
+/** REVISI v23: pagar tepi saluran TIDAK ada di sini (pangkal jembatan, dermaga, gorong-gorong tangga agung) */
+export function waterRailGap(f: number, s: number) {
+  for (const [df, ds] of [
+    [0, 0],
+    [1.2, 0],
+    [-1.2, 0],
+    [0, 1.2],
+    [0, -1.2],
+  ] as const)
+    if (!Number.isNaN(cityBridgeY(f + df, s + ds))) return true;
+  const r = Math.hypot(f, s),
+    th = Math.atan2(s, f);
+  if (r > CANAL.r1 - 1 && r < CANAL.r1 + 2.5)
+    for (const a of CANAL_DOCKS)
+      if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < 2.3) return true;
+  if (f > MOAT.i - 3 && f < MOAT.o + 3 && Math.abs(s) < ZIG.stair.w + STAIR_RAIL.grand + 0.4) return true;
   return false;
+}
+/** REVISI v23: titik darat di jalur pagar tepi saluran (≤ WATER_RAIL dari tepi air) */
+export function onWaterRail(f: number, s: number) {
+  if (cityChannel(f, s)) return false;
+  const d = WATER_RAIL;
+  if (
+    !cityChannel(f + d, s) &&
+    !cityChannel(f - d, s) &&
+    !cityChannel(f, s + d) &&
+    !cityChannel(f, s - d)
+  )
+    return false;
+  return !waterRailGap(f, s);
+}
+/** REVISI v23: dermaga berpaving di tepi darat saluran (jarak ≤ QUAY dari tepi air) */
+export function cityQuay(f: number, s: number) {
+  if (cityChannel(f, s)) return false;
+  const r = Math.hypot(f, s),
+    th = Math.atan2(s, f);
+  if (r > CANAL.r0 - QUAY && r < CANAL.r1 + QUAY) return true;
+  if (r > CANAL.r1 && r < CANAL.spokeTo + QUAY)
+    for (const a of CANAL.spokes)
+      if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.spokeW + QUAY) return true;
+  const ch = Math.max(Math.abs(f), Math.abs(s));
+  return ch > MOAT.i - QUAY && ch < MOAT.o + QUAY;
 }
 /** REVISI URUK HD v3: JEMBATAN LENGKUNG — tinggi puncak lengkung (m) di atas geladak ujung (CY + 0.8) */
 export const ARCH = { ring: 1.15, spoke: 0.8, moat: 1.0 };
@@ -956,6 +1068,7 @@ export function cityFloor(f: number, s: number): number {
   const by = cityBridgeY(f, s);
   if (!Number.isNaN(by)) y = by;
   else if (cityWater(f, s)) return BLOCK;
+  else if (r < CANAL.spokeTo + 2 && onWaterRail(f, s)) return BLOCK;
   // istana-ziggurat (teras bertingkat) + tangga
   const af = Math.abs(f),
     as = Math.abs(s);
@@ -982,6 +1095,12 @@ export function cityFloor(f: number, s: number): number {
           : Math.min(st.n - 1, Math.floor(((st.s0 - as) / (st.s0 - st.s1)) * st.n));
       y = Math.max(y, CY + st.y0 + ((st.top - st.y0) * (k + 1)) / st.n);
     }
+  // REVISI v23 (BUG JATUH DARI TANGGA): pagar tangga kini PUNYA TABRAKAN, sama dengan yang digambar —
+  //  balustrade kedua sisi tangga agung & pagar luar tangga samping + bordes (dulu bisa jalan menembus & jatuh).
+  if (f > Z.stair.f1 && f < Z.stair.f0 + 0.6 && as >= Z.stair.w && as < Z.stair.w + STAIR_RAIL.grand)
+    return BLOCK;
+  for (const st of SIDE_STAIRS)
+    if (f >= st.f1 && f < st.f1 + STAIR_RAIL.side && as >= Z.stair.w && as < st.s0 + 0.5) return BLOCK;
   // REVISI URUK HD v6: KUIL AGUNG ANU — teras bertingkat yang bisa dinaiki + tangga monumental (puncak anak tangga)
   {
     const T = TEMPLE,
@@ -1274,8 +1393,9 @@ export function urukRoutes() {
       loop: false,
     },
     // REVISI URUK HD v6: patroli pelataran memutar di depan Kuil Agung Anu (dulu menembus bangunan kuil)
-    { pts: arc(MR, 0.25, PI - 0.36, 80), loop: false },
-    { pts: arc(MR, -0.25, -PI + 0.36, 80), loop: false },
+    // REVISI v23: patroli pelataran di r 110 (dulu r 97 → menembus sudut parit & kolam taman)
+    { pts: arc(110, 0.25, PI - 0.36, 80), loop: false },
+    { pts: arc(110, -0.25, -PI + 0.36, 80), loop: false },
     { pts: [toWorld(WALL_R - 10, 0), toWorld(CANAL.r1 + 3, 0)], loop: false },
   ];
   // REVISI URUK HD v3: BANGSAWAN menyeberangi 6 jembatan lengkung kanal (berhenti & membungkuk ke puncak istana)
