@@ -13,7 +13,7 @@
 //    lebih besar → tembok tak terlihat di gang). Langkah pemain bisa menggeser menyusuri dinding miring/melengkung dan
 //    tidak pernah terjebak di dalam benda padat.
 //  - ISTANA-ZIGGURAT dikelilingi PARIT/KOLAM (4 jembatan), aula singgasana di puncak kini MENGHADAP tangga agung,
-//    2 TAMAN GANTUNG mengapit pelataran depan, Kuil Putih Anu di belakang.
+//    2 TAMAN GANTUNG mengapit pelataran depan, Kuil Agung Anu di belakang (REVISI v6).
 
 /** HARUS sama dengan PRACTICE_R (rules.ts) — dicek di tes. Tidak di-import agar tidak ada import melingkar. */
 export const OASIS_R = 100;
@@ -312,68 +312,108 @@ export function groundY(x: number, z: number) {
 }
 
 // ---------------------------------------------------------------- TATA KOTA (koordinat lokal f = depan, s = samping)
-/** ISTANA-ZIGGURAT AGUNG: 3 teras raksasa + AULA SINGGASANA di puncak (tempat Raja Gilgamesh & Siduri) */
+/** ISTANA-ZIGGURAT AGUNG: 3 teras raksasa + AULA SINGGASANA di puncak (tempat Raja Gilgamesh & Siduri)
+ *  REVISI URUK HD v6 (REKONSTRUKSI TOTAL): seluruh istana diperbesar & ditinggikan dari fondasi sampai paviliun —
+ *  teras 46/35/25 → 50/40/30 m (setengah sisi), tinggi 15/29/42 → 20/37/52 m; aula di puncak 34 → 44 m; tangga agung
+ *  lebih lebar (13 → 16 m) & 140 → 174 anak tangga; tiap teras kini tersambung tangga samping (fondasi → teras 1 → 2 → 3)
+ *  sehingga balkon & koridor tiap tingkat bisa dijelajahi. */
 export const ZIG = {
   tiers: [
-    { half: 46, top: 15 },
-    { half: 35, top: 29 },
-    { half: 25, top: 42 },
+    { half: 50, top: 20 },
+    { half: 40, top: 37 },
+    { half: 30, top: 52 },
   ],
   /** tangga utama: lebar |s| < w, dari f0 (tanah) naik ke f1 (puncak tingkat 3) */
-  stair: { w: 6.5, f0: 100, f1: 25, top: 42, n: 140 },
+  stair: { w: 8, f0: 106, f1: 30, top: 52, n: 174 },
   /** tangga samping di muka depan tingkat 1 (naik menyamping) */
-  side: { f0: 46.5, f1: 53, s0: 44, s1: 12, top: 15, n: 48 },
+  side: { f0: 50, f1: 57, s0: 48, s1: 14, top: 20, n: 67 },
   /** mahkota kuil emas di atas atap aula */
-  crown: { half: 8, top: 64 },
-  shrine: { half: 8, top: 64 },
+  crown: { half: 9, top: 88 },
+  shrine: { half: 9, top: 88 },
 };
+/** REVISI URUK HD v6: SEMUA tangga samping (dasar y0 → puncak top, naik dari |s| = s0 ke |s| = s1, di jalur f0..f1).
+ *  [0] tanah → teras 1, [1] teras 1 → teras 2, [2] teras 2 → teras 3 (puncak). */
+export const SIDE_STAIRS = [
+  { f0: 50, f1: 57, s0: 48, s1: 14, y0: 0, top: 20, n: 67 },
+  { f0: 40, f1: 46.5, s0: 37, s1: 14, y0: 20, top: 37, n: 57 },
+  { f0: 30, f1: 36, s0: 28, s1: 12, y0: 37, top: 52, n: 50 },
+];
+/** REVISI URUK HD v6: pilar monumental batu kapur mengapit tangga agung (pusat f, |s|, alas & puncak teras) */
+export const ZIG_COLS = [
+  { f: 51.4, s: 10.4, y0: 0, top: 20 },
+  { f: 41.4, s: 10.4, y0: 20, top: 37 },
+];
+/** pintu samping aula singgasana (dinding kiri & kanan) → koridor & balkon teras puncak */
+export const SIDE_DOOR = { f0: -3, f1: 3, h: 8 };
+/** panjang bordes (landing) rata di ujung atas tiap tangga samping */
+export const SIDE_LANDING = 2;
+/** paviliun kerajaan di sudut teras 1 (pusat f, s) */
+export const PAVILIONS: [number, number][] = [
+  [45, 44],
+  [45, -44],
+  [-45, 44],
+  [-45, -44],
+];
+/** pagar balkon di tepi tiap teras: celah depan |s| < gap (tempat tangga tiba) */
+export const TERRACE_RAIL = { h: 1.5, t: 0.7, gaps: [14.5, 14.5, 12.5] };
 /** AULA SINGGASANA di puncak istana — pintu menghadap tangga utama (+f), singgasana di belakang (-f) */
 export const PALACE = {
-  half: 17,
-  f0: -17,
-  f1: 17,
-  s0: -17,
-  s1: 17,
-  wall: 1.8,
-  h: 14,
-  door: 5,
+  half: 22,
+  f0: -22,
+  f1: 22,
+  s0: -22,
+  s1: 22,
+  wall: 2,
+  h: 17,
+  door: 6,
   /** tinggi lantai aula (puncak tingkat 3) */
-  floorY: CY + 42,
-  cols: [-9.5, 9.5].flatMap((s) => [-4, 2, 8, 13].map((f) => [f, s] as [number, number])),
-  /** undakan singgasana (marmer): |s| < s, makin ke belakang makin tinggi */
-  dais: { s: 7.5, f: [-6.5, -8.5, -10.5] },
-  throne: { f: -12.4, s: 0 },
-  /** REVISI URUK HD v3: Siduri berdiri hormat DI SAMPING singgasana, di atas undakan teratas */
-  siduri: { f: -11.0, s: 3.3 },
-  /** REVISI URUK HD v3: muka depan aula TERBUKA — deretan tiang lazuardi bergalur (s) menggantikan dinding depan */
-  front: [-10.5, -6.5, 6.5, 10.5],
+  floorY: CY + 52,
+  /** 2 deret tiang dalam (aula utama bertiang) */
+  cols: [-12.5, 12.5].flatMap((s) => [-9, -2, 5, 12, 18].map((f) => [f, s] as [number, number])),
+  /** REVISI URUK HD v6: undakan singgasana DIRENDAHKAN — 2 anak tangga × 0.3 m (dulu 3 × 0.45 m) */
+  dais: { s: 8, f: [-12.5, -14.5], step: 0.3 },
+  throne: { f: -17, s: 0 },
+  /** Siduri berdiri hormat DI SAMPING singgasana, di atas undakan teratas */
+  siduri: { f: -15.4, s: 3.6 },
+  /** muka depan aula TERBUKA — deretan tiang lazuardi (s) menggantikan dinding depan */
+  front: [-18, -13, -8, 8, 13, 18],
   /** anglo dupa emas berkaki tiga di dalam aula */
   braziers: [
-    [-3.5, -7.2],
-    [-3.5, 7.2],
-    [9, -12.6],
-    [9, 12.6],
+    [-5, -8.6],
+    [-5, 8.6],
+    [13, -17.5],
+    [13, 17.5],
+  ] as [number, number][],
+  /** REVISI URUK HD v6: TAMAN DALAM — bak tanaman hias di antara tiang & dinding samping */
+  // bak taman dalam (celah f -3..3 dibiarkan kosong = jalur pintu samping)
+  planters: [-8, 9].flatMap((f) => [-1, 1].map((sd) => [f, sd * 17.6] as [number, number])),
+  /** patung singa emas di sudut belakang & guci kerajaan */
+  statues: [
+    [-17.4, -15.5],
+    [-17.4, 15.5],
   ] as [number, number][],
   guards: [
-    [20.5, -6.8],
-    [20.5, 6.8],
-    [11, -13.5],
-    [11, 13.5],
-    [1, -13.5],
-    [1, 13.5],
-    [-7.4, -8.8],
-    [-7.4, 8.8],
+    [28.4, -10.6],
+    [28.4, 10.6],
+    [17, -17],
+    [17, 17],
+    [5.5, -17],
+    [5.5, 17],
+    [-11, -10.5],
+    [-11, 10.5],
   ] as [number, number][],
+  /** serambi depan (porch) bertiang */
+  porch: { f: 26.5, s: [-15, -9.5, 9.5, 15] },
 };
 /** PARIT/KOLAM yang MENGELILINGI istana-ziggurat (bujur sangkar, jarak Chebyshev di antara i & o) */
-export const MOAT = { i: 54, o: 64, bridgeW: 5.5 };
+export const MOAT = { i: 60, o: 70, bridgeW: 5.5 };
 /** sisi parit yang dijembatani (θ lokal); depan dilintasi tangga agung */
 export const MOAT_BRIDGES = [PI / 2, -PI / 2, PI];
 /** 2 kolam cermin panjang mengapit tangga agung */
 export const POOLS = [
-  { f0: 70, f1: 98, s0: 14, s1: 30 },
-  { f0: 70, f1: 98, s0: -30, s1: -14 },
-  // REVISI URUK HD v5: 4 KOLAM TAMAN ISTANA berpancuran di kiri-kanan istana (simetris, di luar jalur jembatan parit)
+  { f0: 74, f1: 102, s0: 16, s1: 32 },
+  { f0: 74, f1: 102, s0: -32, s1: -16 },
+  // 4 KOLAM TAMAN ISTANA berpancuran di kiri-kanan istana (simetris, di luar jalur jembatan parit)
   { f0: 16, f1: 38, s0: 78, s1: 100 },
   { f0: -38, f1: -16, s0: 78, s1: 100 },
   { f0: 16, f1: 38, s0: -100, s1: -78 },
@@ -381,17 +421,34 @@ export const POOLS = [
 ];
 /** 2 TAMAN GANTUNG bertingkat mengapit pelataran depan istana */
 export const GARDENS = [-1, 1].map((sd) => ({
-  f: 85,
-  s: sd * 52,
+  f: 87,
+  s: sd * 54,
   tiers: [
     { half: 12, top: 4.5 },
     { half: 8.5, top: 9 },
     { half: 5, top: 13 },
   ],
 }));
-/** Kuil Putih Anu (ziggurat kecil) di belakang istana */
-// REVISI URUK HD v5: Kuil Putih diperkecil & dirombak (dulu kotak putih polos 26 m yang terlalu besar di belakang istana)
-export const TEMPLE = { f: -90, s: 0, half: 9.5, top: 6, shrine: 4.5, shrineH: 4.2 };
+/** REVISI URUK HD v6: KUIL AGUNG ANU (dulu "Kuil Putih" polos) — ziggurat suci 3 teras bata terakota, sandstone & lazuardi,
+ *  tangga monumental menghadap istana, pelataran & jalan batu penghubung lewat jembatan parit belakang.
+ *  Berjarak ±36 m dari istana (tidak bertumpuk), puncak kuil ±25 m (jauh di bawah istana 70 m+). */
+export const TEMPLE = {
+  f: -100,
+  s: 0,
+  tiers: [
+    { half: 14.5, top: 6 },
+    { half: 11, top: 11.5 },
+    { half: 7.5, top: 16 },
+  ],
+  /** tangga depan: |s| < w, dari f0 (tanah, dekat jembatan parit) naik ke f1 (tepi teras puncak) */
+  stair: { w: 3.2, f0: -73.5, f1: -92.5, top: 16, n: 54 },
+  /** bangunan kuil di puncak (padat) */
+  shrine: 4.6,
+  shrineH: 7,
+  /** setengah sisi & tinggi puncak teras (kompatibel lama) */
+  half: 14.5,
+  top: 16,
+};
 export const CANAL = {
   r0: 118,
   r1: 130,
@@ -642,27 +699,56 @@ function buildLayout() {
   const P = PALACE,
     FY = P.floorY;
   bx(P.f0, P.f0 + P.wall, P.s0, P.s1, FY + P.h); // belakang
-  bx(P.f0, P.f1, P.s0, P.s0 + P.wall, FY + P.h); // kiri
-  bx(P.f0, P.f1, P.s1 - P.wall, P.s1, FY + P.h); // kanan
-  // REVISI URUK HD v3: muka depan terbuka → hanya tiang-tiang depan yang menghalangi (celah di antaranya bisa dilewati)
+  // REVISI URUK HD v6: dinding kiri & kanan berPINTU SAMPING (SIDE_DOOR) → keluar ke balkon teras puncak
+  for (const [a, b] of [
+    [P.f0, SIDE_DOOR.f0],
+    [SIDE_DOOR.f1, P.f1],
+  ] as const) {
+    bx(a, b, P.s0, P.s0 + P.wall, FY + P.h); // kiri
+    bx(a, b, P.s1 - P.wall, P.s1, FY + P.h); // kanan
+  }
+  for (const c of ZIG_COLS)
+    for (const sd of [-1, 1])
+      bx(c.f - 0.95, c.f + 0.95, sd * c.s - 0.95, sd * c.s + 0.95, CY + c.top);
+  // muka depan terbuka → hanya tiang-tiang depan yang menghalangi (celah di antaranya bisa dilewati)
   for (const s of P.front) bx(P.f1 - 1.8, P.f1, s - 0.9, s + 0.9, FY + P.h);
   for (const [f, s] of P.braziers) bx(f - 0.6, f + 0.6, s - 0.6, s + 0.6, FY + 2.2);
-  for (const [f, s] of P.cols) bx(f - 0.9, f + 0.9, s - 0.9, s + 0.9, FY + P.h);
-  bx(P.throne.f - 1, P.throne.f + 1, P.throne.s - 1.4, P.throne.s + 1.4, FY + 6);
+  for (const [f, s] of P.cols) bx(f - 0.95, f + 0.95, s - 0.95, s + 0.95, FY + P.h);
+  // REVISI URUK HD v6: singgasana baru (lebih rendah & lebar) di atas undakan rendah
+  bx(P.throne.f - 1.1, P.throne.f + 0.9, P.throne.s - 1.5, P.throne.s + 1.5, FY + 4);
   bx(P.siduri.f - 0.45, P.siduri.f + 0.45, P.siduri.s - 0.45, P.siduri.s + 0.45, FY + 4);
   for (const [f, s] of P.guards) bx(f - 0.5, f + 0.5, s - 0.5, s + 0.5, FY + 3);
+  for (const [f, s] of P.planters) bx(f - 1.3, f + 1.3, s - 1.1, s + 1.1, FY + 3);
+  for (const [f, s] of P.statues) bx(f - 1.1, f + 1.1, s - 1.1, s + 1.1, FY + 4);
   for (const ef of [P.f0, P.f1])
     for (const es of [P.s0, P.s1]) bx(ef - 3, ef + 3, es - 3, es + 3, FY + P.h + 6);
   // serambi depan aula: tiang & lamassu
-  for (const s of [-11, -6.5, 6.5, 11])
-    bx(P.f1 + 4.5 - 0.8, P.f1 + 4.5 + 0.8, s - 0.8, s + 0.8, FY + P.h);
+  for (const s of P.porch.s) bx(P.porch.f - 0.85, P.porch.f + 0.85, s - 0.85, s + 0.85, FY + P.h);
   for (const sd of [-1, 1])
     bx(P.f1 + 0.2, P.f1 + 3.6, sd * (P.door + 1.6) - 0.8, sd * (P.door + 1.6) + 0.8, FY + 4);
-  // REVISI URUK HD v5: singa emas di kaki tangga agung (padat)
+  // singa emas di kaki tangga agung (padat)
   for (const sd of [-1, 1])
-    bx(ZIG.stair.f0 + 3.9, ZIG.stair.f0 + 8.1, sd * (ZIG.stair.w + 2.5) - 1.1, sd * (ZIG.stair.w + 2.5) + 1.1, CY + 3.4);
-  // paviliun biru di sudut depan teras tingkat 1
-  for (const sd of [-1, 1]) bx(32, 42, sd * 32 - 5, sd * 32 + 5, CY + ZIG.tiers[0]!.top + 9);
+    bx(
+      ZIG.stair.f0 + 3.9,
+      ZIG.stair.f0 + 8.1,
+      sd * (ZIG.stair.w + 2.5) - 1.1,
+      sd * (ZIG.stair.w + 2.5) + 1.1,
+      CY + 3.4,
+    );
+  // REVISI URUK HD v6: PAGAR BALKON di tepi tiap teras (tidak jatuh dari istana); celah depan = tempat tangga tiba
+  ZIG.tiers.forEach((t, i) => {
+    const R2 = TERRACE_RAIL,
+      H = t.half,
+      y = CY + t.top + R2.h,
+      g = R2.gaps[i]!;
+    bx(-H, -H + R2.t, -H, H, y); // belakang
+    bx(-H, H, -H, -H + R2.t, y); // kiri
+    bx(-H, H, H - R2.t, H, y); // kanan
+    for (const sd of [-1, 1]) bx(H - R2.t, H, sd > 0 ? g : -H, sd > 0 ? H : -g, y); // depan, kecuali celah tangga
+  });
+  // paviliun biru di 4 sudut teras tingkat 1 (di luar jalur tangga samping)
+  for (const pf of PAVILIONS)
+    bx(pf[0] - 4, pf[0] + 4, pf[1] - 5, pf[1] + 5, CY + ZIG.tiers[0]!.top + 10);
   // Gerbang Ishtar & gerbang belakang (menara)
   for (const g of GATES) {
     const hw = g.main ? 6.5 : 4.8,
@@ -676,17 +762,12 @@ function buildLayout() {
   // menara tembok (menonjol keluar dari tembok)
   for (const th of WALL_TOWERS)
     ob(Math.cos(th) * (WALL_R + 1.5), Math.sin(th) * (WALL_R + 1.5), 5.6, 4.7, th, CY + WALL_H + 8);
-  // taman gantung & kuil putih (padat)
+  // taman gantung (padat)
   for (const gd of GARDENS)
     for (const t of gd.tiers)
       bx(gd.f - t.half, gd.f + t.half, gd.s - t.half, gd.s + t.half, CY + t.top);
-  bx(
-    TEMPLE.f - TEMPLE.half,
-    TEMPLE.f + TEMPLE.half,
-    TEMPLE.s - TEMPLE.half,
-    TEMPLE.s + TEMPLE.half,
-    CY + TEMPLE.top,
-  );
+  // REVISI URUK HD v6: Kuil Agung Anu — teras bisa dinaiki (lihat cityFloor); bangunan kuil di puncak padat,
+  // obor sudut teras & singa penjaga tangga kuil
   bx(
     TEMPLE.f - TEMPLE.shrine,
     TEMPLE.f + TEMPLE.shrine,
@@ -694,6 +775,14 @@ function buildLayout() {
     TEMPLE.s + TEMPLE.shrine,
     CY + TEMPLE.top + TEMPLE.shrineH,
   );
+  for (const sd of [-1, 1])
+    bx(
+      TEMPLE.stair.f0 - 0.8,
+      TEMPLE.stair.f0 + 2.2,
+      sd * (TEMPLE.stair.w + 1.9) - 0.9,
+      sd * (TEMPLE.stair.w + 1.9) + 0.9,
+      CY + 3,
+    );
   // grid ruang (sel 8 m) agar pencarian kotak cepat
   const CELL = 8,
     N = Math.ceil((WALL_R + 70) / CELL) * 2,
@@ -795,7 +884,7 @@ export function palaceDaisY(f: number, s: number) {
   let fl = PALACE.floorY;
   if (Math.abs(s) < PALACE.dais.s)
     PALACE.dais.f.forEach((df, i) => {
-      if (f < df) fl = PALACE.floorY + 0.45 * (i + 1);
+      if (f < df) fl = PALACE.floorY + PALACE.dais.step * (i + 1);
     });
   return fl;
 }
@@ -820,12 +909,32 @@ export function cityFloor(f: number, s: number): number {
   // anak tangga setinggi 0.8 m → kaki karakter terbenam di separuh depan tiap anak tangga. Kini tinggi lantai =
   // PUNCAK anak tangga yang sedang diinjak (persis bentuk yang digambar, anak tangga 0.3 m).
   if (as < Z.stair.w && f > Z.stair.f1 && f < Z.stair.f0) {
-    const k = Math.min(Z.stair.n - 1, Math.floor(((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n));
+    const k = Math.min(
+      Z.stair.n - 1,
+      Math.floor(((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n),
+    );
     y = Math.max(y, CY + (Z.stair.top * (k + 1)) / Z.stair.n);
   }
-  if (f > Z.side.f0 && f < Z.side.f1 && as > Z.side.s1 && as < Z.side.s0) {
-    const k = Math.min(Z.side.n - 1, Math.floor(((Z.side.s0 - as) / (Z.side.s0 - Z.side.s1)) * Z.side.n));
-    y = Math.max(y, CY + (Z.side.top * (k + 1)) / Z.side.n);
+  // REVISI URUK HD v6: 3 pasang tangga samping (tanah → teras 1 → teras 2 → teras 3)
+  for (const st of SIDE_STAIRS)
+    if (f > st.f0 && f < st.f1 && as > st.s1 - SIDE_LANDING && as < st.s0) {
+      const k =
+        as <= st.s1
+          ? st.n - 1
+          : Math.min(st.n - 1, Math.floor(((st.s0 - as) / (st.s0 - st.s1)) * st.n));
+      y = Math.max(y, CY + st.y0 + ((st.top - st.y0) * (k + 1)) / st.n);
+    }
+  // REVISI URUK HD v6: KUIL AGUNG ANU — teras bertingkat yang bisa dinaiki + tangga monumental (puncak anak tangga)
+  {
+    const T = TEMPLE,
+      tf = Math.abs(f - T.f),
+      ts = Math.abs(s - T.s);
+    for (const t of T.tiers) if (tf < t.half && ts < t.half) y = Math.max(y, CY + t.top);
+    const S2 = T.stair;
+    if (ts < S2.w && f < S2.f0 && f > S2.f1) {
+      const k = Math.min(S2.n - 1, Math.floor(((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n));
+      y = Math.max(y, CY + (S2.top * (k + 1)) / S2.n);
+    }
   }
   // aula singgasana di puncak: lantai & undakan singgasana
   if (inPalaceHall(f, s)) {
@@ -964,7 +1073,8 @@ export function exploreZone(x: number, z: number): string {
   if (Math.max(Math.abs(f), Math.abs(s)) < MOAT.o + 2) return "Parit Istana";
   for (const g of GARDENS)
     if (Math.abs(f - g.f) < 16 && Math.abs(s - g.s) < 16) return "Taman Gantung Uruk";
-  if (Math.abs(f - TEMPLE.f) < 18 && Math.abs(s - TEMPLE.s) < 18) return "Kuil Putih Anu";
+  if (Math.abs(f - TEMPLE.f) < TEMPLE.half + 4 && Math.abs(s - TEMPLE.s) < TEMPLE.half + 4)
+    return "Kuil Agung Anu";
   if (r < CANAL.r1 + 2) return "Alun-alun Istana";
   if (Math.abs(r - WALL_R) < 26 && Math.abs(s) < 22 && f > 0) return "Gerbang Ishtar";
   if (r < WALL_R) return f > MARKET_AVE.f0 && Math.abs(s) < 32 ? "Pasar Gerbang Uruk" : "Kota Uruk";
@@ -993,7 +1103,7 @@ let _routes: {
 } | null = null;
 export function urukRoutes() {
   if (_routes) return _routes;
-  const MR = (MOAT.o + CANAL.r0) / 2 + 6; // pelataran istana (antara parit & kanal)
+  const MR = (MOAT.o + CANAL.r0) / 2 + 3; // pelataran istana (antara parit & kanal)
   const walk: Route[] = [
     { pts: arc(RING_STREET.r0 + 2.2, 0, TAU, 180), loop: true },
     { pts: arc(RING_STREET.r1 - 2.2, TAU, 0, 180), loop: true },
@@ -1103,7 +1213,9 @@ export function urukRoutes() {
       pts: arc((RING_STREET.r0 + RING_STREET.r1) / 2 - 1.2, PI / 2, -PI / 2 + TAU, 140),
       loop: false,
     },
-    { pts: arc(MR, 0.25, TAU - 0.25, 140), loop: false },
+    // REVISI URUK HD v6: patroli pelataran memutar di depan Kuil Agung Anu (dulu menembus bangunan kuil)
+    { pts: arc(MR, 0.25, PI - 0.36, 80), loop: false },
+    { pts: arc(MR, -0.25, -PI + 0.36, 80), loop: false },
     { pts: [toWorld(WALL_R - 10, 0), toWorld(CANAL.r1 + 3, 0)], loop: false },
   ];
   // REVISI URUK HD v3: BANGSAWAN menyeberangi 6 jembatan lengkung kanal (berhenti & membungkuk ke puncak istana)
