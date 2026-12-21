@@ -434,7 +434,8 @@ export const PALACE = {
   dais: { s: 8, f: [-12.5, -14.5], step: 0.3 },
   throne: { f: -17, s: 0 },
   /** Siduri berdiri hormat DI SAMPING singgasana, di atas undakan teratas */
-  siduri: { f: -15.4, s: 3.6 },
+  // REVISI v25 (GLITCH SAMPING SINGGASANA): dulu s = 3.6 → tubuh Siduri menembus tiang baldakin (s ±3.6, f −14.8)
+  siduri: { f: -15.6, s: 5.4 },
   /** muka depan aula TERBUKA — deretan tiang lazuardi (s) menggantikan dinding depan */
   front: [-18, -13, -8, 8, 13, 18],
   /** anglo dupa emas berkaki tiga di dalam aula */
@@ -531,6 +532,9 @@ export const TEMPLE = {
   /** setengah sisi & tinggi puncak teras (kompatibel lama) */
   half: 14.5,
   top: 16,
+  /** REVISI v25: BALUSTRADE batu kapur nyata (0.8 m) di tepi teras puncak kuil & pagar sisi tangga kuil
+   *  (pengganti pagar tak kasatmata) — tabrakan = yang digambar. gap = celah depan tempat tangga tiba. */
+  rail: { h: 0.8, t: 0.5, gap: 3.3, stairT: 0.9 },
 };
 export const CANAL = {
   r0: 118,
@@ -910,6 +914,18 @@ function buildLayout() {
     TEMPLE.s + TEMPLE.shrine,
     CY + TEMPLE.top + TEMPLE.shrineH,
   );
+  // REVISI v25: balustrade tepi teras puncak kuil (padat, tak bisa dipanjat) — celah depan untuk tangga
+  {
+    const T = TEMPLE,
+      H = T.tiers[T.tiers.length - 1]!.half,
+      t = T.rail.t * 0.8, // tabrakan sedikit lebih tipis dari batu yang digambar → tak ada "dinding gaib" di depan rail
+      g = T.rail.gap;
+    bx(T.f - H, T.f - H + t, T.s - H, T.s + H, BLOCK);
+    bx(T.f - H, T.f + H, T.s - H, T.s - H + t, BLOCK);
+    bx(T.f - H, T.f + H, T.s + H - t, T.s + H, BLOCK);
+    bx(T.f + H - t, T.f + H, T.s - H, T.s - g, BLOCK);
+    bx(T.f + H - t, T.f + H, T.s + g, T.s + H, BLOCK);
+  }
   for (const sd of [-1, 1])
     bx(
       TEMPLE.stair.f0 - 0.8,
@@ -996,15 +1012,21 @@ export const CANAL_DOCKS = [PI / 4 + 0.22, -PI / 4 - 0.22, (3 * PI) / 4 - 0.18, 
 /** REVISI v23: tebal pagar pembatas tepi saluran (di atas lis batu, sisi darat) */
 export const WATER_RAIL = 0.6;
 /** REVISI v23: pagar tepi saluran TIDAK ada di sini (pangkal jembatan, dermaga, gorong-gorong tangga agung) */
+const _GAP_OFF = [
+  [0, 0],
+  [1.2, 0],
+  [-1.2, 0],
+  [0, 1.2],
+  [0, -1.2],
+] as const;
+/** REVISI v25: lis batu bibir saluran DIPOTONG di sini (pangkal jembatan & gorong-gorong tangga agung) → lis berhenti
+ *  tegak lurus sebelum undakan/ramp jembatan, tidak menembus geometrinya. */
+export function copingGap(f: number, s: number) {
+  for (const [df, ds] of _GAP_OFF) if (!Number.isNaN(cityBridgeY(f + df, s + ds))) return true;
+  return f > MOAT.i - 3 && f < MOAT.o + 3 && Math.abs(s) < ZIG.stair.w + STAIR_RAIL.grand + 0.4;
+}
 export function waterRailGap(f: number, s: number) {
-  for (const [df, ds] of [
-    [0, 0],
-    [1.2, 0],
-    [-1.2, 0],
-    [0, 1.2],
-    [0, -1.2],
-  ] as const)
-    if (!Number.isNaN(cityBridgeY(f + df, s + ds))) return true;
+  if (copingGap(f, s)) return true;
   const r = Math.hypot(f, s),
     th = Math.atan2(s, f);
   if (r > CANAL.r1 - 1 && r < CANAL.r1 + 2.5)
@@ -1149,6 +1171,8 @@ export function cityFloor(f: number, s: number): number {
       const k = Math.max(0, Math.min(S2.n - 1, Math.floor(((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n)));
       y = Math.max(y, CY + (S2.top * (k + 1)) / S2.n);
     }
+    // REVISI v25: pagar sisi tangga kuil kini punya tabrakan (sama dengan yang digambar)
+    if (ts >= S2.w && ts < S2.w + T.rail.stairT && f < S2.f0 + 0.4 && f > S2.f1) return BLOCK;
   }
   // aula singgasana di puncak: lantai & undakan singgasana
   if (inPalaceHall(f, s)) {
@@ -1179,6 +1203,8 @@ export function urukSurfaceY(x: number, z: number): number {
   // REVISI URUK HD v5: di luar dataran kota = medan gurun arena PERSIS (dulu dicampur → punggung bukit pasir bergerigi
   // di tepi kota); di jalur jalan prosesi tanah mengikuti jalan (dulu tanah kota menimbun ujung jalan → jalan "terpotong").
   let y = r > FLAT_R ? g : CY;
+  // REVISI v25 (SIMETRI MUTLAK): di dalam lingkar tembok tanah RATA SEMPURNA di CY — campuran jalan prosesi hanya di luar tembok
+  if (r < WALL_R + WALL_T) return CY;
   const rm = roadMask(x, z);
   if (rm > 0) y = y * (1 - rm) + g * rm;
   const rd = riverDist(x, z);
@@ -1212,9 +1238,17 @@ export function exploreFloor(x: number, z: number): number {
   const sy = urukSurfaceY(x, z);
   return Math.max(0, c === -Infinity ? sy : c <= CY + 1e-3 ? Math.min(c, sy) : c);
 }
-const _cand: [number, number][] = [];
+// REVISI v25 (ZERO-LAG): kandidat geser = buffer statis (tanpa alokasi per frame)
+const _cand = new Float64Array(16);
+const _SLIDE = [0.52, -0.52, 1.05, -1.05, 1.48, -1.48].map((a) => [Math.cos(a), Math.sin(a)] as const);
+/** REVISI v25: titik aman terakhir (lantai valid) — dipakai bila pemain terdorong ke dalam benda padat */
+const _safe = { x: NaN, z: NaN, y: 0 };
+/** REVISI v25: 8 arah × 3 jarak (24 panggilan maks.) pengganti pemindaian darurat 0.6..30 m (±850 panggilan/frame) */
+const _RESCUE_R = [0.8, 2.2, 4.5];
+const _RESCUE_D = Array.from({ length: 8 }, (_, k) => [Math.cos((k / 8) * TAU), Math.sin((k / 8) * TAU)] as const);
 /** langkah pemain dari (ox,oz) ke (nx,nz) — tidak menembus dinding, bisa naik tangga, MENGGESER menyusuri dinding
- *  (juga dinding miring & melengkung) dan tidak pernah terjebak di dalam benda padat. */
+ *  (juga dinding miring & melengkung) dan tidak pernah terjebak di dalam benda padat.
+ *  REVISI v25: maks. ±10 panggilan exploreFloor per langkah normal, ±34 saat terjebak (dulu bisa > 800 → freeze). */
 export function exploreStep(
   ox: number,
   oz: number,
@@ -1224,8 +1258,12 @@ export function exploreStep(
 ): [number, number] {
   const cur = exploreFloor(ox, oz);
   const stuck = cur >= BLOCK || cur - y > STEP_UP;
-  // REVISI v24 (PAGAR TAK KASATMATA ANTI-ZONK): langkah yang membuat pemain TERJUN > MAX_DROP (tepi teras, tangga
-  //  kembar, bordes, kuil) ditolak seperti menabrak pagar → pemain menggeser menyusuri tepi, tidak pernah jatuh lagi.
+  if (!stuck) {
+    _safe.x = ox;
+    _safe.z = oz;
+    _safe.y = cur;
+  }
+  // pagar tepi (tepi teras/kuil/bordes kini PUNYA balustrade batu yang terlihat; aturan terjun ini hanya cadangan)
   const ok = (x: number, z: number) => {
     const fl = exploreFloor(x, z);
     if (fl >= BLOCK) return false;
@@ -1238,40 +1276,77 @@ export function exploreStep(
     len = Math.hypot(dx, dz);
   if (len > 1e-6) {
     // geser: sumbu dunia, lalu arah diputar ±30°/±60°/±85° (menyusuri dinding miring/melengkung)
-    _cand.length = 0;
-    _cand.push([nx, oz], [ox, nz]);
-    for (const a of [0.52, -0.52, 1.05, -1.05, 1.48, -1.48]) {
-      const c = Math.cos(a),
-        s = Math.sin(a),
+    _cand[0] = nx;
+    _cand[1] = oz;
+    _cand[2] = ox;
+    _cand[3] = nz;
+    for (let i = 0; i < _SLIDE.length; i++) {
+      const [c, sn] = _SLIDE[i]!,
         k = Math.max(0.25, c);
-      _cand.push([ox + (dx * c - dz * s) * k, oz + (dx * s + dz * c) * k]);
+      _cand[4 + i * 2] = ox + (dx * c - dz * sn) * k;
+      _cand[5 + i * 2] = oz + (dx * sn + dz * c) * k;
     }
-    for (const [cx, cz] of _cand) if (ok(cx, cz)) return [cx, cz];
+    for (let i = 0; i < 16; i += 2) if (ok(_cand[i]!, _cand[i + 1]!)) return [_cand[i]!, _cand[i + 1]!];
   }
   if (!stuck) return [ox, oz];
-  // terjebak (mis. terdorong skill ke dalam dinding/air): cari titik bebas terdekat
-  for (let rad = 0.6; rad < 14; rad += 0.6)
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * TAU,
-        cx = ox + Math.cos(a) * rad,
-        cz = oz + Math.sin(a) * rad,
+  // terjebak (mis. terdorong skill ke dalam dinding/air): cari titik bebas terdekat (murah), lalu titik aman terakhir
+  for (const rad of _RESCUE_R)
+    for (const [c, sn] of _RESCUE_D) {
+      const cx = ox + c * rad,
+        cz = oz + sn * rad,
         fl = exploreFloor(cx, cz);
       if (fl < BLOCK && fl - y <= STEP_UP) return [cx, cz];
     }
-  for (let rad = 0.6; rad < 30; rad += 1)
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * TAU,
-        cx = ox + Math.cos(a) * rad,
-        cz = oz + Math.sin(a) * rad;
-      if (exploreFloor(cx, cz) < BLOCK) return [cx, cz];
-    }
+  if (!Number.isNaN(_safe.x) && Math.hypot(_safe.x - ox, _safe.z - oz) < 40 && exploreFloor(_safe.x, _safe.z) < BLOCK)
+    return [_safe.x, _safe.z];
   return [ox, oz];
+}
+/** REVISI v25 (LERENG TANGGA MULUS): tinggi pijakan VISUAL — di anak tangga mengikuti garis kemiringan tangga secara
+ *  menerus (tidak pernah di bawah puncak anak tangga yang diinjak → kaki tak terbenam), di bordes/teras/aula = bidang datar
+ *  bordes itu sendiri (dikunci, tanpa interpolasi jatuh). Tabrakan tetap memakai exploreFloor (puncak anak tangga). */
+export function exploreRideY(x: number, z: number): number {
+  const fl = exploreFloor(x, z);
+  if (fl >= BLOCK) return fl;
+  const [f, s] = toLocal(x, z);
+  const as = Math.abs(s),
+    Z = ZIG;
+  let ramp = NaN;
+  if (as < Z.stair.w && f >= Z.stair.f1 && f < Z.stair.f0) {
+    const k = ((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n;
+    ramp = CY + (Z.stair.top * Math.min(Z.stair.n, k + 1)) / Z.stair.n;
+  } else {
+    for (const st of SIDE_STAIRS)
+      if (f >= st.f0 && f < st.f1 && as > st.s1 && as < st.s0) {
+        const k = ((st.s0 - as) / (st.s0 - st.s1)) * st.n;
+        ramp = CY + st.y0 + ((st.top - st.y0) * Math.min(st.n, k + 1)) / st.n;
+        break;
+      }
+    const T = TEMPLE,
+      S2 = T.stair;
+    if (Number.isNaN(ramp) && Math.abs(s - T.s) < S2.w && f < S2.f0 && f >= S2.f1) {
+      const k = ((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n;
+      ramp = CY + (S2.top * Math.min(S2.n, k + 1)) / S2.n;
+    }
+  }
+  // hanya bila lantai memang anak tangga itu (bukan benda/jembatan di atasnya)
+  if (!Number.isNaN(ramp) && Math.abs(ramp - fl) <= 0.45) return Math.max(fl, ramp);
+  return fl;
 }
 /** pembatas kasar (dipakai skill/dash yang memanggil constrainTerrain) */
 export function exploreClamp(x: number, z: number) {
   const l = Math.hypot(x, z),
     k = l > EXPLORE_R ? EXPLORE_R / l : 1;
   return { x: x * k, z: z * k };
+}
+/** REVISI v25 (FRUSTUM NPC): arah pandang kamera (dunia, dinormalkan di bidang XZ) — diisi world.ts tiap frame,
+ *  dipakai urukLife untuk MEMBEKUKAN hitungan matriks warga/prajurit/kereta di belakang punggung kamera. */
+export const urukView = { dx: 0, dz: -1, set: false };
+export function setUrukView(dx: number, dz: number) {
+  const l = Math.hypot(dx, dz);
+  if (l < 1e-4) return;
+  urukView.dx = dx / l;
+  urukView.dz = dz / l;
+  urukView.set = true;
 }
 let _explore = false;
 export function setExploreActive(on: boolean) {
