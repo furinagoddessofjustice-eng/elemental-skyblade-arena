@@ -687,6 +687,15 @@ export function buildPalaceComplex(
       );
       B.slopeS("glaze", fr, sd, st.s0, st.s1, CY + st.y0 + 0.95, CY + st.top + 0.95, 1.0, 0.45);
       B.slopeS("gold", fr, sd, st.s0, st.s1, CY + st.y0 + 1.25, CY + st.top + 1.25, 1.15, 0.18);
+      // REVISI v23: pagar DATAR di muka bordes (dari puncak tangga sampai tangga agung) — dulu terbuka → jatuh
+      {
+        const yT = CY + st.top,
+          w0 = W.ZIG.stair.w,
+          len = st.s1 - w0;
+        B.box("brick", fr, (sd * (st.s1 + w0)) / 2, yT - 0.2, len, 1.5, 0.9, 0xf2e4da);
+        B.box("glaze", fr + 0.46, (sd * (st.s1 + w0)) / 2, yT + 0.45, len, 0.32, 0.06);
+        B.box("sand", fr, (sd * (st.s1 + w0)) / 2, yT + 1.3, len + 0.1, 0.18, 1.06);
+      }
       B.box("lapis", fr, sd * st.s0, CY + st.y0 - 0.2, 1.4, 2.2, 1.4);
       B.box("gold", fr, sd * st.s0, CY + st.y0 + 2.0, 1.6, 0.2, 1.6);
       fires.push([fr, sd * st.s0, CY + st.y0 + 2.4, 1.6]);
@@ -698,18 +707,19 @@ export function buildPalaceComplex(
   {
     const T1 = CY + Zg.tiers[0]!.top;
     for (const [pf, ps] of W.PAVILIONS) {
-      B.box("glaze", pf, ps, T1, 9.4, 8, 7.4);
-      B.box("sand", pf, ps, T1, 10, 0.6, 8);
+      // REVISI v23: paviliun bujur sangkar 8 × 8 m (= kotak tabrakan PAVILION_HALF)
+      B.box("glaze", pf, ps, T1, 7.4, 8, 7.4);
+      B.box("sand", pf, ps, T1, 8, 0.6, 8);
       for (const ef of [-1, 1])
-        for (const es of [-1, 1]) B.column(pf + ef * 3.7, ps + es * 4.7, T1, 9.2, 0.42);
-      B.box("gold", pf, ps, T1 + 8, 10.6, 0.3, 8.6);
-      B.box("sand", pf, ps, T1 + 8.3, 10.2, 0.9, 8.2, 0xfff0dc);
-      B.box("brick", pf, ps, T1 + 9.2, 9.6, 0.35, 7.6, 0xf0dcd0);
-      B.box("lapis", pf, ps, T1 + 9.55, 4, 0.25, 3);
+        for (const es of [-1, 1]) B.column(pf + ef * 3.7, ps + es * 3.7, T1, 9.2, 0.42);
+      B.box("gold", pf, ps, T1 + 8, 8.6, 0.3, 8.6);
+      B.box("sand", pf, ps, T1 + 8.3, 8.2, 0.9, 8.2, 0xfff0dc);
+      B.box("brick", pf, ps, T1 + 9.2, 7.6, 0.35, 7.6, 0xf0dcd0);
+      B.box("lapis", pf, ps, T1 + 9.55, 3, 0.25, 3);
       for (let k = -2; k <= 2; k++)
         for (const e of [-1, 1]) {
-          B.box("sand", pf + e * 3.9, ps + k * 2, T1 + 9.7, 1, 0.8, 0.5);
-          B.box("sand", pf + k * 1.6, ps + e * 4.9, T1 + 9.7, 0.5, 0.8, 1);
+          B.box("sand", pf + e * 3.9, ps + k * 1.6, T1 + 9.7, 1, 0.8, 0.5);
+          B.box("sand", pf + k * 1.6, ps + e * 3.9, T1 + 9.7, 0.5, 0.8, 1);
         }
       const fd = pf > 0 ? 1 : -1;
       B.box("bronze", pf + fd * 3.75, ps, T1 + 0.4, 2.6, 4.6, 0.12);
@@ -737,7 +747,8 @@ export function buildPalaceComplex(
       B.box("glaze", (c0 + c1) / 2, sd * 20.2, CY + 0.3, 0.62, 0.12, c0 - c1);
     }
     for (const sd of [-1, 1])
-      B.box("pave", -60.5, sd * (Zg.tiers[0]!.half + 5), CY - 0.1, 8, 0.16, 21);
+      // REVISI v23: dulu lempeng ini (f −71…−50) melintang DI ATAS air parit belakang → kini berhenti di dermaga dalam
+      B.box("pave", -55, sd * (Zg.tiers[0]!.half + 5), CY - 0.1, 8, 0.16, 10);
   }
   // ---- KUIL AGUNG ANU
   {
@@ -1248,7 +1259,9 @@ export function buildThroneHallInterior(
   // --- dinding dalam: dado batu kapur, pita glasir, FRIEZE RELIEF singa & banteng, lis lazuardi-emas
   const inner: [number, number, number, number, number][] = [
     // nf, ns, d (jarak muka dalam dari pusat), u0, u1
-    [1, 0, -inF0, -inS, inS], // dinding belakang (menghadap +f)
+    // REVISI v23 (GLITCH PINTU AULA): dulu d = −inF0 (= +20) → dado & pita dinding BELAKANG tergambar di muka DEPAN aula,
+    //  menjadi tembok setinggi 2.4 m yang menutup pintu masuk singgasana. Kini d = inF0 (muka dalam dinding belakang).
+    [1, 0, inF0, -inS, inS], // dinding belakang (menghadap +f)
     [0, 1, -inS, PL.f0 + PL.wall, PL.f1],
     [0, -1, -inS, PL.f0 + PL.wall, PL.f1],
   ];
@@ -1304,7 +1317,7 @@ export function buildThroneHallInterior(
       1,
       0,
       sd * 13.5,
-      -inF0 + 0.12,
+      inF0 + 0.12,
       FL + 3.4,
       6.2,
       3.1,
