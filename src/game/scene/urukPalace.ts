@@ -466,10 +466,11 @@ function tier(B: Bld, o: TierOpt, fires: [number, number, number, number][]) {
     const wB = 1.2,
       Hh = H + 0.45,
       yL = CY + top - 0.4;
-    B.box("sand", cf + Hh - wB / 2, cs, yL, Hh * 2, 0.4, wB);
-    B.box("sand", cf - Hh + wB / 2, cs, yL, Hh * 2, 0.4, wB);
-    B.box("sand", cf, cs + Hh - wB / 2, yL, wB, 0.4, Hh * 2 - wB * 2);
-    B.box("sand", cf, cs - Hh + wB / 2, yL, wB, 0.4, Hh * 2 - wB * 2);
+    // REVISI v24 (GLITCH TEPI TERAS): tutup 3 cm DI ATAS bata (dulu sebidang → garis berkedip keliling tiap teras)
+    B.box("sand", cf + Hh - wB / 2, cs, yL, Hh * 2, 0.43, wB);
+    B.box("sand", cf - Hh + wB / 2, cs, yL, Hh * 2, 0.43, wB);
+    B.box("sand", cf, cs + Hh - wB / 2, yL, wB, 0.43, Hh * 2 - wB * 2);
+    B.box("sand", cf, cs - Hh + wB / 2, yL, wB, 0.43, Hh * 2 - wB * 2);
   }
   if (o.rail !== null) railWall(B, cf, cs, H, CY + top, o.rail);
   // TANAMAN GANTUNG: bak tanaman di tepi teras + sulur menjuntai di fasad
@@ -590,7 +591,9 @@ export function buildPalaceComplex(
         run + 0.02,
         k % 2 ? 0xf2c088 : 0xe6b078,
       );
-      B.box("lime", f1 - 0.06, 0, CY + top - 0.08, S.w * 2 + 0.02, 0.09, 0.14);
+      // REVISI v24 (GLITCH TANGGA AGUNG): bibir batu kapur menonjol 3 cm di depan muka anak tangga & 1.5 cm di atas
+      //  pijakan (dulu muka depannya SEBIDANG dengan muka paving → strip berkedip di tiap anak tangga sampai aula).
+      B.box("lime", f1 - 0.045, 0, CY + top - 0.08, S.w * 2 + 0.04, 0.11, 0.15);
       B.box(
         "sand",
         f1 - 0.02,
@@ -645,7 +648,7 @@ export function buildPalaceComplex(
           dw,
           k % 2 ? 0xf2c088 : 0xe6b078,
         );
-        B.box("lime", fm, sd * (s1 - 0.05), top - 0.08, 0.14, 0.09, dw + 0.02);
+        B.box("lime", fm, sd * (s1 - 0.035), top - 0.08, 0.15, 0.11, dw + 0.04); // REVISI v24: tak sebidang dgn pijakan
       }
       // badan tangga di bawah pijakan
       const dropS = 2.3 / Math.cos(Math.atan2(rise, st.s0 - st.s1)) + 0.25;
@@ -736,19 +739,20 @@ export function buildPalaceComplex(
       0,
       CY - 0.1,
       9,
-      0.16,
+      0.24,
       W.MOAT.i - Zg.tiers[0]!.half + 0.6,
     );
     const c0 = -W.MOAT.o,
       c1 = TP.f - TP.half - 1.5;
-    B.box("pave", (c0 + c1) / 2, 0, CY - 0.1, 40, 0.15, c0 - c1, 0xf4ece2);
+    // REVISI v24: paving 8 cm di atas tanah (dulu sebidang dengan tanah → kedip)
+    B.box("pave", (c0 + c1) / 2, 0, CY - 0.1, 40, 0.25, c0 - c1, 0xf4ece2);
     for (const sd of [-1, 1]) {
       B.box("sand", (c0 + c1) / 2, sd * 20.2, CY - 0.1, 0.6, 0.4, c0 - c1, 0xe8dcc8);
       B.box("glaze", (c0 + c1) / 2, sd * 20.2, CY + 0.3, 0.62, 0.12, c0 - c1);
     }
     for (const sd of [-1, 1])
       // REVISI v23: dulu lempeng ini (f −71…−50) melintang DI ATAS air parit belakang → kini berhenti di dermaga dalam
-      B.box("pave", -55, sd * (Zg.tiers[0]!.half + 5), CY - 0.1, 8, 0.16, 10);
+      B.box("pave", -55, sd * (Zg.tiers[0]!.half + 5), CY - 0.1, 8, 0.24, 10);
   }
   // ---- KUIL AGUNG ANU
   {
@@ -844,7 +848,7 @@ export function buildPalaceComplex(
         f1 - f2 + 0.02,
         k % 2 ? 0xf2c088 : 0xe6b078,
       );
-      B.box("lime", f1 - 0.05, TP.s, CY + top - 0.08, S2.w * 2 + 0.02, 0.09, 0.12);
+      B.box("lime", f1 - 0.035, TP.s, CY + top - 0.08, S2.w * 2 + 0.04, 0.11, 0.13);
     }
     const dropT = 2.2 / Math.cos(Math.atan2(S2.top, Math.abs(S2.f0 - S2.f1))) + 0.25;
     B.slopeF("sand", S2.f0, S2.f1, TP.s, CY - dropT, CY + S2.top - dropT, S2.w * 2 - 0.2, 4.4);
@@ -874,7 +878,7 @@ export function buildPalaceComplex(
         0xfff0dc,
       );
       B.box("lapis", gd.f, gd.s, CY + t.top - 0.6, t.half * 2 + 0.4, 0.45, t.half * 2 + 0.4);
-      B.box("gold", gd.f, gd.s, CY + t.top - 0.15, t.half * 2 + 0.5, 0.14, t.half * 2 + 0.5);
+      B.box("gold", gd.f, gd.s, CY + t.top - 0.2, t.half * 2 + 0.5, 0.14, t.half * 2 + 0.5); // REVISI v24: 6 cm di bawah puncak bata
       for (let k = 0; k < 8; k++) {
         const u = (r() - 0.5) * t.half * 1.6,
           v = (r() - 0.5) * t.half * 1.6;
@@ -1160,7 +1164,7 @@ export function buildThroneHallShell(
   R.box("gold", 0, 0, yR + 1.0, H * 2 + 1.4, 0.3, H * 2 + 1.4);
   R.box("sand", 0, 0, yR + 1.3, H * 2 + 0.6, 0.5, H * 2 + 0.6, 0xfff0dc);
   for (let f = PL.f0 + 2; f < PL.f1; f += 2.6)
-    R.box("cedar", f, 0, yR - 0.55, H * 2 - 2, 0.55, 0.5);
+    R.box("cedar", f, 0, yR - 0.58, H * 2 - 2, 0.55, 0.5); // REVISI v24: 3 cm di bawah pelat atap (tak sebidang)
   // mahkota: paviliun batu kapur bertiang + atap piramida emas bertingkat + suar
   const C = W.ZIG.crown,
     y0 = yR + 1.8;
@@ -1210,7 +1214,9 @@ export function buildThroneHallInterior(
   const box = (f: number, s: number, y0: number, ws: number, h: number, df: number, col: number) =>
     put(L, new THREE.BoxGeometry(ws, h, df), col, P(f, s, y0 + h / 2), ROT);
   // --- lantai: paving sandstone berpola + MOZAIK geometris di tengah
-  B.box("pave", 0, 0, FL - 0.4, H * 2 - 0.2, 0.4, H * 2 - 0.2);
+  // REVISI v24 (GLITCH LANTAI AULA): dulu permukaan lantai aula SEBIDANG PERSIS dengan puncak bata teras 3 (y = FL)
+  //  → seluruh lantai ruang singgasana berkedip bata-merah/paving (z-fighting). Kini lantai paving 4 cm DI ATAS bata.
+  B.box("pave", 0, 0, FL - 0.36, H * 2 - 0.2, 0.4, H * 2 - 0.2);
   {
     const tex = mosaicTexture();
     const m = new THREE.Mesh(
@@ -1226,7 +1232,7 @@ export function buildThroneHallInterior(
     );
     m.rotation.order = "YXZ";
     m.rotation.set(-PI / 2, CITY_ROT, 0);
-    m.position.set(...P((PL.f1 + inF0) / 2, 0, FL + 0.012));
+    m.position.set(...P((PL.f1 + inF0) / 2, 0, FL + 0.055));
     group.add(m);
   }
   // --- karpet kerajaan merah berbingkai emas dari pintu ke undakan
