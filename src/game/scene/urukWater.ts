@@ -366,7 +366,7 @@ export function buildCityWaterworks(
   {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(wpos, 3));
-    const wMat = waterMat(C.r1 + 10);
+    const wMat = waterMat(-1);
     (wMat as THREE.Material).side = THREE.DoubleSide;
     const wm = new THREE.Mesh(g, wMat);
     const holder = new THREE.Group();
