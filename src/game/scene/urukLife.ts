@@ -801,64 +801,129 @@ export function createUrukLife(detail: number): UrukLife {
   kingHolder.add(king.root);
   palace.add(kingHolder);
   kingHolder.updateMatrixWorld(true);
-  const bb = new THREE.Box3().setFromObject(king.root);
+  // REVISI URUK HD v6: ukur HANYA bagian tubuh yang terlihat (dulu senjata/efek tersembunyi ikut terhitung →
+  // telapak kaki dikira jauh lebih rendah → dudukan singgasana kelewat tinggi & kaki Raja menggantung)
+  const visBox = (root: THREE.Object3D) => {
+    const out = new THREE.Box3(),
+      tb = new THREE.Box3();
+    const vis = (o: THREE.Object3D) => {
+      for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+      return true;
+    };
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh && vis(o)) {
+        o.geometry.computeBoundingBox();
+        tb.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld);
+        out.union(tb);
+      }
+    });
+    return out;
+  };
+  // telapak kaki = titik terendah KAKI (tulang kering), puncak = kepala; senjata yang dipegang tidak ikut diukur
+  const bb = new THREE.Box3();
+  for (const sh of king.shins) if (sh) bb.union(visBox(sh));
+  bb.union(visBox(kr.head));
+  if (bb.isEmpty()) bb.setFromObject(king.root);
   const hipW = new THREE.Vector3();
   kr.hips.getWorldPosition(hipW);
+  // REVISI URUK HD v6: SINGGASANA BARU — proporsional dengan tubuh Raja (dulu sandaran 2,6 m + cakram → terlalu tinggi).
+  // Dudukan = tinggi pinggul duduk, sandaran = setinggi kepala duduk + sedikit, pijakan kaki rendah, sandaran tangan
+  // berkepala singa, rangka perunggu tua, panel lazuardi & lambang kerajaan emas, kaki berukir cakar singa.
+  const FOOT = 0.16;
   const feet = bb.min.y,
-    seatH = Math.max(0.45, hipW.y - feet - 0.1);
+    seatH = Math.max(0.45, hipW.y - feet - 0.1) + FOOT,
+    headH = bb.max.y - feet + FOOT;
   const daisTop = W.palaceDaisY(PL.throne.f + 0.35, PL.throne.s);
-  king.root.position.y = -feet;
+  king.root.position.y = -feet + FOOT;
   // Gilgamesh menghadap ke depan pintu (+f)
   place(kingHolder, PL.throne.f + 0.35, PL.throne.s, daisTop, 1, 0);
   {
     const L: THREE.BufferGeometry[] = [];
-    const GD = 0xe8bc58,
-      GD2 = 0xc8922a,
+    const GD = 0xe2b24e,
+      GD2 = 0xb88a2e,
+      BZ = 0x5a4026,
+      LZ = 0x1f4aa8,
+      LZ2 = 0x2e64c8,
       RD = 0x8a1c1c;
-    put(L, new THREE.BoxGeometry(1.5, seatH, 1.05), GD2, [0, seatH / 2, -0.15]);
-    put(L, new THREE.BoxGeometry(1.4, 0.12, 1.0), RD, [0, seatH + 0.05, -0.12]);
-    put(L, new THREE.BoxGeometry(1.6, 2.6, 0.18), GD, [0, seatH + 1.2, -0.72]);
-    put(L, new THREE.BoxGeometry(1.3, 2.2, 0.06), RD, [0, seatH + 1.2, -0.62]);
-    put(
-      L,
-      new THREE.CylinderGeometry(0.85, 0.85, 0.12, 24, 1, false, 0, PI),
-      GD,
-      [0, seatH + 2.5, -0.72],
-      [PI / 2, 0, PI / 2],
-    );
-    for (const sd of [-1, 1]) {
-      put(L, new THREE.BoxGeometry(0.18, 0.55, 1.05), GD, [sd * 0.82, seatH + 0.3, -0.15]);
-      put(L, sph(0.16, 10, 8), GD, [sd * 0.82, seatH + 0.62, 0.35]);
-      put(L, cone(0.12, 0.5, 6), GD, [sd * 0.62, seatH + 2.75, -0.72]);
-      put(L, new THREE.BoxGeometry(0.22, seatH, 0.22), GD2, [sd * 0.68, seatH / 2, 0.32]);
-    }
-    for (let k = 0; k < 5; k++)
-      put(L, sph(0.07, 6, 5), 0xc0141e, [(k - 2) * 0.28, seatH + 2.3, -0.62]);
-    // REVISI URUK HD v5: singgasana lebih megah — sandaran tinggi bersayap emas, cakram matahari bersinar di puncak,
-    // kaki cakar singa, bantal merah berumbai & alas kaki emas berundak.
-    for (const sd of [-1, 1]) {
-      for (let q = 0; q < 5; q++) {
-        const g = new THREE.BoxGeometry(0.75 - q * 0.08, 0.18, 0.08);
-        g.rotateZ(sd * (0.35 + q * 0.12));
-        put(L, g, q % 2 ? GD2 : GD, [sd * (1.05 + q * 0.06), seatH + 1.3 + q * 0.36, -0.74]);
+    const W2 = 0.95,
+      back = -0.62,
+      backTop = Math.min(headH + 0.2, seatH + 1.75);
+    // platform kerajaan rendah (di atas undakan) + pijakan kaki
+    put(L, new THREE.BoxGeometry(2.5, 0.08, 2.3), GD2, [0, 0.04, 0.0]);
+    put(L, new THREE.BoxGeometry(1.7, FOOT - 0.02, 0.8), BZ, [0, (FOOT - 0.02) / 2, 0.72]);
+    put(L, new THREE.BoxGeometry(1.5, 0.04, 0.66), RD, [0, FOOT, 0.72]);
+    put(L, new THREE.BoxGeometry(1.76, 0.04, 0.86), GD, [0, FOOT - 0.06, 0.72]);
+    // dudukan lebar
+    put(L, new THREE.BoxGeometry(W2 * 2, seatH - 0.3, 1.1), BZ, [
+      0,
+      0.15 + (seatH - 0.3) / 2,
+      -0.1,
+    ]);
+    put(L, new THREE.BoxGeometry(W2 * 2 - 0.2, (seatH - 0.5) * 0.7, 0.04), LZ, [
+      0,
+      0.25 + (seatH - 0.5) * 0.45,
+      0.47,
+    ]);
+    put(L, new THREE.BoxGeometry(W2 * 2 + 0.06, 0.1, 1.16), GD, [0, seatH - 0.15, -0.1]);
+    put(L, new THREE.BoxGeometry(W2 * 2 - 0.25, 0.14, 1.0), RD, [0, seatH - 0.05, -0.08]);
+    for (let k = 0; k < 7; k++)
+      put(L, sph(0.05, 6, 5), GD, [(k - 3) * 0.24, 0.25 + (seatH - 0.5) * 0.45, 0.5]);
+    // kaki berukir cakar singa
+    for (const sd of [-1, 1])
+      for (const ez of [0.38, -0.58]) {
+        put(L, new THREE.BoxGeometry(0.24, 0.3, 0.24), GD2, [sd * (W2 - 0.1), 0.15, ez]);
+        put(L, sph(0.16, 10, 8), GD, [sd * (W2 - 0.1), 0.09, ez + 0.08], Z, [1.2, 0.6, 1.5]);
+        for (let c = -1; c <= 1; c++)
+          put(L, sph(0.045, 6, 5), GD, [sd * (W2 - 0.1) + c * 0.07, 0.05, ez + 0.24]);
       }
-      put(L, sph(0.2, 10, 8), GD2, [sd * 0.68, 0.14, 0.32], Z, [1.3, 0.7, 1.6]); // cakar singa
-      put(L, sph(0.2, 10, 8), GD2, [sd * 0.68, 0.14, -0.62], Z, [1.3, 0.7, 1.4]);
-      put(L, new THREE.BoxGeometry(0.22, seatH, 0.22), GD2, [sd * 0.68, seatH / 2, -0.62]);
-      put(L, sph(0.09, 6, 5), 0x2456b8, [sd * 0.82, seatH + 0.62, 0.52]);
+    // sandaran: rangka perunggu, panel lazuardi, bingkai & lambang emas (tinggi ≈ kepala duduk)
+    const bh = backTop - seatH + 0.1;
+    put(L, new THREE.BoxGeometry(W2 * 2, bh, 0.16), BZ, [0, seatH - 0.1 + bh / 2, back]);
+    put(L, new THREE.BoxGeometry(W2 * 2 - 0.3, bh - 0.32, 0.04), LZ, [
+      0,
+      seatH - 0.1 + bh / 2,
+      back + 0.09,
+    ]);
+    put(L, new THREE.BoxGeometry(W2 * 2 - 0.5, bh - 0.6, 0.03), LZ2, [
+      0,
+      seatH - 0.1 + bh / 2,
+      back + 0.11,
+    ]);
+    for (const sd of [-1, 1]) {
+      put(L, new THREE.BoxGeometry(0.07, bh - 0.24, 0.05), GD, [
+        sd * (W2 - 0.18),
+        seatH - 0.1 + bh / 2,
+        back + 0.1,
+      ]);
+      put(L, cyl(0.07, 0.07, bh, 10), GD2, [sd * W2, seatH - 0.1 + bh / 2, back]);
+      put(L, sph(0.11, 10, 8), GD, [sd * W2, backTop + 0.08, back]);
     }
-    put(L, new THREE.TorusGeometry(0.62, 0.07, 8, 32), GD, [0, seatH + 3.55, -0.78]);
-    put(L, new THREE.CylinderGeometry(0.5, 0.5, 0.06, 32), 0xffd870, [0, seatH + 3.55, -0.8], [PI / 2, 0, 0]);
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * TAU;
-      const g = new THREE.BoxGeometry(0.06, 0.34, 0.04);
+    put(L, new THREE.BoxGeometry(W2 * 2 - 0.2, 0.07, 0.05), GD, [0, backTop - 0.16, back + 0.1]);
+    put(L, new THREE.BoxGeometry(W2 * 2 + 0.1, 0.12, 0.22), GD, [0, backTop + 0.02, back]);
+    // lambang kerajaan: roset bintang 8 sinar + mahkota bertanduk kecil di puncak sandaran (tidak menjulang)
+    const ey = seatH + (backTop - seatH) * 0.62;
+    put(L, new THREE.TorusGeometry(0.24, 0.035, 6, 24), GD, [0, ey, back + 0.13]);
+    put(L, sph(0.1, 10, 8), GD, [0, ey, back + 0.13], Z, [1, 1, 0.5]);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU,
+        g = new THREE.BoxGeometry(0.035, 0.16, 0.03);
       g.rotateZ(a);
-      put(L, g, GD, [Math.sin(-a) * 0.86, seatH + 3.55 + Math.cos(a) * 0.86, -0.78]);
+      put(L, g, GD, [Math.sin(-a) * 0.33, ey + Math.cos(a) * 0.33, back + 0.13]);
     }
-    put(L, new THREE.BoxGeometry(0.2, 0.6, 0.12), GD, [0, seatH + 3.0, -0.76]);
-    put(L, new THREE.BoxGeometry(1.5, 0.16, 0.7), GD2, [0, 0.08, 0.75]); // alas kaki
-    put(L, new THREE.BoxGeometry(1.3, 0.1, 0.55), RD, [0, 0.2, 0.75]);
-    for (let k = 0; k < 7; k++) put(L, cone(0.04, 0.16, 5), GD, [(k - 3) * 0.2, seatH - 0.05, 0.42], [PI, 0, 0]);
+    put(L, new THREE.BoxGeometry(0.5, 0.14, 0.14), GD, [0, backTop + 0.15, back]);
+    for (const sd of [-1, 1])
+      put(L, cone(0.05, 0.26, 6), GD, [sd * 0.18, backTop + 0.32, back], [0, 0, sd * 0.4]);
+    // sandaran tangan berkepala singa
+    for (const sd of [-1, 1]) {
+      const ax = sd * (W2 - 0.08);
+      put(L, new THREE.BoxGeometry(0.2, 0.34, 0.95), BZ, [ax, seatH + 0.12, -0.12]);
+      put(L, new THREE.BoxGeometry(0.24, 0.07, 1.0), GD, [ax, seatH + 0.31, -0.12]);
+      put(L, new THREE.BoxGeometry(0.03, 0.22, 0.8), LZ, [ax + sd * 0.11, seatH + 0.12, -0.12]);
+      put(L, sph(0.15, 10, 8), GD, [ax, seatH + 0.36, 0.42], Z, [1.1, 1.15, 1]); // surai
+      put(L, sph(0.1, 10, 8), GD2, [ax, seatH + 0.35, 0.53]); // moncong
+      for (const e of [-1, 1]) put(L, sph(0.035, 6, 5), GD, [ax + e * 0.06, seatH + 0.47, 0.5]); // telinga
+      put(L, sph(0.025, 5, 4), LZ, [ax, seatH + 0.4, 0.6]);
+    }
     const throne = new THREE.Mesh(merge(L), lit());
     place(throne, PL.throne.f + 0.35, PL.throne.s, daisTop, 1, 0);
     palace.add(throne);
