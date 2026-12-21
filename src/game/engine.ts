@@ -1,7 +1,7 @@
 // FILE: src/game/engine.ts  (hapus SEMUA isi file lama, lalu tempel seluruh isi ini)
 // FILE: src/game/engine.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/engine.ts)
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
-import { exploreFloor, exploreStep, exploreTalk, exploreZone, setExploreActive, urukLayout } from "./urukWorld";
+import { exploreRideY, exploreStep, exploreTalk, exploreZone, setExploreActive, urukLayout } from "./urukWorld";
 import {
   COMBAT,
   HERO_DAMAGE,
@@ -12346,7 +12346,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     const [ex, ez] = exploreStep(exOx, exOz, p.x, p.z, g.exploreY ?? 0);
     p.x = ex;
     p.z = ez;
-    g.exploreY = Math.max(0, Math.min(60, exploreFloor(ex, ez)));
+    // REVISI v25: pijakan mengikuti lereng tangga secara menerus (bordes/teras = bidang datar terkunci)
+    g.exploreY = Math.max(0, Math.min(60, exploreRideY(ex, ez)));
   }
 
   // Ghost: ganti senjata kapan saja (termasuk saat dash / menyerang)
