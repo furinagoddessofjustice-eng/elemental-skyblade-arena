@@ -47,7 +47,7 @@ function load(): Settings {
     const q = v.quality === 0 || v.quality === 1 || v.quality === 2 ? v.quality : DEFAULTS.quality;
     const clamp = (n: unknown, d: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
     return { quality: q, brightness: clamp(v.brightness, DEFAULTS.brightness), volume: clamp(v.volume, DEFAULTS.volume), showFps: !!v.showFps, music: v.music !== false,
-      lobbyTrack: typeof v.lobbyTrack === "number" && Number.isInteger(v.lobbyTrack) && v.lobbyTrack >= -1 && v.lobbyTrack < 10 ? v.lobbyTrack : -1,
+      lobbyTrack: typeof v.lobbyTrack === "number" && Number.isInteger(v.lobbyTrack) && v.lobbyTrack >= -1 && v.lobbyTrack < 8 ? v.lobbyTrack : -1,
       lang: LANGS.includes(v.lang as Lang) ? (v.lang as Lang) : defaultLang(),
       oasisTime: typeof v.oasisTime === "number" && Number.isInteger(v.oasisTime) && v.oasisTime >= -1 && v.oasisTime <= 4 ? v.oasisTime : -1,
       weatherRain: v.weatherRain === true, weatherFog: v.weatherFog === true };
