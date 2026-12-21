@@ -24,12 +24,12 @@
 //    berpancuran singa emas, detail rumah (pintu cedar, kisi, lentera, guci, karpet, sulur), gandum bergoyang & talang air.
 //    Detail baru ada di urukDetail.ts & urukTextures.ts.
 import * as THREE from "three";
+import { buildCityWaterworks } from "./urukWater";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, palm, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
 import { createUrukLife, type UrukLife } from "./urukLife";
 import {
-  buildBridges,
   buildCityDetail,
   houseDetail,
   stallDetail,
@@ -42,7 +42,8 @@ import { brickDetailTexture, cobbleTexture, sandNormal, sandTexture, slabTexture
 /** REVISI v22: MATERIAL BANGUNAN KOTA HD — tembok, gerbang, menara, rumah & lapak dulu warna polos (Lambert tanpa
  *  tekstur). Kini warna tiap kotak dikalikan pola BATA LUMPUR triplanar (sumbu dunia, 2.4 m per ulangan) → bata, nat &
  *  retak terlihat dari dekat, memudar halus dari jauh (tanpa kedip moiré). Satu material, tanpa UV → tetap ringan. */
-function cityBrickMat() {
+/** REVISI v23: diekspor → jembatan Eufrat juga bertekstur bata HD */
+export function cityBrickMat() {
   const tex = brickDetailTexture();
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   if (!tex) return m;
@@ -200,7 +201,7 @@ export function buildUrukCity(
       soilHit = false;
       if (rr < W.CANAL.r0) {
         cat = 2;
-        if (Math.abs(rr - 76) < 0.9) return tmp.copy(cTile);
+        // REVISI v23: dulu cincin ubin BUNDAR r 76 memotong sudut parit persegi → kini bingkai persegi di urukWater
         if (Math.abs(f) < 50 && Math.abs(s) < 50)
           return tmp.copy(cPlaza).multiplyScalar(0.94 + n * 0.04);
         return tmp.copy(cPlaza).multiplyScalar(0.97 + n * 0.03);
@@ -237,6 +238,7 @@ export function buildUrukCity(
       vW = new Float32Array(NV * NV * 3),
       vUv = new Float32Array(NV * NV * 2),
       keep = new Uint8Array(NV * NV),
+      cutV = new Uint8Array(NV * NV),
       outer = new Uint8Array(NV * NV);
     const sub = [-0.33, 0, 0.33];
     for (let i = 0; i < NV; i++)
@@ -262,6 +264,9 @@ export function buildUrukCity(
             w3[cat]! += 1;
           }
         const wet = W.cityWater(f, sv);
+        // REVISI v23: di saluran (kanal/parit) tanah DIPOTONG — dinding, dasar & dermaga digambar presisi di urukWater
+        const chan = W.cityChannel(f, sv);
+        if (chan) cutV[k] = 1;
         const [x, , z] = P(f, sv, 0);
         // REVISI URUK HD v4 (AKAR MASALAH SUNGAI TAK TERLIHAT & KARAKTER TENGGELAM): lempeng tanah kota (r 445) dulu rata
         // di CY → menutupi SUNGAI CINCIN (air y −0.55) dan tidak cocok dengan lantai jelajah. Kini tinggi tanah = fungsi
@@ -290,6 +295,7 @@ export function buildUrukCity(
         const a = i * NV + j,
           b2 = a + NV;
         if (!keep[a] || !keep[a + 1] || !keep[b2] || !keep[b2 + 1]) continue;
+        if (cutV[a] || cutV[a + 1] || cutV[b2] || cutV[b2 + 1]) continue;
         const o = desert && outer[a] && outer[a + 1] && outer[b2] && outer[b2 + 1];
         (o ? oIdx : idx).push(a, b2 + 1, b2, a, a + 1, b2 + 1);
       }
@@ -383,7 +389,9 @@ export function buildUrukCity(
     ground.name = "uruk-ground";
     group.add(ground);
     // cincin ubin lazuardi alun-alun: geometri cincin presisi (dulu ikut grid → zigzag biru)
-    {
+    // REVISI v23: cincin BUNDAR r 75–77 dulu melintang DI ATAS air parit persegi (sudut parit di r ≈ 85–99) →
+    //  dimatikan; diganti bingkai lazuardi PERSEGI di luar dermaga parit (urukWater)
+    if (false as boolean) {
       const rg = new THREE.RingGeometry(75.1, 76.9, 256, 1);
       const rm = new THREE.Mesh(
         rg,
@@ -623,41 +631,10 @@ export function buildUrukCity(
   // ================================================================ AIR KOTA: KANAL, PARIT ISTANA, KOLAM CERMIN
   {
     const pos: number[] = [];
-    // kanal melingkar
-    const ring = new THREE.RingGeometry(W.CANAL.r0, W.CANAL.r1, 192, 1);
-    const rp = ring.getAttribute("position") as THREE.BufferAttribute;
-    const idx = ring.getIndex()!;
-    for (let i = 0; i < idx.count; i++) {
-      const k = idx.getX(i);
-      pos.push(rp.getX(k), rp.getY(k), 0);
-    }
-    ring.dispose();
-    // kanal cabang
-    for (const a of W.CANAL.spokes) {
-      const c = Math.cos(a),
-        sn = Math.sin(a),
-        w = W.CANAL.spokeW;
-      const q = (rr: number, lat: number): [number, number, number] => [
-        c * rr - sn * lat,
-        sn * rr + c * lat,
-        0,
-      ];
-      const A = q(W.CANAL.r1 - 0.5, -w),
-        B = q(W.CANAL.spokeTo, -w),
-        C = q(W.CANAL.spokeTo, w),
-        D = q(W.CANAL.r1 - 0.5, w);
-      pos.push(...A, ...B, ...C, ...A, ...C, ...D);
-    }
-    // parit istana (4 sisi bujur sangkar, kecuali celah tangga depan)
-    const M = W.MOAT;
+    // REVISI v23: kanal, kanal cabang & parit istana → urukWater.buildCityWaterworks (dalam, berdinding, tanpa tumpang-tindih)
     const qBox = (f0: number, f1: number, s0: number, s1: number) => {
       pos.push(f0, s0, 0, f1, s0, 0, f1, s1, 0, f0, s0, 0, f1, s1, 0, f0, s1, 0);
     };
-    qBox(-M.o, -M.i, -M.o, M.o); // belakang
-    qBox(-M.o, M.o, -M.o, -M.i); // kiri
-    qBox(-M.o, M.o, M.i, M.o); // kanan
-    qBox(M.i, M.o, -M.o, -W.ZIG.stair.w - 1.2); // depan kiri
-    qBox(M.i, M.o, W.ZIG.stair.w + 1.2, M.o); // depan kanan
     // kolam cermin di kaki tangga agung
     for (const p of W.POOLS) qBox(p.f0, p.f1, p.s0, p.s1);
 
@@ -862,35 +839,8 @@ export function buildUrukCity(
       }
     }
 
-    // tebing kanal berpagar lazuardi
-    for (const rr of [W.CANAL.r0, W.CANAL.r1]) {
-      const NS = 140;
-      for (let i = 0; i < NS; i++) {
-        const th = (i / NS) * TAU;
-        const bridge = W.RING_BRIDGES.some(
-          (a) => Math.abs(((th - a + PI * 3) % TAU) - PI) * rr < W.CANAL.bridgeW + 0.5,
-        );
-        const spoke =
-          rr === W.CANAL.r1 &&
-          W.CANAL.spokes.some(
-            (a) => Math.abs(((th - a + PI * 3) % TAU) - PI) * rr < W.CANAL.spokeW,
-          );
-        if (bridge || spoke) continue;
-        rbox(
-          th,
-          rr + (rr === W.CANAL.r0 ? -0.35 : 0.35),
-          CY - 0.4,
-          (TAU * rr) / NS + 0.1,
-          1.1,
-          0.75,
-          0xc4a87e,
-        );
-        if (i % 2 === 0)
-          rbox(th, rr + (rr === W.CANAL.r0 ? -0.35 : 0.35), CY + 0.7, 0.55, 0.22, 0.85, 0x2456b8);
-      }
-    }
-    // REVISI URUK HD v3: jembatan lengkung detail (6 jembatan kanal + 3 parit) → urukDetail.buildBridges
-    buildBridges(group, anim);
+    // REVISI v23: dinding penahan, lis, pagar, dermaga, gorong-gorong & jembatan lengkung PBR berlubang
+    buildCityWaterworks(group, anim, detail, waterMat);
   }
 
   // ================================================================ ISTANA-ZIGGURAT AGUNG, TAMAN GANTUNG & KUIL AGUNG ANU
