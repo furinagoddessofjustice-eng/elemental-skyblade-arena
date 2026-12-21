@@ -2,12 +2,15 @@
 import * as THREE from "three";
 import { ARENA_R, PRACTICE_R, CHINA_ARENA_R, CYRUS_ARENA_R, GAJAH_ARENA_R, JAPAN_ARENA_R, NUSA_ARENA_R, ODA_ARENA_R, PERSIA_ARENA_R, QIN_ARENA_R, WORLD_ARENA_SCALE } from "../rules";
 import { mats } from "./builders";
+/** REVISI v25: vektor sementara statis (tanpa alokasi per frame) */
+const _viewDir = new THREE.Vector3();
 import { exposureOf, sceneDetail, useSettings } from "../settings";
 import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
 import { createPersiaArena, PERSIA_THEME, PERSEPOLIS_THEME } from "./persiaArena";
 import { createOasisArena, OASIS_THEME } from "./oasisArena";
 import { createBossTerrain } from "./terrain";
 import { createUruk } from "./uruk";
+import { setUrukView } from "../urukWorld";
 import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
 import { createVolcanoArena, VOLCANO_THEME } from "./volcanoArena";
 import { createChinaArena, CHINA_THEME, QIN_THEME } from "./chinaArena";
@@ -640,7 +643,7 @@ export function createWorld() {
       if (arenaIdx === 4) uruk.get();
       // REVISI v20: Arena Enkidu punya siklus waktu 24 jam (= 24 menit) & cuaca sendiri (Pengaturan → Waktu Arena Enkidu)
       const oasisTh = arenaIdx === 7 ? oasis.get() : null;
-      if (oasisTh) { const ws = useSettings.getState(); oasisTh.update(t, camera.position, ws.oasisTime, ws.weatherRain, ws.weatherFog); }
+      if (oasisTh) { camera.getWorldDirection(_viewDir); setUrukView(_viewDir.x, _viewDir.z); const ws = useSettings.getState(); oasisTh.update(t, camera.position, ws.oasisTime, ws.weatherRain, ws.weatherFog); }
       sky.visible = arenaIdx !== 7;
       terrains.forEach((terrain, i) => { terrain.visible = i === arenaIdx && i !== 2 && i !== 3; if (i === 4 && terrain.visible) terrain.children.forEach((c) => { c.visible = true; }); });   // Lantai 75 & 100 memakai lantai arena sendiri
       floor.visible = under.visible = rocks.visible = ruins.visible = cry.visible = inlay.visible = arenaIdx < 0 && !inForest;
