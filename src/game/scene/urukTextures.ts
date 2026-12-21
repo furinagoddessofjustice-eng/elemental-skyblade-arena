@@ -492,3 +492,49 @@ export function softTexture() {
     return finish(c, true, false);
   });
 }
+/** REVISI v22: DETAIL BATA LUMPUR (abu-abu, rata-rata ≈ 0.82) — dikalikan ke warna dinding kota/rumah/lapak lewat
+ *  proyeksi triplanar (lihat urukCity.ts brickDetail). 1 ulangan = 8 lapis bata × 4 bata, nat tipis & retak halus. */
+export function brickDetailTexture() {
+  return memo("brickDetail", () => {
+    const S = 512,
+      cv = canvas(S, S);
+    if (!cv) return null;
+    const [c, g] = cv;
+    const img = g.createImageData(S, S),
+      d = img.data;
+    const RW = S / 8,
+      BW = S / 4;
+    for (let y = 0; y < S; y++) {
+      const row = Math.floor(y / RW),
+        yy = y - row * RW;
+      for (let x = 0; x < S; x++) {
+        const xs = (x + (row % 2 ? BW / 2 : 0)) % S,
+          col = Math.floor(xs / BW),
+          xx = xs - col * BW;
+        const edge = Math.min(yy, RW - 1 - yy, xx, BW - 1 - xx);
+        const id = hash(row * 17.3 + col * 5.1);
+        let L: number;
+        if (edge < 3) L = 0.6 + hash(x * 1.7 + y * 3.3) * 0.06; // nat lumpur
+        else {
+          const bevel = Math.min(1, (edge - 3) / 5);
+          L =
+            0.78 +
+            id * 0.14 +
+            bevel * 0.06 +
+            (vnoise((x / S) * 32, (y / S) * 32, 32) - 0.5) * 0.12 +
+            (hash(x * 3.1 + y * 7.7) - 0.5) * 0.06;
+          // retak & lubang jerami kecil
+          if (hash(x * 0.31 + y * 0.77 + id) > 0.997) L -= 0.18;
+        }
+        const o = (y * S + x) * 4,
+          v = Math.max(0, Math.min(255, L * 255));
+        d[o] = v;
+        d[o + 1] = v;
+        d[o + 2] = v;
+        d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return finish(c, false);
+  });
+}
