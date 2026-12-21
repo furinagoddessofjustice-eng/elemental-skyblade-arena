@@ -46,9 +46,10 @@ describe("Uruk HD v3", () => {
       }
   });
   it("Enkidu di kota bisa diajak bicara bila didekati, dan diam bila tidak ada", () => {
-    const [x, z] = W.toWorld(60, 30);
+    // REVISI URUK HD v6: istana & parit diperbesar → titik uji dipindah ke pelataran belakang (dulu (60,30) kini parit)
+    const [x, z] = W.toWorld(-80, 40);
     const y = W.exploreFloor(x, z);
-    W.setUrukEnkidu([60, 30, y]);
+    W.setUrukEnkidu([-80, 40, y]);
     const line = W.exploreTalk(x + 1, z + 1, 0);
     expect(line.length).toBeGreaterThan(0);
     expect(line).toMatch(/Enkidu|Gilgamesh|kawan|sahabat/i);
@@ -59,7 +60,13 @@ describe("Uruk HD v3", () => {
 // REVISI URUK HD v4: permukaan tanah yang digambar = lantai jelajah; sungai cincin tidak lagi tertutup tanah kota
 describe("Uruk HD v4", () => {
   it("lantai jelajah di ladang & tepi sungai sama dengan tanah yang digambar (karakter tidak tenggelam)", () => {
-    for (const [f, s] of [[330, 60], [360, 0], [250, -40], [400, 30], [262, 120]] as const) {
+    for (const [f, s] of [
+      [330, 60],
+      [360, 0],
+      [250, -40],
+      [400, 30],
+      [262, 120],
+    ] as const) {
       const [x, z] = W.toWorld(f, s);
       const fl = W.exploreFloor(x, z);
       if (fl >= W.BLOCK) continue;
@@ -81,7 +88,7 @@ describe("Uruk HD v4", () => {
     const [x, z] = W.toWorld(W.CITY_GROUND_R + 0.01, 0);
     expect(Math.abs(W.urukSurfaceY(x, z) - W.groundY(x, z))).toBeLessThan(0.05);
   });
-});// REVISI URUK HD v5: tangga istana, sawah, jalan arena ↔ Uruk & kolam taman istana
+}); // REVISI URUK HD v5: tangga istana, sawah, jalan arena ↔ Uruk & kolam taman istana
 describe("Uruk HD v5", () => {
   it("lantai tangga agung = puncak anak tangga yang digambar (tidak tenggelam)", () => {
     const S = W.ZIG.stair;
