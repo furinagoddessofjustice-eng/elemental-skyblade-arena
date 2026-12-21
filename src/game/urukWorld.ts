@@ -230,18 +230,59 @@ export const riverMask = (x: number, z: number) => {
   const bc = bridgeCorridor(x, z);
   return bc > 0 ? m * (1 - bc * sm(RIVER_HALF_W - 1, RIVER_HALF_W + 2.5, d)) : m;
 };
+/** REVISI v22: panjang setengah geladak yang DIGAMBAR (dulu tabrakan 21 m, gambar 23 m → ujung geladak tak bisa dipijak) */
+export const BRIDGE_DECK_HALF = BRIDGE_HALF_L + 2;
+/** REVISI v22: ramp landai di kedua ujung jembatan sungai (m) — dulu kotak tumpuan menonjol di atas geladak dan
+ *  tabrakan langsung turun ke tanah → kaki karakter & NPC terbenam di ujung jembatan. */
+export const BRIDGE_RAMP = 8;
+const _rampEnd = new Map<string, number>();
+/** tinggi tanah di ujung luar ramp jembatan sungai (di-cache) */
+export function bridgeRampGround(bi: number, sign: number) {
+  const key = bi + ":" + sign;
+  let v = _rampEnd.get(key);
+  if (v === undefined) {
+    const b = RIVER_BRIDGES[bi]!,
+      d = ringR(b.a) + sign * (BRIDGE_DECK_HALF + BRIDGE_RAMP);
+    const [x, z] = toWorld(Math.cos(b.a) * d, Math.sin(b.a) * d);
+    v = Math.max(0, urukSurfaceY(x, z));
+    _rampEnd.set(key, v);
+  }
+  return v;
+}
+/** tinggi geladak/ramp jembatan sungai pada titik dunia — NaN bila bukan di jembatan */
+export function riverBridgeY(x: number, z: number): number {
+  const [f, s] = toLocal(x, z),
+    r = Math.hypot(f, s);
+  if (Math.abs(r - RIVER_RING) > BRIDGE_DECK_HALF + BRIDGE_RAMP + 16) return NaN;
+  const th = Math.atan2(s, f);
+  for (let bi = 0; bi < RIVER_BRIDGES.length; bi++) {
+    const b = RIVER_BRIDGES[bi]!;
+    if (Math.cos(th - b.a) <= 0) continue;
+    if (Math.abs(r * Math.sin(th - b.a)) >= b.w - 0.2) continue;
+    const rc = ringR(b.a),
+      along = r * Math.cos(th - b.a) - rc,
+      a = Math.abs(along);
+    if (a <= BRIDGE_DECK_HALF) return BRIDGE_Y;
+    if (a < BRIDGE_DECK_HALF + BRIDGE_RAMP) {
+      const k = (a - BRIDGE_DECK_HALF) / BRIDGE_RAMP,
+        g = bridgeRampGround(bi, along > 0 ? 1 : -1);
+      return BRIDGE_Y + (g - BRIDGE_Y) * k;
+    }
+  }
+  return NaN;
+}
 /** titik dunia di geladak salah satu jembatan sungai? */
 export function onRiverBridge(x: number, z: number) {
   const [f, s] = toLocal(x, z),
     r = Math.hypot(f, s);
-  if (Math.abs(r - RIVER_RING) > BRIDGE_HALF_L + 16) return false;
+  if (Math.abs(r - RIVER_RING) > BRIDGE_DECK_HALF + 16) return false;
   const th = Math.atan2(s, f);
   for (const b of RIVER_BRIDGES) {
     if (Math.cos(th - b.a) <= 0) continue;
     if (Math.abs(r * Math.sin(th - b.a)) >= b.w) continue;
     const rc = ringR(b.a),
       along = r * Math.cos(th - b.a);
-    if (Math.abs(along - rc) < BRIDGE_HALF_L) return true;
+    if (Math.abs(along - rc) < BRIDGE_DECK_HALF) return true;
   }
   return false;
 }
@@ -340,8 +381,9 @@ export const SIDE_STAIRS = [
 ];
 /** REVISI URUK HD v6: pilar monumental batu kapur mengapit tangga agung (pusat f, |s|, alas & puncak teras) */
 export const ZIG_COLS = [
-  { f: 51.4, s: 10.4, y0: 0, top: 20 },
-  { f: 41.4, s: 10.4, y0: 20, top: 37 },
+  // REVISI v22: pilar kini BERDIRI DI ATAS bordes tangga samping (dulu dari dasar lubang di sela tangga)
+  { f: 51.4, s: 10.4, y0: 20, top: 37 },
+  { f: 41.4, s: 10.4, y0: 37, top: 52 },
 ];
 /** pintu samping aula singgasana (dinding kiri & kanan) → koridor & balkon teras puncak */
 export const SIDE_DOOR = { f0: -3, f1: 3, h: 8 };
@@ -855,25 +897,39 @@ export function cityWater(f: number, s: number) {
 export const ARCH = { ring: 1.15, spoke: 0.8, moat: 1.0 };
 /** tinggi geladak lengkung: u = posisi sepanjang bentang (-1 … 1) */
 export const archY = (u: number, hump: number) => CY + 0.8 + hump * Math.max(0, 1 - u * u);
+/** REVISI v22: ramp ujung jembatan kota (m di luar tepi air) — geladak turun mulus ke tanah CY. Dulu gambar geladak
+ *  berakhir 0.5 m di atas tanah sementara tabrakan sudah tanah → kaki terbenam di ujung jembatan kanal/parit. */
+export const CITY_BRIDGE_END = 3.2;
+/** tinggi geladak jembatan kota: u = posisi sepanjang bentang (|u| ≤ 1 = di atas air), half = setengah bentang (m) */
+export function cityDeckY(u: number, hump: number, half: number) {
+  const a = Math.abs(u);
+  if (a <= 1) return archY(u, hump);
+  const k = Math.min(1, ((a - 1) * half) / CITY_BRIDGE_END);
+  return CY + 0.8 - k * 0.74;
+}
 /** tinggi geladak jembatan kota (kanal, kanal cabang, parit) — NaN bila bukan di jembatan */
 export function cityBridgeY(f: number, s: number): number {
   const r = Math.hypot(f, s),
-    th = Math.atan2(s, f);
-  if (r > CANAL.r0 - 1 && r < CANAL.r1 + 1)
+    th = Math.atan2(s, f),
+    E = CITY_BRIDGE_END;
+  const ringHalf = (CANAL.r1 - CANAL.r0) / 2 + 1;
+  if (r > CANAL.r0 - 1 - E && r < CANAL.r1 + 1 + E)
     for (const a of RING_BRIDGES)
       if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < CANAL.bridgeW)
-        return archY((r - (CANAL.r0 + CANAL.r1) / 2) / ((CANAL.r1 - CANAL.r0) / 2 + 1), ARCH.ring);
+        return cityDeckY((r - (CANAL.r0 + CANAL.r1) / 2) / ringHalf, ARCH.ring, ringHalf);
+  const spokeHalf = CANAL.spokeW + 1;
   if (Math.abs(r - SPOKE_BRIDGE_R) < 5.5)
     for (const a of CANAL.spokes)
       if (Math.cos(th - a) > 0) {
         const lat = r * Math.sin(th - a);
-        if (Math.abs(lat) < CANAL.spokeW + 1) return archY(lat / (CANAL.spokeW + 1), ARCH.spoke);
+        if (Math.abs(lat) < spokeHalf + E) return cityDeckY(lat / spokeHalf, ARCH.spoke, spokeHalf);
       }
-  const ch = Math.max(Math.abs(f), Math.abs(s));
-  if (ch > MOAT.i - 1 && ch < MOAT.o + 1)
+  const ch = Math.max(Math.abs(f), Math.abs(s)),
+    moatHalf = (MOAT.o - MOAT.i) / 2 + 1;
+  if (ch > MOAT.i - 1 - E && ch < MOAT.o + 1 + E)
     for (const a of MOAT_BRIDGES)
       if (Math.cos(th - a) > 0.7 && Math.abs(r * Math.sin(th - a)) < MOAT.bridgeW)
-        return archY((ch - (MOAT.i + MOAT.o) / 2) / ((MOAT.o - MOAT.i) / 2 + 1), ARCH.moat);
+        return cityDeckY((ch - (MOAT.i + MOAT.o) / 2) / moatHalf, ARCH.moat, moatHalf);
   return NaN;
 }
 function onCityBridge(f: number, s: number) {
@@ -916,8 +972,10 @@ export function cityFloor(f: number, s: number): number {
     y = Math.max(y, CY + (Z.stair.top * (k + 1)) / Z.stair.n);
   }
   // REVISI URUK HD v6: 3 pasang tangga samping (tanah → teras 1 → teras 2 → teras 3)
+  // REVISI v22 (BUG LUBANG PERANGKAP): dulu bordes hanya 2 m → sela 4–6 m antara bordes & tangga agung = lubang
+  // sedalam 20 m tempat pemain jatuh & terjebak. Kini bordes RATA menyambung penuh sampai tepi tangga agung (|s| = w).
   for (const st of SIDE_STAIRS)
-    if (f > st.f0 && f < st.f1 && as > st.s1 - SIDE_LANDING && as < st.s0) {
+    if (f > st.f0 && f < st.f1 && as >= Z.stair.w && as < st.s0) {
       const k =
         as <= st.s1
           ? st.n - 1
@@ -981,7 +1039,9 @@ export function exploreFloor(x: number, z: number): number {
   const d = Math.hypot(x, z);
   if (d > EXPLORE_R) return BLOCK;
   if (d < R + 1.4) return 0; // lantai arena
-  if (onRiverBridge(x, z)) return BRIDGE_Y;
+  // REVISI v22: geladak + ramp landai di kedua ujung (tinggi mengikuti yang digambar)
+  const rb = riverBridgeY(x, z);
+  if (!Number.isNaN(rb)) return rb;
   if (riverDist(x, z) < RIVER_HALF_W + 1) return BLOCK;
   for (const p of PONDS) {
     const px = Math.cos(p.a) * p.d,
