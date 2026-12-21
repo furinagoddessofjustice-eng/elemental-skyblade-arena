@@ -208,11 +208,14 @@ function starField(radius: number, count: number, r: () => number, band: THREE.V
 export const OASIS_TIME_COUNT = 5;
 const sm = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Jam (0..24), hujan (0..1), kabut (0..1) & "deep" (0..1 = kegelapan tengah malam). Mode otomatis: 1 menit nyata = 1 jam game. */
-export function oasisClock(mode: number, nowMs: number, rainOn = false, fogOn = false) {
+export function oasisClock(mode: number, nowMs: number, rainOn = false, fogOn = false, out?: { hour: number; rain: number; fog: number; deep: number }) {
   const autoH = (nowMs / 60000) % 24;
   const hour = mode === 0 ? 5.45 : mode === 1 ? 12.5 : mode === 2 ? 17.2 : mode === 3 ? 20.6 : mode === 4 ? 0.2 : autoH;
   const deep = hour >= 12 ? sm(20.8, 23.6, hour) : 1 - sm(1.2, 4.2, hour);
-  return { hour, rain: rainOn ? 1 : 0, fog: fogOn ? 1 : 0, deep };
+  // REVISI v25: objek keluaran bisa dipakai ulang (loop render tanpa alokasi)
+  const o = out ?? { hour: 0, rain: 0, fog: 0, deep: 0 };
+  o.hour = hour; o.rain = rainOn ? 1 : 0; o.fog = fogOn ? 1 : 0; o.deep = deep;
+  return o;
 }
 function sunDirOf(hour: number, out: THREE.Vector3) {
   const th = ((hour - 6) / 12) * PI;   // 6:00 terbit di timur, 18:00 terbenam di barat
@@ -1114,8 +1117,9 @@ export function createOasisArena(R: number) {
   const keys = ["top", "mid", "bot", "fog", "cloud", "hs", "hg", "dl"] as const;
   const mixPal = (dst: typeof P, a: Pal, b: Pal, k: number) => { for (const key of keys) dst[key].setHex(a[key]).lerp(C(b[key]), k); };
   const layer = (dst: typeof P, b: Pal, k: number, dim = 1) => { if (k <= 0) return; for (const key of keys) dst[key].lerp(C(b[key]).multiplyScalar(dim), k); };
+  const _ck = { hour: 0, rain: 0, fog: 0, deep: 0 };
   const target = (mode: number, now: number, rainOn: boolean, fogOn: boolean) => {
-    const ck = oasisClock(mode, now, rainOn, fogOn);
+    const ck = oasisClock(mode, now, rainOn, fogOn, _ck);
     sunDirOf(ck.hour, P.sunDir);
     const e = P.sunDir.y;
     P.day = sm(-0.08, 0.3, e); P.night = 1 - sm(-0.24, -0.02, e); P.gold = Math.exp(-(((e - 0.04) / 0.14) ** 2));
@@ -1140,6 +1144,9 @@ export function createOasisArena(R: number) {
     const lk = sm(-0.12, 0.06, e); P.lightDir.copy(moonDir).lerp(P.sunDir, lk).normalize();
     theme.hour = ck.hour;
   };
+  // REVISI v25 (ZERO-ALLOCATION): daftar kunci transisi dibuat SEKALI (dulu array baru disusun tiap frame → GC tersendat)
+  const COL_KEYS = [...keys, "sun", "tint"] as const;
+  const NUM_KEYS = ["hemiInt", "dlInt", "near", "far", "day", "night", "gold", "sunVis", "star", "rain", "fogK", "haze", "city"] as const;
   let lastT = -1, first = true, flashV = 0, nextFlash = 4, lastCity = -1;
   return { group, theme,
     /** t = waktu scene; cam = posisi kamera (untuk hujan); mode = pilihan waktu (-1 otomatis). */
@@ -1148,8 +1155,8 @@ export function createOasisArena(R: number) {
       target(mode, Date.now(), rainOn, fogOn);
       // transisi halus antar waktu/cuaca (± 2 dtk) — tidak ada lompatan warna saat mengganti pilihan
       const k = first ? 1 : 1 - Math.exp(-1.6 * dt); first = false;
-      for (const key of [...keys, "sun", "tint"] as const) Q[key].lerp(P[key], k);
-      for (const key of ["hemiInt", "dlInt", "near", "far", "day", "night", "gold", "sunVis", "star", "rain", "fogK", "haze", "city"] as const) Q[key] += (P[key] - Q[key]) * k;
+      for (let i = 0; i < COL_KEYS.length; i++) { const key = COL_KEYS[i]!; Q[key].lerp(P[key], k); }
+      for (let i = 0; i < NUM_KEYS.length; i++) { const key = NUM_KEYS[i]!; Q[key] += (P[key] - Q[key]) * k; }
       Q.sunDir.lerp(P.sunDir, k).normalize(); Q.lightDir.lerp(P.lightDir, k).normalize();
       for (const f of anim) f(t);
       // REVISI JELAJAH URUK: langit, bintang, bulan & matahari ikut kamera (tak "menabrak" kubah saat jalan jauh), kota hidup
