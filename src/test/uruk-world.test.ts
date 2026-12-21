@@ -21,6 +21,10 @@ import {
   exploreFloor,
   exploreStep,
   onRiverBridge,
+  BRIDGE_DECK_HALF,
+  BRIDGE_RAMP,
+  bridgeRampGround,
+  SIDE_STAIRS,
   riverDist,
   ringR,
   toLocal,
@@ -62,6 +66,25 @@ describe("Uruk exploration world HD v2", () => {
     const [wx, wz] = toWorld(r0, RIVER_BRIDGES[0]!.w + 10);
     expect(onRiverBridge(wx, wz)).toBe(false);
     expect(exploreFloor(wx, wz)).toBeGreaterThanOrEqual(BLOCK);
+  });
+
+  it("REVISI v22: bridge ends & ramps are walkable at the drawn height (no sinking)", () => {
+    const b = RIVER_BRIDGES[0]!, rc = ringR(b.a);
+    for (const sign of [-1, 1]) {
+      const [ex, ez] = toWorld(rc + sign * (BRIDGE_DECK_HALF - 0.3), 0);
+      expect(exploreFloor(ex, ez)).toBeCloseTo(BRIDGE_Y, 2);
+      const [mx, mz] = toWorld(rc + sign * (BRIDGE_DECK_HALF + BRIDGE_RAMP / 2), 0);
+      const mid = exploreFloor(mx, mz);
+      expect(mid).toBeLessThan(BRIDGE_Y);
+      expect(mid).toBeGreaterThan(bridgeRampGround(0, sign) - 1e-6);
+    }
+  });
+
+  it("REVISI v22: side-stair landings reach the grand stair (no 20 m pit between)", () => {
+    for (const st of SIDE_STAIRS) {
+      const f = (st.f0 + st.f1) / 2, s = (ZIG.stair.w + st.s1) / 2;
+      expect(cityFloor(f, s)).toBeCloseTo(CY + st.top, 3);
+    }
   });
 
   it("has moat water surrounding the palace with traversable moat bridges", () => {
