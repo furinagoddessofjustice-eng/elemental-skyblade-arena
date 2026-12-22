@@ -654,7 +654,9 @@ export function buildPalaceComplex(
       B.slopeF("sand", S.f0, S.f1, 0, CY - dropM, CY + S.top - dropM, S.w * 2 - 0.2, 6);
     }
     for (const sd of [-1, 1]) {
-      const sc = sd * (S.w + 0.55);
+      // REVISI v23 (GLITCH TEPI ATAS TANGGA AGUNG): muka dalam pagar dulu tepat di |s| = S.w — SEBIDANG dengan sisi
+      //  anak tangga & ujung bordes tangga samping → strip berkedip sepanjang tepi. Kini pagar menutupi 5 cm tepi tangga.
+      const sc = sd * (S.w + 0.5);
       B.slopeF("brick", S.f0 + 0.5, S.f1, sc, CY + 0.3 - 1.2, CY + S.top + 0.3 - 1.2, 1.1, 3.0);
       B.slopeF("glaze", S.f0 + 0.5, S.f1, sc, CY + 0.95, CY + S.top + 0.95, 1.2, 0.5);
       B.slopeF("gold", S.f0 + 0.5, S.f1, sc, CY + 1.3, CY + S.top + 1.3, 1.35, 0.2);
@@ -793,9 +795,8 @@ export function buildPalaceComplex(
       B.box("sand", (c0 + c1) / 2, sd * 20.2, CY - 0.1, 0.6, 0.4, c0 - c1, 0xe8dcc8);
       B.box("glaze", (c0 + c1) / 2, sd * 20.2, CY + 0.3, 0.62, 0.12, c0 - c1);
     }
-    for (const sd of [-1, 1])
-      // REVISI v23: dulu lempeng ini (f −71…−50) melintang DI ATAS air parit belakang → kini berhenti di dermaga dalam
-      B.box("pave", -55, sd * (Zg.tiers[0]!.half + 5), CY - 0.1, 8, 0.24, 10);
+    // REVISI v23 (PAVING RAPI): dua lempeng paving 8 × 10 m di sudut belakang istana dihapus — tidak sejajar dengan
+    //  pola pelataran & menumpuk di atas paving tanah → tampak berantakan dari atas.
   }
   // ---- KUIL AGUNG ANU
   {
@@ -908,7 +909,7 @@ export function buildPalaceComplex(
     const dropT = 2.2 / Math.cos(Math.atan2(S2.top, Math.abs(S2.f0 - S2.f1))) + 0.25;
     B.slopeF("sand", S2.f0, S2.f1, TP.s, CY - dropT, CY + S2.top - dropT, S2.w * 2 - 0.2, 4.4);
     for (const sd of [-1, 1]) {
-      const sc = TP.s + sd * (S2.w + 0.45);
+      const sc = TP.s + sd * (S2.w + 0.42); // REVISI v23: pagar menutupi tepi anak tangga (tak sebidang)
       B.slopeF("brick", S2.f0 + 0.4, S2.f1, sc, CY - 0.9, CY + S2.top - 0.9, 0.9, 2.6);
       B.slopeF("glaze", S2.f0 + 0.4, S2.f1, sc, CY + 0.85, CY + S2.top + 0.85, 1.0, 0.4);
       B.slopeF("gold", S2.f0 + 0.4, S2.f1, sc, CY + 1.15, CY + S2.top + 1.15, 1.1, 0.16);
@@ -1069,9 +1070,12 @@ export function buildThroneHallShell(
     B.box("brick", (SD.f0 + SD.f1) / 2, sc, FL + SD.h, WT, PL.h - SD.h, SD.f1 - SD.f0);
     // bingkai pintu samping: batu kapur + ambang emas
     // Bingkai berdiri DI LUAR bukaan (lebar jalan tetap SD.f1 − SD.f0); sumbu s = tebal dinding, sumbu f = sepanjang dinding.
-    for (const e of [SD.f0 - 0.5, SD.f1 + 0.5]) B.box("lime", e, sd * (H - WT / 2), FL, WT + 0.5, SD.h, 1.0);
-    B.box("lime", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h, WT + 0.6, 1.0, SD.f1 - SD.f0 + 2.0);
-    B.box("gold", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h + 1.0, WT + 0.7, 0.2, SD.f1 - SD.f0 + 2.2);
+    // REVISI v23 (GLITCH PINTU KANAN-KIRI SINGGASANA): muka dalam kusen dulu SEBIDANG dengan ujung dinding bata
+    //  (f = SD.f0 / SD.f1) & alas ambang sebidang dengan dasar dinding di atas pintu → bata & batu kapur berkedip
+    //  bergantian. Kini kusen menonjol 3 cm ke dalam bukaan & ambang 3 cm di bawah dinding → tidak ada muka sebidang.
+    for (const e of [SD.f0 - 0.47, SD.f1 + 0.47]) B.box("lime", e, sd * (H - WT / 2), FL, WT + 0.5, SD.h - 0.03, 1.0);
+    B.box("lime", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h - 0.03, WT + 0.6, 1.0, SD.f1 - SD.f0 + 2.0);
+    B.box("gold", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h + 0.96, WT + 0.7, 0.2, SD.f1 - SD.f0 + 2.2);
   }
   // --- fasad luar: penopang, panel glasir, jendela, lis lazuardi-emas & gerigi
   const faces: [number, number][] = [
@@ -1319,8 +1323,9 @@ export function buildThroneHallInterior(
     const segs: [number, number][] =
       nf === 0
         ? [
-            [u0, W.SIDE_DOOR.f0 - 0.6],
-            [W.SIDE_DOOR.f1 + 0.6, u1 - 1],
+            // REVISI v23: dado/pita berhenti SEBELUM kusen pintu samping (dulu menembus kusen → tepi berkedip)
+            [u0, W.SIDE_DOOR.f0 - 1.05],
+            [W.SIDE_DOOR.f1 + 1.05, u1 - 1],
           ]
         : [[u0, u1]];
     for (const [a, b] of segs) {
