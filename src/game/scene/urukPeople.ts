@@ -365,6 +365,10 @@ function guardParts(tunic: number) {
   });
   return { body, head, arm };
 }
+/** Radius NPC aktif (m): di luar ini animasi warga/prajurit tidak dihitung. */
+export const NPC_ACTIVE_R = 48;
+/** Tinggi Enkidu di kota (m). */
+const CITY_ENKIDU_H = 2.4;
 export interface GuardPosts {
   group: THREE.Group;
   update(t: number, cam: THREE.Vector3): void;
@@ -404,6 +408,7 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
       return { x, z, y, yaw: yawOfLocal(df, ds) };
     }),
   );
+  let ready = false;
   return {
     group,
     update(t, cam) {
@@ -414,6 +419,11 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
         for (let i = 0; i < PS.length; i++) {
           const id = gi + i;
           const { x, z, y, yaw } = PS[i]!;
+          const dx = cam.x - x,
+            dz = cam.z - z,
+            dist = Math.hypot(dx, dz);
+          // Distance culling: penjaga > 48 m membeku di pose terakhir (tanpa hitung matriks tiap frame).
+          if (ready && dist > NPC_ACTIVE_R) continue;
           // hormat: tiap ±11 dtk mengangkat tombak ke depan & menunduk sedikit
           const c = (t + id * 2.7) % 11;
           const sal = c < 1.6 ? Math.sin((c / 1.6) * PI) : 0;
@@ -425,9 +435,6 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
             .multiply(_t.makeTranslation(0, -0.95, 0));
           S.body.setMatrixAt(i, _m);
           // kepala: menoleh ke pemain bila dekat (< 14 m), selain itu memindai pelan
-          const dx = cam.x - x,
-            dz = cam.z - z,
-            dist = Math.hypot(dx, dz);
           let want = Math.sin(t * 0.35 + id) * 0.45;
           if (dist < 14) {
             const rel = ((Math.atan2(dx, dz) - yaw + PI * 3) % TAU) - PI;
@@ -451,6 +458,7 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
           S.arm.instanceMatrix.needsUpdate =
             true;
       }
+      ready = true;
     },
   };
 }
@@ -477,11 +485,12 @@ export function cityEnkidu(
   holder.name = "uruk-enkidu";
   const rig = enkiduHD();
   holder.add(rig.root);
-  // tinggi manusia biasa (≈ 1.9 m) — bukan ukuran bos
+  // Setinggi hero yang dimainkan (≈ 2.4 m), bukan ukuran bos. Skala bawaan rig (1.25) ikut dihitung —
+  // dulu skala itu tertimpa sehingga Enkidu hanya ±1.5 m dan tampak sangat kecil saat jalan-jalan.
   rig.root.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(rig.root);
   const h0 = Math.max(0.5, bb.max.y - bb.min.y);
-  const SC = 1.9 / h0;
+  const SC = rig.root.scale.y * (CITY_ENKIDU_H / h0);
   rig.root.scale.setScalar(SC);
   // cahaya hijau berpindah tempat: tiang cahaya + cincin di tanah + kilau
   const glow = glowSprite(0x7dffa0, 1, 0);
