@@ -525,7 +525,9 @@ export const TEMPLE = {
     { half: 7.5, top: 16 },
   ],
   /** tangga depan: |s| < w, dari f0 (tanah, dekat jembatan parit) naik ke f1 (tepi teras puncak) */
-  stair: { w: 3.2, f0: -73.5, f1: -92.5, top: 16, n: 54 },
+  // REVISI v23: tangga kuil DIPENDEKKAN (kaki tangga dulu di f −73.5, tepat di mulut jembatan parit → menghalangi
+  //  orang lewat). Kini mulai f −79.5 & sedikit lebih ramping; jumlah anak tangga tetap (tiap anak tangga ±22 cm lebih curam).
+  stair: { w: 2.8, f0: -79.5, f1: -92.5, top: 16, n: 54 },
   /** bangunan kuil di puncak (padat) */
   shrine: 4.6,
   shrineH: 7,
@@ -785,12 +787,14 @@ function buildLayout() {
   // pasar kecil di pelataran belakang istana (sudut belakang)
   for (const base of [(3 * PI) / 4, (-3 * PI) / 4])
     for (let i = 0; i < 4; i++) {
-      const a = base + (i - 1.5) * 0.085,
-        rr = 100 + (i % 2) * 6;
+      // REVISI v23 (BAZAR RAPI): kios dulu zig-zag (r 100/106 bergantian) & tiap kios menghadap sudut berbeda →
+      //  kini SATU BARIS LURUS sejajar, jarak 5.5 m, semua menghadap arah yang sama (ke istana)
+      const rr = 103,
+        tu = (i - 1.5) * 5.5;
       stalls.push({
-        f: Math.cos(a) * rr,
-        s: Math.sin(a) * rr,
-        yaw: a + PI,
+        f: Math.cos(base) * rr - Math.sin(base) * tu,
+        s: Math.sin(base) * rr + Math.cos(base) * tu,
+        yaw: base + PI,
         c: Math.floor(r() * 4),
       });
     }
