@@ -167,12 +167,14 @@ const HAIR = [0x1a120c, 0x2a1a10, 0x140e0a, 0x3a2414];
 const LOADC = [0xa0603a, 0x8a5a30, 0xc8b090];
 
 // ---------------------------------------------------------------- penjaga Babilonia (helm perunggu, tunik, perisai, tombak)
-function guardGeo(tunic: number) {
+/** tinggi sendi pinggul prajurit (poros ayun kaki saat melangkah) */
+const GUARD_HIP = 0.58;
+function guardGeo(tunic: number, legs = true) {
   const L: THREE.BufferGeometry[] = [];
   const SK = 0xb07a50,
     BR = 0xc0903a,
     DK = 0x1a120c;
-  for (const lg of [-1, 1]) {
+  if (legs) for (const lg of [-1, 1]) {
     put(L, cyl(0.075, 0.06, 0.55, 7), SK, [lg * 0.1, 0.3, 0]);
     put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [lg * 0.1, 0.04, 0.04]);
     put(L, cyl(0.085, 0.075, 0.2, 7), 0x5a3a20, [lg * 0.1, 0.16, 0]);
@@ -208,6 +210,15 @@ function guardGeo(tunic: number) {
   put(L, new THREE.TorusGeometry(0.4, 0.025, 4, 18), 0xe0b048, [0.405, 1.1, 0.12], [0, PI / 2, 0]);
   put(L, cyl(0.025, 0.025, 2.7, 5), 0x4a3422, [-0.3, 1.35, 0.32]);
   put(L, cone(0.06, 0.28, 6), 0xd8d8d0, [-0.3, 2.82, 0.32]);
+  return merge(L);
+}
+/** REVISI NPC: satu kaki prajurit (betis + pelindung kulit + sandal), poros di pinggul (y = 0) → bisa diayun melangkah */
+function guardLegGeo() {
+  const L: THREE.BufferGeometry[] = [];
+  const SK = 0xb07a50;
+  put(L, cyl(0.075, 0.06, 0.55, 7), SK, [0, 0.3 - GUARD_HIP, 0]);
+  put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [0, 0.04 - GUARD_HIP, 0.04]);
+  put(L, cyl(0.085, 0.075, 0.2, 7), 0x5a3a20, [0, 0.16 - GUARD_HIP, 0]);
   return merge(L);
 }
 
@@ -387,6 +398,8 @@ export function createUrukLife(detail: number): UrukLife {
     load: boolean;
     sc: number;
     bend: number;
+    /** REVISI NPC: geser lajur kiri/kanan yang DIHALUSKAN (dulu meloncat 1.8 m saat berbalik arah di ujung jalan) */
+    lat?: number;
   };
   const npcs: Npc[] = [];
   const budget = Math.round(90 + 70 * detail);
@@ -624,13 +637,16 @@ export function createUrukLife(detail: number): UrukLife {
   }
 
   // ================================================================ PATROLI PRAJURIT
+  // REVISI NPC: prajurit patroli kini BERSENDI — badan + 2 kaki yang diayun dari pinggul, langkah disamakan dengan
+  //  jarak tempuh (kaki menapak, tidak lagi "melayang/meluncur" seperti patung yang digeser). Semua prajurit = 3 draw call.
   type PatrolSoldier = {
     p: number;
     u: number;
     dir: number;
     sp: number;
-    mesh: THREE.Mesh;
     ph: number;
+    blue: boolean;
+    yaw: number;
   };
   const patrolSoldiers: PatrolSoldier[] = [];
   const gBlue = guardGeo(0x2456b8),
@@ -638,20 +654,32 @@ export function createUrukLife(detail: number): UrukLife {
     gMat = lit();
   patrolP.forEach((path, i) => {
     const count = i < 3 ? 4 : 3; // lebih banyak prajurit di atas tembok
-    for (let k = 0; k < count; k++) {
-      const m = new THREE.Mesh((i + k) % 2 ? gBlue : gRed, gMat);
-      m.scale.setScalar(1.08);
-      group.add(m);
+    for (let k = 0; k < count; k++)
       patrolSoldiers.push({
         p: i,
         u: (k / count) * path.len,
         dir: 1,
         sp: 1.15,
-        mesh: m,
         ph: k * 1.5,
+        blue: (i + k) % 2 === 1,
+        yaw: 0,
       });
-    }
   });
+  const soldierSphere = new THREE.Sphere(new THREE.Vector3(W.CX, W.CY + 4, W.CZ), W.WALL_R + 40);
+  const mkSoldierIM = (geo: THREE.BufferGeometry, count: number) => {
+    const m = new THREE.InstancedMesh(geo, gMat, Math.max(1, count));
+    m.count = count;
+    m.boundingSphere = soldierSphere;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(m);
+    return m;
+  };
+  const nBlueS = patrolSoldiers.filter((p) => p.blue).length;
+  const SOL = {
+    blue: mkSoldierIM(guardGeo(0x2456b8, false), nBlueS),
+    red: mkSoldierIM(guardGeo(0x8a1c1c, false), patrolSoldiers.length - nBlueS),
+    leg: mkSoldierIM(guardLegGeo(), patrolSoldiers.length * 2),
+  };
 
   // ================================================================ KERETA KUDA
   const CP = cartParts(),
@@ -720,7 +748,7 @@ export function createUrukLife(detail: number): UrukLife {
     palace.add(m);
     guards.push(m);
   });
-  // penjaga Gerbang Ishtar
+  // penjaga Gerbang Ishtar: TEPAT 2 prajurit di depan gerbang (kiri & kanan pintu), menghadap jembatan / pendatang
   for (const sd of [-1, 1]) {
     const m = new THREE.Mesh(sd > 0 ? gBlue : gRed, gMat);
     m.scale.setScalar(1.1);
@@ -741,9 +769,11 @@ export function createUrukLife(detail: number): UrukLife {
     if (y >= W.BLOCK || y === -Infinity) return;
     posts.push([f, s, y, df, ds]);
   };
-  for (const sd of [-1, 1]) addPost(W.WALL_R - 11, sd * 8.5, -1, 0);
+  // REVISI GERBANG: pos penjaga di BALIK Gerbang Ishtar & di jembatan kanal jalan utama (a = 0) DIHAPUS — dulu mereka
+  //  berdiri berderet di tengah jalan prosesi membelakangi gerbang. Gerbang kini cukup dijaga 2 prajurit DI DEPAN gerbang.
   for (const a of W.RING_BRIDGES)
     for (const sd of [-1, 1]) {
+      if (Math.abs(a) < 0.01) continue;
       const c = Math.cos(a),
         sn = Math.sin(a),
         rr = W.CANAL.r1 + 3,
@@ -942,7 +972,7 @@ export function createUrukLife(detail: number): UrukLife {
     _p = new THREE.Vector3(),
     _s = new THREE.Vector3(),
     _up = new THREE.Vector3(0, 1, 0);
-  let acc = 0;
+  let frame = 0;
   // REVISI v25 (ZERO-ALLOCATION): semua titik tetap dihitung sekali, daftar mesh instans disimpan (tanpa Object.values per frame)
   const [throneX, throneZ] = W.toWorld(PL.throne.f, PL.throne.s);
   const [cityCX, cityCZ] = W.toWorld(0, 0);
@@ -957,12 +987,16 @@ export function createUrukLife(detail: number): UrukLife {
       dz = z - vcz,
       d2 = dx * dx + dz * dz;
     if (!primed) return true;
-    // Distance culling: NPC > 48 m tidak dihitung ulang (matriks tulang, langkah & ayunan tangan dibekukan).
-    if (d2 > NPC_R2) return false;
-    if (d2 < 196 || !W.urukView.set) return true;
+    if (d2 < 196) return true;
+    // LOD jarak: NPC jauh tetap BERJALAN (posisi dihitung tiap frame), hanya matriksnya diperbarui bergiliran
+    if (d2 > FAR2 && (frame + slot) % 3 !== 0) return false;
+    if (!W.urukView.set) return true;
     const dot = dx * W.urukView.dx + dz * W.urukView.dz;
     return dot > -0.42 * Math.sqrt(d2);
   };
+  let slot = 0;
+  const FAR2 = 120 * 120;
+  void NPC_R2;
   return {
     group,
     update(t, dt, cam, camF, camS) {
@@ -983,12 +1017,16 @@ export function createUrukLife(detail: number): UrukLife {
       enk.update(t, dt, cam);
       for (let i = 0; i < guards.length; i++) guards[i]!.rotation.z = Math.sin(t * 0.9 + i) * 0.008;
 
-      acc += dt;
-      if (acc < 1 / 40) return;
-      const step = acc;
-      acc = 0;
+      // REVISI NPC (CEKET-CEKET): dulu seluruh NPC hanya dihitung 40×/detik & NPC > 48 m dibekukan total → tampak
+      //  patah-patah lalu "meloncat". Kini gerak dihitung TIAP FRAME untuk semua NPC (murah); hanya matriks NPC yang
+      //  jauh (> 120 m) diperbarui bergiliran tiap 3 frame, dan yang di belakang kamera dilewati (tidak terlihat).
+      const step = Math.min(dt, 0.1);
+      frame++;
 
       // --- patroli prajurit
+      let si = 0,
+        iBlue = 0,
+        iRed = 0;
       for (const p of patrolSoldiers) {
         const path = patrolP[p.p]!;
         p.u += p.sp * step * p.dir;
@@ -1001,12 +1039,30 @@ export function createUrukLife(detail: number): UrukLife {
           p.dir = 1;
         }
         const q = pathAt(path, p.u, p.dir);
-        if (!seen(q.x, q.z)) continue; // di belakang kamera: transformasi dibekukan (memori tetap)
-        p.mesh.position.set(q.x, q.y, q.z);
-        p.mesh.rotation.y = q.yaw;
-        const bob = Math.abs(Math.sin(p.u / 0.6 + p.ph)) * 0.035;
-        p.mesh.position.y += bob;
+        p.yaw = angLerp(p.yaw, q.yaw, Math.min(1, step * 5));
+        slot = si;
+        const idx = si++,
+          bi = p.blue ? iBlue++ : iRed++;
+        if (!seen(q.x, q.z)) continue; // tak terlihat: matriks dilewati (gerak tetap berjalan)
+        // langkah: 1 siklus kaki = 2 langkah ±0.5 m → fase = jarak / 0.16 (kaki menapak, tidak meluncur)
+        const ph = p.u / 0.16 + p.ph;
+        const sw = Math.sin(ph) * 0.45;
+        const bob = Math.abs(Math.cos(ph)) * 0.028;
+        const S = 1.08;
+        _q.setFromAxisAngle(_up, p.yaw);
+        _m.compose(_p.set(q.x, q.y + bob, q.z), _q, _s.set(S, S, S));
+        // badan sedikit bergoyang kiri-kanan mengikuti langkah
+        _m2.copy(_m).multiply(_r.makeRotationZ(Math.sin(ph) * 0.025));
+        (p.blue ? SOL.blue : SOL.red).setMatrixAt(bi, _m2);
+        for (let k = 0; k < 2; k++) {
+          const sd = k ? -1 : 1;
+          _r.copy(_m)
+            .multiply(_t.makeTranslation(sd * 0.1, GUARD_HIP, 0))
+            .multiply(_t.makeRotationX(sd * sw));
+          SOL.leg.setMatrixAt(idx * 2 + k, _r);
+        }
       }
+      SOL.blue.instanceMatrix.needsUpdate = SOL.red.instanceMatrix.needsUpdate = SOL.leg.instanceMatrix.needsUpdate = true;
 
       // --- kereta kuda
       for (const c of carts) {
@@ -1020,6 +1076,7 @@ export function createUrukLife(detail: number): UrukLife {
         }
         const q = pathAt(c.path, c.u, c.dir);
         c.yaw = angLerp(c.yaw, q.yaw, Math.min(1, step * 3));
+        slot = 0;
         if (!seen(q.x, q.z)) continue;
         c.root.position.set(q.x, q.y, q.z);
         c.root.rotation.y = c.yaw;
@@ -1074,14 +1131,15 @@ export function createUrukLife(detail: number): UrukLife {
               n.wait = n.kind === 4 ? 4 : 1.5;
             }
             const q = pathAt(p, n.u, n.dir);
-            const lat = 0.9 * n.dir;
-            n.x = q.x + Math.cos(q.yaw) * lat;
-            n.z = q.z - Math.sin(q.yaw) * lat;
+            n.lat = (n.lat ?? 0.9 * n.dir) + (0.9 * n.dir - (n.lat ?? 0.9 * n.dir)) * Math.min(1, step * 1.6);
+            n.x = q.x + Math.cos(q.yaw) * n.lat;
+            n.z = q.z - Math.sin(q.yaw) * n.lat;
             n.y = q.y;
-            n.yaw = angLerp(n.yaw, q.yaw, Math.min(1, step * 6));
-            const ph = (n.u / 0.5) * n.dir + n.ph;
+            n.yaw = angLerp(n.yaw, q.yaw, Math.min(1, step * 4));
+            // langkah selaras jarak tempuh (bangsawan melangkah lebih pendek & anggun)
+            const ph = (n.u / (n.kind === 6 ? 0.12 : 0.17)) * n.dir + n.ph;
             sw = Math.sin(ph) * (n.kind === 6 ? 0.35 : 0.5);
-            bob = Math.abs(Math.cos(ph)) * 0.035;
+            bob = Math.abs(Math.cos(ph)) * 0.03;
           }
         } else if (n.kind === 3) {
           // menawar: menunjuk barang, mengangguk, bergantian dengan pedagang
@@ -1102,14 +1160,15 @@ export function createUrukLife(detail: number): UrukLife {
             n.dir = 1;
           }
           const q = pathAt(p, n.u, n.dir);
-          const lat = 0.9 * n.dir;
-          n.x = q.x + Math.cos(q.yaw) * lat;
-          n.z = q.z - Math.sin(q.yaw) * lat;
+          n.lat = (n.lat ?? 0.9 * n.dir) + (0.9 * n.dir - (n.lat ?? 0.9 * n.dir)) * Math.min(1, step * 1.6);
+          n.x = q.x + Math.cos(q.yaw) * n.lat;
+          n.z = q.z - Math.sin(q.yaw) * n.lat;
           n.y = q.y;
-          n.yaw = angLerp(n.yaw, q.yaw, Math.min(1, step * 6));
-          const ph = (n.u / 0.55) * n.dir + n.ph;
-          sw = Math.sin(ph) * 0.55;
-          bob = Math.abs(Math.cos(ph)) * 0.04;
+          n.yaw = angLerp(n.yaw, q.yaw, Math.min(1, step * 4));
+          // REVISI NPC: fase langkah = jarak / 0.17 → telapak kaki menapak tanah (dulu /0.55: kaki terlalu lambat, tubuh meluncur)
+          const ph = (n.u / 0.17) * n.dir + n.ph;
+          sw = Math.sin(ph) * 0.5;
+          bob = Math.abs(Math.cos(ph)) * 0.03;
         } else if (n.kind === 1) {
           armExtra = -0.5 - Math.max(0, Math.sin(t * 1.3 + n.ph)) * 0.8;
           bob = Math.sin(t * 1.1 + n.ph) * 0.005;
@@ -1117,7 +1176,8 @@ export function createUrukLife(detail: number): UrukLife {
           n.bend = 0.7 + Math.sin(t * 0.9 + n.ph) * 0.25;
           armExtra = -0.9 - Math.sin(t * 1.8 + n.ph) * 0.35;
         }
-        // REVISI v25: NPC di belakang kamera → indeks instans tetap dimajukan, matriks lama dibiarkan (dibekukan)
+        // NPC tak terlihat → indeks instans tetap dimajukan, matriks dilewati (posisi tetap dihitung di atas)
+        slot = i;
         if (!seen(n.x, n.z)) {
           if (n.fem) iW++;
           else iM++;
