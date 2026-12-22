@@ -21,11 +21,11 @@ export const LOBBY_TRACK_SECONDS = 180;
 export const LOBBY_TRACK_INFO: { name: string; culture: Culture; file?: string }[] = [
   { name: "Caravan of the Darbuka", culture: "desert" },
   { name: "Bazaar of Uruk", culture: "desert" },
-  { name: "Oasis Dabke", culture: "desert" },
-  { name: "Darbuka Bazaar Fiesta", culture: "desert" },
-  { name: "Desert Drum Rally", culture: "desert" },
-  { name: "Tigris Tabla Groove", culture: "desert" },
-  { name: "Uruk Street Parade", culture: "desert" },
+  { name: "Lantern Souk Shuffle", culture: "desert" },
+  { name: "Euphrates Boat Ride", culture: "desert" },
+  { name: "Camel Race Gallop", culture: "desert" },
+  { name: "Ziggurat Moon Dance", culture: "desert" },
+  { name: "Ishtar Gate Carnival", culture: "desert" },
   { name: "Whirling of Leaves and Petals", culture: "sufidb", file: "/music/whirling-of-leaves-and-petals.mp3" },
 ];
 export const LOBBY_TRACK_COUNT = LOBBY_TRACK_INFO.length;
