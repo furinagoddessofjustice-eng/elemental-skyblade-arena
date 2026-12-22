@@ -168,15 +168,15 @@ export const FX = {
   SANDWAVE: 37,
   /** Ledakan GLETSER Anastasya: kristal es bergerigi menyembur dari tanah lalu pecah berhamburan (bukan bunga). */
   ICESHATTER: 38,
-  /** Pierro E (REVISI): singularitas void — lubang hitam berpiringan akresi ungu, lingkaran rune & listrik. */
+  /** Pierro E: singularitas void — lubang hitam berpiringan akresi ungu, lingkaran rune & listrik. */
   VOIDSING: 39,
-  /** Pierro Ulti (REVISI): Pilar Mata Fatui — portal rune di langit, laser penanda ungu, pilar kristal jatuh, retakan listrik. */
+  /** Pierro Ulti: Pilar Mata Fatui — portal rune di langit, laser penanda ungu, pilar kristal jatuh, retakan listrik. */
   FATUI: 40,
-  /** REVISI Excalibur: pancaran cahaya emas LURUS dari pedang ke target (gelombang cahaya memanjang). */
+  /** pancaran cahaya emas LURUS dari pedang ke target (gelombang cahaya memanjang). */
   EXCALIBEAM: 41,
-  /** REVISI Excalibur: ledakan cahaya megah — bola cahaya, pilar langit, gelombang kejut berlapis, sinar bintang. */
+  /** ledakan cahaya megah — bola cahaya, pilar langit, gelombang kejut berlapis, sinar bintang. */
   EXBLAST: 42,
-  /** REVISI v8 Ghost: genangan/cipratan darah di tanah (ulti Kutukan Darah & tiap serangan selama ulti). */
+  /** genangan/cipratan darah di tanah (ulti Kutukan Darah & tiap serangan selama ulti). */
   BLOOD: 43,
 } as const;
 /** palette index: 0 ice, 1 gold, 2 obsidian, 3 violet, 4 red, 5 green, 6 white */
@@ -215,7 +215,7 @@ export interface Enemy {
   kind: 0 | 1 | 2 | 3 | 4 | 5; // slime, goblin, boss, bat, brute, shaman
   /** 0..2 mini-bosses, 3..6 World Bosses; 0 for normal enemies */
   boss: number;
-  /** REVISI PEMADATAN: mini-boss yang turun tier jadi musuh elit pendamping (tanpa Ascension & berkah boss). */
+  /** mini-boss yang turun tier jadi musuh elit pendamping (tanpa Ascension & berkah boss). */
   eliteMini?: boolean;
   shield: number;
   maxShield: number;
@@ -252,7 +252,7 @@ export interface Enemy {
   bindT: number;
   vulnT: number;
   slowT: number;
-  /** REVISI v21: slow BERAT (laser Ea Gilgamesh) — gerak musuh dikali GIL_EA_SK.e.slowMul selama > 0 */
+  /** slow BERAT (laser Ea Gilgamesh) — gerak musuh dikali GIL_EA_SK.e.slowMul selama > 0 */
   heavyT?: number;
   freezeT: number;
   hitT: number;
@@ -329,9 +329,9 @@ export const BFX = {
   RPETAL: 46,
   RCLUB: 47,
   RSMOKE: 48,
-  // REVISI: gelombang api ber-celah (ultimate Oda) — x2 = sudut celah, z2 = setengah lebar celah (radian)
+  // gelombang api ber-celah (ultimate Oda) — x2 = sudut celah, z2 = setengah lebar celah (radian)
   RGAPRING: 49,
-  // REVISI ODA v2: retakan dimensi hitam (Kurogane Battou) & ledakan mesiu kerucut jarak dekat (Shisouka)
+  // retakan dimensi hitam (Kurogane Battou) & ledakan mesiu kerucut jarak dekat (Shisouka)
   RRIFT: 50,
   RBLAST: 51,
 } as const;
@@ -354,7 +354,7 @@ export interface BFx {
 export interface Proj {
   source?: number;
   kind: 0 | 1 | 2 | 3; // golden sword, arrow, giant arrow, holy orb
-  /** REVISI v15: jenis senjata harta Gilgamesh (0-6) untuk serangan biasa beruntun. */
+  /** jenis senjata harta Gilgamesh (0-6) untuk serangan biasa beruntun. */
   v?: number;
   x: number;
   y: number;
@@ -427,7 +427,7 @@ export interface Input {
   skill3?: boolean;
   /** Skill ke-4 (tombol F) — Gilgamesh: Tembok Raja. */
   skill4?: boolean;
-  /** REVISI Kekasih: tombol khusus Firman × Rukkhadevata (tombol G). */
+  /** tombol khusus Firman × Rukkhadevata (tombol G). */
   lovers?: boolean;
   burst: boolean;
   dash: boolean;
@@ -492,13 +492,13 @@ export interface GobWall {
   fy: number;
   fz: number;
   pts: { x: number; y: number; z: number }[];
-  /** REVISI: tembok baru terbuka setelah rantai Enkidu menjerat (on) — `w` = lama menunggu rantai, `salvo` = salvo serentak terpakai. */
+  /** tembok baru terbuka setelah rantai Enkidu menjerat (on) — `w` = lama menunggu rantai, `salvo` = salvo serentak terpakai. */
   on?: boolean;
   w?: number;
   salvo?: number;
   acc?: number;
 }
-/** REVISI R Merodach (Gilgamesh playable): charge spam 3x, terjangan aktif, stack buff damage Ea. */
+/** charge spam 3x, terjangan aktif, stack buff damage Ea. */
 export interface GilMero {
   charges: number;
   win: number;
@@ -519,11 +519,11 @@ export interface GilMero {
     du?: number;
     len?: number;
   } | null;
-  /** REVISI: terjangan Ea manual — jumlah tekan terpakai & sisa jendela tekan */
+  /** terjangan Ea manual — jumlah tekan terpakai & sisa jendela tekan */
   eaN?: number;
   eaWin?: number;
 }
-/** REVISI: jurus Ea (setelah Raungan Ea) — k 0 = E "Sumbu Badai Dunia" (berkas bor spiral), 1 = F "Pilar Pemisah Langit".
+/** jurus Ea (setelah Raungan Ea) — k 0 = E "Sumbu Badai Dunia" (berkas bor spiral), 1 = F "Pilar Pemisah Langit".
  *  pts = titik hantaman pilar (at = waktu jatuh, big = pilar raksasa penutup). */
 export interface GilEaSk {
   k: number;
@@ -533,7 +533,7 @@ export interface GilEaSk {
   tick: number;
   hits: number;
   len: number;
-  /** REVISI v14: `eid` musuh yang dikejar tiap pilar (+ offset ox/oz) — pilar mengikuti target sejauh apapun sampai jatuh */
+  /** `eid` musuh yang dikejar tiap pilar (+ offset ox/oz) — pilar mengikuti target sejauh apapun sampai jatuh */
   pts: { x: number; z: number; at: number; big: boolean; done: boolean; eid?: number; ox?: number; oz?: number }[];
 }
 export interface Gate {
@@ -543,7 +543,7 @@ export interface Gate {
   portals: { x: number; y: number; z: number }[];
   fx: number;
   fz: number;
-  /** REVISI: Gate of Babylon DIAM di belakang Gilgamesh — cx/cz = titik pasang, ux/uz = arah depan (dikunci saat dipasang). */
+  /** Gate of Babylon DIAM di belakang Gilgamesh — cx/cz = titik pasang, ux/uz = arah depan (dikunci saat dipasang). */
   cx?: number;
   cz?: number;
   ux?: number;
@@ -780,9 +780,9 @@ export interface RukkhaState {
 export interface XbalState {
   /** sisa detik Aura Api Purba (E): tato & rambut menyala, 7 jurus, reaksi Pyro terbuka */
   auraT: number;
-  /** REVISI: sisa detik AUTO KRITIKAL setelah Meteor (Q) mendarat */
+  /** sisa detik AUTO KRITIKAL setelah Meteor (Q) mendarat */
   critT?: number;
-  /** REVISI: kejaran kilat api saat serangan biasa (dash ke musuh) */
+  /** kejaran kilat api saat serangan biasa (dash ke musuh) */
   chase?: { t: number; dur: number; sx: number; sz: number; tx: number; tz: number } | null;
   /** semburan api tiap pukulan/tendangan (k: 0 tinju, 1 tinju besar, 2 tendangan sapu, 3 hujan tinju, 4 hantaman tanah) */
   hits: { x: number; y: number; z: number; yaw: number; t: number; k: number; r: number }[];
@@ -828,11 +828,11 @@ export interface HercState {
   cracks: { x: number; z: number; t: number; r: number; yaw: number }[];
   /** gelombang debu & pecahan batu (k: 0 kecil, 1 hantaman, 2 pamungkas Nine Lives, 3 kebangkitan) */
   waves: { x: number; z: number; t: number; r: number; k: number }[];
-  /** REVISI: garis kilat merah antar posisi Nine Lives (gerak dewa yang terlalu cepat untuk dilihat) */
+  /** garis kilat merah antar posisi Nine Lives (gerak dewa yang terlalu cepat untuk dilihat) */
   streaks: { x1: number; z1: number; x2: number; z2: number; y: number; t: number }[];
-  /** REVISI v3: BEKAS TEBASAN memanjang di tanah (gores dalam bercahaya merah) — Nine Lives, counter & alur Titan Ram */
+  /** BEKAS TEBASAN memanjang di tanah (gores dalam bercahaya merah) — Nine Lives, counter & alur Titan Ram */
   scars: { x: number; z: number; yaw: number; len: number; w: number; t: number }[];
-  /** REVISI v3: dorongan mundur halus (termasuk world boss) — kecepatan meluruh selama `t` detik */
+  /** dorongan mundur halus (termasuk world boss) — kecepatan meluruh selama `t` detik */
   knocks: { id: number; vx: number; vz: number; t: number }[];
 }
 export interface FirmanState {
@@ -876,15 +876,15 @@ export interface FirmanState {
     thrustDone: boolean;
     hit: number[];
   } | null;
-  /** REVISI: tebasan air HD pedang hitam (dibaca hydroFx). full = tebasan putar 360° (hit ke-4). */
+  /** tebasan air HD pedang hitam (dibaca hydroFx). full = tebasan putar 360° (hit ke-4). */
   slashes?: { x: number; z: number; yaw: number; t: number; r: number; s: number; full: boolean }[];
 }
 export interface Game {
-  /** REVISI JELAJAH URUK: mode jalan-jalan bebas di Arena Enkidu → Kerajaan Uruk (tanpa pertarungan). */
+  /** mode jalan-jalan bebas di Arena Enkidu → Kerajaan Uruk (tanpa pertarungan). */
   explore?: boolean;
   /** tinggi lantai di bawah pemain saat jelajah (tangga ziggurat, jembatan, aula istana) */
   exploreY?: number;
-  /** REVISI Lantai 75: status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
+  /** status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
   qin?: QinState | null;
   hitstop: number;
   impactCd: number;
@@ -906,7 +906,7 @@ export interface Game {
   } | null;
   /** SKILL BARU Gilgamesh F (Tembok Raja). */
   gobWall?: GobWall | null;
-  /** REVISI: Enuma Elish (Q) terkunci sampai Raungan Ea (T) dilepaskan; true = kunci Ea sudah terbuka. */
+  /** Enuma Elish (Q) terkunci sampai Raungan Ea (T) dilepaskan; true = kunci Ea sudah terbuka. */
   gilEaKey?: boolean;
   /** PASIF Ea Terbangun: energi Ea 0..GIL_EA.max, diisi serangan dasar Ea. Enuma Elish butuh energi PENUH. */
   gilEaEnergy?: number;
@@ -923,7 +923,7 @@ export interface Game {
   /** ARENA LATIHAN (bukan story): samsak / duel Enkidu + papan damage. */
   practice?: Practice | null;
   gilMero?: GilMero | null;
-  /** REVISI: jurus Ea aktif (E/F versi Ea). */
+  /** jurus Ea aktif (E/F versi Ea). */
   gilEaSk?: GilEaSk | null;
   /** Bekas parit topan Hempasan Aura Ea (T) di tanah — efek visual sendiri, memudar. */
   gilScar?: { x: number; z: number; dx: number; dz: number; t: number; len?: number } | null;
@@ -937,7 +937,7 @@ export interface Game {
   slowmo: number;
   phase: "menu" | "playing" | "dead" | "victory" | "chapter";
   bossTest: boolean;
-  /** REVISI: lantai terakhir chapter yang sedang dimainkan (0 = tanpa batas). Setelah lantai ini bersih → "chapter" (TAMAT). */
+  /** lantai terakhir chapter yang sedang dimainkan (0 = tanpa batas). Setelah lantai ini bersih → "chapter" (TAMAT). */
   chapterEnd: number;
   time: number;
   p: Player;
@@ -967,14 +967,14 @@ export interface Game {
   firman: FirmanState;
   xbal: XbalState;
   herc: HercState;
-  /** REVISI Kekasih: pelukan + 3 serangan bersama Firman × Rukkhadevata (khusus bila keduanya satu tim). */
+  /** pelukan + 3 serangan bersama Firman × Rukkhadevata (khusus bila keduanya satu tim). */
   lovers: { t: number; x: number; z: number; yaw: number; hits: number } | null;
   loversCd: number;
   /** Arah kamera terakhir (dipakai ulti Rukkhadevata untuk menaruh Irminsul di depan pandangan). */
   camYaw?: number;
   /** Sisa detik buff Amukan Raksasa (E Kapak Ghost). */
   ghostRage: number;
-  /** REVISI v8 Ghost: sisa detik Kutukan Darah (ulti) — mata merah, semua serangan berdarah & auto kritikal. */
+  /** sisa detik Kutukan Darah (ulti) — mata merah, semua serangan berdarah & auto kritikal. */
   ghostCurse?: number;
   /** Sisa detik buff Hujan Panah (E Panah Ghost): panah laser jauh lebih sakit & selalu kritikal. */
   ghostBowT?: number;
@@ -1014,11 +1014,11 @@ export interface Game {
   /** Anastasya: langkah maju halus saat combo tombak */
   anaLunge?: { vx: number; vz: number; t: number } | null;
   orbsT: number;
-  /** REVISI skill R Rinnedottir: buff kritikal tim tanpa memanggil orb. */
+  /** buff kritikal tim tanpa memanggil orb. */
   rinCritT?: number;
-  /** REVISI skill R Anastasya: sisa waktu halo mahkota (visual). */
+  /** sisa waktu halo mahkota (visual). */
   anaCrownT?: number;
-  /** REVISI Anastasya R: sisa detik ARENA BEKU (off-field, 10 dtk) + timer tick damage */
+  /** sisa detik ARENA BEKU (off-field, 10 dtk) + timer tick damage */
   anaFrostT?: number;
   anaFrostTick?: number;
   orbTick: number;
@@ -1232,7 +1232,7 @@ function angDiff(a: number, b: number) {
   return d;
 }
 
-/** REVISI v6: World Boss KEBAL selama transisi bar HP (semua World Boss + Gilgamesh) — damage tidak "tembus" ke bar berikutnya. */
+/** World Boss KEBAL selama transisi bar HP (semua World Boss + Gilgamesh) — damage tidak "tembus" ke bar berikutnya. */
 const bossLocks = new WeakMap<Enemy, number>();
 function lockBoss(g: Game, e: Enemy, dur: number) {
   bossLocks.set(e, g.time + dur);
@@ -1303,7 +1303,7 @@ function bolt(
   f.z2 = z2;
 }
 const sfx = (g: Game, s: string) => g.sfx.push(s);
-/** REVISI AUDIO: suara khas skill (E) & ultimate (Q) tiap hero — dilapis di atas suara efek yang sudah ada.
+/** suara khas skill (E) & ultimate (Q) tiap hero — dilapis di atas suara efek yang sudah ada.
  *  0 Anastasya (es kristal), 1 Rinnedottir (cahaya), 2 Il Capitano (es ber-bass berat), 3 Pierro (dentuman petir),
  *  4 Gilgamesh (percikan senjata Gate of Babylon), 6 Ghost (jeritan hantu). */
 const HERO_VOICE: Record<number, [string, string]> = {
@@ -1359,9 +1359,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     }
     return;
   }
-  // REVISI Qin Shi Huang: kuda-kuda Heavenly Hand / Goujian's Parry — kebal & langsung membalas.
+  // kuda-kuda Heavenly Hand / Goujian's Parry — kebal & langsung membalas.
   if (e.boss === 5 && e.kind === 2 && qinInvuln(g)) return;
-  // REVISI AGRESI: kuda-kuda tangkis Gajah Mada / Oda / Cyrus — serangan diserap lalu dibalas (seperti Qin).
+  // kuda-kuda tangkis Gajah Mada / Oda / Cyrus — serangan diserap lalu dibalas (seperti Qin).
   if (
     e.kind === 2 &&
     (e.boss === ODA_BOSS || e.boss === GAJAH_BOSS || e.boss === 6) &&
@@ -1387,15 +1387,15 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     !neutral && o.reaction !== false && e.reactionCd <= 0 && e.auraT > 0
       ? elementalReaction(e.aura, element)
       : null;
-  // REVISI: reaksi apa pun yang melibatkan Firman (Air) dengan Dendro = LUNAR BLOOM, selalu kritikal
+  // reaksi apa pun yang melibatkan Firman (Air) dengan Dendro = LUNAR BLOOM, selalu kritikal
   if (reaction === "lunarBloom") o = { ...o, crit: true };
-  // REVISI Lunar Bloom pasangan suami-istri: Firman + Rukkhadevata satu party → SEMUA reaksi Bloom auto kritikal
+  // Firman + Rukkhadevata satu party → SEMUA reaksi Bloom auto kritikal
   const couple = g.party.includes(FIRMAN_HERO) && g.party.includes(RUKKHA_HERO);
   if (couple && reaction === "bloom") o = { ...o, crit: true };
   const arthurMul = (g.arthurBuffT ?? 0) > 0 ? 1 + ARTHUR_Q.dmgBuff : 1;
   // Akasha Blessing (ulti Rukkhadevata): +20% damage elemental/skill untuk tim
   const akashaMul = g.rukkha.akasha ? 1 + RUKKHA.q.dmgBuff : 1;
-  // REVISI v8 Ghost: selama Kutukan Darah semua serangan Ghost otomatis kritikal & memercikkan darah
+  // selama Kutukan Darah semua serangan Ghost otomatis kritikal & memercikkan darah
   const cursed = source === GHOST_HERO && (g.ghostCurse ?? 0) > 0;
   if (cursed) {
     o = { ...o, crit: true };
@@ -1414,7 +1414,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       );
     puff(g, 4, e.x, e.y + e.r, e.z, 6, 5);
   }
-  // REVISI Xbalaque: setelah Meteor mendarat semua serangannya auto kritikal selama XBAL.q.critDur dtk
+  // setelah Meteor mendarat semua serangannya auto kritikal selama XBAL.q.critDur dtk
   if (source === XBAL_HERO && (g.xbal.critT ?? 0) > 0) o = { ...o, crit: true };
   const fullPower = g.practice && source === 4 ? PRACTICE.gilDmg : 1; // ARENA LATIHAN: Gilgamesh FULL POWER
   const hit = criticalHit(
@@ -1425,8 +1425,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       arthurMul *
       akashaMul *
       fullPower *
-      (source === HERC_HERO && g.herc.rageT > 0 ? 1 + HERC.t.atk : 1) * // REVISI v22: buff ATK raungan Frenzied Rampage
-      (source === HERC_HERO ? hercPow(g) : 1) * // REVISI v4: kekuatan Heracles naik BERTAHAP per nyawa hilang
+      (source === HERC_HERO && g.herc.rageT > 0 ? 1 + HERC.t.atk : 1) * // buff ATK raungan Frenzied Rampage
+      (source === HERC_HERO ? hercPow(g) : 1) * // kekuatan Heracles naik BERTAHAP per nyawa hilang
       (0.9 + rnd() * 0.2),
     g.orbsT > 0 || (g.rinCritT ?? 0) > 0,
     o.crit ? 0 : rnd(),
@@ -1435,7 +1435,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     hit.damage *= 1 + CRIT.damage;
     hit.crit = true;
   }
-  // REVISI v22 God Hand: tiap nyawa Heracles yang hilang → Crit Rate +10% & Crit DMG +20%
+  // tiap nyawa Heracles yang hilang → Crit Rate +10% & Crit DMG +20%
   if (source === HERC_HERO) {
     const lost = hercLost(g);
     if (lost > 0) {
@@ -1446,7 +1446,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
       if (hit.crit) hit.damage *= (1 + CRIT.damage + lost * HERC.god.cdPer) / (1 + CRIT.damage);
     }
   }
-  // REVISI v7 Qin: kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
+  // kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
   if (e.boss === 5 && e.kind === 2 && qinAbsorb(g, e, hit.damage)) return;
   if (reaction) {
     e.reactionCd = COMBAT.reactionCd;
@@ -1640,9 +1640,9 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   const armorDown =
     ((e.armorT ?? 0) > 0 ? 1 + GHOST.skills[2].defDown : 1) *
     ((e.defDownT ?? 0) > 0 ? 1 / (1 - FIRMAN.r.wbDef) : 1);
-  // REVISI Qin: Tortoise Ripple melemahkan serangan pemain (−30%); Weakness Window memberi bonus damage.
+  // Tortoise Ripple melemahkan serangan pemain (−30%); Weakness Window memberi bonus damage.
   const qinWeak = (g.qin?.weakT ?? 0) > 0 ? QIN.ripple.weakMul : 1;
-  const qinRecoil = qinDamageMul(g, e); // REVISI v4: Weakness Window (+25% saat Qin kelelahan)
+  const qinRecoil = qinDamageMul(g, e); // Weakness Window (+25% saat Qin kelelahan)
   let d =
     divinePunishment(hit.damage, e.vulnT > 0) *
     (e.shredT > 0 ? 1 / (1 - COMBAT.shred) : 1) *
@@ -1663,7 +1663,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     d = Math.max(0, absorbed - before);
     shown = Math.min(before, absorbed);
     if (before > 0 && e.shield === 0) {
-      // REVISI: perisai Qin tetap elemen Electro (mekanik sama), tapi tampil EMAS — tidak ada ungu di Qin
+      // perisai Qin tetap elemen Electro (mekanik sama), tapi tampil EMAS — tidak ada ungu di Qin
       const shCol = e.kind === 2 && e.boss === 5 ? 1 : e.shieldEl;
       addFx(g, FX.RING, e.x, 0.1, e.z, 0.6, e.r * 2.4, 0, shCol);
       addFx(g, FX.DOME, e.x, 0, e.z, 0.45, e.r * 1.8, 0, shCol);
@@ -1767,7 +1767,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     sfx(g, "boss");
   }
   if (e.kind === 2 && e.boss === 5 && e.hp <= 0 && e.lives > 1) {
-    // REVISI v5 Qin Shi Huang: 3 BAR HP — tiap bar habis = fase berikutnya (bar terisi penuh lagi). Transisi di tempat.
+    // 3 BAR HP — tiap bar habis = fase berikutnya (bar terisi penuh lagi). Transisi di tempat.
     e.lives--;
     e.hp = e.maxHp;
     e.phase = Math.min(3, e.phase + 1);
@@ -1778,7 +1778,7 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     qinPhaseShift(g, e);
   }
   if (e.kind === 2 && e.boss === 6 && e.hp <= 0 && e.lives > 1) {
-    // REVISI v5 Cyrus the Great: 3 BAR HP — tiap bar habis = fase berikutnya.
+    // 3 BAR HP — tiap bar habis = fase berikutnya.
     e.lives--;
     e.hp = e.maxHp;
     if (g.bossNuke?.boss === e.boss) g.bossNuke = null;
@@ -1926,7 +1926,7 @@ function kill(g: Game, e: Enemy) {
     g.banner = { text: `ELIT ${MINI_BOSSES[e.mini ?? 0]?.name ?? ""} Dikalahkan`, t: 2.2 };
     addFx(g, FX.RING, e.x, 0.1, e.z, 0.8, 6, 0, 4);
   } else if (e.kind === 2) {
-    // REVISI PEMADATAN: mini-boss resmi +4 stack, World Boss +1 stack (total per zona tetap 5 seperti dulu)
+    // mini-boss resmi +4 stack, World Boss +1 stack (total per zona tetap 5 seperti dulu)
     g.bossKills += bossStackGain(e.boss >= 3);
     if (e.boss >= 3) g.worldKills++;
     g.maxHp = BASE_HP * ascension(g.bossKills).maxHpMul;
@@ -1996,7 +1996,7 @@ function hurt(g: Game, amt: number, ground: boolean) {
       addFx(g, FX.RING, p.x, 0.1, p.z, 0.4, 2.6, 0, 7);
     }
   }
-  // REVISI MODE AI: HP Gilgamesh setebal Enkidu → damage diskalakan sebanding agar duel seimbang
+  // HP Gilgamesh setebal Enkidu → damage diskalakan sebanding agar duel seimbang
   const prA = g.practice;
   if (prA?.auto && prA.hp0 > 0) dmg *= (g.maxHp / prA.hp0) * ENKIDU.auto.bal;
   g.hp -= dmg;
@@ -2103,7 +2103,7 @@ function anaShatter(g: Game, list: Enemy[], base: number, o: HitOpt) {
   }
 }
 
-// ---------------------------------------------------------------- attacks
+// attacks
 function doAttack(g: Game) {
   const p = g.p;
   const h = g.heroes[g.active];
@@ -2490,12 +2490,12 @@ function doSkill(g: Game) {
     g.shake = Math.max(g.shake, 0.4);
     sfx(g, "obs_boom");
   } else if (g.active === 4 && g.gilEaKey) {
-    // REVISI: setelah Raungan Ea, E menjadi "Ea: Sumbu Badai Dunia"
+    // setelah Raungan Ea, E menjadi "Ea: Sumbu Badai Dunia"
     gilEaSkE(g, h);
   } else if (g.active === 4) {
     h.eT = GIL_E.dur;
     const f = gilFocus(g);
-    // REVISI (dikembalikan seperti dulu): portal Gate of Babylon MENGELILINGI musuh yang dibidik (lingkar radius 18–25,
+    // portal Gate of Babylon MENGELILINGI musuh yang dibidik (lingkar radius 18–25,
     // tinggi 7–20), semuanya menghadap ke musuh & terus mengikuti bidikan.
     const cx = f.e ? f.x : p.x,
       cz = f.e ? f.z : p.z;
@@ -2681,7 +2681,7 @@ function doBurst(g: Game) {
       sfx(g, "ice_boom");
     });
   } else if (g.active === 4) {
-    g.gilEaKey = false; // REVISI: kunci Ea (dari Raungan Ea) terpakai oleh Enuma Elish
+    g.gilEaKey = false; // kunci Ea (dari Raungan Ea) terpakai oleh Enuma Elish
     g.gilEaEnergy = 0; // energi Ea terkuras habis — harus Raungan & mengisi lagi
     h.qT = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold + GIL_Q.descend;
     p.castT = h.qT;
@@ -2714,8 +2714,8 @@ function doBurst(g: Game) {
   }
 }
 
-// ---------------------------------------------------------------- Gilgamesh
-/** REVISI v19 "Raja Pahlawan": serangan biasa 5 gerakan. Tiap gerakan SATU portal emas terbuka di posisi berbeda
+// Gilgamesh
+/** serangan biasa 5 gerakan. Tiap gerakan SATU portal emas terbuka di posisi berbeda
  *  (belakang bahu, samping, atas kepala, bawah depan, samping kiri), Gilgamesh sendiri MENCABUT & MEMEGANG senjatanya:
  *  0 pedang — tebasan mendatar lebar, 1 tombak — tusukan jauh menembus, 2 kapak — melompat lalu menghujam dari atas,
  *  3 keris — tebasan naik dari bawah ke atas (mengangkat musuh sebentar), 4 busur emas — laser emas tipis + knockback. */
@@ -2831,10 +2831,10 @@ function enemyAimY(e: Enemy) {
   if (e.boss === KING_BOSS) return Math.max(0, e.y) * KING.modelScale + 2.2;
   return Math.max(0, e.y) + Math.min(2.4, 0.4 + e.r * 0.6);
 }
-/** REVISI: Rantai Enkidu kini bagian dari skill F (seperti boss): portal jangkar terbuka MENGELILINGI musuh pada jarak
+/** Rantai Enkidu kini bagian dari skill F (seperti boss): portal jangkar terbuka MENGELILINGI musuh pada jarak
  *  `spawnR` & di sekitar Gilgamesh yang melayang, rantai bertombak melesat lalu MENGEJAR target lebih agresif. */
 function gilChains(g: Game) {
-  // REVISI: SEMUA portal jangkar SEJAJAR — satu lingkar rapi di sekeliling target (radius sama, dua tingkat tinggi
+  // SEMUA portal jangkar SEJAJAR — satu lingkar rapi di sekeliling target (radius sama, dua tingkat tinggi
   // bergantian, jeda lepas sama). Tidak ada lagi rantai dari dekat Gilgamesh yang jadi paling panjang sebelah.
   const f = gilFocus(g),
     anchors: Chains["anchors"] = [],
@@ -2925,7 +2925,7 @@ function gilChainsUpdate(g: Game, dt: number) {
     c.x = tx;
     c.z = tz;
   }
-  // REVISI: rantai mengejar lebih agresif (lebih cepat & makin cepat seiring waktu)
+  // rantai mengejar lebih agresif (lebih cepat & makin cepat seiring waktu)
   const SPEED = GIL_F.chase;
   for (const [i, an] of c.anchors.entries()) {
     if (c.chase < an.d) continue;
@@ -2956,7 +2956,7 @@ function gilChainsUpdate(g: Game, dt: number) {
       an.hz += (gz - an.hz) * k;
     } else {
       // mengejar: melesat ke target (termasuk ke atas bila target terbang) dengan liukan seperti ular
-      // REVISI: rantai punya PANJANG MAKSIMAL (chainMax). Target kabur di luar jangkauan → rantai berhenti & MELESET,
+      // rantai punya PANJANG MAKSIMAL (chainMax). Target kabur di luar jangkauan → rantai berhenti & MELESET,
       // tidak ditarik melar dan tidak menjerat otomatis.
       if (an.miss || an.hit) continue;
       const dx = tx - an.hx,
@@ -2992,12 +2992,12 @@ function gilChainsUpdate(g: Game, dt: number) {
     c.t = 1.7;
 }
 /** T "Hempasan Aura Ea": Gilgamesh melayang & mengangkat Ea, lalu menghempaskan topan aura merah-hitam ke depan (Break Fase 3 boss). */
-/** REVISI v13: panjang hempasan T = sampai ujung arena dari posisi mana pun (diameter arena), minimal GIL_T.len. */
+/** panjang hempasan T = sampai ujung arena dari posisi mana pun (diameter arena), minimal GIL_T.len. */
 export function gilBreakLen(g: Game) {
   return Math.max(GIL_T.len, arenaEdgeR(g.wave) * 2 + 4);
 }
 function gilBreakCast(g: Game, h: Game["heroes"][number]) {
-  // REVISI v19: kunci Enuma Elish baru TERLEPAS saat raungan benar-benar dilepaskan (lihat gilBreakUpdate)
+  // kunci Enuma Elish baru TERLEPAS saat raungan benar-benar dilepaskan (lihat gilBreakUpdate)
   const p = g.p,
     T = GIL_T;
   h.tCd = HEROES[4]?.tCd ?? T.cd;
@@ -3027,7 +3027,7 @@ function gilBreakUpdate(g: Game, dt: number) {
     return;
   }
   if (b.t < T.raise) {
-    // REVISI v19: portal samping → kunci Ea dicabut → diangkat → garis merah → bola emas → portal → Ea keluar
+    // portal samping → kunci Ea dicabut → diangkat → garis merah → bola emas → portal → Ea keluar
     const TP = gilTPhase(),
       cr = (x: number) => b.t >= x && prev < x;
     if (cr(TP.P1 * 0.6)) sfx(g, "king_portal");
@@ -3035,7 +3035,7 @@ function gilBreakUpdate(g: Game, dt: number) {
       sfx(g, "gil_grab");
       g.shake = Math.max(g.shake, 0.25);
     }
-    // REVISI SFX: SATU bunyi pengangkatan panjang yang mengalir (ea_charge_t) — tidak lagi petir/putaran pendek diulang-ulang
+    // SATU bunyi pengangkatan panjang yang mengalir (ea_charge_t) — tidak lagi petir/putaran pendek diulang-ulang
     if (cr(TP.P3)) {
       sfx(g, "king_chain");
       sfx(g, "ea_charge_t");
@@ -3073,7 +3073,7 @@ function gilBreakUpdate(g: Game, dt: number) {
   if (!b.boom) {
     b.boom = true;
     if (!g.gilEaKey) g.gilEaEnergy = 0;
-    g.gilEaKey = true; // REVISI v19: raungan dilepaskan → kunci Enuma Elish terlepas; serangan dasar kini memakai Ea
+    g.gilEaKey = true; // raungan dilepaskan → kunci Enuma Elish terlepas; serangan dasar kini memakai Ea
     b.mul = gilEaMul(g);
     gilEaConsume(g);
     for (const e of g.enemies)
@@ -3081,7 +3081,7 @@ function gilBreakUpdate(g: Game, dt: number) {
     b.hitIds = g.enemies.filter((e) => !e.dead && inCone(e, LEN)).map((e) => e.id);
     if (b.hitIds.length) gilEaGain(g, GIL_EA.roarGain);
     addFx(g, FX.RING, p.x, 0.1, p.z, 1, 12, 0, 4);
-    // REVISI: T memakai efek tanah SENDIRI (parit topan di gilEaFx) — tidak lagi memakai retakan Enuma Elish
+    // T memakai efek tanah SENDIRI (parit topan di gilEaFx) — tidak lagi memakai retakan Enuma Elish
     g.gilScar = { x: p.x, z: p.z, dx: b.dx, dz: b.dz, t: 0, len: LEN };
     puff(g, 4, p.x + b.dx * 8, 1.5, p.z + b.dz * 8, 90, 16);
     g.shake = Math.max(g.shake, 1.4);
@@ -3099,11 +3099,11 @@ function gilBreakUpdate(g: Game, dt: number) {
       if (!e.dead && inCone(e, reach)) damage(g, e, T.tickDmg * (b.mul ?? 1), { c: 4, source: 4 });
     if (rnd() < 0.3) sfx(g, "ea_crack");
   }
-  // REVISI MEGAH: bumi bergetar sepanjang raungan Ea
+  // bumi bergetar sepanjang raungan Ea
   g.shake = Math.max(g.shake, 0.55 * (1 - u));
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0) continue;
-    // REVISI v15: SEMUA musuh di area raungan — termasuk World Boss & boss — terhempas searah raungan sampai TEPI arena
+    // SEMUA musuh di area raungan — termasuk World Boss & boss — terhempas searah raungan sampai TEPI arena
     // (yang sudah kena tetap terdorong walau sudah keluar kerucut, sampai mentok di tepi)
     if (!inCone(e, reach) && !(b.hitIds ?? []).includes(e.id)) continue;
     const ex = e.x - p.x,
@@ -3119,7 +3119,7 @@ function gilBreakUpdate(g: Game, dt: number) {
   }
   if (b.t >= T.raise + T.storm) g.gilBreak = null;
 }
-/** REVISI Posisi portal Tembok Babylon (sama seperti boss): grid lebar berlapis di BELAKANG Gilgamesh (menghadap target),
+/** grid lebar berlapis di BELAKANG Gilgamesh (menghadap target),
  *  tiap baris makin jauh ke belakang (`rowGap`) & makin tinggi (`rowH`), baris ganjil digeser setengah kolom. */
 export function gobWallPoints(px: number, py: number, pz: number, fx: number, fz: number) {
   const F = GIL_F,
@@ -3142,7 +3142,7 @@ export function gobWallPoints(px: number, py: number, pz: number, fx: number, fz
     }
   return out;
 }
-/** REVISI F "Enkidu: Tembok Babylon": terbang → rantai Enkidu mengejar & menjerat → Tembok Babylon dibuka & menembak serentak. */
+/** Tembok Babylon": terbang → rantai Enkidu mengejar & menjerat → Tembok Babylon dibuka & menembak serentak. */
 function gilWallCast(g: Game, h: Game["heroes"][number]) {
   const p = g.p,
     F = GIL_F;
@@ -3208,12 +3208,12 @@ function gilWallUpdate(g: Game, dt: number) {
     return;
   }
   w.t += dt;
-  // REVISI: tembok TETAP di posisi saat dibuka (tidak ikut bergeser)
+  // tembok TETAP di posisi saat dibuka (tidak ikut bergeser)
   const n = w.pts.length;
   const fire = (pt: { x: number; y: number; z: number }) => {
     if (w.fired >= F.weapons) return;
     w.fired++;
-    // REVISI: tembok DIAM di belakang Gilgamesh & hanya menembak ke DEPAN (musuh di belakang tembok diabaikan)
+    // tembok DIAM di belakang Gilgamesh & hanya menembak ke DEPAN (musuh di belakang tembok diabaikan)
     const wx = w.fx - p.x,
       wz = w.fz - p.z,
       wl = Math.hypot(wx, wz) || 1;
@@ -3273,9 +3273,7 @@ function gilEaConsume(g: Game) {
     g.gilMero.stackT = 0;
   }
 }
-// =====================================================================================================
-// REVISI: JURUS EA (setelah Raungan Ea) — E "Sumbu Badai Dunia", F "Pilar Pemisah Langit" (R = Bor Dimensi di gilMerodach).
-// =====================================================================================================
+// JURUS EA (setelah Raungan Ea) — E "Sumbu Badai Dunia", F "Pilar Pemisah Langit" (R = Bor Dimensi di gilMerodach).
 function gilEaSkE(g: Game, h: Game["heroes"][number]) {
   const p = g.p,
     K = GIL_EA_SK.e;
@@ -3392,7 +3390,7 @@ function gilEaSkUpdate(g: Game, dt: number) {
       for (const e of g.enemies) {
         if (e.dead || e.spawnT > 0 || segDist(e.x, e.z, p.x, p.z, x1, z1) > K.w + e.r) continue;
         damage(g, e, K.dmg * gilEaMul(g), { c: 4, source: 4, reaction: false });
-        // REVISI v21: laser Ea memberi SLOW BERAT (gerak musuh −75%, termasuk world boss) selama `slowDur` dtk
+        // laser Ea memberi SLOW BERAT (gerak musuh −75%, termasuk world boss) selama `slowDur` dtk
         e.heavyT = Math.max(e.heavyT ?? 0, K.slowDur);
         e.slowT = Math.max(e.slowT, K.slowDur);
         if (e.kind !== 2) {
@@ -3425,7 +3423,7 @@ function gilEaSkUpdate(g: Game, dt: number) {
   for (const pt of s.pts) {
     lastAt = Math.max(lastAt, pt.at);
     if (pt.done) continue;
-    // REVISI v14: SETIAP pilar (bukan hanya pilar raksasa) terus mengejar targetnya sejauh apapun sampai mulai jatuh,
+    // SETIAP pilar (bukan hanya pilar raksasa) terus mengejar targetnya sejauh apapun sampai mulai jatuh,
     // lalu tetap menempel ketat selama jatuh (pilar tidak lagi jatuh di tempat kosong)
     {
       const te = pt.eid !== undefined ? g.enemies.find((e) => e.id === pt.eid && !e.dead) : pt.big ? main : undefined;
@@ -3461,7 +3459,7 @@ function gilEaSkUpdate(g: Game, dt: number) {
   }
   if (s.t > lastAt + 1.3) g.gilEaSk = null;
 }
-/** REVISI R "Merodach": portal di samping → cabut Merodach → terjang menusuk lurus (kritikal). Spam 3x. */
+/** portal di samping → cabut Merodach → terjang menusuk lurus (kritikal). Spam 3x. */
 function gilMerodach(g: Game, h: Game["heroes"][number]) {
   const p = g.p,
     M = GIL_M;
@@ -3470,9 +3468,9 @@ function gilMerodach(g: Game, h: Game["heroes"][number]) {
     (g.gilMero = { charges: M.charges, win: 0, locked: false, stacks: 0, stackT: 0, dash: null });
   if (m.dash) return;
   if (g.gilEaKey) {
-    // REVISI: setelah Raungan Ea, R = "Ea: Terjangan Pusaran Badai" — SATU tekan = beberapa terjangan beruntun
+    // setelah Raungan Ea, R = "Ea: Terjangan Pusaran Badai" — SATU tekan = beberapa terjangan beruntun
     // dibungkus topan merah-hitam berpetir (gaya pusaran Arthur, lebih megah). Bukan lagi Merodach.
-    // REVISI: kini ditekan MANUAL hingga 5× (tiap tekan = satu terjangan), bukan otomatis beruntun.
+    // kini ditekan MANUAL hingga 5× (tiap tekan = satu terjangan), bukan otomatis beruntun.
     const K = GIL_EA_SK.r,
       n = m.eaN ?? 0;
     gilEaDash(g, n, n === 0 ? K.draw : K.gap);
@@ -3527,7 +3525,7 @@ function gilEaDash(g: Game, n: number, draw: number) {
   const l0 = Math.hypot(dx, dz) || 1;
   dx /= l0;
   dz /= l0;
-  // REVISI: terjangan Ea LURUS (tanpa zig-zag/belok) — hanya Merodach lama yang memakai sudut zig (K.zig = 0)
+  // terjangan Ea LURUS (tanpa zig-zag/belok) — hanya Merodach lama yang memakai sudut zig (K.zig = 0)
   if (n > 0 && K.zig > 0) {
     const a = Math.atan2(dx, dz) + (n % 2 ? K.zig : -K.zig);
     dx = Math.sin(a);
@@ -3575,7 +3573,7 @@ function gilMeroUpdate(g: Game, dt: number) {
     m.locked = false;
     m.charges = M.charges;
   }
-  // REVISI: jendela tekan terjangan Ea habis → sisa terjangan hangus, cooldown penuh berjalan
+  // jendela tekan terjangan Ea habis → sisa terjangan hangus, cooldown penuh berjalan
   if ((m.eaN ?? 0) > 0 && !m.dash) {
     m.eaWin = max0((m.eaWin ?? 0) - dt);
     if (m.eaWin <= 0 || !g.gilEaKey) {
@@ -3598,7 +3596,7 @@ function gilMeroUpdate(g: Game, dt: number) {
   if (d.t < DR) return;
   const u0 = Math.max(0, Math.min(1, (prev - DR) / DU)),
     u1 = Math.min(1, (d.t - DR) / DU);
-  // REVISI: terjangan Ea meluncur LEMBUT (ease in-out halus), Merodach lama tetap ease-out
+  // terjangan Ea meluncur LEMBUT (ease in-out halus), Merodach lama tetap ease-out
   const ez = (u: number) => (d.ea ? u * u * (3 - 2 * u) : 1 - (1 - u) * (1 - u));
   const e0 = ez(u0),
     e1 = ez(u1);
@@ -3612,7 +3610,7 @@ function gilMeroUpdate(g: Game, dt: number) {
       // terjangan pusaran Ea: bor angin merah-hitam (eaStrikeFx k=1) di sepanjang jalur + topan di tubuh (eaVortexFx)
       sfx(g, "ea_drill");
       g.shake = Math.max(g.shake, 0.55);
-      // REVISI: bor statis di titik awal dihapus — bor kini menempel di UJUNG Ea sepanjang terjangan (eaVortexFx)
+      // bor statis di titik awal dihapus — bor kini menempel di UJUNG Ea sepanjang terjangan (eaVortexFx)
     } else {
       sfx(g, "gil_mero");
       g.shake = Math.max(g.shake, 0.35);
@@ -3759,15 +3757,15 @@ function gilUpdate(g: Game, dt: number, real: number) {
     // Karakter melayang ke udara
     const rise = Math.min(1, ea.t / T1);
     p.y = GIL_Q.height * (rise * rise * (3 - 2 * rise));
-    // REVISI: turun pelan & berwibawa (ease-in-out selama `descend` dtk), bukan jatuh cepat
-    // REVISI: tetap melayang angkuh sampai SEMUA efek Ea habis (`hold`), baru turun pelan
+    // turun pelan & berwibawa (ease-in-out selama `descend` dtk), bukan jatuh cepat
+    // tetap melayang angkuh sampai SEMUA efek Ea habis (`hold`), baru turun pelan
     const TD = T3 + GIL_Q.hold;
     if (ea.t > TD) {
       const u = Math.min(1, (ea.t - TD) / GIL_Q.descend);
       p.y = GIL_Q.height * (1 - u * u * (3 - 2 * u));
     }
 
-    // REVISI v19: urutan baru — portal emas di antara kaki → Ea naik keluar → digenggam & diangkat → petir & badai dari
+    // urutan baru — portal emas di antara kaki → Ea naik keluar → digenggam & diangkat → petir & badai dari
     // langit perlahan masuk ke pucuk Ea (kekuatan emas) → diam sebentar → petir emas tipis saat Ea mulai berputar → hempaskan
     const QP = gilQPhase();
     const cross = (tt: number) => ea.t >= tt && ea.t - real < tt;
@@ -3780,7 +3778,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
       sfx(g, "gil_grab");
       g.shake = Math.max(g.shake, 0.35);
     }
-    // REVISI SFX: badai mengalir (ea_gather) → pusaran emas diam = PETIR MENGGELEGAR & langit mendung (ea_thunder_big)
+    // badai mengalir (ea_gather) → pusaran emas diam = PETIR MENGGELEGAR & langit mendung (ea_thunder_big)
     // → Ea berputar makin cepat (ea_spinup) → TEMBAKAN (ea_fire). Tanpa bunyi pendek yang diulang-ulang (kesan ngelag).
     if (cross(QP.C)) {
       sfx(g, "ea_gather");
@@ -3796,7 +3794,7 @@ function gilUpdate(g: Game, dt: number, real: number) {
     if (cross(QP.E)) sfx(g, "ea_spinup");
     if (ea.t > QP.E && ea.t < QP.F)
       g.shake = Math.max(g.shake, 0.2 + (0.5 * (ea.t - QP.E)) / GIL_Q.spinUp);
-    // REVISI: Ea diarahkan → titik hantaman LURUS searah bidikan Ea (target terkunci di depan, jarak dibatasi)
+    // Ea diarahkan → titik hantaman LURUS searah bidikan Ea (target terkunci di depan, jarak dibatasi)
     if (ea.t >= T2 - 0.5 && !ea.aimed) {
       ea.aimed = true;
       const tg = lockTarget(g, 40);
@@ -3872,8 +3870,8 @@ function gilUpdate(g: Game, dt: number, real: number) {
   }
 }
 
-// ---------------------------------------------------------------- waves
-// ---------------------------------------------------------------- Arthur Pendragon
+// waves
+// Arthur Pendragon
 function arthurAttack(g: Game) {
   const p = g.p;
   const s = p.atkStep;
@@ -3907,7 +3905,7 @@ function arthurAttack(g: Game) {
 }
 
 function arthurSkill(g: Game) {
-  // INVISIBLE AIR — STRIKE AIR CHARGE (REVISI): Arthur menerjang lurus menusuk JAUH ke depan.
+  // INVISIBLE AIR — STRIKE AIR CHARGE: Arthur menerjang lurus menusuk JAUH ke depan.
   // Satu pusaran angin PANJANG yang terus memanjang searah tusukan (tidak lagi ditumpuk di satu titik):
   // terjangan menembus target, lalu bor angin yang sama melesat lebih jauh lagi dari ujung terjangan.
   const p = g.p;
@@ -3915,7 +3913,7 @@ function arthurSkill(g: Game) {
   if (!h) return;
   const c = ARTHUR_E;
   const unsealed = (g.arthurBuffT ?? 0) > 0;
-  // REVISI v8: segel juga terkumpul dari skill E (biar Excalibur lebih cepat terbuka)
+  // segel juga terkumpul dari skill E (biar Excalibur lebih cepat terbuka)
   if (!unsealed) arthurAddSeals(g, ARTHUR_SEAL.fromE);
   h.eT = c.dur;
   g.arthurSpeedT = c.buffDur;
@@ -4080,7 +4078,7 @@ function arthurSeal(g: Game) {
   arthurAddSeals(g, 1);
 }
 
-/** REVISI v8: tambah segel Excalibur (dari Seal Thirteen atau skill E). */
+/** tambah segel Excalibur (dari Seal Thirteen atau skill E). */
 function arthurAddSeals(g: Game, n: number) {
   const p = g.p;
   const before = g.arthurSeals ?? 0;
@@ -4123,7 +4121,7 @@ function arthurBurst(g: Game) {
   sched(g, 0.45, () => addFx(g, FX.RING, p.x, 0.12, p.z, 0.9, 4.5, 0, 6));
   puff(g, 1, p.x, 1.4, p.z, 26, 2.4);
   sfx(g, "excal_charge");
-  // REVISI: selama merapal, aura Excalibur MELEMPAR musuh yang mendekat (Arthur tidak bisa dikeroyok saat diam).
+  // selama merapal, aura Excalibur MELEMPAR musuh yang mendekat (Arthur tidak bisa dikeroyok saat diam).
   for (let i = 0; i < 4; i++) sched(g, i * 0.3, () => exRepel(g, EX_REPEL_R, 6, 0.04, i === 0));
 
   // TAHAP 2: Tebasan — pancaran cahaya lurus yang MENYERET semua musuh (kecuali World Boss) sampai ke ujungnya,
@@ -4131,7 +4129,7 @@ function arthurBurst(g: Game) {
   sched(g, 1.1, () => {
     const locked = g.enemies.find((e) => e.id === g.arthurLock && !e.dead);
     const tgt = locked ?? lockTarget(g, ARTHUR_Q.range);
-    // REVISI akurasi: bidik ulang saat dilepas — World Boss yang dikunci tetap prioritas, selain itu pilih arah
+    // bidik ulang saat dilepas — World Boss yang dikunci tetap prioritas, selain itu pilih arah
     // yang MENGENAI MUSUH PALING BANYAK (boss bernilai lebih), bukan sekadar musuh yang dikunci 1 detik lalu.
     const best = tgt && tgt.kind === 2 && tgt.boss >= 3 ? null : exBestYaw(g);
     if (best !== null) p.yaw = best;
@@ -4177,7 +4175,7 @@ function arthurBurst(g: Game) {
       const dx = e.x - p.x,
         dz = e.z - p.z;
       const along = dx * sin + dz * cos;
-      // REVISI: musuh yang baru muncul (masih animasi spawn) tetap kena — sebelumnya mereka lolos.
+      // musuh yang baru muncul (masih animasi spawn) tetap kena — sebelumnya mereka lolos.
       if (
         e.spawnT > 0 &&
         along >= -1 &&
@@ -4232,7 +4230,7 @@ function arthurBurst(g: Game) {
       g.shake = Math.max(g.shake, 2.2);
       sfx(g, "excal_boom");
 
-      // REVISI: ledakan mengenai SEMUA musuh di radius ledakan DAN di sepanjang jalur pancaran — termasuk musuh yang
+      // ledakan mengenai SEMUA musuh di radius ledakan DAN di sepanjang jalur pancaran — termasuk musuh yang
       // terlambat terseret, masih spawn, atau baru masuk jalur, jadi tidak ada lagi yang lolos karena "meledak duluan".
       const hitIds = new Set<number>();
       for (const e of g.enemies) {
@@ -4262,7 +4260,7 @@ function arthurBurst(g: Game) {
 /** Excalibur: jarak minimum ujung pancaran & lama musuh terseret sebelum meledak. */
 const EX_MIN_REACH = 20;
 const EX_DRAG_T = 0.42;
-/** REVISI: radius aura Excalibur yang melempar musuh mendekat saat Arthur merapal. */
+/** radius aura Excalibur yang melempar musuh mendekat saat Arthur merapal. */
 const EX_REPEL_R = 6.5;
 /** Lempar musuh di sekitar Arthur keluar (World Boss tidak ikut terlempar, hanya kena damage). */
 function exRepel(g: Game, r: number, push: number, dmgFrac: number, fx: boolean) {
@@ -4321,8 +4319,8 @@ function exBestYaw(g: Game): number | null {
   return yaw;
 }
 
-// ---------------------------------------------------------------- waves
-// ---------------------------------------------------------------- Ghost (common) & Ali (shielder)
+// waves
+// Ghost (common) & Ali (shielder)
 /** Musuh yang berada di dalam garis (lebar w) dari a ke b. */
 function lineDamage(
   g: Game,
@@ -4717,7 +4715,7 @@ function ghostSkill(g: Game, h: Game["heroes"][number]) {
   }
 }
 function ghostBurst(g: Game, h: Game["heroes"][number]) {
-  // REVISI v8 — GHOST: KUTUKAN DARAH. Hantu menjerit melayang tinggi, darah memercik di tanah bawah semua musuh,
+  // KUTUKAN DARAH. Hantu menjerit melayang tinggi, darah memercik di tanah bawah semua musuh,
   // mata Ghost berubah merah; selama 7 dtk semua serangan berdarah & otomatis kritikal. CD 10 dtk.
   const p = g.p,
     c = GHOST.q;
@@ -4830,7 +4828,7 @@ function aliSkill(g: Game, h: Game["heroes"][number]) {
   p.castT = 0.35;
   aliShield(g, c.shield, c.dur);
   areaDamage(g, p.x, p.z, c.r, c.dmg, { ...ALI_HIT, slow: c.slow });
-  // REVISI 3: tanpa lempeng batu & tornado — 4 perisai Arab emas muncul mengorbit tim (lihat entities.ts)
+  // tanpa lempeng batu & tornado — 4 perisai Arab emas muncul mengorbit tim (lihat entities.ts)
   // badai pasir melingkar: 4 gelombang pasir menyebar ke segala arah
   for (let i = 0; i < 4; i++)
     addFx(g, FX.SANDWAVE, p.x, 0, p.z, 0.7, 2.2, p.yaw + (i * TAU) / 4, 7, c.r);
@@ -4868,7 +4866,7 @@ function aliBurst(g: Game, h: Game["heroes"][number]) {
   const sx = p.x + Math.sin(p.yaw) * 0.9,
     sz = p.z + Math.cos(p.yaw) * 0.9;
   sched(g, c.plant * 0.6, () => {
-    // REVISI 3: pusaran pasir cukup dari bawah (tanpa corong angin tinggi) dan jauh lebih luas
+    // pusaran pasir cukup dari bawah (tanpa corong angin tinggi) dan jauh lebih luas
     addFx(g, FX.SANDSTORM, sx, 0, sz, c.dur - c.plant * 0.6, c.pullR * 0.85, 0, 7);
     addFx(g, FX.QUAKE, sx, 0.05, sz, 1.0, 5, p.yaw, 7);
     addFx(g, FX.RING, sx, 0.1, sz, 0.8, 6, 0, 7);
@@ -4953,7 +4951,7 @@ function aliUpdate(g: Game, dt: number) {
   }
 }
 
-// ---------------------------------------------------------------- Rukkhadevata (Dendro) — HERO BARU
+// Rukkhadevata (Dendro) — HERO BARU
 const RUKKHA_HIT: HitOpt = { c: 9, source: RUKKHA_HERO };
 /** Pengali kecepatan serang dari Akasha Blessing (ulti Rukkhadevata) — berlaku untuk hero mana pun yang aktif. */
 function akashaSpeed(g: Game) {
@@ -5215,7 +5213,7 @@ function rukkhaUpdate(g: Game, dt: number) {
     st.needles = st.needles.filter((n) => n.t <= n.fall + 0.7);
 }
 
-// ---------------------------------------------------------------- Rukkhadevata — SKILL EKSKLUSIF BARU (R & T)
+// Rukkhadevata — SKILL EKSKLUSIF BARU (R & T)
 /** R "Taman Sumeru": seluruh lantai arena berubah jadi padang rumput hijau berbunga — heal tim & aura Dendro ke musuh. */
 function rukkhaGrass(g: Game, h: Game["heroes"][number]) {
   const c = RUKKHA.r,
@@ -5295,7 +5293,7 @@ function rukkhaExtraUpdate(g: Game, dt: number) {
   }
 }
 
-// ---------------------------------------------------------------- Firman (Air) — HERO BARU
+// Firman (Air) — HERO BARU
 const FIRMAN_HIT: HitOpt = { c: 10, source: FIRMAN_HERO };
 const isWorldBoss = (e: Enemy) => e.kind === 2 && e.boss >= 3 && !e.eliteMini;
 function firmanSplash(g: Game, x: number, z: number, r: number, k: number) {
@@ -5308,7 +5306,7 @@ function firmanAttack(g: Game, s: number) {
   const p = g.p,
     st = g.firman;
   if (st.swordT > 0) {
-    // REVISI 2: 6 jurus pedang hitam yang berbeda, auto kritikal + cipratan air
+    // 6 jurus pedang hitam yang berbeda, auto kritikal + cipratan air
     const S = FIRMAN.sword,
       k = s % S.steps;
     faceTarget(g, k === 2 ? S.thrustLen + 2 : S.range + 2);
@@ -5365,7 +5363,7 @@ function firmanAttack(g: Game, s: number) {
         g.shake = Math.max(g.shake, 0.15);
       }
     }
-    // REVISI: cipratan DARAH tiap tebasan pedang hitam mengenai musuh
+    // cipratan DARAH tiap tebasan pedang hitam mengenai musuh
     if (k === 4)
       for (const dl of [0.02, 0.24]) sched(g, dl, () => swordBlood(g, S.range * 1.05, Math.PI));
     else if (k === 5) sched(g, 0.28, () => swordBlood(g, S.range * 1.15, 1.2));
@@ -5431,7 +5429,7 @@ function firmanAttack(g: Game, s: number) {
   return A.dur[3];
 }
 
-// ================================================================ REVISI: SKILL BARU (R) 4 HERO UTAMA
+// SKILL BARU (R) 4 HERO UTAMA
 /** Anastasya R "Mahkota Bintang Beku": halo kristal raksasa turun lalu 3 gelombang kristal es meledak berlapis. */
 function anaCrown(g: Game, h: Game["heroes"][number]) {
   const p = g.p,
@@ -5479,7 +5477,7 @@ function anaCrown(g: Game, h: Game["heroes"][number]) {
       if (i === 2) {
         addFx(g, FX.DOME, cx, 0, cz, 0.8, w.r, 0, 0);
         heal(g, g.maxHp * 0.06);
-        // REVISI: ARENA BEKU — seluruh arena & musuh membeku 10 dtk, tetap berjalan walau Anastasya off-field
+        // ARENA BEKU — seluruh arena & musuh membeku 10 dtk, tetap berjalan walau Anastasya off-field
         g.anaFrostT = R.frost.dur;
         g.anaFrostTick = 0;
         addFx(g, FX.RING, cx, 0.1, cz, 1.2, ARENA_R * 2, 0, 0);
@@ -5881,7 +5879,7 @@ function firmanSword(g: Game, h: Game["heroes"][number]) {
   const st = g.firman;
   h.tCd = HEROES[FIRMAN_HERO]?.tCd ?? 18;
   st.swordT = FIRMAN.sword.dur;
-  // REVISI: pencabutan pedang MEGAH — pose mengangkat pedang ke langit, pilar air + gelombang kejut + rantai pecah
+  // pencabutan pedang MEGAH — pose mengangkat pedang ke langit, pilar air + gelombang kejut + rantai pecah
   g.p.castT = 0.85;
   g.p.atkStep = 0;
   firmanSplash(g, g.p.x, g.p.z, 2.4, 1);
@@ -5923,7 +5921,7 @@ function firmanJet(g: Game, h: Game["heroes"][number]) {
   g.banner = { text: "TEBASAN WATER JET", t: 1.4 };
   sfx(g, "firman_jet");
 }
-/** REVISI: darah memercik dari musuh yang terkena tebasan pedang hitam (dibatasi supaya ringan). */
+/** darah memercik dari musuh yang terkena tebasan pedang hitam (dibatasi supaya ringan). */
 function swordBlood(g: Game, range: number, half: number) {
   const p = g.p;
   let n = 0;
@@ -5958,7 +5956,7 @@ function swordBlood(g: Game, range: number, half: number) {
     if (n <= 2) firmanSplash(g, e.x, e.z, 0.9 + e.r * 0.4, 4);
   }
 }
-/** REVISI: cipratan darah BANYAK saat ditusuk/ditebas water jet (genangan + semburan). */
+/** cipratan darah BANYAK saat ditusuk/ditebas water jet (genangan + semburan). */
 function firmanBlood(g: Game, e: Enemy, yaw: number) {
   const n = g.fx.length < 380 ? 7 : 3;
   for (let i = 0; i < n; i++) {
@@ -6194,7 +6192,7 @@ function spawnEnemy(
   const mini = kind === 2 && boss < 3 ? miniBossIndex(g.wave) : -1;
   const base = mini >= 0 ? MINI_BOSSES[mini] : kind === 2 ? bossDef(boss) : ENEMY_STATS[kind];
   if (!base) return;
-  // REVISI v4: Qin kini 1 bar HP (3 fase per persentase) — total HP tetap setara 2.4 bar lama
+  // Qin kini 1 bar HP (3 fase per persentase) — total HP tetap setara 2.4 bar lama
   const hp = base.hp * (kind === 2 ? waveSpec(g.wave).bossHpMul : hpMul);
   const king = kind === 2 && boss === KING_BOSS;
   const x = king ? 0 : at ? at.x : Math.cos(a) * r;
@@ -6329,7 +6327,7 @@ function spawnEnemy(
   }
 }
 /**
- * REVISI PEMADATAN — SISTEM ANTI-CEPAT-SELESAI: musuh tidak muncul sekaligus. Ronde dibuka 4 musuh melee;
+ * musuh tidak muncul sekaligus. Ronde dibuka 4 musuh melee;
  * saat sisa musuh ≤ 2, bala bantuan datang (gelombang pertama: 4 musuh + 1 musuh elit), berulang sampai
  * seluruh pasukan lantai ini keluar.
  */
@@ -6411,7 +6409,7 @@ export function clearReinforcements(g: Game) {
 function spawnWave(g: Game) {
   const w = waveSpec(g.wave);
   reinf.delete(g);
-  // REVISI: World Boss (10/20/30/40/41) tampil SENDIRIAN — tanpa kroco, biar pertarungan lebih ringan & fokus.
+  // World Boss (10/20/30/40/41) tampil SENDIRIAN — tanpa kroco, biar pertarungan lebih ringan & fokus.
   if (!w.world) {
     // Pasukan lengkap lantai ini (komposisi lama tetap), lalu dibuka 4 musuh melee dulu.
     const melee: Enemy["kind"][] = [];
@@ -6442,7 +6440,7 @@ function spawnWave(g: Game) {
   }
   if (w.boss) {
     spawnEnemy(g, 2, w.bossHpMul, w.atkMul);
-    // REVISI Lantai 60: Xiao datang bersama saudari kembarnya, Ming.
+    // Xiao datang bersama saudari kembarnya, Ming.
     if (miniBossIndex(g.wave) === TWIN_MINI.lead) {
       const lead = g.enemies[g.enemies.length - 1];
       if (lead) {
@@ -6467,13 +6465,13 @@ function spawnWave(g: Game) {
   if (w.boss && !w.world) {
     const mb = MINI_BOSSES[miniBossIndex(g.wave)];
     if (mb) g.banner = { text: `BOSS — ${mb.name}`, t: 3 };
-    // REVISI v3 Lantai 60: Sun Tzu datang dengan pasukannya dan langsung mengambil alih komando semua prajurit.
+    // Sun Tzu datang dengan pasukannya dan langsung mengambil alih komando semua prajurit.
     if (miniBossIndex(g.wave) === SUN_TZU_MINI) {
       const cmd = g.enemies.find((o) => o.kind === 2 && o.mini === SUN_TZU_MINI && !o.dead);
       if (cmd) {
         cmd.x = 0;
         cmd.z = -22;
-        // REVISI v4: pasukan lebih besar (12 prajurit) — kekuatan Sun Tzu ada pada formasinya, bukan serangannya sendiri
+        // pasukan lebih besar (12 prajurit) — kekuatan Sun Tzu ada pada formasinya, bukan serangannya sendiri
         for (let i = 0; i < 12; i++)
           spawnEnemy(
             g,
@@ -6533,7 +6531,7 @@ function beginWorldNuke(g: Game, e: Enemy) {
   sfx(g, index === 0 ? "ice_e" : index === 1 ? "obs_boom" : index === 2 ? "pillar" : "holy_q");
 }
 
-/** REVISI v5: amarah World Boss 75/100 (bertambah tiap selesai nuke). */
+/** amarah World Boss 75/100 (bertambah tiap selesai nuke). */
 const nukeRage = new WeakMap<Enemy, number>();
 /** Damage nuke: frac × Max HP, menembus shield, taunt & berkah boss. */
 function nukeHit(g: Game, frac: number) {
@@ -6595,7 +6593,7 @@ function updateWorldNuke(g: Game, dt: number) {
             v: 2,
             owner: e.id,
           });
-          // REVISI v8: meteor lava benar-benar terlihat jatuh + semburan api saat menghantam
+          // meteor lava benar-benar terlihat jatuh + semburan api saat menghantam
           bfx(g, BFX.METEOR, mx - 7, 24, mz - 4, 0.85, { x2: mx, z2: mz, d: 0.25, r: 1.3, c: 4 });
           bfx(g, BFX.GEYSER, mx, 0, mz, 1.6, { d: 0.85, r: 2.6, c: 4 });
         }
@@ -6656,7 +6654,7 @@ function updateWorldNuke(g: Game, dt: number) {
       const sheltered = n.safe.some((zone) => Math.hypot(p.x - zone.x, p.z - zone.z) <= zone.r);
       const escaped = n.safe.length === 0 && distance > n.radius;
       // Koresh: Dekret Api Suci MEMATIKAN (9999) di luar altar api suci.
-      // REVISI v5: 25/50 = potong 70% Max HP; 75/100 = MATI. Setelah nuke, Qin & Cyrus makin MARAH.
+      // 25/50 = potong 70% Max HP; 75/100 = MATI. Setelah nuke, Qin & Cyrus makin MARAH.
       if (!sheltered && !escaped) nukeHit(g, n.boss >= 5 ? NUKE_HIT.lethal : NUKE_HIT.light);
       if (n.boss === 5 || n.boss === 6) {
         const R = n.boss === 5 ? QIN.rage : CYRUS.rage,
@@ -6686,7 +6684,7 @@ function updateWorldNuke(g: Game, dt: number) {
         });
       }
       const colour = wbColour(e.boss);
-      // REVISI Koresh: sisa efek boss lama (gerhana hitam + pedang penghakiman) dihapus — cukup ledakan api suci emas
+      // sisa efek boss lama (gerhana hitam + pedang penghakiman) dihapus — cukup ledakan api suci emas
       addFx(g, FX.DOME, n.x, 0, n.z, 1.1, Math.min(n.radius, 20), 0, colour);
       if (n.boss === 6) addFx(g, FX.BEAM, n.x, 0, n.z, 1.0, 3.2, 0, 1);
       addFx(g, FX.RING, n.x, 0.1, n.z, 1.2, Math.min(n.radius, 22), 0, colour);
@@ -6702,7 +6700,7 @@ function updateWorldNuke(g: Game, dt: number) {
   if (n.t > n.dur + 1.25) g.bossNuke = null;
 }
 
-// ---------------------------------------------------------------- Boss skill helpers (boss biasa & World Boss)
+// Boss skill helpers (boss biasa & World Boss)
 /** Warna tema World Boss (palette): Cerberus es, Agni merah, Qin/Cyrus/Gilgamesh/Gajah Mada emas, Oda merah. */
 function wbColour(boss: number) {
   return boss === 3 ? 0 : boss === 4 || boss === ODA_BOSS ? 4 : 1;
@@ -6748,7 +6746,7 @@ function bossMove(g: Game, e: Enemy, dur: number, x1: number, z1: number, h: num
 /** Menjalankan gerakan skill; true selama boss masih di udara / sedang menyeruduk. */
 /** Naga Lantai 75 terbang penuh di Fase 2: ketinggian dasar saat melayang. */
 const DRAGON_FLY_H = 6.5;
-// REVISI: slot boss 5 kini Qin Shi Huang (tidak terbang). Konstanta naga dibiarkan agar kode lama tetap terkompilasi.
+// slot boss 5 kini Qin Shi Huang (tidak terbang). Konstanta naga dibiarkan agar kode lama tetap terkompilasi.
 function flyBase(_e: Enemy) {
   return 0 * DRAGON_FLY_H;
 }
@@ -6925,7 +6923,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   if (e.atkCd > 0) return;
   // Bergantian, sesekali mengulang agar tidak mudah ditebak (mendukung 2 atau 3 skill).
   const nSk = def.skills.length;
-  // REVISI: "kantong skill" — tiap putaran semua skill keluar sekali dengan urutan acak (tetap tak terduga, tapi
+  // "kantong skill" — tiap putaran semua skill keluar sekali dengan urutan acak (tetap tak terduga, tapi
   // boss dengan 3-4 skill tidak lagi terjebak mengulang 1-2 jurus saja).
   let bag = skillBags.get(e);
   if (!bag || bag.length === 0) {
@@ -6971,7 +6969,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
 
   if (id === 0) {
     if (skill === 0) {
-      // Bongkah Es Raksasa (REVISI: lebih buas) — empat bongkah dilempar beruntun lebih cepat, bongkah terakhir raksasa.
+      // Bongkah Es Raksasa — empat bongkah dilempar beruntun lebih cepat, bongkah terakhir raksasa.
       for (let i = 0; i < 4; i++)
         sched(g, i * 0.34, () => {
           if (!alive()) return;
@@ -6990,7 +6988,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         });
       wind = 2.1;
     } else if (skill === 1) {
-      // Hentakan Longsor (REVISI): DUA lompatan beruntun mengejar pemain, tiap pendaratan memicu gelombang longsor.
+      // Hentakan Longsor: DUA lompatan beruntun mengejar pemain, tiap pendaratan memicu gelombang longsor.
       const slam = (delay: number, big: boolean) =>
         sched(g, delay, () => {
           if (!alive()) return;
@@ -7141,7 +7139,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       sfx(g, "obs_boom");
       wind = 2.4;
     } else {
-      // REVISI — Cakar Bayangan Neraka: iblis menghilang jadi asap hitam, muncul di samping pemain dan mencakar
+      // iblis menghilang jadi asap hitam, muncul di samping pemain dan mencakar
       // tiga kali silang (kiri-kanan-atas), ditutup ledakan api neraka di bawah kaki pemain.
       for (let i = 0; i < 3; i++)
         sched(g, i * 0.62, () => {
@@ -7226,7 +7224,7 @@ function miniBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       });
       wind = 2.5;
     } else {
-      // REVISI — Amukan Tanduk Api: banteng mengais tanah, tanduknya menyala, lalu tiga serudukan zig-zag pendek
+      // banteng mengais tanah, tanduknya menyala, lalu tiga serudukan zig-zag pendek
       // mengejar pemain; tiap serudukan meninggalkan jejak semburan api dari tanah. Ditutup lontaran tanduk ke atas.
       for (let i = 0; i < 3; i++)
         sched(g, 0.6 + i * 0.85, () => {
@@ -7634,7 +7632,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   let wind = 2;
 
   if (e.boss === 3) {
-    // ---------------- Cerberus Glasial (es)
+    // Cerberus Glasial (es)
     if (pat === 0) {
       // Napas Tri-Glasial: tiga kepala menyembur kerucut es bergantian.
       [-0.55, 0, 0.55].forEach((o, i) => {
@@ -7715,13 +7713,13 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       wind = 3.0;
     }
   } else if (e.boss === 4) {
-    // ---------------- Titan Obsidian (magma)
+    // Titan Obsidian (magma)
     if (pat === 0) {
       // Tebasan Pedang Magma: pedang besar menghantam ke depan, retakan lava menjalar lurus.
       T(1, e.x, e.z, 10, 1.25, 1.5, 0.55, 2);
       for (let i = 1; i <= 7; i++) {
         T(0, e.x + sy * (8 + i * 2.4), e.z + cy * (8 + i * 2.4), 2.4, 1.35 + i * 0.1, 1.0, 0, 2);
-        // REVISI v8: retakan magma memuntahkan pilar api asli di tiap titik
+        // retakan magma memuntahkan pilar api asli di tiap titik
         bfx(
           g,
           BFX.GEYSER,
@@ -7746,7 +7744,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
           dur = 1.0 + i * 0.17;
         T(0, x, z, 3.4, dur, 1.05, 0, 2);
         bfx(g, BFX.METEOR, x - 8, 26, z - 5, dur, { x2: x, z2: z, d: dur - 0.65, r: 1.4, c: 4 });
-        bfx(g, BFX.GEYSER, x, 0, z, dur + 0.8, { d: dur, r: 2.6, c: 4 }); // REVISI v8: ledakan api saat meteor jatuh
+        bfx(g, BFX.GEYSER, x, 0, z, dur + 0.8, { d: dur, r: 2.6, c: 4 }); // ledakan api saat meteor jatuh
       }
       wind = 2.6;
     } else if (pat === 2) {
@@ -7779,7 +7777,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
           puff(g, 4, tx, 0.5, tz, 80, 14);
         }
       });
-      // REVISI v8: cincin pilar api asli menyembur saat raksasa mendarat
+      // cincin pilar api asli menyembur saat raksasa mendarat
       bfx(g, BFX.GEYSER, tx, 0, tz, 2.2, { d: 1.25, r: 3.6, c: 4 });
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * TAU;
@@ -7803,7 +7801,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
       wind = 3.0;
     }
   } else {
-    // ---------------- Naga Bintang Mati
+    // Naga Bintang Mati
     if (pat === 0) {
       // Napas Api Bintang: semburan cyan-putih menyapu dari kiri ke kanan (dari udara saat Fase 2).
       for (let i = 0; i < 5; i++) {
@@ -7873,7 +7871,7 @@ function worldBossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   sfx(g, "tele");
 }
 
-// ---------------------------------------------------------------- Secret Final Boss: Gilgamesh (Lantai 101)
+// Secret Final Boss: Gilgamesh (Lantai 101)
 /** Singgasana emas di sisi utara arena Uruk (harus sama dengan scene/uruk.ts). */
 const KING_THRONE_Z = -(organicArenaRadius(SECRET_STAGE, 0) + 4.5);
 /** Titik jalur pembukaan dalam koordinat dunia: [x, tinggi kaki (unit model), z]. u = 0 duduk … 1 tiba di arena. */
@@ -8204,7 +8202,7 @@ function kingEaRush(g: Game, e: Enemy, k: King) {
   e.wind = cyc * c.dashes + 0.5;
   sfx(g, "ea_spin");
 }
-/** Sinematik Fase 3 (REVISI, Fate/Zero Gilgamesh vs Iskandar): portal di depan → kunci Ea dikeluarkan & diputar →
+/** Sinematik Fase 3 (Fate/Zero Gilgamesh vs Iskandar): portal di depan → kunci Ea dikeluarkan & diputar →
  *  garis-garis merah (sirkuit cahaya) mengalir dari langit ke kunci → Ea utuh → aura Ea yang menyeramkan dihempaskan:
  *  topan merah-hitam berlistrik + angin sangat kencang menelan pemain dan melemparnya JAUH sampai tepi arena.
  *  Kembalikan true selama sinematik berjalan (boss kebal & tidak menyerang). */
@@ -9327,7 +9325,7 @@ function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   }
   const eaSk = k.sk && k.sk.kind >= 10;
   const mero = k.sk?.kind === 4;
-  // REVISI v8: Merodach & Terjangan Raja benar-benar menapak tanah (dulu melayang 0.3 tanpa pijakan → terlihat ngebug terbang)
+  // Merodach & Terjangan Raja benar-benar menapak tanah (dulu melayang 0.3 tanpa pijakan → terlihat ngebug terbang)
   const hover = k.enuma
     ? KING.enuma.rise
     : mero || k.sk?.kind === 13
@@ -9358,7 +9356,7 @@ function kingAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   // Fase 3: dua serangan Ea belum full power (10 laser, 11 badai petir) + Enuma Elish full power (7)
   // Fase 3 fokus Ea & Enuma Elish (7 nuke + 12 Pemisah Langit & Bumi); GOB (0) hanya sesekali.
   // Fase 1: Rantai Enkidu (1 jerat, 2 perburuan) lebih sering.
-  // Fase 3 (REVISI): Badai Retakan Dimensi (topan merah) DIHAPUS. Gelombang Aura Ea (10, AoE) LEBIH SERING,
+  // Fase 3: Badai Retakan Dimensi (topan merah) DIHAPUS. Gelombang Aura Ea (10, AoE) LEBIH SERING,
   // Terjangan Raja (13) dengan topan merah-hitam berlistrik sesekali, Pemisah Langit & Bumi (12), badai petir (11),
   // Enuma Elish (7) dan Perburuan Enkidu (2) sesekali.
   const seq = k.phase3
@@ -9419,7 +9417,7 @@ function updateKing(g: Game, dt: number) {
     k.riding = true;
     k.rideA = undefined;
     k.cycle = 0;
-    // REVISI v8 (bug): skill darat yang sedang berjalan (mis. terjangan Merodach) dibatalkan saat naik Vimana —
+    // skill darat yang sedang berjalan (mis. terjangan Merodach) dibatalkan saat naik Vimana —
     // sebelumnya Merodach tetap menggerakkan Gilgamesh sambil kapal terbang sehingga posisinya patah-patah/ngebug.
     if (k.sk) {
       k.sk = null;
@@ -9691,9 +9689,7 @@ function updateKing(g: Game, dt: number) {
 }
 
 /** Each boss picks one of its own three attacks; every attack is telegraphed on the floor first. */
-// ======================================================================================================
-// REVISI Lantai 51-75 — MINI BOSS TIONGKOK (Ming 55, Sun Tzu 60, Lu Bu 65, Guan Yu 70) & WORLD BOSS QIN SHI HUANG (75)
-// ======================================================================================================
+// MINI BOSS TIONGKOK (Ming 55, Sun Tzu 60, Lu Bu 65, Guan Yu 70) & WORLD BOSS QIN SHI HUANG (75)
 type WarnFn = (
   shape: 0 | 1 | 2,
   x: number,
@@ -9706,7 +9702,7 @@ type WarnFn = (
   yaw?: number,
 ) => void;
 /** Skill mini boss Tiongkok. Dipanggil dari miniBossAI setelah skill dipilih dari "kantong skill". */
-// ---------------------------------------------------------------- CYRUS THE GREAT (Lantai 100) — REVISI v6
+// CYRUS THE GREAT (Lantai 100)
 const cyrusBags = new WeakMap<Enemy, { bag: number[]; n: number }>();
 /** Sinar Mata Persepolis yang sedang berputar: yaw dihitung per frame, hitbox = posisi visual yang sama persis. */
 const cyrusEyes = new WeakMap<
@@ -9826,7 +9822,7 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   }
   const st = cyrusBags.get(e) ?? { bag: [], n: 0 };
   cyrusBags.set(e, st);
-  // REVISI v6: 12 jurus + nuke (Qin 9 + nuke). Fase 1: 0,1,2,8,9 · Fase 2: 3,4,5,10,11,8 · Fase 3: Dekret (6) tiap 4 jurus + 7,12,4,10,11,3
+  // 12 jurus + nuke (Qin 9 + nuke). Fase 1: 0,1,2,8,9 · Fase 2: 3,4,5,10,11,8 · Fase 3: Dekret (6) tiap 4 jurus + 7,12,4,10,11,3
   let pat: number;
   if (ph === 3 && st.n % 4 === 0) pat = 6;
   else {
@@ -10085,7 +10081,7 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     });
     wind = 2.6;
   } else if (pat === 8) {
-    // REVISI v7 — ATAR: NAFAS API SUCI (ganti Lamassu Stampede). Cyrus mengangkat pedang, Api Suci Zoroaster menyembur
+    // NAFAS API SUCI (ganti Lamassu Stampede). Cyrus mengangkat pedang, Api Suci Zoroaster menyembur
     // dari Altar ke 4 penjuru (2 gelombang berputar 45°), lalu 4 geyser api mengejar pemain satu per satu.
     const k = C.atar;
     g.banner = { text: C.text.atar, t: 2 };
@@ -10258,11 +10254,11 @@ function cyrusAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     wind = k.warn + k.run * 2 + 0.5;
   }
   e.wind = wind;
-  e.atkCd = ((ph === 1 ? 0.95 : ph === 2 ? 0.75 : 0.6) + rnd() * 0.45) * (1 - rage * C.rage.cd); // REVISI AGRESI: setara Qin
+  e.atkCd = ((ph === 1 ? 0.95 : ph === 2 ? 0.75 : 0.6) + rnd() * 0.45) * (1 - rage * C.rage.cd); // setara Qin
   sfx(g, "tele");
 }
 
-/** REVISI Lantai 80-95 — mini-boss Persia, masing-masing 3 skill dengan telegraph lantai yang jelas. */
+/** mini-boss Persia, masing-masing 3 skill dengan telegraph lantai yang jelas. */
 function persiaMiniSkill(
   g: Game,
   e: Enemy,
@@ -10280,7 +10276,7 @@ function persiaMiniSkill(
   const rage = e.hp < e.maxHp * 0.5 ? 1 : 0;
   let wind = 2;
   if (id === 4) {
-    // ───── ARTEMISIA I: laksamana armada — pedang kopis air & astrolabe bintang ─────
+    // ARTEMISIA I: laksamana armada — pedang kopis air & astrolabe bintang
     if (skill === 0) {
       // Tidal Wave Slash: 2 (3) tebasan kopis memunculkan gelombang air lurus yang melaju jauh.
       for (let i = 0; i < 2 + rage; i++)
@@ -10346,7 +10342,7 @@ function persiaMiniSkill(
       return;
     }
   } else if (id === 5) {
-    // ───── MARDONIUS: jenderal tertinggi — perisai matahari & kapak Sagaris ─────
+    // MARDONIUS: jenderal tertinggi — perisai matahari & kapak Sagaris
     if (skill === 0) {
       // Sunburst Shield Bash: dorongan perisai kerucut lebar + kilatan matahari di depan.
       const { ux, uz } = face();
@@ -10399,7 +10395,7 @@ function persiaMiniSkill(
       wind = 2.6;
     }
   } else if (id === 6) {
-    // ───── HYDARNES: komandan Pasukan Abadi — tombak emas, klon abadi & busur ─────
+    // HYDARNES: komandan Pasukan Abadi — tombak emas, klon abadi & busur
     if (skill === 0) {
       // Thousand Spear Thrust: 5 (6) tusukan cepat beruntun, tiap tusukan membidik ulang.
       for (let i = 0; i < 5 + rage; i++)
@@ -10460,7 +10456,7 @@ function persiaMiniSkill(
       wind = 2.4;
     }
   } else {
-    // ───── DATIS: penakluk Aegea — pedang ganda akinakes, bayangan fatamorgana ─────
+    // DATIS: penakluk Aegea — pedang ganda akinakes, bayangan fatamorgana
     if (skill === 0) {
       // Twin Akinakes Cross-Slash: dua tebasan silang berbentuk X di depan, lalu ledakan di titik silang.
       const { ux, uz } = face();
@@ -10533,7 +10529,7 @@ function chinaMiniSkill(
   };
   let wind = 2;
   if (id === 12) {
-    // ───── MING: 7 pedang terbang (dirender oleh rig) menjadi senjata utamanya ─────
+    // MING: 7 pedang terbang (dirender oleh rig) menjadi senjata utamanya
     if (skill === 0) {
       // Tujuh Pedang Bintang Biduk: 7 pedang ditembakkan beruntun, tiap pedang membidik posisi TERBARU pemain.
       for (let i = 0; i < 7; i++)
@@ -10603,7 +10599,7 @@ function chinaMiniSkill(
       wind = 2.3;
     }
   } else if (id === 13) {
-    // ───── SUN TZU (REVISI v4): TIDAK PERNAH menyerang sendiri — hanya memberi perintah, pasukan menyerang SERENTAK ─────
+    // SUN TZU: TIDAK PERNAH menyerang sendiri — hanya memberi perintah, pasukan menyerang SERENTAK
     const dr = drills.get(g);
     const troops = () => g.enemies.filter((o) => !o.dead && o.kind !== 2 && o.zone === 2);
     if (skill === 0) {
@@ -10682,7 +10678,7 @@ function chinaMiniSkill(
       wind = 2.2;
     }
   } else if (id === 14) {
-    // ───── GUAN YU: berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit ─────
+    // GUAN YU: berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit
     if (skill === 0) {
       // Serbuan Kelinci Merah: dua serbuan berkuda menembus posisi pemain.
       for (let i = 0; i < 2; i++)
@@ -10757,7 +10753,7 @@ function chinaMiniSkill(
       return;
     }
   } else {
-    // ───── LU BU (REVISI v4): dewa perang ala Record of Ragnarok — halberd Sky Eater, jurus jelas tanpa lompatan ─────
+    // LU BU: dewa perang ala Record of Ragnarok — halberd Sky Eater, jurus jelas tanpa lompatan
     const rage = e.hp < e.maxHp * 0.5 ? 1 : 0;
     if (rage && !luBuRoar.has(e)) {
       // Sekali saat HP < 50%: RAUNGAN DEWA PERANG — gelombang kejut + mengamuk (jurus lebih cepat & beruntun)
@@ -10850,7 +10846,7 @@ function chinaMiniSkill(
   e.atkCd = (id === 12 ? 1.1 : id === 13 ? 2.2 : 1.4) + rnd() * 1.0;
   sfx(g, "tele");
 }
-// ───── REVISI v3: komando Sun Tzu — prajurit berbaris rapi dalam formasi dan bergerak serempak ─────
+// komando Sun Tzu — prajurit berbaris rapi dalam formasi dan bergerak serempak
 interface Drill {
   cmdId: number;
   order: 0 | 1 | 2 | 3;
@@ -10997,7 +10993,7 @@ function mingEvade(g: Game, e: Enemy, d: number, dt: number) {
   return true;
 }
 
-// ───────────────────────────── QIN SHI HUANG (REVISI v4) ─────────────────────────────
+// QIN SHI HUANG
 // Desain mengikuti Record of Ragnarok (vs Hades): Fase 1 Chi You bertahan & membalas (mata tertutup),
 // Fase 2 penutup mata dilepas — Star Eyes agresif, Fase 3 pelindung jari menyatu jadi PEDANG GOUJIAN.
 // Tanpa lompatan acak: hanya 2 lompatan bertelegraf jelas (Halberd Form & Sky-Rend). Semua jurus anti-udara
@@ -11005,7 +11001,7 @@ function mingEvade(g: Game, e: Enemy, d: number, dt: number) {
 // gelombang vertikal) — TIDAK lagi memakai retakan Enuma Elish / suara gerbang milik Gilgamesh.
 /** Penanda telegraf yang hanya visual: tidak memicu efek ledakan generik saat selesai (biar tidak menumpuk). */
 export const TELE_SILENT = 99;
-/** REVISI v6: hitbox tanpa gambar lantai (jalur bumerang Cyrus — garis tipisnya sudah digambar terpisah). */
+/** hitbox tanpa gambar lantai (jalur bumerang Cyrus — garis tipisnya sudah digambar terpisah). */
 export const TELE_HIDDEN = 98;
 export interface QinBullet {
   x: number;
@@ -11043,9 +11039,9 @@ export interface QinState {
   bullets: QinBullet[];
   bag: number[];
   bleedTick: number;
-  /** REVISI v7: jeda diam sebelum kuda-kuda aktif (pemain sempat berpikir). */
+  /** jeda diam sebelum kuda-kuda aktif (pemain sempat berpikir). */
   prepT: number;
-  /** REVISI v7: jendela serap setelah kuda-kuda tersentuh (semua hit = 0) sampai balasan selesai. */
+  /** jendela serap setelah kuda-kuda tersentuh (semua hit = 0) sampai balasan selesai. */
   absorbT: number;
   /** Total damage hero yang diserap (dibalikkan 2x saat counter). */
   absorbed: number;
@@ -11109,8 +11105,8 @@ function qinKnock(g: Game, x: number, z: number, power: number) {
     l = Math.hypot(dx, dz) || 1;
   qinState(g).kb = { vx: (dx / l) * power, vz: (dz / l) * power, t: 0.35 };
 }
-/** REVISI v5: lempar pemain menjauh dari (x,z) sampai menabrak tepi arena (dalam 0.35 dtk). */
-/** REVISI v8: hempasan counter → pemain terpental sampai ujung arena, ledakan "senyuman BOOM", stun 2 dtk. */
+/** lempar pemain menjauh dari (x,z) sampai menabrak tepi arena (dalam 0.35 dtk). */
+/** hempasan counter → pemain terpental sampai ujung arena, ledakan "senyuman BOOM", stun 2 dtk. */
 function qinCounterBlast(g: Game, e: Enemy) {
   if (g.phase !== "playing") return;
   const p = g.p;
@@ -11154,7 +11150,7 @@ function qinFling(g: Game, x: number, z: number) {
     sfx(g, "impact");
   });
 }
-/** REVISI v7 — dipanggil dari damage(): true = serangan diserap kuda-kuda Qin (damage 0).
+/** true = serangan diserap kuda-kuda Qin (damage 0).
  *  Hit pertama memicu jendela serap: semua hit berikutnya (combo, skill, ultimate) ikut diserap,
  *  lalu Qin membalas dan memantulkan 2x total damage yang diserap ke hero aktif. */
 function qinAbsorb(g: Game, e: Enemy, dmg: number) {
@@ -11247,7 +11243,7 @@ function qinCounter(g: Game, e: Enemy) {
       g.shake = Math.max(g.shake, 0.8);
       sfx(g, "boom");
       if (Math.hypot(g.p.x - e.x, g.p.z - e.z) <= QIN.parry.slamR) qinHurt(g, QIN.parry.slamDmg);
-      // REVISI v8: counter SELALU mementalkan hero sampai ujung arena + stun 2 dtk
+      // counter SELALU mementalkan hero sampai ujung arena + stun 2 dtk
       qinCounterBlast(g, e);
     });
   } else {
@@ -11344,7 +11340,7 @@ function qinCounter(g: Game, e: Enemy) {
           qinHurt(g, R.finalDmg, { pierce: true })
         )
           qinState(g).bleedT = R.bleed;
-        // REVISI v8: akhir counter Goujian juga mementalkan hero ke ujung arena + stun 2 dtk
+        // akhir counter Goujian juga mementalkan hero ke ujung arena + stun 2 dtk
         if (alive()) qinCounterBlast(g, e);
       });
     });
@@ -11413,7 +11409,7 @@ function updateQin(g: Game, dt: number) {
   q.groundT = max0(q.groundT - dt);
   q.stunT = max0(q.stunT - dt);
   q.parryCd = max0(q.parryCd - dt);
-  // REVISI v8: bintang pusing berputar di atas kepala hero selama stun counter
+  // bintang pusing berputar di atas kepala hero selama stun counter
   if (q.stunT > 0 && rnd() < dt * 10) {
     const a2 = q.stunT * 9;
     puff(g, 1, g.p.x + Math.cos(a2) * 0.6, g.p.y + 2.5, g.p.z + Math.sin(a2) * 0.6, 2, 0.6);
@@ -11573,7 +11569,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     const dd = Math.hypot(p.x - ox, p.z - oz);
     return dd <= r && (dd < 1.2 || Math.abs(angDiff(Math.atan2(p.x - ox, p.z - oz), yaw)) <= ang);
   };
-  // REVISI v5: NUKE "Penghakiman Kaisar" tiap N jurus di Fase 2/3 (mematikan) — setelahnya Qin makin marah
+  // NUKE "Penghakiman Kaisar" tiap N jurus di Fase 2/3 (mematikan) — setelahnya Qin makin marah
   const nn = (qinNukeN.get(e) ?? 0) + 1;
   qinNukeN.set(e, nn);
   if (ph === 3 && nn % QIN.nukeEvery[2]! === 0 && !g.bossNuke) {
@@ -11585,14 +11581,14 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     addFx(g, FX.SIGIL, 0, 0.1, 0, WORLD_NUKES[2]!.dur, 6, 0, 1);
     return;
   }
-  // Pilih jurus: kuda-kuda (counter) — REVISI v5 lebih sering (jeda 5 dtk, peluang 70%)
-  // REVISI v7: counter muncul di SEMUA fase (Fase 1–2 Heavenly Hand, Fase 3 Seribu Bayangan Goujian)
+  // Pilih jurus: kuda-kuda (counter) lebih sering (jeda 5 dtk, peluang 70%)
+  // counter muncul di SEMUA fase (Fase 1–2 Heavenly Hand, Fase 3 Seribu Bayangan Goujian)
   const parryPat = ph === 3 ? 7 : 0;
   let pat: number;
   if (parryPat >= 0 && q.parryCd <= 0 && rnd() < QIN.parry.chance && e.attack !== parryPat)
     pat = parryPat;
   else {
-    // REVISI v6: Shi Huang Yan-Cut (tebasan setengah arena) mulai Fase 2 & lebih sering; nuke hanya Fase 3
+    // Shi Huang Yan-Cut (tebasan setengah arena) mulai Fase 2 & lebih sering; nuke hanya Fase 3
     const set = ph === 1 ? [1, 2, 1, 2] : ph === 2 ? [3, 6, 4, 5, 6, 3] : [6, 8, 6, 4, 8, 6];
     if (!q.bag.length || !set.includes(q.bag[q.bag.length - 1]!)) {
       q.bag = [...set];
@@ -11611,7 +11607,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
 
   if (pat === 0 || pat === 7) {
     // HEAVENLY HAND OF DEFENSE (Fase 1) / GOUJIAN RIPOSTE (Fase 3): kubah aura — JANGAN dipukul!
-    // REVISI v7: diam lebih lama dulu (prep) dengan peringatan jelas, baru kuda-kuda aktif.
+    // diam lebih lama dulu (prep) dengan peringatan jelas, baru kuda-kuda aktif.
     const dur = pat === 7 ? QIN.riposte.dur : QIN.parry.dur,
       prep = QIN.parry.prep;
     const kind: 1 | 3 = pat === 7 ? 3 : 1,
@@ -11855,7 +11851,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     }
     sched(g, S.air, () => {
       if (!alive()) return;
-      // REVISI v5: Pedang Goujian raksasa menancap + glyph emas + pilar cahaya + gelombang kejut
+      // Pedang Goujian raksasa menancap + glyph emas + pilar cahaya + gelombang kejut
       bfx(g, BFX.GOUJIAN, e.x + Math.sin(e.yaw) * 1.2, 0, e.z + Math.cos(e.yaw) * 1.2, 2.2, {
         d: 0.02,
         r: 4.2,
@@ -11876,7 +11872,7 @@ function qinAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   sfx(g, "tele");
 }
 
-/** REVISI v5 Lantai 76-99: AI mob Persia baru (bukan lagi lompatan slime / lingkaran sihir lama) — tiap jenis punya
+/** AI mob Persia baru (bukan lagi lompatan slime / lingkaran sihir lama) — tiap jenis punya
  *  jurus sendiri dengan telegraf jelas + efek skill HD seperti prajurit Tiongkok. true = mob ditangani di sini. */
 function persiaMob(g: Game, e: Enemy, d: number, dt: number, sm: number): boolean {
   const p = g.p,
@@ -12094,7 +12090,7 @@ function bossAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   miniBossAI(g, e, d, dt, sm);
 }
 
-// ---------------------------------------------------------------- step
+// step
 export function step(g: Game, inp: Input, dtRaw: number) {
   const was = g.phase;
   stepInner(g, inp, dtRaw);
@@ -12110,7 +12106,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     return;
   }
   const dt = real * (g.phase === "playing" && g.slowmo > 0 ? GIL_Q.slowScale : 1);
-  // REVISI v8: stun counter Qin (2 dtk) — hero tak bisa menyerang/skill/ulti/dash selama terpental & pusing
+  // stun counter Qin (2 dtk) — hero tak bisa menyerang/skill/ulti/dash selama terpental & pusing
   const stunnedByQin = g.phase === "playing" && ((g.qin?.stunT ?? 0) > 0 || regionStunned(g));
   const skill = inp.skill && !stunnedByQin;
   const burst = inp.burst && !stunnedByQin;
@@ -12167,7 +12163,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   if (g.arthurSpeedT) g.arthurSpeedT = max0(g.arthurSpeedT - dt);
   if (g.ghostRage) g.ghostRage = max0(g.ghostRage - dt);
   if (g.ghostCurse) {
-    // REVISI AUDIO: rintihan hantu terus terdengar sepanjang ulti Ghost (Kutukan Darah), tiap ±1.3 dtk
+    // rintihan hantu terus terdengar sepanjang ulti Ghost (Kutukan Darah), tiap ±1.3 dtk
     const before = g.ghostCurse;
     g.ghostCurse = max0(g.ghostCurse - dt);
     if (g.ghostCurse > 0.4 && Math.floor(before / 1.3) !== Math.floor(g.ghostCurse / 1.3))
@@ -12223,7 +12219,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   }
   const h = g.heroes[g.active];
   if (!h) return;
-  const qinGround = (g.qin?.groundT ?? 0) > 0; // REVISI Qin: Tortoise Ripple menjatuhkan hero yang terbang
+  const qinGround = (g.qin?.groundT ?? 0) > 0; // Tortoise Ripple menjatuhkan hero yang terbang
   const flying = (g.active === 0 || g.active === 2) && h.eT > 0 && !qinGround;
   if (g.anaSky && g.anaSky > 0) g.anaSky = Math.max(0, g.anaSky - dt);
   if (g.anaLunge && g.anaLunge.t > 0) {
@@ -12252,11 +12248,11 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
                   ? 1.3
                   : 2.4
                 : 0;
-  // REVISI v8: penutup busur Anastasya melesat lebih tinggi & cepat ke langit
-  // REVISI JELAJAH: lantai bisa lebih tinggi dari 0 (tangga ziggurat, jembatan, aula istana)
+  // penutup busur Anastasya melesat lebih tinggi & cepat ke langit
+  // lantai bisa lebih tinggi dari 0 (tangga ziggurat, jembatan, aula istana)
   const gY = g.explore ? (g.exploreY ?? 0) : 0;
   if (!g.plunge && !g.ea && !xbalBusy(g) && !(g.active === HERC_HERO && g.herc.nine))
-    // REVISI URUK HD v4: saat menjelajah, kaki mengejar lantai/tangga jauh lebih cepat → karakter tidak tampak tenggelam saat menaiki tangga istana
+    // saat menjelajah, kaki mengejar lantai/tangga jauh lebih cepat → karakter tidak tampak tenggelam saat menaiki tangga istana
     p.y += (flyY + gY - p.y) * (1 - Math.exp(-(anaUp ? 10 : g.explore && flyY === 0 ? 16 : gY < p.y - 0.5 ? 9 : 6) * dt));
   if (!flying && !g.ea && p.y < gY + 0.02) p.y = gY;
   // Anastasya's permafrost aura: anything that comes close freezes (a boss is slowed)
@@ -12304,7 +12300,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     qinStun ||
     (g.practice?.bindT ?? 0) > 0 ||
     clashLock;
-  // REVISI: selama Enkidu → Tembok Babylon (F) Gilgamesh DIAM di tempat (tidak bisa jalan/dash)
+  // selama Enkidu → Tembok Babylon (F) Gilgamesh DIAM di tempat (tidak bisa jalan/dash)
   const gilPlanted = g.active === 4 && (!!g.gobWall || g.gilEaSk?.k === 0);
   p.moving = ml > 0.1 && !arthurLocked && !bound && !aliPlanted && !gilPlanted;
   const arthurE = g.active === 5 && h.eT > 0;
@@ -12346,7 +12342,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     const [ex, ez] = exploreStep(exOx, exOz, p.x, p.z, g.exploreY ?? 0);
     p.x = ex;
     p.z = ez;
-    // REVISI v25: pijakan mengikuti lereng tangga secara menerus (bordes/teras = bidang datar terkunci)
+    // pijakan mengikuti lereng tangga secara menerus (bordes/teras = bidang datar terkunci)
     g.exploreY = Math.max(0, Math.min(60, exploreRideY(ex, ez)));
   }
 
@@ -12355,7 +12351,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   if (p.dashT <= 0 && !g.ea && !arthurLocked && !qinStun && !clashLock) {
     // Firman mode Pedang Hitam: E & R terkunci
     const firmanLock = g.active === FIRMAN_HERO && g.firman.swordT > 0;
-    // REVISI: saat Pedang Hitam dihunus SEMUA skill lain terkunci (E, R, T, termasuk ultimate Q)
+    // saat Pedang Hitam dihunus SEMUA skill lain terkunci (E, R, T, termasuk ultimate Q)
     if (firmanLock && (skill || skill2 || skill3 || skill4 || burst))
       g.banner = {
         text: `SKILL TERKUNCI — MODE PEDANG HITAM ${Math.ceil(g.firman.swordT)} DTK`,
@@ -12465,7 +12461,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   }
   g.rinCritT = max0((g.rinCritT ?? 0) - dt);
   g.anaCrownT = max0((g.anaCrownT ?? 0) - dt);
-  // REVISI Anastasya R: ARENA BEKU off-field — mob/elite terkunci es, boss diperlambat berat, tick Cryo tiap detik
+  // ARENA BEKU off-field — mob/elite terkunci es, boss diperlambat berat, tick Cryo tiap detik
   if ((g.anaFrostT ?? 0) > 0) {
     const F = ANA_R.frost;
     g.anaFrostT = max0((g.anaFrostT ?? 0) - dt);
@@ -12620,7 +12616,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     }
     if (vx.t <= 0) g.vortex = null;
   }
-  // Pierro Ulti (REVISI): 5 Pilar Mata Fatui dari portal di langit — laser tipis ungu menandai arah jatuh,
+  // Pierro Ulti: 5 Pilar Mata Fatui dari portal di langit — laser tipis ungu menandai arah jatuh,
   // pilar menghujam → AoE, retakan listrik di tanah. Pilar ke-5 super raksasa dari portal yang lebih besar.
   const dom = g.domain;
   if (dom) {
@@ -12789,7 +12785,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
       charmedAI(g, e, dt, sm);
       continue;
     }
-    // REVISI Lantai 51-75: prajurit kerajaan tidak lagi berteleportasi; taktik formasi ada di blok AI di bawah.
+    // prajurit kerajaan tidak lagi berteleportasi; taktik formasi ada di blok AI di bawah.
     const dx = p.x - e.x;
     const dz = p.z - e.z;
     const d = Math.hypot(dx, dz);
@@ -12797,7 +12793,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     else if (e.zone === 2 && drill(g, e, d, dt, sm)) {
       /* dikomandoi Sun Tzu */
     } else if (e.zone === 3 && persiaMob(g, e, d, dt, sm)) {
-      /* REVISI v5: AI mob Persia baru */
+      /* AI mob Persia baru */
     } else if (
       e.kind === 5 ||
       (e.zone === 3 && e.kind !== 0 && e.kind !== 4) ||
@@ -12817,7 +12813,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
         const v = 0;
         const rad = e.zone === 1 ? 3.4 : e.zone === 2 ? 3.0 : 2.6;
         if (e.zone === 2 || (e.zone >= 5 && e.kind === 3)) {
-          // REVISI v3: Pemanah — satu anak panah biasa per tembakan (garis sempit, mudah dihindari ke samping).
+          // Pemanah — satu anak panah biasa per tembakan (garis sempit, mudah dihindari ke samping).
           chinaArrow(g, e, 0.5);
         } else if (e.zone >= 5) {
           // REGION BARU: Dukun Teluh (asap teluh hijau) / Onna-Onmyoji (3 jimat ofuda ungu kecil)
@@ -12848,7 +12844,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
 
       // Skill Khusus per Jenis Mob & Zona saat cooldown selesai:
       // Kind 1: Goblin / Stalker Phase-Dash di Zona Void (Teleportasi ke belakangmu)
-      // REVISI: Prajurit Tombak (zona 2) — tusukan menerjang lurus bertelegraf, bukan teleport.
+      // Prajurit Tombak (zona 2) — tusukan menerjang lurus bertelegraf, bukan teleport.
       if (
         e.kind === 1 &&
         (e.zone === 2 || e.zone >= 5) &&
@@ -12886,7 +12882,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
         e.atkCd = 3.5;
         sfx(g, "tele");
       }
-      // REVISI: Pendekar Pedang Ganda (zona 2) — salto menyerbu ke samping pemain.
+      // Pendekar Pedang Ganda (zona 2) — salto menyerbu ke samping pemain.
       if (e.kind === 3 && e.zone === 2 && e.atkCd <= 0 && d > 3.5 && d < 10 && rnd() < 0.35) {
         const a = Math.atan2(e.x - p.x, e.z - p.z) + (rnd() < 0.5 ? 1.2 : -1.2);
         const b = constrainTerrain(g.wave, p.x + Math.sin(a) * 1.8, p.z + Math.cos(a) * 1.8);
@@ -13186,7 +13182,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   } else if (reinf.has(g)) {
     // masih ada bala bantuan yang menunggu — lantai belum selesai
   } else if (g.enemies.length === 0 && g.chapterEnd > 0 && g.wave >= g.chapterEnd) {
-    // REVISI: World Boss chapter tumbang → CHAPTER TAMAT (lobby pilih chapter berikutnya, arena lama dilepas dari memori)
+    // World Boss chapter tumbang → CHAPTER TAMAT (lobby pilih chapter berikutnya, arena lama dilepas dari memori)
     g.tele = [];
     g.bfx = [];
     g.bossNuke = null;
@@ -13213,12 +13209,10 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
       };
   }
 }
-// =====================================================================================================
 // REGION BARU — NUSANTARA (Lantai 21-30) & JEPANG (Lantai 31-40)
 //  · World Boss Mahapatih Gajah Mada (Lantai 30) & Oda Nobunaga (Lantai 40): 3 bar nyawa terpisah.
 //  · 8 mini-boss/elit baru (MINI_BOSSES 16-23) dan mob region (Dukun Teluh, Onna-Onmyoji, pemanah, tombak).
 //  · Status pemain khusus region: stun, jerat (root), terbakar, terpental, gelombang kejut & jalur peluru.
-// =====================================================================================================
 interface RegionFire {
   x: number;
   z: number;
@@ -13253,7 +13247,7 @@ interface RegionLane {
   w: number;
   pierce?: boolean;
 }
-/** REVISI ODA v2: Senapan Melayang (Phantom Tanegashima). mode 0 = ikut bahu Oda, 1 = cincin berputar, 2 = diam. */
+/** Senapan Melayang (Phantom Tanegashima). mode 0 = ikut bahu Oda, 1 = cincin berputar, 2 = diam. */
 export interface OdaGun {
   mode: 0 | 1 | 2;
   boss: number;
@@ -13544,7 +13538,7 @@ function updateRegion(g: Game, dt: number) {
       } else hurt(g, l.dmg, false);
     }
   }
-  // REVISI ODA v2: posisi Senapan Melayang dihitung di simulasi (renderer hanya membaca x/y/z/yaw)
+  // posisi Senapan Melayang dihitung di simulasi (renderer hanya membaca x/y/z/yaw)
   for (let i = s.guns.length - 1; i >= 0; i--) {
     const gn = s.guns[i]!;
     const boss = g.enemies.find((e) => e.id === gn.boss && !e.dead);
@@ -13705,7 +13699,7 @@ function regionPhaseShift(g: Game, e: Enemy) {
       // Menghunus keris pusaka — SUMPAH PALAPA (aura emas-merah)
       g.banner = { text: "\u201CSUMPAH PALAPA!\u201D — Gajah Mada menghunus keris pusaka", t: 3.4 };
       bfx(g, BFX.RSUN, e.x, 0.06, e.z, 2.6, { r: 12, c: 1 });
-      bfx(g, BFX.RSTORM, e.x, 0, e.z, 2.4, { r: 5, c: 7 }); // REVISI: badai debu tanah (bukan pusaran emas)
+      bfx(g, BFX.RSTORM, e.x, 0, e.z, 2.4, { r: 5, c: 7 }); // badai debu tanah (bukan pusaran emas)
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * TAU;
         earthFang(g, e.x + Math.cos(a) * 4.5, e.z + Math.sin(a) * 4.5, 1.3, 0.25, 1.4);
@@ -13717,7 +13711,7 @@ function regionPhaseShift(g: Game, e: Enemy) {
     }
   } else {
     if (e.phase === 2) {
-      // REVISI: tanpa barisan penembak — Oda mundur ke tengah, menembakkan pistol ke langit sebagai tanda perang
+      // tanpa barisan penembak — Oda mundur ke tengah, menembakkan pistol ke langit sebagai tanda perang
       g.banner = { text: "ODA NOBUNAGA — \u201CTanegashima & katana — majulah!\u201D", t: 3.2 };
       bossMove(g, e, 0.8, 0, 0, 3.2);
       s.gunners = [];
@@ -13739,7 +13733,7 @@ function regionPhaseShift(g: Game, e: Enemy) {
   }
 }
 
-// ───────────────────────────── REVISI AGRESI: GAJAH MADA · ODA NOBUNAGA · CYRUS ─────────────────────────────
+// GAJAH MADA · ODA NOBUNAGA · CYRUS
 // Dulu ketiganya pasif: jalan pelan, jeda jurus panjang, dan pemain bisa kabur/menembak dari jauh tanpa risiko.
 // Sekarang memakai pola yang membuat Qin menakutkan:
 //  · KUDA-KUDA TANGKIS: aba-aba 0.7 dtk → tangkis 2.2 dtk. Memukul saat itu = diserap & dibalas (damage % Max HP + stun).
@@ -13978,7 +13972,7 @@ function guardRiposte(g: Game, e: Enemy) {
       }
     });
   } else {
-    // REVISI v2 COUNTER CYRUS — "PEDANG MATAHARI AKHEMENIA" (dulu: ledakan instan tanpa aba-aba + pose jurus 0 yang mengamuk).
+    // ledakan instan tanpa aba-aba + pose jurus 0 yang mengamuk).
     //  Perisai surya ditepis → Cyrus melangkah ke pemain, 3 tebasan pedang api surya (aba-aba kerucut pendek, bisa di-dash),
     //  lalu cincin peringatan 0.55 dtk → LEDAKAN SURYA: terpental + terbakar. Cepat & menghukum, tapi selalu terbaca.
     e.attack = 14;
@@ -14182,8 +14176,8 @@ function guardPressure(g: Game, e: Enemy, d: number, dt: number) {
 const ODA_K = 1.35,
   GAJAH_K = 1.15;
 
-// ───────────────────────────── WORLD BOSS LANTAI 30: MAHAPATIH GAJAH MADA ─────────────────────────────
-// REVISI: semua sisa efek milik Gilgamesh (retakan merah berpetir, suara Ea, kubah emas generik) DIHAPUS.
+// WORLD BOSS LANTAI 30: MAHAPATIH GAJAH MADA
+// semua sisa efek milik Gilgamesh (retakan merah berpetir, suara Ea, kubah emas generik) DIHAPUS.
 //  Elemen TANAH murni: taring/pilar batu yang MELETUS DARI TANAH (bukan batu bata dilempar), debu & gelombang gempa,
 //  motif Surya Majapahit. Telegraf memakai TELE_SILENT sehingga dampaknya digambar oleh efek tanah sendiri.
 /** Letusan taring bumi (visual) + debu + gempa kecil. */
@@ -14734,7 +14728,7 @@ function gajahUlt(g: Game, e: Enemy) {
   e.attack = 8;
 }
 
-// ───────────────────────────── WORLD BOSS LANTAI 40: ODA NOBUNAGA (REVISI v2 — RAJA IBLIS KEENAM) ─────────────────────────────
+// WORLD BOSS LANTAI 40: ODA NOBUNAGA (RAJA IBLIS KEENAM)
 // Palet: api neraka merah darah (0x9a0e14), ungu iblis (0x6a1090), asap mesiu hitam (0x18141a) — tanpa kilau emas.
 // Barisan SENAPAN MELAYANG (Phantom Tanegashima) di belakang bahu Oda menembakkan semua peluru; tebasan = SABIT HITAM
 // bertepi ungu. Kit: San-dan Uchi, Kurogane Battou, Shisouka, Tenka Fubu (Odachi) & ULTIMATE Dairokuten Maou.
@@ -15394,7 +15388,7 @@ function odaAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
   e.wind = wind;
   e.atkCd = 0.5 + rnd() * 0.45 - (ph - 1) * 0.1;
 }
-/** ULTIMATE (REVISI v2) — DAIROKUTEN MAOU: DOMAIN HONNO-JI & EKSEKUSI SALVO.
+/** ULTIMATE — DAIROKUTEN MAOU: DOMAIN HONNO-JI & EKSEKUSI SALVO.
  *  Oda melayang di atas lambang Mon Oda raksasa merah darah; lingkaran senapan iblis berputar di punggungnya.
  *  Tiga barisan salvo raksasa menyapu arena bergiliran (baca garis tembak, berdiri di celah atau DASH menembus),
  *  ditutup tebasan Odachi raksasa dari langit yang membelah tanah. */
@@ -15495,7 +15489,7 @@ function odaUlt(g: Game, e: Enemy) {
   e.attack = 8;
 }
 
-// ───────────────────────────── MOB REGION: DUKUN TELUH / ONNA-ONMYOJI ─────────────────────────────
+// MOB REGION: DUKUN TELUH / ONNA-ONMYOJI
 function regionCaster(g: Game, e: Enemy) {
   const p = g.p;
   if (e.zone === 5) {
@@ -15541,8 +15535,8 @@ function regionCaster(g: Game, e: Enemy) {
   }
 }
 
-// ───────────────────────────── MINI-BOSS REGION (MINI_BOSSES 16-23) ─────────────────────────────
-/** REVISI: skill ke-4 mini/elite boss region Nusantara (16-19) & Jepang (20-23). Mengembalikan lama wind-up. */
+// MINI-BOSS REGION (MINI_BOSSES 16-23)
+/** skill ke-4 mini/elite boss region Nusantara (16-19) & Jepang (20-23). Mengembalikan lama wind-up. */
 function regionMiniFourth(
   g: Game,
   e: Enemy,
@@ -15760,13 +15754,13 @@ function regionMiniSkill(
   };
   let wind = 2;
   if (skill === 3) {
-    // REVISI: skill ke-4 tiap mini/elite boss Nusantara & Jepang (biar tidak monoton & lebih ala boss).
+    // skill ke-4 tiap mini/elite boss Nusantara & Jepang (biar tidak monoton & lebih ala boss).
     e.wind = regionMiniFourth(g, e, id, W, alive, face, around, rage);
     e.atkCd = 1.0 + rnd() * 0.8;
     return;
   }
   if (id === 16) {
-    // ───── NYI RORO KIDUL: Ratu Laut Selatan ─────
+    // NYI RORO KIDUL: Ratu Laut Selatan
     if (skill === 0) {
       // Ombak Laut Selatan: 3 ombak hijau-biru menyapu dalam kipas.
       const { ux, uz } = face();
@@ -15817,7 +15811,7 @@ function regionMiniSkill(
       wind = 1.9;
     }
   } else if (id === 17) {
-    // ───── GATOTKACA: otot kawat tulang besi ─────
+    // GATOTKACA: otot kawat tulang besi
     if (skill === 0) {
       for (let i = 0; i < 3 + rage; i++)
         sched(g, i * 0.42, () => {
@@ -15861,7 +15855,7 @@ function regionMiniSkill(
       wind = 1.6 + n * 0.2;
     }
   } else if (id === 18) {
-    // ───── CALON ARANG: penyihir janda dari Girah ─────
+    // CALON ARANG: penyihir janda dari Girah
     if (skill === 0) {
       for (let i = 0; i < 5; i++) {
         const q = i === 0 ? { x: p.x, z: p.z } : around(2, 7);
@@ -15904,7 +15898,7 @@ function regionMiniSkill(
       wind = 1.8;
     }
   } else if (id === 19) {
-    // ───── LEMBU SURA: raksasa berkepala kerbau dari Gunung Kelud ─────
+    // LEMBU SURA: raksasa berkepala kerbau dari Gunung Kelud
     if (skill === 0) {
       const { ux, uz } = face();
       const end = chargeLane(g, e, e.x + ux * 16, e.z + uz * 16, 16, 0.8, 0.5, c, 1.2);
@@ -15945,7 +15939,7 @@ function regionMiniSkill(
       wind = 2.3;
     }
   } else if (id === 20) {
-    // ───── TAMAMO-NO-MAE: rubah ekor sembilan ─────
+    // TAMAMO-NO-MAE: rubah ekor sembilan
     if (skill === 0) {
       const n = 7 + rage * 2;
       for (let i = 0; i < n; i++)
@@ -15985,7 +15979,7 @@ function regionMiniSkill(
       wind = 1.6;
     }
   } else if (id === 21) {
-    // ───── SUSANOO: dewa badai ─────
+    // SUSANOO: dewa badai
     if (skill === 0) {
       for (let i = 0; i < 3; i++)
         sched(g, i * 0.5, () => {
@@ -16030,7 +16024,7 @@ function regionMiniSkill(
       wind = 1.5 + n * 0.18;
     }
   } else if (id === 22) {
-    // ───── IBARAKI-DOJI: oni merah dengan kanabo ─────
+    // IBARAKI-DOJI: oni merah dengan kanabo
     if (skill === 0) {
       face();
       W(1, e.x, e.z, 6.5, 0.85, 1.35, 0.55);
@@ -16087,7 +16081,7 @@ function regionMiniSkill(
       wind = 3.0;
     }
   } else {
-    // ───── YAMATA-NO-OROCHI: ular naga berkepala delapan ─────
+    // YAMATA-NO-OROCHI: ular naga berkepala delapan
     if (skill === 0) {
       for (let i = 0; i < 8; i++)
         sched(g, i * 0.17, () => {
@@ -16136,7 +16130,7 @@ function regionMiniSkill(
   e.atkCd = 1.0 + rnd() * 0.8;
 }
 
-// ================================================================ HERO BARU: Xbalaque — Penguasa Api Purba (Pyro)
+// HERO BARU: Xbalaque — Penguasa Api Purba (Pyro)
 const XBAL_HIT: HitOpt = { c: 11, source: XBAL_HERO };
 /** true selama Xbalaque melompat / menembak laser / meteor (tidak bisa jalan, dash, atau ganti hero). */
 export function xbalBusy(g: Game) {
@@ -16163,7 +16157,7 @@ function xbalBurn(e: Enemy, t: number) {
   e.burnTick ??= 0;
 }
 /** Serang biasa: kuda-kuda boxing. Tanpa aura: jab–straight–hook–uppercut. Dengan Aura Api: 7 jurus tinju & bela diri. */
-/** REVISI: serangan biasa Xbalaque (tangan kosong) otomatis MENGEJAR musuh terdekat: melesat berjejak api lalu memukul. */
+/** serangan biasa Xbalaque (tangan kosong) otomatis MENGEJAR musuh terdekat: melesat berjejak api lalu memukul. */
 function xbalAttack(g: Game, s: number) {
   const p = g.p,
     A = XBAL.atk,
@@ -16544,7 +16538,7 @@ function xbalUpdate(g: Game, dt: number) {
       p.y = 0;
       p.x = M.tx;
       p.z = M.tz;
-      // REVISI: nuke ±150.000 auto kritikal, lalu buff auto kritikal 8 dtk
+      // nuke ±150.000 auto kritikal, lalu buff auto kritikal 8 dtk
       areaDamage(g, p.x, p.z, Q.r, Q.dmg, { ...XBAL_HIT, crit: true });
       areaDamage(g, p.x, p.z, Q.coreR, Q.dmg * (Q.coreMul - 1), {
         ...XBAL_HIT,
@@ -16588,13 +16582,11 @@ function xbalUpdate(g: Game, dt: number) {
     p.y = 0;
   }
 }
-// =====================================================================================================
 // PASIF "EA TERBANGUN" — setelah Raungan Ea (T), serangan dasar Gilgamesh memakai Ea:
 //  0 tebasan diagonal + bilah angin merah · 1 tusukan BOR angin menembus jauh · 2 tebasan balik mendatar ·
 //  3 penutup: Ea diputar lalu dihujamkan ke tanah (gelombang angin melingkar).
 // Tiap serangan yang kena menyalakan petir merah TIPIS yang menjalar ke musuh lain & mengisi ENERGI EA.
 // Enuma Elish baru bisa diluncurkan saat energi Ea PENUH.
-// =====================================================================================================
 export function gilEaReady(g: Game) {
   return !!g.gilEaKey && (g.gilEaEnergy ?? 0) >= GIL_EA.max;
 }
@@ -16718,12 +16710,10 @@ function gilEaAttack(g: Game, s: number): number {
   return dur;
 }
 
-// =====================================================================================================
 // ARENA LATIHAN — padang pasir oasis malam (5× arena biasa). Bukan story: tidak menyimpan progres.
 //  · SAMSAK: Enkidu diam, HP tidak berkurang, semua damage dicatat (total, DPS, DPS 5 dtk, hit terbesar, kritikal).
 //  · DUEL : Enkidu bertarung penuh — Age of Babylon, Rantai Surgawi, Bilah Tulang (menangkis GOB), Enuma Elish.
 //  · Gilgamesh di arena ini FULL POWER; Enkidu jauh lebih tebal & agresif bila bertemu Gilgamesh.
-// =====================================================================================================
 export interface PracticeVfx {
   k: number;
   x: number;
@@ -16747,9 +16737,9 @@ export interface EnkiduSkill {
   yaw: number;
   dur: number;
   hit?: boolean;
-  /** REVISI Age of Babylon: portal tanah (ny = 1) & portal udara di belakang Enkidu (normal menghadap pemain) */
+  /** portal tanah (ny = 1) & portal udara di belakang Enkidu (normal menghadap pemain) */
   pts?: { x: number; y: number; z: number; nx: number; ny: number; nz: number }[];
-  /** REVISI v14 Enuma Elish Enkidu: SATU rantai raksasa menyambung dari portal asal (ox,oz) — jalur kepala `tr`,
+  /** SATU rantai raksasa menyambung dari portal asal (ox,oz) — jalur kepala `tr`,
    *  arah kepala (dx,dy,dz), lama jatuh `fl`, target di udara `air`, waktu hantaman `hitT`, titik kendali kurva `c0`. */
   ox?: number;
   oz?: number;
@@ -16761,22 +16751,22 @@ export interface EnkiduSkill {
   air?: boolean;
   hitT?: number;
   c0?: number[];
-  /** REVISI Enuma Elish v2: arah busur puncak (dikunci) & tinggi sasaran tukikan */
+  /** arah busur puncak (dikunci) & tinggi sasaran tukikan */
   ax?: number;
   az?: number;
   ty?: number;
-  /** REVISI v22: sudut busur kait (rad) yang dikunci sesuai jarak pemain */
+  /** sudut busur kait (rad) yang dikunci sesuai jarak pemain */
   aA?: number;
-  /** REVISI Ultimate Enkidu: akhir fase puncak (detik) — dibaca enkiduFx untuk urutan rantai kecil → badan → ujung. */
+  /** akhir fase puncak (detik) — dibaca enkiduFx untuk urutan rantai kecil → badan → ujung. */
   ce?: number;
   /** ROMBAK Enuma Elish: panjang busur kepala di sepanjang jalur (kolom + kurva) & tabel panjang busur kurva tukikan */
   hs?: number;
   lut?: number[];
-  /** REVISI v4: waktu mulai tukikan Enuma Elish & data serangan rantai pengiring (per rantai: siklus, portal x/z, sasaran x/z, mulai) */
+  /** waktu mulai tukikan Enuma Elish & data serangan rantai pengiring (per rantai: siklus, portal x/z, sasaran x/z, mulai) */
   dv?: number;
   esc?: number[];
 }
-/** REVISI GYM: proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
+/** proyektil hidup Enkidu — rantai bermata tombak (kind 0) / senjata harta (kind 1) yang keluar dari portal
  *  (tanah / udara di belakang Enkidu), MELESAT KELUAR dulu (`rise` dtk sejauh `rh` searah normal portal) baru mengejar pemain
  *  dalam 3D (kena juga saat pemain terbang). Rantai bisa menusuk berulang (`stabs`). Saat selesai (`end` ≥ 0): rantai memudar
  *  DULU, baru portalnya menutup. Senjata yang meleset MENANCAP di tanah. */
@@ -16810,14 +16800,14 @@ export interface EnkBolt {
   own: boolean;
   pr: number;
   stuck: boolean;
-  /** REVISI HD: jejak kepala rantai (x,y,z berurutan) — badan rantai mengikuti jalur ini dengan mulus seperti ular */
+  /** jejak kepala rantai (x,y,z berurutan) — badan rantai mengikuti jalur ini dengan mulus seperti ular */
   tr: number[];
   trT: number;
 }
-/** REVISI GYM: ADU KEKUATAN Gilgamesh vs Enkidu (lihat ENKIDU.clash). ph 0 = tantangan Gate (tunggu tombol), 1 = Gate vs Age,
+/** ADU KEKUATAN Gilgamesh vs Enkidu (lihat ENKIDU.clash). ph 0 = tantangan Gate (tunggu tombol), 1 = Gate vs Age,
  *  2 = tantangan Enuma Elish (tunggu tombol), 3 = mengisi Enuma Elish, 4 = beradu, 5 = ledakan dahsyat. */
 export interface PracticeClash {
-  /** REVISI v14: 6 = hasil adu Gate vs Age (yang kalah terpental & −50% HP; seimbang → lanjut ke Enuma Elish) */
+  /** 6 = hasil adu Gate vs Age (yang kalah terpental & −50% HP; seimbang → lanjut ke Enuma Elish) */
   ph: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   t: number;
   power: number;
@@ -16826,14 +16816,14 @@ export interface PracticeClash {
   ex: number;
   ez: number;
   seed: number;
-  /** REVISI: keseimbangan tarik-ulur −1 (Enkidu unggul) … +1 (Gilgamesh unggul) */
+  /** keseimbangan tarik-ulur −1 (Enkidu unggul) … +1 (Gilgamesh unggul) */
   bal: number;
-  /** REVISI v3: akumulasi keunggulan selama adu (∫bal dt) → penentu pemenang */
+  /** akumulasi keunggulan selama adu (∫bal dt) → penentu pemenang */
   score: number;
-  /** REVISI v3: pemenang adu — 1 Gilgamesh, −1 Enkidu, 0 belum ditentukan */
+  /** pemenang adu — 1 Gilgamesh, −1 Enkidu, 0 belum ditentukan */
   win: number;
 }
-/** REVISI Gym Mode: serigala tanah liat (Skill 4) & rantai ular (Skill 8) — entitas hidup yang mengejar pemain. */
+/** serigala tanah liat (Skill 4) & rantai ular (Skill 8) — entitas hidup yang mengejar pemain. */
 export interface EnkWolf {
   x: number;
   z: number;
@@ -16871,7 +16861,7 @@ export interface EnkiduState {
   warnT: number;
   vulnT: number;
   last: number;
-  /** REVISI v14: jurus sebelum `last` (variasi pola) */
+  /** jurus sebelum `last` (variasi pola) */
   last2?: number;
   parryMsg: number;
   strafe: number;
@@ -16903,18 +16893,18 @@ export interface Practice {
   enk: EnkiduState;
   vfx: PracticeVfx[];
   fightT: number;
-  /** REVISI Boss Training Panel: status AI, garis telegraph merah ON/OFF */
+  /** status AI, garis telegraph merah ON/OFF */
   ai: PracticeAI;
   tele: boolean;
-  /** REVISI: adu kekuatan khusus Gilgamesh vs Enkidu */
+  /** adu kekuatan khusus Gilgamesh vs Enkidu */
   clash: PracticeClash | null;
   clashCd: number;
-  /** REVISI v14: jeda antar-hit Enkidu ke Gilgamesh yang sedang melancarkan jurus Ea (cast tidak lagi kebal) */
+  /** jeda antar-hit Enkidu ke Gilgamesh yang sedang melancarkan jurus Ea (cast tidak lagi kebal) */
   hitCd: number;
-  /** REVISI v14: BREAK Gilgamesh (adil dgn Enkidu): bar stagger & sisa waktu break */
+  /** BREAK Gilgamesh (adil dgn Enkidu): bar stagger & sisa waktu break */
   gStag: number;
   gStagT: number;
-  /** REVISI MODE AI: Gilgamesh dikendalikan AI melawan Enkidu (penonton) */
+  /** Gilgamesh dikendalikan AI melawan Enkidu (penonton) */
   auto: boolean;
   /** HP maks Gilgamesh normal (dipulihkan saat mode AI dimatikan) */
   hp0: number;
@@ -16924,12 +16914,12 @@ export interface Practice {
     king: number;
     dodge: number;
     kingN: number;
-    /** REVISI v3: rotasi jurus terstruktur */
+    /** rotasi jurus terstruktur */
     gap?: number;
     step?: number;
     key?: boolean;
     rLeft?: number;
-    /** REVISI v14: jurus terakhir, jarak yang dijaga, lama tanpa kunci Ea */
+    /** jurus terakhir, jarak yang dijaga, lama tanpa kunci Ea */
     last?: string;
     keep?: number;
     noT?: number;
@@ -17034,7 +17024,7 @@ export function setPracticeMode(g: Game, mode: "dummy" | "duel") {
   };
   sfx(g, mode === "duel" ? "boss" : "switch");
 }
-/** REVISI Boss Training Panel: Passive Dummy / Telegraphed Sparring / Rival Overdrive. Otomatis masuk duel. */
+/** Passive Dummy / Telegraphed Sparring / Rival Overdrive. Otomatis masuk duel. */
 export function setPracticeAI(g: Game, ai: PracticeAI) {
   const pr = g.practice;
   if (!pr) return;
@@ -17304,16 +17294,16 @@ function updatePractice(g: Game, dt: number) {
       e.hp = e.maxHp;
       e.stagger = e.maxStagger = e.maxHp * 0.08;
     }
-    // REVISI v3: mode AI — HP dipangkas parah agar duel bisa ditonton sampai selesai (HP Gilgamesh ikut = HP penuh Enkidu)
+    // mode AI — HP dipangkas parah agar duel bisa ditonton sampai selesai (HP Gilgamesh ikut = HP penuh Enkidu)
     if (pr.auto) {
       e.maxHp *= ENKIDU.auto.hpMul;
       e.hp = e.maxHp;
-      // REVISI v14: bar stagger Enkidu lebih tebal di mode AI (tidak Enkidu terus yang kena BREAK)
+      // bar stagger Enkidu lebih tebal di mode AI (tidak Enkidu terus yang kena BREAK)
       e.stagger = e.maxStagger = e.maxHp * ENKIDU.auto.enkStag;
     }
   }
   pr.gil = gil;
-  // REVISI MODE AI: HP Gilgamesh = HP penuh Enkidu (semua bar); kembali normal saat mode AI dimatikan
+  // HP Gilgamesh = HP penuh Enkidu (semua bar); kembali normal saat mode AI dimatikan
   if (pr.hp0 > 0) {
     if (pr.auto && e && pr.scaled) {
       const want = e.maxHp * e.maxLives;
@@ -17368,10 +17358,8 @@ function updatePractice(g: Game, dt: number) {
     });
   }
 }
-// =====================================================================================================
-// REVISI MODE AI — Gilgamesh (AI) vs Enkidu (AI). Pemain hanya menonton; HP keduanya sama tebal, pemenang tak menentu.
-// =====================================================================================================
-/** REVISI JELAJAH URUK: keluar dari arena & jalan-jalan bebas sampai batas padang pasir dan Sungai Eufrat. */
+// Gilgamesh (AI) vs Enkidu (AI). Pemain hanya menonton; HP keduanya sama tebal, pemenang tak menentu.
+/** keluar dari arena & jalan-jalan bebas sampai batas padang pasir dan Sungai Eufrat. */
 export function setPracticeExplore(g: Game, on: boolean) {
   const pr = g.practice;
   if (!pr || !!g.explore === on) return;
@@ -17415,7 +17403,7 @@ export function setPracticeAuto(g: Game, on: boolean) {
     p2.enk.cd = 2;
     g.banner = { text: "MODE AI — GILGAMESH vs ENKIDU! SIAPA YANG MENANG?", t: 2.6 };
   } else {
-    // REVISI v3: HP Enkidu kembali normal (duel diulang dengan HP penuh)
+    // HP Enkidu kembali normal (duel diulang dengan HP penuh)
     setPracticeMode(g, "duel");
     g.banner = { text: "MODE AI DIMATIKAN — KENDALI KEMBALI KE PEMAIN", t: 1.8 };
   }
@@ -17437,7 +17425,7 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
     if ((c.ph === 0 || c.ph === 2) && c.t > 0.7 + rnd() * 0.6) practiceClashPress(g);
     return;
   }
-  // REVISI v14: Gilgamesh sedang BREAK → tidak bisa bertindak
+  // Gilgamesh sedang BREAK → tidak bisa bertindak
   if (pr.gStagT > 0) return;
   const dx = e.x - p.x,
     dz = e.z - p.z,
@@ -17448,7 +17436,7 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
   if (A.flip <= 0) {
     A.flip = 2.5 + rnd() * 3.5;
     if (rnd() < 0.6) A.strafe = -A.strafe;
-    // REVISI v14: gaya bertarung bervariasi — kadang merangsek dekat, kadang menjaga jarak jauh
+    // gaya bertarung bervariasi — kadang merangsek dekat, kadang menjaga jarak jauh
     const r0 = rnd();
     A.keep = r0 < 0.25 ? 8 + rnd() * 4 : r0 < 0.7 ? ENKIDU.auto.keep + (rnd() - 0.5) * 6 : 24 + rnd() * 6;
   }
@@ -17475,7 +17463,7 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
         danger = true;
         break;
       }
-  // REVISI v14: rantai raksasa Enuma Elish Enkidu menukik → dash di detik terakhir
+  // rantai raksasa Enuma Elish Enkidu menukik → dash di detik terakhir
   {
     const s12 = pr.enk.sk;
     if (!danger && s12 && s12.k === 12 && s12.c0 && (s12.hitT ?? -1) < 0) {
@@ -17497,7 +17485,7 @@ function gilAutopilot(g: Game, inp: Input, dt: number) {
   inp.my = fX * wx + fZ * wz;
   inp.mx = -fZ * wx + fX * wz;
   inp.attack = d < 42;
-  // REVISI v14: PEMILIHAN JURUS BERVARIASI (berbobot & membaca situasi, bukan rotasi tetap):
+  // PEMILIHAN JURUS BERVARIASI (berbobot & membaca situasi, bukan rotasi tetap):
   //  · Enkidu BREAK / rentan → jurus besar (Enuma Elish Q, Pilar F, Gate) diutamakan untuk menghukum
   //  · jarak dekat → Merodach / Terjangan (R) & serangan dasar; jarak jauh → Gate (E) / Pilar (F) / laser
   //  · Raungan Ea (T) dipakai saat kunci Ea belum aktif, makin lama makin mungkin; jurus yang sama tidak diulang beruntun.
@@ -17587,11 +17575,9 @@ function autoKing(g: Game, e: Enemy, h: Game["heroes"][number], A: Practice["aut
     }
   }
 }
-// =====================================================================================================
-// REVISI GYM MODE — ADU KEKUATAN Gilgamesh vs Enkidu (ala Fate/strange Fake). Hanya saat Gilgamesh dimainkan di Duel.
+// ADU KEKUATAN Gilgamesh vs Enkidu (ala Fate/strange Fake). Hanya saat Gilgamesh dimainkan di Duel.
 //  0 Enkidu menantang → tombol ADU GATE · 1 Gate of Babylon (ribuan portal, Gilgamesh terbang) vs Age of Babylon (dari tanah)
 //  2 Enkidu menantang Enuma Elish → tombol ENUMA ELISH · 3 mengisi · 4 beradu · 5 ledakan dahsyat seluas arena.
-// =====================================================================================================
 const clashEnk = (g: Game) => g.enemies.find((x) => x.boss === ENKIDU_BOSS && !x.dead);
 const smooth = (x: number) => {
   const u = Math.max(0, Math.min(1, x));
@@ -17607,7 +17593,7 @@ function clashStart(g: Game, e: Enemy) {
     dz = Math.cos(p.yaw);
   }
   const l = Math.hypot(dx, dz) || 1,
-    D = ENKIDU.clash.dist; // REVISI: jarak aduan lebih jauh (26 → 46)
+    D = ENKIDU.clash.dist; // jarak aduan lebih jauh (26 → 46)
   let q = constrainTerrain(g.wave, p.x + (dx / l) * D, p.z + (dz / l) * D);
   // dekat tepi arena: Enkidu pindah ke sisi berlawanan agar tetap berjarak
   if (Math.hypot(q.x - p.x, q.z - p.z) < D * 0.6)
@@ -17681,7 +17667,7 @@ export function clashHeight(c: PracticeClash) {
   if (c.ph === 0) return 0;
   if (c.ph === 1) return C.height * smooth(c.t / C.rise);
   if (c.ph === 6) {
-    // REVISI v14: kalah adu Gate → Gilgamesh terhantam, terpental naik sedikit lalu JATUH ke tanah; menang → turun perlahan
+    // kalah adu Gate → Gilgamesh terhantam, terpental naik sedikit lalu JATUH ke tanah; menang → turun perlahan
     if ((c.win ?? 0) < 0) {
       const k = Math.min(1, Math.max(0, (c.t - C.gobHit) / C.gobFall));
       return Math.max(0, C.height * (1 - k * k) + 5 * Math.sin(k * Math.PI) * (1 - k));
@@ -17689,7 +17675,7 @@ export function clashHeight(c: PracticeClash) {
     return C.height * (1 - smooth((c.t - C.gobRes * 0.35) / (C.gobRes * 0.6)));
   }
   if (c.ph === 5) {
-    // REVISI v3: kalah → tertusuk di langit, terpental naik sedikit lalu jatuh; menang → turun perlahan
+    // kalah → tertusuk di langit, terpental naik sedikit lalu jatuh; menang → turun perlahan
     if ((c.win ?? 0) < 0) {
       const k = smooth((c.t - C.pierce) / 0.9);
       return Math.max(0, C.height + 7 * Math.sin(Math.min(1, k) * Math.PI * 0.5) * (1 - smooth((c.t - 1.3) / 1.2)) -
@@ -17699,7 +17685,7 @@ export function clashHeight(c: PracticeClash) {
   }
   return C.height;
 }
-/** REVISI v3: jarak terpental pihak yang KALAH adu (gb = Gilgamesh mundur, ge = Enkidu mundur, ey = Enkidu terangkat). */
+/** jarak terpental pihak yang KALAH adu (gb = Gilgamesh mundur, ge = Enkidu mundur, ey = Enkidu terangkat). */
 export function clashKnock(c: PracticeClash) {
   const C = ENKIDU.clash;
   if (c.ph === 6 && c.win) {
@@ -17727,7 +17713,7 @@ function updateClash(g: Game, dt: number) {
   c.t += dt;
   const at = (tt: number) => before < tt && c.t >= tt;
   {
-    // REVISI v3: pihak yang kalah terpental menjauh di sepanjang garis aduan
+    // pihak yang kalah terpental menjauh di sepanjang garis aduan
     const kn = clashKnock(c),
       lx = c.ex - c.gx,
       lz = c.ez - c.gz,
@@ -17760,7 +17746,7 @@ function updateClash(g: Game, dt: number) {
   p.y = clashHeight(c);
   p.iframe = Math.max(p.iframe, 0.3);
   p.moving = false;
-  // REVISI tarik-ulur alami: Enkidu mendorong balik bergelombang, keseimbangan kembali ke tengah perlahan
+  // Enkidu mendorong balik bergelombang, keseimbangan kembali ke tengah perlahan
   if (c.ph === 1 || c.ph === 3 || c.ph === 4) {
     const surge = 0.55 + 0.45 * Math.sin(c.t * 2.3 + c.seed) * Math.sin(c.t * 0.9 + c.seed * 0.5);
     c.bal -= dt * C.enkPush * surge * (pr.ai === "rival" ? 1.15 : 0.85);
@@ -17778,10 +17764,10 @@ function updateClash(g: Game, dt: number) {
     if (at(C.rise)) {
       g.banner = { text: "RIBUAN PORTAL BERADU — TEKAN BERULANG UNTUK MENDORONG!", t: 2 };
       sfx(g, "king_portal");
-      c.score = 0; // REVISI v14: hanya adu Gate vs Age yang dihitung
+      c.score = 0; // hanya adu Gate vs Age yang dihitung
     }
     if (c.t >= C.rise + C.gate + 0.6) {
-      // REVISI v14: hasil adu Gate vs Age — SEIMBANG → lanjut Enuma Elish; ada yang DOMINAN → yang kalah terpental & −50% HP
+      // hasil adu Gate vs Age — SEIMBANG → lanjut Enuma Elish; ada yang DOMINAN → yang kalah terpental & −50% HP
       const avg = (c.score ?? 0) / (C.gate + 0.6) + c.bal * 0.25;
       if (avg > C.gobWin || avg < -C.gobLose) {
         c.ph = 6;
@@ -17856,7 +17842,7 @@ function updateClash(g: Game, dt: number) {
     if (c.t >= C.push) {
       c.ph = 5;
       c.t = 0;
-      // REVISI v3: pemenang = yang lebih lama unggul tarik-ulur. Yang KALAH kehilangan 60% HP, pemenang tidak.
+      // pemenang = yang lebih lama unggul tarik-ulur. Yang KALAH kehilangan 60% HP, pemenang tidak.
       c.win = (c.score ?? 0) + c.bal * 0.5 >= 0 ? 1 : -1;
       g.shake = 1.2;
       sfx(g, "holy_boom");
@@ -17899,7 +17885,7 @@ function updateClash(g: Game, dt: number) {
       };
     }
   }
-  // REVISI: tulisan banner TIDAK menutupi duel — selama adu berlangsung banner disembunyikan (petunjuk ada di tombol kecil)
+  // tulisan banner TIDAK menutupi duel — selama adu berlangsung banner disembunyikan (petunjuk ada di tombol kecil)
   if (pr.clash && pr.clash.ph >= 1) g.banner.t = 0;
 }
 /** Enkidu: Kuda-kuda Aegis (Skill 5) memantulkan SEMUA pukulan → ledakan balik; Consummated Shape (6) dilindungi perisai bumi. */
@@ -18039,7 +18025,7 @@ function enkTele(
   c = 4,
 ) {
   if (g.tele.length > 70) return;
-  const on = g.practice?.tele ?? false; // REVISI: default TANPA tanda merah (portal tanah sendiri jadi peringatan)
+  const on = g.practice?.tele ?? false; // default TANPA tanda merah (portal tanah sendiri jadi peringatan)
   g.tele.push({
     shape,
     x,
@@ -18055,7 +18041,7 @@ function enkTele(
     owner: e.id,
   });
 }
-/** REVISI v14: status jurus Gilgamesh terhadap serangan Enkidu — 0 normal, 1 jurus Ea (E/R/F setelah Raungan: kena penuh),
+/** status jurus Gilgamesh terhadap serangan Enkidu — 0 normal, 1 jurus Ea (E/R/F setelah Raungan: kena penuh),
  *  2 Raungan Ea (T) / Ultimate Ea (Q): tetap kena tetapi damage −50% (Enuma Elish Enkidu mengabaikan pengurangan ini). */
 function enkCast(g: Game) {
   if (g.active !== 4 || !g.practice || g.practice.mode !== "duel") return 0;
@@ -18086,7 +18072,7 @@ function enkHurt(g: Game, amt: number, ult = false) {
   }
   if (pr) gilStagger(g, hp0 - g.hp, c === 2 && !ult);
 }
-/** REVISI v14 MODE AI: BREAK Gilgamesh — damage dari Enkidu mengisi bar stagger Gilgamesh (adil dengan Enkidu). Penuh →
+/** BREAK Gilgamesh — damage dari Enkidu mengisi bar stagger Gilgamesh (adil dengan Enkidu). Penuh →
  *  Gilgamesh BREAK: jurus yang berjalan dibatalkan, jatuh ke tanah, tidak bisa bertindak sejenak & menerima damage lebih. */
 function gilStagger(g: Game, dealt: number, armor: boolean) {
   const pr = g.practice,
@@ -18141,7 +18127,7 @@ function enkTeleLine(
   const L = Math.hypot(x2 - x1, z2 - z1) || 1;
   enkTele(g, e, 1, x1, z1, Math.atan2(x2 - x1, z2 - z1), L, Math.atan(w / L), dur, 0);
 }
-/** REVISI GYM: lepaskan satu proyektil hidup Enkidu dari portal (o = posisi portal, n = arah keluar). */
+/** lepaskan satu proyektil hidup Enkidu dari portal (o = posisi portal, n = arah keluar). */
 function enkBolt(
   k: EnkiduState,
   kind: 0 | 1,
@@ -18196,7 +18182,7 @@ function enkBolt(
     tr: [],
     trT: 0,
   };
-  // REVISI: portal sendiri TERBUKA dulu (`open` dtk), baru senjata/rantai keluar
+  // portal sendiri TERBUKA dulu (`open` dtk), baru senjata/rantai keluar
   if (b.own) b.t -= ENKIDU.boltFade.open;
   k.bolts.push(b);
   return b;
@@ -18263,7 +18249,7 @@ function enkBolts(g: Game, e: Enemy, k: EnkiduState, dt: number) {
       continue;
     }
     if (b.pull > 0) {
-      // REVISI HD: rantai DITARIK MUNDUR menyusuri jalurnya sendiri (seperti ular menarik kepala) lalu menusuk lagi
+      // rantai DITARIK MUNDUR menyusuri jalurnya sendiri (seperti ular menarik kepala) lalu menusuk lagi
       b.pull -= dt;
       b.trT += dt;
       if (b.trT >= 0.045 && b.tr.length >= 9) {
@@ -18343,7 +18329,7 @@ function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
     S8 = ENKIDU.s8,
     od = k.od ? 1.5 : 1,
     pr = g.practice!;
-  // REVISI Skill 4 "Rantai Surgawi: Perburuan" (pengganti serigala): rantai hidup keluar dari portal tanah lalu MENGEJAR pemain.
+  // Perburuan" (pengganti serigala): rantai hidup keluar dari portal tanah lalu MENGEJAR pemain.
   // EnkWolf dipakai ulang: (sx,sz) = portal asal, (x,z) = kepala rantai, jump > 0 = sudah menjerat.
   for (const w of k.wolves) {
     w.t += dt;
@@ -18361,7 +18347,7 @@ function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
     );
     w.x = q.x;
     w.z = q.z;
-    // REVISI HD: jejak kepala → badan rantai mengikuti jalur yang dilalui (meliuk halus, bukan garis kaku)
+    // jejak kepala → badan rantai mengikuti jalur yang dilalui (meliuk halus, bukan garis kaku)
     w.tr ??= [w.sx, w.sz];
     w.trT = (w.trT ?? 0) + dt;
     if (w.trT >= 0.04) {
@@ -18426,7 +18412,7 @@ function enkMinions(g: Game, e: Enemy, k: EnkiduState, dt: number) {
       if (s.trail.length > 48) s.trail.splice(0, 2);
     }
     if (s.t >= S8.life) {
-      // REVISI "AKAR MERAMBAT BUMI": sulur berhenti merayap → AKAR BERDURI meletus dari tanah & menjerat pemain
+      // sulur berhenti merayap → AKAR BERDURI meletus dari tanah & menjerat pemain
       s.lunge = 0.001;
       const x = s.x,
         z = s.z;
@@ -18526,7 +18512,7 @@ function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
     pick = 12;
     k.ult = A.s12.cd;
   } else if (
-    // REVISI v14: Gilgamesh di udara (Gate/Enuma Elish) atau sedang BREAK → Enkidu boleh melepas Enuma Elish lebih awal
+    // Gilgamesh di udara (Gate/Enuma Elish) atau sedang BREAK → Enkidu boleh melepas Enuma Elish lebih awal
     // (kebetulan bersamaan dengan ulti Gilgamesh — bukan fase aduan): rantai raksasa menusuk KE ATAS
     e.phase >= 3 &&
     k.ult < A.s12.cd * 0.55 &&
@@ -18542,10 +18528,10 @@ function enkiduAI(g: Game, e: Enemy, d: number, dt: number, sm: number) {
         !(x === 5 && (k.guardCd > 0 || d > 9)),
     );
     if (d < 5 && rnd() < 0.35 && k.last !== 2) pick = 2;
-    // REVISI: Gilgamesh terbang (GOB/Tembok Babylon/Enuma Elish) = saat yang tepat untuk Age of Babylon dari bawah
+    // Gilgamesh terbang (GOB/Tembok Babylon/Enuma Elish) = saat yang tepat untuk Age of Babylon dari bawah
     else if (gil && p.y > 3 && k.last !== 1 && rnd() < 0.55) pick = 1;
     else {
-      // REVISI v14: hindari mengulang 2 jurus terakhir agar pola Enkidu lebih bervariasi
+      // hindari mengulang 2 jurus terakhir agar pola Enkidu lebih bervariasi
       const pool2 = pool.filter((x) => x !== k.last2);
       const P = pool2.length ? pool2 : pool;
       pick = P[Math.floor(rnd() * P.length)] ?? 1;
@@ -18570,7 +18556,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
   if (sk.k !== 12 && sk.k !== 6 && sk.k !== 2)
     e.yaw += angDiff(yawTo(e.x, e.z), e.yaw) * (1 - Math.exp(-6 * dt));
   if (sk.k === 1) {
-    // REVISI "AGE OF BABYLON": portal emas-giok terbuka DI TANAH mengelilingi pemain + portal udara berjajar di BELAKANG Enkidu.
+    // portal emas-giok terbuka DI TANAH mengelilingi pemain + portal udara berjajar di BELAKANG Enkidu.
     // Tiap gelombang, SETIAP portal melepas SATU senjata / rantai (bergiliran, tidak bertumpuk) yang melesat KE ATAS / keluar
     // portal dulu, baru berbelok mengejar pemain — tetap mengenai pemain yang terbang (Gilgamesh di udara).
     const S = A.s1,
@@ -18672,7 +18658,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       }
     }
   } else if (sk.k === 3) {
-    // REVISI ERUPSI SENJATA BAWAH TANAH: portal tanah mengikuti jalur pemain; tiap portal melepas SATU senjata harta yang
+    // portal tanah mengikuti jalur pemain; tiap portal melepas SATU senjata harta yang
     // melesat ke atas lalu menghujam ke pemain (seperti Gate of Babylon, satu per satu — tidak bertumpuk).
     const S = A.s3,
       gap = S.gap / od;
@@ -18700,7 +18686,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         if (i % 3 === 0) sfx(g, "gil_spear");
       }
   } else if (sk.k === 4) {
-    // REVISI "RANTAI SURGAWI: PERBURUAN": portal tanah & portal udara di belakang Enkidu; rantai bermata tombak melesat keluar,
+    // PERBURUAN": portal tanah & portal udara di belakang Enkidu; rantai bermata tombak melesat keluar,
     // lalu MENGEJAR & MENUSUK pemain berulang kali. Tusukan pertama menjerat. Dash untuk lolos.
     if (at(0.3)) {
       const S = A.s4,
@@ -18765,7 +18751,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       sfx(g, "boss");
     }
   } else if (sk.k === 7) {
-    // REVISI CAMBUK RANTAI: busur portal udara di BELAKANG Enkidu; rantai bermata tombak menerjang keluar satu per satu,
+    // busur portal udara di BELAKANG Enkidu; rantai bermata tombak menerjang keluar satu per satu,
     // MENGEJAR & menusuk ke pemain bertubi-tubi (tanpa garis serangan).
     const S = A.s7,
       N = Math.round(S.n * (gil ? 1.4 : 1)),
@@ -18797,7 +18783,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         if (i % 3 === 0) sfx(g, "king_chain");
       }
   } else if (sk.k === 8) {
-    // REVISI "AKAR MERAMBAT BUMI" (Enkidu = penguasa alam): sulur akar merayap di tanah mengikuti pemain, lalu meletus jadi akar berduri
+    // sulur akar merayap di tanah mengikuti pemain, lalu meletus jadi akar berduri
     if (at(0.3)) {
       const n = A.s8.n + (gil ? 4 : 0);
       for (let i = 0; i < n; i++) {
@@ -18818,7 +18804,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       }
     }
   } else if (sk.k === 9) {
-    // REVISI "HUTAN DURI BUMI": tunas kecil tumbuh menandai jalur, lalu dinding AKAR BERDURI meletus melintang arena (celah aman bertanda bunga)
+    // tunas kecil tumbuh menandai jalur, lalu dinding AKAR BERDURI meletus melintang arena (celah aman bertanda bunga)
     const S = A.s9,
       wt = S.warn * W;
     if (at(0.05)) {
@@ -18859,7 +18845,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       g.shake = Math.max(g.shake, 0.5);
     }
   } else if (sk.k === 10) {
-    // REVISI "SANGKAR SULUR PENJERAT": sulur tanaman tumbuh melingkari pemain membentuk kubah → akar berduri menghujam ke tengah
+    // sulur tanaman tumbuh melingkari pemain membentuk kubah → akar berduri menghujam ke tengah
     const S = A.s10,
       dl = S.delay * W;
     if (at(0.05)) {
@@ -18888,7 +18874,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       sfx(g, "holy_boom");
     }
   } else if (sk.k === 11) {
-    // REVISI "HUJAN RANTAI BUMI": portal tanah terbuka di sekitar pemain; rantai MELESAT KE ATAS dulu, baru menukik mengejar pemain
+    // portal tanah terbuka di sekitar pemain; rantai MELESAT KE ATAS dulu, baru menukik mengejar pemain
     const S = A.s11,
       N = Math.round(S.n * (gil ? 1.4 : 1)),
       gap = S.gap / od;
@@ -18914,7 +18900,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         if (i % 3 === 0) sfx(g, "gil_spear");
       }
   } else if (sk.k === 12) {
-    // REVISI v14 ENUMA ELISH (Enkidu): Enkidu larut menjadi SATU RANTAI EMAS RAKSASA yang MENYAMBUNG dari portal asal —
+    // Enkidu larut menjadi SATU RANTAI EMAS RAKSASA yang MENYAMBUNG dari portal asal —
     // kepala naik melengkung (tinggi dinerf agar lengkungnya terlihat dari jauh), lalu menukik MULUS (kurva Bezier yang
     // tangennya kontinu) mengejar pemain sejauh apapun. Bila pemain TERBANG (Gilgamesh di udara), rantai MENUSUK KE ATAS.
     // Ukuran rantai sama dari pangkal sampai ujung. Setelah menghantam, rantai memudar dari UJUNG ke pangkal, lalu portal menutup.
@@ -18922,7 +18908,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       L1 = U.leap,
       C = L1 + U.charge * Math.min(1.25, W);
     sk.ce = C;
-    // REVISI Ultimate Enkidu: isyarat suara & getaran tiap tahap transformasi rantai
+    // isyarat suara & getaran tiap tahap transformasi rantai
     const PH = U.ph,
       tAt = (f: number) => L1 + (C - L1) * f;
     if (at(tAt(PH.conv * 0.2))) sfx(g, "enk_weave");
@@ -18948,7 +18934,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
       for (let i = 0; i < U.portals; i++) {
         const a = (i / U.portals) * TAU * 2,
           r = 4 + (i % 6) * 3;
-        // REVISI v21: portal kecil TETAP terbuka sampai rantai raksasa habis memudar (rantai kecil terus mengalir)
+        // portal kecil TETAP terbuka sampai rantai raksasa habis memudar (rantai kecil terus mengalir)
         practiceVfx(g, 18, e.x + Math.cos(a) * r, 0, e.z + Math.sin(a) * r, {
           dur: tot - 0.15,
           r: 1.6 + (i % 3) * 0.4,
@@ -19020,7 +19006,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
           sk.dv = sk.t;
         }
         const u0 = Math.min(1, Math.max(0, (sk.t - C) / (sk.fl ?? U.fall)));
-        // REVISI v3 AKURASI: ujung jalur (P2 & P3 digeser bersama → bentuk lengkung tetap) terus mengejar posisi pemain
+        // ujung jalur (P2 & P3 digeser bersama → bentuk lengkung tetap) terus mengejar posisi pemain
         // selama tukikan sampai fraksi `lockAt`; setelah itu dikunci (pemain masih bisa dash di detik terakhir).
         if (sk.c0 && sk.c0.length >= 12 && u0 < U.lockAt && !sk.air) {
           const c = sk.c0,
@@ -19115,7 +19101,7 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
         sfx(g, "holy_boom");
       }
     }
-    // REVISI v5 RANTAI PENGIRING: rantai pengiring menempel di jalur rantai raksasa sejak awal (visual di enkiduFx).
+    // rantai pengiring menempel di jalur rantai raksasa sejak awal (visual di enkiduFx).
     // Setelah rantai raksasa menghantam, ujung tiap rantai berulang kali menghujam titik acak di sekitar titik hantam
     // (rumus sama persis dengan visual: enkEscImpact / enkEscOff) sampai rantai raksasa mulai memudar.
     if ((sk.hitT ?? -1) >= 0 && !sk.air && sk.c0 && sk.lut) {
@@ -19173,10 +19159,8 @@ function enkRun(g: Game, e: Enemy, k: EnkiduState, sk: EnkiduSkill, dt: number, 
     }
   }
 }
-// =====================================================================================================
 // HERO BARU: BERSERKER HERACLES (Physical) — Mad Enhancement, God Hand, Nameless Axe-Sword.
 // Damage Physical (angka HITAM, warna 12): tanpa aura & tanpa reaksi elemen. Semua efek visual dibaca heracleFx.
-// =====================================================================================================
 const HERC_HIT: HitOpt = { c: 12, source: HERC_HERO, reaction: false };
 const HERC_CAP = { slashes: 28, blood: 36, splats: 46, cracks: 14, waves: 16, scars: 40, knocks: 24 };
 /** true selama Heracles menerjang / counter / Nine Lives / bangkit (tidak bisa jalan, dash, ganti hero). */
@@ -19185,7 +19169,7 @@ export function hercBusy(g: Game) {
   return g.active === HERC_HERO && (!!X.charge || !!X.nine || X.reviveT > 0 || (!!X.guard && X.guard.ct >= 0));
 }
 /** zona elemen serangan saat ini (resistansi God Hand) */
-/** REVISI v22: jumlah nyawa God Hand yang sudah hilang (0 … 11) */
+/** jumlah nyawa God Hand yang sudah hilang (0 … 11) */
 export function hercLost(g: Game) {
   return Math.max(0, HERC.god.lives - g.herc.lives);
 }
@@ -19223,11 +19207,11 @@ function hercCrack(g: Game, x: number, z: number, r: number, k: number) {
   hercPush(X.cracks, { x, z, t: 0, r, yaw: rnd() * TAU }, HERC_CAP.cracks);
   hercPush(X.waves, { x, z, t: 0, r, k }, HERC_CAP.waves);
 }
-/** REVISI v3: bekas tebasan memanjang di tanah mulai (x,z) ke arah yaw */
+/** bekas tebasan memanjang di tanah mulai (x,z) ke arah yaw */
 function hercScar(g: Game, x: number, z: number, yaw: number, len: number, w = 0.55) {
   hercPush(g.herc.scars, { x, z, yaw, len, w, t: 0 }, HERC_CAP.scars);
 }
-/** REVISI v3: dorong mundur musuh (boss juga) sejauh `dist` meter selama ±0,32 dtk — gerak halus, bukan teleport */
+/** dorong mundur musuh (boss juga) sejauh `dist` meter selama ±0,32 dtk — gerak halus, bukan teleport */
 function hercKnock(g: Game, e: Enemy, a: number, dist: number) {
   const X = g.herc,
     T = 0.32,
@@ -19277,7 +19261,7 @@ function hercStrike(
       }
     }
   }
-  // REVISI v22 God Hand: LIFE STEAL — makin banyak nyawa hilang makin deras (nyawa tinggal 1 = paling deras)
+  // LIFE STEAL — makin banyak nyawa hilang makin deras (nyawa tinggal 1 = paling deras)
   if (n > 0 && g.active === HERC_HERO && g.phase === "playing" && g.hp > 0) {
     const G = HERC.god,
       lost = hercLost(g),
@@ -19287,7 +19271,7 @@ function hercStrike(
   return n;
 }
 /** Serang biasa: 4 tebasan berat (Rampage: 6 tebasan liar cepat). Damage jatuh saat bilah benar-benar mengayun. */
-/** REVISI v4: pengali kekuatan Heracles — lemah di awal, menguat BERTAHAP tiap nyawa God Hand yang hilang */
+/** pengali kekuatan Heracles — lemah di awal, menguat BERTAHAP tiap nyawa God Hand yang hilang */
 function hercPow(g: Game) {
   return HERC.god.base + hercLost(g) * HERC.god.atkPer;
 }
@@ -19300,7 +19284,7 @@ function hercAttack(g: Game, s: number) {
     const R = HERC.rage,
       i = s % 6,
       fin = i === 5,
-      // REVISI v3: buff kecepatan serang Rampage — durasi & saat kena dipercepat bersama (animasi tetap sinkron)
+      // buff kecepatan serang Rampage — durasi & saat kena dipercepat bersama (animasi tetap sinkron)
       spd = 1 + HERC.t.spd;
     const dur = (R.dur[i as 0] ?? 0.28) / spd;
     sched(g, (R.hitAt[i as 0] ?? 0.08) / spd, () => {
@@ -19329,7 +19313,7 @@ function hercAttack(g: Game, s: number) {
     NA = A.dmg.length,
     i = (s % NA) as 0 | 1 | 2 | 3 | 4,
     fin = i === NA - 1;
-  // REVISI v4 pamungkas: Heracles MELOMPAT maju selama melayang (gerak bertahap, bukan teleport) lalu mendarat menebas
+  // Heracles MELOMPAT maju selama melayang (gerak bertahap, bukan teleport) lalu mendarat menebas
   if (fin) {
     const N = 10;
     for (let j = 1; j <= N; j++)
@@ -19447,7 +19431,7 @@ function hercUpdate(g: Game, dt: number) {
   for (const a of X.streaks) a.t += dt;
   for (const a of X.scars) a.t += dt;
   if (X.scars.length && X.scars[0]!.t > 6) X.scars = X.scars.filter((a) => a.t < 6);
-  // REVISI v3: dorongan mundur halus (Titan Ram dsb.) — berlaku juga untuk world boss
+  // dorongan mundur halus (Titan Ram dsb.) — berlaku juga untuk world boss
   if (X.knocks.length) {
     for (const k of X.knocks) {
       if (k.t <= 0) continue;
@@ -19492,7 +19476,7 @@ function hercUpdate(g: Game, dt: number) {
       const fx = x + Math.sin(p.yaw) * 1.8,
         fz = z + Math.cos(p.yaw) * 1.8;
       hercStrike(g, fx, fz, p.yaw, E.ramR, Math.PI, E.ramDmg, { knock: 0, stun: 0.8, big: 3 });
-      // REVISI v3: benturan MEMUKUL MUNDUR semua musuh di area — termasuk WORLD BOSS (lebih pendek, tetap terdorong)
+      // benturan MEMUKUL MUNDUR semua musuh di area — termasuk WORLD BOSS (lebih pendek, tetap terdorong)
       for (const en of g.enemies) {
         if (en.dead || en.spawnT > 0) continue;
         const dd = Math.sqrt(d2(fx, fz, en.x, en.z));
@@ -19558,7 +19542,7 @@ function hercUpdate(g: Game, dt: number) {
     }
     if (C.imp >= 0 && C.t >= C.imp + E.rec) X.charge = null;
   }
-  // R: kuda-kuda & COUNTER BERSERKER (REVISI v3): tangkis → tebasan naik merobek → putaran 360° → lompat hantam tanah
+  // R: kuda-kuda & COUNTER BERSERKER: tangkis → tebasan naik merobek → putaran 360° → lompat hantam tanah
   const G = X.guard;
   if (G) {
     const R = HERC.r;
@@ -19652,7 +19636,7 @@ function hercUpdate(g: Game, dt: number) {
       T3 = T2 + Q.raise;
     while (N.n < Q.n && N.t >= Q.stance + N.n * Q.gap) {
       const i = N.n++;
-      // REVISI (Fate/stay night): sembilan serangan dewa yang nyaris BERSAMAAN — Heracles melesat ke sisi berbeda
+      // sembilan serangan dewa yang nyaris BERSAMAAN — Heracles melesat ke sisi berbeda
       // mengelilingi sasaran (pola bintang) dan menebas dari arah itu; jejaknya tertinggal sebagai kilat merah.
       const a0 = Math.atan2(p.x - N.tx, p.z - N.tz),
         a = a0 + PI + (i % 2 ? 1 : -1) * (0.55 + (i % 4) * 0.32) + i * 0.4,
@@ -19664,7 +19648,7 @@ function hercUpdate(g: Game, dt: number) {
       const tilt = [0.8, -0.8, 0.05, 1.25, -1.25, 0.45, -0.45, 1.0, -0.15][i] ?? 0;
       hercSlash(g, 1.9, 1.6 + (i % 3) * 0.25, 3, Q.range, tilt);
       hercStrike(g, N.tx, N.tz, p.yaw, Q.range * 0.55 + 1.5, Math.PI, Q.dmg, { big: 2 });
-      // REVISI v3: tiap tebasan meninggalkan BEKAS GORES panjang di tanah, tembus ke BELAKANG musuh (arah tebasan)
+      // tiap tebasan meninggalkan BEKAS GORES panjang di tanah, tembus ke BELAKANG musuh (arah tebasan)
       {
         const jit = (rnd() - 0.5) * 0.5,
           sy = p.yaw + jit,
@@ -19706,7 +19690,7 @@ function hercUpdate(g: Game, dt: number) {
 function hercGodHand(g: Game) {
   const X = g.herc,
     G = HERC.god;
-  // REVISI: God Hand HANYA milik Heracles — aktif hanya bila Heracles sendiri yang sedang maju saat damage fatal masuk.
+  // God Hand HANYA milik Heracles — aktif hanya bila Heracles sendiri yang sedang maju saat damage fatal masuk.
   // Hero lain yang tumbang TIDAK ikut dibangkitkan.
   if (g.hp > 0 || g.active !== HERC_HERO || g.heroLocked[HERC_HERO] || X.lives <= 1 || g.practice?.auto) return;
   X.lives--;
