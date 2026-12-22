@@ -37,6 +37,7 @@ import {
   SwayPalms,
 } from "./urukDetail";
 import { buildPalaceComplex, buildThroneHallInterior, buildThroneHallShell } from "./urukPalace";
+import { splitForCulling, updateLodCells, type LodCells } from "./cullSplit";
 import { brickDetailTexture, cobbleTexture, sandNormal, sandTexture, slabTexture } from "./urukTextures";
 
 /** REVISI v22: MATERIAL BANGUNAN KOTA HD — tembok, gerbang, menara, rumah & lapak dulu warna polos (Lambert tanpa
@@ -1218,6 +1219,9 @@ export function buildUrukCity(
   //      baru dibangun saat Jelajah Uruk dimulai; di Arena Enkidu hanya Uruk bagian depan tanpa tanda kehidupan kota.
   let life: UrukLife | null = null;
   let explore: THREE.Group | null = null;
+  // REVISI PERFORMA: mesh gabungan seluas kota & instans sawah/palem dipotong per petak 120 m → hanya petak di layar digambar
+  const lodCells: LodCells = [];
+  splitForCulling(group, {}, lodCells);
   return {
     update(t, dt, cam) {
       if (!cam) return;
@@ -1226,6 +1230,7 @@ export function buildUrukCity(
         ddz = cam.z - W.CZ,
         f = ddx * W.FX + ddz * W.FZ,
         s = ddx * W.SX + ddz * W.SZ;
+      updateLodCells(lodCells, cam.x, cam.z);
       const near = W.exploreActive();
       if (near && !explore) {
         explore = new THREE.Group();
@@ -1239,6 +1244,7 @@ export function buildUrukCity(
             ),
           );
         buildThroneHallInterior(explore, anim, detail);
+        splitForCulling(explore, {}, lodCells);
         group.add(explore);
       }
       if (explore) explore.visible = near;
