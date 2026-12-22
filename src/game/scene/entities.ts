@@ -2368,6 +2368,16 @@ export function createEntities() {
   let lastActive = -1;
   let pop = 0;
 
+  // REVISI PERFORMA (audit WebGL): buffer instans HANYA diunggah ke GPU bila ada isinya. Mesh kosong (count 0)
+  //  disembunyikan → tidak ada draw call & tidak ada re-upload ratusan buffer kosong tiap frame (penyebab stutter).
+  function up(im: THREE.InstancedMesh | null | undefined, color = false) {
+    if (!im) return;
+    const on = im.count > 0;
+    im.visible = on;
+    if (!on) return;
+    im.instanceMatrix.needsUpdate = true;
+    if (color && im.instanceColor) im.instanceColor.needsUpdate = true;
+  }
   function update(g: Game, dt: number, t: number, pxScale: number) {
     parts.mat.uniforms["uScale"]!.value = pxScale;
     hi = 0;
@@ -2596,8 +2606,8 @@ export function createEntities() {
       o.position.set(b.x,b.y+(b.t<=0?0.6:0),b.z);direction.set(o.position.x+b.vx,o.position.y+b.vy,o.position.z+b.vz);o.lookAt(direction);o.scale.setScalar((b.t<=0?Math.max(0.01,1+b.t/GIL_E.stuck):1)*(bladeScale[b.v]??1));o.updateMatrix();im.setMatrixAt(n,o.matrix);nbl[b.v]=n+1;
       o.scale.set(o.scale.x*1.35,o.scale.y*1.35,o.scale.z*1.08);o.updateMatrix();bladeAura[b.v]?.setMatrixAt(n,o.matrix);
     }
-    blades.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
-    bladeAura.forEach((im,i)=>{im.count=nbl[i]??0;im.instanceMatrix.needsUpdate=true;});
+    blades.forEach((im,i)=>{im.count=nbl[i]??0;up(im);});
+    bladeAura.forEach((im,i)=>{im.count=nbl[i]??0;up(im);});
     gobAuraMat.opacity=0.32+Math.sin(t*9)*0.1;
     let nl=0,nsp=0;const chn=g.chains;
     if(chn){
@@ -2650,9 +2660,9 @@ export function createEntities() {
         coilSealMat.opacity=(0.55+Math.sin(t*10)*0.25)*chainVis;
       }
     }
-    coilLinks.count=coilAura.count=ncl;coilLinks.instanceMatrix.needsUpdate=coilAura.instanceMatrix.needsUpdate=true;
-    coilSeals.count=nse;coilSeals.instanceMatrix.needsUpdate=true;
-    links.count=linkAura.count=nl;links.instanceMatrix.needsUpdate=linkAura.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
+    coilLinks.count=coilAura.count=ncl;up(coilLinks);up(coilAura);
+    coilSeals.count=nse;up(coilSeals);
+    links.count=linkAura.count=nl;up(links);up(linkAura);spears.count=nsp;up(spears);
     gobSet.end();
 
         // enemies
@@ -2748,20 +2758,18 @@ let ni = 0, nshield = 0, nelite = 0;
     for (const b of bossRigs.made) if (b !== bossSeen) b.root.visible = false;
     shieldBubbles.count = nshield;
     eliteRings.count = nelite;
-    shieldBubbles.instanceMatrix.needsUpdate = eliteRings.instanceMatrix.needsUpdate = true;
-    if (shieldBubbles.instanceColor) shieldBubbles.instanceColor.needsUpdate = true;
-    if (eliteRings.instanceColor) eliteRings.instanceColor.needsUpdate = true;
+    up(shieldBubbles, true);
+    up(eliteRings, true);
     for (const hz of HD_ZONES) for (const k of [0, 1, 3, 4, 5]) {
       for (const pt of hz.im[k]!) for (const im of [pt.lit, pt.glow]) {
         if (!im) continue;
         im.count = hz.n[k] ?? 0;
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        up(im, true);
       }
       hz.n[k] = 0;
     }
     iceBlocks.count = ni;
-    iceBlocks.instanceMatrix.needsUpdate = true;
+    up(iceBlocks);
 
     // projectiles
     let na = 0, nb = 0, no = 0, ngold = 0;
@@ -2812,12 +2820,14 @@ let ni = 0, nshield = 0, nelite = 0;
         if (Math.random() < 0.4) emit(1, o.position.x, o.position.y, o.position.z, 1, 0.4, 0, 0.4, 0.2);
       }
     }
-    basicW.forEach((w,i)=>{w.count=basicA[i]!.count=basicN[i]!;w.instanceMatrix.needsUpdate=basicA[i]!.instanceMatrix.needsUpdate=true;});
-    goldSwords.count=goldSwordAura.count=ngold;goldSwords.instanceMatrix.needsUpdate=goldSwordAura.instanceMatrix.needsUpdate=true;
+    basicW.forEach((w,i)=>{w.count=basicA[i]!.count=basicN[i]!;up(w);up(basicA[i]);});
+    goldSwords.count=goldSwordAura.count=ngold;up(goldSwords);up(goldSwordAura);
     arrows.count = na;
     bigArrows.count = nb;
     orbs.count = no;
-    arrows.instanceMatrix.needsUpdate = bigArrows.instanceMatrix.needsUpdate = orbs.instanceMatrix.needsUpdate = true;
+    up(arrows);
+    up(bigArrows);
+    up(orbs);
 
     let nc = 0;
     for (const c of g.pickups) {
@@ -2829,7 +2839,7 @@ let ni = 0, nshield = 0, nelite = 0;
       crystals.setMatrixAt(nc++, o.matrix);
     }
     crystals.count = nc;
-    crystals.instanceMatrix.needsUpdate = true;
+    up(crystals);
 
     // pegasus
     const pg = g.peg;
@@ -2863,7 +2873,7 @@ let ni = 0, nshield = 0, nelite = 0;
       if (dive) emit(Math.random() < 0.4 ? 6 : 1, pg.x + (Math.random() - 0.5) * 2, pg.y + 1 + Math.random() * 2, pg.z + (Math.random() - 0.5) * 2, 6, 2, 0, 0.6, 0.4);
     }
     shadows.count = si;
-    shadows.instanceMatrix.needsUpdate = true;
+    up(shadows);
 
     // VFX pools
     for (const pl of pools.values()) pl.used = 0;
@@ -2877,8 +2887,7 @@ let ni = 0, nshield = 0, nelite = 0;
       pl.upd(it, f, Math.min(f.t / f.dur, 1), t);
     }
     for (const pl of pools.values()) for (let i = pl.used; i < pl.items.length; i++) pl.items[i]!.visible = false;
-    halos.count = hi; halos.instanceMatrix.needsUpdate = true; haloOpacity.needsUpdate = true;
-    if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
+    halos.count = hi; up(halos, true); if (hi > 0) haloOpacity.needsUpdate = true;
 
     let warningCount = 0;
     for (const tl of g.tele) {
@@ -2896,8 +2905,8 @@ let ni = 0, nshield = 0, nelite = 0;
       warningCount++;
     }
     warnings.count = warningCount;
-    warnings.instanceMatrix.needsUpdate = warningAngle.needsUpdate = warningProgress.needsUpdate = warningInner.needsUpdate = true;
-    if (warnings.instanceColor) warnings.instanceColor.needsUpdate = true;
+    up(warnings, true);
+    if (warningCount > 0) warningAngle.needsUpdate = warningProgress.needsUpdate = warningInner.needsUpdate = true;
 
     ultimates.update(g, t);
     parts.update(dt);
