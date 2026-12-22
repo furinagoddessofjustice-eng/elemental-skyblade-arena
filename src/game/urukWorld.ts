@@ -1196,7 +1196,10 @@ export function cityFloor(f: number, s: number): number {
  *  CY sementara lantai jelajah memakai medan gurun → karakter tenggelam di ladang/tepi sungai, dan sungai tertutup tanah).
  *  Rata CY sampai FLAT_R, lalu melandai mulus ke medan gurun di CITY_GROUND_R; lembah tebing sungai (tanggul rata di jalur jembatan). */
 export function urukSurfaceY(x: number, z: number): number {
-  const [f, s] = toLocal(x, z),
+  const lx = x - CX,
+    lz = z - CZ,
+    f = lx * FX + lz * FZ,
+    s = lx * SX + lz * SZ,
     r = Math.hypot(f, s);
   const g = groundY(x, z);
   if (r >= CITY_GROUND_R) return g;
@@ -1230,7 +1233,10 @@ export function exploreFloor(x: number, z: number): number {
       pz = Math.sin(p.a) * p.d;
     if (((x - px) / 1.25) ** 2 + (z - pz) ** 2 < (p.r + 2) ** 2) return BLOCK;
   }
-  const [f, s] = toLocal(x, z);
+  const lx = x - CX,
+    lz = z - CZ,
+    f = lx * FX + lz * FZ,
+    s = lx * SX + lz * SZ;
   const c = cityFloor(f, s);
   if (c >= BLOCK) return c;
   if (Math.hypot(f, s) >= CITY_GROUND_R) return Math.max(0, groundY(x, z));
@@ -1238,6 +1244,8 @@ export function exploreFloor(x: number, z: number): number {
   const sy = urukSurfaceY(x, z);
   return Math.max(0, c === -Infinity ? sy : c <= CY + 1e-3 ? Math.min(c, sy) : c);
 }
+/** Hasil exploreStep dipakai ulang (zero-allocation); pemanggil langsung membongkar nilainya. */
+const _stepOut: [number, number] = [0, 0];
 // REVISI v25 (ZERO-LAG): kandidat geser = buffer statis (tanpa alokasi per frame)
 const _cand = new Float64Array(16);
 const _SLIDE = [0.52, -0.52, 1.05, -1.05, 1.48, -1.48].map((a) => [Math.cos(a), Math.sin(a)] as const);
@@ -1256,6 +1264,7 @@ export function exploreStep(
   nz: number,
   y: number,
 ): [number, number] {
+  const out = _stepOut;
   const cur = exploreFloor(ox, oz);
   const stuck = cur >= BLOCK || cur - y > STEP_UP;
   if (!stuck) {
@@ -1270,7 +1279,7 @@ export function exploreStep(
     if (!stuck && fl < cur - MAX_DROP) return false;
     return stuck ? fl - y <= STEP_UP || fl <= cur : fl - y <= STEP_UP;
   };
-  if (ok(nx, nz)) return [nx, nz];
+  if (ok(nx, nz)) return ((out[0] = nx), (out[1] = nz), out);
   const dx = nx - ox,
     dz = nz - oz,
     len = Math.hypot(dx, dz);
@@ -1286,20 +1295,20 @@ export function exploreStep(
       _cand[4 + i * 2] = ox + (dx * c - dz * sn) * k;
       _cand[5 + i * 2] = oz + (dx * sn + dz * c) * k;
     }
-    for (let i = 0; i < 16; i += 2) if (ok(_cand[i]!, _cand[i + 1]!)) return [_cand[i]!, _cand[i + 1]!];
+    for (let i = 0; i < 16; i += 2) if (ok(_cand[i]!, _cand[i + 1]!)) return ((out[0] = _cand[i]!), (out[1] = _cand[i + 1]!), out);
   }
-  if (!stuck) return [ox, oz];
+  if (!stuck) return ((out[0] = ox), (out[1] = oz), out);
   // terjebak (mis. terdorong skill ke dalam dinding/air): cari titik bebas terdekat (murah), lalu titik aman terakhir
   for (const rad of _RESCUE_R)
     for (const [c, sn] of _RESCUE_D) {
       const cx = ox + c * rad,
         cz = oz + sn * rad,
         fl = exploreFloor(cx, cz);
-      if (fl < BLOCK && fl - y <= STEP_UP) return [cx, cz];
+      if (fl < BLOCK && fl - y <= STEP_UP) return ((out[0] = cx), (out[1] = cz), out);
     }
   if (!Number.isNaN(_safe.x) && Math.hypot(_safe.x - ox, _safe.z - oz) < 40 && exploreFloor(_safe.x, _safe.z) < BLOCK)
-    return [_safe.x, _safe.z];
-  return [ox, oz];
+    return ((out[0] = _safe.x), (out[1] = _safe.z), out);
+  return ((out[0] = ox), (out[1] = oz), out);
 }
 /** REVISI v25 (LERENG TANGGA MULUS): tinggi pijakan VISUAL — di anak tangga mengikuti garis kemiringan tangga secara
  *  menerus (tidak pernah di bawah puncak anak tangga yang diinjak → kaki tak terbenam), di bordes/teras/aula = bidang datar
@@ -1307,7 +1316,10 @@ export function exploreStep(
 export function exploreRideY(x: number, z: number): number {
   const fl = exploreFloor(x, z);
   if (fl >= BLOCK) return fl;
-  const [f, s] = toLocal(x, z);
+  const lx = x - CX,
+    lz = z - CZ,
+    f = lx * FX + lz * FZ,
+    s = lx * SX + lz * SZ;
   const as = Math.abs(s),
     Z = ZIG;
   let ramp = NaN;
