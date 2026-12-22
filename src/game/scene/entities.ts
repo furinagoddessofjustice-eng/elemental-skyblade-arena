@@ -5,7 +5,7 @@ import { playableEaGrip, playableEaTip } from "./gilEaFx";
 import { clashEa } from "./clashFx";
 import { eaBasicGrip, eaBasicTip } from "./eaStrikeFx";
 import { clashPlayableEa } from "./clashPlayable";
-/** REVISI v17: petir Ea lama tidak dipakai (diganti petir HD di gilEaFx). */
+/** petir Ea lama tidak dipakai (diganti petir HD di gilEaFx). */
 const LEGACY_EA_ARCS = false as boolean;
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FX, loversPose, type Fx, type Game } from "../engine";
@@ -25,14 +25,14 @@ import { createGobPortalSet, gobPortalStatic } from "./gobPortal";
 
 const PI = Math.PI;
 /** Soft light blooms available per frame (one draw call each). */
-const HALOS = 64;   // REVISI v12: dulu 32 — saat banyak efek (GOB, ulti, boss) cahaya efek berikutnya habis jatah & tampak hilang
+const HALOS = 64;   // dulu 32 — saat banyak efek (GOB, ulti, boss) cahaya efek berikutnya habis jatah & tampak hilang
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
 const ease = (k: number) => 1 - (1 - k) * (1 - k);
 const fxMat = (color: number, opacity = 1, add = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
 
-// ---------------------------------------------------------------- particles (1 draw call)
+// particles (1 draw call)
 function createParticles(N: number) {
   let colorDirty = false;
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N);
@@ -110,7 +110,7 @@ function createParticles(N: number) {
   };
 }
 
-// ---------------------------------------------------------------- lightning ribbon
+// lightning ribbon
 function createBolt(color: number, width: number, add = false) {
   const SEG = 9;
   const pos = new Float32Array((SEG + 1) * 4 * 3);
@@ -364,7 +364,7 @@ function boulderModel(seed: number) {
   return g;
 }
 
-// ---------------------------------------------------------------- scene objects
+// scene objects
 interface Pool {
   items: THREE.Object3D[];
   used: number;
@@ -397,7 +397,7 @@ export function createEntities() {
   const loverAnim: Anim = { walk: 0, mv: 0, k: -1, step: 0, t: 0, dt: 0, cast: 0, hug: 0, duo: false };
   // Shield pasir tim (Ali) + lingkar taunt di bawah Ali
   const sandMat = (o2: number) => new THREE.MeshBasicMaterial({ color: 0xf0c070, transparent: true, opacity: o2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  /** REVISI 3: pola geometri Arab (kisi bintang 8 sudut / Rub el Hizb) untuk kubah perisai & segel di tanah. */
+  /** pola geometri Arab (kisi bintang 8 sudut / Rub el Hizb) untuk kubah perisai & segel di tanah. */
   const arabTex = (() => {
     const S = 256, cv = document.createElement("canvas"); cv.width = cv.height = S;
     const x = cv.getContext("2d")!;
@@ -433,7 +433,7 @@ export function createEntities() {
   const tauntRing = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 48).rotateX(-Math.PI / 2), sandMat(0.6));
   const tauntRing2 = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.75, 6).rotateX(-Math.PI / 2), sandMat(0.45));
   root.add(shieldBubble, shieldRim, shieldSeal, tauntRing, tauntRing2);
-  // REVISI 3: 4 perisai bundar Arab HD (kubah perunggu, tepi emas berpaku, bintang 8 sudut toska, permata zamrud)
+  // 4 perisai bundar Arab HD (kubah perunggu, tepi emas berpaku, bintang 8 sudut toska, permata zamrud)
   // mengorbit hero yang diberi shield — menggantikan lempeng batu.
   let shPrev = 0, shPop = 1;
   const shieldPlates = new THREE.Group();
@@ -474,7 +474,7 @@ export function createEntities() {
     root.add(im);
     return im;
   };
-  // REVISI Lantai 1-25: mob kroco zona Es memakai model HD bersendi (frostMobs.ts) — tiap bagian satu InstancedMesh.
+  // mob kroco zona Es memakai model HD bersendi (frostMobs.ts) — tiap bagian satu InstancedMesh.
   const FROST_CAP: Record<number, number> = { 0: 40, 1: 40, 3: 24, 4: 16, 5: 16 };
   const frostKinds = buildFrostMobParts();
   const frostIM: Record<number, { lit: THREE.InstancedMesh | null; glow: THREE.InstancedMesh | null; pivot: readonly [number, number, number]; parent: number }[]> = {};
@@ -487,7 +487,7 @@ export function createEntities() {
     }));
   }
   const frostN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // REVISI Lantai 26-50: mob kroco zona Kawah Gunung Berapi juga HD bersendi (volcanoMobs.ts).
+  // mob kroco zona Kawah Gunung Berapi juga HD bersendi (volcanoMobs.ts).
   const volKinds = buildVolcanoMobParts();
   const volIM: typeof frostIM = {};
   for (const k of [0, 1, 3, 4, 5] as const) {
@@ -499,7 +499,7 @@ export function createEntities() {
     }));
   }
   const volN: Record<number, number> = { 0: 0, 1: 0, 3: 0, 4: 0, 5: 0 };
-  // REVISI Lantai 51-75: mob kroco prajurit kerajaan Tiongkok HD bersendi (chinaMobs.ts).
+  // mob kroco prajurit kerajaan Tiongkok HD bersendi (chinaMobs.ts).
   const chinaKinds = buildChinaMobParts();
   const chinaIM: typeof frostIM = {};
   for (const k of [0, 1, 3, 4, 5] as const) {
@@ -566,7 +566,7 @@ export function createEntities() {
   const eliteRings = inst(eliteGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), 64);
   const shieldCol = new THREE.Color();
 
-  // REVISI PERFORMA: model boss dibangun saat boss itu pertama kali muncul (bukan semuanya di lobby)
+  // model boss dibangun saat boss itu pertama kali muncul (bukan semuanya di lobby)
   const bossRigs = createBossRigs();
   const addRig = (b: BossRig) => { b.root.visible = false; root.add(b.root); };
   const peg = buildPegasus();
@@ -574,7 +574,7 @@ export function createEntities() {
   peg.root.rotation.order = "YXZ";
   root.add(peg.root);
 
-  // ---- pooled VFX
+  // pooled VFX
   const pools = new Map<number, Pool>();
   const pool = (kind: number, n: number, make: (i: number) => THREE.Object3D, upd: Pool["upd"]) => {
     const items: THREE.Object3D[] = [];
@@ -639,7 +639,7 @@ export function createEntities() {
   const GOLD=0xffd257,PALE=0xfff4c8,DEEP=0xd99a2a;
   const geoOf=(b:PB,kind:"lit"|"glow"="lit")=>{const geo=b.geometry(kind);if(!geo)throw new Error("Missing Gilgamesh geometry");return geo;};
   // Harta GOB yang sama dengan boss Gilgamesh (pedang, tombak, flamberge, kapak ganda) — lihat treasury.ts
-  // REVISI: 10 jenis harta (pedang, tombak, flamberge, kapak + 6 senjata pusaka) — 4 pertama dipakai E, semua dipakai Tembok Raja (F)
+  // 10 jenis harta (pedang, tombak, flamberge, kapak + 6 senjata pusaka) — 4 pertama dipakai E, semua dipakai Tembok Raja (F)
   const weaponGeos=treasureGeometries().slice(0,GIL_F.variants);
   // Worst-case RNG may select the same weapon for all shots (E 250 + F 140).
   const bladeCap=weaponGeos.map((_,i)=>i<4?GIL_E.weapons+GIL_F.weapons:GIL_F.weapons);
@@ -652,20 +652,20 @@ export function createEntities() {
   const swordGeo=weaponGeos[0];if(!swordGeo)throw new Error("Missing golden sword");
   const goldSwords=inst(swordGeo,m.lit,24);
   const goldSwordAura=inst(swordGeo,gobAuraMat,24);
-  // REVISI v15: serangan biasa Gilgamesh = 7 senjata berbeda dari satu portal (pedang, tombak, flamberge, kapak, pedang raksasa, tombak sabit, tombak api)
+  // serangan biasa Gilgamesh = 7 senjata berbeda dari satu portal (pedang, tombak, flamberge, kapak, pedang raksasa, tombak sabit, tombak api)
   const BASIC_IDX=[0,1,2,3,4,7,8],BASIC_SC=[1.05,0.8,1,0.85,0.62,0.68,0.68];
   const allTreasure=treasureGeometries();
   const basicW=BASIC_IDX.map((k)=>inst(allTreasure[k]!,m.lit,16));
   const basicA=BASIC_IDX.map((k)=>inst(allTreasure[k]!,gobAuraMat,16));
   const basicN=new Array<number>(BASIC_IDX.length).fill(0);
-  // REVISI: SEMUA portal Gilgamesh memakai satu tampilan GOB gaya Fate/Zero (gobPortal.ts)
+  // SEMUA portal Gilgamesh memakai satu tampilan GOB gaya Fate/Zero (gobPortal.ts)
   const gobSet=createGobPortalSet(root,256);
   const linkMat=new THREE.MeshToonMaterial({color:0xe8dcb0,gradientMap:m.grad,transparent:true,opacity:1});
   const linkGeo=new THREE.TorusGeometry(0.16,0.045,5,10);
-  // REVISI: rantai lebih panjang — kapasitas GIL_F.links mata rantai per rantai (jarak mata rantai tetap, tidak melar)
+  // rantai lebih panjang — kapasitas GIL_F.links mata rantai per rantai (jarak mata rantai tetap, tidak melar)
   const links=inst(linkGeo,linkMat,GIL_R.chains*GIL_F.links);
   const linkAura=inst(linkGeo,goldAuraMaterial(0.35),GIL_R.chains*GIL_F.links);
-  // Lilitan Enkidu (REVISI): rantai melilit spiral di tubuh target + segel cahaya emas di tiap lilitan
+  // Lilitan Enkidu: rantai melilit spiral di tubuh target + segel cahaya emas di tiap lilitan
   const COIL_MAX=900;
   const coilLinks=inst(linkGeo,linkMat,COIL_MAX);
   const coilAura=inst(linkGeo,goldAuraMaterial(0.45),COIL_MAX);
@@ -709,7 +709,7 @@ export function createEntities() {
   })();
 
       // FX.CRACKS: Retakan pola merah + lingkaran pusat kecil + petir tipis merambat dari tengah
-  // ---- REVISI v8 Ghost: cipratan darah di tanah (decal, blending normal, memudar)
+  // cipratan darah di tanah (decal, blending normal, memudar)
   const bloodTex = (() => {
     const cv = document.createElement("canvas"); cv.width = cv.height = 256;
     const x = cv.getContext("2d")!;
@@ -970,7 +970,7 @@ export function createEntities() {
     });
     halo(f.x, 0.6, f.z, f.r * 0.9 * (1 - k), f.c, 0.25);
   });
-  // FX.SANDSTORM (REVISI 3): pusaran pasir LEBAR yang menempel di tanah (tanpa corong tinggi) — piringan pasir
+  // FX.SANDSTORM: pusaran pasir LEBAR yang menempel di tanah (tanpa corong tinggi) — piringan pasir
   // berpilin, dinding-dinding pasir rendah berbentuk spiral, butiran pasir jelas tersedot ke pusat, kepulan debu di tepi.
   const sandRibbonGeo = (() => {
     const N = 48, pos: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -1372,8 +1372,8 @@ export function createEntities() {
     const a = Math.random() * TAU, reach = 5.6 * f.r;
     emit(3, f.x + Math.cos(a) * reach, 0.3 + Math.random() * 2, f.z + Math.sin(a) * reach, 2, 1.5, 0, 0.6, 0.36);
   });
-  // ================= Pierro (REVISI) =================
-  /** Lingkaran petir Electro Pierro (REVISI tanpa glyph okultis): cincin berlapis, pita kilat, jari-jari & simpul belah ketupat. */
+  // Pierro
+  /** Lingkaran petir Electro Pierro: cincin berlapis, pita kilat, jari-jari & simpul belah ketupat. */
   const runeCircleTex = (() => {
     const S = 512, c = S / 2;
     const cv = document.createElement("canvas"); cv.width = cv.height = S;
@@ -1382,7 +1382,7 @@ export function createEntities() {
     x.shadowColor = "rgba(200,150,255,1)"; x.shadowBlur = 8;
     const ring = (r: number, w: number) => { x.lineWidth = w; x.beginPath(); x.arc(c, c, r, 0, TAU); x.stroke(); };
     ring(250, 6); ring(236, 2); ring(178, 3); ring(166, 1.5); ring(108, 4); ring(60, 2);
-    // REVISI (tanpa glyph okultis): pita kilat Electro antara cincin 178..236
+    // pita kilat Electro antara cincin 178..236
     for (let i = 0; i < 30; i++) {
       const a = (i / 30) * TAU, gx = c + Math.cos(a) * 206, gy = c + Math.sin(a) * 206;
       x.save(); x.translate(gx, gy); x.rotate(a + PI / 2); x.lineWidth = 3; x.lineJoin = "round";
@@ -1443,7 +1443,7 @@ export function createEntities() {
   })();
   const texMat = (map: THREE.Texture, color: number, op: number) => new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
 
-  // ---- FX.VOIDSING: Pierro E — singularitas void (lubang hitam) melayang di atas lingkaran rune
+  // FX.VOIDSING: Pierro E — singularitas void (lubang hitam) melayang di atas lingkaran rune
   pool(FX.VOIDSING, 3, () => {
     const g = new THREE.Group();
     const core = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshBasicMaterial({ color: 0x050008, fog: false }));
@@ -1497,7 +1497,7 @@ export function createEntities() {
     if (Math.random() < 0.6) { const a = Math.random() * TAU; emit(3, f.x + Math.cos(a) * R, 0.3 + Math.random() * 1.5, f.z + Math.sin(a) * R, 2, 1.5, 0, 0.6, 0.36); }
   });
 
-  // ---- FX.FATUI: Pierro Ulti — Pilar Mata Fatui (REVISI 3). f.r = skala, f.v = lama portal+penanda, f.yaw = putaran pilar.
+  // FX.FATUI: Pierro Ulti — Pilar Mata Fatui. f.r = skala, f.v = lama portal+penanda, f.yaw = putaran pilar.
   // Urutan: portal rune RAKSASA merah-hitam terbuka dulu di langit (kamera ikut mendongak) → pilar kristal ungu-putih
   // berpenggal-penggal dengan cincin-cincin cahaya keluar perlahan dari pusat portal → laser tipis ungu → pilar menghujam.
   /** Piringan portal gelap (normal blending): inti hitam-merah tua, tepi merah menyala. */
@@ -1518,7 +1518,7 @@ export function createEntities() {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   /** Garis rune portal (additive, putih → diwarnai): cincin ganda berhuruf rune, 6 lingkaran satelit bersigil,
-   *  lambang kilat Electro di pusat (REVISI: bintang 8 sudut & "mata" dihapus). */
+   *  lambang kilat Electro di pusat. */
   const fatuiRuneTex = (() => {
     const S = 1024, c = S / 2;
     const cv = document.createElement("canvas"); cv.width = cv.height = S;
@@ -1526,7 +1526,7 @@ export function createEntities() {
     x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineCap = "round";
     const circ = (r: number, w: number, cx = c, cy = c) => { x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke(); };
     circ(c * 0.985, 7); circ(c * 0.94, 3); circ(c * 0.8, 3); circ(c * 0.76, 6); circ(c * 0.5, 4); circ(c * 0.46, 2); circ(c * 0.2, 5);
-    // REVISI (tanpa rune/heksagram/bintang/mata okultis): lambang elemen ELECTRO — kilat zig-zag
+    // lambang elemen ELECTRO — kilat zig-zag
     const bolt = (px: number, py: number, rot: number, sc: number, w: number) => {
       x.save(); x.translate(px, py); x.rotate(rot); x.scale(sc, sc); x.lineWidth = w / sc; x.lineJoin = "round";
       x.beginPath(); x.moveTo(-4, -20); x.lineTo(6, -4); x.lineTo(-4, -2); x.lineTo(6, 20); x.stroke(); x.restore();
@@ -1695,7 +1695,7 @@ export function createEntities() {
     for (const b of [u.bolts[0]!, u.bolts[1]!]) { b.mesh.visible = cOn > 0; matOf(b.mesh).opacity = cOn * (0.5 + Math.random() * 0.5); }
     if (cOn > 0) { halo(f.x, 0.3, f.z, 3.6 * S * 1.6 * cOn, 3, 0.4); if (Math.random() < 0.5) { const a = Math.random() * TAU, r = Math.random() * 3.6 * S; emit(3, f.x + Math.cos(a) * r, 0.2, f.z + Math.sin(a) * r, 1, 1.5, 2, 0.5, 0.25); } }
   });
-  // ---- Tornado angin (Arthur E): pita-pita angin berputar berbentuk corong, hijau (tersegel) / emas (Excalibur)
+  // Tornado angin (Arthur E): pita-pita angin berputar berbentuk corong, hijau (tersegel) / emas (Excalibur)
   const windTex = (() => {
     const cv = document.createElement("canvas");
     cv.width = 128; cv.height = 256;
@@ -1738,8 +1738,8 @@ export function createEntities() {
     halo(f.x, 1.6 * f.r, f.z, 4 * f.r * fade, f.c, 0.45);
     if (Math.random() < 0.7) { const a = Math.random() * TAU, rr = (0.6 + Math.random()) * f.r; emit(f.c, f.x + Math.cos(a) * rr, Math.random() * 4 * f.r, f.z + Math.sin(a) * rr, 1, 3, -0.6, 0.45, 0.16); }
   });
-  // ---- Bilah sabit energi yang melesat lurus (Ali, Ghost, Celestial Sovereign)
-  // REVISI: lengkungan menghadap KE DEPAN (bentuk "n" dilihat dari belakang hero), bukan "U" terbalik.
+  // Bilah sabit energi yang melesat lurus (Ali, Ghost, Celestial Sovereign)
+  // lengkungan menghadap KE DEPAN (bentuk "n" dilihat dari belakang hero), bukan "U" terbalik.
   const bladeArcGeo = (() => { const g = new THREE.RingGeometry(0.72, 1, 40, 1, -PI * 0.42, PI * 0.84); g.rotateX(-PI / 2); g.rotateY(-PI / 2); return g; })();
   pool(FX.CRESCENT, 24, () => {
     const g = new THREE.Group();
@@ -1756,7 +1756,7 @@ export function createEntities() {
     matOf(ob.children[1]!).opacity = 0.75 * fade;
     halo(ob.position.x, f.y, ob.position.z, f.r * 1.6 * fade, f.c, 0.5);
   });
-  // ---- FX.ICEBOW: busur es Anastasya (REVISI 2) — busur kristal RAKSASA berornamen mengikuti model referensi:
+  // FX.ICEBOW: busur es Anastasya — busur kristal RAKSASA berornamen mengikuti model referensi:
   //      lengan ganda bersegmen, ukiran gulungan (scroll) es, medali bundar berduri dengan bintang salju 8 sudut
   //      di pegangan, duri tombak ke depan, ujung busur runcing seperti bilah. Tombak Anastasya = anak panah.
   //      c === 9: penutup combo tombak (busur di langit, anak panah-tombak MENGARAH KE BAWAH).
@@ -1901,7 +1901,7 @@ export function createEntities() {
     if (t < draw) for (let i = 0; i < 2; i++) emit(6, ob.position.x + (Math.random() - 0.5) * 2, ob.position.y + (Math.random() - 0.5) * 6, ob.position.z + (Math.random() - 0.5) * 2, 1, 0.5, 0.3, 0.45, 0.16);
   });
 
-  // ---- FX.ICESHATTER: LEDAKAN GLETSER Anastasya — bukan bunga: kristal es bergerigi tak beraturan menyembur dari
+  // FX.ICESHATTER: LEDAKAN GLETSER Anastasya — bukan bunga: kristal es bergerigi tak beraturan menyembur dari
   //      tanah, retakan es menjalar, lalu gletser PECAH dan pecahan es terlempar berputar lalu jatuh karena gravitasi.
   const crackTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 256;
@@ -2008,7 +2008,7 @@ export function createEntities() {
     if (Math.random() < 0.5) { const a = Math.random() * TAU, r = Math.random() * R; emit(6, f.x + Math.cos(a) * r, 0.3 + Math.random() * 2, f.z + Math.sin(a) * r, 1, 1.2, 1.5, 0.7, 0.2); }
   });
 
-  // ---- FX.WINDDRILL: satu pusaran angin besar MENDATAR searah tusukan Arthur (ujung runcing di depan pedang)
+  // FX.WINDDRILL: satu pusaran angin besar MENDATAR searah tusukan Arthur (ujung runcing di depan pedang)
   pool(FX.WINDDRILL, 6, () => {
     const g = new THREE.Group();
     g.rotation.order = "YXZ";
@@ -2050,7 +2050,7 @@ export function createEntities() {
     }
   });
 
-  // ---- REVISI FX.EXCALIBEAM: pancaran cahaya emas LURUS dari pedang Arthur ke target.
+  // pancaran cahaya emas LURUS dari pedang Arthur ke target.
   //      Inti putih menyilaukan + selubung emas + dua sayap cahaya, ujungnya melaju cepat ke depan lalu memudar.
   pool(FX.EXCALIBEAM, 3, () => {
     const g = new THREE.Group();
@@ -2063,7 +2063,7 @@ export function createEntities() {
     g.add(new THREE.Mesh(cyl1, mk(0xffffff, 0.95)));      // inti putih
     g.add(new THREE.Mesh(wing, mk(0xffe9a0, 0.5)));        // bilah cahaya mendatar
     g.add(new THREE.Mesh(tip, mk(0xffffff, 0.9)));         // kepala cahaya
-    // REVISI: selubung cahaya lembar luar, dua pita spiral emas yang memilin sepanjang pancaran, cincin cahaya melaju
+    // selubung cahaya lembar luar, dua pita spiral emas yang memilin sepanjang pancaran, cincin cahaya melaju
     g.add(new THREE.Mesh(cyl1, mk(0xffb830, 0.22)));
     const helix = (ph: number) => {
       const pts: THREE.Vector3[] = [];
@@ -2106,7 +2106,7 @@ export function createEntities() {
       emit(1, f.x + Math.sin(f.yaw) * along + Math.cos(f.yaw) * Math.cos(a) * rr, Math.max(0.1, f.y + Math.sin(a) * rr), f.z + Math.cos(f.yaw) * along - Math.sin(f.yaw) * Math.cos(a) * rr, 1, 3.2, 1.5, 0.5, 0.22);
     }
   });
-  // ---- REVISI FX.EXBLAST: ledakan cahaya Excalibur yang megah.
+  // ledakan cahaya Excalibur yang megah.
   //      Bola cahaya putih→emas mengembang, pilar cahaya menembus langit, tiga gelombang kejut, 12 sinar bintang memancar,
   //      kilau salib (lens flare) dan hujan percikan emas.
   pool(FX.EXBLAST, 3, () => {
@@ -2124,7 +2124,7 @@ export function createEntities() {
     for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(rayG, mk(i % 2 ? 0xffffff : 0xffe08a, 0.8)); m.rotation.set(0, (i / 12) * TAU, PI / 2 - 0.35 - (i % 3) * 0.22); rays.add(m); }
     const flare = new THREE.Group();
     for (let i = 0; i < 2; i++) { const sp = glowSprite(0xffffff, 1, 0.9); (sp.material as THREE.SpriteMaterial).rotation = i * PI / 2; (sp.material as THREE.SpriteMaterial).fog = false; flare.add(sp); }
-    // REVISI: mahkota 10 tombak cahaya yang menjulang di sekeliling ledakan, piringan cahaya emas di tanah,
+    // mahkota 10 tombak cahaya yang menjulang di sekeliling ledakan, piringan cahaya emas di tanah,
     //         kilau bintang 4 sudut kedua, dan kelopak cahaya yang melayang naik perlahan
     const spearG = new THREE.ConeGeometry(0.5, 1, 6, 1, true); spearG.translate(0, 0.5, 0);
     const spears = new THREE.Group();
@@ -2193,7 +2193,7 @@ export function createEntities() {
     }
   });
 
-  // ---- FX.SANDWAVE: dinding pasir gurun melengkung yang menyapu ke depan (Ali)
+  // FX.SANDWAVE: dinding pasir gurun melengkung yang menyapu ke depan (Ali)
   const duneGeo = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 28, 3, true, -0.55, 1.1); g.translate(0, 0.5, 0); return g; })();
   pool(FX.SANDWAVE, 12, () => {
     const g = new THREE.Group();
@@ -2335,7 +2335,7 @@ export function createEntities() {
     const grow=Math.min(1,f.t*6),fade=Math.max(0,(1-k)/.25);
     ob.position.set(f.x,0,f.z);ob.rotation.set(0,f.yaw,0);ob.scale.set(f.r*.7,grow*Math.min(1,fade),f.r*.7);
   });
-  // ---- boss telegraphs
+  // boss telegraphs
   // All danger zones share one draw, with the exact simulation cone angle.
   const WARNING_SLOTS = 96;
   const warningAngle = new THREE.InstancedBufferAttribute(new Float32Array(WARNING_SLOTS), 1);
@@ -2374,7 +2374,7 @@ export function createEntities() {
     for (const q of g.puffs) emit(q.c, q.x, q.y, q.z, Math.min(q.n, 18), q.sp);
     g.puffs.length = 0;
 
-    // ---- hero
+    // hero
     const p = g.p;
     if (lastActive !== g.active) {
       lastActive = g.active;
@@ -2401,7 +2401,7 @@ export function createEntities() {
     const tz = g.taunt;
     const lp = g.phase !== "menu" ? loversPose(g) : null;
     heroes.forEach((h, i) => {
-      // REVISI Kekasih: Firman & Rukkhadevata tampil bersama — berpelukan lalu menyerang bersama 3x
+      // Firman & Rukkhadevata tampil bersama — berpelukan lalu menyerang bersama 3x
       if (lp) {
         const me = i === FIRMAN_HERO ? lp.firman : i === RUKKHA_HERO ? lp.rukkha : null;
         h.root.visible = !!me;
@@ -2440,7 +2440,7 @@ export function createEntities() {
     });
     if (g.phase !== "menu" && !lp) shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
     const shOn = g.shield > 0 && g.phase !== "menu";
-    // REVISI 3: perisai Arab "muncul" (mengembang dari tubuh sambil berputar cepat) setiap shield diberikan/diperbarui
+    // perisai Arab "muncul" (mengembang dari tubuh sambil berputar cepat) setiap shield diberikan/diperbarui
     if (g.shield > shPrev + 1) shPop = 0;
     shPrev = g.shield; shPop = Math.min(1, shPop + dt * 2.2);
     shieldBubble.visible = shieldRim.visible = shieldPlates.visible = shieldSeal.visible = shOn;
@@ -2477,7 +2477,7 @@ export function createEntities() {
       eaBasicTip.x = eaPoint.x; eaBasicTip.y = eaPoint.y; eaBasicTip.z = eaPoint.z; eaBasicTip.ok = true;
       eaGrip.getWorldPosition(eaPoint); eaBasicGrip.x = eaPoint.x; eaBasicGrip.y = eaPoint.y; eaBasicGrip.z = eaPoint.z; eaBasicGrip.ok = true;
     }
-    // REVISI v20: adu Enuma Elish vs Enkidu — kirim ujung & genggaman Ea ke clashFx (berkas keluar dari ujung Ea)
+    // adu Enuma Elish vs Enkidu — kirim ujung & genggaman Ea ke clashFx (berkas keluar dari ujung Ea)
     {
       const clp = g.practice?.clash;
       clashEa.ok = false;
@@ -2496,10 +2496,10 @@ export function createEntities() {
       if (eaGrip) { eaGrip.getWorldPosition(eaPoint); playableEaGrip.x = eaPoint.x; playableEaGrip.y = eaPoint.y; playableEaGrip.z = eaPoint.z; playableEaGrip.ok = true; }
     }
         // Petir aktif selama Gilgamesh melayang melancarkan Enuma Elish
-    // REVISI v13: petir Ea memudar selama `hold` & HILANG sebelum Gilgamesh turun (tidak ikut terbawa ke bawah)
+    // petir Ea memudar selama `hold` & HILANG sebelum Gilgamesh turun (tidak ikut terbawa ke bawah)
     const eaEnd = GIL_Q.rise + GIL_Q.spin + GIL_Q.strike + GIL_Q.hold;
-    // REVISI v17: petir lama (kotak bergetar & halo merah tebal) DIMATIKAN — petir HD alami kini digambar di gilEaFx.
-    const eaQ = g.ea ?? clashPlayableEa(g); // REVISI v21: adu Enuma Elish memakai ulti playable
+    // petir lama (kotak bergetar & halo merah tebal) DIMATIKAN — petir HD alami kini digambar di gilEaFx.
+    const eaQ = g.ea ?? clashPlayableEa(g); // adu Enuma Elish memakai ulti playable
     const eaOn = !!eaQ && g.active === 4 && eaQ.t < eaEnd;
     eaCharge.visible = false;
     if (eaOn && eaTip) {
@@ -2586,7 +2586,7 @@ export function createEntities() {
     if(gate){const el=GIL_E.dur-gate.t;gate.portals.forEach((q,i)=>{const open=Math.min(1,Math.max(0,(el-(i%20)*0.02)/0.4))*Math.min(1,gate.t/0.5);portal(q.x,q.y,q.z,gate.fx,gate.fy??0,gate.fz,1.2*open*(1+Math.sin(t*6+i)*0.05));});}
     // SKILL BARU F Tembok Raja: portal sejajar rapi di belakang Gilgamesh, semuanya menghadap arah yang SAMA (bidang datar)
     const wall=g.gobWall;
-    // REVISI: Tembok Babylon raksasa seperti boss — tiap portal MEMBIDIK target yang dijerat Enkidu, terbuka dari tengah ke tepi
+    // Tembok Babylon raksasa seperti boss — tiap portal MEMBIDIK target yang dijerat Enkidu, terbuka dari tengah ke tepi
     if(wall&&wall.on){
       const close=Math.min(1,Math.max(0,(GIL_F.dur-wall.t)/0.35)),mid=(GIL_F.cols-1)/2;
       wall.pts.forEach((q,i)=>{const c=i%GIL_F.cols,r=Math.floor(i/GIL_F.cols),open=Math.min(1,Math.max(0,(wall.t-Math.abs(c-mid)*0.025-r*0.05)/GIL_F.open));
@@ -2655,7 +2655,7 @@ export function createEntities() {
     links.count=linkAura.count=nl;links.instanceMatrix.needsUpdate=linkAura.instanceMatrix.needsUpdate=true;spears.count=nsp;spears.instanceMatrix.needsUpdate=true;
     gobSet.end();
 
-        // ---- enemies
+        // enemies
 let ni = 0, nshield = 0, nelite = 0;
     let bossSeen: BossRig | null = null;
     for (const e of g.enemies) {
@@ -2708,7 +2708,7 @@ let ni = 0, nshield = 0, nelite = 0;
       // zona 5 (Nusantara) → set ke-4, zona 6 (Jepang) → set ke-5; zona 4 (Uruk) memakai set Persia
       const z = e.zone >= 5 ? e.zone - 1 : Math.max(0, Math.min(3, e.zone));
       const soldier = z === 2 || z >= 4;
-      // ---- REVISI: mob HD bersendi untuk zona Es (lantai 1-25)
+      // mob HD bersendi untuk zona Es (lantai 1-25)
       const hz = HD_ZONES[z]!;
       const fset = hz ? hz.im[e.kind] : undefined;
       if (!fset || (hz.n[e.kind] ?? 0) >= (FROST_CAP[e.kind] ?? 0)) continue;
@@ -2716,7 +2716,7 @@ let ni = 0, nshield = 0, nelite = 0;
         const k = e.kind, idx = hz.n[k]!++;
         const moving = e.freezeT > 0 ? 0 : 1;
         let bob = 0;
-        if (soldier) bob = Math.abs(Math.sin(e.anim * (k === 3 ? 11 : k === 4 ? 6 : 8.5) + e.id * 1.37)) * (k === 4 ? 0.09 : 0.07) * moving - (e.wind > 0 ? 0.06 : 0); // REVISI v3: langkah prajurit naik-turun + kuda-kuda merendah saat menyerang
+        if (soldier) bob = Math.abs(Math.sin(e.anim * (k === 3 ? 11 : k === 4 ? 6 : 8.5) + e.id * 1.37)) * (k === 4 ? 0.09 : 0.07) * moving - (e.wind > 0 ? 0.06 : 0); // langkah prajurit naik-turun + kuda-kuda merendah saat menyerang
         else if (k === 1) bob = Math.abs(Math.sin(e.anim * 9 + e.id * 1.37)) * 0.06 * moving;
         else if (k === 4) bob = Math.abs(Math.sin(e.anim * 5.5 + e.id)) * 0.08 * moving;
         else if (k === 5 && !soldier) bob = 0.18 + Math.sin(t * 2 + e.id) * 0.1 * moving; // prajurit pemanah (zona 2) berpijak di tanah
@@ -2763,7 +2763,7 @@ let ni = 0, nshield = 0, nelite = 0;
     iceBlocks.count = ni;
     iceBlocks.instanceMatrix.needsUpdate = true;
 
-    // ---- projectiles
+    // projectiles
     let na = 0, nb = 0, no = 0, ngold = 0;
     basicN.fill(0);
     for (const pr of g.proj) {
@@ -2831,7 +2831,7 @@ let ni = 0, nshield = 0, nelite = 0;
     crystals.count = nc;
     crystals.instanceMatrix.needsUpdate = true;
 
-    // ---- pegasus
+    // pegasus
     const pg = g.peg;
     peg.root.visible = !!pg;
     if (pg) {
@@ -2865,7 +2865,7 @@ let ni = 0, nshield = 0, nelite = 0;
     shadows.count = si;
     shadows.instanceMatrix.needsUpdate = true;
 
-    // ---- VFX pools
+    // VFX pools
     for (const pl of pools.values()) pl.used = 0;
     for (const f of g.fx) {
       const pl = pools.get(f.kind);
@@ -2883,7 +2883,7 @@ let ni = 0, nshield = 0, nelite = 0;
     let warningCount = 0;
     for (const tl of g.tele) {
       if (warningCount >= WARNING_SLOTS) break;
-      if (tl.v === 98) continue;   // REVISI v6: TELE_HIDDEN — hitbox tanpa gambar
+      if (tl.v === 98) continue;   // TELE_HIDDEN — hitbox tanpa gambar
       o.position.set(tl.x, 0.07, tl.z);
       o.rotation.set(0, tl.yaw, 0);
       o.scale.setScalar(tl.r);
