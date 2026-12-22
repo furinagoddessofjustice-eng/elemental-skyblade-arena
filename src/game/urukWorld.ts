@@ -1524,7 +1524,7 @@ export function urukRoutes() {
     // REVISI v23: patroli pelataran di r 110 (dulu r 97 → menembus sudut parit & kolam taman)
     { pts: arc(110, 0.25, PI - 0.36, 80), loop: false },
     { pts: arc(110, -0.25, -PI + 0.36, 80), loop: false },
-    { pts: [toWorld(WALL_R - 10, 0), toWorld(CANAL.r1 + 3, 0)], loop: false },
+    // REVISI GERBANG: patroli lurus di TENGAH jalan prosesi di balik Gerbang Ishtar dihapus (menghalangi jalan masuk)
   ];
   // REVISI URUK HD v3: BANGSAWAN menyeberangi 6 jembatan lengkung kanal (berhenti & membungkuk ke puncak istana)
   const noble: Route[] = RING_BRIDGES.filter((a) => a !== 0).map((a) => ({
