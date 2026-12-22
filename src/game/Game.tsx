@@ -999,8 +999,10 @@ function Scene({
       const cg = world.takeCompile();
       if (cg) for (const g of cg) gl.compile(g, c, scene);
     });
-    // lobby: sisa musuh/efek dari run sebelumnya tidak ikut tampil di pemandangan Uruk
-    ents.root.visible = !lobby || game.enemies.length === 0;
+    // REVISI PERFORMA (audit WebGL): di lobby SELURUH grup entitas tempur (pool monster, rig bos, senjata, efek)
+    //  disembunyikan & tidak di-update. Dulu `!lobby || enemies.length === 0` selalu TRUE di lobby → ±500 draw call
+    //  dan ±2 juta segitiga tersembunyi ikut digambar di belakang pemandangan Uruk.
+    ents.root.visible = !lobby;
     kingFx.root.visible =
       bossFx.root.visible =
       regionFx.root.visible =
@@ -1009,7 +1011,7 @@ function Scene({
       pyroFx.root.visible =
       heracleFx.root.visible =
         !lobby;
-    guard("entities", () => ents.update(game, dt, t, pxScale));
+    if (!lobby) guard("entities", () => ents.update(game, dt, t, pxScale));
     // Jelajah Uruk: efek bos/latihan tidak pernah dipakai; efek hero dilewati setelah 2 dtk tanpa aksi tempur.
     const exploring = !lobby && !!game.explore;
     const busy =
@@ -1027,8 +1029,9 @@ function Scene({
       input.burst ||
       game.heroes.some((h) => h.eT > 0 || h.qT > 0);
     exploreQuiet.current = exploring && !busy ? exploreQuiet.current + dt : 0;
-    const skipBoss = exploring;
-    const skipHero = exploring && exploreQuiet.current > 2;
+    // REVISI PERFORMA: manager efek bos & jurus dibekukan di LOBBY dan saat jelajah santai (tanpa pertempuran)
+    const skipBoss = lobby || exploring;
+    const skipHero = lobby || (exploring && exploreQuiet.current > 2);
     if (skipBoss) kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = enkiduFx.root.visible = gobStormFx.root.visible = clashFx.root.visible = eaStrikeFx.root.visible = false;
     if (skipHero) dendroFx.root.visible = hydroFx.root.visible = pyroFx.root.visible = heracleFx.root.visible = gilEaFx.root.visible = gilMeroFx.root.visible = anaFrostFx.root.visible = false;
     if (!skipBoss) {
