@@ -402,7 +402,8 @@ export function createUrukLife(detail: number): UrukLife {
     lat?: number;
   };
   const npcs: Npc[] = [];
-  const budget = Math.round(90 + 70 * detail);
+  // REVISI v23: warga sedikit dikurangi (90+70·detail → 64+46·detail) — kota tetap ramai di sekitar pemain
+  const budget = Math.round(64 + 46 * detail);
   const totalLen = walkP.reduce((a, p) => a + p.len, 0);
   walkP.forEach((p, i) => {
     const n = Math.max(1, Math.round((budget * p.len) / totalLen));
@@ -605,6 +606,12 @@ export function createUrukLife(detail: number): UrukLife {
     ),
   };
   const col = new THREE.Color();
+  // REVISI v23: warna tiap warga disimpan → instans DIPADATKAN tiap frame (hanya warga terlihat yang digambar)
+  const cSkin = new Uint32Array(N),
+    cCloth = new Uint32Array(N),
+    cHair = new Uint32Array(N),
+    cHair2 = new Uint32Array(N),
+    cLoad = new Uint32Array(N);
   {
     let iM = 0,
       iW = 0,
@@ -618,6 +625,9 @@ export function createUrukLife(detail: number): UrukLife {
         hr = HAIR[Math.floor(r() * HAIR.length)]!;
       I.head.setColorAt(i, col.setHex(skin));
       I.face.setColorAt(i, col.setHex(0x26190f));
+      cSkin[i] = skin;
+      cCloth[i] = cl;
+      cHair[i] = hr;
       for (const k of [0, 1]) {
         I.leg.setColorAt(i * 2 + k, col.setHex(skin));
         I.arm.setColorAt(i * 2 + k, col.setHex(skin));
@@ -628,11 +638,15 @@ export function createUrukLife(detail: number): UrukLife {
         iW++;
       } else {
         I.kilt.setColorAt(iM, col.setHex(cl));
-        I.hairM.setColorAt(iM, col.setHex(r() < 0.3 ? 0xe8e0cc : hr));
+        cHair2[i] = r() < 0.3 ? 0xe8e0cc : hr;
+        I.hairM.setColorAt(iM, col.setHex(cHair2[i]!));
         I.beard.setColorAt(iM, col.setHex(hr));
         iM++;
       }
-      if (n.load) I.load.setColorAt(iL++, col.setHex(LOADC[Math.floor(r() * LOADC.length)]!));
+      if (n.load) {
+        cLoad[i] = LOADC[Math.floor(r() * LOADC.length)]!;
+        I.load.setColorAt(iL++, col.setHex(cLoad[i]!));
+      }
     });
   }
 
@@ -982,11 +996,14 @@ export function createUrukLife(detail: number): UrukLife {
     vcz = 0,
     primed = false;
   const NPC_R2 = NPC_ACTIVE_R * NPC_ACTIVE_R;
-  const seen = (x: number, z: number) => {
+  // REVISI v23: jarak gambar warga 48 → 32 m (NPC_ACTIVE_R); prajurit tembok & kereta tetap sampai 90 m
+  const FAR_UNIT2 = 90 * 90;
+  const seen = (x: number, z: number, r2 = NPC_R2) => {
     const dx = x - vcx,
       dz = z - vcz,
       d2 = dx * dx + dz * dz;
-    if (!primed) return true;
+    if (!primed) return d2 < r2;
+    if (d2 > r2) return false;
     if (d2 < 196) return true;
     // LOD jarak: NPC jauh tetap BERJALAN (posisi dihitung tiap frame), hanya matriksnya diperbarui bergiliran
     if (d2 > FAR2 && (frame + slot) % 3 !== 0) return false;
@@ -996,7 +1013,6 @@ export function createUrukLife(detail: number): UrukLife {
   };
   let slot = 0;
   const FAR2 = 120 * 120;
-  void NPC_R2;
   return {
     group,
     update(t, dt, cam, camF, camS) {
@@ -1043,7 +1059,7 @@ export function createUrukLife(detail: number): UrukLife {
         slot = si;
         const idx = si++,
           bi = p.blue ? iBlue++ : iRed++;
-        if (!seen(q.x, q.z)) continue; // tak terlihat: matriks dilewati (gerak tetap berjalan)
+        if (!seen(q.x, q.z, FAR_UNIT2)) continue; // tak terlihat: matriks dilewati (gerak tetap berjalan)
         // langkah: 1 siklus kaki = 2 langkah ±0.5 m → fase = jarak / 0.16 (kaki menapak, tidak meluncur)
         const ph = p.u / 0.16 + p.ph;
         const sw = Math.sin(ph) * 0.45;
@@ -1077,7 +1093,10 @@ export function createUrukLife(detail: number): UrukLife {
         const q = pathAt(c.path, c.u, c.dir);
         c.yaw = angLerp(c.yaw, q.yaw, Math.min(1, step * 3));
         slot = 0;
-        if (!seen(q.x, q.z)) continue;
+        // REVISI v23: kereta di luar jangkauan DISEMBUNYIKAN (dulu tetap digambar membeku → draw call terbuang)
+        const cv = seen(q.x, q.z, FAR_UNIT2);
+        c.root.visible = cv;
+        if (!cv) continue;
         c.root.position.set(q.x, q.y, q.z);
         c.root.rotation.y = c.yaw;
         const gait = c.u * 2.6;
@@ -1091,7 +1110,8 @@ export function createUrukLife(detail: number): UrukLife {
         iW = 0,
         iL = 0,
         iB = 0,
-        iS = 0;
+        iS = 0,
+        cN = 0;
       for (let i = 0; i < N; i++) {
         const n = npcs[i]!;
         let sw = 0,
@@ -1178,14 +1198,24 @@ export function createUrukLife(detail: number): UrukLife {
         }
         // NPC tak terlihat → indeks instans tetap dimajukan, matriks dilewati (posisi tetap dihitung di atas)
         slot = i;
-        if (!seen(n.x, n.z)) {
-          if (n.fem) iW++;
-          else iM++;
-          if (n.load) iL++;
-          if (n.kind === 5) iB++;
-          else if (n.kind === 6) iS++;
-          continue;
+        // REVISI v23 (LAG): warga tak terlihat / > 32 m TIDAK digambar sama sekali — instans dipadatkan (dulu
+        //  matriks lamanya tetap digambar di posisi beku → ratusan ribu segitiga terbuang tiap frame)
+        if (!seen(n.x, n.z)) continue;
+        const ci = cN++;
+        I.head.setColorAt(ci, col.setHex(cSkin[i]!));
+        for (let k = 0; k < 2; k++) {
+          I.leg.setColorAt(ci * 2 + k, col);
+          I.arm.setColorAt(ci * 2 + k, col);
         }
+        if (n.fem) {
+          I.gown.setColorAt(iW, col.setHex(cCloth[i]!));
+          I.hairW.setColorAt(iW, col.setHex(cHair[i]!));
+        } else {
+          I.kilt.setColorAt(iM, col.setHex(cCloth[i]!));
+          I.hairM.setColorAt(iM, col.setHex(cHair2[i]!));
+          I.beard.setColorAt(iM, col.setHex(cHair[i]!));
+        }
+        if (n.load) I.load.setColorAt(iL, col.setHex(cLoad[i]!));
         const s = n.sc;
         _q.setFromAxisAngle(_up, n.yaw);
         _m.compose(_p.set(n.x, n.y + bob, n.z), _q, _s.set(s, s, s));
@@ -1205,17 +1235,18 @@ export function createUrukLife(detail: number): UrukLife {
           I.beard.setMatrixAt(iM, _m2);
           iM++;
         }
-        I.head.setMatrixAt(i, _m2);
-        I.face.setMatrixAt(i, _m2);
+        I.head.setMatrixAt(ci, _m2);
+        I.face.setMatrixAt(ci, _m2);
         if (n.load) I.load.setMatrixAt(iL++, _m2);
         if (n.kind === 5) {
           // sapu diayun kiri-kanan di depan kaki
-          const sw2 = Math.sin(t * 2.4 + n.ph) * 0.55;
+          // REVISI v23: sapu DIGENGGAM — gagang melewati tangan (±1 m di depan dada), ujung ijuk menyapu tanah di depan
+          //  kaki dan diayun kiri-kanan dari pinggang (dulu sapu melayang terpisah dari tangan)
+          const sw2 = Math.sin(t * 2.4 + n.ph) * 0.38;
           _r.copy(_m)
-            .multiply(_t.makeTranslation(0, 0, 0.42))
             .multiply(_t.makeRotationY(sw2))
-            .multiply(_t.makeTranslation(0, 0.02, 0.25))
-            .multiply(_t.makeRotationX(0.55));
+            .multiply(_t.makeTranslation(0, 0.3, 1.0 / n.sc))
+            .multiply(_t.makeRotationX(-0.6));
           I.broom.setMatrixAt(iB++, _r);
         } else if (n.kind === 6) I.sash.setMatrixAt(iS++, _m2);
         for (let k = 0; k < 2; k++) {
@@ -1224,16 +1255,25 @@ export function createUrukLife(detail: number): UrukLife {
             .copy(_m)
             .multiply(_t.makeTranslation(sd * 0.1, 0.55, 0))
             .multiply(_t.makeRotationX(sd * sw));
-          I.leg.setMatrixAt(i * 2 + k, legM);
+          I.leg.setMatrixAt(ci * 2 + k, legM);
           const armSw = n.load && k === 0 ? -2.8 : -sd * sw * 0.8 + armExtra;
           const armM = _r
             .copy(_m2)
             .multiply(_t.makeTranslation(sd * 0.25, 1.38, 0))
             .multiply(_t.makeRotationX(armSw));
           armM.multiply(_t.makeRotationZ(sd * 0.08));
-          I.arm.setMatrixAt(i * 2 + k, armM);
+          I.arm.setMatrixAt(ci * 2 + k, armM);
         }
       }
+      I.head.count = I.face.count = cN;
+      I.leg.count = I.arm.count = cN * 2;
+      I.gown.count = I.hairW.count = iW;
+      I.kilt.count = I.hairM.count = I.beard.count = iM;
+      I.load.count = iL;
+      I.broom.count = iB;
+      I.sash.count = iS;
+      for (const m of [I.head, I.leg, I.arm, I.gown, I.hairW, I.kilt, I.hairM, I.beard, I.load])
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
       for (let k = 0; k < instList.length; k++) instList[k]!.instanceMatrix.needsUpdate = true;
       primed = true;
     },
