@@ -587,6 +587,8 @@ function Scene({
   const hudT = useRef(0);
   const frames = useRef(0);
   const dark = useRef(0);
+  /** Detik tanpa aksi tempur selama Jelajah Uruk (efek tempur dilewati setelah tenang). */
+  const exploreQuiet = useRef(0);
 
   useEffect(() => {
     diagnostics = probe;
@@ -1008,41 +1010,70 @@ function Scene({
       heracleFx.root.visible =
         !lobby;
     guard("entities", () => ents.update(game, dt, t, pxScale));
-    guard("kingFx", () => kingFx.update(game, t, c));
-    guard("bossFx", () => bossFx.update(game, t));
-    guard("regionFx", () => regionFx.update(game, t, c));
-    guard("dendroFx", () => dendroFx.update(game, t, c));
-    guard("hydroFx", () => hydroFx.update(game, t, c));
-    guard("pyroFx", () => pyroFx.update(game, t, c));
-    guard("heracleFx", () => heracleFx.update(game, t, c));
-    guard("gilEaFx", () => {
-      if (lobby) gilEaFx.root.visible = false;
-      else gilEaFx.update(game, t, c);
-    });
-    guard("eaStrikeFx", () => {
-      eaStrikeFx.root.visible = !lobby;
-      if (!lobby) eaStrikeFx.update(game, t);
-    });
-    guard("enkiduFx", () => {
-      enkiduFx.root.visible = !lobby && !!game.practice;
-      if (!lobby) enkiduFx.update(game, t, dt, c);
-    });
-    guard("gobStormFx", () => {
-      if (lobby) gobStormFx.root.visible = false;
-      else gobStormFx.update(game, t, dt, c);
-    });
-    guard("clashFx", () => {
-      if (lobby || !game.practice) clashFx.root.visible = false;
-      else clashFx.update(game, t, dt, c);
-    });
-    guard("gilMeroFx", () => {
-      if (lobby) gilMeroFx.root.visible = false;
-      else gilMeroFx.update(game, t);
-    });
-    guard("anaFrostFx", () => {
-      if (lobby) anaFrostFx.root.visible = false;
-      else anaFrostFx.update(game, t, c);
-    });
+    // Jelajah Uruk: efek bos/latihan tidak pernah dipakai; efek hero dilewati setelah 2 dtk tanpa aksi tempur.
+    const exploring = !lobby && !!game.explore;
+    const busy =
+      game.fx.length > 0 ||
+      game.bfx.length > 0 ||
+      !!game.ea ||
+      !!game.gilBreak ||
+      !!game.rukkha.akasha ||
+      game.dark > 0 ||
+      input.attack ||
+      input.skill ||
+      !!input.skill2 ||
+      !!input.skill3 ||
+      !!input.skill4 ||
+      input.burst ||
+      game.heroes.some((h) => h.eT > 0 || h.qT > 0);
+    exploreQuiet.current = exploring && !busy ? exploreQuiet.current + dt : 0;
+    const skipBoss = exploring;
+    const skipHero = exploring && exploreQuiet.current > 2;
+    if (skipBoss) kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = enkiduFx.root.visible = gobStormFx.root.visible = clashFx.root.visible = eaStrikeFx.root.visible = false;
+    if (skipHero) dendroFx.root.visible = hydroFx.root.visible = pyroFx.root.visible = heracleFx.root.visible = gilEaFx.root.visible = gilMeroFx.root.visible = anaFrostFx.root.visible = false;
+    if (!skipBoss) {
+      guard("kingFx", () => kingFx.update(game, t, c));
+      guard("bossFx", () => bossFx.update(game, t));
+      guard("regionFx", () => regionFx.update(game, t, c));
+    }
+    if (!skipHero) {
+      guard("dendroFx", () => dendroFx.update(game, t, c));
+      guard("hydroFx", () => hydroFx.update(game, t, c));
+      guard("pyroFx", () => pyroFx.update(game, t, c));
+      guard("heracleFx", () => heracleFx.update(game, t, c));
+      guard("gilEaFx", () => {
+        if (lobby) gilEaFx.root.visible = false;
+        else gilEaFx.update(game, t, c);
+      });
+    }
+    if (!skipBoss) {
+      guard("eaStrikeFx", () => {
+        eaStrikeFx.root.visible = !lobby;
+        if (!lobby) eaStrikeFx.update(game, t);
+      });
+      guard("enkiduFx", () => {
+        enkiduFx.root.visible = !lobby && !!game.practice;
+        if (!lobby) enkiduFx.update(game, t, dt, c);
+      });
+      guard("gobStormFx", () => {
+        if (lobby) gobStormFx.root.visible = false;
+        else gobStormFx.update(game, t, dt, c);
+      });
+      guard("clashFx", () => {
+        if (lobby || !game.practice) clashFx.root.visible = false;
+        else clashFx.update(game, t, dt, c);
+      });
+    }
+    if (!skipHero) {
+      guard("gilMeroFx", () => {
+        if (lobby) gilMeroFx.root.visible = false;
+        else gilMeroFx.update(game, t);
+      });
+      guard("anaFrostFx", () => {
+        if (lobby) anaFrostFx.root.visible = false;
+        else anaFrostFx.update(game, t, c);
+      });
+    }
     if (game.unlockHero === KING_HERO && !isKingUnlocked()) unlockKing();
 
     // 5b. damage numbers: project each hit to the screen and move its pooled label
