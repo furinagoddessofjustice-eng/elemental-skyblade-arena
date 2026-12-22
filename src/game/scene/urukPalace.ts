@@ -597,6 +597,24 @@ export function buildPalaceComplex(
       fires,
     ),
   );
+  // ---- LANTAI TERAS: paving sandstone yang sama dengan aula & tangga (dulu puncak teras bata merah polos).
+  //  Teras 1 & 2 cukup satu lempeng (bagian tengah tertutup teras di atasnya); teras 3 berupa bingkai di luar aula
+  //  agar tidak sebidang dengan lantai aula.
+  Zg.tiers.forEach((t, i) => {
+    const y = CY + t.top - 0.02,
+      th = 0.07;
+    if (i < 2) {
+      B.box("pave", 0, 0, y, t.half * 2 - 0.3, th, t.half * 2 - 0.3, 0xf6ead6);
+      return;
+    }
+    const PH = W.PALACE.half,
+      o = t.half - 0.15,
+      bw = o - PH;
+    B.box("pave", 0, PH + bw / 2, y, bw, th, o * 2, 0xf6ead6);
+    B.box("pave", 0, -PH - bw / 2, y, bw, th, o * 2, 0xf6ead6);
+    B.box("pave", PH + bw / 2, 0, y, PH * 2, th, bw, 0xf6ead6);
+    B.box("pave", -PH - bw / 2, 0, y, PH * 2, th, bw, 0xf6ead6);
+  });
   // ---- TANGGA AGUNG: pijakan paving, bibir batu kapur, muka tegak, pagar bata-lazuardi-emas
   {
     const N = S.n;
@@ -1050,25 +1068,10 @@ export function buildThroneHallShell(
     B.box("brick", (SD.f1 + PL.f1) / 2, sc, FL - 0.3, WT, PL.h + 0.3, PL.f1 - SD.f1);
     B.box("brick", (SD.f0 + SD.f1) / 2, sc, FL + SD.h, WT, PL.h - SD.h, SD.f1 - SD.f0);
     // bingkai pintu samping: batu kapur + ambang emas
-    for (const e of [SD.f0, SD.f1]) B.box("lime", e, sd * (H + 0.05), FL, 1.0, SD.h, WT + 0.5);
-    B.box(
-      "lime",
-      (SD.f0 + SD.f1) / 2,
-      sd * (H + 0.05),
-      FL + SD.h,
-      SD.f1 - SD.f0 + 1.4,
-      1.0,
-      WT + 0.6,
-    );
-    B.box(
-      "gold",
-      (SD.f0 + SD.f1) / 2,
-      sd * (H + 0.05),
-      FL + SD.h + 1.0,
-      SD.f1 - SD.f0 + 1.6,
-      0.2,
-      WT + 0.7,
-    );
+    // Bingkai berdiri DI LUAR bukaan (lebar jalan tetap SD.f1 − SD.f0); sumbu s = tebal dinding, sumbu f = sepanjang dinding.
+    for (const e of [SD.f0 - 0.5, SD.f1 + 0.5]) B.box("lime", e, sd * (H - WT / 2), FL, WT + 0.5, SD.h, 1.0);
+    B.box("lime", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h, WT + 0.6, 1.0, SD.f1 - SD.f0 + 2.0);
+    B.box("gold", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h + 1.0, WT + 0.7, 0.2, SD.f1 - SD.f0 + 2.2);
   }
   // --- fasad luar: penopang, panel glasir, jendela, lis lazuardi-emas & gerigi
   const faces: [number, number][] = [
@@ -1105,8 +1108,11 @@ export function buildThroneHallShell(
   B.box("gold", 0, 0, FL + PL.h - 1.2, H * 2 + 0.7, 0.25, H * 2 + 0.7);
   // alas sandstone di kaki dinding luar (hanya keliling — lantai aula tetap tepat di FL)
   B.box("sand", PL.f0 - 0.2, 0, FL - 0.2, H * 2 + 0.4, 1.0, 0.4, 0xf8ecd8);
-  for (const sd of [-1, 1])
-    B.box("sand", 0, sd * (H + 0.2), FL - 0.2, 0.4, 1.0, H * 2 + 0.4, 0xf8ecd8);
+  // Alas samping dipotong di depan pintu samping agar tidak menjadi ambang setinggi lutut.
+  for (const sd of [-1, 1]) {
+    B.box("sand", (PL.f0 - 0.2 + SD.f0 - 1) / 2, sd * (H + 0.2), FL - 0.2, 0.4, 1.0, SD.f0 - 1 - (PL.f0 - 0.2), 0xf8ecd8);
+    B.box("sand", (SD.f1 + 1 + PL.f1 + 0.2) / 2, sd * (H + 0.2), FL - 0.2, 0.4, 1.0, PL.f1 + 0.2 - (SD.f1 + 1), 0xf8ecd8);
+  }
   // --- MENARA SUDUT (6 × 6 m)
   const fireAt: [number, number, number][] = [];
   for (const ef of [PL.f0, PL.f1])
