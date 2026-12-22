@@ -280,7 +280,10 @@ export function buildUrukCity(
         vPos.set([x, y, z], k * 3);
         vCol.set([cr / 9, cg / 9, cb / 9], k * 3);
         vW.set([w3[0]! / 9, w3[1]! / 9, w3[2]! / 9], k * 3);
-        vUv.set([x, z], k * 2);
+        // REVISI v23 (PAVING SIMETRIS): UV tekstur pelataran dulu pakai koordinat DUNIA (x, z) — kota diputar CITY_ROT
+        //  sehingga pola ubin di sekitar istana miring & tidak simetris. Kini UV = koordinat lokal kota (f, s) berpusat
+        //  di istana → garis ubin sejajar tembok istana & parit, simetris kiri-kanan, sama rapi dengan paving luar parit.
+        vUv.set([f, sv], k * 2);
         // pasir gurun terbuka di luar tembok (bukan ladang/parit/jalan/air kota) → digambar dengan material gurun arena
         if (Math.hypot(f, sv) > W.WALL_R + 9 && soilN === 0 && w3[1] === 0 && w3[2] === 0 && !wet)
           outer[k] = 1;
@@ -1138,12 +1141,24 @@ export function buildUrukCity(
         const [uff, uss] = ofF(h.d * 0.08, 0);
         win(uff, uss, top + h.up * 0.35, 0.5, 0.7, cf, sn);
       } else if (h.v < 0.4) {
-        // tenda atap
+        // tenda atap — REVISI v23 (ATAP MELAYANG): kain dulu mengambang 1.9 m di atas atap TANPA penyangga.
+        //  Kini berdiri di atas 4 tiang kayu cedar + palang, dan kain sedikit diturunkan (2.1 m dari atap).
         const TC = [0x9a2a22, 0xd8c8a0, 0x2a4a8a];
+        const aw = h.w * 0.65,
+          ad = h.d * 0.65;
+        for (const eu of [-1, 1])
+          for (const ev of [-1, 1]) {
+            const [pf, ps] = ofF(eu * (ad / 2 - 0.12), ev * (aw / 2 - 0.12));
+            ybox(pf, ps, top, 0.14, 1.95, 0.14, h.yaw, 0x5a3e24);
+          }
+        for (const eu of [-1, 1]) {
+          const [bf, bs] = ofF(eu * (ad / 2 - 0.12), 0);
+          ybox(bf, bs, top + 1.8, aw - 0.1, 0.12, 0.12, h.yaw, 0x4a3220);
+        }
         ybox(
           h.f,
           h.s,
-          top + 1.9,
+          top + 1.92,
           h.w * 0.65,
           0.08,
           h.d * 0.65,
