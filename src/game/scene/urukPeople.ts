@@ -366,9 +366,11 @@ function guardParts(tunic: number) {
   return { body, head, arm };
 }
 /** Radius NPC aktif (m): di luar ini animasi warga/prajurit tidak dihitung. */
-export const NPC_ACTIVE_R = 48;
+/** REVISI v23: radius aktif NPC/penjaga 48 → 32 m (lebih ringan; di luar itu ditutup kabut & bangunan) */
+export const NPC_ACTIVE_R = 32;
 /** Tinggi Enkidu di kota (m). */
-const CITY_ENKIDU_H = 2.4;
+/** tinggi tubuh terlihat Enkidu di kota = tinggi tubuh Gilgamesh (diukur ±2.16 m) */
+const CITY_ENKIDU_H = 2.18;
 export interface GuardPosts {
   group: THREE.Group;
   update(t: number, cam: THREE.Vector3): void;
@@ -422,7 +424,7 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
           const dx = cam.x - x,
             dz = cam.z - z,
             dist = Math.hypot(dx, dz);
-          // Distance culling: penjaga > 48 m membeku di pose terakhir (tanpa hitung matriks tiap frame).
+          // Distance culling: penjaga > 32 m membeku di pose terakhir (tanpa hitung matriks tiap frame).
           if (ready && dist > NPC_ACTIVE_R) continue;
           // hormat: tiap ±11 dtk mengangkat tombak ke depan & menunduk sedikit
           const c = (t + id * 2.7) % 11;
@@ -488,10 +490,25 @@ export function cityEnkidu(
   // Setinggi hero yang dimainkan (≈ 2.4 m), bukan ukuran bos. Skala bawaan rig (1.25) ikut dihitung —
   // dulu skala itu tertimpa sehingga Enkidu hanya ±1.5 m dan tampak sangat kecil saat jalan-jalan.
   rig.root.updateMatrixWorld(true);
-  const bb = new THREE.Box3().setFromObject(rig.root);
-  const h0 = Math.max(0.5, bb.max.y - bb.min.y);
-  const SC = rig.root.scale.y * (CITY_ENKIDU_H / h0);
+  // REVISI v23 (ENKIDU KECIL): dulu tinggi diukur dari Box3 SELURUH rig — termasuk rantai/portal/efek yang disembunyikan
+  //  (−0.5…2.9 m) → skala dikira sudah besar, padahal tubuh yang terlihat hanya ±1.8 m. Kini hanya mesh TERLIHAT yang
+  //  diukur, lalu tubuh disetarakan dengan Gilgamesh (±2.16 m) dan telapak kaki diletakkan tepat di tanah.
+  const vb = new THREE.Box3(),
+    tb = new THREE.Box3();
+  rig.root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return;
+    o.geometry.computeBoundingBox();
+    tb.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld);
+    vb.union(tb);
+  });
+  if (vb.isEmpty()) vb.setFromObject(rig.root);
+  const h0 = Math.max(0.5, vb.max.y - vb.min.y);
+  const kS = CITY_ENKIDU_H / h0;
+  const SC = rig.root.scale.y * kS;
+  const FOOT_Y = -(vb.min.y - rig.root.position.y) * kS;
   rig.root.scale.setScalar(SC);
+  rig.root.position.y = FOOT_Y;
   // cahaya hijau berpindah tempat: tiang cahaya + cincin di tanah + kilau
   const glow = glowSprite(0x7dffa0, 1, 0);
   glow.userData["fire"] = true;
@@ -606,7 +623,7 @@ export function cityEnkidu(
       }
       rig.update(fake, t, dt);
       Object.assign(V, saved);
-      rig.root.position.set(0, 0, 0);
+      rig.root.position.set(0, FOOT_Y, 0);
       glow.position.set(0, 1.2, 0);
       glow.material.opacity = fx * 0.9 + 0.06 * vis;
       glow.scale.set(2.2 + fx * 2, 3.2 + fx * 4, 1);
