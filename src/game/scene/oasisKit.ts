@@ -137,24 +137,119 @@ export function fireTextures() {
   }
   _fireTex = out; return out;
 }
+// REVISI PERFORMA (audit WebGL): dulu tiap api = 3 Sprite dengan material sendiri (lidah luar, inti, pendar) + 1 fungsi
+//  animasi CPU per api → ±115 api di Uruk/oasis = ±345 draw call & ratusan pergantian tekstur tiap frame.
+//  Kini SEMUA api dalam satu induk digambar BATCH: 1 draw call untuk lidah api + 1 untuk pendar, dianimasikan di GPU
+//  (pergantian bingkai acak, denyut & goyangan sama seperti sebelumnya). Tampilan & tanda tangan addFire() tidak berubah.
+const FIRE_VS = /* glsl */ `
+  attribute vec3 aPos; attribute vec4 aData; // aData: size, phase, kind (0 luar, 1 inti, 2 pendar), unused
+  uniform float uT;
+  varying vec2 vUv; varying float vA; varying float vFrame;
+  #include <common>
+  #include <fog_pars_vertex>
+  void main() {
+    float size = aData.x, ph = aData.y, kind = aData.z;
+    float q = 1.0 + sin(uT * 13.0 + ph) * 0.08 + sin(uT * 29.0 + ph * 2.0) * 0.05;
+    vec2 sc; vec2 c; float rot = 0.0;
+    if (kind < 0.5) { sc = vec2(size * 0.55 * (2.0 - q), size * q); c = vec2(0.5, 0.07); rot = sin(uT * 2.1 + ph) * 0.07; vA = 0.95; }
+    else if (kind < 1.5) { sc = vec2(size * 0.34 * (2.0 - q), size * 0.62 * (0.9 + q * 0.1)); c = vec2(0.5, 0.07); rot = sin(uT * 2.1 + ph) * 0.042; vA = 0.9; }
+    else { sc = vec2(size * 3.2, size * 2.6); c = vec2(0.5, 0.5); vA = 0.18 + sin(uT * 9.0 + ph) * 0.04; }
+    // bingkai acak berganti tiap ±0.07–0.13 dtk (inti selalu 2 bingkai dari lidah luar)
+    float slot = floor(uT * 10.0 + ph * 3.7);
+    float fr = mod(floor(fract(sin(slot * 12.9898 + ph * 78.233) * 43758.5453) * 4.0) + (kind > 0.5 ? 2.0 : 0.0), 4.0);
+    vFrame = fr; vUv = uv;
+    vec3 wsc = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(aPos, 1.0);
+    vec2 p = (uv - c) * sc * wsc.xy;
+    float cr = cos(rot), sr = sin(rot);
+    mvPosition.xy += vec2(cr * p.x - sr * p.y, sr * p.x + cr * p.y);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+const FIRE_FS = /* glsl */ `
+  uniform sampler2D uMap; uniform vec3 uColor; uniform float uAtlas;
+  varying vec2 vUv; varying float vA; varying float vFrame;
+  #include <common>
+  #include <fog_pars_fragment>
+  void main() {
+    vec2 uv = uAtlas > 0.5 ? vec2((vUv.x + vFrame) * 0.25, vUv.y) : vUv;
+    vec4 tx = texture2D(uMap, uv);
+    gl_FragColor = vec4(tx.rgb * uColor, tx.a * vA);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+let _fireAtlas: THREE.CanvasTexture | null = null;
+let _haloTex: THREE.Texture | null = null;
+function fireAtlas() {
+  if (_fireAtlas) return _fireAtlas;
+  const tex = fireTextures();
+  const cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 128;
+  const x = cv.getContext("2d")!;
+  tex.forEach((t, i) => x.drawImage(t.image as HTMLCanvasElement, i * 64, 0));
+  _fireAtlas = new THREE.CanvasTexture(cv);
+  _fireAtlas.colorSpace = THREE.SRGBColorSpace;
+  _fireAtlas.userData["shared"] = true;
+  return _fireAtlas;
+}
+type FireBatch = { pos: number[]; data: number[]; mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry };
+const _batches = new WeakMap<THREE.Object3D, { flame: FireBatch; halo: FireBatch }>();
+function makeBatch(parent: THREE.Object3D, anim: ((t: number) => void)[], halo: boolean, uT: { value: number }): FireBatch {
+  const geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  quad.translate(0.5, 0.5, 0); // uv == posisi sudut 0..1
+  geo.index = quad.index;
+  geo.setAttribute("position", quad.attributes["position"]!);
+  geo.setAttribute("uv", quad.attributes["uv"]!);
+  geo.instanceCount = 0;
+  if (halo && !_haloTex) _haloTex = glowSprite(0xffffff, 1).material.map;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      { uMap: { value: null }, uColor: { value: new THREE.Color(halo ? 0xff9a40 : 0xffffff) }, uAtlas: { value: halo ? 0 : 1 } },
+    ]),
+    vertexShader: FIRE_VS,
+    fragmentShader: FIRE_FS,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: !halo,
+  });
+  mat.uniforms["uMap"]!.value = halo ? _haloTex : fireAtlas();
+  mat.uniforms["uT"] = uT;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = halo ? 3 : 0;
+  mesh.name = halo ? "fire-halo-batch" : "fire-batch";
+  mesh.userData["fire"] = true;
+  // pendar ikut diredupkan siang hari oleh oasisArena (dulu Sprite pendar masuk daftar `glows`)
+  if (halo) mesh.userData["fireHalo"] = mat.uniforms["uColor"]!.value;
+  parent.add(mesh);
+  return { pos: [], data: [], mesh, geo };
+}
+function pushFire(b: FireBatch, x: number, y: number, z: number, size: number, ph: number, kind: number) {
+  b.pos.push(x, y, z);
+  b.data.push(size, ph, kind, 0);
+  const n = b.pos.length / 3;
+  b.geo.setAttribute("aPos", new THREE.InstancedBufferAttribute(new Float32Array(b.pos), 3));
+  b.geo.setAttribute("aData", new THREE.InstancedBufferAttribute(new Float32Array(b.data), 4));
+  b.geo.instanceCount = n;
+}
 /** Pasang api di (x,y,z) = dasar api (permukaan mangkuk/obor). size ≈ tinggi api. */
 export function addFire(parent: THREE.Object3D, anim: ((t: number) => void)[], x: number, y: number, z: number, size: number, halo = true) {
-  const tex = fireTextures();
-  const mk = (sc: number, op: number) => {
-    const m = new THREE.SpriteMaterial({ map: tex[0]!, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
-    const s2 = new THREE.Sprite(m); s2.center.set(0.5, 0.07); s2.position.set(x, y, z); s2.scale.set(size * 0.55 * sc, size * sc, 1);
-    s2.userData["fire"] = true; parent.add(s2); return s2;
-  };
-  const outer = mk(1, 0.95), inner = mk(0.62, 0.9);
-  let hz: THREE.Sprite | null = null;
-  if (halo) { hz = glowSprite(0xff9a40, 1, 0.22); hz.position.set(x, y + size * 0.45, z); hz.scale.set(size * 3.2, size * 2.6, 1); parent.add(hz); }
+  let B = _batches.get(parent);
+  if (!B) {
+    const uT = { value: 0 };
+    B = { flame: makeBatch(parent, anim, false, uT), halo: makeBatch(parent, anim, true, uT) };
+    _batches.set(parent, B);
+    anim.push((t) => {
+      uT.value = t;
+    });
+  }
   const ph = Math.random() * 100;
-  let fr = 0, next = 0;
-  anim.push((t) => {
-    if (t > next) { fr = (fr + 1 + Math.floor(Math.random() * 3)) % 4; outer.material.map = tex[fr]!; inner.material.map = tex[(fr + 2) % 4]!; next = t + 0.07 + Math.random() * 0.06; }
-    const q = 1 + Math.sin(t * 13 + ph) * 0.08 + Math.sin(t * 29 + ph * 2) * 0.05;
-    outer.scale.set(size * 0.55 * (2 - q), size * q, 1); inner.scale.set(size * 0.34 * (2 - q), size * 0.62 * (0.9 + q * 0.1), 1);
-    outer.material.rotation = Math.sin(t * 2.1 + ph) * 0.07; inner.material.rotation = outer.material.rotation * 0.6;
-    if (hz) hz.material.opacity = 0.18 + Math.sin(t * 9 + ph) * 0.04;
-  });
+  pushFire(B.flame, x, y, z, size, ph, 0);
+  pushFire(B.flame, x, y, z, size, ph, 1);
+  if (halo) pushFire(B.halo, x, y + size * 0.45, z, size, ph, 2);
 }
