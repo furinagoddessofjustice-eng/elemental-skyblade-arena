@@ -1,5 +1,5 @@
 // ARENA LATIHAN (bukan story) — panel lobby, papan damage di layar, dan cincin Energi Ea Gilgamesh.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { L } from "./i18nGame";
 import { useSettings } from "./settings";
 import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Map as MapIcon, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
@@ -296,9 +296,28 @@ function mapRiver(sc: (x: number, z: number) => [number, number]) {
   _mapRiver = pts.filter((_, i) => i % 6 === 0).map(([x, z], i) => { const [a, b] = sc(x, z); return `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`; }).join(" ");
   return _mapRiver;
 }
+/** REVISI v23: dialog NPC hanya tampil SEKILAS (±3.2 dtk lalu memudar) — dulu menempel selama pemain di dekat NPC
+ *  sehingga menutupi layar di istana. Kalimat yang sama tidak diulang sebelum 12 dtk berlalu. */
+function useBriefTalk(text: string | null | undefined) {
+  const [shown, setShown] = useState<{ text: string; on: boolean } | null>(null);
+  const last = useRef<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!text) return;
+    const now = performance.now();
+    const prev = last.current.get(text);
+    if (prev !== undefined && now - prev < 12000) return;
+    last.current.set(text, now);
+    setShown({ text, on: true });
+    const a = window.setTimeout(() => setShown((v) => (v && v.text === text ? { text, on: false } : v)), 3200);
+    const b = window.setTimeout(() => setShown((v) => (v && v.text === text ? null : v)), 3800);
+    return () => { window.clearTimeout(a); window.clearTimeout(b); };
+  }, [text]);
+  return shown;
+}
 export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   useSettings((st) => st.lang);
   const [map, setMap] = useState(true);
+  const talk = useBriefTalk(e.talk);
   const S = 128, k = S / (EXPLORE_R * 2 + 20);
   const sc = (x: number, z: number): [number, number] => [S / 2 + x * k, S / 2 + z * k];
   const [cx, cz] = sc(CX, CZ), [px, pz] = sc(e.x, e.z), [ox, oz] = sc(0, 0);
@@ -308,7 +327,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
     <>
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex flex-col items-center gap-1 px-4">
         <span className="rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow">{L(e.zone)}</span>
-        {e.talk && <span className="max-w-md rounded-xl border border-primary-foreground/20 bg-ink/80 px-3 py-1.5 text-center text-[11px] leading-snug text-primary-foreground shadow-lg">{L(e.talk)}</span>}
+        {talk && <span className={`max-w-sm rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-center text-[10px] leading-snug text-primary-foreground shadow-lg transition-opacity duration-500 ${talk.on ? "opacity-100" : "opacity-0"}`}>{L(talk.text)}</span>}
       </div>
       <div className="pointer-events-auto absolute right-2 top-24 z-20 flex flex-col items-end gap-1.5">
         <button type="button" onClick={() => setMap((v) => !v)} className="flex items-center gap-1 rounded-md border border-sky-300/40 bg-ink/75 px-2 py-1 text-[9px] font-bold text-sky-100 active:scale-95">
