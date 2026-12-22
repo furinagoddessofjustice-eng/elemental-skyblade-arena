@@ -17,7 +17,7 @@ import { cone, cyl, sph, outline, type V3 } from "./builders";
 import { merge, put, rng } from "./oasisKit";
 import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
-import { cityEnkidu, guardPosts, siduriRig } from "./urukPeople";
+import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -949,11 +949,16 @@ export function createUrukLife(detail: number): UrukLife {
   const instList = Object.values(I);
   /** REVISI v25: titik (x,z) terlihat kamera? (dekat = selalu; selain itu di dalam kerucut pandang ±115° yang longgar) */
   let vcx = 0,
-    vcz = 0;
+    vcz = 0,
+    primed = false;
+  const NPC_R2 = NPC_ACTIVE_R * NPC_ACTIVE_R;
   const seen = (x: number, z: number) => {
     const dx = x - vcx,
       dz = z - vcz,
       d2 = dx * dx + dz * dz;
+    if (!primed) return true;
+    // Distance culling: NPC > 48 m tidak dihitung ulang (matriks tulang, langkah & ayunan tangan dibekukan).
+    if (d2 > NPC_R2) return false;
     if (d2 < 196 || !W.urukView.set) return true;
     const dot = dx * W.urukView.dx + dz * W.urukView.dz;
     return dot > -0.42 * Math.sqrt(d2);
@@ -1170,6 +1175,7 @@ export function createUrukLife(detail: number): UrukLife {
         }
       }
       for (let k = 0; k < instList.length; k++) instList[k]!.instanceMatrix.needsUpdate = true;
+      primed = true;
     },
   };
 }
