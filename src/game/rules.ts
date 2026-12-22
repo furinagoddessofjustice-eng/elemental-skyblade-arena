@@ -34,7 +34,7 @@ export function elementalReaction(aura: number, incoming: number) {
   if ((aura === 0 && incoming === 3) || (aura === 3 && incoming === 0))
     return "superconduct" as const;
   if ((aura === 1 && incoming === 2) || (aura === 2 && incoming === 1)) return "shatter" as const;
-  // REVISI Rukkhadevata (Dendro, indeks 8) — reaksi Dendro khusus per elemen pasangan:
+  // Rukkhadevata (Dendro, indeks 8) — reaksi Dendro khusus per elemen pasangan:
   //   + Electro (Pierro, 3) = SPREAD · + Air (Firman, 9) = LUNAR BLOOM (auto kritikal) · + Api = BURGEON
   //   + Angin (Arthur, 5) = STELLAR SWIRL · + Tanah (Ali, 7) = LUNAR CRYSTALLIZE · + Cryo/Holy/Obsidian = DENDRO BLOOM
   if (aura === 8 || incoming === 8) {
@@ -83,7 +83,7 @@ export const REACTION_LABEL: Record<string, { text: string; c: number }> = {
   torrent: { text: "TORRENT", c: 10 },
 };
 /**
- * REVISI REGION BARU: 10 lantai per region —
+ * 10 lantai per region —
  * 1-10 Es, 11-20 Lava, 21-30 NUSANTARA, 31-40 JEPANG, 41-50 Tiongkok, 51-60 Persia, 61 Uruk (Gilgamesh).
  * Nilai zona (dipakai model mob, AI & audio) TETAP: 0 Es, 1 Lava, 2 Tiongkok, 3 Persia, 4 Uruk, 5 Nusantara, 6 Jepang.
  */
@@ -108,7 +108,7 @@ export function regionPos(stage: number) {
 export const FLOORS_PER_ZONE = 10;
 /**
  * Lantai padat (1-61) → lantai "setara" pada kurva lama (1-101). Dipakai HANYA untuk kurva kesulitan.
- * REVISI: kurva kini disebar rata ke 60 lantai (Lantai 10≈16, 30≈50, 60=100, 61=101) supaya tidak melonjak.
+ * kurva kini disebar rata ke 60 lantai (Lantai 10≈16, 30≈50, 60=100, 61=101) supaya tidak melonjak.
  */
 export function legacyWave(stage: number) {
   if (stage >= 61) return 101;
@@ -161,7 +161,7 @@ export const WORLD_ATTACKS = [
     "",
     "NUKE: Meteor Lava Raksasa",
   ],
-  // REVISI Lantai 75: Qin Shi Huang — indeks dipakai langsung oleh qinAI (engine.ts), 3 skill per fase.
+  // Qin Shi Huang — indeks dipakai langsung oleh qinAI (engine.ts), 3 skill per fase.
   [
     "Heavenly Hand of Defense",
     "Tortoise Ripple",
@@ -173,7 +173,7 @@ export const WORLD_ATTACKS = [
     "Goujian's Parry & Riposte",
     "Sovereign's Judgment",
   ],
-  // REVISI Lantai 100: Cyrus the Great — indeks dipakai langsung oleh cyrusAI (engine.ts), 3 skill per fase.
+  // Cyrus the Great — indeks dipakai langsung oleh cyrusAI (engine.ts), 3 skill per fase.
   [
     "Solar Akinakes Combo",
     "Immortal Phalanx",
@@ -552,14 +552,14 @@ export const WORLD_NUKES = [
 ] as const;
 /** Organic World Boss outlines are shared verbatim by the visible floor and collision. */
 /** World Boss floors are this much wider than the regular arena; floor and collision share it. */
-/** REVISI v5: nuke World Boss 25/50 memotong 70% Max HP (true damage); nuke 75/100 = MATI bila kena. */
+/** nuke World Boss 25/50 memotong 70% Max HP (true damage); nuke 75/100 = MATI bila kena. */
 export const NUKE_HIT = { light: 0.7, lethal: 99 };
 export const WORLD_ARENA_SCALE = 1.35;
 export function organicArenaRadius(stage: number, angle: number) {
   const k = WORLD_ARENA_SCALE;
-  // REVISI: World Boss 25 diperluas (18.8 → 26) — padang salju terbuka tanpa pembatas
+  // World Boss 25 diperluas (18.8 → 26) — padang salju terbuka tanpa pembatas
   if (stage === 10) return k * (26 + Math.sin(angle * 3 + 0.4) * 1.5 + Math.cos(angle * 5) * 1.1);
-  // REVISI: kawah World Boss 50 diperluas lagi (24 → 29) — kawah terbuka tanpa pembatas
+  // kawah World Boss 50 diperluas lagi (24 → 29) — kawah terbuka tanpa pembatas
   if (stage === 20) return k * (29 + Math.sin(angle * 5 + 0.3) * 1.3 + Math.cos(angle * 3) * 0.8);
   // REGION BARU Lantai 30: Pendopo Agung Majapahit — pelataran bata merah bundar
   if (stage === 30) return k * GAJAH_ARENA_R;
@@ -578,12 +578,12 @@ export function terrainHalfWidth(stage: number, z: number) {
   if (stage === 20) return 22 - Math.abs(z) * 0.2;
   return ARENA_R;
 }
-/** REVISI: Lantai 1-24 memakai arena hutan salju yang lebih luas; lantai lain tetap ARENA_R. */
+/** Lantai 1-24 memakai arena hutan salju yang lebih luas; lantai lain tetap ARENA_R. */
 export const FROST_ARENA_R = 27;
 export function isFrostStage(stage: number) {
   return stage >= 1 && stage <= 10;
 }
-/** REVISI Lantai 26-49: arena kawah gunung berapi aktif, lebih luas lagi. */
+/** arena kawah gunung berapi aktif, lebih luas lagi. */
 export const VOLCANO_ARENA_R = 30;
 export function isVolcanoStage(stage: number) {
   return stage > 10 && stage <= 20;
@@ -640,7 +640,7 @@ export function regularArenaR(stage: number) {
 }
 export function constrainTerrain(stage: number, x: number, z: number) {
   if (stage === PRACTICE_STAGE) {
-    // REVISI JELAJAH URUK: batas dunia = padang pasir luas (tembok & sungai ditangani exploreStep di engine)
+    // batas dunia = padang pasir luas (tembok & sungai ditangani exploreStep di engine)
     if (exploreActive()) return exploreClamp(x, z);
     // ARENA LATIHAN Oasis: lingkaran super luas (5× arena biasa)
     const length = Math.hypot(x, z),
@@ -729,7 +729,7 @@ export const CAP_Q = {
 };
 /** Pierro's E: the visible singularity, pull radius and damaging centre all use this expanded reach. */
 export const VOID_E = { dur: 6, r: 9.5, damageR: 8.5, pull: 9, tick: 0.5, dmg: 24 };
-/** Pierro's Ulti (REVISI): 5 Pilar Mata Fatui dijatuhkan dari portal sihir di langit. 4 pilar besar, lalu pilar ke-5
+/** Pierro's Ulti: 5 Pilar Mata Fatui dijatuhkan dari portal sihir di langit. 4 pilar besar, lalu pilar ke-5
  *  SUPER RAKSASA dari portal yang lebih besar. Sebelum jatuh ada laser tipis ungu ke bawah (penanda arah jatuh),
  *  bekasnya retakan listrik ungu di tanah. warn = lama laser penanda, fall = lama jatuh, scale = skala pilar. */
 export const PIERRO_Q = {
@@ -760,7 +760,7 @@ export const RIN_E = {
 export const ANA_Q = { nuke: 1450, radius: 11 };
 
 /** Gilgamesh basic attack: three golden swords every 0.4 seconds. */
-/** REVISI v15: serangan biasa = 7 senjata BERBEDA beruntun dari SATU portal (pedang, tombak, flamberge, kapak, pedang
+/** serangan biasa = 7 senjata BERBEDA beruntun dari SATU portal (pedang, tombak, flamberge, kapak, pedang
  *  raksasa, tombak sabit, tombak api) — `gap` jeda antar senjata, `interval` jeda antar rentetan. */
 export const GIL_ATK = {
   swords: 7,
@@ -768,7 +768,7 @@ export const GIL_ATK = {
   interval: 0.78,
   speed: 38,
   gap: 0.075,
-  /** REVISI v19 "Raja Pahlawan": combo 5 gerakan — tiap gerakan SATU portal terbuka (posisi berbeda), Gilgamesh sendiri
+  /** combo 5 gerakan — tiap gerakan SATU portal terbuka (posisi berbeda), Gilgamesh sendiri
    *  mencabut & memegang senjatanya: 1 pedang tebas, 2 tombak tusuk, 3 kapak lompat hujam, 4 keris tebas naik,
    *  5 busur emas → laser emas tipis + knockback. `dur` = lama tiap gerakan, `hit` = fraksi saat damage, `dmg` per gerakan. */
   steps: 5,
@@ -778,7 +778,7 @@ export const GIL_ATK = {
   reach: [5.2, 7.5, 4.6, 4.8, 30] as readonly number[],
   push: 4.5,
 };
-/** REVISI v15: Gilgamesh terbang LEBIH TINGGI saat Gate of Babylon (hover 9 → 14) & damage per senjata di-nerf (250 → 165). */
+/** Gilgamesh terbang LEBIH TINGGI saat Gate of Babylon (hover 9 → 14) & damage per senjata di-nerf (250 → 165). */
 export const GIL_E = {
   portals: 150,
   weapons: 250,
@@ -800,17 +800,17 @@ export const GIL_E_CD = GIL_E.dur + GIL_E.cd;
  *  Gilgamesh melayang, mengangkat Ea yang berputar (garis merah mengalir ke Ea), lalu MENGHEMPASKAN topan aura merah-hitam
  *  berlistrik ke depan. Kerucut sepanjang `len` (sudut ±`half` rad): hantaman inti `dmg` + gelombang topan `tickDmg` tiap `tick` dtk
  *  selama `storm` dtk, mob terdorong jauh `push`. Kebal selama skill. */
-/** REVISI: T kini memakai sinematik Break Fase 3 boss sebelum hempasan — portal emas terbuka → KUNCI Ea (belum jadi) keluar & diputar
+/** T kini memakai sinematik Break Fase 3 boss sebelum hempasan — portal emas terbuka → KUNCI Ea (belum jadi) keluar & diputar
  *  → langit memerah, tirai/garis merah turun dari langit menyatu ke kunci → Ea terbentuk → hempasan. `raise` = total sinematik.
  *  CD 16 → 10 dtk, damage dinaikkan (45.000 → 90.000, tick 2.500 → 5.000). */
-/** REVISI v15 "RAUNGAN EA": sinematik kunci/tirai merah DIHAPUS — Ea langsung diangkat & berputar (`raise` 1,1 dtk) lalu MERAUNG:
+/** sinematik kunci/tirai merah DIHAPUS — Ea langsung diangkat & berputar (`raise` 1,1 dtk) lalu MERAUNG:
  *  gelombang suara-angin merah-hitam ke depan dengan petir TIPIS di area raungan (petir besar menyebar dihapus). Semua musuh di
  *  area — TERMASUK World Boss — terhempas sampai ujung arena. CD 10 dtk, damage di-nerf (130.000 → 65.000, tick 7.000 → 2.800). */
-/** REVISI v16: Raungan Ea kini topan berputar dari ujung Ea (seperti Break Fase 3 boss); damage di-nerf lagi
+/** Raungan Ea kini topan berputar dari ujung Ea (seperti Break Fase 3 boss); damage di-nerf lagi
  *  (65.000 → 42.000, tick 2.800 → 1.800). Gate of Babylon 165 → 110 per senjata, Enkidu: Tembok Babylon 330 → 220,
  *  Enuma Elish 100.000 → 80.000. */
-// REVISI v10: kolom sirkuit naik (col) → runtuh dari atas jadi 1 garis ke kunci (fall) → portal emas, Ea jadi keluar (gate) → raungan
-/** REVISI v19 T: portal di SAMPING (portal) → kunci Ea keluar (key) → digenggam & DIANGKAT (lift) → baru garis merah keluar (col)
+// kolom sirkuit naik (col) → runtuh dari atas jadi 1 garis ke kunci (fall) → portal emas, Ea jadi keluar (gate) → raungan
+/** portal di SAMPING (portal) → kunci Ea keluar (key) → digenggam & DIANGKAT (lift) → baru garis merah keluar (col)
  *  → semua menyusut jadi BOLA EMAS terang (fall) → bola berubah jadi PORTAL (form) → Ea keluar dari portal emas (gate) → raungan. */
 export const GIL_T = {
   cd: 10,
@@ -832,15 +832,15 @@ export const GIL_T = {
   push: 70,
   height: 6,
 };
-/** REVISI v13 T: jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
+/** jangkauan kini sampai UJUNG arena (min `len`, atau diameter arena), kerucut lebih lebar (±0.85 rad),
  *  topan lebih lama (2.8 dtk), damage 90.000→130.000 & tick 5.000→7.000, mob terpental sampai tepi arena (`push` 60 m/dtk). */
-/** REVISI F "Enkidu: Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
+/** Tembok Babylon" — SAMA seperti skill boss Gilgamesh (Rantai Enkidu: Perburuan → Tembok Babylon):
  *  Gilgamesh TERBANG (`hover`), rantai Enkidu (jumlah = GIL_R.chains) melesat dari portal di sekeliling musuh & MENGEJAR
  *  lebih agresif (`chase`/`accel`), menjerat, lalu TEMBOK BABYLON raksasa (grid `cols`×`rows`, lebar `spread`, berlapis ke
  *  belakang `rowGap` & ke atas `rowH`) terbuka di belakang Gilgamesh dan menembak SERENTAK 2 salvo + rentetan.
  *  `wait` = batas tunggu rantai sebelum tembok tetap dibuka. */
-/** REVISI v15: F terbang lebih tinggi (hover 6 → 12) & damage di-nerf (520 → 330). */
-/** REVISI rantai: semua portal jangkar SEJAJAR (satu lingkar, radius & jeda sama), rantai lebih PANJANG (`chainMax`) dengan
+/** F terbang lebih tinggi (hover 6 → 12) & damage di-nerf (520 → 330). */
+/** semua portal jangkar SEJAJAR (satu lingkar, radius & jeda sama), rantai lebih PANJANG (`chainMax`) dengan
  *  jarak mata rantai tetap (`linkGap`, tidak melar). Lewat `chainMax` tanpa kena = MELESET (tidak ada jerat otomatis). */
 export const GIL_F = {
   cd: 7,
@@ -871,11 +871,11 @@ export const GIL_F = {
   range: 42,
   variants: 10,
 };
-/** REVISI R "Merodach" (menggantikan Chains of Enkidu): portal di samping → cabut Merodach → TERJANG menusuk (kritikal).
+/** portal di samping → cabut Merodach → TERJANG menusuk (kritikal).
  *  Bisa di-SPAM 3x (`charges`, jeda `gap`), lalu cooldown `cd`. Tiap terjangan yang kena menambah 1 stack
  *  "Restu Merodach": damage Ea (Enuma Elish & Hempasan Aura Ea) +`eaBuff` per stack (maks `charges`), bertahan `buffDur` dtk,
  *  habis dipakai saat Ea dilepaskan. `window` = batas waktu menghabiskan 3 charge sebelum cooldown berjalan. */
-/** REVISI v15: animasi Merodach diperlambat (cabut 0,16 → 0,34 dtk, terjang 0,22 → 0,4 dtk) agar terlihat jelas & berwibawa. */
+/** animasi Merodach diperlambat (cabut 0,16 → 0,34 dtk, terjang 0,22 → 0,4 dtk) agar terlihat jelas & berwibawa. */
 export const GIL_M = {
   charges: 3,
   cd: 7,
@@ -894,8 +894,8 @@ export const GIL_Q = {
   cost: 100,
   cd: 26,
   rise: 1.2,
-  /** REVISI: Gilgamesh lebih LAMA di atas (1,4 → 3,2 dtk): Ea diangkat, 2 petir menyambar & menyatu di ujung Ea jadi cahaya emas. */
-  /** REVISI v19: urutan baru di udara (total `spin`): portal emas terbuka DI ANTARA KAKI → Ea naik keluar dari portal (portal)
+  /** Gilgamesh lebih LAMA di atas (1,4 → 3,2 dtk): Ea diangkat, 2 petir menyambar & menyatu di ujung Ea jadi cahaya emas. */
+  /** urutan baru di udara (total `spin`): portal emas terbuka DI ANTARA KAKI → Ea naik keluar dari portal (portal)
    *  → digenggam & diangkat (grab) → petir & badai dari langit perlahan MASUK & menyatu ke pucuk Ea jadi kekuatan emas (gather)
    *  → diam sebentar (still) → petir emas tipis menjalar di pucuk saat Ea mulai berputar makin cepat (spinUp) → dihempaskan. */
   portal: 0.9,
@@ -912,17 +912,17 @@ export const GIL_Q = {
   reach: 20,
   reachMin: 8,
   strike: 0.45,
-  /** REVISI: setelah hempasan Gilgamesh TETAP melayang sampai semua efek Ea habis (`hold`), baru turun pelan & angkuh. */
+  /** setelah hempasan Gilgamesh TETAP melayang sampai semua efek Ea habis (`hold`), baru turun pelan & angkuh. */
   hold: 2.6,
-  /** REVISI: turun pelan & megah setelah hempasan (sebelumnya 1 dtk jatuh cepat). */
+  /** turun pelan & megah setelah hempasan (sebelumnya 1 dtk jatuh cepat). */
   descend: 2.4,
-  /** REVISI: Enuma Elish playable dibuff jadi ±100.000 damage. */
-  /** REVISI: damage ulti DISETARAKAN dengan ulti Xbalaque di inti meteor: 9.500 × pengali hero Xbalaque 7 × inti 1,5 = 99.750,
+  /** Enuma Elish playable dibuff jadi ±100.000 damage. */
+  /** damage ulti DISETARAKAN dengan ulti Xbalaque di inti meteor: 9.500 × pengali hero Xbalaque 7 × inti 1,5 = 99.750,
    *  lalu sama-sama AUTO KRITIKAL (pengali hero Gilgamesh = 1, jadi angka dasarnya langsung 99.750). */
   nuke: 99750,
   slow: 0.5,
   slowScale: 0.3,
-  /** REVISI: Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
+  /** Gilgamesh terbang JAUH lebih tinggi saat Enuma Elish (14 → 30). */
   height: 30,
   text: "ENUMA ELISH",
 };
@@ -993,11 +993,11 @@ export const ARTHUR_E = {
   /** cooldown E selama Excalibur aktif (segel terbuka) → bisa di-spam */
   spamCd: 0.9,
 };
-/** REVISI v8: CD segel 3 dtk; tebasan dash ke-3 dinerf (x1.6 → x1.1). */
+/** CD segel 3 dtk; tebasan dash ke-3 dinerf (x1.6 → x1.1). */
 export const ARTHUR_R = { cd: 3, dashLen: 14, dmg: 480, shred: 0.25, shredDur: 5, lastMul: 1.1 };
 /** Seal Thirteen (lore Proto Arthur): Excalibur terkunci sampai 13 segel disetujui para ksatria Meja Bundar.
  *  Tiap dash Seal Thirteen (R) = 1 segel. Segel habis dipakai saat Excalibur dilepaskan. */
-/** REVISI v8: skill E juga memberi 2 segel. */
+/** skill E juga memberi 2 segel. */
 export const ARTHUR_SEAL = {
   need: 13,
   fromE: 2,
@@ -1017,7 +1017,7 @@ export const ARTHUR_SEAL = {
     "Arthur",
   ] as const,
 };
-/** REVISI: Excalibur memakai pengali damage Arthur sendiri (x5, bug pengali x8 Rinnedottir dihapus).
+/** Excalibur memakai pengali damage Arthur sendiri (x5, bug pengali x8 Rinnedottir dihapus).
  *  Ledakan inti 12.500 x5 x1,45 (buff segel terbuka) = ±90.000 — sedikit di bawah Enuma Elish (100.000). */
 export const ARTHUR_Q = {
   cd: 12,
@@ -1062,7 +1062,7 @@ export const PEGASUS = {
   novaR: 12,
 };
 /**
- * REVISI: SKILL BARU (tombol R) untuk 4 hero utama agar bisa bersaing dengan hero baru.
+ * SKILL BARU (tombol R) untuk 4 hero utama agar bisa bersaing dengan hero baru.
  *  - Anastasya "Mahkota Bintang Beku": halo kristal raksasa turun, 3 gelombang kristal es meledak berlapis (makin luas),
  *    mob membeku, boss slow, semua musuh terkena Cryo-shred (RES turun) & tim mendapat lifesteal tombak.
  *  - Rinnedottir "Tombak Penghakiman Suci": tombak cahaya jatuh ke ≤8 musuh + ledakan suci, heal tim, buff kritikal.
@@ -1080,7 +1080,7 @@ export const ANA_R = {
   freeze: 2.2,
   slow: 4,
   shredDur: 6,
-  /** REVISI: setelah mahkota meledak, SELURUH ARENA membeku 10 dtk secara OFF-FIELD (tetap jalan walau ganti hero):
+  /** setelah mahkota meledak, SELURUH ARENA membeku 10 dtk secara OFF-FIELD (tetap jalan walau ganti hero):
    *  lantai jadi es, semua mob & elite membeku di tempat, boss diperlambat berat, damage Cryo berkala tiap detik. */
   frost: { dur: 10, tick: 1, dmg: 70, bossSlow: 0.6 },
 };
@@ -1263,7 +1263,7 @@ export const HEROES: readonly HeroDef[] = [
     eCd: 9,
     qCd: 18,
     rName: "Eye of the Mind",
-    // REVISI v3: cooldown counter dipangkas drastis (8 → 3 dtk)
+    // cooldown counter dipangkas drastis (8 → 3 dtk)
     rCd: 3,
     tName: "Frenzied Rampage",
     tCd: 15,
@@ -1353,7 +1353,7 @@ export const FIRMAN_HERO = 9;
  *    World Boss terkena DEF −40% selama 5 dtk.
  *  - T "Pedang Hitam Grimoire": 10 dtk serangan biasa pakai pedang hitam, auto kritikal & cipratan air. Skill lain terkunci.
  *  - Q "Tebasan Water Jet": laser air dari jari sejauh ujung arena — tusukan lurus lalu tebasan putar 360° ke semua musuh.
- *  - REVISI CD diperingan: E 4 dtk, R 10 dtk, T 12 dtk, Q 12 dtk.
+ *  - CD: E 4 dtk, R 10 dtk, T 12 dtk, Q 12 dtk.
  */
 export const FIRMAN = {
   atk: {
@@ -1364,8 +1364,8 @@ export const FIRMAN = {
     dur: [0.3, 0.3, 0.34, 0.6] as const,
     spoutR: 3.2,
   },
-  /** REVISI: tebasan pedang hitam DIPERBESAR (jangkauan & damage) + aura air biru; hit ke-4 tebasan putar 360°. */
-  /** REVISI 2: 6 jurus (diagonal, sapuan balik, tusukan menerjang, tebasan naik, putaran ganda, hujaman) & jauh lebih sakit. */
+  /** tebasan pedang hitam DIPERBESAR (jangkauan & damage) + aura air biru; hit ke-4 tebasan putar 360°. */
+  /** 6 jurus (diagonal, sapuan balik, tusukan menerjang, tebasan naik, putaran ganda, hujaman) & jauh lebih sakit. */
   sword: {
     dur: 10,
     steps: 6,
@@ -1389,9 +1389,9 @@ export const FIRMAN = {
     thornDps: 60,
     thornTick: 0.5,
   },
-  /** REVISI 2: CD 6 dtk; SEMUA musuh yang terkena (bukan hanya World Boss) DEF −40% selama efek. */
+  /** CD 6 dtk; SEMUA musuh yang terkena (bukan hanya World Boss) DEF −40% selama efek. */
   r: { range: 28, charm: 6, wbDef: 0.4, wbDur: 6, foeDmg: 70, foeCd: 0.9 },
-  /** REVISI ulti megah: pengisian sigil air → tusukan water jet tebal → tebasan PUTAR PENUH 360° menebas SEMUA musuh. */
+  /** pengisian sigil air → tusukan water jet tebal → tebasan PUTAR PENUH 360° menebas SEMUA musuh. */
   q: {
     aim: 0.6,
     thrust: 0.4,
@@ -1404,7 +1404,7 @@ export const FIRMAN = {
   },
   /** Lunar Bloom pasangan suami-istri (Firman + Rukkhadevata dalam satu party): semua reaksi Bloom auto kritikal & lebih kuat. */
   couple: { bloomMul: 1.25 },
-  /** REVISI Kekasih (khusus Firman + Rukkhadevata satu tim): berpelukan lalu 3 serangan bersama. */
+  /** berpelukan lalu 3 serangan bersama. */
   lovers: { cd: 25, hug: 1.5, gap: 0.62, hits: [900, 1100, 1800] as const, r: [8, 9, 12] as const },
 };
 /** HERO BARU: Xbalaque — Penguasa Api Purba (Pyro), petarung tangan kosong suku Natlan. */
@@ -1422,7 +1422,7 @@ export const XBAL_HERO = 10;
  *    (tidak bisa membunuh Xbalaque sendiri).
  */
 export const XBAL = {
-  /** REVISI: serangan biasa dibuff & SEMUA pukulan otomatis mengejar musuh (tangan kosong) sejauh `chase`. */
+  /** serangan biasa dibuff & SEMUA pukulan otomatis mengejar musuh (tangan kosong) sejauh `chase`. */
   atk: {
     dmg: [110, 118, 132, 250] as const,
     range: 3.6,
@@ -1465,7 +1465,7 @@ export const XBAL = {
     dive: 0.85,
     after: 0.9,
     height: 80,
-    /** REVISI: nuke ±150.000 (auto kritikal), tanah bekas meteor terbakar 5 dtk, setelah mendarat semua serangan
+    /** nuke ±150.000 (auto kritikal), tanah bekas meteor terbakar 5 dtk, setelah mendarat semua serangan
      *  auto kritikal 8 dtk. CD 15 dtk & tiap skill khusus (E/R/T) memotong CD meteor `cdCut` dtk. */
     hpCost: 0.7,
     dmg: 9500,
@@ -1497,8 +1497,8 @@ export const HERC = {
   /** tinggi model: demigod raksasa ±2,5 m (jauh di atas hero manusia) */
   scale: 1.9,
   atk: {
-    /** REVISI v22: SEMUA serangan Heracles di-buff (HERO_DAMAGE 8 → 11 dan angka dasar ±+30%) */
-    /** REVISI v4 ROMBAK COMBO: 4 tebasan beruntun (diagonal turun · balik naik · sapuan kanan · sapuan balik kiri) lalu
+    /** SEMUA serangan Heracles di-buff (HERO_DAMAGE 8 → 11 dan angka dasar ±+30%) */
+    /** 4 tebasan beruntun (diagonal turun · balik naik · sapuan kanan · sapuan balik kiri) lalu
      *  PAMUNGKAS: LOMPAT tinggi, pedang digenggam DUA TANGAN di atas kepala, menebas lurus dari atas & menghantam tanah. */
     dmg: [160, 170, 180, 190, 460] as const,
     dur: [0.56, 0.56, 0.6, 0.6, 1.1] as const,
@@ -1520,22 +1520,22 @@ export const HERC = {
     range: 5.4,
     half: 1.4,
   },
-  /** REVISI E "Titan Ram": meluncur JAUH dengan bahu (mendobrak) — 24 m dalam 0,62 dtk, benturan di ujung/di musuh besar */
-  /** REVISI v3: benturan memukul MUNDUR semua musuh — `ramKb` musuh biasa, `bossKb` world boss/musuh raksasa (meter) */
+  /** meluncur JAUH dengan bahu (mendobrak) — 24 m dalam 0,62 dtk, benturan di ujung/di musuh besar */
+  /** benturan memukul MUNDUR semua musuh — `ramKb` musuh biasa, `bossKb` world boss/musuh raksasa (meter) */
   e: { roar: 0.3, dash: 0.62, dist: 24, w: 2.6, dashDmg: 420, knock: 5, ramDmg: 1080, ramR: 6.5, rec: 0.45, ramKb: 7, bossKb: 4.5 },
-  /** REVISI v3 R "Eye of the Mind" COUNTER BERSERKER: tangkis → hantam balik 3 kali beruntun dalam 0,9 dtk:
+  /** tangkis → hantam balik 3 kali beruntun dalam 0,9 dtk:
    *  `hits` = waktu tiap pukulan sejak tangkisan [tebasan naik merobek · putaran 360° · lompatan hantam tanah],
    *  `dmgs` damage tiap pukulan (pukulan terakhir selalu kritikal), `swing` = durasi seluruh counter. */
   r: { dur: 1.5, swing: 0.9, rise: 0.16, hits: [0.16, 0.36, 0.64] as const, dmgs: [520, 430, 1400] as const, dmg: 1400, range: 7, half: 0.7, stun: 1.4, iframe: 0.5, whiff: 0.25, leap: 1.8, lunge: 2.4 },
-  /** REVISI v22 T Frenzied Rampage (raungan super armor): + buff ATK `atk` (+45%) selama aktif & aura jauh lebih tebal */
-  /** REVISI v3: + buff KECEPATAN SERANG `spd` (+40%) selama Frenzied Rampage */
-  /** REVISI v4 NERF: buff ATK 45% → 30%, kecepatan serang 40% → 15% (terlalu cepat & animasi jadi aneh) */
+  /** + buff ATK `atk` (+45%) selama aktif & aura jauh lebih tebal */
+  /** + buff KECEPATAN SERANG `spd` (+40%) selama Frenzied Rampage */
+  /** buff ATK 45% → 30%, kecepatan serang 40% → 15% (terlalu cepat & animasi jadi aneh) */
   t: { dur: 6, armor: 0.3, atk: 0.3, spd: 0.15 },
   q: { stance: 0.55, gap: 0.13, n: 9, raise: 0.5, slam: 0.2, after: 0.75, range: 7.5, ring: 3.2, leap: 4.2, dmg: 800, finDmg: 5500, finR: 9, waveR: 15, waveDmg: 1600 },
-  /** REVISI v22 God Hand: tiap nyawa yang HILANG → Crit Rate +`crPer` (10%) & Crit DMG +`cdPer` (20%), dan life steal makin
+  /** tiap nyawa yang HILANG → Crit Rate +`crPer` (10%) & Crit DMG +`cdPer` (20%), dan life steal makin
    *  deras: tiap tebasan yang kena memulihkan (`lsBase` + nyawa hilang × `lsPer`) Max HP tim. Nyawa tinggal 1 → aura menyeramkan
    *  + life steal ekstra `lastLs`. */
-  /** REVISI v4 NERF BERTAHAP: kekuatan awal (12 nyawa penuh) hanya `base` (70%) dari damage dasar, naik +`atkPer` (6%) per
+  /** kekuatan awal (12 nyawa penuh) hanya `base` (70%) dari damage dasar, naik +`atkPer` (6%) per
    *  nyawa hilang → 11 nyawa hilang = 136%. Bonus kritikal per nyawa juga dikecilkan (10% → 5% rate, 20% → 10% DMG). */
   god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2, base: 0.7, atkPer: 0.06, crPer: 0.05, cdPer: 0.1, lsBase: 0.004, lsPer: 0.0035, lastLs: 0.015 },
 };
@@ -1605,7 +1605,7 @@ export const GHOST = {
   /** Buff khusus Kapak (E): +40% damage untuk SEMUA senjata, kapak lebih cepat, tiap hit kapak memulihkan HP. */
   rage: { dur: 10, dmg: 0.4, speed: 0.8, heal: 0.012 },
   /** Ulti "Bintang Petualang": 4 senjata roh bergantian lalu tukikan bintang. */
-  /** REVISI v8 Ghost — Kutukan Darah: jeritan arwah (AoE) lalu 7 dtk mata merah, serangan berdarah & auto kritikal. CD 10 dtk. */
+  /** jeritan arwah (AoE) lalu 7 dtk mata merah, serangan berdarah & auto kritikal. CD 10 dtk. */
   q: { dur: 1.1, scream: 0.45, r: 9, dmg: 420, curse: 7, bloodR: 18 },
 };
 /** Ali — shielder elemen Tanah dengan Zulfikar. Shield melindungi seluruh tim (HP tim dipakai bersama).
@@ -1658,7 +1658,7 @@ export function ascension(k: number) {
 
 export const WORLD_BOSS_STAGES = [10, 20, 30, 40, 50, 60, 61] as const;
 /**
- * REVISI: permainan dibagi per CHAPTER biar ringan — tiap chapter memuat arenanya sendiri, berakhir di World Boss
+ * permainan dibagi per CHAPTER biar ringan — tiap chapter memuat arenanya sendiri, berakhir di World Boss
  * (tulisan "TAMAT"), lalu pemain memilih lanjut ke chapter berikutnya dari layar loading.
  */
 export const CHAPTERS = [
@@ -1677,11 +1677,11 @@ export function chapterOf(wave: number): Chapter {
 }
 /** Jumlah boss (mini + World) sebelum lantai ini — dipakai agar Ascension sama seperti main dari awal. */
 /**
- * REVISI PEMADATAN: tiap zona kini hanya punya 1 mini-boss resmi + 1 World Boss (dulu 4 mini + 1 World).
+ * tiap zona kini hanya punya 1 mini-boss resmi + 1 World Boss (dulu 4 mini + 1 World).
  * Supaya Ascension tetap PERSIS seperti dulu (4 stack sebelum World Boss pertama, 20 stack sebelum Gilgamesh),
  * mini-boss resmi memberi 4 stack (pengganti 4 mini-boss lama) dan World Boss 1 stack. Musuh elit tidak memberi stack.
  */
-// REVISI REGION BARU: 6 region → mini 3 + World 1 per region (24 stack sebelum Gilgamesh, mendekati 20 lama).
+// 6 region → mini 3 + World 1 per region (24 stack sebelum Gilgamesh, mendekati 20 lama).
 export const ASCENSION_GAIN = { mini: 3, world: 1 } as const;
 export function bossStackGain(world: boolean) {
   return world ? ASCENSION_GAIN.world : ASCENSION_GAIN.mini;
@@ -1723,7 +1723,7 @@ export const WORLD_BOSS_BY_STAGE: Record<number, number> = {
   50: 5,
   60: 6,
 };
-/** REVISI v25 (GYM): world boss yang bisa dilawan dari GYM bersama Enkidu — Gajah Mada, Oda Nobunaga, Qin Shi Huang,
+/** world boss yang bisa dilawan dari GYM bersama Enkidu — Gajah Mada, Oda Nobunaga, Qin Shi Huang,
  *  Cyrus the Great (masing-masing di arenanya sendiri) + Ujian Kemanusiaan (Raja Gilgamesh) agar unlock tetap bisa diraih. */
 export const GYM_BOSS_STAGES = [30, 40, 50, 60, SECRET_STAGE] as const;
 export function bossType(wave: number) {
@@ -1766,7 +1766,7 @@ export const WORLD_BOSSES = [
     r: 3.8,
     speed: 2.25,
   },
-  // REVISI Lantai 75: Qin Shi Huang — 3 bar nyawa (3 fase). HP per bar sedikit lebih kecil karena ada 3 bar.
+  // Qin Shi Huang — 3 bar nyawa (3 fase). HP per bar sedikit lebih kecil karena ada 3 bar.
   {
     name: "Qin Shi Huang",
     title: "Kaisar Pertama Tiongkok",
@@ -1775,7 +1775,7 @@ export const WORLD_BOSSES = [
     r: 1.5,
     speed: 4.2,
   },
-  // REVISI Lantai 100: Cyrus the Great — 1 bar HP, 3 fase (66% / 30%).
+  // Cyrus the Great — 1 bar HP, 3 fase (66% / 30%).
   { name: "Cyrus the Great", title: "Shahanshah Persia", hp: 42000, atk: 360, r: 1.5, speed: 4.4 },
   { name: "Gilgamesh", title: "King of Heroes", hp: 60000, atk: 420, r: 1.6, speed: 3.4 },
   // REGION BARU Lantai 30: Mahapatih Gajah Mada — 3 bar nyawa terpisah.
@@ -1812,9 +1812,9 @@ export function bossDef(boss: number) {
 export function waveSpec(wave: number) {
   const boss = isBossWave(wave);
   const world = isWorldBossWave(wave);
-  // REVISI PEMADATAN: kurva kesulitan memakai lantai setara lama (Lantai 10 ≈ 25, 40 ≈ 100) agar balance tetap sama.
+  // kurva kesulitan memakai lantai setara lama (Lantai 10 ≈ 25, 40 ≈ 100) agar balance tetap sama.
   const L = legacyWave(wave);
-  // REVISI: bonus region memakai urutan region (0..5), bukan nomor zona model.
+  // bonus region memakai urutan region (0..5), bukan nomor zona model.
   const zone = regionTier(wave);
   const total = world ? 8 : boss ? 6 : Math.min(6 + Math.floor(L * 0.6), 16);
   const zoneBonus = 1 + 0.15 * zone;
@@ -1832,7 +1832,7 @@ export function waveSpec(wave: number) {
       ? 0
       : Math.round(Math.min(1 + Math.floor(L / 8), 3) * W.br);
   const shamans = L < 3 ? 0 : Math.round(Math.min(1 + Math.floor(L / 10), 2) * W.sh);
-  // REVISI Persia: Simurgh Hatchling baru muncul Lantai 81+, Homa Stone Sentinel Lantai 86+.
+  // Simurgh Hatchling baru muncul Lantai 81+, Homa Stone Sentinel Lantai 86+.
   const persia = isPersiaStage(wave);
   const bats =
     L < 2 || (persia && regionPos(wave) < 3)
@@ -1887,7 +1887,7 @@ export function miniBossVariant(wave: number) {
 }
 /** Boss biasa tiap 5 stage: dua boss per zona (Stage 1-25, 26-50, 51-75, 76-100), masing-masing dua skill yang jelas terlihat. */
 export const MINI_BOSSES = [
-  // REVISI Lantai 1-25: Yeti lebih buas (3 skill, lebih cepat & agresif)
+  // Yeti lebih buas (3 skill, lebih cepat & agresif)
   {
     name: "Yeti Raksasa",
     hp: 4800,
@@ -1907,7 +1907,7 @@ export const MINI_BOSSES = [
     c: 0,
     skills: ["Napas Maut Beku", "Tarian Badai Salju", "Pelukan Kekasih Salju"],
   },
-  // REVISI Lantai 30: Iblis Neraka — kerangka iblis berdaging lava, rambut bayangan liar, cakar panjang, mata merah.
+  // Iblis Neraka — kerangka iblis berdaging lava, rambut bayangan liar, cakar panjang, mata merah.
   {
     name: "Iblis Neraka",
     hp: 5600,
@@ -1917,7 +1917,7 @@ export const MINI_BOSSES = [
     c: 4,
     skills: ["Hujan Meteor Neraka", "Napas Api Jurang", "Cakar Bayangan Neraka"],
   },
-  // REVISI Lantai 35: Banteng Neraka — banteng raksasa berzirah obsidian, urat magma, tanduk berapi, rantai neraka.
+  // Banteng Neraka — banteng raksasa berzirah obsidian, urat magma, tanduk berapi, rantai neraka.
   {
     name: "Banteng Neraka",
     hp: 6200,
@@ -1927,7 +1927,7 @@ export const MINI_BOSSES = [
     c: 4,
     skills: ["Serudukan Banteng", "Hentak Gempa Magma", "Amukan Tanduk Api"],
   },
-  // REVISI Lantai 76-100 (Zona Persia): 4 Panglima Sejarah Persia, masing-masing 3 skill unik.
+  // 4 Panglima Sejarah Persia, masing-masing 3 skill unik.
   // Lantai 80: Artemisia I — laksamana armada, pedang kopis & astrolabe cahaya.
   {
     name: "Artemisia I",
@@ -2011,7 +2011,7 @@ export const MINI_BOSSES = [
     c: 4,
     skills: ["Tawa Melengking", "Usus Penjerat", "Hisapan Darah Kuyang", "Hujan Darah"],
   },
-  // REVISI Lantai 55: Ming — kesatria wanita tingkat tinggi, sangat lincah, 7 pedang terbang mengikutinya.
+  // Ming — kesatria wanita tingkat tinggi, sangat lincah, 7 pedang terbang mengikutinya.
   {
     name: "Ming",
     hp: 6800,
@@ -2026,7 +2026,7 @@ export const MINI_BOSSES = [
       "Penjara Tujuh Pedang",
     ],
   },
-  // REVISI v4 Lantai 60: Sun Tzu — ahli strategi; TIDAK menyerang sendiri, hanya memerintah pasukan menyerang serentak.
+  // Sun Tzu — ahli strategi; TIDAK menyerang sendiri, hanya memerintah pasukan menyerang serentak.
   {
     name: "Sun Tzu",
     hp: 7200,
@@ -2041,7 +2041,7 @@ export const MINI_BOSSES = [
       "Genderang Perang",
     ],
   },
-  // REVISI v3 Lantai 70: Guan Yu — Dewa Perang berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit.
+  // Guan Yu — Dewa Perang berkuda Kelinci Merah, golok Naga Hijau Bulan Sabit.
   {
     name: "Guan Yu",
     hp: 9800,
@@ -2056,7 +2056,7 @@ export const MINI_BOSSES = [
       "Tebasan Lima Gerbang",
     ],
   },
-  // REVISI v4 Lantai 65: Lu Bu — dewa perang (gaya Record of Ragnarok), halberd Sky Eater.
+  // Lu Bu — dewa perang (gaya Record of Ragnarok), halberd Sky Eater.
   {
     name: "Lu Bu",
     hp: 9400,
@@ -2071,7 +2071,7 @@ export const MINI_BOSSES = [
       "Hantaman Dewa Perang",
     ],
   },
-  // ───── REGION BARU NUSANTARA (Lantai 21-30) ─────
+  // REGION BARU NUSANTARA (Lantai 21-30)
   // 16 Nyi Roro Kidul — Ratu Laut Selatan, kebaya hijau, trisula & selendang hijau.
   {
     name: "Nyi Roro Kidul",
@@ -2127,7 +2127,7 @@ export const MINI_BOSSES = [
       "Amukan Kerbau Kelud",
     ],
   },
-  // ───── REGION BARU JEPANG (Lantai 31-40) ─────
+  // REGION BARU JEPANG (Lantai 31-40)
   // 20 Tamamo-no-Mae — gadis rubah berekor lima berkimono, kitsunebi biru.
   {
     name: "Tamamo-no-Mae",
@@ -2184,7 +2184,7 @@ export const MINI_BOSSES = [
     ],
   },
 ] as const;
-/** REVISI PEMADATAN: 1 MINI-BOSS RESMI per zona (lantai berakhiran 5). */
+/** 1 MINI-BOSS RESMI per zona (lantai berakhiran 5). */
 export function miniBossIndex(wave: number): number {
   const z = mobZone(wave);
   if (z === 0) return 0; // Lantai 5  — Yeti Raksasa
@@ -2195,7 +2195,7 @@ export function miniBossIndex(wave: number): number {
   return 6; // Lantai 55 — Hydarnes
 }
 /**
- * REVISI PEMADATAN: mini-boss lain turun tier jadi MUSUH ELIT pendamping (rig & skill lama tetap dipakai,
+ * mini-boss lain turun tier jadi MUSUH ELIT pendamping (rig & skill lama tetap dipakai,
  * HP/ATK dikurangi, tidak memberi Ascension). Muncul bersama bala bantuan pertama di lantai berikut.
  */
 export const ELITE_MINIS: Record<number, number> = {
@@ -2228,28 +2228,28 @@ export function eliteMiniScale(mini: number) {
 }
 /** Sistem anti-cepat-selesai: jumlah musuh awal, ukuran bala bantuan, dan pemicunya. */
 export const REINFORCE = { initial: 4, batch: 4, trigger: 2 } as const;
-/** REVISI v3: duo Xiao & Ming di Lantai 60 diganti Sun Tzu — tidak ada lagi boss kembar (-1 = nonaktif). */
+/** duo Xiao & Ming di Lantai 60 diganti Sun Tzu — tidak ada lagi boss kembar (-1 = nonaktif). */
 export const TWIN_MINI: { lead: number; twin: number } = { lead: -1, twin: -1 };
 /** Indeks MINI_BOSSES Sun Tzu (Lantai 60) — mengomandoi prajurit dalam formasi. */
 export const SUN_TZU_MINI = 13;
-/** Pengali serangan prajurit kroco Lantai 51-74 (REVISI v3: tidak terlalu sakit). */
+/** Pengali serangan prajurit kroco Lantai 51-74(tidak terlalu sakit). */
 export const CHINA_MOB_ATK = 0.68;
 /** Qin Shi Huang (Lantai 75): angka mekanik 3 fase. dmg = % Max HP pemain (adil di ascension berapa pun). */
 export const QIN = {
-  /** REVISI v5: 3 BAR HP (seperti Gilgamesh) — tiap bar = 1 fase (bar 1 Chi You, bar 2 Star Eyes, bar 3 Goujian). */
+  /** 3 BAR HP (seperti Gilgamesh) — tiap bar = 1 fase (bar 1 Chi You, bar 2 Star Eyes, bar 3 Goujian). */
   lives: 3,
   phaseAt: [0.7, 0.35] as const,
-  /** REVISI: ukuran humanoid seperti hero playable (hero pria 1.13–1.22), sedikit lebih tinggi & agresif. */
+  /** ukuran humanoid seperti hero playable (hero pria 1.13–1.22), sedikit lebih tinggi & agresif. */
   modelScale: 1.38,
   /** Tempo gerak & serangan per fase (Fase 2 = +25% sesuai desain). */
   pace: [1.15, 1.4, 1.5] as const,
-  /** REVISI v5: tiap selesai NUKE Qin makin MARAH: tempo +20% & jeda jurus -22% (bertumpuk, maks 3x). */
+  /** tiap selesai NUKE Qin makin MARAH: tempo +20% & jeda jurus -22% (bertumpuk, maks 3x). */
   rage: { pace: 0.2, cd: 0.22, max: 3 },
   /** Nuke "Penghakiman Kaisar" dipakai tiap N jurus di Fase 2 / Fase 3. */
-  /** REVISI v6: nuke Qin HANYA di Fase 3 (tiap 5 jurus). */
+  /** nuke Qin HANYA di Fase 3 (tiap 5 jurus). */
   nukeEvery: [0, 0, 5] as const,
   /** Fase 1 Heavenly Hand of Defense — kubah emas 2.5 dtk; dipukul = kebal + dentingan logam + gelombang kejut (knockback + stun 1 dtk).
-   *  cd = jeda minimal antar kuda-kuda (REVISI: tidak lagi counter terus-terusan). */
+   *  cd = jeda minimal antar kuda-kuda. */
   parry: {
     dur: 3.4,
     prep: 1.1,
@@ -2308,7 +2308,7 @@ export const QIN = {
     pillarDist: 9,
   },
   /** Goujian Riposte — kuda-kuda 1.5 dtk; dipukul = 5 tebasan kilat true damage + bleed. */
-  /** REVISI v7 "Seribu Bayangan Goujian": Qin berpindah ke belakang pemain, 6 tebasan bayangan mengelilingi pemain,
+  /** Qin berpindah ke belakang pemain, 6 tebasan bayangan mengelilingi pemain,
    *  lalu tebasan silang X raksasa (bisa dihindari dengan Dash tepat waktu). */
   riposte: {
     dur: 3.0,
@@ -2331,13 +2331,13 @@ export const PERSIA_MOB_ATK = 0.75;
 /** Cyrus the Great (Lantai 100): 1 bar HP, 3 fase per persentase HP. dmg = pengali atk boss. */
 export const CYRUS = {
   phaseAt: [0.66, 0.3] as const,
-  /** REVISI v5: 3 BAR HP — tiap bar = 1 fase. */
+  /** 3 BAR HP — tiap bar = 1 fase. */
   lives: 3,
   /** Tiap selesai NUKE Cyrus makin MARAH (bertumpuk, maks 3x). */
   rage: { pace: 0.18, cd: 0.2, max: 3 },
-  /** REVISI: tinggi Koresh setara hero playable (sama seperti Qin), bukan raksasa. */
+  /** tinggi Koresh setara hero playable (sama seperti Qin), bukan raksasa. */
   modelScale: 1.38,
-  pace: [1.15, 1.38, 1.52] as const, // REVISI AGRESI: kejar & serang secepat Qin
+  pace: [1.15, 1.38, 1.52] as const, // kejar & serang secepat Qin
   /** Fase 1 */
   combo: { slashes: 3, gap: 0.42, len: 18, w: 2.4, dmg: 0.75 },
   phalanx: { soldiers: 4, march: 2.2, len: 26, w: 3.2, dmg: 0.7, arrows: 9, arrowDmg: 0.8 },
@@ -2346,8 +2346,8 @@ export const CYRUS = {
   eye: { beams: 6, dur: 4.2, steps: 14, len: 30, spin: 0.9, w: 2.2, dmg: 0.55 },
   chariot: { warn: 1.3, run: 0.9, len: 70, w: 3.6, dmg: 1.15 },
   barrage: { circles: 16, r: 2.8, dmg: 0.8 },
-  /** REVISI v6 — jurus baru */
-  /** REVISI v7: Atar — Nafas Api Suci (mengganti Lamassu Stampede / serbuan hewan). */
+  /** — jurus baru */
+  /** Atar — Nafas Api Suci (mengganti Lamassu Stampede / serbuan hewan). */
   atar: {
     waves: 2,
     gap: 1.1,
@@ -2428,7 +2428,7 @@ export function worldArena(wave: number) {
 export function weatherIndex(worldKills: number) {
   return Math.max(0, Math.min(WEATHER_NAMES.length - 1, worldKills));
 }
-/** REVISI v19: titik waktu kumulatif sinematik Raungan Ea (T). */
+/** titik waktu kumulatif sinematik Raungan Ea (T). */
 export function gilTPhase() {
   const T = GIL_T,
     P1 = T.portal,
@@ -2440,7 +2440,7 @@ export function gilTPhase() {
     P7 = P6 + T.gate;
   return { P1, P2, P3, P4, P5, P6, P7 };
 }
-/** REVISI v19: titik waktu kumulatif Enuma Elish (Q) — relatif terhadap awal (termasuk `rise`). */
+/** titik waktu kumulatif Enuma Elish (Q) — relatif terhadap awal (termasuk `rise`). */
 export function gilQPhase() {
   const Q = GIL_Q,
     A = Q.rise,
@@ -2451,11 +2451,9 @@ export function gilQPhase() {
     F = E + Q.spinUp;
   return { A, B, C, D, E, F };
 }
-// ================================================================
 // PASIF "EA TERBANGUN" (Gilgamesh): setelah Raungan Ea (T) dilepas, serangan dasar Gilgamesh memakai Ea —
 // tebasan & tusukan bor angin merah berselimut petir merah tipis. Tiap serangan Ea yang mengenai musuh mengisi
 // ENERGI EA; Enuma Elish (Q) baru bisa diluncurkan setelah energi PENUH (kunci dari Raungan saja tidak cukup).
-// ================================================================
 export const GIL_EA = {
   max: 100,
   steps: 4,
@@ -2465,9 +2463,9 @@ export const GIL_EA = {
   dmg: [980, 1150, 1060, 2300] as readonly number[],
   reach: [5.6, 9.5, 5.8, 5] as readonly number[],
   half: [1.25, 0, 1.45, 0] as readonly number[],
-  /** REVISI: energi per serangan yang mengenai — DIPERCEPAT ×2 (≈3 rangkaian combo Ea sampai penuh) */
+  /** energi per serangan yang mengenai — DIPERCEPAT ×2 (≈3 rangkaian combo Ea sampai penuh) */
   gain: [6, 8, 6, 12] as readonly number[],
-  /** REVISI: energi Ea dari SKILL (setelah Raungan Ea) — Raungan T yang mengenai, E/R/F versi Ea */
+  /** energi Ea dari SKILL (setelah Raungan Ea) — Raungan T yang mengenai, E/R/F versi Ea */
   roarGain: 25,
   /** petir merah tipis menjalar ke musuh terdekat lain */
   bolt: 0.22,
@@ -2475,16 +2473,14 @@ export const GIL_EA = {
   boltR: 7,
 };
 
-// ================================================================
-// REVISI: SKILL EA (setelah Raungan Ea dilepas) — E / R / F Gilgamesh berganti menjadi jurus Ea (T tetap Raungan Ea).
+// SKILL EA (setelah Raungan Ea dilepas) — E / R / F Gilgamesh berganti menjadi jurus Ea (T tetap Raungan Ea).
 //  E "Ea: Sumbu Badai Dunia"   — Gilgamesh melayang, Ea diarahkan ke depan: berkas bor badai spiral merah-hitam menembus
 //                                lurus & perlahan mengikuti target (damage beruntun + dorongan).
 //  R "Ea: Bor Dimensi"         — 3 terjangan (seperti Merodach): Ea berputar di depan, menembus barisan musuh dalam garis.
 //  F "Ea: Pilar Pemisah Langit"— langit di atas terbelah: pilar badai Ea menghujam bergiliran ke musuh, ditutup satu pilar raksasa.
 // Semua jurus Ea mengisi Energi Ea (lebih cepat dari serangan dasar).
-// ================================================================
 export const GIL_EA_SK = {
-  /** REVISI: E = LASER Ea lurus sangat panjang (tidak berbelok setelah ditembakkan), petir hitam-putih & aura hitam-putih. */
+  /** E = LASER Ea lurus sangat panjang (tidak berbelok setelah ditembakkan), petir hitam-putih & aura hitam-putih. */
   e: {
     name: "Ea: Laser Pemutus Dunia",
     cd: 6,
@@ -2498,12 +2494,12 @@ export const GIL_EA_SK = {
     hover: 2.6,
     push: 7,
     gain: 1.6,
-    /** REVISI v21: slow BERAT pada musuh yang terkena laser (gerak ×0,25) selama 2,5 dtk setelah tick terakhir */
+    /** slow BERAT pada musuh yang terkena laser (gerak ×0,25) selama 2,5 dtk setelah tick terakhir */
     slowMul: 0.25,
     slowDur: 2.5,
   },
-  /** REVISI: R = terjangan PUSARAN Ea beruntun (gaya pusaran Arthur, lebih megah: topan merah-hitam + petir). Satu tekan = `dashes` terjangan. */
-  /** REVISI: R ditekan MANUAL sampai 5× — tiap tekan = satu terjangan. Luncuran lebih pelan (`dash` dtk) tapi jauh lebih
+  /** R = terjangan PUSARAN Ea beruntun (gaya pusaran Arthur, lebih megah: topan merah-hitam + petir). Satu tekan = `dashes` terjangan. */
+  /** R ditekan MANUAL sampai 5× — tiap tekan = satu terjangan. Luncuran lebih pelan (`dash` dtk) tapi jauh lebih
    *  panjang (`len`); jeda antartekan `next` dtk, jendela `window` dtk sebelum sisa terjangan hangus & cooldown berjalan. */
   r: {
     name: "Ea: Terjangan Pusaran Badai",
@@ -2518,7 +2514,7 @@ export const GIL_EA_SK = {
     dmg: 6400,
     w: 3.6,
     gain: 5,
-    /** REVISI: 0 = terjangan lurus tanpa belok */
+    /** 0 = terjangan lurus tanpa belok */
     zig: 0,
   },
   f: {
@@ -2532,16 +2528,14 @@ export const GIL_EA_SK = {
     dmg: 7600,
     bigR: 9,
     bigDmg: 24000,
-    /** REVISI v14: tanpa batas jarak — pilar mengejar target sejauh apapun */
+    /** tanpa batas jarak — pilar mengejar target sejauh apapun */
     range: 9999,
     gain: 4,
     bigGain: 12,
   },
 };
-// ================================================================
 // ARENA LATIHAN (bukan story): padang pasir oasis malam berbintang, 5× luas arena biasa.
 // Enkidu bisa jadi SAMSAK (HP tidak berkurang, damage dihitung) atau diajak DUEL.
-// ================================================================
 export const PRACTICE_STAGE = 90;
 export const PRACTICE_R = ARENA_R * 5;
 export const PRACTICE_ARENA = 7;
@@ -2555,18 +2549,18 @@ export const PRACTICE = {
   window: 5,
 };
 export const ENKIDU = {
-  /** REVISI v14: damage Enkidu ke Gilgamesh saat Raungan Ea (T) / Ultimate Ea (Q) −50% (Enuma Elish Enkidu mengabaikannya) */
+  /** damage Enkidu ke Gilgamesh saat Raungan Ea (T) / Ultimate Ea (Q) −50% (Enuma Elish Enkidu mengabaikannya) */
   castMul: 0.5,
   modelScale: 1.25,
-  /** REVISI (nerf): HP per bar = 8× bar World Boss terkuat (1,68 jt) → 13,44 jt × 3 bar. Lawan Gilgamesh: ×hpGil */
+  /** HP per bar = 8× bar World Boss terkuat (1,68 jt) → 13,44 jt × 3 bar. Lawan Gilgamesh: ×hpGil */
   hp: 13440000,
   lives: 3,
   hpGil: 1.5,
   atk: 430,
-  /** REVISI MODE AI: Gilgamesh (AI) vs Enkidu (AI). HP Gilgamesh = HP penuh Enkidu (sama tebal); damage Enkidu ke Gilgamesh
+  /** Gilgamesh (AI) vs Enkidu (AI). HP Gilgamesh = HP penuh Enkidu (sama tebal); damage Enkidu ke Gilgamesh
    *  diskalakan sebanding (×`bal` penyeimbang) agar hasilnya tidak menentu. Gilgamesh AI juga memakai KEISTIMEWAAN RAJA
    *  (jurus mode boss) tiap `king` dtk: Armada Gate of Babylon & Hujan Pilar Ea. */
-  /** REVISI v3: `hpMul` = HP Enkidu & Gilgamesh di mode AI dipangkas parah (14%, duel ±1,5–2 menit) agar duel selesai & bisa ditonton sampai akhir;
+  /** `hpMul` = HP Enkidu & Gilgamesh di mode AI dipangkas parah (14%, duel ±1,5–2 menit) agar duel selesai & bisa ditonton sampai akhir;
    *  `gap` = jeda antarjurus rotasi AI (dtk). */
   auto: {
     bal: 1.0,
@@ -2574,7 +2568,7 @@ export const ENKIDU = {
     king: [20, 30] as [number, number],
     hpMul: 0.14,
     gap: [0.9, 1.6] as [number, number],
-    /** REVISI v14 BREAK adil: bar stagger Enkidu (× maxHp bar), bar stagger Gilgamesh (× maxHp), peluruhan bar Gilgamesh/dtk,
+    /** bar stagger Enkidu (× maxHp bar), bar stagger Gilgamesh (× maxHp), peluruhan bar Gilgamesh/dtk,
      *  lama BREAK Gilgamesh & pengali damage selama BREAK */
     enkStag: 0.16,
     gStag: 0.09,
@@ -2596,7 +2590,7 @@ export const ENKIDU = {
   sparWarn: 1.4,
   /** Overdrive (setelah Skill 6): kecepatan portal/rantai ×2 */
   od: 2,
-  /** REVISI "Age of Babylon": portal di TANAH sekeliling pemain + portal udara di BELAKANG Enkidu. Tiap portal melepas SATU
+  /** portal di TANAH sekeliling pemain + portal udara di BELAKANG Enkidu. Tiap portal melepas SATU
    *  senjata/rantai per gelombang (bukan bertumpuk) yang MELESAT KE ATAS/keluar portal dulu (`rise` dtk sejauh `rh`) baru
    *  berbelok mengejar pemain — juga saat pemain terbang (Gilgamesh di udara = saat Enkidu paling suka memakainya). */
   s1: {
@@ -2617,7 +2611,7 @@ export const ENKIDU = {
     life: 3.2,
   },
   s2: { dashes: 3, gap: 0.8, len: 15, w: 2.4, dmg: 1.15, fissW: 1.3, fissWarn: 0.4, fissDmg: 0.6 },
-  /** REVISI: tiap portal tanah melepas SATU senjata yang melesat ke atas lalu menghujam ke pemain. */
+  /** tiap portal tanah melepas SATU senjata yang melesat ke atas lalu menghujam ke pemain. */
   s3: {
     n: 15,
     gap: 0.09,
@@ -2632,7 +2626,7 @@ export const ENKIDU = {
     hitR: 1.2,
     life: 2.4,
   },
-  /** REVISI: Skill 4 = rantai pemburu dari portal tanah & portal udara di belakang Enkidu: melesat keluar dulu, lalu MENGEJAR
+  /** Skill 4 = rantai pemburu dari portal tanah & portal udara di belakang Enkidu: melesat keluar dulu, lalu MENGEJAR
    *  & MENUSUK berulang (`stabs`), tusukan pertama menjerat `bind` dtk. */
   s4: {
     n: 6,
@@ -2654,7 +2648,7 @@ export const ENKIDU = {
   },
   s5: { dur: 2, r: 7.5, dmg: 1.4 },
   s6: { dur: 7, regen: 0.035, shield: 0.12, stun: 4 },
-  /** REVISI: rantai keluar bertubi-tubi dari busur portal udara di BELAKANG Enkidu, menerjang & menusuk ke pemain. */
+  /** rantai keluar bertubi-tubi dari busur portal udara di BELAKANG Enkidu, menerjang & menusuk ke pemain. */
   s7: {
     n: 22,
     gap: 0.07,
@@ -2684,7 +2678,7 @@ export const ENKIDU = {
   },
   s9: { lines: 14, warn: 1.0, w: 0.8, dmg: 1.0, span: 44, gapW: 3.2 },
   s10: { r: 7, delay: 1.2, spokes: 28, dmg: 1.6 },
-  /** REVISI: rantai keluar dari portal tanah, MELESAT KE ATAS (`rh`) dulu baru menukik mengejar pemain. */
+  /** rantai keluar dari portal tanah, MELESAT KE ATAS (`rh`) dulu baru menukik mengejar pemain. */
   s11: {
     n: 26,
     gap: 0.08,
@@ -2699,29 +2693,29 @@ export const ENKIDU = {
     hitR: 1.2,
     life: 2.6,
   },
-  /** REVISI Enuma Elish: lompat tinggi → jadi ujung rantai emas raksasa → meteor mengejar pemain → AoE tanaman. */
+  /** lompat tinggi → jadi ujung rantai emas raksasa → meteor mengejar pemain → AoE tanaman. */
   s12: {
     portals: 36,
     leap: 1.3,
     charge: 2.8,
     fall: 0.9,
-    /** REVISI v14: tinggi dinerf (34 → 20) agar lengkung rantai raksasa terlihat utuh dari jauh */
-    /** REVISI v21: lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
-    /** REVISI Ultimate Enkidu: titik penyatuan rantai kecil DITURUNKAN sedikit (30 → 23) agar proporsional */
-    /** REVISI v3: Enkidu melesat JAUH lebih tinggi (23 → 34 m) sebelum mengincar pemain */
+    /** tinggi dinerf (34 → 20) agar lengkung rantai raksasa terlihat utuh dari jauh */
+    /** lebih tinggi lagi (20 → 30) agar sinematik; kamera otomatis mundur & menengadah selama jurus ini */
+    /** titik penyatuan rantai kecil DITURUNKAN sedikit (30 → 23) agar proporsional */
+    /** Enkidu melesat JAUH lebih tinggi (23 → 34 m) sebelum mengincar pemain */
     height: 34,
     /** ROMBAK Enuma Elish: titik rantai kecil MENYATU diturunkan lagi (9 → 5 m) — dekat tanah, jauh di bawah Enkidu,
      *  sehingga ada JEDA terlihat sebelum rantai raksasa tumbuh naik menyambung ke ujung tombak Enkidu. */
-    /** REVISI: 5 m terlalu pendek dilihat → dinaikkan ke 8 m (masih di bawah 9 m lama, jeda menyatu tetap terlihat) */
-    /** REVISI v3: titik menyatu rantai kecil → raksasa dinaikkan ke LEBIH DARI SEPARUH perjalanan ke atas (8 → 19 m dari 34 m) */
+    /** 5 m terlalu pendek dilihat → dinaikkan ke 8 m (masih di bawah 9 m lama, jeda menyatu tetap terlihat) */
+    /** titik menyatu rantai kecil → raksasa dinaikkan ke LEBIH DARI SEPARUH perjalanan ke atas (8 → 19 m dari 34 m) */
     mergeH: 19,
-    /** REVISI v3 akurasi: kepala rantai TERUS mengejar posisi pemain selama tukikan (laju kejar maks `track` m/dtk) dan
+    /** kepala rantai TERUS mengejar posisi pemain selama tukikan (laju kejar maks `track` m/dtk) dan
      *  baru dikunci pada fraksi tukikan `lockAt` → hanya DASH di detik terakhir yang bisa lolos. */
     track: 70,
     lockAt: 0.86,
-    /** REVISI v3: rantai pengiring yang ikut melesat naik & menyusuri jalur rantai raksasa lalu ikut menghantam */
+    /** rantai pengiring yang ikut melesat naik & menyusuri jalur rantai raksasa lalu ikut menghantam */
     escorts: 7,
-    /** REVISI v5 rantai pengiring: tiap rantai keluar dari portal tanahnya sendiri lalu berpilin MENGIKUTI jalur rantai
+    /** tiap rantai keluar dari portal tanahnya sendiri lalu berpilin MENGIKUTI jalur rantai
      *  raksasa dari awal sampai akhir (`lag0` + i·`lagStep` m di belakang kepala, jari-jari pilin `rad`). Setelah menghantam,
      *  ujungnya berulang kali ditarik naik `pull` m lalu menghujam titik acak dalam radius `spread` dari titik hantam,
      *  tiap `period` dtk, sampai rantai raksasa memudar. Damage kecil (`dmg` × atk, radius `r`). */
@@ -2731,9 +2725,9 @@ export const ENKIDU = {
      *  ujung tombak terbentuk. Ujung TIDAK muncul sebelum badan selesai. */
     ph: { conv: 0.26, gap: 0.42, body: 0.7, energy: 0.84 },
     homing: 7.5,
-    /** REVISI v14 rantai menyambung: condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
+    /** condong awal, laju melengkung di puncak, gelombang puncak, lama tukik maks (target jauh),
      *  jarak titik jejak, radius tusukan ke udara, lama rantai memudar (ujung → pangkal) & portal menutup */
-    /** REVISI Enuma Elish v2: naik lurus lalu busur kait (jari-jari `arcR`, sudut `arcA` rad ≈ 130°) → tukik lurus;
+    /** naik lurus lalu busur kait (jari-jari `arcR`, sudut `arcA` rad ≈ 130°) → tukik lurus;
      *  rantai MENANCAP `hold` dtk lalu memudar dari ujung ke portal selama `fade`, baru portal menutup */
     arcR: 6,
     arcA: 2.3,
@@ -2745,7 +2739,7 @@ export const ENKIDU = {
     portalFade: 0.6,
     r: 6.5,
     ring: 15,
-    /** REVISI Ultimate Enkidu: damage dinaikkan (3.4 → 4.4, cincin 1.1 → 1.45) agar sebanding dengan sinematiknya */
+    /** damage dinaikkan (3.4 → 4.4, cincin 1.1 → 1.45) agar sebanding dengan sinematiknya */
     dmg: 4.4,
     ringDmg: 1.45,
     weapons: 14,
@@ -2777,7 +2771,7 @@ export const ENKIDU = {
   ],
   /** Proyektil hidup Enkidu: rantai memudar `chainFade` dtk DULU, baru portalnya menutup `portalFade` dtk. */
   boltFade: { open: 0.32, chainFade: 0.85, portalFade: 0.5, max: 260 },
-  /** REVISI GYM MODE (khusus Gilgamesh): ADU KEKUATAN ala Fate/strange Fake.
+  /** ADU KEKUATAN ala Fate/strange Fake.
    *  1) Enkidu menantang (tombol ADU GATE muncul, `wait` dtk) → Gilgamesh terbang setinggi `height`, ribuan portal Gate of Babylon
    *     di belakangnya beradu dengan Age of Babylon Enkidu dari tanah selama `gate` dtk; senjata saling bertabrakan lalu MENANCAP
    *     di tanah (aura hilang). Tekan tombol berulang = dorongan (`mash`).
@@ -2787,7 +2781,7 @@ export const ENKIDU = {
     hp: 0.6,
     cd: 75,
     wait: 8,
-    /** REVISI v3: Gilgamesh terbang LEBIH TINGGI (24 → 36), Gate of Babylon setara ulti (portal 240, tembakan lebih rapat) */
+    /** Gilgamesh terbang LEBIH TINGGI (24 → 36), Gate of Babylon setara ulti (portal 240, tembakan lebih rapat) */
     rise: 1.8,
     height: 36,
     gate: 7,
@@ -2798,12 +2792,12 @@ export const ENKIDU = {
     dist: 46,
     gilUp: 8,
     gilSpan: 36,
-    /** REVISI v21: 2,6 → 5,2 dtk — fase mengisi kini memutar urutan Enuma Elish PLAYABLE (portal kaki → Ea → badai → putar) */
+    /** 2,6 → 5,2 dtk — fase mengisi kini memutar urutan Enuma Elish PLAYABLE (portal kaki → Ea → badai → putar) */
     charge: 5.2,
     push: 2.8,
-    /** REVISI v14: ledakan lebih lama — rantai Enkidu yang menang tetap di langit lalu memudar dari ujung ke portal */
+    /** ledakan lebih lama — rantai Enkidu yang menang tetap di langit lalu memudar dari ujung ke portal */
     boom: 4.4,
-    /** REVISI v3: pemenang adu ditentukan tarik-ulur; yang KALAH kehilangan `lose` (60%) HP saat tertusuk (`pierce` dtk
+    /** pemenang adu ditentukan tarik-ulur; yang KALAH kehilangan `lose` (60%) HP saat tertusuk (`pierce` dtk
      *  setelah ledakan dimulai) dan terpental sejauh `knock`. */
     lose: 0.6,
     pierce: 0.45,
@@ -2812,16 +2806,16 @@ export const ENKIDU = {
     dmg: 0.22,
     mash: 0.04,
     maxPower: 1,
-    /** REVISI tarik-ulur alami: tiap tekan mendorong keseimbangan `bal` (+), Enkidu terus mendorong balik (`enkPush`/dtk,
+    /** tiap tekan mendorong keseimbangan `bal` (+), Enkidu terus mendorong balik (`enkPush`/dtk,
      *  bergelombang), keseimbangan perlahan kembali ke tengah (`center`). Titik tabrakan tetap di TENGAH (bergeser maks `shift`). */
-    /** REVISI v14: tarik-ulur lebih adil — tiap tekan lebih kecil, dorongan Enkidu lebih kuat (menekan pelan = kalah,
+    /** tarik-ulur lebih adil — tiap tekan lebih kecil, dorongan Enkidu lebih kuat (menekan pelan = kalah,
      *  menekan cepat & konsisten = unggul), titik tabrakan terlihat bergeser mengikuti keseimbangan */
     push1: 0.12,
     enkPush: 0.95,
     center: 0.6,
     shift: 0.28,
     autoRate: 6.2,
-    /** REVISI v14 hasil adu Gate vs Age: rata-rata keunggulan > gobWin → Gilgamesh menang; < −gobLose → Gilgamesh kalah;
+    /** rata-rata keunggulan > gobWin → Gilgamesh menang; < −gobLose → Gilgamesh kalah;
      *  di antaranya SEIMBANG → lanjut Enuma Elish. Yang kalah −50% HP (gobDmg) saat dihantam (gobHit), Gilgamesh jatuh (gobFall). */
     gobWin: 0.42,
     gobLose: 0.3,
