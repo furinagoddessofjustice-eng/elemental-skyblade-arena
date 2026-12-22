@@ -1091,8 +1091,10 @@ export function createOasisArena(R: number) {
     sp.position.set(Math.cos(a) * d, 2 + r() * 4, Math.sin(a) * d); sp.scale.set(70 + r() * 40, 12 + r() * 6, 1); sp.userData["i"] = i; group.add(sp); return sp;
   });
   // ---- kumpulkan cahaya malam (api, jendela, suar kota) → diredupkan siang hari
-  const glows: { m: THREE.SpriteMaterial; c: THREE.Color }[] = [];
+  const glows: { m: { color: THREE.Color }; c: THREE.Color }[] = [];
   group.traverse((o) => { if (o instanceof THREE.Sprite && o !== moon && o !== sunGlow && !mist.includes(o) && !o.userData["fire"]) glows.push({ m: o.material, c: o.material.color.clone() }); });
+  // REVISI PERFORMA: pendar api kini satu mesh batch per induk (warna di uniform) → tetap ikut diredupkan siang hari
+  group.traverse((o) => { const hc = o.userData["fireHalo"] as THREE.Color | undefined; if (hc) glows.push({ m: { color: hc }, c: hc.clone() }); });
   const nightBasic: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
   group.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.material.vertexColors && o.geometry.getAttribute("colorDay") === undefined) {
     // jendela kota menyala (satu-satunya MeshBasic berwarna-titik tanpa colorDay di grup ini)
