@@ -85,7 +85,7 @@ const LOOK: { icon: LucideIcon; text: string; ring: string; bg: string; title: s
 ];
 /** Ikon tombol R & T per hero (yang tidak tercantum pakai ikon rantai). */
 const R_ICON: Record<number, LucideIcon> = { 8: Sprout, 9: BookOpen, 10: Flame, 11: Eye };
-/** REVISI v15: ikon "Raungan Ea" — Ea (tiga ruas silinder + gagang) dengan tiga busur gelombang raungan di depannya. */
+/** ikon "Raungan Ea" — Ea (tiga ruas silinder + gagang) dengan tiga busur gelombang raungan di depannya. */
 const EaRoar = createLucideIcon("ea-roar", [
   ["path", { d: "M4 21.5h6", key: "p0" }],
   ["path", { d: "M7 21.5v-3", key: "p1" }],
@@ -144,7 +144,7 @@ const RECORD_KEY = "skyfrost_offline_save_v1";
 interface OfflineData {
   highestWave: number;
   lastWave: number;
-  /** REVISI PEMADATAN: 10 = data sudah memakai susunan 10 lantai per zona (1-41). */
+  /** 10 = data sudah memakai susunan 10 lantai per zona (1-41). */
   layout?: number;
 }
 const FLOOR_LAYOUT = 11;
@@ -190,7 +190,7 @@ function saveOfflineWave(wave: number) {
   } catch {}
 }
 
-/** REVISI: chapter yang sudah TAMAT (World Boss-nya dikalahkan). */
+/** chapter yang sudah TAMAT (World Boss-nya dikalahkan). */
 const CHAPTER_KEY = "tob_chapters_cleared_v2";
 /** REGION BARU: data chapter lama (v1: 3 Qin, 4 Persia, 5 Uruk) dipindah ke nomor baru (5, 6, 7). */
 function getClearedChapters(): number[] {
@@ -223,7 +223,7 @@ const CHAPTER_CARDS: Record<number, { key: TKey; title: string; label: string; i
   7: { key: "ch7", title: "Secret Chapter", label: "Gerbang Takhta Uruk", icon: Crown, tint: "from-rose-500/30 to-amber-300/5 border-rose-400/50 text-rose-200" },
 };
 
-/** REVISI v7: layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
+/** layar loading global (lihat loading.ts) — arena dibangun di balik layar ini. */
 export function startChapterAt(c: Chapter, wave: number) {
   initAudio();
   stopLobbyMusic(0.8); // musik lobby memudar halus agar pertempuran tidak bising
@@ -244,7 +244,7 @@ const LOADING_TIPS = [
   "Grafik Rendah di Pengaturan membuat game jauh lebih lancar di HP lama.",
   "Combo terakhir Anastasya: ia melesat ke langit lalu menembakkan tombak es yang meledak dan membekukan.",
 ];
-/** REVISI LOADING v2: latar loading "Lintas Dunia" — langit malam berbintang, kabut senja & siluet lima negeri
+/** latar loading "Lintas Dunia" — langit malam berbintang, kabut senja & siluet lima negeri
  *  (menhir Celtic, kubah & menara Arab, pagoda Tiongkok, torii & Fuji Jepang, ziggurat & tiang Persia). Murni CSS/SVG. */
 function RealmsBackdrop() {
   return (
@@ -283,7 +283,7 @@ function RealmsBackdrop() {
     </>
   );
 }
-/** REVISI LOGO v3: lambang baru — pedang suci bersayap di depan bola dunia (garis bujur-lintang = banyak negeri/peradaban),
+/** lambang baru — pedang suci bersayap di depan bola dunia (garis bujur-lintang = banyak negeri/peradaban),
  *  cincin rune emas berputar dua arah & permata merah di gagang. Tidak lagi memakai 5 titik "lima negara". */
 function Emblem({ size = 92 }: { size?: number }) {
   const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
@@ -379,7 +379,7 @@ export function LoadingCover() {
     </div>
   );
 }
-/** REVISI LOADING v2: layar pertama saat game dibuka — lambang berputar, judul emas, progres bertahap. */
+/** layar pertama saat game dibuka — lambang berputar, judul emas, progres bertahap. */
 export function BootCover() {
   const { done, progress } = useBoot();
   const { t } = useT();
@@ -421,7 +421,7 @@ export function triggerLandscapeFullscreen() {
   }
 }
 
-/** REVISI v20: GAME WAJIB LANDSCAPE — mode tegak (portrait) dihapus. Di HP/tablet yang dipegang tegak, layar
+/** GAME WAJIB LANDSCAPE — mode tegak (portrait) dihapus. Di HP/tablet yang dipegang tegak, layar
  *  diganti ajakan memiringkan HP (tidak bisa ditutup) & permainan dijeda otomatis sampai layar kembali mendatar.
  *  Tombol layar penuh juga mencoba mengunci orientasi landscape (Android Chrome). */
 function LandscapePrompt() {
@@ -475,7 +475,7 @@ function LandscapePrompt() {
   );
 }
 
-/** REVISI v19: ikon ulti Gilgamesh. Terkunci = ikon redup dililit rantai emas + gembok emas berukir.
+/** ikon ulti Gilgamesh. Terkunci = ikon redup dililit rantai emas + gembok emas berukir.
  *  Saat Raungan Ea dilepaskan: gembok TERBUKA & terlempar ke atas, rantai putus ke dua sisi, kilatan emas,
  *  lalu ikon Enuma Elish menyala emas terus-menerus. */
 const GIL_ICON_CSS = `
@@ -549,7 +549,7 @@ function Btn({
   cd?: number;
   max?: number;
   lit?: boolean;
-  /** REVISI Firman: logo RANTAI mengunci skill selama Pedang Hitam dikeluarkan */
+  /** logo RANTAI mengunci skill selama Pedang Hitam dikeluarkan */
   locked?: boolean;
   size: string;
   pos: string;
@@ -596,7 +596,7 @@ function Btn({
         </span>
       )}
       {locked && (
-        // REVISI Firman: logo rantai mengunci skill selama Pedang Hitam dikeluarkan
+        // logo rantai mengunci skill selama Pedang Hitam dikeluarkan
         <span className="absolute inset-0 flex items-center justify-center bg-ink/75">
           <Link className="absolute size-[78%] rotate-45 text-[#7cc8ff]/55" />
           <Link className="absolute size-[78%] -rotate-45 text-[#7cc8ff]/55" />
@@ -722,7 +722,7 @@ function PartyPicker() {
     // party penuh: hero terakhir digantikan agar tetap 3
     commit(members.length >= PARTY_SIZE ? [...members.slice(0, PARTY_SIZE - 1), i] : [...members, i]);
   };
-  // REVISI LOBBY: penampil detail hero 3D (perdekat sampai wajah, putar, ganti pose)
+  // penampil detail hero 3D (perdekat sampai wajah, putar, ganti pose)
   const [view, setView] = useState<number | null>(null);
   const firstOpen = HEROES.findIndex((_, i) => !isLocked(i));
   return (
@@ -924,7 +924,7 @@ function SettingsPanel() {
   );
 }
 
-/** REVISI v5: tombol kecil Credit — siapa pembuat game ini. */
+/** tombol kecil Credit — siapa pembuat game ini. */
 function CreditsButton() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
@@ -978,13 +978,13 @@ function NowPlaying() {
 }
 
 
-/** REVISI LOBBY v2 (gaya MMORPG modern): latar = arena 3D sesuai lagu tema, logo + menu ubin di kiri,
+/** latar = arena 3D sesuai lagu tema, logo + menu ubin di kiri,
  *  panel kaca di kanan, party & pemutar musik di dok bawah. Arab otomatis RTL. */
 function MainMenu() {
   const [data] = useState<OfflineData>(() => getOfflineData());
   const [cleared] = useState<number[]>(() => getClearedChapters());
   const [panel, setPanel] = useState<MenuPanel>("home");
-  // REVISI v22: MODE LIHAT PEMANDANGAN — tombol mata menyembunyikan SEMUA tombol & panel lobby → pemandangan Uruk penuh.
+  // MODE LIHAT PEMANDANGAN — tombol mata menyembunyikan SEMUA tombol & panel lobby → pemandangan Uruk penuh.
   //  Ketuk di mana saja (atau tombol mata kecil) untuk menampilkan menu lagi.
   const [viewOnly, setViewOnly] = useState(false);
   const { t, rtl } = useT();
@@ -1066,9 +1066,9 @@ function MainMenu() {
         <nav className="flex flex-col gap-1.5">
           {tile("party", <Users className="size-4" />, t("heroParty"), partyNames)}
           {tile("practice", <Target className="size-4" />, t("training"), t("trainingSub"))}
-          {/* REVISI v25: tombol JELAJAH URUK dihapus — eksplorasi kini lewat MAIN → Chapter Babylonia */}
+          {/* tombol JELAJAH URUK dihapus — eksplorasi kini lewat MAIN → Chapter Babylonia */}
           {tile("settings", <Settings2 className="size-4" />, t("settings"), t("settingsSub"))}
-          {/* REVISI v25: TES WORLD BOSS dipindah ke GYM (Latihan) bersama Enkidu */}
+          {/* TES WORLD BOSS dipindah ke GYM (Latihan) bersama Enkidu */}
         </nav>
         <p className="lobby-hint hidden text-[9px] leading-snug text-primary-foreground/50 pointer-fine:block">{t("controls")}</p>
       </aside>
@@ -1082,7 +1082,7 @@ function MainMenu() {
 
       {/* dok bawah: party & pemutar musik */}
       <div className="lobby-dock absolute z-10 flex items-end justify-between gap-2" dir="ltr">
-        {/* REVISI v5: dok party dihapus — party & hero cukup di menu PARTY */}
+        {/* dok party dihapus — party & hero cukup di menu PARTY */}
         <div className={rtl ? "me-auto" : "ms-auto"}><NowPlaying /></div>
       </div>
 
@@ -1099,7 +1099,7 @@ function MainMenu() {
             {panel === "settings" && <SettingsPanel />}
             {panel === "practice" && <div dir="ltr"><PracticePanel /></div>}
             {panel === "chapter" && (
-              // REVISI v25: MODE LANTAI 1–100 DINONAKTIFKAN SEMENTARA. Data kroco, mini boss, elite & world boss tetap utuh
+              // MODE LANTAI 1–100 DINONAKTIFKAN SEMENTARA. Data kroco, mini boss, elite & world boss tetap utuh
               //  di rules.ts/engine.ts (CHAPTERS, ENEMY_STATS, BOSSES, …) sebagai DATA CADANGAN — hanya tidak ditampilkan.
               //  Satu-satunya chapter: BABYLONIA → Eksplorasi Kota Uruk.
               <div className="flex flex-col gap-2.5">
@@ -1129,7 +1129,7 @@ function MainMenu() {
   );
 }
 
-/** REVISI: layar TAMAT setelah World Boss chapter dikalahkan. */
+/** layar TAMAT setelah World Boss chapter dikalahkan. */
 function ChapterClear({ wave, onLobby }: { wave: number; onLobby: () => void }) {
   const c = chapterOf(wave);
   const next = CHAPTERS.find((x) => x.id === c.id + 1);
@@ -1342,7 +1342,7 @@ export function Hud() {
   const hero = HEROES[s.active] ?? HEROES[0];
   const st = s.heroes[s.active] ?? s.heroes[0];
   const L = LOOK[s.active] ?? LOOK[0];
-  // REVISI Firman: selama Pedang Hitam dikeluarkan semua skill (E/R/T/Q) terkunci rantai
+  // selama Pedang Hitam dikeluarkan semua skill (E/R/T/Q) terkunci rantai
   const firLock = s.active === 9 && s.firmanSword > 0;
   if (!hero || !st || !L) return null;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
@@ -1656,7 +1656,7 @@ export function Hud() {
             <Swords className={`size-5 ${L.text}`} />
           </Btn>
         )}
-        {/* REVISI Kekasih: khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
+        {/* khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
         {s.loversOn && (
           <Btn label="Kekasih: Firman × Rukkhadevata" hint="G" size="size-12" pos="right-[11.2rem] bottom-[9rem]" ring="border-pink-300/80" cd={s.loversCd} max={LOVERS_CD} lit={s.loversActive} onPress={() => (input.lovers = true)}>
             <Heart className={`size-5 text-pink-300 ${s.loversCd <= 0 ? "fill-pink-300/70 drop-shadow-[0_0_6px_rgba(249,168,212,0.9)]" : ""}`} />
