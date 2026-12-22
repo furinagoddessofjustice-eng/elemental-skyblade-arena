@@ -5,14 +5,23 @@ import { mats } from "./builders";
 /** REVISI v25: vektor sementara statis (tanpa alokasi per frame) */
 const _viewDir = new THREE.Vector3();
 import { exposureOf, sceneDetail, useSettings } from "../settings";
-import { createCraterVista, createSnowPeaksVista } from "./bossVistas";
 import { createPersiaArena, PERSIA_THEME, PERSEPOLIS_THEME } from "./persiaArena";
 import { createOasisArena, OASIS_THEME } from "./oasisArena";
 import { createBossTerrain } from "./terrain";
-import { createUruk } from "./uruk";
 import { setUrukView } from "../urukWorld";
-import { createFrostForest, FROST_FOREST_THEME } from "./frostForest";
-import { createVolcanoArena, VOLCANO_THEME } from "./volcanoArena";
+/** Tema langit panggung lama (disalin agar modul arena lama tidak ikut dimuat di awal). */
+const FROST_FOREST_THEME = {
+  skyBot: 0x2e3448, skyMid: 0x141a2a, skyTop: 0x05070f, cloud: 0x262c3c, sun: 0xffb070, fog: 0x1a1e2a,
+  hemiSky: 0xfff0e2, hemiGnd: 0x4a4656, hemiInt: 1.65, dlCol: 0xffd6ae, dlInt: 1.5,
+  floor: 0xffffff, stone: 0x4a5466, ruin: 0x5a6476, rune1: 0x7fe8ff, rune2: 0xd8f8ff, cry: 0x9fe0ff, cryEm: 0x1c4a6a,
+  mote1: 0xffffff, mote2: 0xd6e8ff, fall: -1.3, stars: 0.3, eclipse: 0, voidHole: 0, grass: false,
+} as const;
+const VOLCANO_THEME = {
+  skyBot: 0xa83a14, skyMid: 0x4a1610, skyTop: 0x120606, cloud: 0x3a2220, sun: 0xff8a40, fog: 0x3a1a12,
+  hemiSky: 0xffb08a, hemiGnd: 0x4a1a10, hemiInt: 1.25, dlCol: 0xffc2a0, dlInt: 1.6,
+  floor: 0xffffff, stone: 0x3a2e2c, ruin: 0x4a3a36, rune1: 0xff6a18, rune2: 0xffd080, cry: 0xff8a40, cryEm: 0x6a1a08,
+  mote1: 0xff7a30, mote2: 0xffd080, fall: 0.6, stars: 0, eclipse: 0, voidHole: 0, grass: false,
+} as const;
 import { createChinaArena, CHINA_THEME, QIN_THEME } from "./chinaArena";
 import { createRegionArena, NUSA_THEME, MAJAPAHIT_THEME, SAKURA_THEME, BLOODMOON_THEME } from "./regionArena";
 
@@ -186,22 +195,59 @@ export function createWorld() {
       },
     };
   }
+  /**
+   * Seperti `lazy`, tetapi modulnya baru diunduh saat arena itu pertama kali dibutuhkan (code-split).
+   * `get()` mengembalikan null selama modul masih dimuat. Dipakai untuk panggung lama (salju, kawah, Uruk lama)
+   * agar Arena Enkidu / Jelajah Uruk tidak ikut memuat & mem-parse kodenya.
+   */
+  function lazyMod<M, T extends { group: THREE.Object3D }>(load: () => Promise<M>, make: (m: M) => T, parent: THREE.Object3D, onRelease?: (v: T) => void) {
+    let mod: M | null = null,
+      loading = false,
+      v: T | null = null;
+    return {
+      get(): T | null {
+        if (v) return v;
+        if (!mod) {
+          if (!loading) {
+            loading = true;
+            load().then(
+              (m) => { mod = m; },
+              (e) => { loading = false; console.warn("arena load failed", e); },
+            );
+          }
+          return null;
+        }
+        v = make(mod);
+        thinScenery(v.group);
+        parent.add(v.group);
+        return v;
+      },
+      peek(): T | null { return v; },
+      release() {
+        if (!v) return;
+        parent.remove(v.group);
+        disposeTree(v.group);
+        onRelease?.(v);
+        v = null;
+      },
+    };
+  }
   // REVISI Lantai 75: Colosseum Kekaisaran Qin di pegunungan Tiongkok
   const qinArena = lazy(() => createChinaArena(WORLD_ARENA_SCALE * QIN_ARENA_R, "colosseum"), sanctums[2]!);
   // REVISI Lantai 100: Istana Megah Persepolis malam (Cyrus the Great)
   const persepolis = lazy(() => createPersiaArena(WORLD_ARENA_SCALE * CYRUS_ARENA_R, "palace"), sanctums[3]!);
   // World Boss 25 & 50: pemandangan terbuka (puncak salju / kaldera)
-  const snowVista = lazy(() => createSnowPeaksVista(WORLD_ARENA_SCALE * 28.6), sanctums[0]!);
-  const caldera = lazy(() => createCraterVista(WORLD_ARENA_SCALE * 31.2), sanctums[1]!);
+  const snowVista = lazyMod(() => import("./bossVistas"), (m) => m.createSnowPeaksVista(WORLD_ARENA_SCALE * 28.6), sanctums[0]!);
+  const caldera = lazyMod(() => import("./bossVistas"), (m) => m.createCraterVista(WORLD_ARENA_SCALE * 31.2), sanctums[1]!);
   // Lantai 101: kota Uruk (kota + lantai terrain dibuat bersamaan, sekali saja)
   const urukHolder = new THREE.Group(); urukHolder.name = "uruk-holder";
   const terrainUruk = new THREE.Group(); terrainUruk.visible = false;
-  const uruk = lazy(() => { const u = createUruk(); u.city.visible = true; terrainUruk.add(u.terrain); return { ...u, group: u.city }; }, urukHolder,
+  const uruk = lazyMod(() => import("./uruk"), (m) => { const u = m.createUruk(); u.city.visible = true; terrainUruk.add(u.terrain); return { ...u, group: u.city }; }, urukHolder,
     // PERBAIKAN: lantai Uruk ikut dilepas — dulu tertinggal & menumpuk dobel tiap kali Lantai 101 dimuat ulang
     (u) => { terrainUruk.remove(u.terrain); disposeTree(u.terrain); });
   // Lantai 1-24 hutan salju · 26-49 kawah gunung berapi · 51-74 istana Tiongkok · 76-99 gurun Persepolis
-  const forest = lazy(() => createFrostForest(), root);
-  const volcano = lazy(() => createVolcanoArena(), root);
+  const forest = lazyMod(() => import("./frostForest"), (m) => m.createFrostForest(), root);
+  const volcano = lazyMod(() => import("./volcanoArena"), (m) => m.createVolcanoArena(), root);
   const china = lazy(() => createChinaArena(CHINA_ARENA_R, "plaza"), root);
   const persia = lazy(() => createPersiaArena(PERSIA_ARENA_R, "desert"), root);
   // arena per chapter: 0 salju (1-25), 1 kawah (26-50), 2 Tiongkok (51-75), 3 Persia (76-100), 4 Uruk (101)
@@ -617,12 +663,12 @@ export function createWorld() {
         // REVISI ANTI-LAG: arena biasa + arena World Boss chapter ini dibangun SEKALIGUS di awal chapter (saat layar
         // loading), lalu shader-nya dikompilasi di depan — dulu arena boss (mis. Colosseum Qin) baru dibangun saat
         // lantai 75 dimulai sehingga game tersendat/freeze di tengah permainan.
-        pendingCompile = chapterSets[ch]!.map((a) => a.get().group);
+        pendingCompile = (chapterSets[ch]! as readonly { get(): { group: THREE.Object3D } | null }[]).flatMap((a) => { const v = a.get(); return v ? [v.group] : []; });
       }
       const showForest = frost && arenaIdx < 0;
-      if (showForest) forest.get().update(t);
+      if (showForest) forest.get()?.update(t);
       if (forest.peek()) forest.peek()!.group.visible = showForest;
-      if (inVolc) volcano.get().update(t);
+      if (inVolc) volcano.get()?.update(t);
       if (volcano.peek()) volcano.peek()!.group.visible = inVolc;
       if (inChina) china.get().update(t, dt);
       if (china.peek()) china.peek()!.group.visible = inChina;
@@ -638,8 +684,8 @@ export function createWorld() {
       sanctums.forEach((s, i) => { s.visible = i === arenaIdx; });
       if (arenaIdx === 3) persepolis.get().update(t, dt);
       if (arenaIdx === 2) qinArena.get().update(t, dt);
-      if (arenaIdx === 1) caldera.get().update(t, dt);
-      if (arenaIdx === 0) snowVista.get().update(t, dt);
+      if (arenaIdx === 1) caldera.get()?.update(t, dt);
+      if (arenaIdx === 0) snowVista.get()?.update(t, dt);
       if (arenaIdx === 4) uruk.get();
       // REVISI v20: Arena Enkidu punya siklus waktu 24 jam (= 24 menit) & cuaca sendiri (Pengaturan → Waktu Arena Enkidu)
       const oasisTh = arenaIdx === 7 ? oasis.get() : null;
@@ -652,7 +698,7 @@ export function createWorld() {
       dark.value = dk;
       uUruk.value += ((arenaIdx === 4 ? 1 : 0) - uUruk.value) * (1 - Math.exp(-2.6 * dt));
       uRift.value += ((arenaIdx === 4 ? rift : 0) - uRift.value) * (1 - Math.exp(-2 * dt));
-      if (arenaIdx === 4) uruk.get().update(t, uRift.value);
+      if (arenaIdx === 4) uruk.get()?.update(t, uRift.value);
       // REVISI v7: Lantai 61 SELALU malam — Fase 1 malam purnama, Fase 2 tengah malam, Fase 3 malam merah darah
       const uruk4 = arenaIdx === 4;
       const th = irminsul ? IRMINSUL_THEME : uruk4 ? (kingPhase >= 3 ? URUK_CRIMSON : kingPhase === 2 ? URUK_MIDNIGHT : URUK_NIGHT)
