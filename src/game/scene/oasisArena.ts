@@ -19,6 +19,7 @@ const Z: V3 = [0, 0, 0];
 import { addFire, merge, noiseP, palm, put, rng, triGeo } from "./oasisKit";
 const _v = new THREE.Vector3(), _c = new THREE.Color();
 import { buildUrukCity, cityBrickMat } from "./urukCity";
+import { splitForCulling } from "./cullSplit";
 import * as UW from "../urukWorld";
 // ---------------------------------------------------------------- TEKSTUR
 /** REVISI HD v5: medali lantai — Bintang Ishtar 8 sudut, cincin ganda & lingkar tanda paku (cuneiform) bertatah emas. */
@@ -493,7 +494,12 @@ export function createOasisArena(R: number) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("colorDay", new THREE.BufferAttribute(colD, 3)); g.setIndex(idx); g.computeVertexNormals();
     // warna sudah berisi pencahayaan → material Basic (ringan) + kabut; REVISI v20: + detail pasir HD & campuran siang/malam
     const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); patchDual(gm, U, { sand: true });
-    group.add(new THREE.Mesh(g, gm));
+    const dm = new THREE.Mesh(g, gm);
+    group.add(dm);
+    // REVISI v23 (LAG): hamparan pasir 400×128 (±205 rb segitiga) dulu SATU mesh → selalu digambar penuh walau 3/4-nya
+    //  di belakang kamera. Kini dipecah per petak 360 m (geometri, resolusi & warna identik) → yang di luar pandangan
+    //  kamera tidak digambar sama sekali.
+    splitForCulling(dm, { cell: 360, minSpan: 100 });
     desertMat = gm;
   }
   // ---- pegunungan gurun jauh: 3 lapis siluet (pengganti batu mesa tabung). Warna kabut malam dipanggang langsung
