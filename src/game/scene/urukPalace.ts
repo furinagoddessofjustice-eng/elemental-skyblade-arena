@@ -1432,8 +1432,23 @@ export function buildThroneHallInterior(
         r() < 0.5 ? 0xe84a7a : 0xf6e070,
         P(f + (r() - 0.5) * 1.8, s + (r() - 0.5) * 1.4, FL + 1.7 + r() * 0.4),
       );
-    const [x, , z] = P(f, s, 0);
-    palm(L, x, FL + 1.0, z, 3.2 + r() * 1.2, r, 0.7);
+    // REVISI GLITCH AULA: dulu pohon palem 3–4 m di pot ini — pelepahnya menembus dinding samping & kusen pintu samping
+    //  (terlihat "bolong" di samping singgasana). Kini cemara hias ramping (Ø < pot) + rumpun papirus, tetap dalam pot.
+    for (const [df, h, rr] of [
+      [0, 2.7, 0.62],
+      [0.55, 1.9, 0.42],
+      [-0.55, 1.7, 0.38],
+    ] as const) {
+      put(L, cone(rr, h, 12), 0x2f6a2c, P(f + df, s, FL + 1.2 + h / 2));
+      put(L, cone(rr * 0.72, h * 0.7, 10), 0x3f8a3a, P(f + df, s, FL + 1.45 + h * 0.45));
+    }
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * TAU,
+        pf = f + Math.cos(a) * 0.75,
+        ps = s + Math.sin(a) * 0.55;
+      put(L, cyl(0.02, 0.025, 1.1, 4), 0x5a8a3a, P(pf, ps, FL + 1.5));
+      put(L, cone(0.16, 0.28, 6), 0x7aa64a, P(pf, ps, FL + 2.15), [PI, 0, 0]);
+    }
   }
   // --- PATUNG SINGA EMAS di sudut belakang
   for (const [f, s] of PL.statues) B.lion(f, s, FL, 1, 0.6);
