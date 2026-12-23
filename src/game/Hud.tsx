@@ -1358,10 +1358,13 @@ export function Hud() {
 
       {/* Kiri atas: info stage ringkas + tombol buff (detail disembunyikan) */}
       <div className="combat-top pointer-events-auto absolute z-20 flex items-center gap-1.5">
-        <div className="rounded-xl border border-primary-foreground/15 bg-ink/55 px-2 py-1 backdrop-blur-sm">
-          <span className="font-display text-xs font-black tracking-wider">STAGE {s.wave}</span>
-          <span className="ml-1.5 text-[9px] text-primary-foreground/65">{s.left} musuh</span>
-        </div>
+        {/* REVISI v24: badge STAGE · musuh disembunyikan saat Jelajah Uruk (tidak ada pertempuran) */}
+        {!s.practice?.explore && (
+          <div className="rounded-xl border border-primary-foreground/15 bg-ink/55 px-2 py-1 backdrop-blur-sm">
+            <span className="font-display text-xs font-black tracking-wider">STAGE {s.wave}</span>
+            <span className="ml-1.5 text-[9px] text-primary-foreground/65">{s.left} musuh</span>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => setShowBuffs((v) => !v)}
