@@ -499,7 +499,13 @@ export function inPool(f: number, s: number) {
 export function onPoolRim(f: number, s: number) {
   const e = POOL_RIM;
   for (const p of POOLS)
-    if (f > p.f0 - e && f < p.f1 + e && s > p.s0 - e && s < p.s1 + e && !(f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1))
+    if (
+      f > p.f0 - e &&
+      f < p.f1 + e &&
+      s > p.s0 - e &&
+      s < p.s1 + e &&
+      !(f > p.f0 && f < p.f1 && s > p.s0 && s < p.s1)
+    )
       return true;
   return false;
 }
@@ -1012,7 +1018,12 @@ export function cityChannel(f: number, s: number) {
   return ch > MOAT.i && ch < MOAT.o;
 }
 /** REVISI v23: 4 dermaga kayu di tepi luar kanal melingkar (sudut θ) — pagar tepi kanal terbuka di sini */
-export const CANAL_DOCKS = [PI / 4 + 0.22, -PI / 4 - 0.22, (3 * PI) / 4 - 0.18, (-3 * PI) / 4 + 0.18];
+export const CANAL_DOCKS = [
+  PI / 4 + 0.22,
+  -PI / 4 - 0.22,
+  (3 * PI) / 4 - 0.18,
+  (-3 * PI) / 4 + 0.18,
+];
 /** REVISI v23: tebal pagar pembatas tepi saluran (di atas lis batu, sisi darat) */
 export const WATER_RAIL = 0.6;
 /** REVISI v23: pagar tepi saluran TIDAK ada di sini (pangkal jembatan, dermaga, gorong-gorong tangga agung) */
@@ -1036,7 +1047,8 @@ export function waterRailGap(f: number, s: number) {
   if (r > CANAL.r1 - 1 && r < CANAL.r1 + 2.5)
     for (const a of CANAL_DOCKS)
       if (Math.cos(th - a) > 0 && Math.abs(r * Math.sin(th - a)) < 2.3) return true;
-  if (f > MOAT.i - 3 && f < MOAT.o + 3 && Math.abs(s) < ZIG.stair.w + STAIR_RAIL.grand + 0.4) return true;
+  if (f > MOAT.i - 3 && f < MOAT.o + 3 && Math.abs(s) < ZIG.stair.w + STAIR_RAIL.grand + 0.4)
+    return true;
   return false;
 }
 /** REVISI v23: titik darat di jalur pagar tepi saluran (≤ WATER_RAIL dari tepi air) */
@@ -1136,15 +1148,19 @@ export function cityFloor(f: number, s: number): number {
   // REVISI v24 (ZONK GARIS SAMBUNGAN): batas teras/tangga kini INKLUSIF + tumpang 3 cm → tak ada lagi garis selebar 0
   //  di tepi teras (f = 30/40/50) tempat lantai terbaca tanah sehingga pemain yang tergeser tepat ke garis itu JATUH.
   const SEAM = 0.03;
-  for (const t of Z.tiers) if (af <= t.half + SEAM && as <= t.half + SEAM) y = Math.max(y, CY + t.top);
+  for (const t of Z.tiers)
+    if (af <= t.half + SEAM && as <= t.half + SEAM) y = Math.max(y, CY + t.top);
   // REVISI URUK HD v5 (BUG TENGGELAM DI TANGGA): dulu tabrakan tangga berupa LERENG mulus sementara yang digambar
   // anak tangga setinggi 0.8 m → kaki karakter terbenam di separuh depan tiap anak tangga. Kini tinggi lantai =
   // PUNCAK anak tangga yang sedang diinjak (persis bentuk yang digambar, anak tangga 0.3 m).
   if (as < Z.stair.w && f >= Z.stair.f1 - SEAM && f < Z.stair.f0) {
-    const k = Math.max(0, Math.min(
-      Z.stair.n - 1,
-      Math.floor(((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n),
-    ));
+    const k = Math.max(
+      0,
+      Math.min(
+        Z.stair.n - 1,
+        Math.floor(((Z.stair.f0 - f) / (Z.stair.f0 - Z.stair.f1)) * Z.stair.n),
+      ),
+    );
     y = Math.max(y, CY + (Z.stair.top * (k + 1)) / Z.stair.n);
   }
   // REVISI URUK HD v6: 3 pasang tangga samping (tanah → teras 1 → teras 2 → teras 3)
@@ -1160,16 +1176,23 @@ export function cityFloor(f: number, s: number): number {
     }
   // REVISI v23 (BUG JATUH DARI TANGGA): pagar tangga kini PUNYA TABRAKAN, sama dengan yang digambar —
   //  balustrade kedua sisi tangga agung & pagar luar tangga samping + bordes (dulu bisa jalan menembus & jatuh).
-  if (f > Z.stair.f1 && f < Z.stair.f0 + 0.6 && as >= Z.stair.w && as < Z.stair.w + STAIR_RAIL.grand)
+  if (
+    f > Z.stair.f1 &&
+    f < Z.stair.f0 + 0.6 &&
+    as >= Z.stair.w &&
+    as < Z.stair.w + STAIR_RAIL.grand
+  )
     return BLOCK;
   for (const st of SIDE_STAIRS)
-    if (f >= st.f1 && f < st.f1 + STAIR_RAIL.side && as >= Z.stair.w && as < st.s0 + 0.5) return BLOCK;
+    if (f >= st.f1 && f < st.f1 + STAIR_RAIL.side && as >= Z.stair.w && as < st.s0 + 0.5)
+      return BLOCK;
   // REVISI URUK HD v6: KUIL AGUNG ANU — teras bertingkat yang bisa dinaiki + tangga monumental (puncak anak tangga)
   {
     const T = TEMPLE,
       tf = Math.abs(f - T.f),
       ts = Math.abs(s - T.s);
-    for (const t of T.tiers) if (tf <= t.half + SEAM && ts <= t.half + SEAM) y = Math.max(y, CY + t.top);
+    for (const t of T.tiers)
+      if (tf <= t.half + SEAM && ts <= t.half + SEAM) y = Math.max(y, CY + t.top);
     const S2 = T.stair;
     if (ts < S2.w && f < S2.f0 && f >= S2.f1 - SEAM) {
       const k = Math.max(0, Math.min(S2.n - 1, Math.floor(((S2.f0 - f) / (S2.f0 - S2.f1)) * S2.n)));
@@ -1226,8 +1249,131 @@ export function urukSurfaceY(x: number, z: number): number {
   return y;
 }
 /** tinggi lantai dunia jelajah pada titik dunia (x,z) */
+// ---------------------------------------------------------------- REVISI v28: INTERIOR RUMAH PRIBADI (2 tier)
+/** Ruang dalam rumah = "kantong" terpisah jauh di luar batas jelajah (x > 1400) & melayang di HOME_Y → tidak pernah
+ *  bertabrakan dengan medan/kota; dari luar tampak rumah kecil, di dalam lega. Lantai/tabrakan dihitung murni dari
+ *  koordinat (tanpa status global) → NPC & simulasi kota tetap memakai lantai kota yang benar. */
+export const HOME_Y = 30;
+export interface HomeBox {
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+}
+export interface HomeSpot {
+  u: number;
+  v: number;
+  /** tinggi duduk/berbaring di atas lantai */
+  y: number;
+  yaw: number;
+}
+export interface HomeRoom {
+  tier: 1 | 2;
+  name: string;
+  /** pusat ruang (dunia) */
+  x: number;
+  z: number;
+  /** setengah lebar (u = x) & setengah dalam (v = z), tinggi plafon */
+  hx: number;
+  hz: number;
+  h: number;
+  /** titik muncul (di dalam pintu) */
+  spawn: HomeSpot;
+  /** titik interaksi: kasur, kursi, pintu keluar (u, v) */
+  bedAt: [number, number];
+  seatAt: [number, number];
+  exitAt: [number, number];
+  /** posisi berbaring & duduk */
+  bed: HomeSpot;
+  seat: HomeSpot;
+  /** perabot padat */
+  solid: HomeBox[];
+}
+const hb = (u0: number, u1: number, v0: number, v1: number): HomeBox => ({ u0, u1, v0, v1 });
+export const HOMES: readonly HomeRoom[] = [
+  {
+    tier: 1,
+    name: "Rumah Pribadimu",
+    x: 1500,
+    z: 0,
+    hx: 6.5,
+    hz: 5.5,
+    h: 4.4,
+    spawn: { u: 0, v: 3.9, y: 0, yaw: Math.PI },
+    bedAt: [-2.6, -3.2],
+    seatAt: [3.2, 0.3],
+    exitAt: [0, 4.4],
+    bed: { u: -4.8, v: -2.4, y: 0.62, yaw: 0 },
+    seat: { u: 3.2, v: -1.25, y: 0.46, yaw: Math.PI },
+    solid: [
+      hb(-6.5, -3.6, -5.5, -1.7), // kasur
+      hb(2.2, 4.2, -3.7, -2.15), // meja
+      hb(2.75, 3.65, -1.7, -0.8), // kursi
+      hb(-6.5, -5.3, 3.4, 5.5), // kendi hias & lampu (sudut)
+      hb(5.3, 6.5, 3.4, 5.5),
+      hb(5.6, 6.5, -1.2, 1.6), // rak dinding
+    ],
+  },
+  {
+    tier: 2,
+    name: "Rumah Mewahmu",
+    x: 1500,
+    z: 80,
+    hx: 10,
+    hz: 8.5,
+    h: 6.4,
+    spawn: { u: 0, v: 6.9, y: 0, yaw: Math.PI },
+    bedAt: [-5.2, -6.0],
+    seatAt: [4.5, -1.6],
+    exitAt: [0, 7.4],
+    bed: { u: -8.0, v: -4.3, y: 0.72, yaw: 0 },
+    seat: { u: 4.5, v: -3.05, y: 0.52, yaw: Math.PI },
+    solid: [
+      hb(-10, -6.2, -8.5, -3.9), // ranjang berkanopi
+      hb(2.0, 7.0, -6.1, -3.9), // meja jamuan
+      hb(2.55, 3.45, -3.5, -2.6), // kursi empuk ×3
+      hb(4.05, 4.95, -3.5, -2.6),
+      hb(5.55, 6.45, -3.5, -2.6),
+      hb(-10, -8.6, 6.6, 8.5), // tanaman hias dalam pot
+      hb(8.6, 10, 6.6, 8.5),
+      hb(8.6, 10, -8.5, -7.1),
+      hb(-10, -8.9, -1.4, 1.4), // lemari kayu aras
+      hb(8.9, 10, -0.9, 2.9), // dipan bantal
+      hb(-5.6, -5.0, -8.5, -7.6), // tiang lampu perunggu
+      hb(7.6, 8.2, -8.5, -7.6),
+      hb(-4.3, -3.7, 7.5, 8.1),
+      hb(3.7, 4.3, 7.5, 8.1),
+    ],
+  },
+];
+/** ruang rumah yang memuat titik dunia (x, z) — termasuk tebal dinding — atau null */
+export function homeAt(x: number, z: number): HomeRoom | null {
+  if (x < 1400) return null;
+  for (const H of HOMES)
+    if (Math.abs(x - H.x) < H.hx + 1.5 && Math.abs(z - H.z) < H.hz + 1.5) return H;
+  return null;
+}
+/** titik dunia dari koordinat ruang (u, v) */
+export const homeWorld = (H: HomeRoom, u: number, v: number): [number, number] => [
+  H.x + u,
+  H.z + v,
+];
+function homeFloor(H: HomeRoom, x: number, z: number) {
+  const u = x - H.x,
+    v = z - H.z,
+    m = 0.35;
+  if (Math.abs(u) > H.hx - m || Math.abs(v) > H.hz - m) return BLOCK;
+  for (const b of H.solid)
+    if (u > b.u0 - m && u < b.u1 + m && v > b.v0 - m && v < b.v1 + m) return BLOCK;
+  return HOME_Y;
+}
+
 export function exploreFloor(x: number, z: number): number {
   const d = Math.hypot(x, z);
+  if (x > 1400) {
+    const H = homeAt(x, z);
+    if (H) return homeFloor(H, x, z);
+  }
   if (d > EXPLORE_R) return BLOCK;
   if (d < R + 1.4) return 0; // lantai arena
   // REVISI v22: geladak + ramp landai di kedua ujung (tinggi mengikuti yang digambar)
@@ -1254,12 +1400,17 @@ export function exploreFloor(x: number, z: number): number {
 const _stepOut: [number, number] = [0, 0];
 // REVISI v25 (ZERO-LAG): kandidat geser = buffer statis (tanpa alokasi per frame)
 const _cand = new Float64Array(16);
-const _SLIDE = [0.52, -0.52, 1.05, -1.05, 1.48, -1.48].map((a) => [Math.cos(a), Math.sin(a)] as const);
+const _SLIDE = [0.52, -0.52, 1.05, -1.05, 1.48, -1.48].map(
+  (a) => [Math.cos(a), Math.sin(a)] as const,
+);
 /** REVISI v25: titik aman terakhir (lantai valid) — dipakai bila pemain terdorong ke dalam benda padat */
 const _safe = { x: NaN, z: NaN, y: 0 };
 /** REVISI v25: 8 arah × 3 jarak (24 panggilan maks.) pengganti pemindaian darurat 0.6..30 m (±850 panggilan/frame) */
 const _RESCUE_R = [0.8, 2.2, 4.5];
-const _RESCUE_D = Array.from({ length: 8 }, (_, k) => [Math.cos((k / 8) * TAU), Math.sin((k / 8) * TAU)] as const);
+const _RESCUE_D = Array.from(
+  { length: 8 },
+  (_, k) => [Math.cos((k / 8) * TAU), Math.sin((k / 8) * TAU)] as const,
+);
 /** langkah pemain dari (ox,oz) ke (nx,nz) — tidak menembus dinding, bisa naik tangga, MENGGESER menyusuri dinding
  *  (juga dinding miring & melengkung) dan tidak pernah terjebak di dalam benda padat.
  *  REVISI v25: maks. ±10 panggilan exploreFloor per langkah normal, ±34 saat terjebak (dulu bisa > 800 → freeze). */
@@ -1301,7 +1452,9 @@ export function exploreStep(
       _cand[4 + i * 2] = ox + (dx * c - dz * sn) * k;
       _cand[5 + i * 2] = oz + (dx * sn + dz * c) * k;
     }
-    for (let i = 0; i < 16; i += 2) if (ok(_cand[i]!, _cand[i + 1]!)) return ((out[0] = _cand[i]!), (out[1] = _cand[i + 1]!), out);
+    for (let i = 0; i < 16; i += 2)
+      if (ok(_cand[i]!, _cand[i + 1]!))
+        return ((out[0] = _cand[i]!), (out[1] = _cand[i + 1]!), out);
   }
   if (!stuck) return ((out[0] = ox), (out[1] = oz), out);
   // terjebak (mis. terdorong skill ke dalam dinding/air): cari titik bebas terdekat (murah), lalu titik aman terakhir
@@ -1312,7 +1465,11 @@ export function exploreStep(
         fl = exploreFloor(cx, cz);
       if (fl < BLOCK && fl - y <= STEP_UP) return ((out[0] = cx), (out[1] = cz), out);
     }
-  if (!Number.isNaN(_safe.x) && Math.hypot(_safe.x - ox, _safe.z - oz) < 40 && exploreFloor(_safe.x, _safe.z) < BLOCK)
+  if (
+    !Number.isNaN(_safe.x) &&
+    Math.hypot(_safe.x - ox, _safe.z - oz) < 40 &&
+    exploreFloor(_safe.x, _safe.z) < BLOCK
+  )
     return ((out[0] = _safe.x), (out[1] = _safe.z), out);
   return ((out[0] = ox), (out[1] = oz), out);
 }
@@ -1352,6 +1509,8 @@ export function exploreRideY(x: number, z: number): number {
 }
 /** pembatas kasar (dipakai skill/dash yang memanggil constrainTerrain) */
 export function exploreClamp(x: number, z: number) {
+  // REVISI v28: di dalam rumah pribadi tidak dijepit ke batas padang pasir (dinding ruang menahan langkah)
+  if (homeAt(x, z)) return { x, z };
   const l = Math.hypot(x, z),
     k = l > EXPLORE_R ? EXPLORE_R / l : 1;
   return { x: x * k, z: z * k };
@@ -1376,6 +1535,8 @@ export function exploreActive() {
 /** nama lokasi untuk HUD (kunci teks Indonesia, diterjemahkan HUD) */
 export function exploreZone(x: number, z: number): string {
   const d = Math.hypot(x, z);
+  const hm = homeAt(x, z);
+  if (hm) return hm.name;
   if (d < R + 3) return "Arena Oasis Enkidu";
   const [f, s] = toLocal(x, z),
     r = Math.hypot(f, s);
