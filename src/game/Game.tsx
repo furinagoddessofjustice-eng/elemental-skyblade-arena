@@ -589,6 +589,7 @@ function Scene({
   const dark = useRef(0);
   /** Detik tanpa aksi tempur selama Jelajah Uruk (efek tempur dilewati setelah tenang). */
   const exploreQuiet = useRef(0);
+  const exploreActed = useRef(false);
 
   useEffect(() => {
     diagnostics = probe;
@@ -1029,9 +1030,21 @@ function Scene({
       input.burst ||
       game.heroes.some((h) => h.eT > 0 || h.qT > 0);
     exploreQuiet.current = exploring && !busy ? exploreQuiet.current + dt : 0;
+    // REVISI v24: FX jurus hero langsung disembunyikan begitu masuk Jelajah; jeda 2 dtk hanya berlaku SETELAH pemain
+    //  benar-benar menyerang / memakai skill di mode jelajah
+    const acted =
+      input.attack ||
+      input.skill ||
+      !!input.skill2 ||
+      !!input.skill3 ||
+      !!input.skill4 ||
+      input.burst ||
+      game.heroes.some((h) => h.eT > 0 || h.qT > 0);
+    if (!exploring) exploreActed.current = false;
+    else if (acted) exploreActed.current = true;
     // REVISI PERFORMA: manager efek bos & jurus dibekukan di LOBBY dan saat jelajah santai (tanpa pertempuran)
     const skipBoss = lobby || exploring;
-    const skipHero = lobby || (exploring && exploreQuiet.current > 2);
+    const skipHero = lobby || (exploring && (!exploreActed.current || exploreQuiet.current > 2));
     if (skipBoss) kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = enkiduFx.root.visible = gobStormFx.root.visible = clashFx.root.visible = eaStrikeFx.root.visible = false;
     if (skipHero) dendroFx.root.visible = hydroFx.root.visible = pyroFx.root.visible = heracleFx.root.visible = gilEaFx.root.visible = gilMeroFx.root.visible = anaFrostFx.root.visible = false;
     if (!skipBoss) {
