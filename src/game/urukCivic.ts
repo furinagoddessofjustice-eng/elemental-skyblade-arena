@@ -2,7 +2,14 @@
 //  quest kerja harian & rumah pribadi. SIMULASI MURNI (tanpa three.js) → bisa diuji; disimpan 100% offline (localStorage).
 import {
   BLOCK,
+  CANAL,
+  CANAL_DOCKS,
   FIELD,
+  HOMES,
+  HOME_Y,
+  homeAt,
+  homeWorld,
+  type HomeRoom,
   GATES,
   MARKET_AVE,
   MOAT,
@@ -27,6 +34,13 @@ export const CIVIC = {
   startGold: 1000,
   /** harga rumah pribadi */
   housePrice: 400,
+  /** REVISI v28: RUMAH MEWAH (tier 2) — harga & syarat reputasi */
+  luxPrice: 3000,
+  luxRep: 15,
+  /** REVISI v28: lama layar transisi masuk/keluar rumah (dtk) */
+  fadeT: 0.8,
+  /** REVISI v28: prestasi mulai indeks ini diberikan Raja di aula singgasana (sebelumnya cukup oleh Siduri di kaki tangga) */
+  audienceFrom: 1,
   /** larangan masuk kota setelah dihukum Gilgamesh (ms) */
   banMs: 5 * 60 * 1000,
   /** panjang 1 hari game (detik bermain di Jelajah) */
@@ -80,12 +94,26 @@ export const CIVIC = {
   ],
 } as const;
 
-export type QuestId = "vendor" | "farmer" | "fisher" | "siduri";
+export type QuestId =
+  "vendor" | "farmer" | "fisher" | "siduri" | "bakery" | "letter" | "water" | "torch" | "weave";
+/** REVISI v28: semua quest harian (urutan = urutan simpan) */
+export const QUEST_IDS: readonly QuestId[] = [
+  "vendor",
+  "farmer",
+  "fisher",
+  "siduri",
+  "bakery",
+  "letter",
+  "water",
+  "torch",
+  "weave",
+];
 export type Wanted = 0 | 1 | 2 | 3;
 /** pose kerja karakter saat menjalankan quest */
-export type WorkKind = "drop" | "harvest" | "fish" | "serve";
+export type WorkKind = "drop" | "harvest" | "fish" | "serve" | "give" | "fill" | "light" | "gather";
 /** barang yang dibawa karakter */
-export type CarryKind = "crate" | "sheaf" | "rod" | "fish" | "tray" | "sickle";
+export type CarryKind =
+  "crate" | "sheaf" | "rod" | "fish" | "tray" | "sickle" | "tablet" | "jar" | "torch" | "bundle";
 export interface QuestDef {
   id: QuestId;
   name: string;
@@ -100,9 +128,15 @@ export interface QuestDef {
   /** label progres saat bekerja di titik tugas */
   workLabel: string;
   work: WorkKind;
+  /** REVISI v28: pose kerja per titik tugas (bila beda-beda), default = work */
+  works?: WorkKind[];
   workT: number;
   reward: number;
-  /** titik tugas berada di aula puncak istana */
+  /** REVISI v28: tambahan reputasi saat selesai (default 1) */
+  rep?: number;
+  /** REVISI v28: barang bawaan per tahap (indeks = langkah ke-i; indeks terakhir = saat kembali ke pemberi) */
+  carry: (CarryKind | null)[];
+  /** titik tugas berada di aula puncak istana (REVISI v28: tak ada quest yang memakainya lagi) */
   top?: boolean;
 }
 export interface CivicSave {
@@ -110,6 +144,8 @@ export interface CivicSave {
   day: number;
   dayT: number;
   house: boolean;
+  /** REVISI v28: rumah mewah (tier 2) */
+  lux: boolean;
   /** epoch ms akhir larangan masuk kota (0 = tidak dilarang) */
   banUntil: number;
   /** hari terakhir tiap quest diselesaikan */
@@ -182,6 +218,14 @@ export interface CivicState extends CivicSave {
   blockCd: number;
   /** hadiah Raja (efek emas) dtk sejak diberikan, -1 = tidak */
   giftT: number;
+  /** REVISI v28: sedang di dalam rumah (0 = di luar, 1 = rumah, 2 = rumah mewah) */
+  home: 0 | 1 | 2;
+  /** REVISI v28: transisi layar masuk/keluar rumah */
+  trans: { t: number; home: 0 | 1 | 2; to: [number, number]; yaw: number; moved: boolean } | null;
+  /** REVISI v28: pindah posisi tertunda (duduk di kursi / berbaring di kasur / berdiri lagi) */
+  tp: { x: number; z: number; y: number | null; yaw: number } | null;
+  /** REVISI v28: berbaring/duduk dari mana (titik berdiri saat bangun) */
+  tpFrom: "sleep" | "sit" | null;
 }
 export interface CivicInput {
   x: number;
@@ -204,6 +248,12 @@ export interface CivicOut {
   banner: string | null;
   /** tidur selesai → ganti siang/malam */
   slept: boolean;
+  /** REVISI v28: arah hadap yang dituju (diputar halus oleh engine), mis. memancing → menghadap Sungai Eufrat */
+  face: number | null;
+  /** REVISI v28: tinggi pijakan tetap saat dipindah (duduk di kursi / berbaring di kasur), null = lantai */
+  teleY: number | null;
+  /** REVISI v28: arah hadap langsung setelah dipindah */
+  teleYaw: number | null;
 }
 export interface CivicOption {
   id: string;
@@ -234,11 +284,17 @@ let _places: {
   quests: QuestDef[];
   seller: [number, number];
   door: [number, number];
+  /** REVISI v28: pintu rumah mewah (tier 2) */
+  doorLux: [number, number];
   posts: [number, number][];
   gateIn: [number, number];
   gateOut: [number, number];
   foot: [number, number];
+  /** REVISI v28: anglo jalur tembok (quest Periksa Obor Malam) */
+  torches: [number, number][];
 } | null = null;
+/** REVISI v28: titik tepi sungai untuk memancing — 2.2 m dari bibir air (dulu 4.5 m → pelampung jatuh di tanah) */
+export const FISH_BANK = RIVER_HALF_W + 2.2;
 export function civicPlaces() {
   if (_places) return _places;
   const LY = urukLayout();
@@ -256,10 +312,60 @@ export function civicPlaces() {
     return settle(Math.cos(a) * r, Math.sin(a) * r);
   };
   const bank = (a: number): [number, number] => {
-    const r = ringR(a) - RIVER_HALF_W - 4.5;
+    const r = ringR(a) - FISH_BANK;
     return settle(Math.cos(a) * r, Math.sin(a) * r);
   };
   const P = PALACE;
+  // pintu rumah (titik di depan pintu yang bisa dipijak)
+  const doorOf = (h: (typeof LY.houses)[number]): [number, number] => [
+    h.f + Math.cos(h.yaw) * (h.d / 2 + 1.6),
+    h.s + Math.sin(h.yaw) * (h.d / 2 + 1.6),
+  ];
+  const housesNear = (
+    pt: [number, number],
+    n: number,
+    skip: number,
+    minGap = 14,
+  ): [number, number][] => {
+    const list = LY.houses
+      .map((h) => ({ h, d: dist2(pt, h.f, h.s), dr: doorOf(h) }))
+      .filter((o) => walkable(o.dr[0], o.dr[1]) && Math.hypot(o.dr[0], o.dr[1]) < WALL_R - 8)
+      .sort((x, y) => x.d - y.d);
+    const out: [number, number][] = [];
+    let k = 0;
+    for (const o of list) {
+      if (out.some((q) => dist2(q, o.dr[0], o.dr[1]) < minGap * minGap)) continue;
+      if (k++ < skip) continue;
+      out.push(settle(o.dr[0], o.dr[1]));
+      if (out.length >= n) break;
+    }
+    return out;
+  };
+  // pos penjaga: gerbang, jembatan parit istana, pasar, jalan melingkar
+  const posts: [number, number][] = [];
+  for (const g of GATES)
+    posts.push(settle(Math.cos(g.a) * (WALL_R - 10), Math.sin(g.a) * (WALL_R - 10)));
+  for (const a of [0, PI / 2, -PI / 2, PI])
+    posts.push(settle(Math.cos(a) * (MOAT.o + 5), Math.sin(a) * (MOAT.o + 5)));
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU + PI / 8;
+    posts.push(settle(Math.cos(a) * 180, Math.sin(a) * 180));
+  }
+  posts.push(settle((MARKET_AVE.f0 + MARKET_AVE.f1) / 2, 0));
+  // anglo di jalan dalam sepanjang tembok kota
+  const torches: [number, number][] = [0.34, 0.95, -0.34, -0.95].map((a) =>
+    settle(Math.cos(a) * (WALL_R - 13), Math.sin(a) * (WALL_R - 13)),
+  );
+  const dockA = CANAL_DOCKS[0]!,
+    dockR = CANAL.r1 + 2.6;
+  const dock = settle(Math.cos(dockA) * dockR, Math.sin(dockA) * dockR);
+  const giverDock = settle(
+    Math.cos(dockA + 0.05) * (dockR + 3),
+    Math.sin(dockA + 0.05) * (dockR + 3),
+  );
+  const waterHomes = housesNear(dock, 2, 1, 18);
+  const bakeAt = front(5);
+  const bakeHomes = housesNear([MARKET_AVE.f0 - 10, -26], 3, 0, 16);
   const quests: QuestDef[] = [
     {
       id: "vendor",
@@ -273,6 +379,7 @@ export function civicPlaces() {
       work: "drop",
       workT: 1.5,
       reward: 45,
+      carry: ["crate", "crate", "crate", null],
     },
     {
       id: "farmer",
@@ -286,6 +393,7 @@ export function civicPlaces() {
       work: "harvest",
       workT: 3.2,
       reward: 40,
+      carry: ["sickle", "sheaf", "sheaf", "sheaf", "sheaf"],
     },
     {
       id: "fisher",
@@ -299,25 +407,100 @@ export function civicPlaces() {
       work: "fish",
       workT: 4,
       reward: 40,
+      carry: ["rod", "fish", "fish", "fish"],
     },
     {
       id: "siduri",
       name: "Urusan Istana Siduri",
       giver: "Siduri",
       // REVISI v27: quest Siduri diberikan di KAKI TANGGA AGUNG (Siduri turun menemui pemain yang dihadang penjaga)
+      // REVISI v28: talam diantar ke PRAJURIT JAGA LUAR (kaki tangga agung & jembatan parit kiri-kanan) — rakyat biasa
+      //  tidak lagi naik ke aula singgasana hanya karena membawa hidangan.
       at: SIDURI_MEET,
       steps: [
-        [P.guards[6]![0] + 1.8, P.guards[6]![1]],
-        [P.guards[4]![0] + 1.8, P.guards[4]![1] + 1.5],
-        [P.guards[5]![0] + 1.8, P.guards[5]![1] - 1.5],
+        settle(ZIG.stair.f0 + 4, ZIG.stair.w + 3.4),
+        settle(-6.7, MOAT.o + 5.5),
+        settle(6.7, -(MOAT.o + 5.5)),
       ],
-      stepLabel: "Antar talam hidangan ke penjaga aula",
-      hint: "Naik tangga agung (penjaga mengizinkan) & sajikan talam hidangan ke penjaga aula bertanda cahaya biru",
+      stepLabel: "Antar talam hidangan ke prajurit jaga luar",
+      hint: "Sajikan talam hidangan ke prajurit jaga di kaki tangga agung & jembatan parit istana (pilar cahaya biru)",
       workLabel: "Menyajikan hidangan…",
       work: "serve",
       workT: 1.6,
       reward: 70,
-      top: true,
+      rep: 2,
+      carry: ["tray", "tray", "tray", null],
+    },
+    {
+      id: "bakery",
+      name: "Antar Roti Kedai Siduri",
+      giver: "Juru Masak Kedai Siduri",
+      at: bakeAt,
+      steps: bakeHomes,
+      stepLabel: "Antar roti & hidangan kedai ke rumah warga",
+      hint: "Bawa talam roti hangat dari kedai Siduri ke pintu rumah warga bertanda pilar cahaya biru",
+      workLabel: "Menyerahkan roti hangat…",
+      work: "serve",
+      workT: 1.4,
+      reward: 50,
+      carry: [...bakeHomes.map(() => "tray" as const), null],
+    },
+    {
+      id: "letter",
+      name: "Kirim Lempeng Surat",
+      giver: "Juru Tulis Nabu-ahhe",
+      at: settle(WALL_R - 24, 9),
+      steps: [posts[1]!, posts[2]!, posts[posts.length - 1]!],
+      stepLabel: "Antar lempeng surat ke penjaga gerbang",
+      hint: "Antar lempeng tanah liat bertulis paku ke penjaga gerbang kota bertanda pilar cahaya biru",
+      workLabel: "Menyerahkan lempeng surat…",
+      work: "give",
+      workT: 1.3,
+      reward: 65,
+      carry: ["tablet", "tablet", "tablet", null],
+    },
+    {
+      id: "water",
+      name: "Pembawa Air Kanal",
+      giver: "Pembawa Air Ninlil",
+      at: giverDock,
+      steps: [dock, ...waterHomes],
+      works: ["fill", ...waterHomes.map(() => "drop" as const)],
+      stepLabel: "Isi kendi di kanal & antar ke rumah warga",
+      hint: "Isi kendi di dermaga kanal, lalu antar air ke rumah warga bertanda pilar cahaya biru",
+      workLabel: "Mengisi / menuang air kendi…",
+      work: "fill",
+      workT: 1.8,
+      reward: 45,
+      carry: ["jar", "jar", "jar", null].slice(0, waterHomes.length + 2) as (CarryKind | null)[],
+    },
+    {
+      id: "torch",
+      name: "Periksa Obor Malam",
+      giver: "Penjaga Obor Ur-Nanshe",
+      at: settle(WALL_R - 20, -16),
+      steps: torches,
+      stepLabel: "Nyalakan anglo di jalur tembok",
+      hint: "Bawa obor & nyalakan anglo di sepanjang jalan tembok kota bertanda pilar cahaya biru",
+      workLabel: "Menyalakan anglo…",
+      work: "light",
+      workT: 1.5,
+      reward: 50,
+      carry: [...torches.map(() => "torch" as const), null],
+    },
+    {
+      id: "weave",
+      name: "Bantu Tenun & Rempah Pasar",
+      giver: "Penenun Ama-gestin",
+      at: front(1),
+      steps: [front(6), front(10), front(15)],
+      stepLabel: "Kumpulkan kain tenun & rempah di kios",
+      hint: "Kumpulkan gulungan kain & kantong rempah di kios pasar bertanda pilar cahaya biru",
+      workLabel: "Mengumpulkan barang…",
+      work: "gather",
+      workT: 1.4,
+      reward: 45,
+      carry: [null, "bundle", "bundle", "bundle"],
     },
   ];
   // rumah pribadi: rumah terdekat dari ujung pasar yang pintunya menghadap jalan
@@ -325,41 +508,43 @@ export function civicPlaces() {
     bd = Infinity;
   const want: [number, number] = [MARKET_AVE.f0 - 8, 30];
   for (const h of LY.houses) {
-    const df = h.f + Math.cos(h.yaw) * (h.d / 2 + 1.6),
-      ds = h.s + Math.sin(h.yaw) * (h.d / 2 + 1.6);
+    const [df, ds] = doorOf(h);
     const d = dist2(want, h.f, h.s);
     if (d < bd && walkable(df, ds)) {
       bd = d;
       best = h;
     }
   }
-  const door: [number, number] = [
-    best.f + Math.cos(best.yaw) * (best.d / 2 + 1.6),
-    best.s + Math.sin(best.yaw) * (best.d / 2 + 1.6),
-  ];
+  const door = doorOf(best);
+  // REVISI v28: RUMAH MEWAH = rumah terluas di lingkar dalam (dekat alun-alun istana) yang pintunya bisa dipijak
+  let lux = LY.houses[0]!,
+    la = -1;
+  for (const h of LY.houses) {
+    if (h === best) continue;
+    const r = Math.hypot(h.f, h.s);
+    if (r < CANAL.r1 + 14 || r > 175) continue;
+    const [df, ds] = doorOf(h);
+    if (!walkable(df, ds)) continue;
+    const area = h.w * h.d;
+    if (area > la) {
+      la = area;
+      lux = h;
+    }
+  }
   const seller = settle(
     door[0] + Math.cos(best.yaw + PI / 2) * 3,
     door[1] + Math.sin(best.yaw + PI / 2) * 3,
   );
-  // pos penjaga: gerbang, jembatan parit istana, pasar, jalan melingkar
-  const posts: [number, number][] = [];
-  for (const g of GATES)
-    posts.push(settle(Math.cos(g.a) * (WALL_R - 10), Math.sin(g.a) * (WALL_R - 10)));
-  for (const a of [0, PI / 2, -PI / 2, PI])
-    posts.push(settle(Math.cos(a) * (MOAT.o + 5), Math.sin(a) * (MOAT.o + 5)));
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * TAU + PI / 8;
-    posts.push(settle(Math.cos(a) * 180, Math.sin(a) * 180));
-  }
-  posts.push(settle((MARKET_AVE.f0 + MARKET_AVE.f1) / 2, 0));
   _places = {
     quests,
     seller,
     door: settle(door[0], door[1]),
+    doorLux: settle(...doorOf(lux)),
     posts,
     gateIn: settle(WALL_R - 16, 0),
     gateOut: settle(WALL_R + 34, 0),
     foot: settle(SIDURI_MEET[0], SIDURI_MEET[1]),
+    torches,
   };
   return _places;
 }
@@ -408,6 +593,10 @@ export type HeroPose =
   | "sleep"
   | "bound"
   | "kneel"
+  | "give"
+  | "fill"
+  | "light"
+  | "gather"
   | null;
 export const civicView: {
   /** semua penjaga/prajurit pengejar & penahan (run < 0 = berdiri menahan) */
@@ -429,6 +618,14 @@ export const civicView: {
   gift: { x: number; z: number; t: number } | null;
   /** posisi tempat duduk / tidur di depan rumah */
   rest: { x: number; z: number; yaw: number; sleep: boolean } | null;
+  /** REVISI v28: pintu rumah mewah (bila dimiliki) */
+  houseLux: [number, number] | null;
+  /** REVISI v28: anglo jalur tembok (menyala = sudah diperiksa hari ini) */
+  torches: { x: number; z: number; on: boolean }[];
+  /** REVISI v28: titik lempar pancing (dunia x, y, z) — pelampung selalu jatuh di air Sungai Eufrat */
+  cast: [number, number, number] | null;
+  /** REVISI v28: sedang di dalam rumah (tier) */
+  home: 0 | 1 | 2;
 } = {
   guards: [],
   enk: null,
@@ -442,6 +639,10 @@ export const civicView: {
   siduri: null,
   gift: null,
   rest: null,
+  houseLux: null,
+  torches: [],
+  cast: null,
+  home: 0,
 };
 
 // ---------------------------------------------------------------- SIMPAN / MUAT
@@ -452,6 +653,7 @@ export function civicFresh(): CivicSave {
     day: 1,
     dayT: 0,
     house: false,
+    lux: false,
     banUntil: 0,
     done: {},
     rep: 0,
@@ -463,12 +665,11 @@ export function loadCivic(): CivicSave {
   try {
     if (typeof localStorage === "undefined") return civicFresh();
     const raw = JSON.parse(localStorage.getItem(CIVIC_KEY) ?? "null") as
-      | (Partial<CivicSave> & { v?: number })
-      | null;
+      (Partial<CivicSave> & { v?: number }) | null;
     if (!raw || typeof raw !== "object") return civicFresh();
     const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
     const done: Partial<Record<QuestId, number>> = {};
-    for (const k of ["vendor", "farmer", "fisher", "siduri"] as QuestId[]) {
+    for (const k of QUEST_IDS) {
       const v = (raw.done as Record<string, unknown> | undefined)?.[k];
       if (typeof v === "number") done[k] = v;
     }
@@ -479,6 +680,7 @@ export function loadCivic(): CivicSave {
       day: Math.max(1, Math.floor(num(raw.day, 1))),
       dayT: Math.max(0, num(raw.dayT, 0)),
       house: raw.house === true,
+      lux: raw.lux === true,
       banUntil: Math.max(0, num(raw.banUntil, 0)),
       done,
       rep: Math.max(0, Math.floor(num(raw.rep, 0))),
@@ -492,10 +694,22 @@ export function loadCivic(): CivicSave {
 export function saveCivic(s: CivicSave) {
   try {
     if (typeof localStorage === "undefined") return;
-    const { gold, day, dayT, house, banUntil, done, rep, fb, honors } = s;
+    const { gold, day, dayT, house, lux, banUntil, done, rep, fb, honors } = s;
     localStorage.setItem(
       CIVIC_KEY,
-      JSON.stringify({ v: 27, gold, day, dayT: Math.round(dayT), house, banUntil, done, rep, fb, honors }),
+      JSON.stringify({
+        v: 27,
+        gold,
+        day,
+        dayT: Math.round(dayT),
+        house,
+        lux,
+        banUntil,
+        done,
+        rep,
+        fb,
+        honors,
+      }),
     );
   } catch {
     /* penyimpanan penuh / diblokir */
@@ -530,8 +744,12 @@ export function newCivic(save: CivicSave = loadCivic()): CivicState {
     lastOk: null,
     blockCd: 0,
     giftT: -1,
+    home: 0,
+    trans: null,
+    tp: null,
+    tpFrom: null,
   };
-  c.summon = nextHonor(c) !== null;
+  c.summon = kingSummons(c);
   return c;
 }
 
@@ -553,7 +771,13 @@ export function nextHonor(c: CivicSave) {
   const h = CIVIC.honors[c.honors];
   return h && c.rep >= h.rep ? h : null;
 }
-export const honorTitle = (c: CivicSave) => (c.honors > 0 ? CIVIC.honors[c.honors - 1]!.title : "Warga Biasa");
+/** REVISI v28: prestasi tinggi (mulai "Sahabat Uruk") → panggilan resmi Raja ke aula singgasana */
+export const kingSummons = (c: CivicSave) =>
+  nextHonor(c) !== null && c.honors >= CIVIC.audienceFrom;
+/** REVISI v28: prestasi awal ("Warga Teladan") cukup diberikan Siduri di kaki tangga — tanpa naik ke istana */
+export const siduriHonor = (c: CivicSave) => nextHonor(c) !== null && c.honors < CIVIC.audienceFrom;
+export const honorTitle = (c: CivicSave) =>
+  c.honors > 0 ? CIVIC.honors[c.honors - 1]!.title : "Warga Biasa";
 
 /** REVISI v27: area istana yang dijaga ketat (ziggurat & tangga agung di atas beberapa anak tangga pertama) */
 export function palaceRestricted(x: number, z: number) {
@@ -566,9 +790,13 @@ export function palaceRestricted(x: number, z: number) {
   const y = exploreFloor(x, z);
   return y < BLOCK && y > CY + 3;
 }
-/** boleh naik ke istana? (urusan Siduri, dipanggil Raja, atau sedang turun setelah urusan selesai) */
+/** boleh naik ke istana?
+ *  REVISI v28: HANYA warga berreputasi tinggi yang dipanggil resmi oleh Raja (lewat Siduri), atau sedang turun setelah
+ *  menghadap. Mengambil quest Siduri TIDAK lagi membuka tangga agung — rakyat biasa dilarang ke ruang singgasana. */
 export const palaceAllowed = (c: CivicState) =>
-  c.wanted === 0 && !c.punish && (c.quest?.id === "siduri" || c.audience || c.summon || c.exitPass);
+  c.wanted === 0 &&
+  !c.punish &&
+  (c.exitPass || (c.rep >= CIVIC.honors[CIVIC.audienceFrom]!.rep && (c.audience || c.summon)));
 
 /** PENJAGA ISTANA: dorong kembali pemain yang naik tanpa izin (dipanggil engine setelah langkah) */
 export function civicPalacePush(c: CivicState | null | undefined, x: number, z: number) {
@@ -600,7 +828,17 @@ function sight(ax: number, az: number, bx: number, bz: number) {
   return true;
 }
 function mkChaser(x: number, z: number, px: number, pz: number): Chaser {
-  return { x, z, yaw: Math.atan2(px - x, pz - z), t: 0, lost: 0, lx: px, lz: pz, seen: true, los: 0 };
+  return {
+    x,
+    z,
+    yaw: Math.atan2(px - x, pz - z),
+    t: 0,
+    lost: 0,
+    lx: px,
+    lz: pz,
+    seen: true,
+    los: 0,
+  };
 }
 /** titik muncul pengejar: sumber (pos/prajurit) ditarik paling jauh `max` m dari pemain */
 function spawnFrom(src: [number, number], f: number, s: number, max: number) {
@@ -717,6 +955,37 @@ function guardStep(ch: Chaser, tx: number, tz: number, sp0: number, dt: number) 
 }
 
 const W2 = (p: [number, number]) => toWorld(p[0], p[1]);
+/** REVISI v28: arah dunia (yaw) dari titik (x, z) menuju garis tengah Sungai Eufrat terdekat */
+export function riverYaw(x: number, z: number) {
+  const [f, s] = toLocal(x, z);
+  const a = Math.atan2(s, f),
+    r = ringR(a);
+  const [tx, tz] = toWorld(Math.cos(a) * r, Math.sin(a) * r);
+  return Math.atan2(tx - x, tz - z);
+}
+/** REVISI v28: titik jatuh pelampung — di permukaan air sungai, di depan pemain ke arah tengah sungai */
+export function fishCast(x: number, z: number): [number, number, number] {
+  const [f, s] = toLocal(x, z);
+  const a = Math.atan2(s, f),
+    r = ringR(a);
+  const [tx, tz] = toWorld(Math.cos(a) * r, Math.sin(a) * r);
+  const d = Math.hypot(tx - x, tz - z) || 1,
+    k = Math.min(d - 3, 7.5) / d;
+  return [x + (tx - x) * k, -0.5, z + (tz - z) * k];
+}
+/** REVISI v28: ruang rumah yang sedang ditempati */
+export const homeRoomOf = (c: CivicState): HomeRoom | null => (c.home ? HOMES[c.home - 1]! : null);
+/** berdiri dari kasur / kursi → pindah ke titik berdiri di sampingnya */
+function standUp(c: CivicState) {
+  const H = homeRoomOf(c);
+  if (!H) return;
+  const at = c.tpFrom === "sleep" ? H.bedAt : H.seatAt;
+  const [x, z] = homeWorld(H, at[0], at[1]);
+  const sp = c.tpFrom === "sleep" ? H.bed : H.seat;
+  const [sx, sz] = homeWorld(H, sp.u, sp.v);
+  c.tp = { x, z, y: null, yaw: Math.atan2(x - sx, z - sz) };
+  c.tpFrom = null;
+}
 const GIL_LINES = [
   { t: 0, text: 'GILGAMESH: "Zasshu! Serangga rendahan berani mengotori kota milik-Ku?"' },
   { t: 2.4, text: 'GILGAMESH: "Kau bahkan tak layak menatap-Ku. Berlututlah — Enkidu!"' },
@@ -729,8 +998,39 @@ const ENK_LINES = [
 
 /** 1 langkah simulasi kota (dipanggil engine tiap frame selama Jelajah) */
 export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut {
-  const out: CivicOut = { tele: null, lock: false, banner: null, slept: false };
+  const out: CivicOut = {
+    tele: null,
+    lock: false,
+    banner: null,
+    slept: false,
+    face: null,
+    teleY: null,
+    teleYaw: null,
+  };
   const { x, z } = inp;
+  // REVISI v28: layar transisi MASUK / KELUAR RUMAH (gelap ±0.4 dtk → pindah → terang ±0.4 dtk)
+  if (c.trans) {
+    const tr = c.trans;
+    tr.t += dt;
+    out.lock = true;
+    if (!tr.moved && tr.t >= CIVIC.fadeT / 2) {
+      tr.moved = true;
+      c.home = tr.home;
+      out.tele = tr.to;
+      out.teleYaw = tr.yaw;
+      out.banner = tr.home
+        ? `${HOMES[tr.home - 1]!.name.toUpperCase()} — KASUR: TIDUR · KURSI: DUDUK SANTAI`
+        : null;
+    }
+    if (tr.t >= CIVIC.fadeT) c.trans = null;
+  }
+  // pindah posisi tertunda (duduk di kursi / berbaring di kasur / berdiri lagi)
+  if (c.tp) {
+    out.tele = [c.tp.x, c.tp.z];
+    out.teleY = c.tp.y;
+    out.teleYaw = c.tp.yaw;
+    c.tp = null;
+  }
   c.offCd = Math.max(0, c.offCd - dt);
   c.stealCd = Math.max(0, c.stealCd - dt);
   c.blockCd = Math.max(0, c.blockCd - dt);
@@ -766,6 +1066,7 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     if (c.modeT >= CIVIC.sleepT) {
       c.mode = "walk";
       c.modeT = 0;
+      standUp(c);
       c.day++;
       c.dayT = 0;
       c.wanted = 0;
@@ -832,12 +1133,25 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
       if (d < CIVIC.catchR) caught = true;
     }
     if (caught) {
-      c.punish = { by: squad ? "squad" : "guard", t: 0, dur: CIVIC.arrestT + (squad ? 1 : 0), x, z, ax: x, az: z, stage: 0 };
-      out.banner = squad ? "PRAJURIT MENGEPUNGMU — DITAHAN & DIDENDA" : "PENJAGA MENANGKAPMU — DITAHAN SEBENTAR & DIDENDA";
+      c.punish = {
+        by: squad ? "squad" : "guard",
+        t: 0,
+        dur: CIVIC.arrestT + (squad ? 1 : 0),
+        x,
+        z,
+        ax: x,
+        az: z,
+        stage: 0,
+      };
+      out.banner = squad
+        ? "PRAJURIT MENGEPUNGMU — DITAHAN & DIDENDA"
+        : "PENJAGA MENANGKAPMU — DITAHAN SEBENTAR & DIDENDA";
     } else if (allLost || longest > CIVIC.chaseMax) {
       c.chasers = [];
       c.wanted = 0;
-      out.banner = squad ? "KAMU LOLOS — PARA PRAJURIT KEHILANGAN JEJAKMU" : "KAMU BERHASIL KABUR — PENJAGA KEHILANGAN JEJAK";
+      out.banner = squad
+        ? "KAMU LOLOS — PARA PRAJURIT KEHILANGAN JEJAKMU"
+        : "KAMU BERHASIL KABUR — PENJAGA KEHILANGAN JEJAK";
     }
   }
   // hukuman
@@ -846,7 +1160,8 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     pn.t += dt;
     out.lock = true;
     const lines = pn.by === "gilgamesh" ? GIL_LINES : pn.by === "enkidu" ? ENK_LINES : [];
-    while (pn.stage < lines.length && pn.t >= lines[pn.stage]!.t) out.banner = lines[pn.stage++]!.text;
+    while (pn.stage < lines.length && pn.t >= lines[pn.stage]!.t)
+      out.banner = lines[pn.stage++]!.text;
     if (pn.t >= pn.dur) {
       c.punish = null;
       c.chasers = [];
@@ -881,6 +1196,8 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   if (c.work && !c.punish) {
     c.work.t += dt;
     out.lock = true;
+    // REVISI v28: memancing → badan diputar halus menghadap tengah Sungai Eufrat (joran, tali & pelampung masuk ke air)
+    if (c.work.kind === "fish") out.face = riverYaw(x, z);
     if (c.work.t >= c.work.dur && c.quest) {
       c.work = null;
       const q = questDef(c.quest.id);
@@ -895,20 +1212,27 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     const q = questDef(c.quest.id);
     const okTop = !q.top || onTop(x, z);
     if (c.quest.i < q.steps.length) {
-      if (okTop && near(q.steps[c.quest.i]!, x, z, 3.2)) c.work = { kind: q.work, t: 0, dur: q.workT };
+      if (okTop && near(q.steps[c.quest.i]!, x, z, 3.2)) {
+        const kind = q.works?.[c.quest.i] ?? q.work;
+        c.work = { kind, t: 0, dur: q.workT };
+        if (kind === "fish") out.face = riverYaw(x, z);
+      }
     } else if (near(q.at, x, z)) {
       c.gold += q.reward;
       c.done[q.id] = c.day;
-      const fb = q.id === "siduri" ? 2 : 1;
+      const fb = q.rep ?? 1;
       c.rep += fb;
       c.fb += fb;
       c.quest = null;
       c.dirty = true;
       const h = nextHonor(c);
-      if (h && !c.summon) {
+      if (h && kingSummons(c) && !c.summon) {
         c.summon = true;
-        out.banner = `SIDURI: "Warga memujimu! Raja Gilgamesh memanggilmu ke istana." — TEMUI SIDURI DI KAKI TANGGA`;
-      } else out.banner = `${q.giver.toUpperCase()}: "TERIMA KASIH!" +${q.reward} SHEKEL · ★ +${fb} REPUTASI`;
+        out.banner = `SIDURI: "Reputasimu harum! Raja Gilgamesh memanggilmu secara resmi ke aula singgasana." — TEMUI SIDURI DI KAKI TANGGA`;
+      } else if (h && siduriHonor(c) && q.id !== "siduri")
+        out.banner = `SIDURI: "Warga memujimu! Temui aku di kaki tangga istana untuk penghargaan." +${q.reward} SHEKEL`;
+      else
+        out.banner = `${q.giver.toUpperCase()}: "TERIMA KASIH!" +${q.reward} SHEKEL · ★ +${fb} REPUTASI`;
     }
   }
   // Siduri turun & pergi bila pemain menjauh
@@ -917,7 +1241,12 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     if (!near(civicPlaces().foot, x, z, 12) && !(c.quest?.id === "siduri")) c.meet = -1;
   }
   // kembali ke Siduri setelah tugas istana: Siduri otomatis turun lagi
-  if (c.quest?.id === "siduri" && c.quest.i >= questDef("siduri").steps.length && near(civicPlaces().foot, x, z, 14) && c.meet < 0)
+  if (
+    c.quest?.id === "siduri" &&
+    c.quest.i >= questDef("siduri").steps.length &&
+    near(civicPlaces().foot, x, z, 14) &&
+    c.meet < 0
+  )
     c.meet = 0;
   // simpan berkala
   c.saveT += dt;
@@ -935,9 +1264,21 @@ const nearThrone = (x: number, z: number) =>
 /** tombol aksi yang tersedia di dekat pemain */
 export function civicOptions(c: CivicState, x: number, z: number): CivicOption[] {
   const o: CivicOption[] = [];
-  if (c.punish || c.work) return o;
+  if (c.punish || c.work || c.trans) return o;
   if (c.mode === "sit") return [{ id: "stand", label: "BERDIRI" }];
   if (c.mode === "sleep") return o;
+  // REVISI v28: DI DALAM RUMAH — kasur (tidur), kursi (duduk santai), pintu (keluar)
+  const H = homeRoomOf(c);
+  if (H) {
+    const at = (p: [number, number], r: number) => {
+      const [wx, wz] = homeWorld(H, p[0], p[1]);
+      return (wx - x) ** 2 + (wz - z) ** 2 < r * r;
+    };
+    if (at(H.bedAt, 2.6)) o.push({ id: "sleep", label: "TIDUR" });
+    if (at(H.seatAt, 2.4)) o.push({ id: "sit", label: "DUDUK SANTAI" });
+    if (at(H.exitAt, 2.6)) o.push({ id: "home:exit", label: "KELUAR RUMAH" });
+    return o;
+  }
   const P = civicPlaces();
   for (const q of P.quests) {
     if (q.id === "siduri") continue; // hanya lewat menu Siduri
@@ -952,9 +1293,13 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (c.wanted > 0) o.push({ id: "none", label: "PENJAGA: PERGI, BURONAN!" });
     else if (c.meet < 0) o.push({ id: "siduri:call", label: "TEMUI SIDURI" });
     else {
-      if (c.summon) o.push({ id: "siduri:audience", label: "MENGHADAP RAJA (DIPANGGIL)" });
+      if (c.summon) o.push({ id: "siduri:audience", label: "MENGHADAP RAJA (PANGGILAN RESMI)" });
+      if (siduriHonor(c)) o.push({ id: "siduri:honor", label: "TERIMA PENGHARGAAN SIDURI" });
       if (!c.quest && !questDoneToday(c, "siduri"))
-        o.push({ id: "quest:siduri", label: `QUEST SIDURI: URUSAN ISTANA (+${questDef("siduri").reward})` });
+        o.push({
+          id: "quest:siduri",
+          label: `QUEST SIDURI: URUSAN ISTANA (+${questDef("siduri").reward})`,
+        });
       else if (questDoneToday(c, "siduri") && c.quest?.id !== "siduri")
         o.push({ id: "none", label: "SIDURI: URUSAN ISTANA SUDAH SELESAI HARI INI" });
       o.push({ id: "siduri:rep", label: "LIHAT REPUTASI" });
@@ -963,24 +1308,69 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
   }
   if ((c.audience || c.summon) && nearThrone(x, z) && nextHonor(c))
     o.push({ id: "king:reward", label: "BERLUTUT & TERIMA HADIAH RAJA" });
-  if (!c.house && near(P.seller, x, z))
-    o.push({
-      id: "buy",
-      label:
-        c.gold >= CIVIC.housePrice
-          ? `BELI RUMAH (${CIVIC.housePrice} SHEKEL)`
-          : `RUMAH ${CIVIC.housePrice} SHEKEL — EMAS KURANG`,
-    });
-  if (c.house && near(P.door, x, z, 4)) {
-    o.push({ id: "sleep", label: "TIDUR" });
-    o.push({ id: "sit", label: "DUDUK SANTAI" });
+  if (near(P.seller, x, z)) {
+    if (!c.house)
+      o.push({
+        id: "buy",
+        label:
+          c.gold >= CIVIC.housePrice
+            ? `BELI RUMAH (${CIVIC.housePrice} SHEKEL)`
+            : `RUMAH ${CIVIC.housePrice} SHEKEL — EMAS KURANG`,
+      });
+    // REVISI v28: RUMAH MEWAH (tier 2) — mahal & butuh reputasi tinggi; terkunci bila reputasi belum cukup
+    if (!c.lux)
+      o.push(
+        c.rep < CIVIC.luxRep
+          ? {
+              id: "none",
+              label: `🔒 RUMAH MEWAH ${CIVIC.luxPrice} — BUTUH REPUTASI ★${CIVIC.luxRep} (★${c.rep})`,
+            }
+          : c.gold < CIVIC.luxPrice
+            ? {
+                id: "none",
+                label: `RUMAH MEWAH ${CIVIC.luxPrice} SHEKEL — EMAS KURANG (${c.gold})`,
+              }
+            : { id: "buy:lux", label: `BELI RUMAH MEWAH (${CIVIC.luxPrice} SHEKEL)` },
+      );
   }
+  // REVISI v28: pintu rumah → MASUK RUMAH (tidur & duduk santai kini di dalam ruangan)
+  const busy = c.wanted > 0 || c.chasers.length > 0;
+  if (c.house && near(P.door, x, z, 4))
+    o.push(
+      busy
+        ? { id: "none", label: "PENJAGA MENGAWASIMU — TAK BISA MASUK" }
+        : { id: "home:enter", label: "MASUK RUMAH" },
+    );
+  if (c.lux && near(P.doorLux, x, z, 4))
+    o.push(
+      busy
+        ? { id: "none", label: "PENJAGA MENGAWASIMU — TAK BISA MASUK" }
+        : { id: "home:lux", label: "MASUK RUMAH MEWAH" },
+    );
   if (c.stealCd <= 0 && c.wanted < 2 && inCity(x, z) && !onTop(x, z)) {
     const [f, s] = toLocal(x, z);
     if (urukLayout().stalls.some((st) => dist2([st.f, st.s], f, s) < 3.8 * 3.8))
       o.push({ id: "steal", label: "CURI DAGANGAN" });
   }
   return o;
+}
+
+/** arah dunia keluar dari pintu (menjauhi rumah) */
+function doorYaw(door: [number, number]) {
+  const [x, z] = W2(door);
+  const [f, s] = door;
+  const LY = urukLayout();
+  let best = LY.houses[0]!,
+    bd = Infinity;
+  for (const h of LY.houses) {
+    const d = (h.f - f) ** 2 + (h.s - s) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  const [hx, hz] = toWorld(best.f, best.s);
+  return Math.atan2(x - hx, z - hz);
 }
 
 /** jalankan aksi tombol; kembalikan teks banner */
@@ -991,6 +1381,23 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     const q = questDef(id.slice(6) as QuestId);
     c.quest = { id: q.id, i: 0 };
     return `${q.giver.toUpperCase()}: "${q.hint}"`;
+  }
+  if (id === "home:enter" || id === "home:lux") {
+    const tier = id === "home:lux" ? 2 : 1;
+    const H = HOMES[tier - 1]!;
+    c.trans = {
+      t: 0,
+      home: tier,
+      to: homeWorld(H, H.spawn.u, H.spawn.v),
+      yaw: H.spawn.yaw,
+      moved: false,
+    };
+    return null;
+  }
+  if (id === "home:exit") {
+    const door = c.home === 2 ? civicPlaces().doorLux : civicPlaces().door;
+    c.trans = { t: 0, home: 0, to: W2(door), yaw: doorYaw(door), moved: false };
+    return null;
   }
   if (id === "siduri:call") {
     c.meet = 0;
@@ -1008,12 +1415,24 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     c.audience = true;
     return 'SIDURI: "Penjaga, beri jalan! Naiklah ke aula singgasana — Raja menunggumu."';
   }
+  if (id === "siduri:honor") {
+    const h = nextHonor(c);
+    if (!h) return null;
+    c.gold += h.gold;
+    c.honors++;
+    c.summon = kingSummons(c);
+    c.giftT = 0;
+    c.dirty = true;
+    saveCivic(c);
+    c.dirty = false;
+    return `SIDURI: "Atas nama Raja, terimalah penghargaan ini." — GELAR "${h.title.toUpperCase()}" +${h.gold} SHEKEL`;
+  }
   if (id === "king:reward") {
     const h = nextHonor(c);
     if (!h) return null;
     c.gold += h.gold;
     c.honors++;
-    c.summon = nextHonor(c) !== null;
+    c.summon = kingSummons(c);
     c.audience = false;
     c.exitPass = true;
     c.giftT = 0;
@@ -1030,21 +1449,32 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     c.dirty = true;
     saveCivic(c);
     c.dirty = false;
-    return "RUMAH DIBELI! KAMU BISA DUDUK & TIDUR DI DEPAN RUMAHMU";
+    return "RUMAH DIBELI! PERGI KE PINTU RUMAHMU (TANDA RUMAH HIJAU) & TEKAN MASUK RUMAH";
   }
-  if (id === "sleep") {
-    c.mode = "sleep";
-    c.modeT = 0;
-    return null;
+  if (id === "buy:lux") {
+    if (c.rep < CIVIC.luxRep || c.gold < CIVIC.luxPrice) return null;
+    c.gold -= CIVIC.luxPrice;
+    c.lux = true;
+    c.dirty = true;
+    saveCivic(c);
+    c.dirty = false;
+    return "RUMAH MEWAH DIBELI! PINTUNYA DI LINGKAR DALAM DEKAT ALUN-ALUN ISTANA (TANDA RUMAH HIJAU)";
   }
-  if (id === "sit") {
-    c.mode = "sit";
+  if (id === "sleep" || id === "sit") {
+    const H = homeRoomOf(c);
+    if (!H) return null;
+    const sp = id === "sleep" ? H.bed : H.seat;
+    const [sx, sz] = homeWorld(H, sp.u, sp.v);
+    c.mode = id;
     c.modeT = 0;
+    c.tpFrom = id;
+    c.tp = { x: sx, z: sz, y: HOME_Y + sp.y, yaw: sp.yaw };
     return null;
   }
   if (id === "stand") {
     c.mode = "walk";
     c.modeT = 0;
+    standUp(c);
     return null;
   }
   if (id === "steal") {
@@ -1052,7 +1482,15 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     c.gold += got;
     c.stealCd = CIVIC.stealCd;
     c.dirty = true;
-    const out: CivicOut = { tele: null, lock: false, banner: null, slept: false };
+    const out: CivicOut = {
+      tele: null,
+      lock: false,
+      banner: null,
+      slept: false,
+      face: null,
+      teleY: null,
+      teleYaw: null,
+    };
     civicOffense(c, "theft", x, z, out);
     return `+${got} SHEKEL CURIAN — ${out.banner ?? ""}`;
   }
@@ -1103,10 +1541,21 @@ export interface CivicHud {
   /** penanda peta (dunia x,z): q = pemberi quest, h = penjual/rumah, t = target quest, s = Siduri */
   marks: { x: number; z: number; k: "q" | "h" | "t" | "s" }[];
   /** panel reputasi & prestasi Siduri */
-  rep: { rep: number; fb: number; title: string; next: { rep: number; title: string; gold: number } | null; summon: boolean } | null;
+  rep: {
+    rep: number;
+    fb: number;
+    title: string;
+    next: { rep: number; title: string; gold: number } | null;
+    summon: boolean;
+  } | null;
   summon: boolean;
   /** pengejar: jumlah & apakah ada yang masih melihat pemain */
   chase: { n: number; seen: boolean } | null;
+  /** REVISI v28: di dalam rumah (0 = di luar) · rumah mewah dimiliki */
+  home: 0 | 1 | 2;
+  lux: boolean;
+  /** REVISI v28: layar transisi masuk/keluar rumah — kegelapan 0..1 & teks */
+  fade: { k: number; text: string } | null;
 }
 export function civicHud(c: CivicState, x: number, z: number, now: number): CivicHud {
   const P = civicPlaces();
@@ -1122,10 +1571,19 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
     }
   if (c.summon && !c.quest) {
     const [wx, wz] = c.audience ? W2([PALACE.throne.f + 5, PALACE.throne.s]) : W2(P.foot);
-    guide = { name: c.audience ? "Raja Gilgamesh (aula singgasana)" : "Siduri (kaki tangga istana)", dist: Math.hypot(wx - x, wz - z), dir: Math.atan2(wx - x, wz - z) };
+    guide = {
+      name: c.audience ? "Raja Gilgamesh (aula singgasana)" : "Siduri (kaki tangga istana)",
+      dist: Math.hypot(wx - x, wz - z),
+      dir: Math.atan2(wx - x, wz - z),
+    };
   }
-  {
-    const [wx, wz] = W2(c.house ? P.door : P.seller);
+  for (const pt of [
+    c.house ? P.door : null,
+    c.lux ? P.doorLux : null,
+    !c.house || !c.lux ? P.seller : null,
+  ]) {
+    if (!pt) continue;
+    const [wx, wz] = W2(pt);
     marks.push({ x: wx, z: wz, k: "h" });
   }
   let quest: CivicHud["quest"] = null;
@@ -1166,22 +1624,43 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
     marks,
     rep:
       c.repT > 0
-        ? { rep: c.rep, fb: c.fb, title: honorTitle(c), next: nh ? { rep: nh.rep, title: nh.title, gold: nh.gold } : null, summon: c.summon }
+        ? {
+            rep: c.rep,
+            fb: c.fb,
+            title: honorTitle(c),
+            next: nh ? { rep: nh.rep, title: nh.title, gold: nh.gold } : null,
+            summon: c.summon,
+          }
         : null,
     summon: c.summon,
-    chase: c.chasers.length && !c.punish ? { n: c.chasers.length, seen: c.chasers.some((h) => h.seen) } : null,
+    chase:
+      c.chasers.length && !c.punish
+        ? { n: c.chasers.length, seen: c.chasers.some((h) => h.seen) }
+        : null,
+    home: c.home,
+    lux: c.lux,
+    fade: c.trans
+      ? {
+          k: Math.max(
+            0,
+            Math.min(1, 1 - Math.abs(c.trans.t - CIVIC.fadeT / 2) / (CIVIC.fadeT / 2)),
+          ),
+          text: c.trans.home
+            ? c.trans.home === 2
+              ? "Memasuki rumah mewah…"
+              : "Memasuki rumah…"
+            : "Keluar rumah…",
+        }
+      : null,
   };
 }
 
-/** barang yang dibawa karakter sesuai quest aktif */
-function carryOf(c: CivicState): CarryKind | null {
+/** barang yang dibawa karakter sesuai quest aktif (REVISI v28: rencana barang per tahap di QuestDef.carry) */
+export function carryOf(c: CivicState): CarryKind | null {
   const q = c.quest;
-  if (!q) return null;
-  const n = questDef(q.id).steps.length;
-  if (q.id === "vendor") return q.i < n ? "crate" : null;
-  if (q.id === "farmer") return q.i > 0 ? "sheaf" : "sickle";
-  if (q.id === "fisher") return q.i > 0 ? "fish" : "rod";
-  return q.i < n ? "tray" : null;
+  if (!q || c.home) return null;
+  const d = questDef(q.id);
+  return d.carry[Math.min(q.i, d.carry.length - 1)] ?? null;
 }
 
 /** perbarui data tampilan scene (pengejar, Enkidu, Gilgamesh, pose karakter, penanda quest) */
@@ -1196,6 +1675,9 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
     V.hero = { pose: null, carry: null, k: 0, t: 0 };
     V.target = null;
     V.siduri = V.gift = V.rest = null;
+    V.houseLux = V.cast = null;
+    V.torches = [];
+    V.home = 0;
     return;
   }
   const P = civicPlaces();
@@ -1210,7 +1692,8 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
         gz = z + Math.cos(a) * 1.3;
       V.guards.push({ x: gx, z: gz, yaw: Math.atan2(x - gx, z - gz), run: -1 });
     }
-  } else if (!pn) for (const ch of c.chasers) V.guards.push({ x: ch.x, z: ch.z, yaw: ch.yaw, run: ch.t });
+  } else if (!pn)
+    for (const ch of c.chasers) V.guards.push({ x: ch.x, z: ch.z, yaw: ch.yaw, run: ch.t });
   V.enk =
     pn?.by === "enkidu"
       ? { x: pn.ax, z: pn.az, yaw: Math.atan2(x - pn.ax, z - pn.az), t: pn.t, px: x, pz: z }
@@ -1220,10 +1703,26 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
       ? { x: pn.ax, z: pn.az, yaw: Math.atan2(x - pn.ax, z - pn.az), t: pn.t, px: x, pz: z }
       : null;
   V.house = c.house ? W2(P.door) : null;
-  V.seller = c.house ? null : W2(P.seller);
+  V.houseLux = c.lux ? W2(P.doorLux) : null;
+  V.seller = c.house && c.lux ? null : W2(P.seller);
+  V.home = c.home;
+  {
+    const tq = c.quest?.id === "torch" ? c.quest.i : -1,
+      all = questDoneToday(c, "torch");
+    if (V.torches.length !== P.torches.length)
+      V.torches = P.torches.map((p) => {
+        const [wx, wz] = W2(p);
+        return { x: wx, z: wz, on: false };
+      });
+    for (let k = 0; k < V.torches.length; k++) V.torches[k]!.on = all || tq > k;
+  }
   V.givers = P.quests.map((q) => {
     const [wx, wz] = W2(q.at);
-    return { x: wx, z: wz, on: q.id !== "siduri" && !questDoneToday(c, q.id) && c.quest?.id !== q.id };
+    return {
+      x: wx,
+      z: wz,
+      on: q.id !== "siduri" && !questDoneToday(c, q.id) && c.quest?.id !== q.id,
+    };
   });
   // pose karakter
   const t = 0;
@@ -1247,7 +1746,8 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   if (c.quest && !c.work) {
     const q = questDef(c.quest.id);
     V.target = W2(c.quest.i >= q.steps.length ? q.at : q.steps[c.quest.i]!);
-  } else if (!c.quest && c.summon) V.target = c.audience ? W2([PALACE.throne.f + 5, PALACE.throne.s]) : W2(P.foot);
+  } else if (!c.quest && c.summon)
+    V.target = c.audience ? W2([PALACE.throne.f + 5, PALACE.throne.s]) : W2(P.foot);
   else V.target = null;
   // Siduri menemui pemain di kaki tangga
   if (c.meet >= 0) {
@@ -1255,5 +1755,7 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
     V.siduri = { x: sx, z: sz, yaw: Math.atan2(x - sx, z - sz), t: c.meet };
   } else V.siduri = null;
   V.gift = c.giftT >= 0 ? { x, z, t: c.giftT } : null;
-  V.rest = c.mode !== "walk" ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
+  // REVISI v28: tidur & duduk kini di kasur / kursi dalam rumah → tikar luar tidak dipakai lagi
+  V.rest = c.mode !== "walk" && !c.home ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
+  V.cast = c.work?.kind === "fish" ? fishCast(x, z) : null;
 }
