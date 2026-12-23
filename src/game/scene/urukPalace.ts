@@ -46,6 +46,14 @@ export type WinFn = (
   ns: number,
 ) => void;
 
+/** Geser (shear) geometri sepanjang Y: y += k × (x atau z). Ujung balok tetap tegak; normal dihitung ulang. */
+function shearY(g: THREE.BufferGeometry, axis: "x" | "z", k: number) {
+  const p = g.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + k * (axis === "x" ? p.getX(i) : p.getZ(i)));
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+}
+
 /** penulis geometri bangunan (koordinat kota f, s, y) */
 class Bld {
   K: PBRKit;
@@ -137,9 +145,12 @@ class Bld {
     t: number,
     tint = 0xffffff,
   ) {
+    // Balok miring DIGESER (shear), bukan diputar: ujung atas & bawah tegak lurus tepat di fa / fb
+    //  (dulu diputar → sudut ujung menonjol ±0.9 m melewati puncak tangga = lempeng gelap mengambang).
     const len = Math.abs(fb - fa),
-      g = new THREE.BoxGeometry(w, t, Math.hypot(len, yb - ya) + 0.02);
-    g.rotateX(Math.atan2(yb - ya, fa - fb));
+      tanA = (yb - ya) / (fa - fb),
+      g = new THREE.BoxGeometry(w, t * Math.hypot(1, tanA), len + 0.02);
+    shearY(g, "z", -tanA);
     this.K.add(k, g, tint, P((fa + fb) / 2, sc, (ya + yb) / 2), ROT);
   }
   /** lereng sepanjang s (tangga samping): naik dari |s| = sa ke |s| = sb di sisi sd */
@@ -156,8 +167,9 @@ class Bld {
     tint = 0xffffff,
   ) {
     const len = Math.abs(sa - sb),
-      g = new THREE.BoxGeometry(Math.hypot(len, yb - ya) + 0.02, t, w);
-    g.rotateZ(sd * Math.atan2(yb - ya, sa - sb));
+      tanA = (sd * (yb - ya)) / (sa - sb),
+      g = new THREE.BoxGeometry(len + 0.02, t * Math.hypot(1, tanA), w);
+    shearY(g, "x", tanA);
     this.K.add(k, g, tint, P(fc, (sd * (sa + sb)) / 2, (ya + yb) / 2), ROT);
   }
   /** pilar batu kapur bergalur berkepala emas, alas perunggu */
@@ -1497,6 +1509,50 @@ export function buildThroneHallInterior(
     ]);
   }
   amph.dispose();
+  // --- PLAFON AULA SINGGASANA: langit-langit kayu cedar berkasetan (coffered) — panel lazuardi, roset emas,
+  //  lis batu kapur keliling & 4 lampu gantung perunggu. Atap luar disembunyikan saat kamera di dalam aula,
+  //  jadi plafon inilah yang terlihat dari dalam (dulu kosong → langit tembus pandang di atas singgasana).
+  {
+    const yR = FL + PL.h,
+      c0 = inF0,
+      c1 = PL.f1 - 1.85,
+      cs = inS;
+    B.box("cedar", (c0 + c1) / 2, 0, yR - 0.17, cs * 2, 0.15, c1 - c0, 0x7a4e30);
+    const nF = 10,
+      nS = 10,
+      dF = (c1 - c0) / nF,
+      dS = (cs * 2) / nS;
+    for (let k = 0; k <= nF; k++) {
+      const f = c0 + k * dF;
+      B.box("cedar", f, 0, yR - 0.9, cs * 2, 0.73, 0.42, 0xa8724a);
+      B.box("gold", f, 0, yR - 0.95, cs * 2 - 0.1, 0.06, 0.5);
+    }
+    for (let k = 0; k <= nS; k++) {
+      const sc = -cs + k * dS;
+      B.box("cedar", (c0 + c1) / 2, sc, yR - 0.86, 0.4, 0.68, c1 - c0, 0x9a6a44);
+      B.box("gold", (c0 + c1) / 2, sc, yR - 0.91, 0.48, 0.05, c1 - c0 - 0.1);
+    }
+    for (let i = 0; i < nF; i++)
+      for (let j = 0; j < nS; j++) {
+        const f = c0 + (i + 0.5) * dF,
+          sc = -cs + (j + 0.5) * dS;
+        B.box("lapis", f, sc, yR - 0.34, dS - 0.62, 0.16, dF - 0.62);
+        B.box("glaze", f, sc, yR - 0.4, dS - 1.5, 0.06, dF - 1.5);
+        B.geo("gold", cyl(0.42, 0.5, 0.1, 16), 0xffffff, f, sc, yR - 0.5);
+        B.geo("gold", sph(0.16, 10, 8), 0xffffff, f, sc, yR - 0.58);
+      }
+    // lis batu kapur di pertemuan dinding & plafon
+    for (const sd of [-1, 1]) B.box("sand", (c0 + c1) / 2, sd * (cs - 0.25), yR - 1.5, 0.5, 0.55, c1 - c0, 0xfff0dc);
+    B.box("sand", c0 + 0.25, 0, yR - 1.5, cs * 2 - 1, 0.55, 0.5, 0xfff0dc);
+    // lampu gantung perunggu (rantai + mangkuk emas) di atas lorong tengah
+    for (const f of [-6, 4, 14])
+      for (const sc of [-5, 5]) {
+        B.geo("bronze", cyl(0.04, 0.04, 3.2, 6), 0xffffff, f, sc, yR - 2.5);
+        B.geo("bronze", cyl(0.55, 0.25, 0.4, 14), 0xffffff, f, sc, yR - 4.3);
+        B.geo("gold", new THREE.TorusGeometry(0.56, 0.05, 6, 18), 0xffffff, f, sc, yR - 4.1, [PI / 2, 0, 0]);
+        B.geo("gold", sph(0.2, 10, 8), 0xfff2b0, f, sc, yR - 3.9);
+      }
+  }
   B.build(group);
   group.add(new THREE.Mesh(merge(L), lam()));
 
