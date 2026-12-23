@@ -1,6 +1,7 @@
 // FILE: src/game/scene/entities.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/scene/entities.ts)
 // Everything that moves: heroes, enemies, projectiles, pooled VFX and the single GPU particle cloud.
 import * as THREE from "three";
+import { applyCivicPose } from "./civicPose";
 import { playableEaGrip, playableEaTip } from "./gilEaFx";
 import { clashEa } from "./clashFx";
 import { eaBasicGrip, eaBasicTip } from "./eaStrikeFx";
@@ -2447,6 +2448,8 @@ export function createEntities() {
       const s = 1 - pop * 1.5;
       h.root.scale.set(s, 1 + pop, s);
       h.update(g, anim, emit);
+      // REVISI v27: pose kerja / duduk / tidur / terikat di kota Uruk (ditumpuk di atas animasi hero)
+      applyCivicPose(h.root, t, dt, p.moving);
     });
     if (g.phase !== "menu" && !lp) shadow(p.x, p.z, 0.55 * Math.max(0.4, 1 - p.y * 0.2));
     const shOn = g.shield > 0 && g.phase !== "menu";
