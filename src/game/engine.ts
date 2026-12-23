@@ -2,7 +2,7 @@
 // FILE: src/game/engine.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/engine.ts)
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
 import { exploreRideY, exploreStep, exploreTalk, exploreZone, setExploreActive, urukLayout } from "./urukWorld";
-import { civicAct, civicBanPush, civicHud, civicStep, civicSyncView, newCivic, saveCivic, type CivicState } from "./urukCivic";
+import { civicAct, civicBanPush, civicHud, civicPalacePush, civicStep, civicSyncView, newCivic, saveCivic, PALACE_BLOCK_TEXT, type CivicState } from "./urukCivic";
 import {
   COMBAT,
   HERO_DAMAGE,
@@ -12364,6 +12364,13 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
       p.z = bp[1];
       if ((g.banner?.t ?? 0) <= 0.2) g.banner = { text: "GERBANG URUK TERTUTUP UNTUKMU — TUNGGU HITUNG MUNDUR", t: 1.6 };
     }
+    // REVISI v27: istana dijaga ketat — tanpa izin (urusan Siduri / dipanggil Raja) penjaga menahan langkah naik
+    const pp = civicPalacePush(g.civic, p.x, p.z);
+    if (pp) {
+      p.x = pp.to[0];
+      p.z = pp.to[1];
+      if (pp.say) g.banner = { text: PALACE_BLOCK_TEXT, t: 2 };
+    }
     g.exploreY = Math.max(0, Math.min(60, exploreRideY(p.x, p.z)));
   }
 
@@ -17315,7 +17322,8 @@ function updatePractice(g: Game, dt: number) {
         g.p.y = g.exploreY;
         addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 1, 5, 0, 1);
       }
-      if (o.banner) g.banner = { text: o.banner, t: 3.4 };
+      // REVISI v27: teks hanya tampil sekilas (±2 dtk) lalu hilang
+      if (o.banner) g.banner = { text: o.banner, t: 2.2 };
       if (o.slept) g.civicSlept = (g.civicSlept ?? 0) + 1;
       civicSyncView(c, g.p.x, g.p.z, g.p.yaw);
     }
@@ -17442,7 +17450,7 @@ export function practiceCivicAct(g: Game, id: string) {
   const c = g.civic;
   if (!g.explore || !c) return;
   const msg = civicAct(c, id, g.p.x, g.p.z);
-  if (msg) g.banner = { text: msg, t: 3.2 };
+  if (msg) g.banner = { text: msg, t: 2.2 };
   civicSyncView(c, g.p.x, g.p.z, g.p.yaw);
 }
 /** Nyalakan/matikan mode AI Gilgamesh vs Enkidu (Gilgamesh harus ada di party). */
