@@ -322,6 +322,8 @@ EA: GELOMBANG AURA — DASH MENEMBUS CINCIN ANGIN MERAH!|EA: AURA WAVE — DASH 
 EA: BADAI PETIR PURBA — MENJAUH DARI GILGAMESH & LINGKARAN PETIR!|EA: PRIMORDIAL THUNDERSTORM — GET AWAY FROM GILGAMESH & THE LIGHTNING RINGS!|乖离剑：太古雷暴——远离吉尔伽美什与雷圈！|エア：太古の雷嵐——ギルガメッシュと雷の輪から離れろ！|إيا: عاصفة الرعد البدائية — ابتعد عن جلجامش ودوائر البرق!
 EA: TERJANGAN RAJA — DASH KE SAMPING DARI GARIS MERAH!|EA: KING'S CHARGE — DASH SIDEWAYS OFF THE RED LINE!|乖离剑：王之突袭——向侧面冲刺离开红线！|エア：王の突撃——赤い線から横へダッシュ！|إيا: انقضاض الملك — اندفع جانباً بعيداً عن الخط الأحمر!
 GILGAMESH MEMBUKA GERBANG — KUNCI EA DILEPASKAN!|GILGAMESH OPENS THE GATE — THE KEY OF EA IS RELEASED!|吉尔伽美什开启宝库——乖离剑之钥解放！|ギルガメッシュが門を開く——エアの鍵が解き放たれる！|جلجامش يفتح البوابة — مفتاح إيا يُطلق!
+JELAJAH URUK — IKUTI JALAN PROSESI KE GERBANG ISHTAR|EXPLORE URUK — FOLLOW THE PROCESSIONAL WAY TO THE ISHTAR GATE|探索乌鲁克——沿游行大道前往伊什塔尔城门|ウルク探索——行列道路を辿りイシュタル門へ|استكشف أوروك — اتبع طريق المواكب إلى بوابة عشتار
+JELAJAH URUK|EXPLORE URUK|探索乌鲁克|ウルク探索|استكشف أوروك
 Bangunlah, Ea. Panggung ini pantas untukmu!|Awaken, Ea. This stage is worthy of you!|醒来吧，乖离剑。这舞台配得上你！|目覚めよ、エア。この舞台こそ相応しい！|استيقظي يا إيا. هذا المسرح يليق بك!
 Rasakan angin yang membelah langit dan bumi... ENUMA ELISH!|Feel the wind that sunders heaven and earth... ENUMA ELISH!|感受这分割天地之风吧……ENUMA ELISH！|天地を裂く風を受けよ……エヌマ・エリシュ！|اشعر بالريح التي تشق السماء والأرض... إينوما إليش!
 GILGAMESH MURKA — EA DIANGKAT, AURA DIHEMPASKAN LAGI!|GILGAMESH IS ENRAGED — EA RAISED, AURA UNLEASHED AGAIN!|吉尔伽美什暴怒——举起乖离剑，再次释放气场！|ギルガメッシュ激怒——エアを掲げ、再びオーラを放つ！|جلجامش غاضب — إيا مرفوعة، والهالة تنطلق مجدداً!
