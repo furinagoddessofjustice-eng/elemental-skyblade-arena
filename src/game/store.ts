@@ -1,5 +1,6 @@
 // FILE: src/game/store.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/store.ts)
 import { create } from "zustand";
+import type { CivicHud } from "./urukCivic";
 import { BASE_HP, HEROES, PARTY_SIZE } from "./rules";
 
 /** Party tersimpan di perangkat (maks 3 hero). */
@@ -103,7 +104,7 @@ export interface PracticeHud {
   /** REVISI MODE AI: Gilgamesh dikendalikan AI melawan Enkidu */
   auto?: boolean;
   /** REVISI JELAJAH URUK: lokasi, percakapan & posisi pemain (null = tidak menjelajah) */
-  explore?: { zone: string; talk: string; x: number; z: number; yaw: number } | null;
+  explore?: { zone: string; talk: string; x: number; z: number; yaw: number; civic?: CivicHud | null } | null;
 }
 export const useHud = create<Hud>(() => ({
   phase: "menu",
