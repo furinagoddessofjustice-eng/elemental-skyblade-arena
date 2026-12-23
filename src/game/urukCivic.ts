@@ -9,6 +9,8 @@ import {
   PALACE,
   RIVER_HALF_W,
   WALL_R,
+  ZIG,
+  CY,
   exploreFloor,
   ringR,
   toLocal,
@@ -21,28 +23,38 @@ const PI = Math.PI,
 
 // ---------------------------------------------------------------- KONSTANTA
 export const CIVIC = {
-  /** emas awal pemain baru */
-  startGold: 30,
+  /** REVISI v27: dana awal pemain baru 1000 shekel (cukup untuk langsung membeli rumah) */
+  startGold: 1000,
   /** harga rumah pribadi */
   housePrice: 400,
   /** larangan masuk kota setelah dihukum Gilgamesh (ms) */
   banMs: 5 * 60 * 1000,
   /** panjang 1 hari game (detik bermain di Jelajah) */
   dayLen: 12 * 60,
-  /** kecepatan lari penjaga pengejar (pemain jalan 7.5 m/s) */
-  guardSpeed: 9.2,
-  /** penjaga menyerah setelah mengejar selama ini (dtk) */
-  chaseMax: 45,
+  /** HUKUMAN 1: 1 penjaga mengejar — LEBIH LAMBAT dari pemain (jalan 7.5 m/s) → bisa kabur / sembunyi */
+  guardSpeed: 6.6,
+  /** HUKUMAN 2: regu prajurit (pos & patroli) — sedikit lebih cepat dari pemain → harus sembunyi di balik bangunan */
+  squadSpeed: 7.9,
+  /** jumlah maksimum prajurit regu pengejar */
+  squadN: 8,
+  /** jarak di mana penjaga kehilangan pandangan (m) — level 1 / level 2 */
+  loseDist: 24,
+  squadLoseDist: 50,
+  /** lama tak terlihat sebelum pengejar menyerah (dtk) — level 1 / level 2 */
+  loseT: 3.2,
+  squadLoseT: 5.5,
+  /** pengejar menyerah setelah mengejar selama ini (dtk) */
+  chaseMax: 60,
   /** jarak tangkap penjaga */
   catchR: 1.8,
   /** ditahan penjaga (dtk) */
   arrestT: 3,
-  /** Enkidu menghukum: rantai mengikat (dtk) */
-  enkiduT: 4.5,
+  /** HUKUMAN 3: Enkidu — rantai surgawi dari segala arah, PASTI KENA (dtk) */
+  enkiduT: 6.5,
   /** setelah dihukum Enkidu: masa percobaan (dtk) — melanggar lagi = Gilgamesh */
   probation: 150,
-  /** Gilgamesh: rentetan Gate of Babylon (dtk) */
-  gilT: 4.8,
+  /** HUKUMAN 4: Gilgamesh memaki → rantai Enkidu → Gate of Babylon (dtk) */
+  gilT: 11,
   /** jarak interaksi */
   talkR: 3.6,
   /** jarak warga terkena pukulan (di depan pemain) */
@@ -55,10 +67,25 @@ export const CIVIC = {
   stealCd: 20,
   /** jumlah pelanggaran → Enkidu turun tangan */
   heatEnkidu: 3,
+  /** tiap sekian detik tanpa pelanggaran, "catatan buruk" berkurang 1 */
+  heatDecay: 120,
+  /** lama tidur (dtk) */
+  sleepT: 5.5,
+  /** PRESTASI SIDURI: reputasi yang dibutuhkan tiap tingkat & hadiah Raja */
+  honors: [
+    { rep: 3, gold: 300, title: "Warga Teladan" },
+    { rep: 8, gold: 600, title: "Sahabat Uruk" },
+    { rep: 15, gold: 1200, title: "Kebanggaan Raja" },
+    { rep: 25, gold: 2500, title: "Pahlawan Uruk" },
+  ],
 } as const;
 
 export type QuestId = "vendor" | "farmer" | "fisher" | "siduri";
 export type Wanted = 0 | 1 | 2 | 3;
+/** pose kerja karakter saat menjalankan quest */
+export type WorkKind = "drop" | "harvest" | "fish" | "serve";
+/** barang yang dibawa karakter */
+export type CarryKind = "crate" | "sheaf" | "rod" | "fish" | "tray" | "sickle";
 export interface QuestDef {
   id: QuestId;
   name: string;
@@ -68,8 +95,14 @@ export interface QuestDef {
   /** titik tugas berurutan (lokal f, s); setelah semua → kembali ke pemberi */
   steps: [number, number][];
   stepLabel: string;
+  /** petunjuk jelas untuk HUD (apa yang dilakukan & di mana) */
+  hint: string;
+  /** label progres saat bekerja di titik tugas */
+  workLabel: string;
+  work: WorkKind;
+  workT: number;
   reward: number;
-  /** harus berada di aula puncak istana */
+  /** titik tugas berada di aula puncak istana */
   top?: boolean;
 }
 export interface CivicSave {
@@ -81,21 +114,52 @@ export interface CivicSave {
   banUntil: number;
   /** hari terakhir tiap quest diselesaikan */
   done: Partial<Record<QuestId, number>>;
+  /** REVISI v27: reputasi (feedback baik warga) */
+  rep: number;
+  /** jumlah feedback baik sepanjang masa */
+  fb: number;
+  /** tingkat prestasi yang sudah dihadiahkan Raja */
+  honors: number;
 }
 export type Punish = {
-  by: "guard" | "enkidu" | "gilgamesh";
+  by: "guard" | "squad" | "enkidu" | "gilgamesh";
   t: number;
   dur: number;
   x: number;
   z: number;
+  /** titik muncul penghukum (Enkidu / Gilgamesh) */
+  ax: number;
+  az: number;
+  /** tahap naskah (banner) yang sudah ditampilkan */
+  stage: number;
 };
+export interface Chaser {
+  x: number;
+  z: number;
+  yaw: number;
+  t: number;
+  /** lama pemain tak terlihat (dtk) */
+  lost: number;
+  /** posisi terakhir pemain terlihat */
+  lx: number;
+  lz: number;
+  seen: boolean;
+  /** jeda cek pandangan */
+  los: number;
+}
 export interface CivicState extends CivicSave {
   wanted: Wanted;
   heat: number;
+  heatT: number;
+  /** detik sejak hukuman terakhir naik tingkat (pukulan beruntun tidak langsung melompat tingkat) */
+  escT: number;
   probation: number;
-  chase: { x: number; z: number; yaw: number; t: number } | null;
+  /** pengejar aktif (level 1 = 1 penjaga, level 2 = regu prajurit) */
+  chasers: Chaser[];
   punish: Punish | null;
   quest: { id: QuestId; i: number } | null;
+  /** sedang bekerja di titik tugas (pose kerja) */
+  work: { kind: WorkKind; t: number; dur: number } | null;
   mode: "walk" | "sleep" | "sit";
   modeT: number;
   offCd: number;
@@ -104,6 +168,20 @@ export interface CivicState extends CivicSave {
   atkPrev: boolean;
   saveT: number;
   dirty: boolean;
+  /** Siduri turun menemui pemain di kaki tangga (dtk sejak dipanggil, -1 = tidak) */
+  meet: number;
+  /** panel reputasi tampil (dtk tersisa) */
+  repT: number;
+  /** dipanggil Raja (prestasi baru) — boleh naik ke istana */
+  summon: boolean;
+  /** sedang menuju aula untuk menghadap Raja */
+  audience: boolean;
+  /** izin turun setelah urusan istana selesai */
+  exitPass: boolean;
+  lastOk: [number, number] | null;
+  blockCd: number;
+  /** hadiah Raja (efek emas) dtk sejak diberikan, -1 = tidak */
+  giftT: number;
 }
 export interface CivicInput {
   x: number;
@@ -150,6 +228,8 @@ function settle(f: number, s: number): [number, number] {
     }
   return [f, s];
 }
+/** REVISI v27: titik temu Siduri & pos penjaga di kaki tangga agung (lokal f, s) */
+export const SIDURI_MEET: [number, number] = [ZIG.stair.f0 + 4.5, 0];
 let _places: {
   quests: QuestDef[];
   seller: [number, number];
@@ -157,6 +237,7 @@ let _places: {
   posts: [number, number][];
   gateIn: [number, number];
   gateOut: [number, number];
+  foot: [number, number];
 } | null = null;
 export function civicPlaces() {
   if (_places) return _places;
@@ -186,7 +267,11 @@ export function civicPlaces() {
       giver: "Pedagang Ninsun",
       at: front(0),
       steps: [front(3), front(8), front(13)],
-      stepLabel: "Antar barang ke kios",
+      stepLabel: "Antar peti dagangan ke kios",
+      hint: "Pikul peti dagangan & antar ke kios pasar bertanda pilar cahaya biru",
+      workLabel: "Menurunkan peti dagangan…",
+      work: "drop",
+      workT: 1.5,
       reward: 45,
     },
     {
@@ -195,7 +280,11 @@ export function civicPlaces() {
       giver: "Petani Enmerkar",
       at: band(0, 0.24, 0.5),
       steps: [band(0, 0.3, 0.3), band(0, 0.36, 0.7), band(0, 0.42, 0.4), band(0, 0.48, 0.6)],
-      stepLabel: "Panen & angkut gandum",
+      stepLabel: "Panen gandum di ladang",
+      hint: "Pergi ke petak gandum bertanda pilar cahaya biru, lalu potong gandum dengan sabit",
+      workLabel: "Memanen gandum…",
+      work: "harvest",
+      workT: 3.2,
       reward: 40,
     },
     {
@@ -204,20 +293,29 @@ export function civicPlaces() {
       giver: "Nelayan Adapa",
       at: bank(-0.34),
       steps: [bank(-0.44), bank(-0.56), bank(-0.68)],
-      stepLabel: "Kumpulkan ikan di tepi sungai",
+      stepLabel: "Memancing di tepi Eufrat",
+      hint: "Bawa joran ke tepi Sungai Eufrat bertanda pilar cahaya biru & pancing ikan",
+      workLabel: "Memancing… tunggu umpan dimakan",
+      work: "fish",
+      workT: 4,
       reward: 40,
     },
     {
       id: "siduri",
       name: "Urusan Istana Siduri",
       giver: "Siduri",
-      at: [P.siduri.f + 2.2, P.siduri.s + 0.4],
+      // REVISI v27: quest Siduri diberikan di KAKI TANGGA AGUNG (Siduri turun menemui pemain yang dihadang penjaga)
+      at: SIDURI_MEET,
       steps: [
         [P.guards[6]![0] + 1.8, P.guards[6]![1]],
         [P.guards[4]![0] + 1.8, P.guards[4]![1] + 1.5],
         [P.guards[5]![0] + 1.8, P.guards[5]![1] - 1.5],
       ],
-      stepLabel: "Antar hidangan ke penjaga aula",
+      stepLabel: "Antar talam hidangan ke penjaga aula",
+      hint: "Naik tangga agung (penjaga mengizinkan) & sajikan talam hidangan ke penjaga aula bertanda cahaya biru",
+      workLabel: "Menyajikan hidangan…",
+      work: "serve",
+      workT: 1.6,
       reward: 70,
       top: true,
     },
@@ -261,6 +359,7 @@ export function civicPlaces() {
     posts,
     gateIn: settle(WALL_R - 16, 0),
     gateOut: settle(WALL_R + 34, 0),
+    foot: settle(SIDURI_MEET[0], SIDURI_MEET[1]),
   };
   return _places;
 }
@@ -289,25 +388,83 @@ export function crowdNear(x: number, z: number, r: number, yaw?: number): number
   return c;
 }
 
-// ---------------------------------------------------------------- TAMPILAN untuk scene (dibaca urukLife)
+/** posisi dunia prajurit patroli yang sedang berjalan (ditulis urukLife) — ikut mengejar pada hukuman level 2 */
+export const civicSoldiers = { n: 0, xz: new Float32Array(160) };
+export function setCivicSoldiers(xz: ArrayLike<number>, n: number) {
+  const m = Math.min(n, civicSoldiers.xz.length >> 1);
+  for (let i = 0; i < m * 2; i++) civicSoldiers.xz[i] = xz[i]!;
+  civicSoldiers.n = m;
+}
+
+// ---------------------------------------------------------------- TAMPILAN untuk scene (dibaca urukLife / entities)
+export type HeroPose =
+  | "carry"
+  | "tray"
+  | "harvest"
+  | "fish"
+  | "drop"
+  | "serve"
+  | "sit"
+  | "sleep"
+  | "bound"
+  | "kneel"
+  | null;
 export const civicView: {
-  guard: { x: number; z: number; yaw: number; run: number } | null;
+  /** semua penjaga/prajurit pengejar & penahan (run < 0 = berdiri menahan) */
+  guards: { x: number; z: number; yaw: number; run: number }[];
   enk: { x: number; z: number; yaw: number; t: number; px: number; pz: number } | null;
-  gob: { x: number; z: number; t: number } | null;
+  /** Gilgamesh menghukum: posisi raja (melayang), waktu hukuman, posisi pemain */
+  gil: { x: number; z: number; yaw: number; t: number; px: number; pz: number } | null;
   house: [number, number] | null;
   givers: { x: number; z: number; on: boolean }[];
   seller: [number, number] | null;
-} = { guard: null, enk: null, gob: null, house: null, givers: [], seller: null };
+  /** pose & barang bawaan karakter pemain */
+  hero: { pose: HeroPose; carry: CarryKind | null; k: number; t: number };
+  /** penanda tujuan quest (pilar cahaya) & posisi pemain (panah penunjuk di tanah) */
+  target: [number, number] | null;
+  me: [number, number];
+  /** Siduri turun menemui pemain di kaki tangga */
+  siduri: { x: number; z: number; yaw: number; t: number } | null;
+  /** hadiah Raja (hujan emas kecil) */
+  gift: { x: number; z: number; t: number } | null;
+  /** posisi tempat duduk / tidur di depan rumah */
+  rest: { x: number; z: number; yaw: number; sleep: boolean } | null;
+} = {
+  guards: [],
+  enk: null,
+  gil: null,
+  house: null,
+  givers: [],
+  seller: null,
+  hero: { pose: null, carry: null, k: 0, t: 0 },
+  target: null,
+  me: [0, 0],
+  siduri: null,
+  gift: null,
+  rest: null,
+};
 
 // ---------------------------------------------------------------- SIMPAN / MUAT
 export const CIVIC_KEY = "esa-uruk-civic-v1";
 export function civicFresh(): CivicSave {
-  return { gold: CIVIC.startGold, day: 1, dayT: 0, house: false, banUntil: 0, done: {} };
+  return {
+    gold: CIVIC.startGold,
+    day: 1,
+    dayT: 0,
+    house: false,
+    banUntil: 0,
+    done: {},
+    rep: 0,
+    fb: 0,
+    honors: 0,
+  };
 }
 export function loadCivic(): CivicSave {
   try {
     if (typeof localStorage === "undefined") return civicFresh();
-    const raw = JSON.parse(localStorage.getItem(CIVIC_KEY) ?? "null") as Partial<CivicSave> | null;
+    const raw = JSON.parse(localStorage.getItem(CIVIC_KEY) ?? "null") as
+      | (Partial<CivicSave> & { v?: number })
+      | null;
     if (!raw || typeof raw !== "object") return civicFresh();
     const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
     const done: Partial<Record<QuestId, number>> = {};
@@ -315,13 +472,18 @@ export function loadCivic(): CivicSave {
       const v = (raw.done as Record<string, unknown> | undefined)?.[k];
       if (typeof v === "number") done[k] = v;
     }
+    // simpanan lama (sebelum v27, dana awal 30): naikkan sekali ke dana awal baru 1000 shekel
+    const g0 = Math.max(0, Math.floor(num(raw.gold, CIVIC.startGold)));
     return {
-      gold: Math.max(0, Math.floor(num(raw.gold, CIVIC.startGold))),
+      gold: raw.v === 27 ? g0 : Math.max(g0, CIVIC.startGold),
       day: Math.max(1, Math.floor(num(raw.day, 1))),
       dayT: Math.max(0, num(raw.dayT, 0)),
       house: raw.house === true,
       banUntil: Math.max(0, num(raw.banUntil, 0)),
       done,
+      rep: Math.max(0, Math.floor(num(raw.rep, 0))),
+      fb: Math.max(0, Math.floor(num(raw.fb, 0))),
+      honors: Math.max(0, Math.min(CIVIC.honors.length, Math.floor(num(raw.honors, 0)))),
     };
   } catch {
     return civicFresh();
@@ -330,25 +492,28 @@ export function loadCivic(): CivicSave {
 export function saveCivic(s: CivicSave) {
   try {
     if (typeof localStorage === "undefined") return;
-    const { gold, day, dayT, house, banUntil, done } = s;
+    const { gold, day, dayT, house, banUntil, done, rep, fb, honors } = s;
     localStorage.setItem(
       CIVIC_KEY,
-      JSON.stringify({ gold, day, dayT: Math.round(dayT), house, banUntil, done }),
+      JSON.stringify({ v: 27, gold, day, dayT: Math.round(dayT), house, banUntil, done, rep, fb, honors }),
     );
   } catch {
     /* penyimpanan penuh / diblokir */
   }
 }
 export function newCivic(save: CivicSave = loadCivic()): CivicState {
-  return {
+  const c: CivicState = {
     ...save,
     done: { ...save.done },
     wanted: 0,
     heat: 0,
+    heatT: 0,
+    escT: 99,
     probation: 0,
-    chase: null,
+    chasers: [],
     punish: null,
     quest: null,
+    work: null,
     mode: "walk",
     modeT: 0,
     offCd: 0,
@@ -357,7 +522,17 @@ export function newCivic(save: CivicSave = loadCivic()): CivicState {
     atkPrev: false,
     saveT: 0,
     dirty: false,
+    meet: -1,
+    repT: 0,
+    summon: false,
+    audience: false,
+    exitPass: false,
+    lastOk: null,
+    blockCd: 0,
+    giftT: -1,
   };
+  c.summon = nextHonor(c) !== null;
+  return c;
 }
 
 // ---------------------------------------------------------------- ATURAN
@@ -373,6 +548,66 @@ const near = (pt: [number, number], x: number, z: number, r: number = CIVIC.talk
 };
 const questDef = (id: QuestId) => civicPlaces().quests.find((q) => q.id === id)!;
 export const questDoneToday = (c: CivicState, id: QuestId) => c.done[id] === c.day;
+/** prestasi berikut yang siap dihadiahkan Raja (null = belum cukup reputasi) */
+export function nextHonor(c: CivicSave) {
+  const h = CIVIC.honors[c.honors];
+  return h && c.rep >= h.rep ? h : null;
+}
+export const honorTitle = (c: CivicSave) => (c.honors > 0 ? CIVIC.honors[c.honors - 1]!.title : "Warga Biasa");
+
+/** REVISI v27: area istana yang dijaga ketat (ziggurat & tangga agung di atas beberapa anak tangga pertama) */
+export function palaceRestricted(x: number, z: number) {
+  const [f, s] = toLocal(x, z);
+  const T = ZIG.tiers[0]!.half;
+  const zone =
+    (f > -T - 2 && f < 58 && Math.abs(s) < T + 2) ||
+    (Math.abs(s) < ZIG.stair.w + 1.5 && f > 0 && f < ZIG.stair.f0 + 1);
+  if (!zone) return false;
+  const y = exploreFloor(x, z);
+  return y < BLOCK && y > CY + 3;
+}
+/** boleh naik ke istana? (urusan Siduri, dipanggil Raja, atau sedang turun setelah urusan selesai) */
+export const palaceAllowed = (c: CivicState) =>
+  c.wanted === 0 && !c.punish && (c.quest?.id === "siduri" || c.audience || c.summon || c.exitPass);
+
+/** PENJAGA ISTANA: dorong kembali pemain yang naik tanpa izin (dipanggil engine setelah langkah) */
+export function civicPalacePush(c: CivicState | null | undefined, x: number, z: number) {
+  if (!c) return null;
+  const r = palaceRestricted(x, z);
+  if (!r) {
+    c.exitPass = false;
+    c.lastOk = [x, z];
+    return null;
+  }
+  if (palaceAllowed(c)) {
+    c.lastOk = [x, z];
+    return null;
+  }
+  const back = c.lastOk ?? W2(civicPlaces().foot);
+  return { to: back, say: c.blockCd <= 0 ? ((c.blockCd = 4), true) : false };
+}
+export const PALACE_BLOCK_TEXT =
+  'PENJAGA ISTANA: "Berhenti! Rakyat biasa dilarang naik ke singgasana. Temui Siduri di kaki tangga."';
+
+/** cek pandangan: tembok/bangunan di antara dua titik memutus pandangan (pemain bisa SEMBUNYI) */
+function sight(ax: number, az: number, bx: number, bz: number) {
+  const d = Math.hypot(bx - ax, bz - az),
+    n = Math.min(40, Math.ceil(d / 1.6));
+  for (let i = 1; i < n; i++) {
+    const u = i / n;
+    if (exploreFloor(ax + (bx - ax) * u, az + (bz - az) * u) >= BLOCK) return false;
+  }
+  return true;
+}
+function mkChaser(x: number, z: number, px: number, pz: number): Chaser {
+  return { x, z, yaw: Math.atan2(px - x, pz - z), t: 0, lost: 0, lx: px, lz: pz, seen: true, los: 0 };
+}
+/** titik muncul pengejar: sumber (pos/prajurit) ditarik paling jauh `max` m dari pemain */
+function spawnFrom(src: [number, number], f: number, s: number, max: number) {
+  const dd = Math.hypot(src[0] - f, src[1] - s) || 1;
+  const k = dd > max ? max / dd : 1;
+  return toWorld(f + (src[0] - f) * k, s + (src[1] - s) * k);
+}
 
 /** catat pelanggaran — naikkan status buronan & mulai hukuman yang sesuai */
 export function civicOffense(
@@ -384,56 +619,88 @@ export function civicOffense(
 ) {
   if (c.punish?.by === "gilgamesh") return;
   const say = (t: string) => out && (out.banner = t);
-  // masih melawan saat dihukum Enkidu / dalam masa percobaan → Gilgamesh turun tangan
+  c.work = null;
+  c.meet = -1;
+  c.audience = false;
+  if (c.quest?.id === "siduri") c.quest = null;
+  c.rep = Math.max(0, c.rep - 1);
+  c.heatT = 0;
+  c.dirty = true;
+  // HUKUMAN 4 — masih melawan saat diikat Enkidu / dalam masa percobaan → GILGAMESH sendiri turun
   if (c.punish?.by === "enkidu" || c.probation > 0) {
     c.wanted = 3;
-    c.chase = null;
-    c.punish = { by: "gilgamesh", t: 0, dur: CIVIC.gilT, x, z };
-    say('GILGAMESH: "Kau berani menodai kotaku dua kali? Rasakan Gate of Babylon!"');
-    return;
-  }
-  c.heat += 1;
-  if (c.punish?.by === "guard" || c.heat >= CIVIC.heatEnkidu) {
-    c.wanted = 2;
-    c.chase = null;
-    c.punish = { by: "enkidu", t: 0, dur: CIVIC.enkiduT, x, z };
-    say('ENKIDU: "Hentikan! Rantai Surgawi akan menghentikan kekacauanmu."');
-    return;
-  }
-  if (c.wanted < 1) c.wanted = 1;
-  if (!c.chase) {
-    // penjaga terdekat langsung mengejar
+    c.chasers = [];
     const [f, s] = toLocal(x, z);
-    let best = civicPlaces().posts[0]!,
-      bd = Infinity;
-    for (const p of civicPlaces().posts) {
-      const d = dist2(p, f, s);
-      if (d < bd) {
-        bd = d;
-        best = p;
-      }
-    }
-    // penjaga muncul dari pos terdekat (paling jauh 28 m dari pemain → pengejaran tetap terasa)
-    const dd = Math.sqrt(bd);
-    const k = dd > 28 ? 28 / dd : 1;
-    const [gx, gz] = toWorld(f + (best[0] - f) * k, s + (best[1] - s) * k);
-    c.chase = { x: gx, z: gz, yaw: Math.atan2(x - gx, z - gz), t: 0 };
+    const a = Math.atan2(-s, -f); // raja muncul dari arah istana
+    const [ax, az] = toWorld(f + Math.cos(a) * 13, s + Math.sin(a) * 13);
+    c.punish = { by: "gilgamesh", t: 0, dur: CIVIC.gilT, x, z, ax, az, stage: 0 };
+    return;
   }
+  // pukulan beruntun dalam 4 dtk setelah tingkat naik dihitung satu pelanggaran (memberi kesempatan kabur)
+  if (c.escT < 4 && c.wanted > 0) return;
+  c.escT = 0;
+  c.heat += 1;
+  // HUKUMAN 3 — ENKIDU: rantai surgawi dari segala arah (pasti kena) — pelanggaran ke-3, atau melawan saat ditahan
+  if (c.punish || c.heat >= CIVIC.heatEnkidu) {
+    c.wanted = 2;
+    c.chasers = [];
+    const [f, s] = toLocal(x, z);
+    const [ax, az] = toWorld(f + 6, s + 2);
+    c.punish = { by: "enkidu", t: 0, dur: CIVIC.enkiduT, x, z, ax, az, stage: 0 };
+    return;
+  }
+  const [f, s] = toLocal(x, z);
+  // HUKUMAN 2 — sudah dikejar / catatan buruk 2: SEMUA prajurit pos & patroli sekitar ikut mengejar
+  if (c.wanted >= 1 || c.heat >= 2) {
+    c.wanted = 2;
+    const src: [number, number, number][] = [];
+    for (const p of civicPlaces().posts) src.push([p[0], p[1], dist2(p, f, s)]);
+    for (let i = 0; i < civicSoldiers.n; i++) {
+      const lp = toLocal(civicSoldiers.xz[i * 2]!, civicSoldiers.xz[i * 2 + 1]!);
+      src.push([lp[0], lp[1], dist2(lp, f, s)]);
+    }
+    src.sort((a, b) => a[2] - b[2]);
+    const keep = c.chasers.slice(0, 2);
+    c.chasers = keep;
+    for (const p of src) {
+      if (c.chasers.length >= CIVIC.squadN) break;
+      if (p[2] < 12 * 12) continue;
+      const [gx, gz] = spawnFrom([p[0], p[1]], f, s, 22 + c.chasers.length * 3);
+      if (exploreFloor(gx, gz) >= BLOCK) continue;
+      if (c.chasers.some((q) => (q.x - gx) ** 2 + (q.z - gz) ** 2 < 4)) continue;
+      c.chasers.push(mkChaser(gx, gz, x, z));
+    }
+    say('KOMANDAN: "Semua prajurit — kepung dia!" — SEMBUNYI DI BALIK BANGUNAN UNTUK LOLOS');
+    return;
+  }
+  // HUKUMAN 1 — 1 penjaga dari pos terdekat mengejar (lebih lambat → bisa kabur atau sembunyi)
+  c.wanted = 1;
+  let best = civicPlaces().posts[0]!,
+    bd = Infinity;
+  for (const p of civicPlaces().posts) {
+    const d = dist2(p, f, s);
+    if (d < bd) {
+      bd = d;
+      best = p;
+    }
+  }
+  const [gx, gz] = spawnFrom(best, f, s, 20);
+  c.chasers = [mkChaser(gx, gz, x, z)];
   say(
     kind === "theft"
-      ? 'PENJAGA: "Pencuri! Berhenti di situ!"'
+      ? 'PENJAGA: "Pencuri! Berhenti di situ!" — LARI / SEMBUNYI'
       : kind === "skill"
-        ? 'PENJAGA: "Dilarang memakai jurus di tengah warga!"'
-        : 'WARGA: "Tolong! Penjaga!" — PENJAGA MENGEJARMU',
+        ? 'PENJAGA: "Dilarang memakai jurus di tengah warga!" — LARI / SEMBUNYI'
+        : 'WARGA: "Tolong! Penjaga!" — LARI ATAU SEMBUNYI DARI PENJAGA',
   );
 }
 
-/** langkah penjaga: lurus ke pemain, menyusuri dinding bila terhalang */
-function guardStep(ch: NonNullable<CivicState["chase"]>, tx: number, tz: number, dt: number) {
+/** langkah pengejar: lurus ke target, menyusuri dinding bila terhalang */
+function guardStep(ch: Chaser, tx: number, tz: number, sp0: number, dt: number) {
   const dx = tx - ch.x,
     dz = tz - ch.z,
     d = Math.hypot(dx, dz) || 1;
-  const sp = CIVIC.guardSpeed * dt;
+  const sp = sp0 * dt;
   const base = Math.atan2(dx, dz);
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
     const a = base + off,
@@ -446,13 +713,19 @@ function guardStep(ch: NonNullable<CivicState["chase"]>, tx: number, tz: number,
       return;
     }
   }
-  // terkurung total: lompati rintangan (penjaga hafal gang kota)
-  ch.x += (dx / d) * Math.min(sp, d);
-  ch.z += (dz / d) * Math.min(sp, d);
-  ch.yaw = base;
+  ch.yaw = base; // terhalang: diam menunggu (tidak menembus tembok)
 }
 
 const W2 = (p: [number, number]) => toWorld(p[0], p[1]);
+const GIL_LINES = [
+  { t: 0, text: 'GILGAMESH: "Zasshu! Serangga rendahan berani mengotori kota milik-Ku?"' },
+  { t: 2.4, text: 'GILGAMESH: "Kau bahkan tak layak menatap-Ku. Berlututlah — Enkidu!"' },
+  { t: 4.6, text: 'GILGAMESH: "Tenggelamlah dalam harta-Ku — GATE OF BABYLON!"' },
+];
+const ENK_LINES = [
+  { t: 0, text: 'ENKIDU: "Cukup. Kekacauanmu berakhir di sini."' },
+  { t: 1.3, text: "ENKIDU — RANTAI SURGAWI MENGIKATMU DARI SEGALA ARAH!" },
+];
 
 /** 1 langkah simulasi kota (dipanggil engine tiap frame selama Jelajah) */
 export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut {
@@ -460,6 +733,9 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   const { x, z } = inp;
   c.offCd = Math.max(0, c.offCd - dt);
   c.stealCd = Math.max(0, c.stealCd - dt);
+  c.blockCd = Math.max(0, c.blockCd - dt);
+  c.repT = Math.max(0, c.repT - dt);
+  if (c.giftT >= 0) c.giftT = c.giftT > 4 ? -1 : c.giftT + dt;
   // hari game
   c.dayT += dt;
   if (c.dayT >= CIVIC.dayLen) {
@@ -474,11 +750,20 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     c.dirty = true;
     out.banner = "GERBANG URUK KEMBALI TERBUKA UNTUKMU";
   }
+  // catatan buruk memudar bila berkelakuan baik
+  c.escT += dt;
+  if (!c.wanted && !c.punish && c.heat > 0) {
+    c.heatT += dt;
+    if (c.heatT >= CIVIC.heatDecay) {
+      c.heatT = 0;
+      c.heat--;
+    }
+  }
   // tidur / duduk
   if (c.mode === "sleep") {
     c.modeT += dt;
     out.lock = true;
-    if (c.modeT >= 2.6) {
+    if (c.modeT >= CIVIC.sleepT) {
       c.mode = "walk";
       c.modeT = 0;
       c.day++;
@@ -488,7 +773,7 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
       c.probation = 0;
       c.dirty = true;
       out.slept = true;
-      out.banner = `TIDUR NYENYAK — HARI KE-${c.day}. TENAGA PULIH, QUEST KERJA BARU TERSEDIA`;
+      out.banner = `HARI KE-${c.day} — TENAGA PULIH, QUEST BARU TERSEDIA`;
     }
   } else if (c.mode === "sit") {
     c.modeT += dt;
@@ -499,7 +784,7 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   c.atkPrev = inp.attack;
   const pn0 = c.punish;
   if (pn0 && pn0.by !== "gilgamesh" && pn0.t > 0.4 && (rising || inp.skill)) {
-    // masih melawan saat ditahan penjaga / diikat Enkidu → hukuman naik satu tingkat
+    // masih melawan saat ditahan / diikat → hukuman naik satu tingkat
     civicOffense(c, "assault", x, z, out);
   } else if (inCity(x, z) && c.mode === "walk" && !pn0 && c.offCd <= 0) {
     c.atkHeld = inp.attack ? c.atkHeld + dt : 0;
@@ -518,19 +803,41 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   } else c.atkHeld = 0;
   // masa percobaan
   if (c.probation > 0 && !c.punish) c.probation = Math.max(0, c.probation - dt);
-  // pengejaran penjaga
-  if (c.chase && !c.punish) {
-    const ch = c.chase;
-    ch.t += dt;
-    guardStep(ch, x, z, dt);
-    if (Math.hypot(ch.x - x, ch.z - z) < CIVIC.catchR) {
-      c.punish = { by: "guard", t: 0, dur: CIVIC.arrestT, x, z };
-      out.banner = "PENJAGA MENANGKAPMU — DITAHAN SEBENTAR & DIDENDA";
-    } else if (ch.t > CIVIC.chaseMax) {
-      c.chase = null;
+  // PENGEJARAN: pengejar melihat pemain → lari ke pemain; kehilangan pandangan → ke posisi terakhir lalu menyerah
+  if (c.chasers.length && !c.punish) {
+    const squad = c.wanted >= 2;
+    const sp = squad ? CIVIC.squadSpeed : CIVIC.guardSpeed,
+      loseD = squad ? CIVIC.squadLoseDist : CIVIC.loseDist,
+      loseT = squad ? CIVIC.squadLoseT : CIVIC.loseT;
+    const hidden = crowdNear(x, z, 2.6) >= 3; // menyelinap di tengah kerumunan
+    let caught = false,
+      allLost = true,
+      longest = 0;
+    for (const ch of c.chasers) {
+      ch.t += dt;
+      longest = Math.max(longest, ch.t);
+      const d = Math.hypot(ch.x - x, ch.z - z);
+      ch.los -= dt;
+      if (ch.los <= 0) {
+        ch.los = 0.25;
+        ch.seen = d < loseD && (!hidden || d < 7) && sight(ch.x, ch.z + 0, x, z);
+      }
+      if (ch.seen) {
+        ch.lost = 0;
+        ch.lx = x;
+        ch.lz = z;
+      } else ch.lost += dt;
+      if (ch.lost < loseT) allLost = false;
+      guardStep(ch, ch.seen ? x : ch.lx, ch.seen ? z : ch.lz, ch.lost > 0 ? sp * 0.7 : sp, dt);
+      if (d < CIVIC.catchR) caught = true;
+    }
+    if (caught) {
+      c.punish = { by: squad ? "squad" : "guard", t: 0, dur: CIVIC.arrestT + (squad ? 1 : 0), x, z, ax: x, az: z, stage: 0 };
+      out.banner = squad ? "PRAJURIT MENGEPUNGMU — DITAHAN & DIDENDA" : "PENJAGA MENANGKAPMU — DITAHAN SEBENTAR & DIDENDA";
+    } else if (allLost || longest > CIVIC.chaseMax) {
+      c.chasers = [];
       c.wanted = 0;
-      c.heat = 0;
-      out.banner = "PENJAGA KEHILANGAN JEJAKMU";
+      out.banner = squad ? "KAMU LOLOS — PARA PRAJURIT KEHILANGAN JEJAKMU" : "KAMU BERHASIL KABUR — PENJAGA KEHILANGAN JEJAK";
     }
   }
   // hukuman
@@ -538,58 +845,80 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   if (pn) {
     pn.t += dt;
     out.lock = true;
+    const lines = pn.by === "gilgamesh" ? GIL_LINES : pn.by === "enkidu" ? ENK_LINES : [];
+    while (pn.stage < lines.length && pn.t >= lines[pn.stage]!.t) out.banner = lines[pn.stage++]!.text;
     if (pn.t >= pn.dur) {
       c.punish = null;
-      if (pn.by === "guard") {
-        const fine = Math.min(c.gold, 20 + c.heat * 10);
+      c.chasers = [];
+      c.quest = null;
+      if (pn.by === "guard" || pn.by === "squad") {
+        const fine = Math.min(c.gold, (pn.by === "squad" ? 60 : 20) + c.heat * 10);
         c.gold -= fine;
         c.wanted = 0;
-        c.heat = 0;
-        c.chase = null;
         out.tele = W2(civicPlaces().gateIn);
-        out.banner = `DENDA ${fine} SHEKEL — KAMU DILEPAS DI GERBANG ISHTAR. JANGAN ULANGI!`;
+        out.banner = `DENDA ${fine} SHEKEL — DILEPAS DI GERBANG ISHTAR`;
       } else if (pn.by === "enkidu") {
         const fine = Math.floor(c.gold / 2);
         c.gold -= fine;
         c.wanted = 0;
         c.heat = 0;
-        c.chase = null;
         c.probation = CIVIC.probation;
         out.tele = W2(civicPlaces().gateIn);
-        out.banner = `ENKIDU MENGHUKUMMU — DENDA ${fine} SHEKEL. SEKALI LAGI, GILGAMESH SENDIRI YANG TURUN!`;
+        out.banner = `DENDA ${fine} SHEKEL — SEKALI LAGI, GILGAMESH YANG TURUN!`;
       } else {
         c.wanted = 0;
         c.heat = 0;
-        c.chase = null;
         c.probation = 0;
-        c.quest = null;
+        c.rep = Math.max(0, c.rep - 3);
         c.banUntil = inp.now + CIVIC.banMs;
         out.tele = W2(civicPlaces().gateOut);
-        out.banner = "GILGAMESH MENGUSIRMU DARI URUK — DILARANG MASUK KOTA 5 MENIT";
+        out.banner = "GILGAMESH MENGUSIRMU — DILARANG MASUK URUK 5 MENIT";
       }
       c.dirty = true;
     }
   }
-  // progres quest (otomatis saat tiba di titik tugas)
-  if (c.quest && !c.punish) {
+  // KERJA di titik tugas (pose kerja: memanen, memancing, menurunkan peti, menyajikan hidangan)
+  if (c.work && !c.punish) {
+    c.work.t += dt;
+    out.lock = true;
+    if (c.work.t >= c.work.dur && c.quest) {
+      c.work = null;
+      const q = questDef(c.quest.id);
+      c.quest.i++;
+      out.banner =
+        c.quest.i < q.steps.length
+          ? `${q.stepLabel.toUpperCase()} ${c.quest.i}/${q.steps.length} — LANJUT KE PILAR CAHAYA BERIKUTNYA`
+          : `TUGAS SELESAI — KEMBALI KE ${q.giver.toUpperCase()}`;
+    } else if (!c.quest) c.work = null;
+  } else if (c.quest && !c.punish) {
+    // progres quest: tiba di titik tugas → mulai bekerja
     const q = questDef(c.quest.id);
     const okTop = !q.top || onTop(x, z);
     if (c.quest.i < q.steps.length) {
-      if (okTop && near(q.steps[c.quest.i]!, x, z, 3.2)) {
-        c.quest.i++;
-        out.banner =
-          c.quest.i < q.steps.length
-            ? `${q.stepLabel.toUpperCase()} ${c.quest.i}/${q.steps.length}`
-            : `TUGAS SELESAI — KEMBALI KE ${q.giver.toUpperCase()}`;
-      }
-    } else if (okTop && near(q.at, x, z)) {
+      if (okTop && near(q.steps[c.quest.i]!, x, z, 3.2)) c.work = { kind: q.work, t: 0, dur: q.workT };
+    } else if (near(q.at, x, z)) {
       c.gold += q.reward;
       c.done[q.id] = c.day;
+      const fb = q.id === "siduri" ? 2 : 1;
+      c.rep += fb;
+      c.fb += fb;
       c.quest = null;
       c.dirty = true;
-      out.banner = `${q.giver.toUpperCase()}: "TERIMA KASIH!" — +${q.reward} SHEKEL`;
+      const h = nextHonor(c);
+      if (h && !c.summon) {
+        c.summon = true;
+        out.banner = `SIDURI: "Warga memujimu! Raja Gilgamesh memanggilmu ke istana." — TEMUI SIDURI DI KAKI TANGGA`;
+      } else out.banner = `${q.giver.toUpperCase()}: "TERIMA KASIH!" +${q.reward} SHEKEL · ★ +${fb} REPUTASI`;
     }
   }
+  // Siduri turun & pergi bila pemain menjauh
+  if (c.meet >= 0) {
+    c.meet += dt;
+    if (!near(civicPlaces().foot, x, z, 12) && !(c.quest?.id === "siduri")) c.meet = -1;
+  }
+  // kembali ke Siduri setelah tugas istana: Siduri otomatis turun lagi
+  if (c.quest?.id === "siduri" && c.quest.i >= questDef("siduri").steps.length && near(civicPlaces().foot, x, z, 14) && c.meet < 0)
+    c.meet = 0;
   // simpan berkala
   c.saveT += dt;
   if (c.dirty || c.saveT > 10) {
@@ -600,21 +929,40 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   return out;
 }
 
+const nearThrone = (x: number, z: number) =>
+  onTop(x, z) && near([PALACE.throne.f + 5, PALACE.throne.s], x, z, 9);
+
 /** tombol aksi yang tersedia di dekat pemain */
 export function civicOptions(c: CivicState, x: number, z: number): CivicOption[] {
   const o: CivicOption[] = [];
-  if (c.punish) return o;
+  if (c.punish || c.work) return o;
   if (c.mode === "sit") return [{ id: "stand", label: "BERDIRI" }];
   if (c.mode === "sleep") return o;
   const P = civicPlaces();
   for (const q of P.quests) {
-    if (q.top && !onTop(x, z)) continue;
+    if (q.id === "siduri") continue; // hanya lewat menu Siduri
     if (!near(q.at, x, z)) continue;
     if (c.quest?.id === q.id) continue;
     if (questDoneToday(c, q.id)) o.push({ id: "none", label: `${q.giver}: SUDAH CUKUP HARI INI` });
     else if (!c.quest && c.wanted === 0)
       o.push({ id: `quest:${q.id}`, label: `KERJA: ${q.name.toUpperCase()} (+${q.reward})` });
   }
+  // KAKI TANGGA AGUNG: dihadang penjaga → temui Siduri → quest / reputasi / menghadap Raja
+  if (near(P.foot, x, z, 7)) {
+    if (c.wanted > 0) o.push({ id: "none", label: "PENJAGA: PERGI, BURONAN!" });
+    else if (c.meet < 0) o.push({ id: "siduri:call", label: "TEMUI SIDURI" });
+    else {
+      if (c.summon) o.push({ id: "siduri:audience", label: "MENGHADAP RAJA (DIPANGGIL)" });
+      if (!c.quest && !questDoneToday(c, "siduri"))
+        o.push({ id: "quest:siduri", label: `QUEST SIDURI: URUSAN ISTANA (+${questDef("siduri").reward})` });
+      else if (questDoneToday(c, "siduri") && c.quest?.id !== "siduri")
+        o.push({ id: "none", label: "SIDURI: URUSAN ISTANA SUDAH SELESAI HARI INI" });
+      o.push({ id: "siduri:rep", label: "LIHAT REPUTASI" });
+      o.push({ id: "siduri:bye", label: "PAMIT" });
+    }
+  }
+  if ((c.audience || c.summon) && nearThrone(x, z) && nextHonor(c))
+    o.push({ id: "king:reward", label: "BERLUTUT & TERIMA HADIAH RAJA" });
   if (!c.house && near(P.seller, x, z))
     o.push({
       id: "buy",
@@ -627,7 +975,7 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     o.push({ id: "sleep", label: "TIDUR" });
     o.push({ id: "sit", label: "DUDUK SANTAI" });
   }
-  if (c.stealCd <= 0 && c.wanted < 2 && inCity(x, z)) {
+  if (c.stealCd <= 0 && c.wanted < 2 && inCity(x, z) && !onTop(x, z)) {
     const [f, s] = toLocal(x, z);
     if (urukLayout().stalls.some((st) => dist2([st.f, st.s], f, s) < 3.8 * 3.8))
       o.push({ id: "steal", label: "CURI DAGANGAN" });
@@ -642,7 +990,37 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
   if (id.startsWith("quest:")) {
     const q = questDef(id.slice(6) as QuestId);
     c.quest = { id: q.id, i: 0 };
-    return `${q.giver.toUpperCase()}: "${q.stepLabel}" — 0/${q.steps.length}`;
+    return `${q.giver.toUpperCase()}: "${q.hint}"`;
+  }
+  if (id === "siduri:call") {
+    c.meet = 0;
+    return 'SIDURI: "Ada keperluan apa dengan istana? Katakan padaku."';
+  }
+  if (id === "siduri:rep") {
+    c.repT = 7;
+    return null;
+  }
+  if (id === "siduri:bye") {
+    c.meet = -1;
+    return 'SIDURI: "Semoga Uruk memberkatimu."';
+  }
+  if (id === "siduri:audience") {
+    c.audience = true;
+    return 'SIDURI: "Penjaga, beri jalan! Naiklah ke aula singgasana — Raja menunggumu."';
+  }
+  if (id === "king:reward") {
+    const h = nextHonor(c);
+    if (!h) return null;
+    c.gold += h.gold;
+    c.honors++;
+    c.summon = nextHonor(c) !== null;
+    c.audience = false;
+    c.exitPass = true;
+    c.giftT = 0;
+    c.dirty = true;
+    saveCivic(c);
+    c.dirty = false;
+    return `GILGAMESH: "Hmph, rakyat-Ku memujimu. Terimalah ini!" — GELAR "${h.title.toUpperCase()}" +${h.gold} SHEKEL`;
   }
   if (id === "buy") {
     if (c.gold < CIVIC.housePrice)
@@ -652,17 +1030,17 @@ export function civicAct(c: CivicState, id: string, x: number, z: number): strin
     c.dirty = true;
     saveCivic(c);
     c.dirty = false;
-    return "RUMAH PRIBADI DIBELI! KAMU KINI WARGA URUK — TIDUR & DUDUK SANTAI DI PINTU RUMAHMU";
+    return "RUMAH DIBELI! KAMU BISA DUDUK & TIDUR DI DEPAN RUMAHMU";
   }
   if (id === "sleep") {
     c.mode = "sleep";
     c.modeT = 0;
-    return "SELAMAT TIDUR…";
+    return null;
   }
   if (id === "sit") {
     c.mode = "sit";
     c.modeT = 0;
-    return "DUDUK SANTAI — NIKMATI SUASANA URUK";
+    return null;
   }
   if (id === "stand") {
     c.mode = "walk";
@@ -706,19 +1084,46 @@ export interface CivicHud {
   house: boolean;
   punish: Punish["by"] | null;
   mode: CivicState["mode"];
-  quest: { name: string; label: string; i: number; n: number; back: boolean } | null;
+  quest: {
+    name: string;
+    label: string;
+    hint: string;
+    i: number;
+    n: number;
+    back: boolean;
+    /** jarak ke tujuan (m) & arah dunia (rad, atan2(dx, dz)) */
+    dist: number;
+    dir: number;
+  } | null;
+  /** progres kerja di titik tugas */
+  work: { label: string; k: number } | null;
+  /** petunjuk saat belum ada quest: pemberi kerja terdekat */
+  guide: { name: string; dist: number; dir: number } | null;
   options: CivicOption[];
-  /** penanda peta (dunia x,z): q = pemberi quest, h = penjual/rumah, t = target quest */
-  marks: { x: number; z: number; k: "q" | "h" | "t" }[];
+  /** penanda peta (dunia x,z): q = pemberi quest, h = penjual/rumah, t = target quest, s = Siduri */
+  marks: { x: number; z: number; k: "q" | "h" | "t" | "s" }[];
+  /** panel reputasi & prestasi Siduri */
+  rep: { rep: number; fb: number; title: string; next: { rep: number; title: string; gold: number } | null; summon: boolean } | null;
+  summon: boolean;
+  /** pengejar: jumlah & apakah ada yang masih melihat pemain */
+  chase: { n: number; seen: boolean } | null;
 }
 export function civicHud(c: CivicState, x: number, z: number, now: number): CivicHud {
   const P = civicPlaces();
   const marks: CivicHud["marks"] = [];
+  let guide: CivicHud["guide"] = null;
   for (const q of P.quests)
     if (!questDoneToday(c, q.id) && c.quest?.id !== q.id) {
       const [wx, wz] = W2(q.at);
-      marks.push({ x: wx, z: wz, k: "q" });
+      marks.push({ x: wx, z: wz, k: q.id === "siduri" ? "s" : "q" });
+      const d = Math.hypot(wx - x, wz - z);
+      if (!c.quest && q.id !== "siduri" && (!guide || d < guide.dist))
+        guide = { name: q.giver, dist: d, dir: Math.atan2(wx - x, wz - z) };
     }
+  if (c.summon && !c.quest) {
+    const [wx, wz] = c.audience ? W2([PALACE.throne.f + 5, PALACE.throne.s]) : W2(P.foot);
+    guide = { name: c.audience ? "Raja Gilgamesh (aula singgasana)" : "Siduri (kaki tangga istana)", dist: Math.hypot(wx - x, wz - z), dir: Math.atan2(wx - x, wz - z) };
+  }
   {
     const [wx, wz] = W2(c.house ? P.door : P.seller);
     marks.push({ x: wx, z: wz, k: "h" });
@@ -732,11 +1137,20 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
     quest = {
       name: q.name,
       label: back ? `Kembali ke ${q.giver}` : q.stepLabel,
+      hint: back
+        ? q.id === "siduri"
+          ? "Turuni tangga agung & laporkan ke Siduri di kaki tangga"
+          : `Kembali ke ${q.giver} (tanda ! emas) untuk menerima upah`
+        : q.hint,
       i: c.quest.i,
       n: q.steps.length,
       back,
+      dist: Math.hypot(wx - x, wz - z),
+      dir: Math.atan2(wx - x, wz - z),
     };
   }
+  const wq = c.work && c.quest ? questDef(c.quest.id) : null;
+  const nh = CIVIC.honors[c.honors];
   return {
     gold: c.gold,
     wanted: c.wanted,
@@ -746,42 +1160,100 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
     punish: c.punish?.by ?? null,
     mode: c.mode,
     quest,
+    work: wq && c.work ? { label: wq.workLabel, k: Math.min(1, c.work.t / c.work.dur) } : null,
+    guide,
     options: civicOptions(c, x, z),
     marks,
+    rep:
+      c.repT > 0
+        ? { rep: c.rep, fb: c.fb, title: honorTitle(c), next: nh ? { rep: nh.rep, title: nh.title, gold: nh.gold } : null, summon: c.summon }
+        : null,
+    summon: c.summon,
+    chase: c.chasers.length && !c.punish ? { n: c.chasers.length, seen: c.chasers.some((h) => h.seen) } : null,
   };
 }
 
-/** perbarui data tampilan scene (penjaga pengejar, Enkidu, Gate of Babylon, rumah & ikon quest) */
+/** barang yang dibawa karakter sesuai quest aktif */
+function carryOf(c: CivicState): CarryKind | null {
+  const q = c.quest;
+  if (!q) return null;
+  const n = questDef(q.id).steps.length;
+  if (q.id === "vendor") return q.i < n ? "crate" : null;
+  if (q.id === "farmer") return q.i > 0 ? "sheaf" : "sickle";
+  if (q.id === "fisher") return q.i > 0 ? "fish" : "rod";
+  return q.i < n ? "tray" : null;
+}
+
+/** perbarui data tampilan scene (pengejar, Enkidu, Gilgamesh, pose karakter, penanda quest) */
 export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: number) {
   const V = civicView;
+  V.me = [x, z];
   if (!c) {
-    V.guard = V.enk = V.gob = null;
+    V.guards = [];
+    V.enk = V.gil = null;
     V.house = V.seller = null;
     V.givers = [];
+    V.hero = { pose: null, carry: null, k: 0, t: 0 };
+    V.target = null;
+    V.siduri = V.gift = V.rest = null;
     return;
   }
   const P = civicPlaces();
   const pn = c.punish;
-  if (c.chase && !pn) V.guard = { x: c.chase.x, z: c.chase.z, yaw: c.chase.yaw, run: c.chase.t };
-  else if (pn?.by === "guard")
-    V.guard = { x: x - Math.sin(yaw) * 1.2, z: z - Math.cos(yaw) * 1.2, yaw, run: -1 };
-  else V.guard = null;
+  V.guards = [];
+  if (pn?.by === "guard" || pn?.by === "squad") {
+    // penahan berdiri mengapit pemain
+    const n = pn.by === "squad" ? 4 : 1;
+    for (let k = 0; k < n; k++) {
+      const a = yaw + PI + (k - (n - 1) / 2) * 1.2;
+      const gx = x + Math.sin(a) * 1.3,
+        gz = z + Math.cos(a) * 1.3;
+      V.guards.push({ x: gx, z: gz, yaw: Math.atan2(x - gx, z - gz), run: -1 });
+    }
+  } else if (!pn) for (const ch of c.chasers) V.guards.push({ x: ch.x, z: ch.z, yaw: ch.yaw, run: ch.t });
   V.enk =
     pn?.by === "enkidu"
-      ? {
-          x: pn.x + 4.5,
-          z: pn.z + 1.5,
-          yaw: Math.atan2(pn.x - (pn.x + 4.5), pn.z - (pn.z + 1.5)),
-          t: pn.t,
-          px: x,
-          pz: z,
-        }
+      ? { x: pn.ax, z: pn.az, yaw: Math.atan2(x - pn.ax, z - pn.az), t: pn.t, px: x, pz: z }
       : null;
-  V.gob = pn?.by === "gilgamesh" ? { x, z, t: pn.t } : null;
+  V.gil =
+    pn?.by === "gilgamesh"
+      ? { x: pn.ax, z: pn.az, yaw: Math.atan2(x - pn.ax, z - pn.az), t: pn.t, px: x, pz: z }
+      : null;
   V.house = c.house ? W2(P.door) : null;
   V.seller = c.house ? null : W2(P.seller);
   V.givers = P.quests.map((q) => {
     const [wx, wz] = W2(q.at);
-    return { x: wx, z: wz, on: !questDoneToday(c, q.id) && c.quest?.id !== q.id };
+    return { x: wx, z: wz, on: q.id !== "siduri" && !questDoneToday(c, q.id) && c.quest?.id !== q.id };
   });
+  // pose karakter
+  const t = 0;
+  let pose: HeroPose = null,
+    k = 0;
+  if (pn?.by === "enkidu") pose = pn.t > 1.2 ? "bound" : null;
+  else if (pn?.by === "gilgamesh") pose = pn.t > 2.6 ? "bound" : null;
+  else if (pn) pose = "kneel";
+  else if (c.mode === "sit") pose = "sit";
+  else if (c.mode === "sleep") pose = "sleep";
+  else if (c.work) {
+    pose = c.work.kind;
+    k = c.work.t / c.work.dur;
+  }
+  const carry = pn ? null : carryOf(c);
+  if (!pose && carry === "crate") pose = "carry";
+  if (!pose && carry === "tray") pose = "tray";
+  if (!pose && carry === "sheaf") pose = "carry";
+  V.hero = { pose, carry, k, t };
+  // penanda tujuan quest
+  if (c.quest && !c.work) {
+    const q = questDef(c.quest.id);
+    V.target = W2(c.quest.i >= q.steps.length ? q.at : q.steps[c.quest.i]!);
+  } else if (!c.quest && c.summon) V.target = c.audience ? W2([PALACE.throne.f + 5, PALACE.throne.s]) : W2(P.foot);
+  else V.target = null;
+  // Siduri menemui pemain di kaki tangga
+  if (c.meet >= 0) {
+    const [sx, sz] = W2([SIDURI_MEET[0] - 2.2, 1.6]);
+    V.siduri = { x: sx, z: sz, yaw: Math.atan2(x - sx, z - sz), t: c.meet };
+  } else V.siduri = null;
+  V.gift = c.giftT >= 0 ? { x, z, t: c.giftT } : null;
+  V.rest = c.mode !== "walk" ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
 }
