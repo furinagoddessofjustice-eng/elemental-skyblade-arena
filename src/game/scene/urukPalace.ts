@@ -632,11 +632,12 @@ export function buildPalaceComplex(
         S.w * 2,
         CY + top - y0,
         run + 0.02,
-        k % 2 ? 0xf2c088 : 0xe6b078,
+        k % 2 ? 0xeebc84 : 0xe8b47c, // REVISI v26: selang-seling warna anak tangga dihaluskan (tidak belang zebra)
       );
       // REVISI v24 (GLITCH TANGGA AGUNG): bibir batu kapur menonjol 3 cm di depan muka anak tangga & 1.5 cm di atas
       //  pijakan (dulu muka depannya SEBIDANG dengan muka paving → strip berkedip di tiap anak tangga sampai aula).
-      B.box("lime", f1 - 0.045, 0, CY + top - 0.08, S.w * 2 + 0.04, 0.11, 0.15);
+      // REVISI v26: bibir lebih tipis (7 cm) & berwarna batu pasir hangat — menyatu dengan paving, tidak jadi garis putih
+      B.box("lime", f1 - 0.03, 0, CY + top - 0.055, S.w * 2 + 0.04, 0.07, 0.1, 0xd8b48a);
       B.box(
         "sand",
         f1 - 0.02,
@@ -656,13 +657,19 @@ export function buildPalaceComplex(
     for (const sd of [-1, 1]) {
       // REVISI v23 (GLITCH TEPI ATAS TANGGA AGUNG): muka dalam pagar dulu tepat di |s| = S.w — SEBIDANG dengan sisi
       //  anak tangga & ujung bordes tangga samping → strip berkedip sepanjang tepi. Kini pagar menutupi 5 cm tepi tangga.
-      const sc = sd * (S.w + 0.5);
-      B.slopeF("brick", S.f0 + 0.5, S.f1, sc, CY + 0.3 - 1.2, CY + S.top + 0.3 - 1.2, 1.1, 3.0);
-      B.slopeF("glaze", S.f0 + 0.5, S.f1, sc, CY + 0.95, CY + S.top + 0.95, 1.2, 0.5);
-      B.slopeF("gold", S.f0 + 0.5, S.f1, sc, CY + 1.3, CY + S.top + 1.3, 1.35, 0.2);
+      // REVISI v26 (GLITCH TANGGA → SINGGASANA): pagar miring dulu berakhir TEPAT di muka dinding teras atas (f = f1) →
+      //  ujungnya menembus dinding & bertumpuk dgn tiang terakhir. Kini pagar berhenti 0.9 m sebelum dinding dan ditutup
+      //  tiang ujung; tiga lapis (bata/glasir/emas) diberi lebar & tinggi berbeda agar tidak ada muka yang sebidang.
+      const sc = sd * (S.w + 0.5),
+        fA = S.f0 + 0.5,
+        fB = S.f1 + 0.9,
+        yAt = (f: number) => CY + (S.top * (S.f0 - f)) / (S.f0 - S.f1);
+      B.slopeF("brick", fA, fB, sc, yAt(fA) + 0.3 - 1.2, yAt(fB) + 0.3 - 1.2, 1.1, 3.0);
+      B.slopeF("glaze", fA, fB, sc, yAt(fA) + 0.97, yAt(fB) + 0.97, 1.18, 0.46);
+      B.slopeF("gold", fA, fB, sc, yAt(fA) + 1.32, yAt(fB) + 1.32, 1.3, 0.18);
       for (let q = 0; q <= 8; q++) {
-        const f = S.f0 + 0.5 - (q * (S.f0 + 0.5 - S.f1)) / 8,
-          y = CY + (S.top * (S.f0 - f)) / (S.f0 - S.f1);
+        const f = fA - (q * (fA - fB)) / 8,
+          y = yAt(f);
         B.box("lapis", f, sc, y - 0.6, 1.5, 2.6, 1.5);
         B.box("gold", f, sc, y + 2.0, 1.7, 0.25, 1.7);
         B.geo("gold", sph(0.34, 12, 10), 0xffffff, f, sc, y + 2.55);
@@ -691,9 +698,9 @@ export function buildPalaceComplex(
           s1 - s2 + 0.02,
           top - yb,
           dw,
-          k % 2 ? 0xf2c088 : 0xe6b078,
+          k % 2 ? 0xeebc84 : 0xe8b47c,
         );
-        B.box("lime", fm, sd * (s1 - 0.035), top - 0.08, 0.15, 0.11, dw + 0.04); // REVISI v24: tak sebidang dgn pijakan
+        B.box("lime", fm, sd * (s1 - 0.03), top - 0.055, 0.1, 0.07, dw + 0.04, 0xd8b48a); // REVISI v26: tipis & senada
       }
       // badan tangga di bawah pijakan
       const dropS = 2.3 / Math.cos(Math.atan2(rise, st.s0 - st.s1)) + 0.25;
