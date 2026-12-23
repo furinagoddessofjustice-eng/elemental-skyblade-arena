@@ -41,6 +41,8 @@ export interface HeroView {
   root: THREE.Group;
   update(g: Game, a: Anim, emit: Emit): void;
 }
+/** REVISI v27: rig tiap hero (kunci = root rig) → pose kerja/duduk/tidur di kota Uruk */
+export const RIG_OF = new WeakMap<THREE.Object3D, Rig>();
 export interface Rig {
   root: THREE.Group;
   body: THREE.Group;
@@ -65,7 +67,9 @@ function makeRig(scale: number): Rig {
   const hips = grp(body, 0, 0.92, 0);
   const torso = grp(hips);
   const head = grp(torso, 0, 0.62, 0); head.name = "hero-head";
-  return { root, body, hips, torso, head, armL: grp(torso, 0.2, 0.44, 0), armR: grp(torso, -0.2, 0.44, 0), legL: grp(hips, 0.08, 0, 0), legR: grp(hips, -0.08, 0, 0) };
+  const rig: Rig = { root, body, hips, torso, head, armL: grp(torso, 0.2, 0.44, 0), armR: grp(torso, -0.2, 0.44, 0), legL: grp(hips, 0.08, 0, 0), legR: grp(hips, -0.08, 0, 0) };
+  RIG_OF.set(root, rig);
+  return rig;
 }
 interface Look {
   skin: number;
