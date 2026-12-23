@@ -476,8 +476,13 @@ export interface CityPath {
 }
 export interface CityEnkidu {
   root: THREE.Group;
-  update(t: number, dt: number, cam: THREE.Vector3): void;
+  /** REVISI v26: ov = Enkidu dipanggil menghukum pemain (posisi dunia & arah tetap) */
+  update(t: number, dt: number, cam: THREE.Vector3, ov?: { x: number; z: number; yaw: number; t: number } | null): void;
 }
+const ovY = (x: number, z: number) => {
+  const y = W.exploreFloor(x, z);
+  return y >= W.BLOCK ? W.CY : Math.max(0, y);
+};
 export function cityEnkidu(
   paths: CityPath[],
   at: (p: CityPath, u: number, dir: number) => { x: number; y: number; z: number; yaw: number },
@@ -559,11 +564,15 @@ export function cityEnkidu(
   const saved = { ...V };
   return {
     root: holder,
-    update(t, dt, cam) {
+    update(t, dt, cam, ov) {
       const P = paths[p]!;
       timer += dt;
       let moving = false;
-      if (mode === "walk") {
+      if (ov) {
+        // dipanggil menghukum: muncul dari cahaya hijau di samping pemain, lalu kembali berpatroli setelahnya
+        mode = "in";
+        timer = Math.min(1.3, ov.t * 1.6);
+      } else if (mode === "walk") {
         u += 1.25 * dt * dir;
         if (P.loop) u = ((u % P.len) + P.len) % P.len;
         else if (u > P.len - 0.5 || u < 0.5) {
@@ -589,8 +598,9 @@ export function cityEnkidu(
         mode = "walk";
         timer = 0;
       }
-      const q = at(P, u, dir);
-      if (moving) yaw = yaw + (((q.yaw - yaw + PI * 3) % TAU) - PI) * Math.min(1, dt * 5);
+      const q = ov ? { x: ov.x, y: ovY(ov.x, ov.z), z: ov.z, yaw: ov.yaw } : at(P, u, dir);
+      if (ov) yaw = ov.yaw;
+      else if (moving) yaw = yaw + (((q.yaw - yaw + PI * 3) % TAU) - PI) * Math.min(1, dt * 5);
       else if (mode === "look")
         yaw = yaw + (((lookYaw - yaw + PI * 3) % TAU) - PI) * Math.min(1, dt * 2);
       // muncul / lenyap (tenggelam ke cahaya hijau)
