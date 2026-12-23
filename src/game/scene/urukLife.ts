@@ -991,6 +991,9 @@ export function createUrukLife(detail: number): UrukLife {
   const [throneX, throneZ] = W.toWorld(PL.throne.f, PL.throne.s);
   const [cityCX, cityCZ] = W.toWorld(0, 0);
   const instList = Object.values(I);
+  const colList = [I.head, I.leg, I.arm, I.gown, I.hairW, I.kilt, I.hairM, I.beard, I.load];
+  const visIdx = new Int32Array(Math.max(1, N)).fill(-1);
+  let lastCN = -1;
   /** REVISI v25: titik (x,z) terlihat kamera? (dekat = selalu; selain itu di dalam kerucut pandang ±115° yang longgar) */
   let vcx = 0,
     vcz = 0,
@@ -1112,6 +1115,8 @@ export function createUrukLife(detail: number): UrukLife {
         iB = 0,
         iS = 0,
         cN = 0;
+      // REVISI v24 (GPU): warna instans hanya ditulis ulang bila daftar warga terlihat BERUBAH (masuk/keluar jarak pandang)
+      let colDirty = !primed;
       for (let i = 0; i < N; i++) {
         const n = npcs[i]!;
         let sw = 0,
@@ -1202,20 +1207,26 @@ export function createUrukLife(detail: number): UrukLife {
         //  matriks lamanya tetap digambar di posisi beku → ratusan ribu segitiga terbuang tiap frame)
         if (!seen(n.x, n.z)) continue;
         const ci = cN++;
-        I.head.setColorAt(ci, col.setHex(cSkin[i]!));
-        for (let k = 0; k < 2; k++) {
-          I.leg.setColorAt(ci * 2 + k, col);
-          I.arm.setColorAt(ci * 2 + k, col);
+        if (visIdx[ci] !== i) {
+          visIdx[ci] = i;
+          colDirty = true;
         }
-        if (n.fem) {
-          I.gown.setColorAt(iW, col.setHex(cCloth[i]!));
-          I.hairW.setColorAt(iW, col.setHex(cHair[i]!));
-        } else {
-          I.kilt.setColorAt(iM, col.setHex(cCloth[i]!));
-          I.hairM.setColorAt(iM, col.setHex(cHair2[i]!));
-          I.beard.setColorAt(iM, col.setHex(cHair[i]!));
+        if (colDirty) {
+          I.head.setColorAt(ci, col.setHex(cSkin[i]!));
+          for (let k = 0; k < 2; k++) {
+            I.leg.setColorAt(ci * 2 + k, col);
+            I.arm.setColorAt(ci * 2 + k, col);
+          }
+          if (n.fem) {
+            I.gown.setColorAt(iW, col.setHex(cCloth[i]!));
+            I.hairW.setColorAt(iW, col.setHex(cHair[i]!));
+          } else {
+            I.kilt.setColorAt(iM, col.setHex(cCloth[i]!));
+            I.hairM.setColorAt(iM, col.setHex(cHair2[i]!));
+            I.beard.setColorAt(iM, col.setHex(cHair[i]!));
+          }
+          if (n.load) I.load.setColorAt(iL, col.setHex(cLoad[i]!));
         }
-        if (n.load) I.load.setColorAt(iL, col.setHex(cLoad[i]!));
         const s = n.sc;
         _q.setFromAxisAngle(_up, n.yaw);
         _m.compose(_p.set(n.x, n.y + bob, n.z), _q, _s.set(s, s, s));
@@ -1272,9 +1283,24 @@ export function createUrukLife(detail: number): UrukLife {
       I.load.count = iL;
       I.broom.count = iB;
       I.sash.count = iS;
-      for (const m of [I.head, I.leg, I.arm, I.gown, I.hairW, I.kilt, I.hairM, I.beard, I.load])
-        if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      for (let k = 0; k < instList.length; k++) instList[k]!.instanceMatrix.needsUpdate = true;
+      // REVISI v24 (GPU): upload hanya bagian buffer yang terpakai & hanya untuk mesh yang punya instans (count > 0);
+      //  warna hanya diunggah bila daftar warga terlihat berubah (bukan tiap frame)
+      if (cN !== lastCN) colDirty = true;
+      lastCN = cN;
+      if (colDirty)
+        for (const m of colList)
+          if (m.instanceColor && m.count > 0) {
+            m.instanceColor.clearUpdateRanges();
+            m.instanceColor.addUpdateRange(0, m.count * 3);
+            m.instanceColor.needsUpdate = true;
+          }
+      for (let k = 0; k < instList.length; k++) {
+        const m = instList[k]!;
+        if (m.count <= 0) continue;
+        m.instanceMatrix.clearUpdateRanges();
+        m.instanceMatrix.addUpdateRange(0, m.count * 16);
+        m.instanceMatrix.needsUpdate = true;
+      }
       primed = true;
     },
   };
