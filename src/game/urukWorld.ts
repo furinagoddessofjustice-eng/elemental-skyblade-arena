@@ -1209,7 +1209,9 @@ export function urukSurfaceY(x: number, z: number): number {
   if (r >= CITY_GROUND_R) return g;
   // REVISI URUK HD v5: di luar dataran kota = medan gurun arena PERSIS (dulu dicampur → punggung bukit pasir bergerigi
   // di tepi kota); di jalur jalan prosesi tanah mengikuti jalan (dulu tanah kota menimbun ujung jalan → jalan "terpotong").
-  let y = r > FLAT_R ? g : CY;
+  // REVISI v26: transisi smoothstep FLAT_R → CITY_GROUND_R (dulu patahan keras di FLAT_R → lingkar tanah luar Uruk
+  //  tampak miring/terpatah di sudut tertentu)
+  let y = CY + (g - CY) * sm(FLAT_R, CITY_GROUND_R, r);
   // REVISI v25 (SIMETRI MUTLAK): di dalam lingkar tembok tanah RATA SEMPURNA di CY — campuran jalan prosesi hanya di luar tembok
   if (r < WALL_R + WALL_T) return CY;
   const rm = roadMask(x, z);
