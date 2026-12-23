@@ -36,65 +36,61 @@ export interface SiduriRig {
   update(t: number, kingWorld: THREE.Vector3): void;
 }
 export function siduriRig(): SiduriRig {
-  const SK = 0xe8c4a0,
-    WH = 0xf4f0e6,
-    CR = 0xe6dcc6,
-    BL = 0x2a3f86,
-    NV = 0x141a34,
+  // REVISI v27 — SIDURI DIPERCANTIK sesuai referensi anime: kerudung krem panjang berlapis abu-biru menjuntai ke
+  //  pinggang, ikat kepala merah bermotif emas, CADAR gelap tipis menutup wajah bawah, mata besar berkilau, gaun panjang
+  //  hijau-sage berlipit, satu bahu terbuka, selempang diagonal coklat-emas, sabuk lebar bergaris emas dengan tali merah
+  //  berumbai, lengan kiri berlengan panjang hijau & lengan kanan terbuka bergelang emas bertumpuk, sepatu datar coklat.
+  const SK = 0xf0d0b4,
+    SG = 0x8fa882,
+    SG2 = 0x6f8a64,
+    SG3 = 0xa8bf9a,
+    CR = 0xeee2c8,
+    CR2 = 0xd8cab0,
+    LN = 0x7d8ea6,
     GD = 0xe8bc58,
     GD2 = 0xc8922a,
-    HR = 0x22140c;
+    RD = 0xa82a2a,
+    TN = 0xc8a070,
+    HR = 0x3a2416,
+    SH = 0x6a4428;
   const root = new THREE.Group();
   const mat = lit();
-  // --- jubah bawah: lipatan bergalur + panel lazuardi bersulam emas + kelim emas
+  const veilMat = new THREE.MeshLambertMaterial({ color: 0x24242e, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+  // --- gaun panjang hijau-sage (A-line berlipit) + kelim gelap + sepatu datar + gelang kaki
   root.add(
     new THREE.Mesh(
       g((L) => {
         const lg = new THREE.LatheGeometry(
           [
-            new THREE.Vector2(0.001, 0.0),
-            new THREE.Vector2(0.4, 0.0),
-            new THREE.Vector2(0.37, 0.12),
-            new THREE.Vector2(0.31, 0.5),
-            new THREE.Vector2(0.24, 0.9),
-            new THREE.Vector2(0.2, 1.02),
+            new THREE.Vector2(0.001, 0.04),
+            new THREE.Vector2(0.36, 0.04),
+            new THREE.Vector2(0.35, 0.1),
+            new THREE.Vector2(0.3, 0.4),
+            new THREE.Vector2(0.23, 0.75),
+            new THREE.Vector2(0.17, 0.98),
+            new THREE.Vector2(0.15, 1.04),
           ],
-          36,
+          40,
         );
         const p = lg.getAttribute("position") as THREE.BufferAttribute;
         for (let i = 0; i < p.count; i++) {
           const x = p.getX(i),
             z = p.getZ(i),
+            y = p.getY(i),
             a = Math.atan2(z, x),
-            k = 1 + 0.035 * Math.sin(a * 14) * (1 - p.getY(i));
-          p.setXYZ(i, x * k, p.getY(i), z * k);
+            k = 1 + 0.05 * Math.sin(a * 11 + y * 2) * (1.05 - y);
+          p.setXYZ(i, x * k, y, z * k * 0.92);
         }
         lg.deleteAttribute("normal");
-        put(L, lg, WH);
-        put(L, new THREE.TorusGeometry(0.39, 0.025, 5, 36), GD, [0, 0.04, 0], [PI / 2, 0, 0]);
-        put(L, new THREE.BoxGeometry(0.24, 0.92, 0.03), BL, [0, 0.5, 0.31], [-0.1, 0, 0]);
-        for (let k = 0; k < 6; k++)
-          put(
-            L,
-            new THREE.BoxGeometry(0.2, 0.018, 0.01),
-            GD,
-            [0, 0.12 + k * 0.15, 0.33 - k * 0.012],
-            [-0.1, 0, 0],
-          );
-        // selempang berumbai melilit (khas Mesopotamia)
-        put(
-          L,
-          new THREE.TorusGeometry(0.27, 0.035, 5, 28),
-          CR,
-          [0, 0.72, 0],
-          [PI / 2 - 0.25, 0, 0.1],
-        );
-        for (let k = 0; k < 9; k++)
-          put(L, new THREE.BoxGeometry(0.03, 0.14, 0.02), GD2, [
-            Math.cos(k * 0.25 - 1) * 0.28,
-            0.6,
-            Math.sin(k * 0.25 - 1) * 0.28 + 0.05,
-          ]);
+        put(L, lg, SG);
+        put(L, new THREE.TorusGeometry(0.345, 0.022, 5, 40), SG2, [0, 0.07, 0], [PI / 2, 0, 0], [1, 0.92, 1]);
+        // lipatan panjang lebih terang di depan
+        for (let k = -2; k <= 2; k++)
+          put(L, new THREE.BoxGeometry(0.025, 0.9, 0.02), SG3, [k * 0.07, 0.5, 0.27 - Math.abs(k) * 0.03], [-0.17, k * 0.15, 0]);
+        for (const sd of [-1, 1]) {
+          put(L, sph(0.065, 10, 6), SH, [sd * 0.09, 0.03, 0.17], Z, [0.9, 0.5, 1.6]);
+          put(L, new THREE.TorusGeometry(0.05, 0.008, 4, 12), GD, [sd * 0.09, 0.07, 0.12], [PI / 2, 0, 0]);
+        }
       }),
       mat,
     ),
@@ -106,36 +102,34 @@ export function siduriRig(): SiduriRig {
   upper.add(
     new THREE.Mesh(
       g((L) => {
-        put(L, cyl(0.2, 0.19, 0.08, 18), GD, [0, 0.02, 0]);
-        put(L, cyl(0.16, 0.2, 0.42, 18), WH, [0, 0.24, 0]);
-        put(L, sph(0.17, 14, 8), WH, [0, 0.42, 0], Z, [1.2, 0.45, 0.85]);
-        // selendang biru tua dari bahu
-        put(
-          L,
-          new THREE.SphereGeometry(0.2, 14, 8, 0, TAU, 0, PI * 0.35),
-          BL,
-          [0, 0.36, 0],
-          Z,
-          [1.25, 1, 0.95],
-        );
-        put(L, new THREE.BoxGeometry(0.34, 0.7, 0.03), BL, [0, 0.02, -0.17], [0.08, 0, 0]);
-        // kalung emas berlapis + liontin
-        put(
-          L,
-          new THREE.TorusGeometry(0.11, 0.016, 5, 18),
-          GD,
-          [0, 0.47, 0.025],
-          [PI / 2 - 0.25, 0, 0],
-        );
-        put(
-          L,
-          new THREE.TorusGeometry(0.14, 0.013, 5, 20),
-          GD,
-          [0, 0.43, 0.035],
-          [PI / 2 - 0.35, 0, 0],
-        );
-        put(L, sph(0.028, 8, 6), 0x2456b8, [0, 0.34, 0.15]);
-        put(L, cyl(0.05, 0.055, 0.12, 8), SK, [0, 0.52, 0]);
+        // sabuk lebar hijau bergaris emas + tali merah berumbai
+        put(L, cyl(0.165, 0.175, 0.13, 24), SG2, [0, 0.02, 0]);
+        put(L, new THREE.TorusGeometry(0.168, 0.012, 4, 24), GD, [0, 0.07, 0], [PI / 2, 0, 0]);
+        put(L, new THREE.TorusGeometry(0.175, 0.012, 4, 24), GD, [0, -0.03, 0], [PI / 2, 0, 0]);
+        put(L, new THREE.TorusGeometry(0.172, 0.014, 5, 24), RD, [0, 0.02, 0], [PI / 2, 0, 0]);
+        for (let k = 0; k < 3; k++) {
+          put(L, cyl(0.009, 0.009, 0.34 - k * 0.06, 5), RD, [0.06 + k * 0.03, -0.15 + k * 0.03, 0.16], [0, 0, 0.05 * k]);
+          put(L, cyl(0.02, 0.012, 0.06, 6), GD2, [0.06 + k * 0.03, -0.33 + k * 0.06, 0.16]);
+        }
+        put(L, sph(0.028, 8, 6), RD, [0.08, 0.02, 0.17]);
+        // korset & dada gaun (ramping)
+        put(L, cyl(0.14, 0.16, 0.26, 22), SG, [0, 0.21, 0], Z, [1, 1, 0.86]);
+        put(L, sph(0.16, 18, 10), SG, [0, 0.36, 0.005], Z, [1.08, 0.62, 0.82]);
+        // bahu kanan TERBUKA (kulit), bahu kiri tertutup gaun
+        put(L, sph(0.075, 10, 8), SK, [-0.17, 0.42, 0], Z, [1, 0.8, 0.9]);
+        put(L, sph(0.08, 10, 8), SG, [0.17, 0.42, 0], Z, [1, 0.85, 0.95]);
+        put(L, sph(0.1, 12, 8), SK, [-0.05, 0.45, 0.03], Z, [1.1, 0.4, 0.7]);
+        // selempang diagonal coklat-emas: bahu kiri → pinggang kanan
+        for (let k = 0; k < 13; k++) {
+          const u = k / 12;
+          put(L, new THREE.BoxGeometry(0.07, 0.058, 0.018), TN, [0.15 - u * 0.3, 0.45 - u * 0.4, 0.13 + Math.sin(u * PI) * 0.025], [0.1, 0, 0.75]);
+          put(L, new THREE.BoxGeometry(0.072, 0.008, 0.02), GD, [0.15 - u * 0.3 + 0.016, 0.45 - u * 0.4 + 0.027, 0.131 + Math.sin(u * PI) * 0.025], [0.1, 0, 0.75]);
+        }
+        // kalung choker gelap + kalung emas
+        put(L, cyl(0.048, 0.05, 0.13, 10), SK, [0, 0.54, 0]);
+        put(L, new THREE.TorusGeometry(0.05, 0.012, 5, 16), 0x2a2228, [0, 0.55, 0], [PI / 2, 0, 0]);
+        put(L, new THREE.TorusGeometry(0.075, 0.01, 5, 18), GD, [0, 0.5, 0.02], [PI / 2 - 0.35, 0, 0]);
+        put(L, sph(0.018, 8, 6), GD, [0, 0.46, 0.085]);
       }),
       mat,
     ),
@@ -146,72 +140,69 @@ export function siduriRig(): SiduriRig {
   head.add(
     new THREE.Mesh(
       g((L) => {
-        put(L, sph(0.125, 16, 12), SK, [0, 0.09, 0.005], Z, [0.9, 1.04, 0.98]);
-        put(
-          L,
-          new THREE.SphereGeometry(0.135, 16, 10, 0, TAU, 0, PI * 0.58),
-          HR,
-          [0, 0.105, -0.012],
-        );
-        // kerudung gelap menjuntai ke punggung
-        put(
-          L,
-          new THREE.SphereGeometry(0.155, 16, 10, PI * 0.15, PI * 1.7, 0, PI * 0.62),
-          NV,
-          [0, 0.11, -0.01],
-          [0, PI, 0],
-        );
-        put(L, new THREE.BoxGeometry(0.3, 0.78, 0.04), NV, [0, -0.25, -0.14], [0.12, 0, 0]);
-        for (const sd of [-1, 1])
-          put(L, new THREE.BoxGeometry(0.05, 0.36, 0.05), HR, [sd * 0.12, -0.06, 0.03]);
-        // mahkota tipis emas + permata
-        put(
-          L,
-          new THREE.TorusGeometry(0.135, 0.012, 5, 22),
-          GD,
-          [0, 0.16, 0.0],
-          [PI / 2 + 0.25, 0, 0],
-        );
-        put(L, sph(0.022, 8, 6), 0xc0141e, [0, 0.19, 0.125]);
-        // anting emas
+        // wajah oval lembut
+        put(L, sph(0.12, 18, 14), SK, [0, 0.1, 0.008], Z, [0.88, 1.06, 0.95]);
+        put(L, sph(0.06, 10, 8), SK, [0, 0.035, 0.05], Z, [1.1, 0.8, 1]);
+        // rambut coklat tua di sisi wajah
         for (const sd of [-1, 1]) {
-          put(
-            L,
-            new THREE.TorusGeometry(0.022, 0.006, 4, 10),
-            GD,
-            [sd * 0.118, 0.04, 0.01],
-            [0, PI / 2, 0],
-          );
-          put(L, sph(0.012, 6, 4), GD, [sd * 0.118, 0.012, 0.01]);
+          put(L, cyl(0.022, 0.012, 0.24, 6), HR, [sd * 0.108, 0.03, 0.045], [0.08, 0, sd * 0.06]);
+          put(L, sph(0.045, 8, 6), HR, [sd * 0.06, 0.148, 0.083], [0, 0, sd * 0.5], [1.3, 0.4, 0.6]);
         }
-        // wajah: mata, alis, bibir
+        // KERUDUNG krem berlapis abu-biru, menjuntai ke bahu & punggung
+        put(L, new THREE.SphereGeometry(0.148, 20, 8, 0, TAU, 0, PI * 0.3), CR, [0, 0.12, -0.012], Z, [1, 1.08, 1.04]);
+        put(L, new THREE.SphereGeometry(0.142, 20, 10, PI * 0.78, PI * 1.44, 0, PI * 0.95), CR, [0, 0.11, -0.02], Z, [1.06, 1.05, 1.06]);
+        put(L, new THREE.SphereGeometry(0.136, 20, 10, PI * 0.8, PI * 1.4, 0, PI * 0.9), LN, [0, 0.11, -0.016], Z, [1.03, 1.03, 1.03]);
+        // juntaian kerudung ke punggung & bahu
+        put(L, new THREE.BoxGeometry(0.34, 0.62, 0.035), CR, [0, -0.28, -0.13], [0.16, 0, 0]);
+        put(L, new THREE.BoxGeometry(0.3, 0.6, 0.03), LN, [0, -0.27, -0.11], [0.16, 0, 0]);
         for (const sd of [-1, 1]) {
-          put(L, sph(0.017, 7, 5), 0x2a1a30, [sd * 0.042, 0.1, 0.112]);
-          put(
-            L,
-            new THREE.BoxGeometry(0.036, 0.007, 0.01),
-            0x3a2418,
-            [sd * 0.043, 0.128, 0.112],
-            [0, 0, -sd * 0.12],
-          );
+          put(L, new THREE.BoxGeometry(0.1, 0.42, 0.06), CR, [sd * 0.16, -0.16, 0.0], [0.05, 0, sd * 0.2]);
+          put(L, new THREE.BoxGeometry(0.08, 0.36, 0.04), CR2, [sd * 0.13, -0.15, 0.045], [0.12, 0, sd * 0.16]);
         }
-        put(L, new THREE.BoxGeometry(0.046, 0.012, 0.01), 0xb05a5a, [0, 0.032, 0.116]);
-        put(L, sph(0.016, 6, 5), SK, [0, 0.07, 0.125]);
+        // ikat kepala merah bermotif emas di dahi
+        put(L, new THREE.TorusGeometry(0.128, 0.016, 5, 28), RD, [0, 0.17, 0.005], [PI / 2 + 0.2, 0, 0]);
+        for (let k = -3; k <= 3; k++) put(L, sph(0.009, 6, 4), GD, [Math.sin(k * 0.22) * 0.13, 0.172, Math.cos(k * 0.22) * 0.118 + 0.012]);
+        // mata besar anime (iris teal-coklat, sorot putih), alis tipis
+        for (const sd of [-1, 1]) {
+          put(L, sph(0.026, 10, 8), 0xffffff, [sd * 0.043, 0.112, 0.103], Z, [1, 1.2, 0.5]);
+          put(L, sph(0.019, 10, 8), 0x3a6a5a, [sd * 0.043, 0.11, 0.113], Z, [1, 1.25, 0.5]);
+          put(L, sph(0.009, 6, 5), 0x141018, [sd * 0.043, 0.11, 0.12], Z, [1, 1.2, 0.5]);
+          put(L, sph(0.006, 5, 4), 0xffffff, [sd * 0.037, 0.12, 0.123]);
+          put(L, new THREE.BoxGeometry(0.05, 0.009, 0.01), 0x1a1010, [sd * 0.045, 0.137, 0.112], [0, 0, -sd * 0.18]);
+          put(L, new THREE.BoxGeometry(0.038, 0.006, 0.01), 0x3a2418, [sd * 0.046, 0.158, 0.108], [0, 0, -sd * 0.12]);
+          // anting emas
+          put(L, new THREE.TorusGeometry(0.02, 0.005, 4, 10), GD, [sd * 0.115, 0.04, 0.01], [0, PI / 2, 0]);
+        }
       }),
       mat,
     ),
   );
+  // CADAR gelap tipis (semi-transparan) menutup hidung ke bawah dan menjuntai ke dada
+  head.add(
+    new THREE.Mesh(
+      g((L) => {
+        put(L, new THREE.SphereGeometry(0.128, 18, 8, PI * 0.15, PI * 0.7, PI * 0.47, PI * 0.33), 0x24242e, [0, 0.1, 0.004], Z, [0.98, 1.06, 1.02]);
+        put(L, new THREE.PlaneGeometry(0.15, 0.13), 0x24242e, [0, -0.02, 0.085], [-0.3, 0, 0]);
+      }),
+      veilMat,
+    ),
+  );
   const mkArm = (sd: number, tray: boolean) => {
+    // sd = +1 → lengan KIRI Siduri (berlengan panjang hijau); sd = -1 → lengan KANAN terbuka bergelang emas
+    const sleeve = sd > 0;
     const a = new THREE.Group();
-    a.position.set(sd * 0.23, 0.42, 0.02);
+    a.position.set(sd * 0.215, 0.42, 0.0);
     upper.add(a);
     const fore = new THREE.Group();
     fore.position.set(0, -0.3, 0);
     a.add(
       new THREE.Mesh(
         g((L) => {
-          put(L, cyl(0.065, 0.06, 0.32, 10), WH, [0, -0.15, 0]);
-          put(L, new THREE.TorusGeometry(0.06, 0.012, 4, 12), GD, [0, -0.04, 0], [PI / 2, 0, 0]);
+          put(L, cyl(0.052, 0.045, 0.31, 12), sleeve ? SG : SK, [0, -0.15, 0]);
+          if (!sleeve) {
+            put(L, new THREE.TorusGeometry(0.05, 0.01, 4, 14), GD, [0, -0.08, 0], [PI / 2, 0, 0]);
+            put(L, new THREE.TorusGeometry(0.048, 0.008, 4, 14), GD, [0, -0.11, 0], [PI / 2, 0, 0]);
+          }
         }),
         mat,
       ),
@@ -220,9 +211,13 @@ export function siduriRig(): SiduriRig {
     fore.add(
       new THREE.Mesh(
         g((L) => {
-          put(L, cyl(0.055, 0.045, 0.28, 10), SK, [0, -0.14, 0]);
-          put(L, cyl(0.06, 0.06, 0.05, 10), GD, [0, -0.22, 0]);
-          put(L, sph(0.045, 8, 6), SK, [0, -0.3, 0]);
+          if (sleeve) {
+            put(L, cyl(0.046, 0.06, 0.26, 12), SG, [0, -0.12, 0]);
+            put(L, cyl(0.062, 0.062, 0.02, 12), SG2, [0, -0.25, 0]);
+          } else put(L, cyl(0.042, 0.034, 0.27, 12), SK, [0, -0.13, 0]);
+          for (let k = 0; k < 4; k++) put(L, new THREE.TorusGeometry(0.04 - k * 0.002, 0.008, 4, 14), k % 2 ? GD2 : GD, [0, -0.2 - k * 0.018, 0], [PI / 2, 0, 0]);
+          put(L, sph(0.04, 10, 8), SK, [0, -0.3, 0.005], Z, [0.8, 1.1, 0.6]);
+          put(L, new THREE.BoxGeometry(0.05, 0.06, 0.02), SK, [0, -0.34, 0.01], [0.2, 0, 0]);
         }),
         mat,
       ),
@@ -235,35 +230,21 @@ export function siduriRig(): SiduriRig {
         new THREE.Mesh(
           g((L) => {
             put(L, cyl(0.21, 0.19, 0.025, 28), GD, [0, 0, 0]);
-            put(
-              L,
-              new THREE.TorusGeometry(0.205, 0.012, 5, 28),
-              GD2,
-              [0, 0.012, 0],
-              [PI / 2, 0, 0],
-            );
-            // piala anggur emas
+            put(L, new THREE.TorusGeometry(0.205, 0.012, 5, 28), GD2, [0, 0.012, 0], [PI / 2, 0, 0]);
             put(L, cyl(0.045, 0.06, 0.012, 14), GD, [0.04, 0.02, 0]);
             put(L, cyl(0.012, 0.012, 0.09, 8), GD, [0.04, 0.07, 0]);
             put(
               L,
               new THREE.LatheGeometry(
-                [
-                  new THREE.Vector2(0.01, 0),
-                  new THREE.Vector2(0.05, 0.03),
-                  new THREE.Vector2(0.06, 0.09),
-                  new THREE.Vector2(0.055, 0.09),
-                ],
+                [new THREE.Vector2(0.01, 0), new THREE.Vector2(0.05, 0.03), new THREE.Vector2(0.06, 0.09), new THREE.Vector2(0.055, 0.09)],
                 14,
               ),
               GD,
               [0.04, 0.11, 0],
             );
             put(L, cyl(0.05, 0.05, 0.01, 14), 0x5a0a1a, [0.04, 0.19, 0]);
-            // kendi kecil & buah kurma
             put(L, sph(0.05, 10, 8), GD2, [-0.09, 0.06, 0.04], Z, [1, 1.3, 1]);
-            for (let k = 0; k < 4; k++)
-              put(L, sph(0.022, 6, 4), 0x5a2a14, [-0.05 + k * 0.03, 0.03, -0.1], Z, [1, 1.5, 1]);
+            for (let k = 0; k < 4; k++) put(L, sph(0.022, 6, 4), 0x5a2a14, [-0.05 + k * 0.03, 0.03, -0.1], Z, [1, 1.5, 1]);
           }),
           mat,
         ),
