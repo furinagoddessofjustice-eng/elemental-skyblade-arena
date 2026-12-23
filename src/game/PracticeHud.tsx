@@ -569,35 +569,49 @@ function mapRiver(sc: (x: number, z: number) => [number, number]) {
     .join(" ");
   return _mapRiver;
 }
-/** REVISI v23: dialog NPC hanya tampil SEKILAS (±3.2 dtk lalu memudar) — dulu menempel selama pemain di dekat NPC
- *  sehingga menutupi layar di istana. Kalimat yang sama tidak diulang sebelum 12 dtk berlalu. */
-function useBriefTalk(text: string | null | undefined) {
+/** REVISI v27: dialog NPC & judul zona hanya tampil SEKILAS (±1.6 dtk lalu memudar & hilang). Kalimat dari NPC yang
+ *  sama (nama sebelum ":") tidak muncul lagi sebelum 30 dtk — dulu kalimat berganti tiap 6 dtk sehingga teks terus
+ *  muncul ulang selama pemain berdiri di dekat NPC. */
+function useBriefTalk(text: string | null | undefined, hold = 1600, again = 30000) {
   const [shown, setShown] = useState<{ text: string; on: boolean } | null>(null);
   const last = useRef<Map<string, number>>(new Map());
   useEffect(() => {
     if (!text) return;
+    const key = text.split(":")[0]!.slice(0, 40);
     const now = performance.now();
-    const prev = last.current.get(text);
-    if (prev !== undefined && now - prev < 12000) return;
-    last.current.set(text, now);
+    const prev = last.current.get(key);
+    if (prev !== undefined && now - prev < again) return;
+    last.current.set(key, now);
     setShown({ text, on: true });
     const a = window.setTimeout(
       () => setShown((v) => (v && v.text === text ? { text, on: false } : v)),
-      3200,
+      hold,
     );
-    const b = window.setTimeout(() => setShown((v) => (v && v.text === text ? null : v)), 3800);
+    const b = window.setTimeout(() => setShown((v) => (v && v.text === text ? null : v)), hold + 500);
     return () => {
       window.clearTimeout(a);
       window.clearTimeout(b);
     };
-  }, [text]);
+  }, [text, hold, again]);
   return shown;
+}
+/** arah tujuan (rad dunia) → panah relatif terhadap arah hadap karakter (derajat, 0 = lurus ke depan) */
+const relDeg = (dir: number, yaw: number) => ((((dir - yaw) * 180) / Math.PI + 540) % 360) - 180;
+function GuideArrow({ deg }: { deg: number }) {
+  return (
+    <svg width={18} height={18} viewBox="-9 -9 18 18" className="shrink-0">
+      <g transform={`rotate(${-deg})`}>
+        <path d="M0,-7 L5.5,4 L0,1.5 L-5.5,4 Z" fill="#7fe8ff" stroke="#00222c" strokeWidth={1} />
+      </g>
+    </svg>
+  );
 }
 export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   useSettings((st) => st.lang);
   // REVISI v26: peta mini di KIRI ATAS (dulu kanan → menabrak tombol skill di HP landscape). 3 mode: dunia → dekat → sembunyi
   const [map, setMap] = useState<0 | 1 | 2>(1);
   const talk = useBriefTalk(e.talk);
+  const zone = useBriefTalk(e.zone, 1800, 0);
   const cv = e.civic ?? null;
   const S = 100;
   const near = map === 1;
@@ -621,9 +635,13 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   return (
     <>
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex flex-col items-center gap-1 px-4">
-        <span className="rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow">
-          {L(e.zone)}
-        </span>
+        {zone && (
+          <span
+            className={`rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow transition-opacity duration-500 ${zone.on ? "opacity-100" : "opacity-0"}`}
+          >
+            {L(zone.text)}
+          </span>
+        )}
         {talk && (
           <span
             className={`max-w-sm rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-center text-[10px] leading-snug text-primary-foreground shadow-lg transition-opacity duration-500 ${talk.on ? "opacity-100" : "opacity-0"}`}
@@ -783,17 +801,74 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             </button>
           </div>
           {cv?.quest && (
-            <div className="pointer-events-none rounded-lg border border-[#7fe8ff]/35 bg-ink/75 px-2 py-1 text-[9px] leading-tight text-primary-foreground shadow">
+            <div className="pointer-events-none rounded-lg border border-[#7fe8ff]/35 bg-ink/80 px-2 py-1 text-[9px] leading-tight text-primary-foreground shadow">
               <p className="flex items-center gap-1 font-black text-[#7fe8ff]">
-                <ScrollText className="size-3" /> {L(cv.quest.name)}
+                <ScrollText className="size-3" /> {L(cv.quest.name)}{" "}
+                {cv.quest.back ? "" : `${cv.quest.i}/${cv.quest.n}`}
               </p>
-              <p className="text-primary-foreground/80">
-                {L(cv.quest.label)} {cv.quest.back ? "" : `${cv.quest.i}/${cv.quest.n}`}
-              </p>
+              <p className="mt-0.5 font-bold text-primary-foreground">{L(cv.quest.label)}</p>
+              <p className="text-primary-foreground/75">{L(cv.quest.hint)}</p>
+              {!cv.work && (
+                <p className="mt-0.5 flex items-center gap-1 font-black tabular-nums text-[#7fe8ff]">
+                  <GuideArrow deg={relDeg(cv.quest.dir, e.yaw)} /> {Math.round(cv.quest.dist)} m
+                </p>
+              )}
+            </div>
+          )}
+          {!cv?.quest && cv?.guide && cv.wanted === 0 && (
+            <div className="pointer-events-none flex items-center gap-1 rounded-lg border border-[#ffd257]/35 bg-ink/75 px-2 py-1 text-[9px] font-bold leading-tight text-[#ffe08a] shadow">
+              <GuideArrow deg={relDeg(cv.guide.dir, e.yaw)} />
+              <span>
+                {L(cv.summon ? "Dipanggil Raja — temui" : "Cari kerja (tanda ! emas):")} {L(cv.guide.name)} ·{" "}
+                <span className="tabular-nums">{Math.round(cv.guide.dist)} m</span>
+              </span>
+            </div>
+          )}
+          {cv?.chase && (
+            <div
+              className={`pointer-events-none rounded-lg border px-2 py-1 text-[9px] font-black leading-tight shadow ${cv.chase.seen ? "border-red-300/70 bg-red-950/85 text-red-100" : "border-emerald-300/60 bg-emerald-950/80 text-emerald-100"}`}
+            >
+              {cv.chase.n > 1 ? `${cv.chase.n} ${L("PRAJURIT MENGEJAR")}` : L("PENJAGA MENGEJAR")} ·{" "}
+              {L(cv.chase.seen ? "TERLIHAT! LARI / SEMBUNYI" : "TERSEMBUNYI — TETAP DIAM")}
             </div>
           )}
         </div>
       </div>
+      {cv?.work && (
+        <div className="pointer-events-none absolute inset-x-0 top-[34%] z-30 mx-auto flex w-56 flex-col items-center gap-1">
+          <span className="rounded-md bg-ink/70 px-2 py-0.5 font-display text-[11px] font-black tracking-wider text-[#dff8ff]">
+            {L(cv.work.label)}
+          </span>
+          <div className="h-2 w-full overflow-hidden rounded-full border border-[#7fe8ff]/50 bg-ink/70">
+            <div className="h-full bg-gradient-to-r from-[#3ac8e8] to-[#bff4ff]" style={{ width: `${Math.round(cv.work.k * 100)}%` }} />
+          </div>
+        </div>
+      )}
+      {cv?.rep && (
+        <div className="pointer-events-none absolute inset-x-0 top-[22%] z-30 mx-auto w-64 rounded-xl border border-[#ffd257]/50 bg-[#1e1808]/90 p-2.5 text-[10px] text-primary-foreground shadow-2xl">
+          <p className="font-display text-[11px] font-black tracking-widest text-[#ffe08a]">{L("REPUTASI DI URUK")}</p>
+          <p className="mt-1">
+            {L("Gelar")}: <b className="text-[#ffe08a]">{L(cv.rep.title)}</b>
+          </p>
+          <p>
+            {L("Reputasi")}: <b>★ {cv.rep.rep}</b> · {L("Feedback baik warga")}: <b>{cv.rep.fb}</b>
+          </p>
+          {cv.rep.next ? (
+            <>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/70">
+                <div className="h-full bg-[#ffd257]" style={{ width: `${Math.min(100, (cv.rep.rep / cv.rep.next.rep) * 100)}%` }} />
+              </div>
+              <p className="mt-0.5 text-primary-foreground/80">
+                {cv.rep.summon
+                  ? L("Raja Gilgamesh memanggilmu! Pilih MENGHADAP RAJA.")
+                  : `${L("Prestasi berikut")}: ${L(cv.rep.next.title)} (★ ${cv.rep.next.rep}) — ${L("hadiah Raja")} ${cv.rep.next.gold} shekel`}
+              </p>
+            </>
+          ) : (
+            <p className="mt-0.5 text-[#ffe08a]">{L("Semua prestasi sudah diraih!")}</p>
+          )}
+        </div>
+      )}
       {/* tombol aksi kontekstual: di tengah bawah, di atas bar HP — tidak menutupi joystick (kiri) & tombol skill (kanan) */}
       {cv && cv.options.length > 0 && (
         <div className="explore-acts pointer-events-auto absolute inset-x-0 z-30 mx-auto flex max-w-[46vw] flex-wrap justify-center gap-1.5">
@@ -817,7 +892,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
       {cv?.mode === "sleep" && (
         <div
           className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/85 font-display text-2xl font-black tracking-[0.4em] text-primary-foreground/70"
-          style={{ animation: "exSleep 2.6s ease-in-out" }}
+          style={{ animation: "exSleep 5.5s ease-in-out" }}
         >
           Z z z
         </div>
@@ -827,7 +902,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           className={`pointer-events-none absolute inset-0 z-10 ${cv.punish === "enkidu" ? "bg-emerald-400/10" : "bg-[#ffd257]/12"}`}
         />
       )}
-      <style>{"@keyframes exSleep{0%{opacity:0}25%,75%{opacity:1}100%{opacity:0}}"}</style>
+      <style>{"@keyframes exSleep{0%,30%{opacity:0}45%,75%{opacity:1}100%{opacity:0}}"}</style>
     </>
   );
 }
