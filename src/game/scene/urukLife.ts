@@ -18,7 +18,10 @@ import { merge, put, rng } from "./oasisKit";
 import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
-import { civicPlaces, civicView, setCivicCrowd } from "../urukCivic";
+import { civicPlaces, civicView, setCivicCrowd, setCivicSoldiers } from "../urukCivic";
+import { createGobPortalMesh, createGobPortalSet } from "./gobPortal";
+import { goldAuraMaterial, treasureGeometries } from "./treasury";
+import { gateTexture, giantTipGeometry } from "./enkiduFx";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -805,67 +808,244 @@ export function createUrukLife(detail: number): UrukLife {
     leg: mkSoldierIM(guardLegGeo(), patrolSoldiers.length * 2),
   };
 
-  // ================================================================ REVISI v26: VISUAL KEHIDUPAN KOTA (simulasi di urukCivic)
-  //  penjaga pengejar · rantai Enkidu · hujan Gate of Babylon Gilgamesh · ikon "!" pemberi quest · penanda rumah
+  // ================================================================ REVISI v27: VISUAL KEHIDUPAN KOTA (simulasi di urukCivic)
+  //  regu penjaga pengejar · RANTAI SURGAWI Enkidu (aset HD gym) · Gilgamesh + Gate of Babylon (aset HD hero playable)
+  //  · pilar cahaya tujuan quest + panah penunjuk · Siduri turun ke kaki tangga · ikon "!" pemberi quest · rumah
   const CVX = (() => {
     const root = new THREE.Group();
     root.name = "uruk-civic";
     group.add(root);
-    // penjaga pengejar (badan + 2 kaki berayun)
-    const guard = new THREE.Group();
-    guard.add(new THREE.Mesh(guardGeo(0x8a1c1c, false), gMat));
-    const gl: THREE.Object3D[] = [];
-    for (const sd of [-1, 1]) {
-      const pv = new THREE.Group();
-      pv.position.set(sd * 0.1, GUARD_HIP, 0);
-      pv.add(new THREE.Mesh(guardLegGeo(), gMat));
-      guard.add(pv);
-      gl.push(pv);
-    }
-    guard.scale.setScalar(1.08);
-    guard.visible = false;
-    root.add(guard);
+    // ---- regu penjaga pengejar (badan + 2 kaki berayun), pool 10
+    const GPOOL = 10;
+    const guardsG = Array.from({ length: GPOOL }, (_, i) => {
+      const gr = new THREE.Group();
+      gr.add(new THREE.Mesh(guardGeo(i % 2 ? 0x2456b8 : 0x8a1c1c, false), gMat));
+      const legs: THREE.Object3D[] = [];
+      for (const sd of [-1, 1]) {
+        const pv = new THREE.Group();
+        pv.position.set(sd * 0.1, GUARD_HIP, 0);
+        pv.add(new THREE.Mesh(guardLegGeo(), gMat));
+        gr.add(pv);
+        legs.push(pv);
+      }
+      gr.scale.setScalar(1.08);
+      gr.visible = false;
+      root.add(gr);
+      return { gr, legs, ph: 0, px: 0, pz: 0 };
+    });
     const add = (c: number, o = 1) =>
-      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    // rantai surgawi: 5 rantai × 14 mata rantai emas (kilau hijau tipis) dari portal emas di tanah
-    const LINKS = 14,
-      CH = 5;
-    const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 5, 10);
-    linkGeo.scale(1, 1.55, 1);
-    const chainMat = new THREE.MeshLambertMaterial({ color: 0xe8bc58, emissive: 0x4a3a08 });
-    const chains = new THREE.InstancedMesh(linkGeo, chainMat, LINKS * CH);
-    chains.frustumCulled = false;
-    chains.count = 0;
-    root.add(chains);
-    const portalGeo = new THREE.RingGeometry(0.55, 1.05, 32);
-    const ePortals = new THREE.InstancedMesh(portalGeo, add(0xffd257, 0.85), CH);
-    ePortals.frustumCulled = false;
-    ePortals.count = 0;
-    root.add(ePortals);
-    const eGlow = glowSprite(0x9affb8, 1, 0);
-    root.add(eGlow);
-    // Gate of Babylon: 18 portal emas di langit + 18 senjata yang menghujam
-    const GN = 18;
-    const gPortals = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1.45, 36), add(0xffd257, 0.9), GN);
-    const gCore = new THREE.InstancedMesh(new THREE.CircleGeometry(0.72, 28), add(0xfff2c0, 0.55), GN);
-    const swordGeo = (() => {
-      const L: THREE.BufferGeometry[] = [];
-      put(L, new THREE.BoxGeometry(0.12, 2.2, 0.04), 0xf4f0e6, [0, -1.1, 0]);
-      put(L, cone(0.07, 0.35, 4), 0xffffff, [0, -2.37, 0], [PI, 0, 0]);
-      put(L, new THREE.BoxGeometry(0.55, 0.09, 0.12), 0xe8bc58, [0, 0.02, 0]);
-      put(L, cyl(0.04, 0.04, 0.5, 6), 0x8a5a20, [0, 0.3, 0]);
-      put(L, sph(0.07, 6, 5), 0xffd257, [0, 0.58, 0]);
-      return merge(L);
-    })();
-    const swords = new THREE.InstancedMesh(swordGeo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a2a08 }), GN);
-    for (const m of [gPortals, gCore, swords]) {
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    // ---- RANTAI (dipakai Enkidu & Gilgamesh): mata rantai emas + cangkang emas bercahaya + aura giok
+    const MAXL = 1400;
+    const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 6, 12);
+    const mkI = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
+      const m = new THREE.InstancedMesh(geo, mat, n);
       m.frustumCulled = false;
       m.count = 0;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       root.add(m);
-    }
-    const blast = glowSprite(0xffe08a, 1, 0);
-    root.add(blast);
-    // ikon "!" emas di atas pemberi quest + rumah emas kecil di atas penjual / rumah pribadi
+      return m;
+    };
+    const links = mkI(linkGeo, new THREE.MeshLambertMaterial({ color: 0xf2dfa0, emissive: 0x6a4a0a }), MAXL);
+    const linksGlow = mkI(linkGeo, add(0xffcf4a, 0.32), MAXL);
+    const linksJade = mkI(new THREE.TorusGeometry(0.16, 0.085, 4, 10), add(0x46f08e, 0.1), MAXL);
+    const MAXT = 24;
+    const tips = mkI(giantTipGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x5a3a08 }), MAXT);
+    const tipsGlow = mkI(giantTipGeometry(), add(0xffe9a0, 0.35), MAXT);
+    let nl = 0,
+      nt = 0,
+      jade = true;
+    const _o = new THREE.Object3D(),
+      _d = new THREE.Vector3(),
+      _a = new THREE.Vector3(),
+      _b = new THREE.Vector3(),
+      _c = new THREE.Vector3(),
+      _y = new THREE.Vector3(0, 1, 0),
+      _zf = new THREE.Vector3(0, 0, 1);
+    const putLink = (x: number, y: number, z: number, dx: number, dy: number, dz: number, i: number, sc: number) => {
+      if (nl >= MAXL) return;
+      _d.set(dx, dy, dz).normalize();
+      _o.position.set(x, y, z);
+      _o.quaternion.setFromUnitVectors(_y, _d);
+      _o.rotateY(i % 2 ? PI / 2 : 0);
+      _o.scale.set(sc * 0.7, sc * 1.2, sc);
+      _o.updateMatrix();
+      links.setMatrixAt(nl, _o.matrix);
+      _o.scale.set(sc * 0.76, sc * 1.28, sc * 1.06);
+      _o.updateMatrix();
+      linksGlow.setMatrixAt(nl, _o.matrix);
+      if (jade) _o.scale.set(sc * 0.8, sc * 1.3, sc * 1.1);
+      else _o.scale.setScalar(0.0001);
+      _o.updateMatrix();
+      linksJade.setMatrixAt(nl, _o.matrix);
+      nl++;
+    };
+    /** rantai melengkung (Bezier kuadrat) dari a ke b dengan tonjolan `bow`, digambar sampai fraksi `k` */
+    const chainCurve = (a: THREE.Vector3, b: THREE.Vector3, bow: number, k: number, sc: number, tip: boolean) => {
+      _c.set((a.x + b.x) / 2, (a.y + b.y) / 2 + bow, (a.z + b.z) / 2);
+      const L = a.distanceTo(b) + bow;
+      const n = Math.min(90, Math.max(4, Math.round((L * k) / (0.3 * sc))));
+      let px = a.x,
+        py = a.y,
+        pz = a.z;
+      for (let i = 1; i <= n; i++) {
+        const u = (i / n) * k,
+          v = 1 - u;
+        const x = v * v * a.x + 2 * v * u * _c.x + u * u * b.x,
+          y = v * v * a.y + 2 * v * u * _c.y + u * u * b.y,
+          z = v * v * a.z + 2 * v * u * _c.z + u * u * b.z;
+        putLink((x + px) / 2, (y + py) / 2, (z + pz) / 2, x - px, y - py, z - pz, i, sc);
+        px = x;
+        py = y;
+        pz = z;
+      }
+      if (tip && nt < MAXT && k < 0.999) {
+        // ujung tombak emas di kepala rantai yang masih melesat
+        const u = k,
+          v = 1 - u;
+        _d.set(2 * v * (_c.x - a.x) + 2 * u * (b.x - _c.x), 2 * v * (_c.y - a.y) + 2 * u * (b.y - _c.y), 2 * v * (_c.z - a.z) + 2 * u * (b.z - _c.z)).normalize();
+        _o.position.set(px, py, pz);
+        _o.quaternion.setFromUnitVectors(_zf, _d);
+        _o.scale.setScalar(0.55 * sc);
+        _o.updateMatrix();
+        tips.setMatrixAt(nt, _o.matrix);
+        _o.scale.setScalar(0.62 * sc);
+        _o.updateMatrix();
+        tipsGlow.setMatrixAt(nt++, _o.matrix);
+      }
+    };
+    /** lilitan rantai mengikat tubuh (3 cincin miring berputar pelan) */
+    const coil = (x: number, y: number, z: number, k: number, t: number) => {
+      for (let r = 0; r < 3; r++) {
+        const hy = y + 0.55 + r * 0.42,
+          rad = 0.42 - r * 0.04,
+          tilt = (r - 1) * 0.28,
+          n = Math.round(14 * k);
+        for (let i = 0; i < n; i++) {
+          const a = (i / 14) * TAU + t * (r % 2 ? 0.6 : -0.6) + r;
+          const cx = x + Math.cos(a) * rad,
+            cz = z + Math.sin(a) * rad,
+            cy = hy + Math.sin(a) * tilt * rad;
+          putLink(cx, cy, cz, -Math.sin(a), Math.cos(a) * tilt * 0.4, Math.cos(a), i, 0.85);
+        }
+      }
+    };
+    const chainsBegin = () => {
+      nl = nt = 0;
+    };
+    const chainsEnd = () => {
+      for (const m of [links, linksGlow, linksJade]) {
+        m.count = nl;
+        m.instanceMatrix.needsUpdate = nl > 0;
+      }
+      for (const m of [tips, tipsGlow]) {
+        m.count = nt;
+        m.instanceMatrix.needsUpdate = nt > 0;
+      }
+    };
+    // ---- portal Enkidu (permukaan emas beriak dengan sentuhan giok) — 10 portal dari segala arah
+    const EN = 10;
+    const eSurf = mkI(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ map: gateTexture(), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), EN);
+    const eRim = mkI(new THREE.TorusGeometry(0.98, 0.035, 6, 64), add(0xbfffd0, 0.9), EN);
+    const eGlow = glowSprite(0x9affb8, 1, 0);
+    root.add(eGlow);
+    const ePts = Array.from({ length: EN }, (_, k) => {
+      const a = (k / EN) * TAU + 0.3;
+      const hi = k % 3 === 0 ? 5.5 : k % 3 === 1 ? 2.4 : 0.15; // tanah, setinggi badan & dari udara
+      return { a, r: k % 3 === 0 ? 4.2 : 5.4, h: hi, d: 0.05 + (k % 5) * 0.09 };
+    });
+    // ---- Gilgamesh + Gate of Babylon
+    const gil = gilgamesh();
+    outline(gil.root);
+    gil.root.traverse((o) => {
+      if (o.name === "ea-charge-tip") o.visible = false;
+    });
+    gil.root.children.forEach((c, i) => {
+      if (i > 0 && c !== gil.rig.body) c.visible = false;
+    });
+    const gilHold = new THREE.Group();
+    gilHold.add(gil.root);
+    gilHold.visible = false;
+    root.add(gilHold);
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(1.6, 40), add(0xffd257, 0.6));
+    disk.rotation.x = -PI / 2;
+    gilHold.add(disk);
+    const gilGlow = glowSprite(0xffe08a, 1, 0);
+    root.add(gilGlow);
+    const GP = 40,
+      CHP = 6;
+    const gob = createGobPortalSet(root, GP + CHP);
+    const TG = treasureGeometries().slice(0, 4);
+    const tMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a3008 });
+    const aura = goldAuraMaterial(0.32);
+    const wpn = TG.map((geo) => ({ body: mkI(geo, tMat, GP), shell: mkI(geo, aura, GP) }));
+    const BL = 14;
+    const blasts = Array.from({ length: BL }, () => {
+      const s = glowSprite(0xffe6a0, 1, 0);
+      root.add(s);
+      return s;
+    });
+    const dust = Array.from({ length: BL }, () => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 1, 28), add(0xffd890, 0));
+      m.rotation.x = -PI / 2;
+      root.add(m);
+      return m;
+    });
+    const _po = new THREE.Object3D();
+    // ---- pilar cahaya tujuan quest + cincin + panah penunjuk di tanah dekat pemain
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 22, 20, 1, true), add(0x7fe8ff, 0.28));
+    beam.visible = false;
+    root.add(beam);
+    const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 22, 10, 1, true), add(0xdff8ff, 0.45));
+    beam.add(beamCore);
+    const tRing = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.75, 40), add(0x7fe8ff, 0.8));
+    tRing.rotation.x = -PI / 2;
+    tRing.visible = false;
+    root.add(tRing);
+    const arrowG = (() => {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0.9);
+      sh.lineTo(0.55, 0.05);
+      sh.lineTo(0.2, 0.05);
+      sh.lineTo(0.2, -0.6);
+      sh.lineTo(-0.2, -0.6);
+      sh.lineTo(-0.2, 0.05);
+      sh.lineTo(-0.55, 0.05);
+      sh.closePath();
+      const g2 = new THREE.ShapeGeometry(sh);
+      g2.rotateX(-PI / 2);
+      g2.rotateY(PI); // ujung panah ke +Z lokal
+      return g2;
+    })();
+    const arrow = new THREE.Mesh(arrowG, add(0x7fe8ff, 0.85));
+    arrow.visible = false;
+    root.add(arrow);
+    // ---- Siduri turun menemui pemain di kaki tangga
+    const sid2 = siduriRig();
+    sid2.root.scale.setScalar(1.06);
+    sid2.root.visible = false;
+    root.add(sid2.root);
+    const [stx, stz] = W.toWorld(W.ZIG.stair.f0 - 6, 1.6);
+    // ---- hadiah Raja: portal emas kecil di atas pemain + kilau
+    const giftP = createGobPortalMesh();
+    giftP.group.rotation.x = PI / 2;
+    root.add(giftP.group);
+    const giftGlow = glowSprite(0xffe08a, 1, 0);
+    root.add(giftGlow);
+    // ---- tikar duduk / alas tidur di depan rumah
+    const mat = new THREE.Mesh(
+      ((L: THREE.BufferGeometry[]) => {
+        put(L, new THREE.BoxGeometry(1.3, 0.05, 2.3), 0xc8a060, [0, 0.025, 0]);
+        for (let k = 0; k < 7; k++) put(L, new THREE.BoxGeometry(1.32, 0.055, 0.04), 0x8a6a30, [0, 0.03, -1 + k * 0.33]);
+        put(L, new THREE.BoxGeometry(0.9, 0.16, 0.38), 0x7a2a28, [0, 0.1, -0.9]);
+        put(L, new THREE.BoxGeometry(1.2, 0.06, 1.2), 0x3a5a8a, [0, 0.06, 0.45]);
+        return merge(L);
+      })([]),
+      lit(),
+    );
+    mat.visible = false;
+    root.add(mat);
+    // ---- ikon "!" emas di atas pemberi quest + rumah emas kecil di atas penjual / rumah pribadi
     const bang = (() => {
       const L: THREE.BufferGeometry[] = [];
       put(L, new THREE.BoxGeometry(0.16, 0.5, 0.16), 0xffd257, [0, 0.42, 0]);
@@ -891,13 +1071,9 @@ export function createUrukLife(detail: number): UrukLife {
         const st = LY.stalls[0]!;
         f = st.f - Math.cos(st.yaw) * 0.3;
         sv = st.s - Math.sin(st.yaw) * 0.3;
-      } else if (q.id === "siduri") {
-        f = W.PALACE.siduri.f;
-        sv = W.PALACE.siduri.s;
       }
       const m = new THREE.Mesh(bang, iconMat);
       m.position.copy(iconAt(f, sv, 2.75));
-      if (q.id === "siduri") m.position.y = W.PALACE.floorY + 0.6 + 2.75;
       m.visible = false;
       root.add(m);
       return m;
@@ -905,112 +1081,262 @@ export function createUrukLife(detail: number): UrukLife {
     const hIcon = new THREE.Mesh(hut, iconMat);
     hIcon.visible = false;
     root.add(hIcon);
-    const _cm = new THREE.Matrix4(),
-      _cq = new THREE.Quaternion(),
-      _cv = new THREE.Vector3(),
-      _cs = new THREE.Vector3(1, 1, 1),
-      _ce = new THREE.Euler();
+    const fl = (x: number, z: number) => {
+      const y = W.exploreFloor(x, z);
+      return y >= W.BLOCK ? 0 : Math.max(0, y);
+    };
     return {
       update(t: number, dt: number, cam: THREE.Vector3) {
         const V = civicView;
-        // penjaga
-        const gv = V.guard;
-        guard.visible = !!gv;
-        if (gv) {
-          const y = Math.max(0, W.exploreFloor(gv.x, gv.z));
-          guard.position.set(gv.x, y >= W.BLOCK ? 0 : y, gv.z);
-          guard.rotation.y = gv.yaw;
-          const run = gv.run >= 0,
-            ph = t * (run ? 11 : 0);
-          for (let k = 0; k < 2; k++) gl[k]!.rotation.x = run ? Math.sin(ph + k * PI) * 0.75 : 0;
-          guard.rotation.x = run ? 0.12 : 0;
+        // ---- penjaga (kaki melangkah sesuai jarak tempuh, tidak meluncur)
+        for (let i = 0; i < GPOOL; i++) {
+          const G = guardsG[i]!,
+            gv = V.guards[i];
+          G.gr.visible = !!gv;
+          if (!gv) continue;
+          const moved = Math.hypot(gv.x - G.px, gv.z - G.pz);
+          G.px = gv.x;
+          G.pz = gv.z;
+          if (moved < 3) G.ph += moved / 0.22;
+          G.gr.position.set(gv.x, fl(gv.x, gv.z), gv.z);
+          G.gr.rotation.y = gv.yaw;
+          const run = gv.run >= 0 && moved > 0.001;
+          for (let k = 0; k < 2; k++) G.legs[k]!.rotation.x = run ? Math.sin(G.ph + k * PI) * 0.8 : 0;
+          G.gr.position.y += run ? Math.abs(Math.cos(G.ph)) * 0.05 : 0;
+          G.gr.rotation.x = run ? 0.14 : 0;
         }
-        // rantai Enkidu
+        chainsBegin();
+        // ---- ENKIDU: rantai surgawi dari 10 portal (tanah, samping & udara) — pasti mengikat
         const ev = V.enk;
+        let eN = 0;
         if (ev) {
-          const py = Math.max(0, W.exploreFloor(ev.px, ev.pz));
-          const grow = Math.min(1, ev.t / 0.9);
-          let li = 0;
-          for (let c = 0; c < CH; c++) {
-            const a = (c / CH) * TAU + 0.4,
-              bx = ev.px + Math.cos(a) * 3.2,
-              bz = ev.pz + Math.sin(a) * 3.2;
-            _cv.set(bx, py + 0.06, bz);
-            _cq.setFromEuler(_ce.set(-PI / 2, 0, 0));
-            _cm.compose(_cv, _cq, _cs.setScalar(0.6 + grow * 0.5 + Math.sin(t * 6 + c) * 0.05));
-            ePortals.setMatrixAt(c, _cm);
-            // rantai melengkung dari portal ke tubuh pemain, membelit (ujung berputar mengelilingi badan)
-            const n = Math.round(LINKS * grow);
-            for (let k = 0; k < n; k++) {
-              const u = (k + 0.5) / LINKS,
-                wrap = a + u * 2.4 + t * 1.5,
-                tx = ev.px + Math.cos(wrap) * 0.55,
-                tz = ev.pz + Math.sin(wrap) * 0.55;
-              const x = bx + (tx - bx) * u,
-                z = bz + (tz - bz) * u,
-                y = py + 0.2 + u * 1.35 + Math.sin(u * PI) * 0.9;
-              _cq.setFromEuler(_ce.set(u * 1.6 + Math.sin(t * 4 + k) * 0.08, a + k * (PI / 2), 0));
-              _cm.compose(_cv.set(x, y, z), _cq, _cs.setScalar(1));
-              chains.setMatrixAt(li++, _cm);
+          jade = true;
+          const py = fl(ev.px, ev.pz);
+          _b.set(ev.px, py + 1.05, ev.pz);
+          for (let k = 0; k < EN; k++) {
+            const P = ePts[k]!;
+            const open = Math.min(1, Math.max(0, (ev.t - P.d * 0.6) / 0.45));
+            if (open <= 0) continue;
+            // portal tidak boleh menghalangi kamera → geser menjauh dari arah kamera
+            const camA = Math.atan2(cam.z - ev.pz, cam.x - ev.px);
+            let da = Math.atan2(Math.sin(P.a - camA), Math.cos(P.a - camA));
+            if (Math.abs(da) < 0.75) da = da < 0 ? -0.75 : 0.75;
+            const pa = camA + da;
+            const x = ev.px + Math.cos(pa) * P.r,
+              z = ev.pz + Math.sin(pa) * P.r,
+              y = py + P.h + (P.h < 1 ? 0.05 : 0);
+            _a.set(x, y, z);
+            _o.position.copy(_a);
+            if (P.h < 1) _o.quaternion.setFromAxisAngle(_d.set(1, 0, 0), -PI / 2);
+            else _o.lookAt(_b);
+            _o.rotateZ(t * 0.8 + k);
+            _o.scale.setScalar(open * (P.h < 1 ? 1.1 : 0.95));
+            _o.updateMatrix();
+            eSurf.setMatrixAt(eN, _o.matrix);
+            eRim.setMatrixAt(eN++, _o.matrix);
+            const k2 = Math.min(1, Math.max(0, (ev.t - 0.45 - P.d) / 0.55));
+            if (k2 > 0) chainCurve(_a, _b, P.h < 1 ? 1.4 : 0.6, k2, 1, true);
+          }
+          const bind = Math.min(1, Math.max(0, (ev.t - 1.1) / 0.6));
+          if (bind > 0) coil(ev.px, py, ev.pz, bind, t);
+          eGlow.position.set(ev.px, py + 1.1, ev.pz);
+          eGlow.scale.set(2.4, 3.2, 1);
+          eGlow.material.opacity = 0.14 + Math.sin(t * 5) * 0.04;
+        } else eGlow.material.opacity = 0;
+        eSurf.count = eRim.count = eN;
+        eSurf.instanceMatrix.needsUpdate = eRim.instanceMatrix.needsUpdate = eN > 0;
+        // ---- GILGAMESH: muncul melayang → memaki → rantai Enkidu dari portal emas → Gate of Babylon
+        const gv = V.gil;
+        gob.begin();
+        let wN = [0, 0, 0, 0],
+          bi = 0;
+        gilHold.visible = !!gv;
+        if (gv) {
+          jade = false;
+          const py = fl(gv.px, gv.pz);
+          const ky = Math.max(fl(gv.x, gv.z), py) + 3.2;
+          const app = Math.min(1, gv.t / 0.9);
+          gilHold.position.set(gv.x, ky - (1 - app) * 2, gv.z);
+          gilHold.rotation.y = gv.yaw;
+          gil.root.scale.setScalar(Math.max(0.02, app));
+          disk.scale.setScalar(0.6 + app * 0.6);
+          (disk.material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(t * 4) * 0.1;
+          // pose: lengan bersedekap angkuh → tangan kanan terangkat memerintah gerbang harta
+          const cmd = Math.min(1, Math.max(0, (gv.t - 4.3) / 0.4));
+          const kr2 = gil.rig;
+          kr2.armL.rotation.set(-0.75, 0, 0.55);
+          gil.fores[0]!.rotation.x = -1.55;
+          kr2.armR.rotation.set(-0.75 - cmd * 1.9, 0, -0.55 + cmd * 0.35);
+          gil.fores[1]!.rotation.x = -1.55 * (1 - cmd) - 0.1;
+          kr2.head.rotation.set(-0.12, 0, 0);
+          kr2.torso.rotation.set(-0.06, 0, 0);
+          kr2.legL.rotation.set(0, 0, 0.05);
+          kr2.legR.rotation.set(0, 0, -0.05);
+          gil.shins[0]!.rotation.x = gil.shins[1]!.rotation.x = 0;
+          gilGlow.position.set(gv.x, ky + 1.2, gv.z);
+          gilGlow.scale.set(5, 7, 1);
+          gilGlow.material.opacity = (1 - app) * 0.9 + 0.12;
+          // rantai emas dari 6 portal GOB di sekeliling pemain (t 2.4 →)
+          _b.set(gv.px, py + 1.05, gv.pz);
+          for (let k = 0; k < CHP; k++) {
+            const open = Math.min(1, Math.max(0, (gv.t - 2.4 - k * 0.06) / 0.35));
+            if (open <= 0) continue;
+            const a = (k / CHP) * TAU + 0.5,
+              h = k % 2 ? 3.2 : 0.8;
+            _a.set(gv.px + Math.cos(a) * 4.6, py + h, gv.pz + Math.sin(a) * 4.6);
+            _po.position.copy(_a);
+            _po.lookAt(_b);
+            gob.add(_po, open * 0.9, t, k);
+            const k2 = Math.min(1, Math.max(0, (gv.t - 2.6 - k * 0.06) / 0.5));
+            if (k2 > 0) chainCurve(_a, _b, 0.5, k2, 1, true);
+          }
+          const bind = Math.min(1, Math.max(0, (gv.t - 3) / 0.5));
+          if (bind > 0) coil(gv.px, py, gv.pz, bind, t);
+          // dinding Gate of Babylon di belakang Raja (seperti melawan Berserker di Fate/Zero)
+          const open = Math.min(1, Math.max(0, (gv.t - 4.2) / 0.7));
+          if (open > 0) {
+            const bx = Math.sin(gv.yaw),
+              bz = Math.cos(gv.yaw); // arah Raja → pemain
+            const rx = bz,
+              rz = -bx;
+            for (let k = 0; k < GP; k++) {
+              const col = (k % 10) - 4.5,
+                row = Math.floor(k / 10);
+              const lat = col * 2.6 + (row % 2) * 1.3,
+                back = 2.5 + Math.abs(col) * 0.35 + row * 0.6,
+                hh = 1.5 + row * 2.9 + Math.cos(col * 0.35) * 1.2;
+              const x = gv.x - bx * back + rx * lat,
+                z = gv.z - bz * back + rz * lat,
+                y = ky + hh - 1.5;
+              _a.set(x, y, z);
+              _po.position.copy(_a);
+              _po.lookAt(_b);
+              const s = open * (0.75 + ((k * 7) % 5) * 0.08);
+              gob.add(_po, s, t, k + CHP);
+              // senjata: muncul dari portal, melesat ke pemain, menancap sebentar
+              if (gv.t < 4.8) continue;
+              const rate = 1.35,
+                cyc = (((gv.t - 4.8) * rate + k * 0.618) % 1 + 1) % 1;
+              const kind = (k * 3) % 4;
+              const ox = Math.sin(k * 2.3) * 1.6,
+                oz = Math.cos(k * 1.7) * 1.6;
+              const tx = gv.px + ox,
+                tz = gv.pz + oz,
+                ty = py + 0.35;
+              let px2: number, py2: number, pz2: number;
+              const fly = 0.32;
+              if (cyc < 0.12) {
+                // ujung senjata keluar dari riak portal
+                const e = cyc / 0.12;
+                _d.set(tx - x, ty - y, tz - z).normalize();
+                px2 = x - _d.x * (1 - e) * 1.2;
+                py2 = y - _d.y * (1 - e) * 1.2;
+                pz2 = z - _d.z * (1 - e) * 1.2;
+              } else if (cyc < 0.12 + fly) {
+                const e = (cyc - 0.12) / fly;
+                const ee = e * e;
+                px2 = x + (tx - x) * ee;
+                py2 = y + (ty - y) * ee;
+                pz2 = z + (tz - z) * ee;
+              } else {
+                px2 = tx;
+                py2 = ty;
+                pz2 = tz;
+                if (cyc < 0.12 + fly + 0.09 && bi < BL) {
+                  const e = (cyc - 0.12 - fly) / 0.09;
+                  const bs = blasts[bi]!,
+                    du = dust[bi]!;
+                  bs.position.set(tx, ty + 0.4, tz);
+                  bs.scale.setScalar(2.2 + e * 3);
+                  bs.material.opacity = (1 - e) * 0.9;
+                  du.position.set(tx, py + 0.06, tz);
+                  du.scale.setScalar(0.6 + e * 2.4);
+                  (du.material as THREE.MeshBasicMaterial).opacity = (1 - e) * 0.7;
+                  bi++;
+                }
+                if (cyc > 0.86) continue; // tertancap lalu memudar kembali ke harta Raja
+              }
+              _d.set(tx - x, ty - y, tz - z).normalize();
+              _o.position.set(px2, py2, pz2);
+              _o.quaternion.setFromUnitVectors(_zf, _d);
+              _o.scale.setScalar(1.25);
+              _o.updateMatrix();
+              const W4 = wpn[kind]!;
+              W4.body.setMatrixAt(wN[kind]!, _o.matrix);
+              _o.scale.setScalar(1.34);
+              _o.updateMatrix();
+              W4.shell.setMatrixAt(wN[kind]!++, _o.matrix);
             }
           }
-          chains.count = li;
-          ePortals.count = CH;
-          chains.instanceMatrix.needsUpdate = ePortals.instanceMatrix.needsUpdate = true;
-          eGlow.position.set(ev.px, py + 1.1, ev.pz);
-          eGlow.scale.set(4, 5, 1);
-          eGlow.material.opacity = 0.35 + Math.sin(t * 5) * 0.1;
-        } else if (chains.count || ePortals.count) {
-          chains.count = ePortals.count = 0;
-          eGlow.material.opacity = 0;
+        } else gilGlow.material.opacity = 0;
+        gob.end();
+        for (let k = 0; k < 4; k++) {
+          const W4 = wpn[k]!;
+          W4.body.count = W4.shell.count = wN[k]!;
+          W4.body.instanceMatrix.needsUpdate = W4.shell.instanceMatrix.needsUpdate = wN[k]! > 0;
         }
-        // Gate of Babylon
-        const gb = V.gob;
-        if (gb) {
-          const py = Math.max(0, W.exploreFloor(gb.x, gb.z));
-          const open = Math.min(1, gb.t / 0.8);
-          const bx = cam.x - gb.x,
-            bz = cam.z - gb.z,
-            bl = Math.hypot(bx, bz) || 1;
-          // portal tersusun di busur langit di belakang pemain (menghadap kamera)
-          for (let k = 0; k < GN; k++) {
-            const u = (k / (GN - 1)) * 2 - 1,
-              side = Math.atan2(-bx / bl, -bz / bl) + u * 1.15;
-            const R = 13 + (k % 3) * 2.2,
-              hy = 13 + Math.abs(u) * -3 + (k % 2) * 3.5;
-            const x = gb.x + Math.sin(side) * R,
-              z = gb.z + Math.cos(side) * R,
-              y = py + hy;
-            _cv.set(x, y, z);
-            _cq.setFromRotationMatrix(_cm.lookAt(_cv, _cv.clone().set(gb.x, py + 1, gb.z), _up));
-            _cm.compose(_cv, _cq, _cs.setScalar(open * (0.9 + (k % 3) * 0.15)));
-            gPortals.setMatrixAt(k, _cm);
-            gCore.setMatrixAt(k, _cm);
-            // senjata melesat dari portal ke sekitar pemain (siklus 0.55 dtk, fase per portal)
-            const cyc = ((gb.t * 1.8 + k * 0.137) % 1 + 1) % 1;
-            const tx = gb.x + Math.sin(k * 2.3) * 2.2,
-              tz = gb.z + Math.cos(k * 1.7) * 2.2;
-            const w = gb.t < 0.7 ? 0 : cyc;
-            const sx = x + (tx - x) * w,
-              sy = y + (py + 0.3 - y) * w,
-              sz = z + (tz - z) * w;
-            _cv.set(sx, sy, sz);
-            const dir = new THREE.Vector3(tx - x, py + 0.3 - y, tz - z).normalize();
-            _cq.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-            _cm.compose(_cv, _cq, _cs.setScalar(gb.t < 0.7 ? 0 : 1.15));
-            swords.setMatrixAt(k, _cm);
-          }
-          gPortals.count = gCore.count = swords.count = GN;
-          gPortals.instanceMatrix.needsUpdate = gCore.instanceMatrix.needsUpdate = swords.instanceMatrix.needsUpdate = true;
-          (gPortals.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(t * 7) * 0.15;
-          blast.position.set(gb.x, py + 0.8, gb.z);
-          blast.scale.setScalar(5 + Math.sin(t * 22) * 1.4);
-          blast.material.opacity = gb.t < 0.7 ? 0 : 0.55 + Math.sin(t * 31) * 0.25;
-        } else if (gPortals.count) {
-          gPortals.count = gCore.count = swords.count = 0;
-          blast.material.opacity = 0;
+        for (let k = bi; k < BL; k++) {
+          blasts[k]!.material.opacity = 0;
+          (dust[k]!.material as THREE.MeshBasicMaterial).opacity = 0;
         }
-        // ikon quest & rumah (hanya selama Jelajah: civicView.givers kosong di luar Jelajah)
+        chainsEnd();
+        // ---- pilar cahaya tujuan + panah penunjuk
+        const tg = V.target;
+        beam.visible = tRing.visible = !!tg;
+        if (tg) {
+          const ty = fl(tg[0], tg[1]);
+          beam.position.set(tg[0], ty + 11, tg[1]);
+          (beam.material as THREE.MeshBasicMaterial).opacity = 0.22 + Math.sin(t * 3) * 0.06;
+          tRing.position.set(tg[0], ty + 0.07, tg[1]);
+          tRing.scale.setScalar(1 + ((t * 0.8) % 1) * 0.5);
+          (tRing.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - ((t * 0.8) % 1));
+        }
+        const [mx, mz] = V.me;
+        const dd = tg ? Math.hypot(tg[0] - mx, tg[1] - mz) : 0;
+        arrow.visible = !!tg && dd > 6 && !V.enk && !V.gil;
+        if (arrow.visible && tg) {
+          const a = Math.atan2(tg[0] - mx, tg[1] - mz);
+          arrow.position.set(mx + Math.sin(a) * 2.2, fl(mx, mz) + 0.12, mz + Math.cos(a) * 2.2);
+          arrow.rotation.y = a;
+          arrow.scale.setScalar(1 + Math.sin(t * 5) * 0.08);
+        }
+        // ---- Siduri turun dari tangga agung ke kaki tangga
+        const sv = V.siduri;
+        sid2.root.visible = !!sv;
+        if (sv) {
+          const k = Math.min(1, sv.t / 2.2),
+            e = k * k * (3 - 2 * k);
+          const x = stx + (sv.x - stx) * e,
+            z = stz + (sv.z - stz) * e;
+          sid2.root.position.set(x, fl(x, z), z);
+          sid2.root.rotation.y = k < 1 ? Math.atan2(sv.x - stx, sv.z - stz) : sv.yaw;
+          _c.set(mx, fl(mx, mz) + 1.6, mz);
+          sid2.update(t, _c);
+        }
+        // ---- hadiah Raja
+        const gf = V.gift;
+        if (gf) {
+          const k = Math.min(1, gf.t / 0.5) * Math.min(1, (4 - gf.t) / 0.6);
+          giftP.group.position.set(gf.x, fl(gf.x, gf.z) + 4.2, gf.z);
+          giftP.set(Math.max(0, k), t);
+          giftGlow.position.set(gf.x, fl(gf.x, gf.z) + 1.4, gf.z);
+          giftGlow.scale.set(4, 6, 1);
+          giftGlow.material.opacity = Math.max(0, k) * (0.5 + Math.sin(t * 9) * 0.2);
+        } else {
+          giftP.set(0, t);
+          giftGlow.material.opacity = 0;
+        }
+        // ---- tikar / alas tidur di pintu rumah
+        const rs = V.rest;
+        mat.visible = !!rs;
+        if (rs) {
+          const off = rs.sleep ? -1.0 : 0.3;
+          const mx2 = rs.x + Math.sin(rs.yaw) * off,
+            mz2 = rs.z + Math.cos(rs.yaw) * off;
+          mat.position.set(mx2, fl(rs.x, rs.z), mz2);
+          mat.rotation.y = rs.yaw;
+        }
+        // ---- ikon quest & rumah (hanya selama Jelajah: civicView.givers kosong di luar Jelajah)
         for (let k = 0; k < qIcons.length; k++) {
           const m = qIcons[k]!,
             on = !!V.givers[k]?.on;
@@ -1026,7 +1352,6 @@ export function createUrukLife(detail: number): UrukLife {
           hIcon.position.set(hp[0], CY + 3.1 + Math.sin(t * 2) * 0.08, hp[1]);
           hIcon.rotation.y = t * 0.8;
         }
-        void dt;
       },
     };
   })();
@@ -1329,6 +1654,7 @@ export function createUrukLife(detail: number): UrukLife {
   const instList = Object.values(I);
   const colList = [I.head, I.leg, I.arm, I.gown, I.hairW, I.kilt, I.hairM, I.beard, I.load, I.band];
   const crowdXZ = new Float32Array(512);
+  const solXZ = new Float32Array(160);
   const visIdx = new Int32Array(Math.max(1, N)).fill(-1);
   let lastCN = -1;
   /** REVISI v25: titik (x,z) terlihat kamera? (dekat = selalu; selain itu di dalam kerucut pandang ±115° yang longgar) */
@@ -1398,6 +1724,10 @@ export function createUrukLife(detail: number): UrukLife {
         }
         const q = pathAt(path, p.u, p.dir);
         p.yaw = angLerp(p.yaw, q.yaw, Math.min(1, step * 5));
+        if (si < 80) {
+          solXZ[si * 2] = q.x;
+          solXZ[si * 2 + 1] = q.z;
+        }
         slot = si++;
         if (!seen(q.x, q.z, FAR_UNIT2)) continue; // tak terlihat: TIDAK digambar (gerak tetap berjalan)
         const idx = iLeg++,
@@ -1679,6 +2009,8 @@ export function createUrukLife(detail: number): UrukLife {
       I.rod.count = iRd;
       // REVISI v26: posisi warga terlihat → simulasi kota (memukul warga / skill sembarangan)
       setCivicCrowd(crowdXZ, Math.min(cN, 256));
+      // REVISI v27: posisi prajurit patroli → ikut mengejar pada hukuman level 2
+      setCivicSoldiers(solXZ, Math.min(patrolSoldiers.length, 80));
       // REVISI v24 (GPU): upload hanya bagian buffer yang terpakai & hanya untuk mesh yang punya instans (count > 0);
       //  warna hanya diunggah bila daftar warga terlihat berubah (bukan tiap frame)
       if (cN !== lastCN) colDirty = true;
