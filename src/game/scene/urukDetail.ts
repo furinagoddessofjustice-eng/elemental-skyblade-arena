@@ -79,9 +79,9 @@ function mergeSway(list: THREE.BufferGeometry[], weights: Float32Array[]) {
 export class SwayPalms {
   L: THREE.BufferGeometry[] = [];
   Wt: Float32Array[] = [];
-  add(x: number, y0: number, z: number, h: number, r: () => number, rich = 1) {
+  add(x: number, y0: number, z: number, h: number, r: () => number, rich = 1, far = false) {
     const n0 = this.L.length;
-    palm(this.L, x, y0, z, h, r, rich);
+    palm(this.L, x, y0, z, h, r, rich, far);
     for (let i = n0; i < this.L.length; i++) {
       const p = this.L[i]!.getAttribute("position") as THREE.BufferAttribute;
       const w = new Float32Array(p.count);
@@ -94,8 +94,15 @@ export class SwayPalms {
   }
   build(group: THREE.Object3D) {
     if (!this.L.length) return;
-    const m = new THREE.Mesh(mergeSway(this.L, this.Wt), swayMat(lam(), 0.55));
-    m.frustumCulled = false;
+    const g = mergeSway(this.L, this.Wt);
+    // REVISI v24: frustum culling AKTIF — bola/kotak batas dihitung setelah digabung & dilonggarkan 1.5 m untuk
+    //  ayunan pelepah di shader; splitForCulling kota lalu memecahnya per petak agar kebun di luar layar terbuang
+    g.computeBoundingBox();
+    g.boundingBox!.expandByScalar(1.5);
+    g.computeBoundingSphere();
+    g.boundingSphere!.radius += 1.5;
+    const m = new THREE.Mesh(g, swayMat(lam(), 0.55));
+    m.frustumCulled = true;
     group.add(m);
   }
 }
@@ -858,7 +865,7 @@ export function buildCityDetail(
       for (let k = 0; k < 9; k++) {
         const aa = rs() * TAU,
           el = rs() * 1.2;
-        put(L, sph(0.09, 5, 4), fc, [
+        put(L, new THREE.OctahedronGeometry(0.1, 0), fc, [   // REVISI v24: kuntum bunga mikro = oktahedron (8 segitiga, dulu ±30)
           x + Math.cos(aa) * Math.cos(el) * sz * 1.05,
           CY + sz * 0.75 + Math.sin(el) * sz * 0.9,
           z + Math.sin(aa) * Math.cos(el) * sz * 1.05,
@@ -1143,7 +1150,7 @@ export function houseDetail(
     }
     const [kf, ks] = ofF(h.d / 2 + 0.07, 0.36);
     const [x, , z] = P(kf, ks, 0);
-    put(L, sph(0.05, 6, 4), 0xc8922a, [x, CY + 1.05, z]);
+    put(L, new THREE.OctahedronGeometry(0.055, 0), 0xc8922a, [x, CY + 1.05, z]);
   } else win(ff, ss, CY + 0.05, 1.0, 2.0, cf, sn);
   // jendela atas berkisi kayu
   if (h.h > 5) {
@@ -1191,7 +1198,7 @@ export function houseDetail(
           new THREE.Vector2(0.13, 0.86),
           new THREE.Vector2(0.001, 0.86),
         ],
-        9,
+        7, // REVISI v24: 9 → 7 sisi (guci ±0.8 m, siluet sama)
       ),
       k % 2 ? 0xa0603a : 0xb87848,
       [x, CY, z],
@@ -1224,7 +1231,7 @@ export function houseDetail(
       ybox(vf, vs, top + 0.4 - len, 0.16, len, 0.05, h.yaw, 0x2e5a24);
       const [x, , z] = P(vf, vs, 0);
       for (let j = 0; j < 3; j++)
-        put(L, sph(0.17, 5, 4), j % 2 ? 0x3a6a2a : 0x4a7a30, [
+        put(L, new THREE.IcosahedronGeometry(0.17, 0), j % 2 ? 0x3a6a2a : 0x4a7a30, [
           x,
           top + 0.3 - (len * (j + 0.5)) / 3,
           z,
@@ -1270,7 +1277,7 @@ export function stallDetail(
     put(L, cyl(0.32, 0.24, 0.32, 10), 0x9a7440, [x, CY + 0.16, z]);
     const FR = [0xd83a2a, 0xf0a030, 0x6a2a5a, 0xe8c040];
     for (let j = 0; j < 6; j++)
-      put(L, sph(0.09, 6, 4), FR[(j + st.c) % 4]!, [
+      put(L, new THREE.OctahedronGeometry(0.1, 0), FR[(j + st.c) % 4]!, [
         x + (q() - 0.5) * 0.36,
         CY + 0.36 + q() * 0.06,
         z + (q() - 0.5) * 0.36,
