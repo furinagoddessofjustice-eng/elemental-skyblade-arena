@@ -2,6 +2,7 @@
 // FILE: src/game/engine.ts  (salin SELURUH isi di bawah ini, ganti total isi file src/game/engine.ts)
 // Simulation: plain TypeScript, no React, no three.js. The scene only reads this state.
 import { exploreRideY, exploreStep, exploreTalk, exploreZone, setExploreActive, urukLayout } from "./urukWorld";
+import { civicAct, civicBanPush, civicHud, civicStep, civicSyncView, newCivic, saveCivic, type CivicState } from "./urukCivic";
 import {
   COMBAT,
   HERO_DAMAGE,
@@ -884,6 +885,16 @@ export interface Game {
   explore?: boolean;
   /** tinggi lantai di bawah pemain saat jelajah (tangga ziggurat, jembatan, aula istana) */
   exploreY?: number;
+  /** REVISI v26: kehidupan kota Uruk (emas, buronan, quest, rumah) — hanya selama Jelajah */
+  civic?: CivicState | null;
+  /** REVISI v26: skill/ulti ditekan frame ini (dibaca simulasi kota) */
+  exSkill?: boolean;
+  /** REVISI v26: tahan gerak oleh hukuman / tidur / duduk */
+  civicLock?: boolean;
+  /** REVISI v26: tombol serang ditahan (untuk simulasi kota) */
+  civicAtk?: boolean;
+  /** REVISI v26: hitungan tidur selesai (Game.tsx mengganti siang/malam) */
+  civicSlept?: number;
   /** status pertarungan Qin Shi Huang (parry, debuff pemain, peluru angin). */
   qin?: QinState | null;
   hitstop: number;
@@ -12116,6 +12127,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   const loversIn = !!inp.lovers && !stunnedByQin;
   const dash = inp.dash && !stunnedByQin;
   if (stunnedByQin) inp.attack = false;
+  g.exSkill = !!g.explore && (skill || burst || skill2 || skill3 || skill4);
+  g.civicAtk = !!g.explore && inp.attack;
   const sw = inp.switchTo;
   inp.skill = inp.burst = inp.dash = false;
   inp.skill2 = false;
@@ -12299,6 +12312,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     (g.king?.hunt?.bind ?? 0) > 0 ||
     qinStun ||
     (g.practice?.bindT ?? 0) > 0 ||
+    (!!g.explore && !!g.civicLock) ||
     clashLock;
   // selama Enkidu → Tembok Babylon (F) Gilgamesh DIAM di tempat (tidak bisa jalan/dash)
   const gilPlanted = g.active === 4 && (!!g.gobWall || g.gilEaSk?.k === 0);
@@ -12343,7 +12357,14 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     p.x = ex;
     p.z = ez;
     // pijakan mengikuti lereng tangga secara menerus (bordes/teras = bidang datar terkunci)
-    g.exploreY = Math.max(0, Math.min(60, exploreRideY(ex, ez)));
+    // REVISI v26: diusir Gilgamesh → kota tertutup 5 menit (didorong ke luar tembok)
+    const bp = g.civic ? civicBanPush(g.civic, p.x, p.z, Date.now()) : null;
+    if (bp) {
+      p.x = bp[0];
+      p.z = bp[1];
+      if ((g.banner?.t ?? 0) <= 0.2) g.banner = { text: "GERBANG URUK TERTUTUP UNTUKMU — TUNGGU HITUNG MUNDUR", t: 1.6 };
+    }
+    g.exploreY = Math.max(0, Math.min(60, exploreRideY(p.x, p.z)));
   }
 
   // Ghost: ganti senjata kapan saja (termasuk saat dash / menyerang)
@@ -17135,7 +17156,14 @@ export function practiceStats(g: Game) {
     canClash: g.active === 4 && !!e && !pr.clash && !g.explore,
     auto: pr.auto,
     explore: g.explore
-      ? { zone: exploreZone(g.p.x, g.p.z), talk: exploreTalk(g.p.x, g.p.z, g.time), x: g.p.x, z: g.p.z, yaw: g.p.yaw }
+      ? {
+          zone: exploreZone(g.p.x, g.p.z),
+          talk: exploreTalk(g.p.x, g.p.z, g.time),
+          x: g.p.x,
+          z: g.p.z,
+          yaw: g.p.yaw,
+          civic: g.civic ? civicHud(g.civic, g.p.x, g.p.z, Date.now()) : null,
+        }
       : null,
   };
 }
@@ -17275,6 +17303,22 @@ function updatePractice(g: Game, dt: number) {
   if (g.explore) {
     // JELAJAH URUK: tanpa musuh, tanpa damage — HP selalu penuh
     g.hp = g.maxHp;
+    // REVISI v26: kehidupan kota (pelanggaran, hukuman, quest, hari game)
+    const c = g.civic;
+    if (c) {
+      const o = civicStep(c, { x: g.p.x, z: g.p.z, yaw: g.p.yaw, y: g.exploreY ?? 0, attack: !!g.civicAtk, skill: !!g.exSkill, now: Date.now() }, dt);
+      g.civicLock = o.lock;
+      if (o.tele) {
+        g.p.x = o.tele[0];
+        g.p.z = o.tele[1];
+        g.exploreY = Math.max(0, Math.min(60, exploreRideY(g.p.x, g.p.z)));
+        g.p.y = g.exploreY;
+        addFx(g, FX.RING, g.p.x, 0.1, g.p.z, 1, 5, 0, 1);
+      }
+      if (o.banner) g.banner = { text: o.banner, t: 3.4 };
+      if (o.slept) g.civicSlept = (g.civicSlept ?? 0) + 1;
+      civicSyncView(c, g.p.x, g.p.z, g.p.yaw);
+    }
     return;
   }
   if (g.phase === "dead") practiceDefeat(g);
@@ -17377,15 +17421,29 @@ export function setPracticeExplore(g: Game, on: boolean) {
   g.exploreY = 0;
   if (on) {
     urukLayout();
+    g.civic = newCivic();
+    g.civicLock = false;
     g.banner = { text: "JELAJAH URUK — IKUTI JALAN PROSESI KE GERBANG ISHTAR", t: 3.2 };
     sfx(g, "switch");
   } else {
+    if (g.civic) saveCivic(g.civic);
+    g.civic = null;
+    g.civicLock = false;
+    civicSyncView(null, 0, 0, 0);
     g.p.x = 0;
     g.p.z = 12;
     g.p.y = 0;
     g.p.yaw = Math.PI;
     setPracticeMode(g, pr.mode);
   }
+}
+/** REVISI v26: tombol aksi kota Uruk (quest, beli rumah, tidur, duduk, curi) */
+export function practiceCivicAct(g: Game, id: string) {
+  const c = g.civic;
+  if (!g.explore || !c) return;
+  const msg = civicAct(c, id, g.p.x, g.p.z);
+  if (msg) g.banner = { text: msg, t: 3.2 };
+  civicSyncView(c, g.p.x, g.p.z, g.p.yaw);
 }
 /** Nyalakan/matikan mode AI Gilgamesh vs Enkidu (Gilgamesh harus ada di party). */
 export function setPracticeAuto(g: Game, on: boolean) {
