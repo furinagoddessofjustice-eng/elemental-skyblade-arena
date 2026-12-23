@@ -7,8 +7,10 @@ import {
   civicHud,
   civicOffense,
   civicOptions,
+  civicPalacePush,
   civicPlaces,
   civicStep,
+  palaceRestricted,
   inCity,
   loadCivic,
   newCivic,
@@ -60,7 +62,7 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     setCivicCrowd([x + 0.4, z + 1.2], 1); // warga tepat di depan (yaw 0 = +z)
     step(c, x, z, { attack: true });
     expect(c.wanted).toBe(1);
-    expect(c.chase).not.toBeNull();
+    expect(c.chasers.length).toBe(1);
     setCivicCrowd([], 0);
     let tele: [number, number] | null = null;
     for (let i = 0; i < 30 * 30 && !tele; i++) tele = step(c, x, z).tele;
@@ -72,7 +74,19 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
   it("level 2 → 3: melawan berulang memanggil Enkidu lalu Gilgamesh & larangan 5 menit tersimpan", () => {
     const c = newCivic();
     const [x, z] = toWorld(120, 0);
-    for (let k = 0; k < CIVIC.heatEnkidu; k++) civicOffense(c, "assault", x, z);
+    civicOffense(c, "assault", x, z);
+    expect(c.wanted).toBe(1);
+    expect(c.chasers.length).toBe(1);
+    // pukulan beruntun sesaat tidak langsung melompat tingkat
+    civicOffense(c, "assault", x, z);
+    expect(c.wanted).toBe(1);
+    c.escT = 5;
+    civicOffense(c, "assault", x, z);
+    expect(c.wanted).toBe(2);
+    expect(c.chasers.length).toBeGreaterThan(1);
+    expect(c.punish).toBeNull();
+    c.escT = 5;
+    civicOffense(c, "assault", x, z);
     expect(c.wanted).toBe(2);
     expect(c.punish?.by).toBe("enkidu");
     for (let i = 0; i < 20; i++) step(c, x, z);
@@ -81,7 +95,7 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     expect(c.punish?.by).toBe("gilgamesh");
     const now = 5_000_000;
     let tele: [number, number] | null = null;
-    for (let i = 0; i < 30 * 10 && !tele; i++) tele = step(c, x, z, { now }).tele;
+    for (let i = 0; i < 30 * (CIVIC.gilT + 4) && !tele; i++) tele = step(c, x, z, { now }).tele;
     expect(tele).not.toBeNull();
     expect(c.banUntil).toBe(now + CIVIC.banMs);
     // tersimpan offline & bertahan setelah muat ulang
@@ -106,7 +120,8 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     civicAct(c, "quest:farmer", gx, gz);
     for (const s of q.steps) {
       const [x, z] = W(s);
-      step(c, x, z);
+      // REVISI v27: tiap titik kerja butuh beberapa detik animasi kerja (memotong gandum, dst.)
+      for (let i = 0; i < 30 * (q.workT + 1); i++) step(c, x, z);
     }
     const g0 = c.gold;
     step(c, gx, gz);
@@ -124,7 +139,7 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     const day = c.day;
     civicAct(c, "sleep", dx, dz);
     let slept = false;
-    for (let i = 0; i < 30 * 4; i++) slept = step(c, dx, dz).slept || slept;
+    for (let i = 0; i < 30 * (CIVIC.sleepT + 1.5); i++) slept = step(c, dx, dz).slept || slept;
     expect(slept).toBe(true);
     expect(c.day).toBe(day + 1);
     // hari baru → quest petani tersedia lagi
@@ -133,5 +148,26 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     expect(step(c, dx, dz).lock).toBe(true);
     civicAct(c, "stand", dx, dz);
     expect(c.mode).toBe("walk");
+  });
+
+  it("REVISI v27: dana awal 1000, istana dijaga (perlu Siduri/panggilan Raja), prestasi reputasi memanggil ke istana", () => {
+    const c = newCivic();
+    expect(c.gold).toBe(1000);
+    // cari titik tangga/teras istana yang dijaga
+    let pt: [number, number] | null = null;
+    for (let f = 0; f < 80 && !pt; f += 0.5) {
+      const [x, z] = toWorld(f, 0);
+      if (palaceRestricted(x, z)) pt = [x, z];
+    }
+    expect(pt).not.toBeNull();
+    const [ox, oz] = toWorld(160, 0);
+    expect(civicPalacePush(c, ox, oz)).toBeNull();
+    const push = civicPalacePush(c, pt![0], pt![1]);
+    expect(push).not.toBeNull();
+    expect(push!.to).toEqual([ox, oz]);
+    // warga teladan (reputasi cukup) → dipanggil Raja → boleh naik
+    const fam = newCivic({ ...loadCivic(), rep: CIVIC.honors[0].rep, honors: 0 });
+    expect(fam.summon).toBe(true);
+    expect(civicPalacePush(fam, pt![0], pt![1])).toBeNull();
   });
 });
