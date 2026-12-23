@@ -540,9 +540,10 @@ export function buildUrukCity(
   {
     const G = W.GATES[0]!,
       F0 = W.WALL_R,
-      LAP = 0x1d4aa8,
-      LAP2 = 0x163a8a,
-      GLD = 0xe8bc58,
+      // REVISI v24: kobalt & emas sedikit lebih cerah/kontras → kilau Gerbang Ishtar tidak tenggelam oleh kabut malam
+      LAP = 0x2257c4,
+      LAP2 = 0x1a45a2,
+      GLD = 0xf4c862,
       WHT = 0xf2e8d0;
     for (const sd of [-1, 1]) {
       const sc = sd * (G.w + 6);
@@ -759,7 +760,7 @@ export function buildUrukCity(
         const [x, , z] = P(f, s, 0);
         const yB = RT + 0.15; // bibir mangkuk dasar
         const ring = (rad: number, tube: number, y: number, col: number) =>
-          put(L, new THREE.TorusGeometry(rad, tube, 8, 48), col, [x, y, z], [PI / 2, 0, 0]);
+          put(L, new THREE.TorusGeometry(rad, tube, 6, 40), col, [x, y, z], [PI / 2, 0, 0]); // REVISI v24: 8×48 → 6×40
         put(L, cyl(3.3 * k, 3.5 * k, yB - (WY - 0.6), 36), 0xe8dcc4, [x, (yB + WY - 0.6) / 2, z]);
         put(L, cyl(3.05 * k, 3.05 * k, 0.04, 36), 0x2f8aa0, [x, yB + 0.03, z]);
         ring(3.32 * k, 0.11, yB + 0.04, 0xe0b048);
@@ -1189,7 +1190,7 @@ export function buildUrukCity(
         const am = (p.a0 + p.a1) / 2,
           rm = (p.r0 + p.r1) / 2;
         const [x, , z] = P(Math.cos(am) * rm, Math.sin(am) * rm, 0);
-        swayP.add(x, CY - 0.2, z, 7 + r() * 5, r, 0.75);
+        swayP.add(x, CY - 0.2, z, 7 + r() * 5, r, 0.75, true); // REVISI v24: kebun di luar tembok = kurma jauh (ringan)
         palms++;
       }
     }
@@ -1236,7 +1237,9 @@ export function buildUrukCity(
   let explore: THREE.Group | null = null;
   // REVISI PERFORMA: mesh gabungan seluas kota & instans sawah/palem dipotong per petak 120 m → hanya petak di layar digambar
   const lodCells: LodCells = [];
-  splitForCulling(group, {}, lodCells);
+  // REVISI v24: petak lebih kecil (160 m mesh / 90 m instans, ambang 12 rb segitiga) → bangunan, kebun & sawah di
+  //  luar pandangan kamera terbuang lebih cepat (geometri & tampilan identik)
+  splitForCulling(group, { cell: 200, icell: 110, minTris: 20000 }, lodCells);
   return {
     update(t, dt, cam) {
       if (!cam) return;
@@ -1259,7 +1262,7 @@ export function buildUrukCity(
             ),
           );
         buildThroneHallInterior(explore, anim, detail);
-        splitForCulling(explore, {}, lodCells);
+        splitForCulling(explore, { cell: 200, icell: 110, minTris: 20000 }, lodCells);
         group.add(explore);
       }
       if (explore) explore.visible = near;
