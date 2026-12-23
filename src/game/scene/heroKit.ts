@@ -130,6 +130,8 @@ export interface BodyLook {
 }
 /** Sendi tambahan bila `jointed`: lengan bawah (pangkal di siku, y −0.3) & betis (pangkal di lutut, y −0.43). Urutan [kiri, kanan]. */
 export interface Joints { fore: THREE.Group[]; shin: THREE.Group[] }
+/** REVISI v27: sendi siku & lutut tiap tubuh bersendi (kunci = torso rig) → dipakai pose kerja/duduk di kota Uruk */
+export const JOINTS_OF = new WeakMap<THREE.Object3D, Joints>();
 /** Tubuh dasar halus: leher terlihat, dada/pinggang, lengan atas-siku-lengan bawah-tangan, paha-lutut-betis-sepatu. */
 export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D }, c: BodyLook): Joints {
   const w0 = c.w ?? 1, f = c.female ?? false;
@@ -212,5 +214,6 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
       .add(new THREE.CylinderGeometry(0.048, 0.054, 0.12, 14), c.boot, [0, -0.82, 0])
       .build(l as THREE.Group);
   }
+  JOINTS_OF.set(r.torso, joints);
   return joints;
 }
