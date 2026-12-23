@@ -25,6 +25,7 @@ import {
   resetPracticeMeter,
   practiceStats,
   setPracticeExplore,
+  practiceCivicAct,
   setPracticeAI,
   setPracticeTele,
   practiceResetBoss,
@@ -416,6 +417,11 @@ export function practiceExplore(on: boolean) {
   cam.pitch = on ? 0.3 : 0.38;
   syncHud();
 }
+/** REVISI v26: tombol aksi kota Uruk (quest kerja, beli rumah, tidur, duduk santai, curi) */
+export function practiceCivic(id: string) {
+  practiceCivicAct(game, id);
+  syncHud();
+}
 export function beginExplore() {
   beginPractice("dummy");
   practiceExplore(true);
@@ -590,6 +596,8 @@ function Scene({
   /** Detik tanpa aksi tempur selama Jelajah Uruk (efek tempur dilewati setelah tenang). */
   const exploreQuiet = useRef(0);
   const exploreActed = useRef(false);
+  const sitCam = useRef<{ zoom: number; pitch: number } | null>(null);
+  const sleptSeen = useRef(0);
 
   useEffect(() => {
     diagnostics = probe;
@@ -1040,6 +1048,26 @@ function Scene({
       !!input.skill4 ||
       input.burst ||
       game.heroes.some((h) => h.eT > 0 || h.qT > 0);
+    // REVISI v26: DUDUK SANTAI = kamera nyaman mengorbit pelan & sedikit menjauh; TIDUR = ganti siang ↔ malam
+    if (exploring && game.civic) {
+      const sitting = game.civic.mode === "sit";
+      if (sitting) {
+        if (!sitCam.current) sitCam.current = { zoom: cam.zoom, pitch: cam.pitch };
+        cam.yaw += dt * 0.09;
+        cam.zoom += (1.7 - cam.zoom) * (1 - Math.exp(-1.5 * dt));
+        cam.pitch += (0.2 - cam.pitch) * (1 - Math.exp(-1.5 * dt));
+      } else if (sitCam.current) {
+        cam.zoom = sitCam.current.zoom;
+        cam.pitch = sitCam.current.pitch;
+        sitCam.current = null;
+      }
+      const sl = game.civicSlept ?? 0;
+      if (sl !== sleptSeen.current) {
+        sleptSeen.current = sl;
+        const ws = useSettings.getState();
+        ws.set({ oasisTime: ws.oasisTime >= 3 || ws.oasisTime < 0 ? 2 : 3 });
+      }
+    }
     if (!exploring) exploreActed.current = false;
     else if (acted) exploreActed.current = true;
     // REVISI PERFORMA: manager efek bos & jurus dibekukan di LOBBY dan saat jelajah santai (tanpa pertempuran)
