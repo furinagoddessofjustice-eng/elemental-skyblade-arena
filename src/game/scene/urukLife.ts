@@ -22,10 +22,30 @@ import { civicPlaces, civicView, setCivicCrowd, setCivicSoldiers } from "../uruk
 import { createGobPortalMesh, createGobPortalSet } from "./gobPortal";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
 import { gateTexture, giantTipGeometry } from "./enkiduFx";
+import {
+  addBeard,
+  addFemaleFace,
+  addMaleFace,
+  addMaleHair,
+  addSpearArm,
+  addTiara,
+  addWarriorBody,
+  addWarriorHead,
+  addWavyHair,
+  faceZ,
+  type HeadShape,
+} from "./npcFace";
+/** REVISI v28: elipsoid kepala warga (sph 0.13 diskala [0.92, 1.05, 1] di y 1.62) */
+const HEAD: HeadShape = { cy: 1.62, cz: 0.005, rx: 0.13 * 0.92, ry: 0.13 * 1.05, rz: 0.13 };
 
 const PI = Math.PI,
   TAU = PI * 2;
 const Z: V3 = [0, 0, 0];
+/** REVISI v28: siklus berhenti mengobrol warga (±3.5 dtk tiap ±30 dtk, berbeda tiap warga) → 0..1 */
+const chatK = (t: number, ph: number) => {
+  const c = (t * 0.033 + ph * 0.159) % 1;
+  return c < 0.11 ? Math.min(1, c / 0.012, (0.11 - c) / 0.012) : 0;
+};
 const { CY } = W;
 export interface UrukLife {
   group: THREE.Group;
@@ -124,30 +144,24 @@ function partGeos() {
         WH,
       );
     }),
+    // REVISI v28: kepala + telinga; hidung kecil menyatu warna kulit (bola hidung gelap di mesh wajah DIHAPUS)
     head: g((L) => {
       put(L, cyl(0.06, 0.07, 0.16, 7), WH, [0, 1.47, 0]);
-      put(L, sph(0.13, 12, 9), WH, [0, 1.62, 0.005], Z, [0.92, 1.05, 1]);
-      put(L, sph(0.03, 5, 4), WH, [0, 1.6, 0.13]);
+      put(L, sph(0.13, 14, 10), WH, [0, 1.62, 0.005], Z, [0.92, 1.05, 1]);
+      put(L, sph(0.024, 7, 5), WH, [0, 1.607, faceZ(HEAD, 0, 1.607) - 0.006], Z, [0.75, 1.1, 1]);
+      for (const sd of [-1, 1])
+        put(L, sph(0.028, 6, 5), WH, [sd * 0.116, 1.615, 0], Z, [0.5, 1, 0.8]);
     }),
-    face: g((L) => {
-      for (const sd of [-1, 1]) {
-        put(L, sph(0.018, 7, 5), WH, [sd * 0.045, 1.66, 0.122]);
-        put(L, new THREE.BoxGeometry(0.038, 0.009, 0.012), WH, [sd * 0.045, 1.69, 0.119]);
-      }
-      put(L, sph(0.021, 7, 5), WH, [0, 1.615, 0.137]);
-      put(L, new THREE.BoxGeometry(0.055, 0.009, 0.009), WH, [0, 1.565, 0.122]);
-    }),
-    hairM: g((L) => {
-      put(L, new THREE.SphereGeometry(0.137, 12, 8, 0, TAU, 0, PI * 0.55), WH, [0, 1.625, -0.01]);
-    }),
-    hairW: g((L) => {
-      put(L, new THREE.SphereGeometry(0.142, 12, 8, 0, TAU, 0, PI * 0.6), WH, [0, 1.63, -0.012]);
-      put(L, new THREE.BoxGeometry(0.24, 0.46, 0.07), WH, [0, 1.42, -0.12]);
-      put(L, sph(0.07, 7, 5), WH, [0, 1.72, -0.11]);
-    }),
-    beard: g((L) => {
-      put(L, new THREE.BoxGeometry(0.17, 0.16, 0.08), WH, [0, 1.5, 0.1]);
-    }),
+    // REVISI v28: wajah berwarna per-titik (sklera putih, iris, kilau mata, alis, bibir) — pria & wanita dipisah
+    faceM: g((L) => addMaleFace(L, HEAD)),
+    faceW: g((L) => addFemaleFace(L, HEAD)),
+    hairM: g((L) => addMaleHair(L, HEAD, WH)),
+    // REVISI v28: rambut wanita bergelombang + kepang lembut (dulu papan kotak datar 0.24 × 0.46)
+    hairW: g((L) => addWavyHair(L, HEAD, WH)),
+    // ikat kepala & roset emas kecil + anting (warna asli per-titik, instans putih)
+    tiara: g((L) => addTiara(L, HEAD)),
+    // janggut Mesopotamia bertingkat ikal (variasi panjang per warga lewat skala matriks)
+    beard: g((L) => addBeard(L, HEAD, WH)),
     leg: g((L) => {
       put(L, cyl(0.07, 0.055, 0.5, 7), WH, [0, -0.25, 0]);
       put(L, new THREE.BoxGeometry(0.1, 0.06, 0.2), WH, [0, -0.52, 0.04]);
@@ -158,7 +172,14 @@ function partGeos() {
     }),
     // REVISI v26: ikat kepala wol + simpul berjuntai di belakang
     band: g((L) => {
-      put(L, new THREE.TorusGeometry(0.138, 0.022, 5, 18), WH, [0, 1.69, -0.005], [PI / 2, 0, 0], [1, 1.06, 1]);
+      put(
+        L,
+        new THREE.TorusGeometry(0.138, 0.022, 5, 18),
+        WH,
+        [0, 1.69, -0.005],
+        [PI / 2, 0, 0],
+        [1, 1.06, 1],
+      );
       put(L, new THREE.BoxGeometry(0.05, 0.16, 0.02), WH, [0.03, 1.6, -0.145], [0.15, 0, 0.18]);
       put(L, new THREE.BoxGeometry(0.05, 0.13, 0.02), WH, [-0.03, 1.61, -0.145], [0.15, 0, -0.22]);
     }),
@@ -170,7 +191,13 @@ function partGeos() {
       put(L, new THREE.TorusGeometry(0.21, 0.016, 4, 14), 0x8a6638, [0, 0.2, 0], [PI / 2, 0, 0]);
       for (let k = 0; k < 7; k++) {
         const a = (k / 7) * TAU;
-        put(L, cone(0.035, 0.34, 4), 0xe0bc5a, [Math.cos(a) * 0.1, 0.48, Math.sin(a) * 0.1], [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25]);
+        put(
+          L,
+          cone(0.035, 0.34, 4),
+          0xe0bc5a,
+          [Math.cos(a) * 0.1, 0.48, Math.sin(a) * 0.1],
+          [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25],
+        );
       }
     }),
     // kendi tanah liat dibawa di pinggang (titik pegang = leher kendi)
@@ -196,7 +223,13 @@ function partGeos() {
     // joran nelayan + tali pancing (dasar di genggaman, mengarah ke depan saat diputar +0.9 rad)
     rod: g((L) => {
       put(L, cyl(0.02, 0.009, 3.2, 5), 0x6a4a28, [0, 1.6, 0]);
-      put(L, cyl(0.005, 0.005, 2.3, 3), 0xe8e0cc, [0, 3.2 - 0.62 * 1.15, 0.78 * 1.15], [-0.9, 0, 0]);
+      put(
+        L,
+        cyl(0.005, 0.005, 2.3, 3),
+        0xe8e0cc,
+        [0, 3.2 - 0.62 * 1.15, 0.78 * 1.15],
+        [-0.9, 0, 0],
+      );
       put(L, sph(0.04, 5, 4), 0xd84a2a, [0, 3.2 - 0.62 * 2.3, 0.78 * 2.3]);
     }),
     load: g((L) => {
@@ -209,8 +242,8 @@ function partGeos() {
 // REVISI v26: palet jubah Mesopotamia — wol tak dicelup, krem, merah madder, nila, kunyit/safron, oker, hijau zaitun,
 //  biru kobalt, cokelat kulit kenari & ungu tyria tipis (bangsawan) → kerumunan tidak lagi seragam
 const CLOTH = [
-  0xe8e0cc, 0xdccca4, 0xe8e0cc, 0xf0ece0, 0xcdbb94, 0x2a3e7a, 0x24407e, 0x9a2a22, 0xb0462a, 0xc0902a, 0xd8a83a,
-  0xb07a3a, 0x4a6a3a, 0x6a7a3a, 0x7a4a8a, 0x8a5a3a, 0x3a5a7a,
+  0xe8e0cc, 0xdccca4, 0xe8e0cc, 0xf0ece0, 0xcdbb94, 0x2a3e7a, 0x24407e, 0x9a2a22, 0xb0462a,
+  0xc0902a, 0xd8a83a, 0xb07a3a, 0x4a6a3a, 0x6a7a3a, 0x7a4a8a, 0x8a5a3a, 0x3a5a7a,
 ];
 /** ikat kepala (wol merah, nila, emas, putih, hijau) */
 const BAND = [0x9a2a22, 0x2a3e7a, 0xd8a83a, 0xf0ece0, 0x4a6a3a, 0x7a2a4a];
@@ -222,46 +255,28 @@ const LOADC = [0xa0603a, 0x8a5a30, 0xc8b090];
 /** tinggi sendi pinggul prajurit (poros ayun kaki saat melangkah) */
 const GUARD_HIP = 0.58;
 function guardGeo(tunic: number, legs = true) {
+  // REVISI v28: prajurit patroli lebih GAGAH — bahu lebar ber-pauldron, zirah sisik, jubah, helm berjambul,
+  //  wajah jelas (dua mata, alis) & janggut ikal di BAWAH mulut (dulu kotak hitam setinggi mata seperti visor)
   const L: THREE.BufferGeometry[] = [];
   const SK = 0xb07a50,
     BR = 0xc0903a,
-    DK = 0x1a120c;
-  if (legs) for (const lg of [-1, 1]) {
-    put(L, cyl(0.075, 0.06, 0.55, 7), SK, [lg * 0.1, 0.3, 0]);
-    put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [lg * 0.1, 0.04, 0.04]);
-    put(L, cyl(0.085, 0.075, 0.2, 7), 0x5a3a20, [lg * 0.1, 0.16, 0]);
-  }
-  put(L, cyl(0.21, 0.3, 0.5, 12), tunic, [0, 0.78, 0]);
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * TAU;
-    put(
-      L,
-      new THREE.BoxGeometry(0.06, 0.08, 0.02),
-      0xe0b048,
-      [Math.sin(a) * 0.3, 0.55, Math.cos(a) * 0.3],
-      [0, a, 0],
-    );
-  }
-  put(L, cyl(0.2, 0.22, 0.48, 12), tunic, [0, 1.25, 0]);
-  put(L, cyl(0.23, 0.23, 0.08, 12), 0xe0b048, [0, 1.02, 0]);
-  put(L, sph(0.22, 10, 6), 0xb8a070, [0, 1.42, 0], Z, [1.25, 0.5, 0.9]);
-  put(L, new THREE.BoxGeometry(0.3, 0.34, 0.04), BR, [0, 1.27, 0.2]);
-  put(L, cyl(0.06, 0.07, 0.14, 7), SK, [0, 1.52, 0]);
-  put(L, sph(0.13, 12, 9), SK, [0, 1.66, 0.005]);
-  put(L, new THREE.BoxGeometry(0.2, 0.22, 0.1), DK, [0, 1.53, 0.09]);
-  for (let k = 0; k < 4; k++)
-    put(L, cyl(0.022, 0.022, 0.2, 4), DK, [(k - 1.5) * 0.045, 1.42, 0.12]);
-  put(L, cone(0.145, 0.32, 12), BR, [0, 1.86, 0]);
-  put(L, cyl(0.15, 0.15, 0.05, 12), BR, [0, 1.72, 0]);
-  put(L, sph(0.02, 4, 3), DK, [0.045, 1.67, 0.12]);
-  put(L, sph(0.02, 4, 3), DK, [-0.045, 1.67, 0.12]);
-  put(L, cyl(0.055, 0.05, 0.55, 7), SK, [0.27, 1.14, 0.02], [0.1, 0, 0.12]);
-  put(L, cyl(0.055, 0.05, 0.55, 7), SK, [-0.26, 1.18, 0.12], [-0.7, 0, -0.08]);
-  put(L, cyl(0.42, 0.42, 0.05, 18), BR, [0.38, 1.1, 0.12], [0, 0, PI / 2]);
-  put(L, sph(0.08, 8, 6), 0xe0b048, [0.42, 1.1, 0.12]);
-  put(L, new THREE.TorusGeometry(0.4, 0.025, 4, 18), 0xe0b048, [0.405, 1.1, 0.12], [0, PI / 2, 0]);
-  put(L, cyl(0.025, 0.025, 2.7, 5), 0x4a3422, [-0.3, 1.35, 0.32]);
-  put(L, cone(0.06, 0.28, 6), 0xd8d8d0, [-0.3, 2.82, 0.32]);
+    GL = 0xe0b048,
+    RD = 0xa01818;
+  if (legs)
+    for (const lg of [-1, 1]) {
+      put(L, cyl(0.078, 0.062, 0.55, 8), SK, [lg * 0.1, 0.3, 0]);
+      put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [lg * 0.1, 0.04, 0.04]);
+      put(L, cyl(0.088, 0.078, 0.24, 8), BR, [lg * 0.1, 0.2, 0.01]);
+    }
+  addWarriorBody(L, {
+    tunic,
+    cape: tunic === 0x8a1c1c ? 0x2a3e8a : 0x8a1c1c,
+    skin: SK,
+    bronze: BR,
+    gold: GL,
+  });
+  addWarriorHead(L, { cy: 1.66, skin: SK, bronze: BR, gold: GL, crest: RD, beard: 0x1e140c });
+  addSpearArm(L, { skin: SK, gold: GL, crest: RD });
   return merge(L);
 }
 /** REVISI NPC: satu kaki prajurit (betis + pelindung kulit + sandal), poros di pinggul (y = 0) → bisa diayun melangkah */
@@ -303,13 +318,20 @@ function siduriGeo() {
   put(L, new THREE.TorusGeometry(0.1, 0.018, 5, 14), GD, [0, 1.47, 0.02], [PI / 2 - 0.2, 0, 0]);
   put(L, cyl(0.05, 0.055, 0.12, 8), SK, [0, 1.52, 0]);
   put(L, sph(0.125, 14, 10), SK, [0, 1.65, 0.005], Z, [0.9, 1.04, 0.98]);
-  put(L, new THREE.SphereGeometry(0.135, 14, 9, 0, TAU, 0, PI * 0.58), HR, [0, 1.665, -0.012]);
-  put(L, new THREE.BoxGeometry(0.27, 0.72, 0.07), HR, [0, 1.34, -0.11]);
-  for (const sd of [-1, 1])
-    put(L, new THREE.BoxGeometry(0.06, 0.4, 0.06), HR, [sd * 0.12, 1.5, 0.03]);
-  put(L, new THREE.TorusGeometry(0.135, 0.012, 4, 18, PI), GD, [0, 1.72, 0.02], [-0.25, 0, 0]);
-  for (const sd of [-1, 1]) put(L, sph(0.018, 5, 4), 0x2a1a30, [sd * 0.042, 1.66, 0.115]);
-  put(L, new THREE.BoxGeometry(0.05, 0.012, 0.01), 0xb06a5a, [0, 1.59, 0.118]);
+  // REVISI v28: wajah & rambut Siduri sehalus warga wanita baru (mata bersklera, alis melengkung, bibir lembut, rambut
+  //  bergelombang berkepang, ikat kepala emas)
+  {
+    const SH: HeadShape = {
+      cy: 1.65,
+      cz: 0.005,
+      rx: 0.125 * 0.9,
+      ry: 0.125 * 1.04,
+      rz: 0.125 * 0.98,
+    };
+    addWavyHair(L, SH, HR, 1.25);
+    addFemaleFace(L, SH, { iris: 0x4a2a5a, lips: 0xb8524a });
+    addTiara(L, SH, GD, 0x2a56c8);
+  }
   for (const sd of [-1, 1]) {
     put(L, cyl(0.06, 0.07, 0.36, 8), WH, [sd * 0.24, 1.25, 0.05], [-0.4, 0, sd * 0.1]);
     put(L, cyl(0.05, 0.06, 0.3, 8), WH, [sd * 0.17, 1.1, 0.2], [-1.4, 0, -sd * 0.5]);
@@ -456,6 +478,8 @@ export function createUrukLife(detail: number): UrukLife {
     bend: number;
     /** REVISI NPC: geser lajur kiri/kanan yang DIHALUSKAN (dulu meloncat 1.8 m saat berbalik arah di ujung jalan) */
     lat?: number;
+    /** REVISI v28: sedang berhenti mengobrol (0..1) */
+    chat?: number;
   };
   const npcs: Npc[] = [];
   // REVISI v23: warga sedikit dikurangi (90+70·detail → 64+46·detail) — kota tetap ramai di sekitar pemain
@@ -631,9 +655,16 @@ export function createUrukLife(detail: number): UrukLife {
       if (q.id === "vendor" || q.id === "siduri") continue; // pedagang kios & Siduri sudah ada
       const [x, z] = W.toWorld(q.at[0], q.at[1]);
       const fl = Math.max(0, W.exploreFloor(x, z));
-      const n = base(q.id === "fisher" ? 7 : 8, x, z, fl, q.id === "fisher" ? riverFace(q.at[0], q.at[1]) : yawOfLocal(1, 0));
-      n.fem = false;
-      n.band = true;
+      const n = base(
+        q.id === "fisher" ? 7 : 8,
+        x,
+        z,
+        fl,
+        q.id === "fisher" ? riverFace(q.at[0], q.at[1]) : yawOfLocal(1, 0),
+      );
+      // REVISI v28: pemberi quest harian baru — juru masak kedai, pembawa air & penenun adalah wanita
+      n.fem = q.id === "bakery" || q.id === "water" || q.id === "weave";
+      n.band = !n.fem;
       npcs.push(n);
     }
     {
@@ -679,9 +710,11 @@ export function createUrukLife(detail: number): UrukLife {
     kilt: mk(G.kilt, nM),
     gown: mk(G.gown, nW),
     head: mk(G.head, N),
-    face: mk(G.face, N),
+    faceM: mk(G.faceM, nM),
+    faceW: mk(G.faceW, nW),
     hairM: mk(G.hairM, nM),
     hairW: mk(G.hairW, nW),
+    tiara: mk(G.tiara, nW),
     beard: mk(G.beard, nM),
     leg: mk(G.leg, N * 2),
     arm: mk(G.arm, N * 2),
@@ -718,7 +751,9 @@ export function createUrukLife(detail: number): UrukLife {
     cHair = new Uint32Array(N),
     cHair2 = new Uint32Array(N),
     cLoad = new Uint32Array(N),
-    cBand = new Uint32Array(N);
+    cBand = new Uint32Array(N),
+    cBeard = new Float32Array(N),
+    cTiara = new Float32Array(N);
   {
     let iM = 0,
       iW = 0,
@@ -731,7 +766,6 @@ export function createUrukLife(detail: number): UrukLife {
             : CLOTH[Math.floor(r() * CLOTH.length)]!,
         hr = HAIR[Math.floor(r() * HAIR.length)]!;
       I.head.setColorAt(i, col.setHex(skin));
-      I.face.setColorAt(i, col.setHex(0x26190f));
       cSkin[i] = skin;
       cCloth[i] = cl;
       cHair[i] = hr;
@@ -742,8 +776,11 @@ export function createUrukLife(detail: number): UrukLife {
       if (n.fem) {
         I.gown.setColorAt(iW, col.setHex(cl));
         I.hairW.setColorAt(iW, col.setHex(hr));
+        I.faceW.setColorAt(iW, col.setHex(0xffffff));
+        I.tiara.setColorAt(iW, col.setHex(0xffffff));
         iW++;
       } else {
+        I.faceM.setColorAt(iM, col.setHex(0xffffff));
         I.kilt.setColorAt(iM, col.setHex(cl));
         cHair2[i] = r() < 0.3 ? 0xe8e0cc : hr;
         I.hairM.setColorAt(iM, col.setHex(cHair2[i]!));
@@ -755,6 +792,10 @@ export function createUrukLife(detail: number): UrukLife {
         I.load.setColorAt(iL++, col.setHex(cLoad[i]!));
       }
       cBand[i] = BAND[(i * 7 + 3) % BAND.length]!;
+      // REVISI v28: variasi janggut pria (0 = tanpa janggut/pemuda, pendek, sedang, panjang) & hiasan emas wanita
+      const hb = (i * 2654435761) >>> 0;
+      cBeard[i] = n.fem ? 0 : [0.001, 0.55, 1, 1, 1.3][hb % 5]!;
+      cTiara[i] = n.fem ? ((hb >>> 4) % 3 === 0 ? 0.001 : 1) : 0;
     });
   }
 
@@ -834,7 +875,15 @@ export function createUrukLife(detail: number): UrukLife {
       return { gr, legs, ph: 0, px: 0, pz: 0 };
     });
     const add = (c: number, o = 1) =>
-      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      new THREE.MeshBasicMaterial({
+        color: c,
+        transparent: true,
+        opacity: o,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
     // ---- RANTAI (dipakai Enkidu & Gilgamesh): mata rantai emas + cangkang emas bercahaya + aura giok
     const MAXL = 1400;
     const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 6, 12);
@@ -846,11 +895,19 @@ export function createUrukLife(detail: number): UrukLife {
       root.add(m);
       return m;
     };
-    const links = mkI(linkGeo, new THREE.MeshLambertMaterial({ color: 0xf2dfa0, emissive: 0x6a4a0a }), MAXL);
+    const links = mkI(
+      linkGeo,
+      new THREE.MeshLambertMaterial({ color: 0xf2dfa0, emissive: 0x6a4a0a }),
+      MAXL,
+    );
     const linksGlow = mkI(linkGeo, add(0xffcf4a, 0.32), MAXL);
     const linksJade = mkI(new THREE.TorusGeometry(0.16, 0.085, 4, 10), add(0x46f08e, 0.1), MAXL);
     const MAXT = 24;
-    const tips = mkI(giantTipGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x5a3a08 }), MAXT);
+    const tips = mkI(
+      giantTipGeometry(),
+      new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x5a3a08 }),
+      MAXT,
+    );
     const tipsGlow = mkI(giantTipGeometry(), add(0xffe9a0, 0.35), MAXT);
     let nl = 0,
       nt = 0,
@@ -862,7 +919,16 @@ export function createUrukLife(detail: number): UrukLife {
       _c = new THREE.Vector3(),
       _y = new THREE.Vector3(0, 1, 0),
       _zf = new THREE.Vector3(0, 0, 1);
-    const putLink = (x: number, y: number, z: number, dx: number, dy: number, dz: number, i: number, sc: number) => {
+    const putLink = (
+      x: number,
+      y: number,
+      z: number,
+      dx: number,
+      dy: number,
+      dz: number,
+      i: number,
+      sc: number,
+    ) => {
       if (nl >= MAXL) return;
       _d.set(dx, dy, dz).normalize();
       _o.position.set(x, y, z);
@@ -881,7 +947,14 @@ export function createUrukLife(detail: number): UrukLife {
       nl++;
     };
     /** rantai melengkung (Bezier kuadrat) dari a ke b dengan tonjolan `bow`, digambar sampai fraksi `k` */
-    const chainCurve = (a: THREE.Vector3, b: THREE.Vector3, bow: number, k: number, sc: number, tip: boolean) => {
+    const chainCurve = (
+      a: THREE.Vector3,
+      b: THREE.Vector3,
+      bow: number,
+      k: number,
+      sc: number,
+      tip: boolean,
+    ) => {
       _c.set((a.x + b.x) / 2, (a.y + b.y) / 2 + bow, (a.z + b.z) / 2);
       const L = a.distanceTo(b) + bow;
       const n = Math.min(90, Math.max(4, Math.round((L * k) / (0.3 * sc))));
@@ -903,7 +976,11 @@ export function createUrukLife(detail: number): UrukLife {
         // ujung tombak emas di kepala rantai yang masih melesat
         const u = k,
           v = 1 - u;
-        _d.set(2 * v * (_c.x - a.x) + 2 * u * (b.x - _c.x), 2 * v * (_c.y - a.y) + 2 * u * (b.y - _c.y), 2 * v * (_c.z - a.z) + 2 * u * (b.z - _c.z)).normalize();
+        _d.set(
+          2 * v * (_c.x - a.x) + 2 * u * (b.x - _c.x),
+          2 * v * (_c.y - a.y) + 2 * u * (b.y - _c.y),
+          2 * v * (_c.z - a.z) + 2 * u * (b.z - _c.z),
+        ).normalize();
         _o.position.set(px, py, pz);
         _o.quaternion.setFromUnitVectors(_zf, _d);
         _o.scale.setScalar(0.55 * sc);
@@ -945,7 +1022,19 @@ export function createUrukLife(detail: number): UrukLife {
     };
     // ---- portal Enkidu (permukaan emas beriak dengan sentuhan giok) — 10 portal dari segala arah
     const EN = 10;
-    const eSurf = mkI(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ map: gateTexture(), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), EN);
+    const eSurf = mkI(
+      new THREE.CircleGeometry(1, 40),
+      new THREE.MeshBasicMaterial({
+        map: gateTexture(),
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+      }),
+      EN,
+    );
     const eRim = mkI(new THREE.TorusGeometry(0.98, 0.035, 6, 64), add(0xbfffd0, 0.9), EN);
     const eGlow = glowSprite(0x9affb8, 1, 0);
     root.add(eGlow);
@@ -993,10 +1082,16 @@ export function createUrukLife(detail: number): UrukLife {
     });
     const _po = new THREE.Object3D();
     // ---- pilar cahaya tujuan quest + cincin + panah penunjuk di tanah dekat pemain
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 22, 20, 1, true), add(0x7fe8ff, 0.28));
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 0.9, 22, 20, 1, true),
+      add(0x7fe8ff, 0.28),
+    );
     beam.visible = false;
     root.add(beam);
-    const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 22, 10, 1, true), add(0xdff8ff, 0.45));
+    const beamCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.28, 22, 10, 1, true),
+      add(0xdff8ff, 0.45),
+    );
     beam.add(beamCore);
     const tRing = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.75, 40), add(0x7fe8ff, 0.8));
     tRing.rotation.x = -PI / 2;
@@ -1036,7 +1131,8 @@ export function createUrukLife(detail: number): UrukLife {
     const mat = new THREE.Mesh(
       ((L: THREE.BufferGeometry[]) => {
         put(L, new THREE.BoxGeometry(1.3, 0.05, 2.3), 0xc8a060, [0, 0.025, 0]);
-        for (let k = 0; k < 7; k++) put(L, new THREE.BoxGeometry(1.32, 0.055, 0.04), 0x8a6a30, [0, 0.03, -1 + k * 0.33]);
+        for (let k = 0; k < 7; k++)
+          put(L, new THREE.BoxGeometry(1.32, 0.055, 0.04), 0x8a6a30, [0, 0.03, -1 + k * 0.33]);
         put(L, new THREE.BoxGeometry(0.9, 0.16, 0.38), 0x7a2a28, [0, 0.1, -0.9]);
         put(L, new THREE.BoxGeometry(1.2, 0.06, 1.2), 0x3a5a8a, [0, 0.06, 0.45]);
         return merge(L);
@@ -1060,6 +1156,10 @@ export function createUrukLife(detail: number): UrukLife {
     })();
     const iconMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     const CP = civicPlaces();
+    const fl0 = (x: number, z: number) => {
+      const y = W.exploreFloor(x, z);
+      return y >= W.BLOCK ? 0 : Math.max(0, y);
+    };
     const iconAt = (f: number, s: number, hh: number) => {
       const [x, z] = W.toWorld(f, s);
       return new THREE.Vector3(x, Math.max(0, W.exploreFloor(x, z)) + hh, z);
@@ -1081,10 +1181,117 @@ export function createUrukLife(detail: number): UrukLife {
     const hIcon = new THREE.Mesh(hut, iconMat);
     hIcon.visible = false;
     root.add(hIcon);
-    const fl = (x: number, z: number) => {
-      const y = W.exploreFloor(x, z);
-      return y >= W.BLOCK ? 0 : Math.max(0, y);
+    // REVISI v28: ikon kedua — rumah mewah (bila dimiliki) atau penjual rumah (bila rumah biasa sudah dibeli)
+    const hIcon2 = new THREE.Mesh(hut, iconMat);
+    hIcon2.visible = false;
+    root.add(hIcon2);
+    // ---- REVISI v28: ANGLO jalur tembok (quest Periksa Obor Malam) — menyala setelah diperiksa
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: 0xffa040,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const brzGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * TAU;
+        put(
+          L,
+          cyl(0.035, 0.03, 1.15, 5),
+          0x6a4a28,
+          [Math.cos(a) * 0.22, 0.55, Math.sin(a) * 0.22],
+          [Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2],
+        );
+      }
+      put(L, cyl(0.38, 0.2, 0.24, 14), 0xa8742a, [0, 1.15, 0]);
+      put(L, new THREE.TorusGeometry(0.38, 0.03, 5, 18), 0xe0b048, [0, 1.27, 0], [PI / 2, 0, 0]);
+      put(L, cyl(0.32, 0.32, 0.05, 12), 0x2a1a12, [0, 1.24, 0]);
+      return merge(L);
+    })();
+    const brzMat = lit();
+    const fireGeo = cone(0.26, 0.75, 9);
+    const braziers = CP.torches.map(([f, sv]) => {
+      const [x, z] = W.toWorld(f + 2.2, sv);
+      const y = fl0(x, z);
+      const g2 = new THREE.Group();
+      g2.position.set(x, y, z);
+      g2.add(new THREE.Mesh(brzGeo, brzMat));
+      const fire = new THREE.Mesh(fireGeo, flameMat);
+      fire.position.y = 1.6;
+      const glow = glowSprite(0xffa040, 2.6, 0.55);
+      glow.position.y = 1.6;
+      g2.add(fire, glow);
+      g2.visible = false;
+      root.add(g2);
+      return { g: g2, fire, glow, x, z };
+    });
+    // ---- REVISI v28: PERAHU kecil bergerak pelan di Sungai Eufrat (perahu buluh + pendayung bergalah)
+    const boatGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, sph(0.6, 14, 8), 0xb89858, [0, 0, 0], Z, [1, 0.32, 3.4]);
+      for (const sd of [-1, 1])
+        put(L, cone(0.2, 1.1, 8), 0xa8884a, [0, 0.35, sd * 2.1], [sd * -1.1, 0, 0]);
+      for (let k = 0; k < 7; k++)
+        put(
+          L,
+          new THREE.TorusGeometry(0.58, 0.025, 4, 14, PI),
+          0x7a5a30,
+          [0, 0.02, -1.5 + k * 0.5],
+          [0, PI / 2, PI],
+        );
+      put(L, new THREE.BoxGeometry(0.9, 0.06, 1.6), 0x8a6a3a, [0, 0.16, 0]);
+      // muatan: karung & kendi
+      put(L, sph(0.25, 8, 6), 0xc8b088, [0.1, 0.35, 0.7], Z, [1.2, 0.8, 1]);
+      put(L, sph(0.2, 8, 6), 0xb06a3a, [-0.2, 0.35, 0.3]);
+      // pendayung berdiri memegang galah
+      put(L, cyl(0.14, 0.2, 0.95, 8), 0xe8dcc0, [0, 0.66, -1.0]);
+      put(L, sph(0.12, 10, 8), 0xb07a50, [0, 1.25, -1.0]);
+      put(L, cyl(0.13, 0.13, 0.06, 10), 0xe8dcc0, [0, 1.36, -1.0]);
+      put(L, cyl(0.03, 0.03, 3.4, 5), 0x6a4a28, [0.32, 0.6, -0.8], [0.35, 0, 0.2]);
+      return merge(L);
+    })();
+    const boatMat = lit();
+    const boats = [0.9, -0.9, 1.6, -1.55].map((mid, i) => {
+      const m = new THREE.Mesh(boatGeo, boatMat);
+      m.visible = false;
+      root.add(m);
+      return {
+        m,
+        mid,
+        amp: 0.45 + (i % 2) * 0.1,
+        w: 0.006 + i * 0.0012,
+        ph: i * 1.7,
+        off: (i % 2 ? -1 : 1) * 4.5,
+      };
+    });
+    const boatPos = (b: (typeof boats)[number], a: number): [number, number] => {
+      const r2 = W.ringR(a) + b.off;
+      return W.toWorld(Math.cos(a) * r2, Math.sin(a) * r2);
     };
+    // ---- REVISI v28: ASAP TIPIS dapur rumah & dupa kuil (sprite ringan, hanya dihitung bila dekat kamera)
+    const smokeSrc: { x: number; y: number; z: number; ph: number }[] = [];
+    LY.houses.forEach((h, i) => {
+      if (smokeSrc.length >= 7 || i % 23 !== 5) return;
+      const [x, z] = W.toWorld(h.f, h.s);
+      smokeSrc.push({ x, y: CY + h.h + 0.6, z, ph: i * 0.37 });
+    });
+    {
+      const [x, z] = W.toWorld(W.TEMPLE.f, W.TEMPLE.s);
+      smokeSrc.push({ x, y: CY + W.TEMPLE.tiers[2]!.top + 1.2, z, ph: 0.5 });
+    }
+    const PUFF = 5;
+    const puffs = smokeSrc.flatMap(() =>
+      Array.from({ length: PUFF }, () => {
+        const sp = glowSprite(0xb8b2aa, 1, 0);
+        sp.material.depthWrite = false;
+        sp.visible = false;
+        root.add(sp);
+        return sp;
+      }),
+    );
+    const fl = fl0;
     return {
       update(t: number, dt: number, cam: THREE.Vector3) {
         const V = civicView;
@@ -1101,7 +1308,8 @@ export function createUrukLife(detail: number): UrukLife {
           G.gr.position.set(gv.x, fl(gv.x, gv.z), gv.z);
           G.gr.rotation.y = gv.yaw;
           const run = gv.run >= 0 && moved > 0.001;
-          for (let k = 0; k < 2; k++) G.legs[k]!.rotation.x = run ? Math.sin(G.ph + k * PI) * 0.8 : 0;
+          for (let k = 0; k < 2; k++)
+            G.legs[k]!.rotation.x = run ? Math.sin(G.ph + k * PI) * 0.8 : 0;
           G.gr.position.y += run ? Math.abs(Math.cos(G.ph)) * 0.05 : 0;
           G.gr.rotation.x = run ? 0.14 : 0;
         }
@@ -1216,7 +1424,7 @@ export function createUrukLife(detail: number): UrukLife {
               // senjata: muncul dari portal, melesat ke pemain, menancap sebentar
               if (gv.t < 4.8) continue;
               const rate = 1.35,
-                cyc = (((gv.t - 4.8) * rate + k * 0.618) % 1 + 1) % 1;
+                cyc = ((((gv.t - 4.8) * rate + k * 0.618) % 1) + 1) % 1;
               const kind = (k * 3) % 4;
               const ox = Math.sin(k * 2.3) * 1.6,
                 oz = Math.cos(k * 1.7) * 1.6;
@@ -1351,6 +1559,61 @@ export function createUrukLife(detail: number): UrukLife {
         if (hp && hIcon.visible) {
           hIcon.position.set(hp[0], CY + 3.1 + Math.sin(t * 2) * 0.08, hp[1]);
           hIcon.rotation.y = t * 0.8;
+        }
+        const hp2 = V.houseLux ?? (V.house ? V.seller : null);
+        hIcon2.visible = !!hp2 && (cam.x - hp2[0]) ** 2 + (cam.z - hp2[1]) ** 2 < 140 * 140;
+        if (hp2 && hIcon2.visible) {
+          hIcon2.position.set(hp2[0], CY + 3.4 + Math.sin(t * 2 + 1) * 0.08, hp2[1]);
+          hIcon2.rotation.y = -t * 0.8;
+          hIcon2.scale.setScalar(V.houseLux ? 1.35 : 1);
+        }
+        // ---- anglo jalur tembok
+        const exploring = V.givers.length > 0;
+        for (let k = 0; k < braziers.length; k++) {
+          const b = braziers[k]!,
+            near = exploring && (cam.x - b.x) ** 2 + (cam.z - b.z) ** 2 < 150 * 150;
+          b.g.visible = near;
+          const on = near && !!V.torches[k]?.on;
+          b.fire.visible = b.glow.visible = on;
+          if (on) {
+            b.fire.scale.set(
+              1,
+              0.85 + Math.sin(t * 13 + k) * 0.15 + Math.sin(t * 5.3 + k * 2) * 0.08,
+              1,
+            );
+            b.glow.material.opacity = 0.45 + Math.sin(t * 9 + k) * 0.08;
+          }
+        }
+        // ---- perahu Eufrat (bolak-balik pelan di ruas sungai antar jembatan)
+        for (const b of boats) {
+          const a = b.mid + Math.sin(t * b.w * 6 + b.ph) * b.amp;
+          const [x, z] = boatPos(b, a);
+          const near = exploring && (cam.x - x) ** 2 + (cam.z - z) ** 2 < 260 * 260;
+          b.m.visible = near;
+          if (!near) continue;
+          const dir = Math.cos(t * b.w * 6 + b.ph) >= 0 ? 1 : -1;
+          const [x2, z2] = boatPos(b, a + dir * 0.004);
+          b.m.position.set(x, -0.52 + Math.sin(t * 1.3 + b.ph) * 0.04, z);
+          b.m.rotation.set(0, Math.atan2(x2 - x, z2 - z), Math.sin(t * 1.1 + b.ph) * 0.03);
+        }
+        // ---- asap tipis dapur & dupa
+        for (let si = 0; si < smokeSrc.length; si++) {
+          const S = smokeSrc[si]!,
+            near = exploring && (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 < 130 * 130;
+          for (let j = 0; j < PUFF; j++) {
+            const sp = puffs[si * PUFF + j]!;
+            sp.visible = near;
+            if (!near) continue;
+            const u = (t * 0.11 + j / PUFF + S.ph) % 1;
+            sp.position.set(
+              S.x + u * 1.6 + Math.sin(t * 0.7 + j) * 0.2,
+              S.y + u * 6.5,
+              S.z + u * 0.6,
+            );
+            const sc = 0.7 + u * 2.6;
+            sp.scale.set(sc, sc, 1);
+            sp.material.opacity = 0.2 * (1 - u) * Math.min(1, u * 6);
+          }
         }
       },
     };
@@ -1642,6 +1905,8 @@ export function createUrukLife(detail: number): UrukLife {
   const _m = new THREE.Matrix4(),
     _m2 = new THREE.Matrix4(),
     _t = new THREE.Matrix4(),
+    _t2 = new THREE.Matrix4(),
+    _t3 = new THREE.Matrix4(),
     _r = new THREE.Matrix4(),
     _q = new THREE.Quaternion(),
     _p = new THREE.Vector3(),
@@ -1837,7 +2102,9 @@ export function createUrukLife(detail: number): UrukLife {
               n.wait = n.kind === 4 ? 4 : 1.5;
             }
             const q = pathAt(p, n.u, n.dir);
-            n.lat = (n.lat ?? 0.9 * n.dir) + (0.9 * n.dir - (n.lat ?? 0.9 * n.dir)) * Math.min(1, step * 1.6);
+            n.lat =
+              (n.lat ?? 0.9 * n.dir) +
+              (0.9 * n.dir - (n.lat ?? 0.9 * n.dir)) * Math.min(1, step * 1.6);
             n.x = q.x + Math.cos(q.yaw) * n.lat;
             n.z = q.z - Math.sin(q.yaw) * n.lat;
             n.y = q.y;
@@ -1854,7 +2121,14 @@ export function createUrukLife(detail: number): UrukLife {
         } else if (n.kind === 5) {
           n.bend = 0.38;
           armExtra = -0.95 + Math.sin(t * 2.4 + n.ph) * 0.12;
+        } else if (n.kind === 0 && chatK(t, n.ph) > 0) {
+          // REVISI v28: warga sesekali BERHENTI MENGOBROL — badan menoleh ke samping, tangan bergerak, kepala mengangguk
+          n.chat = chatK(t, n.ph);
+          n.bend = 0.04 + Math.max(0, Math.sin(t * 2.2 + n.ph)) * 0.05 * n.chat;
+          bob = 0;
+          sw = 0;
         } else if (n.kind === 0) {
+          n.chat = 0;
           const p = walkP[n.p]!;
           n.u += n.sp * step * n.dir;
           if (p.loop) n.u = ((n.u % p.len) + p.len) % p.len;
@@ -1866,7 +2140,9 @@ export function createUrukLife(detail: number): UrukLife {
             n.dir = 1;
           }
           const q = pathAt(p, n.u, n.dir);
-          n.lat = (n.lat ?? 0.9 * n.dir) + (0.9 * n.dir - (n.lat ?? 0.9 * n.dir)) * Math.min(1, step * 1.6);
+          n.lat =
+            (n.lat ?? 0.9 * n.dir) +
+            (0.9 * n.dir - (n.lat ?? 0.9 * n.dir)) * Math.min(1, step * 1.6);
           n.x = q.x + Math.cos(q.yaw) * n.lat;
           n.z = q.z - Math.sin(q.yaw) * n.lat;
           n.y = q.y;
@@ -1934,15 +2210,26 @@ export function createUrukLife(detail: number): UrukLife {
         if (n.fem) {
           I.gown.setMatrixAt(iW, _m2);
           I.hairW.setMatrixAt(iW, _m2);
+          I.faceW.setMatrixAt(iW, _m2);
+          const tk = cTiara[i]!;
+          if (tk < 0.01)
+            I.tiara.setMatrixAt(iW, _r.copy(_m2).multiply(_t.makeScale(0.001, 0.001, 0.001)));
+          else I.tiara.setMatrixAt(iW, _m2);
           iW++;
         } else {
           I.kilt.setMatrixAt(iM, _m2);
           I.hairM.setMatrixAt(iM, _m2);
-          I.beard.setMatrixAt(iM, _m2);
+          I.faceM.setMatrixAt(iM, _m2);
+          // janggut diskala dari dagu (y 1.555) → pendek / panjang / tanpa janggut
+          const bk = cBeard[i]!;
+          _r.copy(_m2)
+            .multiply(_t.makeTranslation(0, 1.555, 0.1))
+            .multiply(_t2.makeScale(bk < 0.01 ? 0.001 : 1, bk, bk < 0.01 ? 0.001 : 1))
+            .multiply(_t3.makeTranslation(0, -1.555, -0.1));
+          I.beard.setMatrixAt(iM, _r);
           iM++;
         }
         I.head.setMatrixAt(ci, _m2);
-        I.face.setMatrixAt(ci, _m2);
         if (n.load) I.load.setMatrixAt(iL++, _m2);
         if (n.band) I.band.setMatrixAt(iBd++, _m2);
         if (n.kind === 2 || n.kind === 7) {
@@ -1987,7 +2274,11 @@ export function createUrukLife(detail: number): UrukLife {
                   ? -2.4 + Math.sin(t * 5 + n.ph) * 0.35
                   : n.kind === 7
                     ? armExtra
-                    : -sd * sw * 0.8 + armExtra;
+                    : n.chat
+                      ? (k === 1
+                          ? -0.55 - Math.abs(Math.sin(t * 3.1 + n.ph)) * 0.75
+                          : -0.25 + Math.sin(t * 2.3 + n.ph) * 0.22) * n.chat
+                      : -sd * sw * 0.8 + armExtra;
           const armM = _r
             .copy(_m2)
             .multiply(_t.makeTranslation(sd * 0.25, 1.38, 0))
@@ -1996,10 +2287,10 @@ export function createUrukLife(detail: number): UrukLife {
           I.arm.setMatrixAt(ci * 2 + k, armM);
         }
       }
-      I.head.count = I.face.count = cN;
+      I.head.count = cN;
       I.leg.count = I.arm.count = cN * 2;
-      I.gown.count = I.hairW.count = iW;
-      I.kilt.count = I.hairM.count = I.beard.count = iM;
+      I.gown.count = I.hairW.count = I.faceW.count = I.tiara.count = iW;
+      I.kilt.count = I.hairM.count = I.beard.count = I.faceM.count = iM;
       I.load.count = iL;
       I.broom.count = iB;
       I.sash.count = iS;
