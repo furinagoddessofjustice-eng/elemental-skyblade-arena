@@ -13,11 +13,12 @@
 //    (kepala menoleh, memberi hormat), Siduri berartikulasi dengan nampan & piala emas, Gilgamesh bersandar dengan
 //    lengan di sandaran singgasana, dan ENKIDU berlalu-lalang di kota (urukPeople.ts).
 import * as THREE from "three";
-import { cone, cyl, sph, outline, type V3 } from "./builders";
+import { cone, cyl, glowSprite, sph, outline, type V3 } from "./builders";
 import { merge, put, rng } from "./oasisKit";
 import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
+import { civicPlaces, civicView, setCivicCrowd } from "../urukCivic";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -152,6 +153,49 @@ function partGeos() {
       put(L, cyl(0.055, 0.045, 0.56, 7), WH, [0, -0.28, 0]);
       put(L, sph(0.055, 6, 5), WH, [0, -0.6, 0]);
     }),
+    // REVISI v26: ikat kepala wol + simpul berjuntai di belakang
+    band: g((L) => {
+      put(L, new THREE.TorusGeometry(0.138, 0.022, 5, 18), WH, [0, 1.69, -0.005], [PI / 2, 0, 0], [1, 1.06, 1]);
+      put(L, new THREE.BoxGeometry(0.05, 0.16, 0.02), WH, [0.03, 1.6, -0.145], [0.15, 0, 0.18]);
+      put(L, new THREE.BoxGeometry(0.05, 0.13, 0.02), WH, [-0.03, 1.61, -0.145], [0.15, 0, -0.22]);
+    }),
+    // keranjang anyaman gandum (petani & nelayan) — dasar di y 0
+    basket: g((L) => {
+      put(L, cyl(0.24, 0.18, 0.34, 12), 0xa8804a, [0, 0.17, 0]);
+      put(L, cyl(0.18, 0.18, 0.02, 12), 0x7a5a30, [0, 0.01, 0]);
+      put(L, new THREE.TorusGeometry(0.24, 0.025, 4, 14), 0x8a6638, [0, 0.34, 0], [PI / 2, 0, 0]);
+      put(L, new THREE.TorusGeometry(0.21, 0.016, 4, 14), 0x8a6638, [0, 0.2, 0], [PI / 2, 0, 0]);
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * TAU;
+        put(L, cone(0.035, 0.34, 4), 0xe0bc5a, [Math.cos(a) * 0.1, 0.48, Math.sin(a) * 0.1], [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25]);
+      }
+    }),
+    // kendi tanah liat dibawa di pinggang (titik pegang = leher kendi)
+    jar: g((L) => {
+      put(
+        L,
+        new THREE.LatheGeometry(
+          [
+            new THREE.Vector2(0.001, -0.3),
+            new THREE.Vector2(0.09, -0.3),
+            new THREE.Vector2(0.15, -0.2),
+            new THREE.Vector2(0.16, -0.08),
+            new THREE.Vector2(0.09, 0.02),
+            new THREE.Vector2(0.06, 0.06),
+            new THREE.Vector2(0.075, 0.1),
+          ],
+          10,
+        ),
+        0xb0603a,
+      );
+      put(L, new THREE.TorusGeometry(0.155, 0.012, 3, 12), 0x5a2a14, [0, -0.13, 0], [PI / 2, 0, 0]);
+    }),
+    // joran nelayan + tali pancing (dasar di genggaman, mengarah ke depan saat diputar +0.9 rad)
+    rod: g((L) => {
+      put(L, cyl(0.02, 0.009, 3.2, 5), 0x6a4a28, [0, 1.6, 0]);
+      put(L, cyl(0.005, 0.005, 2.3, 3), 0xe8e0cc, [0, 3.2 - 0.62 * 1.15, 0.78 * 1.15], [-0.9, 0, 0]);
+      put(L, sph(0.04, 5, 4), 0xd84a2a, [0, 3.2 - 0.62 * 2.3, 0.78 * 2.3]);
+    }),
     load: g((L) => {
       put(L, cyl(0.15, 0.11, 0.28, 9), WH, [0, 1.92, 0]);
       put(L, sph(0.16, 9, 6), WH, [0, 1.98, 0], Z, [1, 0.6, 1]);
@@ -159,11 +203,16 @@ function partGeos() {
     }),
   };
 }
+// REVISI v26: palet jubah Mesopotamia — wol tak dicelup, krem, merah madder, nila, kunyit/safron, oker, hijau zaitun,
+//  biru kobalt, cokelat kulit kenari & ungu tyria tipis (bangsawan) → kerumunan tidak lagi seragam
 const CLOTH = [
-  0xe8e0cc, 0xdccca4, 0xe8e0cc, 0x2a3e7a, 0x9a2a22, 0xc0902a, 0x4a6a3a, 0x7a4a8a, 0xf0ece0,
+  0xe8e0cc, 0xdccca4, 0xe8e0cc, 0xf0ece0, 0xcdbb94, 0x2a3e7a, 0x24407e, 0x9a2a22, 0xb0462a, 0xc0902a, 0xd8a83a,
+  0xb07a3a, 0x4a6a3a, 0x6a7a3a, 0x7a4a8a, 0x8a5a3a, 0x3a5a7a,
 ];
+/** ikat kepala (wol merah, nila, emas, putih, hijau) */
+const BAND = [0x9a2a22, 0x2a3e7a, 0xd8a83a, 0xf0ece0, 0x4a6a3a, 0x7a2a4a];
 const SKIN = [0xb07a50, 0x9a6a44, 0xc08a5e, 0x8a5a38];
-const HAIR = [0x1a120c, 0x2a1a10, 0x140e0a, 0x3a2414];
+const HAIR = [0x1a120c, 0x2a1a10, 0x140e0a, 0x3a2414, 0x4a2e18, 0x241810];
 const LOADC = [0xa0603a, 0x8a5a30, 0xc8b090];
 
 // ---------------------------------------------------------------- penjaga Babilonia (helm perunggu, tunik, perisai, tombak)
@@ -378,8 +427,12 @@ export function createUrukLife(detail: number): UrukLife {
 
   // ================================================================ WARGA
   type Npc = {
-    /** 0 pejalan, 1 pedagang, 2 petani, 3 pembeli di kios, 4 pembawa air, 5 penyapu, 6 bangsawan */
-    kind: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+    /** 0 pejalan, 1 pedagang, 2 petani, 3 pembeli di kios, 4 pembawa air, 5 penyapu, 6 bangsawan,
+     *  7 nelayan (REVISI v26), 8 pemberi quest / penjual rumah berdiri (REVISI v26) */
+    kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+    /** REVISI v26: ikat kepala & kendi di pinggang */
+    band?: boolean;
+    jar?: boolean;
     path?: Path;
     wait?: number;
     /** u titik berhenti (puncak jembatan) untuk bangsawan */
@@ -553,6 +606,48 @@ export function createUrukLife(detail: number): UrukLife {
       npcs.push(n);
     }
   });
+  // ---- REVISI v26: NELAYAN di tepi dalam Sungai Eufrat (menghadap air, memegang joran) + PEMBERI QUEST & PENJUAL RUMAH
+  {
+    const CP = civicPlaces();
+    const riverFace = (f: number, s: number) => {
+      const a = Math.atan2(s, f);
+      return yawOfLocal(Math.cos(a), Math.sin(a));
+    };
+    const fishA = [-0.62, -0.95, -1.35, -1.9, 0.62, 0.95, 1.4, 1.95];
+    for (const a of fishA) {
+      if (W.RIVER_BRIDGES.some((b) => Math.abs(((a - b.a + PI * 3) % TAU) - PI) < 0.12)) continue;
+      const rr = W.ringR(a) - W.RIVER_HALF_W - 3.4,
+        f = Math.cos(a) * rr,
+        sv = Math.sin(a) * rr;
+      const [x, z] = W.toWorld(f, sv);
+      const fl = W.exploreFloor(x, z);
+      if (fl >= W.BLOCK) continue;
+      npcs.push(base(7, x, z, fl, riverFace(f, sv)));
+    }
+    for (const q of CP.quests) {
+      if (q.id === "vendor" || q.id === "siduri") continue; // pedagang kios & Siduri sudah ada
+      const [x, z] = W.toWorld(q.at[0], q.at[1]);
+      const fl = Math.max(0, W.exploreFloor(x, z));
+      const n = base(q.id === "fisher" ? 7 : 8, x, z, fl, q.id === "fisher" ? riverFace(q.at[0], q.at[1]) : yawOfLocal(1, 0));
+      n.fem = false;
+      n.band = true;
+      npcs.push(n);
+    }
+    {
+      const [x, z] = W.toWorld(CP.seller[0], CP.seller[1]);
+      const [dx, dz] = W.toWorld(CP.door[0], CP.door[1]);
+      const n = base(8, x, z, CY, Math.atan2(dx - x, dz - z) + 0.6);
+      n.fem = false;
+      n.sc = 1.08;
+      npcs.push(n);
+    }
+  }
+  // variasi aksesori (hash per warga → tidak mengganggu urutan acak tata letak)
+  npcs.forEach((n, i) => {
+    const h = ((i * 2654435761) >>> 0) / 4294967296;
+    if (n.band === undefined) n.band = !n.fem && n.kind !== 6 && h < 0.55;
+    n.jar = n.kind === 0 && n.fem && !n.load && h > 0.62;
+  });
   const nBroom = npcs.filter((n) => n.kind === 5).length,
     nSash = npcs.filter((n) => n.kind === 6).length;
 
@@ -560,7 +655,11 @@ export function createUrukLife(detail: number): UrukLife {
     G = partGeos();
   const nM = npcs.filter((n) => !n.fem).length,
     nW = N - nM,
-    nL = npcs.filter((n) => n.load).length;
+    nL = npcs.filter((n) => n.load).length,
+    nBand = npcs.filter((n) => n.band).length,
+    nBasket = npcs.filter((n) => n.kind === 2 || n.kind === 7).length,
+    nJar = npcs.filter((n) => n.jar).length,
+    nRod = npcs.filter((n) => n.kind === 7).length;
   const crowdSphere = new THREE.Sphere(new THREE.Vector3(W.CX, W.CY + 4, W.CZ), W.WALL_R + 40);
   const mk = (geo: THREE.BufferGeometry, count: number) => {
     const m = new THREE.InstancedMesh(geo, lit(), Math.max(1, count));
@@ -584,6 +683,10 @@ export function createUrukLife(detail: number): UrukLife {
     leg: mk(G.leg, N * 2),
     arm: mk(G.arm, N * 2),
     load: mk(G.load, nL),
+    band: mk(G.band, nBand),
+    basket: mk(G.basket, nBasket),
+    jar: mk(G.jar, nJar),
+    rod: mk(G.rod, nRod),
     broom: mk(
       (() => {
         const L: THREE.BufferGeometry[] = [];
@@ -611,7 +714,8 @@ export function createUrukLife(detail: number): UrukLife {
     cCloth = new Uint32Array(N),
     cHair = new Uint32Array(N),
     cHair2 = new Uint32Array(N),
-    cLoad = new Uint32Array(N);
+    cLoad = new Uint32Array(N),
+    cBand = new Uint32Array(N);
   {
     let iM = 0,
       iW = 0,
@@ -647,6 +751,7 @@ export function createUrukLife(detail: number): UrukLife {
         cLoad[i] = LOADC[Math.floor(r() * LOADC.length)]!;
         I.load.setColorAt(iL++, col.setHex(cLoad[i]!));
       }
+      cBand[i] = BAND[(i * 7 + 3) % BAND.length]!;
     });
   }
 
@@ -680,9 +785,14 @@ export function createUrukLife(detail: number): UrukLife {
       });
   });
   const soldierSphere = new THREE.Sphere(new THREE.Vector3(W.CX, W.CY + 4, W.CZ), W.WALL_R + 40);
+  // REVISI v26 (PRAJURIT NYASAR TANPA KAKI): dulu matriks instans bawaan = identitas & count penuh → prajurit yang belum
+  //  pernah diperbarui (di luar jarak pandang) tergambar menumpuk di titik (0,0,0) TANPA KAKI. Kini semua slot diawali
+  //  skala 0 (tersembunyi), count = 0, dan tiap frame instans DIPADATKAN: hanya prajurit terlihat (badan + 2 kaki).
+  const _hide = new THREE.Matrix4().makeScale(0, 0, 0);
   const mkSoldierIM = (geo: THREE.BufferGeometry, count: number) => {
     const m = new THREE.InstancedMesh(geo, gMat, Math.max(1, count));
-    m.count = count;
+    for (let i = 0; i < Math.max(1, count); i++) m.setMatrixAt(i, _hide);
+    m.count = 0;
     m.boundingSphere = soldierSphere;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(m);
@@ -694,6 +804,232 @@ export function createUrukLife(detail: number): UrukLife {
     red: mkSoldierIM(guardGeo(0x8a1c1c, false), patrolSoldiers.length - nBlueS),
     leg: mkSoldierIM(guardLegGeo(), patrolSoldiers.length * 2),
   };
+
+  // ================================================================ REVISI v26: VISUAL KEHIDUPAN KOTA (simulasi di urukCivic)
+  //  penjaga pengejar · rantai Enkidu · hujan Gate of Babylon Gilgamesh · ikon "!" pemberi quest · penanda rumah
+  const CVX = (() => {
+    const root = new THREE.Group();
+    root.name = "uruk-civic";
+    group.add(root);
+    // penjaga pengejar (badan + 2 kaki berayun)
+    const guard = new THREE.Group();
+    guard.add(new THREE.Mesh(guardGeo(0x8a1c1c, false), gMat));
+    const gl: THREE.Object3D[] = [];
+    for (const sd of [-1, 1]) {
+      const pv = new THREE.Group();
+      pv.position.set(sd * 0.1, GUARD_HIP, 0);
+      pv.add(new THREE.Mesh(guardLegGeo(), gMat));
+      guard.add(pv);
+      gl.push(pv);
+    }
+    guard.scale.setScalar(1.08);
+    guard.visible = false;
+    root.add(guard);
+    const add = (c: number, o = 1) =>
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // rantai surgawi: 5 rantai × 14 mata rantai emas (kilau hijau tipis) dari portal emas di tanah
+    const LINKS = 14,
+      CH = 5;
+    const linkGeo = new THREE.TorusGeometry(0.16, 0.045, 5, 10);
+    linkGeo.scale(1, 1.55, 1);
+    const chainMat = new THREE.MeshLambertMaterial({ color: 0xe8bc58, emissive: 0x4a3a08 });
+    const chains = new THREE.InstancedMesh(linkGeo, chainMat, LINKS * CH);
+    chains.frustumCulled = false;
+    chains.count = 0;
+    root.add(chains);
+    const portalGeo = new THREE.RingGeometry(0.55, 1.05, 32);
+    const ePortals = new THREE.InstancedMesh(portalGeo, add(0xffd257, 0.85), CH);
+    ePortals.frustumCulled = false;
+    ePortals.count = 0;
+    root.add(ePortals);
+    const eGlow = glowSprite(0x9affb8, 1, 0);
+    root.add(eGlow);
+    // Gate of Babylon: 18 portal emas di langit + 18 senjata yang menghujam
+    const GN = 18;
+    const gPortals = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1.45, 36), add(0xffd257, 0.9), GN);
+    const gCore = new THREE.InstancedMesh(new THREE.CircleGeometry(0.72, 28), add(0xfff2c0, 0.55), GN);
+    const swordGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, new THREE.BoxGeometry(0.12, 2.2, 0.04), 0xf4f0e6, [0, -1.1, 0]);
+      put(L, cone(0.07, 0.35, 4), 0xffffff, [0, -2.37, 0], [PI, 0, 0]);
+      put(L, new THREE.BoxGeometry(0.55, 0.09, 0.12), 0xe8bc58, [0, 0.02, 0]);
+      put(L, cyl(0.04, 0.04, 0.5, 6), 0x8a5a20, [0, 0.3, 0]);
+      put(L, sph(0.07, 6, 5), 0xffd257, [0, 0.58, 0]);
+      return merge(L);
+    })();
+    const swords = new THREE.InstancedMesh(swordGeo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a2a08 }), GN);
+    for (const m of [gPortals, gCore, swords]) {
+      m.frustumCulled = false;
+      m.count = 0;
+      root.add(m);
+    }
+    const blast = glowSprite(0xffe08a, 1, 0);
+    root.add(blast);
+    // ikon "!" emas di atas pemberi quest + rumah emas kecil di atas penjual / rumah pribadi
+    const bang = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, new THREE.BoxGeometry(0.16, 0.5, 0.16), 0xffd257, [0, 0.42, 0]);
+      put(L, new THREE.BoxGeometry(0.16, 0.16, 0.16), 0xffd257, [0, 0, 0]);
+      return merge(L);
+    })();
+    const hut = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, new THREE.BoxGeometry(0.5, 0.36, 0.5), 0x8affb0, [0, 0, 0]);
+      put(L, cone(0.45, 0.32, 4), 0xffd257, [0, 0.34, 0], [0, PI / 4, 0]);
+      return merge(L);
+    })();
+    const iconMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const CP = civicPlaces();
+    const iconAt = (f: number, s: number, hh: number) => {
+      const [x, z] = W.toWorld(f, s);
+      return new THREE.Vector3(x, Math.max(0, W.exploreFloor(x, z)) + hh, z);
+    };
+    const qIcons = CP.quests.map((q) => {
+      let f = q.at[0],
+        sv = q.at[1];
+      if (q.id === "vendor") {
+        const st = LY.stalls[0]!;
+        f = st.f - Math.cos(st.yaw) * 0.3;
+        sv = st.s - Math.sin(st.yaw) * 0.3;
+      } else if (q.id === "siduri") {
+        f = W.PALACE.siduri.f;
+        sv = W.PALACE.siduri.s;
+      }
+      const m = new THREE.Mesh(bang, iconMat);
+      m.position.copy(iconAt(f, sv, 2.75));
+      if (q.id === "siduri") m.position.y = W.PALACE.floorY + 0.6 + 2.75;
+      m.visible = false;
+      root.add(m);
+      return m;
+    });
+    const hIcon = new THREE.Mesh(hut, iconMat);
+    hIcon.visible = false;
+    root.add(hIcon);
+    const _cm = new THREE.Matrix4(),
+      _cq = new THREE.Quaternion(),
+      _cv = new THREE.Vector3(),
+      _cs = new THREE.Vector3(1, 1, 1),
+      _ce = new THREE.Euler();
+    return {
+      update(t: number, dt: number, cam: THREE.Vector3) {
+        const V = civicView;
+        // penjaga
+        const gv = V.guard;
+        guard.visible = !!gv;
+        if (gv) {
+          const y = Math.max(0, W.exploreFloor(gv.x, gv.z));
+          guard.position.set(gv.x, y >= W.BLOCK ? 0 : y, gv.z);
+          guard.rotation.y = gv.yaw;
+          const run = gv.run >= 0,
+            ph = t * (run ? 11 : 0);
+          for (let k = 0; k < 2; k++) gl[k]!.rotation.x = run ? Math.sin(ph + k * PI) * 0.75 : 0;
+          guard.rotation.x = run ? 0.12 : 0;
+        }
+        // rantai Enkidu
+        const ev = V.enk;
+        if (ev) {
+          const py = Math.max(0, W.exploreFloor(ev.px, ev.pz));
+          const grow = Math.min(1, ev.t / 0.9);
+          let li = 0;
+          for (let c = 0; c < CH; c++) {
+            const a = (c / CH) * TAU + 0.4,
+              bx = ev.px + Math.cos(a) * 3.2,
+              bz = ev.pz + Math.sin(a) * 3.2;
+            _cv.set(bx, py + 0.06, bz);
+            _cq.setFromEuler(_ce.set(-PI / 2, 0, 0));
+            _cm.compose(_cv, _cq, _cs.setScalar(0.6 + grow * 0.5 + Math.sin(t * 6 + c) * 0.05));
+            ePortals.setMatrixAt(c, _cm);
+            // rantai melengkung dari portal ke tubuh pemain, membelit (ujung berputar mengelilingi badan)
+            const n = Math.round(LINKS * grow);
+            for (let k = 0; k < n; k++) {
+              const u = (k + 0.5) / LINKS,
+                wrap = a + u * 2.4 + t * 1.5,
+                tx = ev.px + Math.cos(wrap) * 0.55,
+                tz = ev.pz + Math.sin(wrap) * 0.55;
+              const x = bx + (tx - bx) * u,
+                z = bz + (tz - bz) * u,
+                y = py + 0.2 + u * 1.35 + Math.sin(u * PI) * 0.9;
+              _cq.setFromEuler(_ce.set(u * 1.6 + Math.sin(t * 4 + k) * 0.08, a + k * (PI / 2), 0));
+              _cm.compose(_cv.set(x, y, z), _cq, _cs.setScalar(1));
+              chains.setMatrixAt(li++, _cm);
+            }
+          }
+          chains.count = li;
+          ePortals.count = CH;
+          chains.instanceMatrix.needsUpdate = ePortals.instanceMatrix.needsUpdate = true;
+          eGlow.position.set(ev.px, py + 1.1, ev.pz);
+          eGlow.scale.set(4, 5, 1);
+          eGlow.material.opacity = 0.35 + Math.sin(t * 5) * 0.1;
+        } else if (chains.count || ePortals.count) {
+          chains.count = ePortals.count = 0;
+          eGlow.material.opacity = 0;
+        }
+        // Gate of Babylon
+        const gb = V.gob;
+        if (gb) {
+          const py = Math.max(0, W.exploreFloor(gb.x, gb.z));
+          const open = Math.min(1, gb.t / 0.8);
+          const bx = cam.x - gb.x,
+            bz = cam.z - gb.z,
+            bl = Math.hypot(bx, bz) || 1;
+          // portal tersusun di busur langit di belakang pemain (menghadap kamera)
+          for (let k = 0; k < GN; k++) {
+            const u = (k / (GN - 1)) * 2 - 1,
+              side = Math.atan2(-bx / bl, -bz / bl) + u * 1.15;
+            const R = 13 + (k % 3) * 2.2,
+              hy = 13 + Math.abs(u) * -3 + (k % 2) * 3.5;
+            const x = gb.x + Math.sin(side) * R,
+              z = gb.z + Math.cos(side) * R,
+              y = py + hy;
+            _cv.set(x, y, z);
+            _cq.setFromRotationMatrix(_cm.lookAt(_cv, _cv.clone().set(gb.x, py + 1, gb.z), _up));
+            _cm.compose(_cv, _cq, _cs.setScalar(open * (0.9 + (k % 3) * 0.15)));
+            gPortals.setMatrixAt(k, _cm);
+            gCore.setMatrixAt(k, _cm);
+            // senjata melesat dari portal ke sekitar pemain (siklus 0.55 dtk, fase per portal)
+            const cyc = ((gb.t * 1.8 + k * 0.137) % 1 + 1) % 1;
+            const tx = gb.x + Math.sin(k * 2.3) * 2.2,
+              tz = gb.z + Math.cos(k * 1.7) * 2.2;
+            const w = gb.t < 0.7 ? 0 : cyc;
+            const sx = x + (tx - x) * w,
+              sy = y + (py + 0.3 - y) * w,
+              sz = z + (tz - z) * w;
+            _cv.set(sx, sy, sz);
+            const dir = new THREE.Vector3(tx - x, py + 0.3 - y, tz - z).normalize();
+            _cq.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+            _cm.compose(_cv, _cq, _cs.setScalar(gb.t < 0.7 ? 0 : 1.15));
+            swords.setMatrixAt(k, _cm);
+          }
+          gPortals.count = gCore.count = swords.count = GN;
+          gPortals.instanceMatrix.needsUpdate = gCore.instanceMatrix.needsUpdate = swords.instanceMatrix.needsUpdate = true;
+          (gPortals.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(t * 7) * 0.15;
+          blast.position.set(gb.x, py + 0.8, gb.z);
+          blast.scale.setScalar(5 + Math.sin(t * 22) * 1.4);
+          blast.material.opacity = gb.t < 0.7 ? 0 : 0.55 + Math.sin(t * 31) * 0.25;
+        } else if (gPortals.count) {
+          gPortals.count = gCore.count = swords.count = 0;
+          blast.material.opacity = 0;
+        }
+        // ikon quest & rumah (hanya selama Jelajah: civicView.givers kosong di luar Jelajah)
+        for (let k = 0; k < qIcons.length; k++) {
+          const m = qIcons[k]!,
+            on = !!V.givers[k]?.on;
+          m.visible = on && m.position.distanceToSquared(cam) < 140 * 140;
+          if (m.visible) {
+            m.rotation.y = t * 1.6;
+            m.position.y += Math.sin(t * 2.2 + k) * 0.004;
+          }
+        }
+        const hp = V.house ?? V.seller;
+        hIcon.visible = !!hp && (cam.x - hp[0]) ** 2 + (cam.z - hp[1]) ** 2 < 140 * 140;
+        if (hp && hIcon.visible) {
+          hIcon.position.set(hp[0], CY + 3.1 + Math.sin(t * 2) * 0.08, hp[1]);
+          hIcon.rotation.y = t * 0.8;
+        }
+        void dt;
+      },
+    };
+  })();
 
   // ================================================================ KERETA KUDA
   const CP = cartParts(),
@@ -991,7 +1327,8 @@ export function createUrukLife(detail: number): UrukLife {
   const [throneX, throneZ] = W.toWorld(PL.throne.f, PL.throne.s);
   const [cityCX, cityCZ] = W.toWorld(0, 0);
   const instList = Object.values(I);
-  const colList = [I.head, I.leg, I.arm, I.gown, I.hairW, I.kilt, I.hairM, I.beard, I.load];
+  const colList = [I.head, I.leg, I.arm, I.gown, I.hairW, I.kilt, I.hairM, I.beard, I.load, I.band];
+  const crowdXZ = new Float32Array(512);
   const visIdx = new Int32Array(Math.max(1, N)).fill(-1);
   let lastCN = -1;
   /** REVISI v25: titik (x,z) terlihat kamera? (dekat = selalu; selain itu di dalam kerucut pandang ±115° yang longgar) */
@@ -1033,7 +1370,8 @@ export function createUrukLife(detail: number): UrukLife {
         sid.update(t, kingHolder.position);
       }
       gp.update(t, cam);
-      enk.update(t, dt, cam);
+      enk.update(t, dt, cam, civicView.enk);
+      CVX.update(t, dt, cam);
       for (let i = 0; i < guards.length; i++) guards[i]!.rotation.z = Math.sin(t * 0.9 + i) * 0.008;
 
       // REVISI NPC (CEKET-CEKET): dulu seluruh NPC hanya dihitung 40×/detik & NPC > 48 m dibekukan total → tampak
@@ -1045,7 +1383,8 @@ export function createUrukLife(detail: number): UrukLife {
       // --- patroli prajurit
       let si = 0,
         iBlue = 0,
-        iRed = 0;
+        iRed = 0,
+        iLeg = 0;
       for (const p of patrolSoldiers) {
         const path = patrolP[p.p]!;
         p.u += p.sp * step * p.dir;
@@ -1059,10 +1398,10 @@ export function createUrukLife(detail: number): UrukLife {
         }
         const q = pathAt(path, p.u, p.dir);
         p.yaw = angLerp(p.yaw, q.yaw, Math.min(1, step * 5));
-        slot = si;
-        const idx = si++,
+        slot = si++;
+        if (!seen(q.x, q.z, FAR_UNIT2)) continue; // tak terlihat: TIDAK digambar (gerak tetap berjalan)
+        const idx = iLeg++,
           bi = p.blue ? iBlue++ : iRed++;
-        if (!seen(q.x, q.z, FAR_UNIT2)) continue; // tak terlihat: matriks dilewati (gerak tetap berjalan)
         // langkah: 1 siklus kaki = 2 langkah ±0.5 m → fase = jarak / 0.16 (kaki menapak, tidak meluncur)
         const ph = p.u / 0.16 + p.ph;
         const sw = Math.sin(ph) * 0.45;
@@ -1081,7 +1420,15 @@ export function createUrukLife(detail: number): UrukLife {
           SOL.leg.setMatrixAt(idx * 2 + k, _r);
         }
       }
-      SOL.blue.instanceMatrix.needsUpdate = SOL.red.instanceMatrix.needsUpdate = SOL.leg.instanceMatrix.needsUpdate = true;
+      SOL.blue.count = iBlue;
+      SOL.red.count = iRed;
+      SOL.leg.count = iLeg * 2;
+      for (const m of [SOL.blue, SOL.red, SOL.leg])
+        if (m.count > 0) {
+          m.instanceMatrix.clearUpdateRanges();
+          m.instanceMatrix.addUpdateRange(0, m.count * 16);
+          m.instanceMatrix.needsUpdate = true;
+        }
 
       // --- kereta kuda
       for (const c of carts) {
@@ -1114,6 +1461,10 @@ export function createUrukLife(detail: number): UrukLife {
         iL = 0,
         iB = 0,
         iS = 0,
+        iBd = 0,
+        iBk = 0,
+        iJ = 0,
+        iRd = 0,
         cN = 0;
       // REVISI v24 (GPU): warna instans hanya ditulis ulang bila daftar warga terlihat BERUBAH (masuk/keluar jarak pandang)
       let colDirty = !primed;
@@ -1197,6 +1548,15 @@ export function createUrukLife(detail: number): UrukLife {
         } else if (n.kind === 1) {
           armExtra = -0.5 - Math.max(0, Math.sin(t * 1.3 + n.ph)) * 0.8;
           bob = Math.sin(t * 1.1 + n.ph) * 0.005;
+        } else if (n.kind === 7) {
+          // nelayan: kedua tangan menggenggam joran ke depan, sesekali menyentak tali
+          const jerk = Math.max(0, Math.sin(t * 0.45 + n.ph) - 0.93) * 9;
+          armExtra = -1.1 - jerk * 0.25;
+          n.bend = 0.1 + jerk * 0.05;
+        } else if (n.kind === 8) {
+          // pemberi quest: berdiri tegak, melambai memanggil pemain
+          armExtra = -0.15;
+          bob = Math.sin(t * 1.2 + n.ph) * 0.006;
         } else {
           n.bend = 0.7 + Math.sin(t * 0.9 + n.ph) * 0.25;
           armExtra = -0.9 - Math.sin(t * 1.8 + n.ph) * 0.35;
@@ -1207,6 +1567,10 @@ export function createUrukLife(detail: number): UrukLife {
         //  matriks lamanya tetap digambar di posisi beku → ratusan ribu segitiga terbuang tiap frame)
         if (!seen(n.x, n.z)) continue;
         const ci = cN++;
+        if (ci < 256) {
+          crowdXZ[ci * 2] = n.x;
+          crowdXZ[ci * 2 + 1] = n.z;
+        }
         if (visIdx[ci] !== i) {
           visIdx[ci] = i;
           colDirty = true;
@@ -1226,6 +1590,7 @@ export function createUrukLife(detail: number): UrukLife {
             I.beard.setColorAt(iM, col.setHex(cHair[i]!));
           }
           if (n.load) I.load.setColorAt(iL, col.setHex(cLoad[i]!));
+          if (n.band) I.band.setColorAt(iBd, col.setHex(cBand[i]!));
         }
         const s = n.sc;
         _q.setFromAxisAngle(_up, n.yaw);
@@ -1249,6 +1614,22 @@ export function createUrukLife(detail: number): UrukLife {
         I.head.setMatrixAt(ci, _m2);
         I.face.setMatrixAt(ci, _m2);
         if (n.load) I.load.setMatrixAt(iL++, _m2);
+        if (n.band) I.band.setMatrixAt(iBd++, _m2);
+        if (n.kind === 2 || n.kind === 7) {
+          // keranjang gandum / ikan di tanah, di samping kaki
+          _r.copy(_m).multiply(_t.makeTranslation(0.5, 0, n.kind === 7 ? -0.35 : 0.3));
+          I.basket.setMatrixAt(iBk++, _r);
+        }
+        if (n.kind === 7) {
+          _r.copy(_m2)
+            .multiply(_t.makeTranslation(0, 1.08, 0.5))
+            .multiply(_t.makeRotationX(0.9 + Math.sin(t * 0.8 + n.ph) * 0.04));
+          I.rod.setMatrixAt(iRd++, _r);
+        }
+        if (n.jar) {
+          _r.copy(_m2).multiply(_t.makeTranslation(0.33, 0.98, 0.06));
+          I.jar.setMatrixAt(iJ++, _r);
+        }
         if (n.kind === 5) {
           // sapu diayun kiri-kanan di depan kaki
           // REVISI v23: sapu DIGENGGAM — gagang melewati tangan (±1 m di depan dada), ujung ijuk menyapu tanah di depan
@@ -1267,7 +1648,16 @@ export function createUrukLife(detail: number): UrukLife {
             .multiply(_t.makeTranslation(sd * 0.1, 0.55, 0))
             .multiply(_t.makeRotationX(sd * sw));
           I.leg.setMatrixAt(ci * 2 + k, legM);
-          const armSw = n.load && k === 0 ? -2.8 : -sd * sw * 0.8 + armExtra;
+          const armSw =
+            n.load && k === 0
+              ? -2.8
+              : n.jar && k === 0
+                ? -0.12
+                : n.kind === 8 && k === 0
+                  ? -2.4 + Math.sin(t * 5 + n.ph) * 0.35
+                  : n.kind === 7
+                    ? armExtra
+                    : -sd * sw * 0.8 + armExtra;
           const armM = _r
             .copy(_m2)
             .multiply(_t.makeTranslation(sd * 0.25, 1.38, 0))
@@ -1283,6 +1673,12 @@ export function createUrukLife(detail: number): UrukLife {
       I.load.count = iL;
       I.broom.count = iB;
       I.sash.count = iS;
+      I.band.count = iBd;
+      I.basket.count = iBk;
+      I.jar.count = iJ;
+      I.rod.count = iRd;
+      // REVISI v26: posisi warga terlihat → simulasi kota (memukul warga / skill sembarangan)
+      setCivicCrowd(crowdXZ, Math.min(cN, 256));
       // REVISI v24 (GPU): upload hanya bagian buffer yang terpakai & hanya untuk mesh yang punya instans (count > 0);
       //  warna hanya diunggah bila daftar warga terlihat berubah (bukan tiap frame)
       if (cN !== lastCN) colDirty = true;
