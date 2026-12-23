@@ -47,10 +47,16 @@ export function noiseP(seed: number) {
 
 // ---------------------------------------------------------------- POHON KURMA HD
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _sd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-export function palm(L: THREE.BufferGeometry[], x: number, y0: number, z: number, h: number, r: () => number, rich = 1) {
+/**
+ * REVISI v24 (SEGITIGA): batang 8×6 (dulu 14×7), pelepah 6 ruas (dulu 11), 10–13 pelepah tergambar (sirip sedikit lebih
+ * lebar agar tajuk tetap rimbun) & tandan kurma = 1 oktahedron per tandan (dulu 6 bola mikro) → ±70% lebih hemat.
+ * Urutan pemanggilan r() TIDAK diubah (pelepah yang dilewati tetap "mengundi") → tata letak pohon/objek lain identik.
+ * `far` = pohon jauh (padang luar tembok & tepi danau oasis): batang 6×5, pelepah 5 ruas, 8–9 pelepah, tanpa tandan.
+ */
+export function palm(L: THREE.BufferGeometry[], x: number, y0: number, z: number, h: number, r: () => number, rich = 1, far = false) {
   const lean = 0.18 + r() * 0.42, la = r() * TAU, lx = Math.cos(la), lz = Math.sin(la);
   // --- batang: tabung melengkung mulus (pangkal mengembang), cincin bekas pelepah bergantian warna
-  const SEG = 14, SIDES = 7, pos: number[] = [], col: number[] = [];
+  const SEG = far ? 6 : 8, SIDES = far ? 5 : 6, pos: number[] = [], col: number[] = [];
   const C1 = new THREE.Color(0x6b5236), C2 = new THREE.Color(0x4f3c27), CB = new THREE.Color(0x3a2c1d);
   const ctr = (s: number): [number, number, number] => { const b = lean * h * s * s * 0.55; return [x + lx * b, y0 + s * h, z + lz * b]; };
   const rad = (s: number) => 0.36 * (1 - 0.42 * s) + 0.22 * Math.max(0, 1 - s * 7);
@@ -67,24 +73,28 @@ export function palm(L: THREE.BufferGeometry[], x: number, y0: number, z: number
   }
   put(L, triGeo(pos, col), 0);
   const top = ctr(1);
-  put(L, sph(0.46, 8, 6), 0x3e3020, [top[0], top[1] + 0.05, top[2]], Z, [1, 0.8, 1]);
+  put(L, far ? sph(0.46, 5, 4) : sph(0.46, 7, 5), 0x3e3020, [top[0], top[1] + 0.05, top[2]], Z, [1, 0.8, 1]);
   // --- pelepah: rachis melengkung terkulai + anak daun sirip kiri-kanan
   const nF = Math.round((rich >= 1 ? 16 + r() * 4 : 13 + r() * 3) * Math.min(1, rich));   // REVISI v21: tajuk lebih rimbun (HD)
   const fp: number[] = [], fc: number[] = [];
   const G1 = new THREE.Color(0x24552c), G2 = new THREE.Color(0x1b4424), G3 = new THREE.Color(0x2f6a33), GY = new THREE.Color(0x6a6a2a), GD = new THREE.Color(0x0f2a16);
+  // pelepah yang benar-benar digambar (tersebar merata di keliling tajuk)
+  const keep = Math.min(nF, far ? Math.max(8, Math.min(9, Math.round(nF * 0.5))) : Math.max(10, Math.min(13, Math.round(nF * 0.68))));
+  const fill = Math.min(1.3, Math.sqrt(nF / Math.max(1, keep)));   // sirip lebih lebar = kerapatan tajuk terjaga
   for (let f = 0; f < nF; f++) {
     const a = (f / nF) * TAU + r() * 0.35, tier = f % 3;
     const e0 = tier === 0 ? 0.75 + r() * 0.3 : tier === 1 ? 0.3 + r() * 0.25 : -0.05 + r() * 0.2;   // pelepah muda tegak, tua terkulai
     const len = 3.0 + r() * 1.6 + (tier === 2 ? 0.4 : 0), droop = 1.5 + r() * 0.7 + tier * 0.35;
     const base = tier === 2 && r() < 0.5 ? GY : tier === 0 ? G3 : r() < 0.5 ? G1 : G2;
-    const N = 11, step = len / N;
+    if (Math.floor(((f + 1) * keep) / nF) === Math.floor((f * keep) / nF)) continue;
+    const N = far ? 5 : 6, step = len / N;
     _a.set(top[0], top[1], top[2]);
     for (let i = 0; i < N; i++) {
       const t = i / N, el = e0 - droop * Math.pow(t, 1.4);
       _d.set(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
       _b.copy(_a).addScaledVector(_d, step);
       _sd.crossVectors(_d, _up).normalize();
-      const w = 0.95 * Math.sin(PI * (0.12 + 0.88 * t)) * (1 - t * 0.35), sag = 0.45 * w;
+      const w = 0.95 * fill * Math.sin(PI * (0.12 + 0.88 * t)) * (1 - t * 0.35), sag = 0.45 * w;
       for (const side of [-1, 1]) {
         const tx = _a.x + _sd.x * w * side + _d.x * step * 0.9, ty = _a.y - sag + _d.y * step * 0.9, tz = _a.z + _sd.z * w * side + _d.z * step * 0.9;
         // sirip = dua segitiga (pangkal di rachis, ujung meruncing ke luar & turun)
@@ -103,7 +113,9 @@ export function palm(L: THREE.BufferGeometry[], x: number, y0: number, z: number
   const nB = 2 + Math.floor(r() * 3);
   for (let k = 0; k < nB; k++) {
     const a = r() * TAU, bx = top[0] + Math.cos(a) * 0.45, bz = top[2] + Math.sin(a) * 0.45;
-    for (let j = 0; j < 6; j++) put(L, sph(0.11, 5, 4), j % 2 ? 0x7a3a14 : 0x9a5a1c, [bx + (r() - 0.5) * 0.3, top[1] - 0.45 - r() * 0.45, bz + (r() - 0.5) * 0.3]);
+    // 1 oktahedron per tandan (r() tetap diundi 6×3 kali seperti dulu → tata letak lain tidak bergeser)
+    let sy = 0; for (let j = 0; j < 6; j++) { r(); sy += r(); r(); }
+    if (!far) put(L, new THREE.OctahedronGeometry(0.3, 0), k % 2 ? 0x7a3a14 : 0x9a5a1c, [bx, top[1] - 0.45 - (sy / 6) * 0.45 - 0.1, bz], [0, a, 0], [1, 1.35, 1]);
   }
 }
 
