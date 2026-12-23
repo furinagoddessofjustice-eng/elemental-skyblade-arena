@@ -26,10 +26,15 @@ it("REVISI v26: scene warga + hukuman kota dibangun tanpa error & tanpa instans 
   civicOffense(c, "assault", x, z);
   civicSyncView(c, x, z, 0);
   L.update(1, 0.1, cam, 0, 1);
-  for (let k = 0; k < 3; k++) civicOffense(c, "assault", x, z);
+  for (let k = 0; k < 3; k++) {
+    c.escT = 5;
+    civicOffense(c, "assault", x, z);
+  }
   civicSyncView(c, x, z, 0);
   L.update(1.2, 0.1, cam, 0, 1);
+  c.escT = 5;
   civicOffense(c, "assault", x, z);
+  expect(c.punish?.by).toBe("gilgamesh");
   c.punish!.t = 2;
   civicSyncView(c, x, z, 0);
   L.update(1.4, 0.1, cam, 0, 1);
