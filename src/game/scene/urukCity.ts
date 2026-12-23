@@ -296,8 +296,23 @@ export function buildUrukCity(
           b2 = a + NV;
         if (!keep[a] || !keep[a + 1] || !keep[b2] || !keep[b2 + 1]) continue;
         if (cutV[a] || cutV[a + 1] || cutV[b2] || cutV[b2 + 1]) continue;
-        const o = desert && outer[a] && outer[a + 1] && outer[b2] && outer[b2 + 1];
-        (o ? oIdx : idx).push(a, b2 + 1, b2, a, a + 1, b2 + 1);
+        // REVISI v26 (TEPI LADANG ↔ GURUN): dulu satu petak masuk gurun hanya bila KEEMPAT sudutnya gurun, dengan diagonal
+        //  tetap → batas berupa tangga bergerigi & segitiga tajam. Kini tiap SEGITIGA diklasifikasi sendiri dan diagonal
+        //  dipilih agar sudut non-gurun terisolasi → batas mengikuti garis diagonal halus.
+        const alt = !!desert && !outer[a] !== !outer[b2 + 1] && !!outer[a + 1] && !!outer[b2];
+        const tris: [number, number, number][] = alt
+          ? [
+              [a, a + 1, b2],
+              [a + 1, b2 + 1, b2],
+            ]
+          : [
+              [a, b2 + 1, b2],
+              [a, a + 1, b2 + 1],
+            ];
+        for (const [p0, p1, p2] of tris) {
+          const o = !!desert && !!outer[p0] && !!outer[p1] && !!outer[p2];
+          (o ? oIdx : idx).push(p0, p1, p2);
+        }
       }
     // REVISI URUK HD v5 (PASIR BEDA DENGAN GURUN ARENA ENKIDU): pasir luar tembok kini memakai material & warna gurun
     // arena yang sama persis (warna siang/malam dipanggang, detail pasir & riak angin) → tidak ada lagi sambungan warna.
