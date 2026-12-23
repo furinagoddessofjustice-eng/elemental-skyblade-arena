@@ -2,64 +2,163 @@
 import { useEffect, useRef, useState } from "react";
 import { L } from "./i18nGame";
 import { useSettings } from "./settings";
-import { Activity, ChevronDown, ChevronUp, Dumbbell, Eye, EyeOff, LogOut, Map as MapIcon, Moon, RefreshCw, RotateCcw, Shield, Swords, Target, Zap } from "lucide-react";
-import { CX, CZ, PALACE, riverPath, toWorld, WALL_R, EXPLORE_R, OASIS_R, CDX, CDZ, GATE_D } from "./urukWorld";
-import { ARENA_NAMES, ENKIDU, GYM_BOSS_STAGES, HEROES, bossDef, bossType, worldArena } from "./rules";
+import {
+  Activity,
+  Ban,
+  ChevronDown,
+  ChevronUp,
+  Coins,
+  Dumbbell,
+  Eye,
+  EyeOff,
+  Home,
+  LogOut,
+  Map as MapIcon,
+  Moon,
+  RefreshCw,
+  RotateCcw,
+  ScrollText,
+  Shield,
+  Siren,
+  Swords,
+  Target,
+  Zap,
+} from "lucide-react";
+import {
+  CX,
+  CZ,
+  PALACE,
+  riverPath,
+  toWorld,
+  WALL_R,
+  EXPLORE_R,
+  OASIS_R,
+  CDX,
+  CDZ,
+  GATE_D,
+} from "./urukWorld";
+import {
+  ARENA_NAMES,
+  ENKIDU,
+  GYM_BOSS_STAGES,
+  HEROES,
+  bossDef,
+  bossType,
+  worldArena,
+} from "./rules";
 import { useHud, type PracticeHud } from "./store";
-import { beginPractice, beginWorldBoss, leavePractice, practiceAI, practiceAuto, practiceBossReset, practiceClashButton, practiceClashStart, practiceMode, practiceReset, practiceSkill, practiceTele } from "./Game";
+import {
+  beginPractice,
+  beginWorldBoss,
+  leavePractice,
+  practiceAI,
+  practiceAuto,
+  practiceBossReset,
+  practiceCivic,
+  practiceClashButton,
+  practiceClashStart,
+  practiceMode,
+  practiceReset,
+  practiceSkill,
+  practiceTele,
+} from "./Game";
 import { withLoading } from "./loading";
 
-const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("id-ID");
+const fmt = (n: number) =>
+  n >= 1e6
+    ? `${(n / 1e6).toFixed(2)}M`
+    : n >= 1e4
+      ? `${(n / 1e3).toFixed(1)}K`
+      : Math.round(n).toLocaleString("id-ID");
 
 /** Isi panel "ARENA LATIHAN" di lobby. */
 export function PracticePanel() {
   useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const party = useHud((s) => s.party);
   const gil = party.includes(4);
-  const go = (mode: "dummy" | "duel") => withLoading(L("Arena Latihan · Oasis Malam"), L(mode === "dummy" ? "Enkidu · Samsak" : "Enkidu · Duel"), () => beginPractice(mode));
+  const go = (mode: "dummy" | "duel") =>
+    withLoading(
+      L("Arena Latihan · Oasis Malam"),
+      L(mode === "dummy" ? "Enkidu · Samsak" : "Enkidu · Duel"),
+      () => beginPractice(mode),
+    );
   return (
     <div className="flex flex-col gap-3 text-primary-foreground">
       <div className="rounded-2xl border border-emerald-300/30 bg-linear-to-br from-emerald-900/50 via-ink/70 to-indigo-950/70 p-3">
-        <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-emerald-200 uppercase"><Moon className="size-3.5" /> {L("Padang Pasir · Oasis Malam")}</p>
-        <p className="mt-1 font-display text-base font-black leading-tight">{L("Enkidu — Rantai Surgawi")}</p>
+        <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-emerald-200 uppercase">
+          <Moon className="size-3.5" /> {L("Padang Pasir · Oasis Malam")}
+        </p>
+        <p className="mt-1 font-display text-base font-black leading-tight">
+          {L("Enkidu — Rantai Surgawi")}
+        </p>
         <p className="mt-1 text-[11px] leading-snug text-primary-foreground/75">
-          {L("Arena kosong 5× lebih luas dari arena biasa. Bukan bagian story — progres chapter tidak berubah. Semua hero bisa menguji damage maksimalnya di sini.")}
+          {L(
+            "Arena kosong 5× lebih luas dari arena biasa. Bukan bagian story — progres chapter tidak berubah. Semua hero bisa menguji damage maksimalnya di sini.",
+          )}
         </p>
         {gil && (
           <p className="mt-2 rounded-lg border border-[#ffd257]/50 bg-[#ffd257]/10 px-2 py-1.5 text-[10px] font-bold text-[#ffe08a]">
-            {L("Gilgamesh di party: FULL POWER (damage ×1.5, cooldown & Energi Ea lebih cepat). Enkidu jauh lebih tebal dan agresif saat duel.")}
+            {L(
+              "Gilgamesh di party: FULL POWER (damage ×1.5, cooldown & Energi Ea lebih cepat). Enkidu jauh lebih tebal dan agresif saat duel.",
+            )}
           </p>
         )}
       </div>
-      <button type="button" onClick={() => go("dummy")}
-        className="flex items-center gap-3 rounded-xl border border-holy/60 bg-holy/15 px-3 py-3 text-left active:scale-[0.98]">
+      <button
+        type="button"
+        onClick={() => go("dummy")}
+        className="flex items-center gap-3 rounded-xl border border-holy/60 bg-holy/15 px-3 py-3 text-left active:scale-[0.98]"
+      >
         <Target className="size-6 shrink-0 text-holy" />
         <span className="min-w-0">
-          <span className="block font-display text-sm font-black tracking-wider">{L("SAMSAK ENKIDU")}</span>
-          <span className="block text-[10px] text-primary-foreground/70">{L("Enkidu diam. Damage dihitung, HP-nya tidak berkurang.")}</span>
+          <span className="block font-display text-sm font-black tracking-wider">
+            {L("SAMSAK ENKIDU")}
+          </span>
+          <span className="block text-[10px] text-primary-foreground/70">
+            {L("Enkidu diam. Damage dihitung, HP-nya tidak berkurang.")}
+          </span>
         </span>
       </button>
-      <button type="button" onClick={() => go("duel")}
-        className="flex items-center gap-3 rounded-xl border border-red-400/60 bg-red-500/15 px-3 py-3 text-left active:scale-[0.98]">
+      <button
+        type="button"
+        onClick={() => go("duel")}
+        className="flex items-center gap-3 rounded-xl border border-red-400/60 bg-red-500/15 px-3 py-3 text-left active:scale-[0.98]"
+      >
         <Swords className="size-6 shrink-0 text-red-300" />
         <span className="min-w-0">
-          <span className="block font-display text-sm font-black tracking-wider">{L("AJAK DUEL ENKIDU")}</span>
-          <span className="block text-[10px] text-primary-foreground/70">{L("Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 8× World Boss.")}</span>
+          <span className="block font-display text-sm font-black tracking-wider">
+            {L("AJAK DUEL ENKIDU")}
+          </span>
+          <span className="block text-[10px] text-primary-foreground/70">
+            {L(
+              "Gym Mode: 12 skill dalam 3 fase · Babylon Rain · Rantai Hidup · Enuma Elish: Pilar Penciptaan. HP 8× World Boss.",
+            )}
+          </span>
         </span>
       </button>
       {/* REVISI v25: aset WORLD BOSS dimigrasikan ke GYM — pilih lawan, tidak harus Enkidu saja */}
-      <p className="mt-1 flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-holy uppercase"><Shield className="size-3.5" /> {L("Lawan World Boss")}</p>
+      <p className="mt-1 flex items-center gap-1.5 text-[9px] font-bold tracking-[0.28em] text-holy uppercase">
+        <Shield className="size-3.5" /> {L("Lawan World Boss")}
+      </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {GYM_BOSS_STAGES.map((stage) => {
           const boss = bossDef(bossType(stage));
           const arena = L(ARENA_NAMES[worldArena(stage)] ?? "");
           return (
-            <button key={stage} type="button" onClick={() => withLoading(boss.name, arena, () => beginWorldBoss(stage))}
-              className="flex items-center gap-3 rounded-xl border border-primary-foreground/25 bg-primary-foreground/5 px-3 py-2.5 text-left active:scale-[0.98]">
+            <button
+              key={stage}
+              type="button"
+              onClick={() => withLoading(boss.name, arena, () => beginWorldBoss(stage))}
+              className="flex items-center gap-3 rounded-xl border border-primary-foreground/25 bg-primary-foreground/5 px-3 py-2.5 text-left active:scale-[0.98]"
+            >
               <Swords className="size-5 shrink-0 text-holy" />
               <span className="min-w-0">
-                <span className="block font-display text-[13px] font-black tracking-wider">{boss.name}</span>
-                <span className="block truncate text-[10px] text-primary-foreground/65">{arena}</span>
+                <span className="block font-display text-[13px] font-black tracking-wider">
+                  {boss.name}
+                </span>
+                <span className="block truncate text-[10px] text-primary-foreground/65">
+                  {arena}
+                </span>
               </span>
             </button>
           );
@@ -75,8 +174,14 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
   const critRate = p.hits ? Math.round((p.crits / p.hits) * 100) : 0;
   const row = (label: string, value: string, strong = false) => (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[9px] tracking-wider text-primary-foreground/60 uppercase">{label}</span>
-      <span className={`font-display tabular-nums ${strong ? "text-sm font-black text-holy" : "text-[11px] font-bold"}`}>{value}</span>
+      <span className="text-[9px] tracking-wider text-primary-foreground/60 uppercase">
+        {label}
+      </span>
+      <span
+        className={`font-display tabular-nums ${strong ? "text-sm font-black text-holy" : "text-[11px] font-bold"}`}
+      >
+        {value}
+      </span>
     </div>
   );
   return (
@@ -95,26 +200,57 @@ export function PracticeMeter({ p }: { p: PracticeHud }) {
         <div className="mt-1 border-t border-primary-foreground/10 pt-1">
           {p.top.map((t) => (
             <div key={t.hero} className="flex justify-between text-[9px]">
-              <span className="truncate text-primary-foreground/75">{HEROES[t.hero]?.name ?? "?"}</span>
-              <span className="tabular-nums">{p.total ? Math.round((t.dmg / p.total) * 100) : 0}%</span>
+              <span className="truncate text-primary-foreground/75">
+                {HEROES[t.hero]?.name ?? "?"}
+              </span>
+              <span className="tabular-nums">
+                {p.total ? Math.round((t.dmg / p.total) * 100) : 0}%
+              </span>
             </div>
           ))}
         </div>
       )}
-      {p.mode === "duel" && <p className="mt-1 text-center text-[9px] text-primary-foreground/70">{L("Menang")} {p.wins} · {L("Kalah")} {p.losses}</p>}
+      {p.mode === "duel" && (
+        <p className="mt-1 text-center text-[9px] text-primary-foreground/70">
+          {L("Menang")} {p.wins} · {L("Kalah")} {p.losses}
+        </p>
+      )}
       <div className="mt-1.5 grid grid-cols-2 gap-1">
-        <button type="button" onClick={practiceReset} className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95">
+        <button
+          type="button"
+          onClick={practiceReset}
+          className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95"
+        >
           <RotateCcw className="size-3" /> RESET
         </button>
-        <button type="button" onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
-          className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}>
-          {p.mode === "dummy" ? <><Swords className="size-3" /> DUEL</> : <><Dumbbell className="size-3" /> {L("SAMSAK")}</>}
+        <button
+          type="button"
+          onClick={() => practiceMode(p.mode === "dummy" ? "duel" : "dummy")}
+          className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.mode === "dummy" ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-holy/60 bg-holy/15 text-holy"}`}
+        >
+          {p.mode === "dummy" ? (
+            <>
+              <Swords className="size-3" /> DUEL
+            </>
+          ) : (
+            <>
+              <Dumbbell className="size-3" /> {L("SAMSAK")}
+            </>
+          )}
         </button>
-        <button type="button" onClick={leavePractice} className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
+        <button
+          type="button"
+          onClick={leavePractice}
+          className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-primary-foreground/20 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95"
+        >
           <LogOut className="size-3" /> {L("KELUAR ARENA")}
         </button>
       </div>
-      {p.gil && <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold text-[#ffd257]"><Zap className="size-3" /> GILGAMESH FULL POWER</p>}
+      {p.gil && (
+        <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold text-[#ffd257]">
+          <Zap className="size-3" /> GILGAMESH FULL POWER
+        </p>
+      )}
     </div>
   );
 }
@@ -124,67 +260,115 @@ export function BossTrainingPanel({ p }: { p: PracticeHud }) {
   useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const [open, setOpen] = useState(true);
   const AIS: { id: PracticeHud["ai"]; label: string }[] = [
-    { id: "passive", label: "Passive Dummy" }, { id: "spar", label: "Telegraphed Sparring" }, { id: "rival", label: "Rival Overdrive" },
+    { id: "passive", label: "Passive Dummy" },
+    { id: "spar", label: "Telegraphed Sparring" },
+    { id: "rival", label: "Rival Overdrive" },
   ];
   const duel = p.mode === "duel";
   return (
     <div className="pointer-events-auto absolute right-2 top-24 z-20 w-56 rounded-xl border border-emerald-400/40 bg-ink/80 text-primary-foreground shadow-xl backdrop-blur-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 px-2 py-1.5 font-display text-[10px] font-black tracking-[0.18em] text-emerald-200">
-        <span className="flex items-center gap-1"><Dumbbell className="size-3.5" /> BOSS TRAINING PANEL</span>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 px-2 py-1.5 font-display text-[10px] font-black tracking-[0.18em] text-emerald-200"
+      >
+        <span className="flex items-center gap-1">
+          <Dumbbell className="size-3.5" /> BOSS TRAINING PANEL
+        </span>
         {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
       </button>
       {open && (
         <div className="flex flex-col gap-2 border-t border-emerald-400/20 p-2">
           <div className="flex items-center justify-between text-[9px] font-bold">
-            <span className="text-primary-foreground/70">{L("FASE")} {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}</span>
-            {p.skill > 0 && <span className="truncate pl-2 text-[#F59E0B]">{p.skill}. {ENKIDU.names[p.skill]}</span>}
+            <span className="text-primary-foreground/70">
+              {L("FASE")} {duel ? p.phase : "-"}/3{p.od ? " · OVERDRIVE" : ""}
+            </span>
+            {p.skill > 0 && (
+              <span className="truncate pl-2 text-[#F59E0B]">
+                {p.skill}. {ENKIDU.names[p.skill]}
+              </span>
+            )}
           </div>
           {p.shield > 0 && (
             <div>
-              <p className="flex items-center gap-1 text-[9px] font-bold text-[#F59E0B]"><Shield className="size-3" /> {L("PERISAI BUMI")}</p>
-              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/15"><div className="h-full bg-linear-to-r from-[#10B981] to-[#F59E0B]" style={{ width: `${Math.round(p.shield * 100)}%` }} /></div>
+              <p className="flex items-center gap-1 text-[9px] font-bold text-[#F59E0B]">
+                <Shield className="size-3" /> {L("PERISAI BUMI")}
+              </p>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/15">
+                <div
+                  className="h-full bg-linear-to-r from-[#10B981] to-[#F59E0B]"
+                  style={{ width: `${Math.round(p.shield * 100)}%` }}
+                />
+              </div>
             </div>
           )}
           <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">{L("Status AI Boss")}</p>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
+              {L("Status AI Boss")}
+            </p>
             <div className="flex flex-col gap-1">
               {AIS.map((a) => (
-                <button key={a.id} type="button" onClick={() => practiceAI(a.id)}
-                  className={`rounded-md border px-2 py-1 text-left text-[10px] font-bold active:scale-95 ${duel && p.ai === a.id ? "border-emerald-300 bg-emerald-500/25 text-emerald-100" : "border-primary-foreground/20 bg-ink/50 text-primary-foreground/80"}`}>
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => practiceAI(a.id)}
+                  className={`rounded-md border px-2 py-1 text-left text-[10px] font-bold active:scale-95 ${duel && p.ai === a.id ? "border-emerald-300 bg-emerald-500/25 text-emerald-100" : "border-primary-foreground/20 bg-ink/50 text-primary-foreground/80"}`}
+                >
                   {a.label}
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">{L("Uji Skill")}</p>
+            <p className="mb-1 text-[9px] tracking-wider text-primary-foreground/60 uppercase">
+              {L("Uji Skill")}
+            </p>
             <div className="grid grid-cols-6 gap-1">
               {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                <button key={n} type="button" title={ENKIDU.names[n]} onClick={() => practiceSkill(n)}
-                  className={`rounded-md border py-1 text-[10px] font-black tabular-nums active:scale-90 ${n === 12 ? "border-[#F59E0B]/70 bg-[#F59E0B]/20 text-[#ffd98a]" : "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"} ${p.skill === n ? "ring-1 ring-white" : ""}`}>
+                <button
+                  key={n}
+                  type="button"
+                  title={ENKIDU.names[n]}
+                  onClick={() => practiceSkill(n)}
+                  className={`rounded-md border py-1 text-[10px] font-black tabular-nums active:scale-90 ${n === 12 ? "border-[#F59E0B]/70 bg-[#F59E0B]/20 text-[#ffd98a]" : "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"} ${p.skill === n ? "ring-1 ring-white" : ""}`}
+                >
                   {n}
                 </button>
               ))}
             </div>
           </div>
           {p.gil && (
-            <button type="button" onClick={() => practiceAuto(!p.auto)}
-              className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}>
+            <button
+              type="button"
+              onClick={() => practiceAuto(!p.auto)}
+              className={`rounded-md border py-1.5 font-display text-[10px] font-black tracking-wider active:scale-95 ${p.auto ? "border-red-300/80 bg-linear-to-r from-red-600/40 to-[#ffd257]/30 text-white" : "border-[#ffd257]/60 bg-linear-to-r from-[#ffd257]/15 to-emerald-500/15 text-[#ffe9a8]"}`}
+            >
               {L(p.auto ? "■ HENTIKAN AI GILGAMESH vs ENKIDU" : "▶ AI GILGAMESH vs ENKIDU")}
             </button>
           )}
           {p.gil && p.canClash && !p.auto && (
-            <button type="button" onClick={practiceClashStart}
-              className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95">
+            <button
+              type="button"
+              onClick={practiceClashStart}
+              className="rounded-md border border-[#ffd257]/70 bg-linear-to-r from-[#ffd257]/25 to-emerald-500/25 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe9a8] active:scale-95"
+            >
               {L("⚔ ADU KEKUATAN vs ENKIDU")}
             </button>
           )}
           <div className="grid grid-cols-2 gap-1">
-            <button type="button" onClick={() => practiceTele(!p.tele)}
-              className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.tele ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-primary-foreground/20 text-primary-foreground/70"}`}>
-              {p.tele ? <Eye className="size-3" /> : <EyeOff className="size-3" />} TELEGRAPH {p.tele ? "ON" : "OFF"}
+            <button
+              type="button"
+              onClick={() => practiceTele(!p.tele)}
+              className={`flex items-center justify-center gap-1 rounded-md border py-1 text-[9px] font-bold active:scale-95 ${p.tele ? "border-red-400/60 bg-red-500/20 text-red-200" : "border-primary-foreground/20 text-primary-foreground/70"}`}
+            >
+              {p.tele ? <Eye className="size-3" /> : <EyeOff className="size-3" />} TELEGRAPH{" "}
+              {p.tele ? "ON" : "OFF"}
             </button>
-            <button type="button" onClick={practiceBossReset} className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95">
+            <button
+              type="button"
+              onClick={practiceBossReset}
+              className="flex items-center justify-center gap-1 rounded-md border border-primary-foreground/25 bg-ink/60 py-1 text-[9px] font-bold active:scale-95"
+            >
               <RefreshCw className="size-3" /> {L("RESET BOSS")}
             </button>
           </div>
@@ -208,8 +392,14 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
     const w = (c.win ?? 0) > 0;
     return (
       <div className="pointer-events-none absolute bottom-44 right-3 z-30">
-        <p className={`rounded-md border px-2 py-1 text-right font-display text-[10px] font-black tracking-wider shadow ${w ? "border-[#ffd257]/70 bg-[#5a4008]/80 text-[#fff1c0]" : "border-emerald-300/70 bg-emerald-950/80 text-emerald-100"}`}>
-          {L(w ? "GATE OF BABYLON MENDOMINASI! ENKIDU −50% HP" : "AGE OF BABYLON MENANG! GILGAMESH JATUH −50% HP")}
+        <p
+          className={`rounded-md border px-2 py-1 text-right font-display text-[10px] font-black tracking-wider shadow ${w ? "border-[#ffd257]/70 bg-[#5a4008]/80 text-[#fff1c0]" : "border-emerald-300/70 bg-emerald-950/80 text-emerald-100"}`}
+        >
+          {L(
+            w
+              ? "GATE OF BABYLON MENDOMINASI! ENKIDU −50% HP"
+              : "AGE OF BABYLON MENANG! GILGAMESH JATUH −50% HP",
+          )}
         </p>
       </div>
     );
@@ -219,19 +409,34 @@ export function ClashPrompt({ p }: { p: PracticeHud }) {
   const enuma = c.ph >= 2;
   if (p.auto) {
     // mode AI: tanpa tombol — hanya meter tarik-ulur kecil di pojok
-    return mash ? <div className="pointer-events-none absolute bottom-44 right-3 z-30"><ClashMeter bal={c.bal ?? 0} /></div> : null;
+    return mash ? (
+      <div className="pointer-events-none absolute bottom-44 right-3 z-30">
+        <ClashMeter bal={c.bal ?? 0} />
+      </div>
+    ) : null;
   }
   return (
     <div className="pointer-events-none absolute bottom-44 right-3 z-30 flex flex-col items-end gap-1.5">
       <style>{CLASH_CSS}</style>
       {ask && (
         <p className="rounded-md border border-red-400/60 bg-red-950/70 px-2 py-0.5 text-right font-display text-[9px] font-black tracking-wider text-red-100 shadow">
-          {L(c.ph === 0 ? "⚠ ENKIDU MENGAJAK ADU KEKUATAN!" : "⚠ ENKIDU MENARIK ENUMA ELISH DARI BUMI!")} · {left} {L("DTK")}
+          {L(
+            c.ph === 0
+              ? "⚠ ENKIDU MENGAJAK ADU KEKUATAN!"
+              : "⚠ ENKIDU MENARIK ENUMA ELISH DARI BUMI!",
+          )}{" "}
+          · {left} {L("DTK")}
         </p>
       )}
-      <button type="button" onPointerDown={(ev) => { ev.preventDefault(); practiceClashButton(); }}
+      <button
+        type="button"
+        onPointerDown={(ev) => {
+          ev.preventDefault();
+          practiceClashButton();
+        }}
         style={{ animation: "clashPulse 0.9s ease-in-out infinite" }}
-        className={`pointer-events-auto rounded-full border-2 px-4 py-2 font-display text-[11px] font-black tracking-[0.12em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}>
+        className={`pointer-events-auto rounded-full border-2 px-4 py-2 font-display text-[11px] font-black tracking-[0.12em] active:scale-90 ${enuma ? "border-red-300 bg-linear-to-r from-[#7a0a10] via-[#d9a520] to-[#7a0a10] text-white" : "border-[#ffd257] bg-linear-to-r from-[#8a6a10] via-[#ffd257] to-[#0f6a4a] text-ink"}`}
+      >
         {L(c.ph === 0 ? "ADU GATE OF BABYLON" : c.ph === 2 ? "ENUMA ELISH" : "TEKAN BERULANG!")}
       </button>
       {mash && <ClashMeter bal={c.bal ?? 0} />}
@@ -243,7 +448,10 @@ function ClashMeter({ bal }: { bal: number }) {
   const pos = 50 + Math.max(-1, Math.min(1, bal)) * 45;
   return (
     <div className="relative h-2 w-40 rounded-full border border-[#ffd257]/50 bg-linear-to-r from-[#ffd257]/70 via-ink/70 to-[#10B981]/70">
-      <span className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded bg-white shadow-[0_0_8px_rgba(255,230,140,.9)] transition-[left] duration-150" style={{ left: `${pos}%` }} />
+      <span
+        className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded bg-white shadow-[0_0_8px_rgba(255,230,140,.9)] transition-[left] duration-150"
+        style={{ left: `${pos}%` }}
+      />
     </div>
   );
 }
@@ -253,38 +461,97 @@ const EA_RING_CSS = `
 @keyframes eaSpin{to{transform:rotate(360deg)}}
 @keyframes eaBolt{0%,100%{opacity:0}8%,22%{opacity:1}30%{opacity:.2}38%{opacity:.95}50%{opacity:0}}`;
 /** Cincin Energi Ea di sekeliling tombol Q Gilgamesh. Mengisi merah-emas; penuh = aura emas & merah + petir hitam. */
-export function EaEnergyRing({ energy, unlocked, pos }: { energy: number; unlocked: boolean; pos: string }) {
+export function EaEnergyRing({
+  energy,
+  unlocked,
+  pos,
+}: {
+  energy: number;
+  unlocked: boolean;
+  pos: string;
+}) {
   useSettings((st) => st.lang); // REVISI v5: render ulang saat bahasa diganti
   const f = Math.max(0, Math.min(1, energy / 100));
   const full = unlocked && f >= 1;
-  const R = 36, C = 2 * Math.PI * R;
+  const R = 36,
+    C = 2 * Math.PI * R;
   return (
-    <span className={`pointer-events-none absolute ${pos} size-16`} aria-label={unlocked ? `Energi Ea ${Math.floor(f * 100)}%` : "Energi Ea terkunci"}>
+    <span
+      className={`pointer-events-none absolute ${pos} size-16`}
+      aria-label={unlocked ? `Energi Ea ${Math.floor(f * 100)}%` : "Energi Ea terkunci"}
+    >
       <style>{EA_RING_CSS}</style>
-      {full && <span className="absolute inset-0 rounded-full ring-2 ring-[#ffd257]" style={{ animation: "eaAura 1.1s ease-in-out infinite" }} />}
+      {full && (
+        <span
+          className="absolute inset-0 rounded-full ring-2 ring-[#ffd257]"
+          style={{ animation: "eaAura 1.1s ease-in-out infinite" }}
+        />
+      )}
       <svg viewBox="0 0 80 80" className="absolute -inset-2 size-20 -rotate-90 overflow-visible">
         <circle cx="40" cy="40" r={R} fill="none" stroke="rgba(0,0,0,.55)" strokeWidth="5" />
-        {unlocked && <circle cx="40" cy="40" r={R} fill="none" stroke="url(#eaGrad)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${C * f} ${C}`} style={{ filter: "drop-shadow(0 0 3px rgba(255,40,40,.9))" }} />}
+        {unlocked && (
+          <circle
+            cx="40"
+            cy="40"
+            r={R}
+            fill="none"
+            stroke="url(#eaGrad)"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeDasharray={`${C * f} ${C}`}
+            style={{ filter: "drop-shadow(0 0 3px rgba(255,40,40,.9))" }}
+          />
+        )}
         <defs>
           <linearGradient id="eaGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ff2a2a" /><stop offset="60%" stopColor="#ff7a2a" /><stop offset="100%" stopColor="#ffd257" />
+            <stop offset="0%" stopColor="#ff2a2a" />
+            <stop offset="60%" stopColor="#ff7a2a" />
+            <stop offset="100%" stopColor="#ffd257" />
           </linearGradient>
         </defs>
       </svg>
       {full && (
-        <svg viewBox="0 0 80 80" className="absolute -inset-3 size-22 overflow-visible" style={{ animation: "eaSpin 6s linear infinite" }}>
+        <svg
+          viewBox="0 0 80 80"
+          className="absolute -inset-3 size-22 overflow-visible"
+          style={{ animation: "eaSpin 6s linear infinite" }}
+        >
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <g key={i} transform={`rotate(${i * 60} 40 40)`} style={{ animation: `eaBolt ${0.9 + (i % 3) * 0.25}s ${i * 0.17}s steps(1) infinite` }}>
-              <polyline points="40,-2 36,6 43,10 37,17 42,21" fill="none" stroke="#050005" strokeWidth="2.6" strokeLinejoin="bevel" />
-              <polyline points="40,-2 36,6 43,10 37,17 42,21" fill="none" stroke="#ff2a35" strokeWidth="0.8" strokeLinejoin="bevel" />
+            <g
+              key={i}
+              transform={`rotate(${i * 60} 40 40)`}
+              style={{
+                animation: `eaBolt ${0.9 + (i % 3) * 0.25}s ${i * 0.17}s steps(1) infinite`,
+              }}
+            >
+              <polyline
+                points="40,-2 36,6 43,10 37,17 42,21"
+                fill="none"
+                stroke="#050005"
+                strokeWidth="2.6"
+                strokeLinejoin="bevel"
+              />
+              <polyline
+                points="40,-2 36,6 43,10 37,17 42,21"
+                fill="none"
+                stroke="#ff2a35"
+                strokeWidth="0.8"
+                strokeLinejoin="bevel"
+              />
             </g>
           ))}
         </svg>
       )}
       {unlocked && !full && (
-        <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-1.5 text-[9px] font-black tabular-nums text-red-300">EA {Math.floor(f * 100)}%</span>
+        <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-1.5 text-[9px] font-black tabular-nums text-red-300">
+          EA {Math.floor(f * 100)}%
+        </span>
       )}
-      {full && <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-1.5 text-[9px] font-black text-[#ffd257]">{L("EA PENUH")}</span>}
+      {full && (
+        <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-1.5 text-[9px] font-black text-[#ffd257]">
+          {L("EA PENUH")}
+        </span>
+      )}
     </span>
   );
 }
@@ -293,7 +560,13 @@ let _mapRiver = "";
 function mapRiver(sc: (x: number, z: number) => [number, number]) {
   if (_mapRiver) return _mapRiver;
   const pts = riverPath();
-  _mapRiver = pts.filter((_, i) => i % 6 === 0).map(([x, z], i) => { const [a, b] = sc(x, z); return `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`; }).join(" ");
+  _mapRiver = pts
+    .filter((_, i) => i % 6 === 0)
+    .map(([x, z], i) => {
+      const [a, b] = sc(x, z);
+      return `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`;
+    })
+    .join(" ");
   return _mapRiver;
 }
 /** REVISI v23: dialog NPC hanya tampil SEKILAS (±3.2 dtk lalu memudar) — dulu menempel selama pemain di dekat NPC
@@ -308,51 +581,270 @@ function useBriefTalk(text: string | null | undefined) {
     if (prev !== undefined && now - prev < 12000) return;
     last.current.set(text, now);
     setShown({ text, on: true });
-    const a = window.setTimeout(() => setShown((v) => (v && v.text === text ? { text, on: false } : v)), 3200);
+    const a = window.setTimeout(
+      () => setShown((v) => (v && v.text === text ? { text, on: false } : v)),
+      3200,
+    );
     const b = window.setTimeout(() => setShown((v) => (v && v.text === text ? null : v)), 3800);
-    return () => { window.clearTimeout(a); window.clearTimeout(b); };
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
   }, [text]);
   return shown;
 }
 export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   useSettings((st) => st.lang);
-  const [map, setMap] = useState(true);
+  // REVISI v26: peta mini di KIRI ATAS (dulu kanan → menabrak tombol skill di HP landscape). 3 mode: dunia → dekat → sembunyi
+  const [map, setMap] = useState<0 | 1 | 2>(1);
   const talk = useBriefTalk(e.talk);
-  const S = 128, k = S / (EXPLORE_R * 2 + 20);
-  const sc = (x: number, z: number): [number, number] => [S / 2 + x * k, S / 2 + z * k];
-  const [cx, cz] = sc(CX, CZ), [px, pz] = sc(e.x, e.z), [ox, oz] = sc(0, 0);
+  const cv = e.civic ?? null;
+  const S = 100;
+  const near = map === 1;
+  const span = near ? 170 : EXPLORE_R + 10;
+  const k = S / (span * 2);
+  const ox0 = near ? e.x : 0,
+    oz0 = near ? e.z : 0;
+  const sc = (x: number, z: number): [number, number] => [
+    S / 2 + (x - ox0) * k,
+    S / 2 + (z - oz0) * k,
+  ];
+  const [cx, cz] = sc(CX, CZ),
+    [px, pz] = sc(e.x, e.z),
+    [ox, oz] = sc(0, 0);
   const [gx, gz] = sc(CDX * GATE_D, CDZ * GATE_D);
-  const [kx, kz] = (() => { const [x, z] = toWorld(PALACE.throne.f, PALACE.throne.s); return sc(x, z); })();
+  const [kx, kz] = (() => {
+    const [x, z] = toWorld(PALACE.throne.f, PALACE.throne.s);
+    return sc(x, z);
+  })();
+  const mm = (v: number) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`;
   return (
     <>
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex flex-col items-center gap-1 px-4">
-        <span className="rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow">{L(e.zone)}</span>
-        {talk && <span className={`max-w-sm rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-center text-[10px] leading-snug text-primary-foreground shadow-lg transition-opacity duration-500 ${talk.on ? "opacity-100" : "opacity-0"}`}>{L(talk.text)}</span>}
+        <span className="rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow">
+          {L(e.zone)}
+        </span>
+        {talk && (
+          <span
+            className={`max-w-sm rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-center text-[10px] leading-snug text-primary-foreground shadow-lg transition-opacity duration-500 ${talk.on ? "opacity-100" : "opacity-0"}`}
+          >
+            {L(talk.text)}
+          </span>
+        )}
       </div>
-      <div className="pointer-events-auto absolute right-2 top-24 z-20 flex flex-col items-end gap-1.5">
-        <button type="button" onClick={() => setMap((v) => !v)} className="flex items-center gap-1 rounded-md border border-sky-300/40 bg-ink/75 px-2 py-1 text-[9px] font-bold text-sky-100 active:scale-95">
-          <MapIcon className="size-3" /> {L("PETA")}
-        </button>
-        {map && (
-          <svg width={S} height={S} className="rounded-xl border border-[#ffd257]/30 bg-[#2a2216]/85 shadow-xl">
-            <circle cx={S / 2} cy={S / 2} r={EXPLORE_R * k} fill="#5a4a32" opacity={0.55} />
-            <path d={mapRiver(sc)} stroke="#4aa0c8" strokeWidth={Math.max(2, 32 * k)} fill="none" strokeLinecap="round" opacity={0.9} />
-            <line x1={ox} y1={oz} x2={gx} y2={gz} stroke="#d8c49c" strokeWidth={2} />
-            <circle cx={ox} cy={oz} r={OASIS_R * k} fill="#c8a870" stroke="#ffd257" strokeWidth={1} />
-            <circle cx={cx} cy={cz} r={(WALL_R + 55) * k} fill="#5c7a38" opacity={0.6} />
-            <circle cx={cx} cy={cz} r={WALL_R * k} fill="#a88a60" stroke="#e8d4a8" strokeWidth={1.5} />
-            <circle cx={cx} cy={cz} r={78 * k} fill="none" stroke="#3a8ab0" strokeWidth={1.5} />
-            <rect x={cx - 3} y={cz - 3} width={6} height={6} fill="#e8bc58" />
-            <circle cx={kx} cy={kz} r={2.5} fill="#ff6060" />
-            <g transform={`translate(${px} ${pz}) rotate(${(-e.yaw * 180) / Math.PI + 180})`}>
-              <path d="M0,-5 L3.5,4 L0,2 L-3.5,4 Z" fill="#ffffff" stroke="#000" strokeWidth={0.6} />
+      {/* status ringkas kota: emas · hari · buronan · larangan masuk (baris atas, di kanan tombol buff) */}
+      {cv && (
+        <div className="explore-status pointer-events-none absolute z-20 flex flex-wrap items-center gap-1">
+          <span className="flex items-center gap-1 rounded-lg border border-[#ffd257]/40 bg-ink/70 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#ffe08a]">
+            <Coins className="size-3" /> {cv.gold}
+          </span>
+          <span className="rounded-lg border border-primary-foreground/20 bg-ink/65 px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground/80">
+            {L("HARI")} {cv.day}
+          </span>
+          {cv.house && (
+            <span className="flex items-center rounded-lg border border-emerald-300/40 bg-ink/65 px-1 py-0.5 text-emerald-200">
+              <Home className="size-3" />
+            </span>
+          )}
+          {cv.wanted > 0 && (
+            <span
+              className={`flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[9px] font-black ${cv.wanted >= 3 ? "border-[#ffd257] bg-[#7a5a0a]/80 text-[#ffe08a]" : cv.wanted === 2 ? "border-emerald-300 bg-emerald-900/80 text-emerald-100" : "border-red-300 bg-red-900/80 text-red-100"}`}
+            >
+              <Siren className="size-3" /> {"★".repeat(cv.wanted)}{" "}
+              {L(cv.wanted >= 3 ? "GILGAMESH" : cv.wanted === 2 ? "ENKIDU" : "BURONAN")}
+            </span>
+          )}
+          {cv.ban > 0 && (
+            <span className="flex items-center gap-0.5 rounded-lg border border-red-300/60 bg-red-950/80 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-red-100">
+              <Ban className="size-3" /> {L("KOTA")} {mm(cv.ban)}
+            </span>
+          )}
+        </div>
+      )}
+      <div className="explore-map pointer-events-auto absolute z-20 flex items-start gap-1.5">
+        {map < 2 && (
+          <svg
+            width={S}
+            height={S}
+            className="shrink-0 rounded-xl border border-[#ffd257]/30 bg-[#2a2216]/85 shadow-xl"
+          >
+            <defs>
+              <clipPath id="exMapClip">
+                <rect width={S} height={S} rx={10} />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#exMapClip)">
+              {!near && (
+                <circle cx={S / 2} cy={S / 2} r={EXPLORE_R * k} fill="#5a4a32" opacity={0.55} />
+              )}
+              <path
+                d={near ? mapRiverAt(sc) : mapRiver(sc)}
+                stroke="#4aa0c8"
+                strokeWidth={Math.max(2, 32 * k)}
+                fill="none"
+                strokeLinecap="round"
+                opacity={0.9}
+              />
+              <line x1={ox} y1={oz} x2={gx} y2={gz} stroke="#d8c49c" strokeWidth={2} />
+              <circle
+                cx={ox}
+                cy={oz}
+                r={OASIS_R * k}
+                fill="#c8a870"
+                stroke="#ffd257"
+                strokeWidth={1}
+              />
+              <circle cx={cx} cy={cz} r={(WALL_R + 55) * k} fill="#5c7a38" opacity={0.6} />
+              <circle
+                cx={cx}
+                cy={cz}
+                r={WALL_R * k}
+                fill="#a88a60"
+                stroke={cv && cv.ban > 0 ? "#ff5050" : "#e8d4a8"}
+                strokeWidth={1.5}
+              />
+              <circle cx={cx} cy={cz} r={78 * k} fill="none" stroke="#3a8ab0" strokeWidth={1.5} />
+              <rect x={cx - 3} y={cz - 3} width={6} height={6} fill="#e8bc58" />
+              <circle cx={kx} cy={kz} r={2.5} fill="#ff6060" />
+              {cv?.marks.map((m, i) => {
+                const [mx, mz] = sc(m.x, m.z);
+                return m.k === "t" ? (
+                  <circle
+                    key={i}
+                    cx={mx}
+                    cy={mz}
+                    r={3.4}
+                    fill="none"
+                    stroke="#7fe8ff"
+                    strokeWidth={1.6}
+                  >
+                    <animate
+                      attributeName="r"
+                      values="2.5;4.5;2.5"
+                      dur="1.2s"
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                ) : m.k === "h" ? (
+                  <rect
+                    key={i}
+                    x={mx - 2.5}
+                    y={mz - 2.5}
+                    width={5}
+                    height={5}
+                    rx={1}
+                    fill={cv.house ? "#6ee7a0" : "#f0f0f0"}
+                    stroke="#000"
+                    strokeWidth={0.5}
+                  />
+                ) : (
+                  <text
+                    key={i}
+                    x={mx}
+                    y={mz + 3}
+                    textAnchor="middle"
+                    fontSize={9}
+                    fontWeight={900}
+                    fill="#ffd257"
+                    stroke="#000"
+                    strokeWidth={0.6}
+                  >
+                    !
+                  </text>
+                );
+              })}
+              <g transform={`translate(${px} ${pz}) rotate(${(-e.yaw * 180) / Math.PI + 180})`}>
+                <path
+                  d="M0,-5 L3.5,4 L0,2 L-3.5,4 Z"
+                  fill="#ffffff"
+                  stroke="#000"
+                  strokeWidth={0.6}
+                />
+              </g>
             </g>
           </svg>
         )}
-        <button type="button" onClick={leavePractice} className="flex items-center gap-1 rounded-md border border-primary-foreground/20 bg-ink/70 px-2 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95">
-          <LogOut className="size-3" /> {L("KELUAR")}
-        </button>
+        <div className="flex max-w-[11rem] flex-col items-start gap-1">
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => setMap((v) => ((v + 1) % 3) as 0 | 1 | 2)}
+              className="flex items-center gap-1 rounded-md border border-sky-300/40 bg-ink/75 px-1.5 py-1 text-[9px] font-bold text-sky-100 active:scale-95"
+            >
+              <MapIcon className="size-3" />{" "}
+              {L(map === 0 ? "DEKAT" : map === 1 ? "SEMBUNYI" : "PETA")}
+            </button>
+            <button
+              type="button"
+              onClick={leavePractice}
+              className="flex items-center gap-1 rounded-md border border-primary-foreground/20 bg-ink/70 px-1.5 py-1 text-[9px] font-bold text-primary-foreground/80 active:scale-95"
+            >
+              <LogOut className="size-3" /> {L("KELUAR")}
+            </button>
+          </div>
+          {cv?.quest && (
+            <div className="pointer-events-none rounded-lg border border-[#7fe8ff]/35 bg-ink/75 px-2 py-1 text-[9px] leading-tight text-primary-foreground shadow">
+              <p className="flex items-center gap-1 font-black text-[#7fe8ff]">
+                <ScrollText className="size-3" /> {L(cv.quest.name)}
+              </p>
+              <p className="text-primary-foreground/80">
+                {L(cv.quest.label)} {cv.quest.back ? "" : `${cv.quest.i}/${cv.quest.n}`}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
+      {/* tombol aksi kontekstual: di tengah bawah, di atas bar HP — tidak menutupi joystick (kiri) & tombol skill (kanan) */}
+      {cv && cv.options.length > 0 && (
+        <div className="explore-acts pointer-events-auto absolute inset-x-0 z-30 mx-auto flex max-w-[46vw] flex-wrap justify-center gap-1.5">
+          {cv.options.map((o) => (
+            <button
+              key={o.id + o.label}
+              type="button"
+              disabled={o.id === "none"}
+              onPointerDown={(ev) => {
+                ev.preventDefault();
+                practiceCivic(o.id);
+              }}
+              className={`rounded-full border px-3 py-1.5 font-display text-[10px] font-black tracking-wider shadow-lg active:scale-95 disabled:opacity-60 ${o.id === "steal" ? "border-red-300/70 bg-red-900/80 text-red-50" : o.id.startsWith("quest") ? "border-[#7fe8ff]/70 bg-[#0a3a4a]/85 text-[#dff8ff]" : "border-[#ffd257]/70 bg-[#4a360a]/85 text-[#ffe08a]"}`}
+            >
+              {L(o.label)}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* tidur: layar meredup; hukuman: rona warna penghukum */}
+      {cv?.mode === "sleep" && (
+        <div
+          className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/85 font-display text-2xl font-black tracking-[0.4em] text-primary-foreground/70"
+          style={{ animation: "exSleep 2.6s ease-in-out" }}
+        >
+          Z z z
+        </div>
+      )}
+      {cv?.punish && cv.punish !== "guard" && (
+        <div
+          className={`pointer-events-none absolute inset-0 z-10 ${cv.punish === "enkidu" ? "bg-emerald-400/10" : "bg-[#ffd257]/12"}`}
+        />
+      )}
+      <style>{"@keyframes exSleep{0%{opacity:0}25%,75%{opacity:1}100%{opacity:0}}"}</style>
     </>
   );
+}
+let _mapRiverAt: [string, number, number, number] = ["", NaN, NaN, NaN];
+/** sungai pada peta dekat (berpusat di pemain) — dihitung ulang hanya bila pemain bergeser > 6 m */
+function mapRiverAt(sc: (x: number, z: number) => [number, number]) {
+  const [a0, b0] = sc(0, 0);
+  if (Math.abs(a0 - _mapRiverAt[1]) < 0.6 && Math.abs(b0 - _mapRiverAt[2]) < 0.6)
+    return _mapRiverAt[0];
+  const pts = riverPath();
+  const d = pts
+    .filter((_, i) => i % 2 === 0)
+    .map(([x, z], i) => {
+      const [a, b] = sc(x, z);
+      return `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`;
+    })
+    .join(" ");
+  _mapRiverAt = [d, a0, b0, 0];
+  return d;
 }
