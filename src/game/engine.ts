@@ -240,6 +240,8 @@ export interface Enemy {
   charmCd?: number;
   /** Firman: DEF World Boss turun 40% (Grimoire). */
   defDownT?: number;
+  /** REVISI v40 Firman Shadow: DEF −70% (Hundred Azure Threads) selama > 0 */
+  shDefT?: number;
   /** Firman: rantai berduri pada boss — damage berkala + slow. */
   thornT?: number;
   thornTick?: number;
@@ -949,7 +951,7 @@ export interface FirmanState {
   /** REVISI v38: wujud bayangan (Shadow of Vanitas). */
   shadow?: ShadowState | null;
 }
-/** REVISI v39 — WUJUD BAYANGAN FIRMAN (rework). Murni data; dirender oleh heroes.ts (kostum) & scene/shadowFx.ts (efek). */
+/** REVISI v40 — WUJUD BAYANGAN FIRMAN (rombak skill hitam-biru). Murni data; dirender oleh heroes.ts (kostum) & scene/shadowFx.ts (efek). */
 export interface ShadowState {
   on: boolean;
   /** detik sejak berubah wujud (animasi grimoire terbuka) */
@@ -963,27 +965,27 @@ export interface ShadowState {
   sx: number;
   sz: number;
   sy: number;
-  /** sisa detik Overdrive "Sovereign of the Blue Moon" (T) */
+  /** sisa detik "Sovereign of the Obsidian Night" (T) */
   odT: number;
-  /** E Golden-Trimmed Eclipse: melesat lurus, hit = jumlah tebasan beruntun yang sudah keluar */
-  dash: { t: number; sx: number; sz: number; tx: number; tz: number; hit: number } | null;
-  /** jalur E (aura emas-biru) + ledakan rantai biru di titik akhir */
-  trails: { x1: number; z1: number; x2: number; z2: number; t: number; boom: boolean }[];
-  /** Q Blue-Flame Prison: kurungan api biru di titik (x,z) */
-  prison: { t: number; dur: number; x: number; z: number; ids: number[]; tick: number; hit: boolean } | null;
-  /** R Phantom Step: melebur jadi bayangan → muncul di belakang target (bx,bz) dengan dua bayangan kembar */
-  phantom: { t: number; tid: number; ox: number; oz: number; bx: number; bz: number; yaw: number; counter: boolean; done: boolean } | null;
-  /** ULTIMATE: I Am... Eclipse Blue Atomic — kubah (0..dome) → ledakan (dome..dome+blast) */
+  /** E Blink: Backstab — menghilang di (ox,oz) → muncul di belakang target (bx,bz) → tebas punggung */
+  blink: { t: number; tid: number; ox: number; oz: number; bx: number; bz: number; yaw: number; done: boolean } | null;
+  /** Q Hundred Azure Threads: ratusan benang biru dari titik (x,z) */
+  threads: { t: number; x: number; z: number; ids: number[]; tick: number; hit: boolean } | null;
+  /** R Shadow Blink Thrust: n = tusukan yang sudah keluar, win = sisa jendela tekan; t = detik sejak tusukan terakhir */
+  stab: { n: number; win: number; t: number; x: number; z: number; ox: number; oz: number; yaw: number; tid: number; q?: boolean } | null;
+  /** jejak kedipan teleport (afterimage bayangan) dari (ox,oz) ke (x,z) */
+  tele: { ox: number; oz: number; x: number; z: number; y: number; t: number }[];
+  /** ULTIMATE: I Am... Obsidian Blue Atomic — barier (0..dome) → ledakan (dome..dome+blast) */
   atomic: { t: number; x: number; z: number; y: number; hit: boolean; n: number } | null;
-  /** tebasan (k: 0..2 tebasan biasa, 3 gelombang Kitab, 4 tebasan silang Phantom, 5 tebasan E, 6 tebasan gelombang Overdrive) */
+  /** tebasan (k: 0..2 biasa, 3 gelombang Kitab, 4 tebas punggung E, 5 tusukan R, 10..17 jurus T) */
   slashes: { x: number; y: number; z: number; yaw: number; t: number; k: number; r: number }[];
-  /** gelombang energi Kitab Vanitas (serangan ke-4 / tebasan gelombang Overdrive) */
+  /** gelombang energi Kitab Vanitas (serangan ke-4 / gelombang jurus T) */
   waves: { x: number; z: number; yaw: number; t: number; len: number; od: boolean }[];
-  /** hujan rantai cahaya (Overdrive) */
-  rain: { x: number; z: number; t: number; hit: boolean }[];
-  /** Dual Gaze: musuh terkena api biru dingin + Crimson Burn (id → sisa detik) */
+  /** cipratan darah (n = banyak tetes, big = semburan besar) */
+  blood: { x: number; y: number; z: number; yaw: number; t: number; n: number; big: boolean }[];
+  /** Dual Gaze: musuh terkena api biru (id → sisa detik) */
   gaze: { id: number; t: number; tick: number }[];
-  /** kilat mata ganda saat serangan ke-4 (detik sejak terpicu; -1 = tidak ada) */
+  /** kilat mata saat serangan ke-4 (detik sejak terpicu; -1 = tidak ada) */
   gazeT: number;
 }
 export interface Game {
@@ -1769,7 +1771,8 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
     e.boss === KING_BOSS && (g.king?.exhaust ?? 0) > 0 ? 1 / (1 - KING.enuma.defDown) : 1;
   const armorDown =
     ((e.armorT ?? 0) > 0 ? 1 + GHOST.skills[2].defDown : 1) *
-    ((e.defDownT ?? 0) > 0 ? 1 / (1 - FIRMAN.r.wbDef) : 1);
+    ((e.defDownT ?? 0) > 0 ? 1 / (1 - FIRMAN.r.wbDef) : 1) *
+    ((e.shDefT ?? 0) > 0 ? 1 / (1 - SH.thread.defDown) : 1);
   // Tortoise Ripple melemahkan serangan pemain (−30%); Weakness Window memberi bonus damage.
   const qinWeak = (g.qin?.weakT ?? 0) > 0 ? QIN.ripple.weakMul : 1;
   const qinRecoil = qinDamageMul(g, e); // Weakness Window (+25% saat Qin kelelahan)
@@ -2093,8 +2096,6 @@ function kill(g: Game, e: Enemy) {
 }
 function hurt(g: Game, amt: number, ground: boolean) {
   const p = g.p;
-  // REVISI v38: serangan yang menembus kabut Phantom Slime Mirage = COUNTER berhasil (tebasan silang kritikal)
-  if (p.iframe > 0 && g.firman.shadow?.phantom && !g.firman.shadow.phantom.done) g.firman.shadow.phantom.counter = true;
   if (p.iframe > 0 || g.phase !== "playing") return;
   if (g.practice?.clash && g.practice.clash.ph > 0) return; // adu kekuatan: tidak ada damage luar
   if (ground && p.y > 0.8) return;
@@ -2566,7 +2567,9 @@ function doAttack(g: Game) {
       ? g.gilEaKey
         ? GIL_EA.steps
         : GIL_ATK.steps
-      : g.active === FIRMAN_HERO && g.firman.swordT > 0
+      : g.active === FIRMAN_HERO && !!g.firman.shadow?.on && g.firman.shadow.odT > 0
+        ? 8
+        : g.active === FIRMAN_HERO && g.firman.swordT > 0
         ? FIRMAN.sword.steps
         : g.active === XBAL_HERO && g.xbal.auraT > 0
           ? 7
@@ -6145,14 +6148,14 @@ function newShadow(g: Game): ShadowState {
     sz: g.p.z,
     sy: g.exploreY ?? 0,
     odT: 0,
-    dash: null,
-    trails: [],
-    prison: null,
-    phantom: null,
+    blink: null,
+    threads: null,
+    stab: null,
+    tele: [],
     atomic: null,
     slashes: [],
     waves: [],
-    rain: [],
+    blood: [],
     gaze: [],
     gazeT: -1,
   };
@@ -6173,7 +6176,7 @@ export function shadowToggle(g: Game) {
     return;
   }
   const S = (st.shadow ??= newShadow(g));
-  if (S.cd > 0 || S.atomic || S.dash || S.phantom || st.jet || g.lovers) return;
+  if (S.cd > 0 || S.atomic || S.blink || st.jet || g.lovers) return;
   if (S.on) {
     shadowEnd(g, "WUJUD BAYANGAN DILEPAS");
     return;
@@ -6201,7 +6204,7 @@ export function shadowToggle(g: Game) {
   p.atkT = 0;
   g.banner = { text: "SHADOW OF VANITAS — KITAB VANITAS TERBUKA, BULAN BIRU TERBIT", t: 2.4 };
   sfx(g, "firman_page");
-  sfx(g, "reaction");
+  sfx(g, "shadow_sovereign");
   puff(g, 10, p.x, p.y + 1, p.z, 40, 8);
   addFx(g, FX.RING, p.x, p.y + 0.1, p.z, 0.8, 6, 0, 10);
 }
@@ -6211,8 +6214,8 @@ function shadowEnd(g: Game, text: string) {
   if (!S) return;
   S.on = false;
   S.odT = 0;
-  S.dash = null;
-  S.phantom = null;
+  S.blink = null;
+  if (S.stab) shadowThrustEnd(g);
   S.cd = Math.max(S.cd, SH.toggleCd);
   if (S.air) {
     S.air = false;
@@ -6255,7 +6258,7 @@ function shadowFly(g: Game, inp: Input, dt: number) {
   }
   return S.air;
 }
-/** Tombol wujud bayangan: E Eclipse · Q Prison · R Phantom Step · T Overdrive · F ULTIMATE. */
+/** Tombol wujud bayangan: E Blink Backstab · Q Azure Threads · R Blink Thrust (manual 10×) · T Sovereign · F ULTIMATE. */
 function shadowDispatch(
   g: Game,
   h: Game["heroes"][number],
@@ -6268,12 +6271,23 @@ function shadowDispatch(
 ) {
   const S = g.firman.shadow!,
     p = g.p;
-  if (S.morph < SH.morph || S.atomic || S.dash || S.phantom) return;
+  if (S.morph < SH.morph || S.atomic || (S.blink && !S.blink.done)) return;
+  // R: rantai tusukan manual — tiap tekan R selama jendela masih terbuka = 1 tusukan lagi (maks 10)
+  if (S.stab && (skill2 || S.stab.q) && S.stab.n < SH.stab.max) {
+    // tekan terlalu cepat (< gap) → disimpan, keluar begitu jeda terpenuhi (tidak ada tekan yang hilang)
+    if (S.stab.t >= SH.stab.gap) {
+      S.stab.q = false;
+      shadowThrust(g);
+    } else S.stab.q = true;
+    return;
+  }
   if (skill4 && (h.fCd ?? 0) <= 0) shadowAtomic(g, h);
-  else if (skill && h.eCd <= 0) shadowEclipse(g, h);
-  else if (burst && h.qCd <= 0) shadowPrison(g, h);
-  else if (skill2 && h.rCd <= 0) shadowPhantom(g, h);
-  else if (skill3 && (h.tCd ?? 0) <= 0) shadowOverdrive(g, h);
+  else if (skill && h.eCd <= 0) shadowBlink(g, h);
+  else if (burst && h.qCd <= 0) shadowThreads(g, h);
+  else if (skill2 && h.rCd <= 0 && !S.stab) {
+    S.stab = { n: 0, win: SH.stab.window, t: 9, x: p.x, z: p.z, ox: p.x, oz: p.z, yaw: p.yaw, tid: -1 };
+    shadowThrust(g);
+  } else if (skill3 && (h.tCd ?? 0) <= 0) shadowSovereign(g, h);
   else if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g);
 }
 /** titik di jalur lurus yang masih bisa dipijak (Uruk: berhenti sebelum tembok/rumah kecuali sedang terbang) */
@@ -6298,7 +6312,27 @@ function shadowReach(g: Game, sx: number, sz: number, yaw: number, len: number) 
   }
   return { x, z };
 }
-/** Pasif DUAL GAZE: mata biru (api biru dingin → slow) + mata merah (Crimson Burn → damage berkala). */
+/** titik aman untuk muncul (arena: dalam batas medan · Uruk: bukan di dalam bangunan, kecuali terbang) */
+function shadowSpot(g: Game, x: number, z: number, fx: number, fz: number) {
+  if (!g.explore) {
+    const q = constrainTerrain(g.wave, x, z);
+    return { x: q.x, z: q.z };
+  }
+  if (g.firman.shadow?.air || exploreFloor(x, z) < 1e3) return { x, z };
+  return { x: fx, z: fz };
+}
+/** cipratan darah di posisi musuh (dibatasi; dirender shadowFx) */
+function shadowBleed(g: Game, e: Enemy, yaw: number, n: number, big = false) {
+  const S = g.firman.shadow!;
+  S.blood.push({ x: e.x, y: e.kind === 2 ? 2.2 : 1.1, z: e.z, yaw, t: 0, n, big });
+  if (S.blood.length > 28) S.blood.splice(0, S.blood.length - 28);
+}
+function shadowTele(g: Game, ox: number, oz: number, x: number, z: number) {
+  const S = g.firman.shadow!;
+  S.tele.push({ ox, oz, x, z, y: g.p.y, t: 0 });
+  if (S.tele.length > 14) S.tele.shift();
+}
+/** Pasif DUAL GAZE: api biru dingin (slow) + api biru pekat (damage berkala). */
 function shadowGaze(g: Game, e: Enemy) {
   const S = g.firman.shadow!,
     G = SH.gaze;
@@ -6308,41 +6342,63 @@ function shadowGaze(g: Game, e: Enemy) {
   else S.gaze.push({ id: e.id, t: G.burnDur, tick: G.tick });
   if (S.gaze.length > 40) S.gaze.splice(0, S.gaze.length - 40);
 }
-/** Basic Attack "Gilded Shadow Arts": 3 tebasan cepat + gelombang Kitab Vanitas (hit ke-4 = Dual Gaze).
- *  Overdrive: SEMUA serangan jadi tebasan gelombang jarak jauh + hujan rantai cahaya. */
+/** Basic Attack "Obsidian Shadow Arts": 3 tebasan + gelombang Kitab Vanitas (hit ke-4 = Dual Gaze).
+ *  Selama T (Sovereign): 8 JURUS tebasan hitam pekat ber-aura biru, lebih kuat & PASTI KRITIKAL, darah memercik. */
 function shadowAttack(g: Game, s: number) {
   const S = g.firman.shadow!,
     p = g.p,
     A = SH.atk,
-    O = SH.od,
-    k = s % 4,
-    od = S.odT > 0;
+    O = SH.od;
+  if (S.odT > 0) {
+    const k = s % 8;
+    const dmg = (O.dmg[k as 0] ?? O.dmg[0]) * O.atkMul;
+    faceTarget(g, O.range + 3);
+    const fx = Math.sin(p.yaw),
+      fz = Math.cos(p.yaw);
+    const hit = { ...SHADOW_HIT, crit: true };
+    const before = g.enemies.map((e) => e.hitT);
+    if (k === 4) areaDamage(g, p.x, p.z, O.range * 0.85, dmg, hit); // putaran
+    else meleeArc(g, O.range, k === 2 || k === 6 ? 0.55 : O.half, dmg, hit);
+    if (k === 3 || k === 7) {
+      // tebasan gelombang hitam terbang jauh (jurus 4 & 8)
+      const len = O.waveLen * (k === 7 ? 1.4 : 1);
+      lineDamage(g, p.x + fx * O.range * 0.6, p.z + fz * O.range * 0.6, p.x + fx * len, p.z + fz * len, O.waveW, dmg * O.waveMul, {
+        ...hit,
+        reaction: false,
+      });
+      S.waves.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, len, od: true });
+    }
+    g.enemies.forEach((e, i) => {
+      if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, k === 7 ? 16 : 9, k === 7);
+    });
+    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 10 + k, r: O.range });
+    if (!g.explore && k !== 4) {
+      p.x += fx * (k === 2 || k === 6 ? 1.1 : 0.5);
+      p.z += fz * (k === 2 || k === 6 ? 1.1 : 0.5);
+    }
+    if (k === 7) g.shake = Math.max(g.shake, 0.35);
+    sfx(g, k === 7 ? "shadow_heavy" : "shadow_slash");
+    if (S.waves.length > 10) S.waves.shift();
+    if (S.slashes.length > 24) S.slashes.shift();
+    return O.dur8[k as 0] ?? 0.28;
+  }
+  const k = s % 4;
   const dmg = A.dmg[k as 0 | 1 | 2 | 3] ?? A.dmg[0];
-  const reach = k === 3 ? A.waveLen : od ? O.waveLen : A.range;
+  const reach = k === 3 ? A.waveLen : A.range;
   faceTarget(g, reach + 2);
   const fx = Math.sin(p.yaw),
     fz = Math.cos(p.yaw);
   if (k < 3) {
     meleeArc(g, A.range, A.half, dmg, SHADOW_HIT);
-    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: od ? 6 : k, r: A.range });
-    if (od) {
-      // tebasan gelombang jarak jauh (Overdrive)
-      const ex = p.x + fx * O.waveLen,
-        ez = p.z + fz * O.waveLen;
-      lineDamage(g, p.x + fx * A.range * 0.6, p.z + fz * A.range * 0.6, ex, ez, O.waveW, dmg * O.waveMul, {
-        ...SHADOW_HIT,
-        reaction: false,
-      });
-      S.waves.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, len: O.waveLen, od: true });
-    }
+    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k, r: A.range });
     if (!g.explore) {
       p.x += fx * 0.45;
       p.z += fz * 0.45;
     }
-    sfx(g, "obs_slash");
+    sfx(g, "shadow_slash");
   } else {
-    // gelombang energi dari Kitab Vanitas + mata ganda menyala
-    const len = A.waveLen * (od ? 1.15 : 1);
+    // gelombang energi dari Kitab Vanitas + mata menyala biru
+    const len = A.waveLen;
     const ex = p.x + fx * len,
       ez = p.z + fz * len;
     meleeArc(g, A.range, 0.5, dmg, SHADOW_HIT);
@@ -6357,72 +6413,49 @@ function shadowAttack(g: Game, s: number) {
     S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 3, r: len });
     g.shake = Math.max(g.shake, 0.22);
     sfx(g, "firman_page");
-    sfx(g, "obs_slash");
+    sfx(g, "shadow_slash");
   }
   if (S.waves.length > 10) S.waves.shift();
   if (S.slashes.length > 24) S.slashes.shift();
-  if (od) shadowChainRain(g);
-  return (A.dur[k as 0 | 1 | 2 | 3] ?? 0.3) / (od ? O.atkSpd : 1);
+  return A.dur[k as 0 | 1 | 2 | 3] ?? 0.3;
 }
-/** Overdrive: hujan rantai cahaya dari langit ke musuh terdekat */
-function shadowChainRain(g: Game) {
+/** E "Blink: Backstab": menghilang secepat kedipan mata → muncul di BELAKANG musuh → tebas punggung (darah),
+ *  musuh terpental jauh & STUN 1 detik. */
+function shadowBlink(g: Game, h: Game["heroes"][number]) {
   const S = g.firman.shadow!,
     p = g.p,
-    N = SH.od.chains;
-  const near = g.enemies
-    .filter((e) => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) < 26 * 26)
-    .sort((a, b) => d2(p.x, p.z, a.x, a.z) - d2(p.x, p.z, b.x, b.z));
-  for (let i = 0; i < N; i++) {
-    const e = near[i % Math.max(1, near.length)];
-    const a = rnd() * TAU,
-      r = rnd() * 1.4;
-    const x = e ? e.x + Math.cos(a) * r : p.x + Math.sin(p.yaw) * (4 + i * 2) + Math.cos(a) * 1.5;
-    const z = e ? e.z + Math.sin(a) * r : p.z + Math.cos(p.yaw) * (4 + i * 2) + Math.sin(a) * 1.5;
-    S.rain.push({ x, z, t: -i * 0.05, hit: false });
-  }
-  if (S.rain.length > 48) S.rain.splice(0, S.rain.length - 48);
-}
-/** E "Golden-Trimmed Eclipse": melesat menembus barisan musuh — tebasan beruntun di jalur + ledakan rantai di ujung. */
-function shadowEclipse(g: Game, h: Game["heroes"][number]) {
-  const S = g.firman.shadow!,
-    p = g.p,
-    E = SH.e;
+    B = SH.blink;
   h.eCd = SH.cd.e;
-  lockTarget(g, E.len + 6);
-  const sx = p.x,
-    sz = p.z;
-  const to = shadowReach(g, sx, sz, p.yaw, E.len);
-  const tx = to.x,
-    tz = to.z;
-  const lx = tx - sx,
-    lz = tz - sz,
-    ll = lx * lx + lz * lz || 1;
-  // kroco di sekitar jalur sedikit terseret ke garis tebasan (tebasan beruntun pasti kena)
-  for (const e of g.enemies) {
-    if (e.dead || e.kind === 2) continue;
-    const u = Math.max(0, Math.min(1, ((e.x - sx) * lx + (e.z - sz) * lz) / ll));
-    const qx = sx + lx * u,
-      qz = sz + lz * u;
-    if (d2(e.x, e.z, qx, qz) <= E.pull * E.pull) {
-      e.x += (qx - e.x) * 0.7;
-      e.z += (qz - e.z) * 0.7;
-    }
+  const tgt = lockTarget(g, B.range);
+  let bx: number, bz: number, yaw: number;
+  if (tgt) {
+    // "belakang" = sisi musuh yang membelakangi Firman (di seberang garis Firman → musuh)
+    let ux = tgt.x - p.x,
+      uz = tgt.z - p.z;
+    const ul = Math.hypot(ux, uz) || 1;
+    ux /= ul;
+    uz /= ul;
+    const q = shadowSpot(g, tgt.x + ux * (tgt.r + B.back), tgt.z + uz * (tgt.r + B.back), tgt.x - ux * (tgt.r + B.back), tgt.z - uz * (tgt.r + B.back));
+    bx = q.x;
+    bz = q.z;
+    yaw = Math.atan2(tgt.x - bx, tgt.z - bz);
+  } else {
+    const to = shadowReach(g, p.x, p.z, p.yaw, 9);
+    bx = to.x;
+    bz = to.z;
+    yaw = p.yaw;
   }
-  S.dash = { t: 0, sx, sz, tx, tz, hit: 0 };
-  p.iframe = Math.max(p.iframe, E.dashT + 0.3);
-  p.castT = Math.max(p.castT, E.dashT + 0.14);
+  S.blink = { t: 0, tid: tgt?.id ?? -1, ox: p.x, oz: p.z, bx, bz, yaw, done: false };
+  p.iframe = Math.max(p.iframe, B.iframe);
+  p.castT = Math.max(p.castT, B.delay + B.rec);
   p.atkStep = 0;
-  S.trails.push({ x1: sx, z1: sz, x2: tx, z2: tz, t: 0, boom: false });
-  if (S.trails.length > 6) S.trails.shift();
-  S.slashes.push({ x: (sx + tx) / 2, y: p.y + 1.1, z: (sz + tz) / 2, yaw: p.yaw, t: 0, k: 5, r: Math.hypot(lx, lz) });
-  sfx(g, "dash");
-  sfx(g, "obs_slash");
+  sfx(g, "shadow_blink");
 }
-/** Q "Blue-Flame Prison": pilar api biru + rantai emas-biru dari tanah — stun, bakar perisai, tarik ke tengah. */
-function shadowPrison(g: Game, h: Game["heroes"][number]) {
+/** Q "Hundred Azure Threads": ratusan benang slime biru menusuk & mengikat musuh, DEF −70%. */
+function shadowThreads(g: Game, h: Game["heroes"][number]) {
   const S = g.firman.shadow!,
     p = g.p,
-    Q = SH.prison;
+    Q = SH.thread;
   h.qCd = SH.cd.q;
   const tgt = lockTarget(g, Q.aim + Q.r);
   let x = tgt ? tgt.x : p.x + Math.sin(p.yaw) * Q.aim * 0.6,
@@ -6432,73 +6465,109 @@ function shadowPrison(g: Game, h: Game["heroes"][number]) {
     x = c.x;
     z = c.z;
   }
-  S.prison = { t: 0, dur: Q.stun, x, z, ids: [], tick: 0, hit: false };
-  p.castT = Math.max(p.castT, 0.6);
+  S.threads = { t: 0, x, z, ids: [], tick: 0, hit: false };
+  p.castT = Math.max(p.castT, 0.55);
+  if (tgt) p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
   sfx(g, "firman_page");
-  addFx(g, FX.RING, x, 0.1, z, 0.8, Q.r, 0, 10);
+  sfx(g, "shadow_thread");
 }
-/** R "Crimson-Azure Phantom Step": melebur jadi bayangan (kebal) → muncul di belakang musuh → tebasan silang kritikal. */
-function shadowPhantom(g: Game, h: Game["heroes"][number]) {
+/** R "Shadow Blink Thrust": SATU tekan = SATU teleport + tusukan bayangan. Tusukan ke-10 paling kuat. */
+function shadowThrust(g: Game) {
   const S = g.firman.shadow!,
     p = g.p,
-    T = SH.phantom;
-  h.rCd = SH.cd.r;
+    T = SH.stab,
+    st = S.stab!;
+  st.n++;
+  st.t = 0;
+  st.win = T.window;
   const tgt = lockTarget(g, T.range);
-  let bx: number, bz: number;
+  st.ox = p.x;
+  st.oz = p.z;
   if (tgt) {
-    let ux = tgt.x - p.x,
-      uz = tgt.z - p.z;
-    const ul = Math.hypot(ux, uz) || 1;
-    ux /= ul;
-    uz /= ul;
-    bx = tgt.x + ux * (tgt.r + 1.6);
-    bz = tgt.z + uz * (tgt.r + 1.6);
-    if (!g.explore) {
-      const q = constrainTerrain(g.wave, bx, bz);
-      bx = q.x;
-      bz = q.z;
-    } else if (!S.air && exploreFloor(bx, bz) >= 1e3) {
-      bx = tgt.x - ux * (tgt.r + 1.6);
-      bz = tgt.z - uz * (tgt.r + 1.6);
-    }
+    // muncul di sisi berbeda tiap tusukan (mengitari musuh seperti kedipan)
+    const a = st.n * 2.39996 + Math.atan2(p.x - tgt.x, p.z - tgt.z) * 0.15,
+      d = tgt.r + 1.3;
+    const q = shadowSpot(g, tgt.x + Math.sin(a) * d, tgt.z + Math.cos(a) * d, p.x, p.z);
+    p.x = q.x;
+    p.z = q.z;
+    p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
+    st.tid = tgt.id;
   } else {
-    const to = shadowReach(g, p.x, p.z, p.yaw, 8);
-    bx = to.x;
-    bz = to.z;
+    const to = shadowReach(g, p.x, p.z, p.yaw, 4);
+    p.x = to.x;
+    p.z = to.z;
   }
-  S.phantom = { t: 0, tid: tgt?.id ?? -1, ox: p.x, oz: p.z, bx, bz, yaw: p.yaw, counter: false, done: false };
+  st.x = p.x;
+  st.z = p.z;
+  st.yaw = p.yaw;
+  shadowTele(g, st.ox, st.oz, p.x, p.z);
+  const last = st.n >= T.max;
+  const fx = Math.sin(p.yaw),
+    fz = Math.cos(p.yaw);
+  const dmg = last ? T.last : T.dmg;
+  const before = g.enemies.map((e) => e.hitT);
+  lineDamage(g, p.x, p.z, p.x + fx * 4.2, p.z + fz * 4.2, last ? 1.6 : 1.0, dmg, last ? { ...SHADOW_HIT, crit: true } : SHADOW_HIT);
+  g.enemies.forEach((e, i) => {
+    if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, last ? 18 : 7, last);
+  });
+  S.slashes.push({ x: p.x, y: p.y + 1.15, z: p.z, yaw: p.yaw, t: 0, k: 5, r: last ? 5.5 : 4.2 });
+  if (S.slashes.length > 24) S.slashes.shift();
   p.iframe = Math.max(p.iframe, T.iframe);
-  p.castT = Math.max(p.castT, T.mist + 0.4);
-  p.atkStep = 0;
-  puff(g, 10, p.x, p.y + 1, p.z, 30, 6);
-  sfx(g, "dash");
+  p.castT = Math.max(p.castT, 0.16);
+  p.atkT = 0;
+  g.shake = Math.max(g.shake, last ? 0.4 : 0.12);
+  g.banner = { text: `SHADOW BLINK THRUST ${st.n}/${T.max}`, t: 0.8 };
+  sfx(g, "shadow_blink");
+  sfx(g, last ? "shadow_heavy" : "shadow_stab");
 }
-/** T "Sovereign of the Blue Moon": segel jubah & kitab terbuka penuh — Overdrive. */
-function shadowOverdrive(g: Game, h: Game["heroes"][number]) {
+/** R selesai (10 tusukan / jendela habis) → baru mulai cooldown. */
+function shadowThrustEnd(g: Game) {
+  const S = g.firman.shadow!;
+  S.stab = null;
+  const h = g.heroes[FIRMAN_HERO];
+  if (h) h.rCd = SH.cd.r;
+}
+/** T "Sovereign of the Obsidian Night": 15 dtk — dash jadi teleport, 8 jurus tebasan auto-crit. */
+function shadowSovereign(g: Game, h: Game["heroes"][number]) {
   const S = g.firman.shadow!,
     p = g.p;
   h.tCd = SH.cd.t;
   S.odT = SH.od.dur;
-  p.castT = Math.max(p.castT, 0.35);
-  g.banner = { text: "SOVEREIGN OF THE BLUE MOON — OVERDRIVE", t: 1.8 };
-  sfx(g, "firman_page");
-  sfx(g, "reaction");
+  p.castT = Math.max(p.castT, 0.4);
+  p.atkStep = 0;
+  g.banner = { text: "SOVEREIGN OF THE OBSIDIAN NIGHT — DASH TELEPORT · AUTO CRIT", t: 2 };
+  sfx(g, "shadow_sovereign");
   puff(g, 10, p.x, p.y + 1.2, p.z, 40, 7);
-  addFx(g, FX.RING, p.x, p.y + 0.1, p.z, 0.7, 7, 0, 10);
 }
-/** ULTIMATE "I Am... Eclipse Blue Atomic": gerhana biru di langit + kubah seluas kota (5 dtk) → ledakan atom biru. */
+/** T aktif: dash = teleport instan sejauh `od.blink` (dipanggil dari blok dash). true = dash diganti teleport. */
+export function shadowDashBlink(g: Game) {
+  const S = g.firman.shadow,
+    p = g.p;
+  if (g.active !== FIRMAN_HERO || !S?.on || S.odT <= 0) return false;
+  const ox = p.x,
+    oz = p.z;
+  const to = shadowReach(g, p.x, p.z, Math.atan2(p.dx, p.dz), SH.od.blink);
+  p.x = to.x;
+  p.z = to.z;
+  p.dashT = 0;
+  shadowTele(g, ox, oz, p.x, p.z);
+  sfx(g, "shadow_blink");
+  return true;
+}
+/** ULTIMATE "I Am... Obsidian Blue Atomic": barier biru-hitam melebihi Uruk (3 dtk) → ledakan nuklir biru. */
 function shadowAtomic(g: Game, h: Game["heroes"][number]) {
   const S = g.firman.shadow!,
     p = g.p,
     Q = SH.ult;
   h.fCd = SH.cd.f;
+  if (S.stab) shadowThrustEnd(g);
   S.atomic = { t: 0, x: p.x, z: p.z, y: p.y, hit: false, n: 0 };
   p.castT = Q.dome + Q.blast + Q.tail;
   p.iframe = Math.max(p.iframe, p.castT + 0.3);
   p.atkStep = 0;
   p.atkT = 0;
-  g.banner = { text: "GERHANA BULAN BIRU — SELURUH KOTA TERKURUNG", t: 2.6 };
-  sfx(g, "firman_jet");
+  g.banner = { text: "I AM... — BARIER BAYANGAN MENELAN SELURUH URUK", t: Q.dome };
+  sfx(g, "shadow_barrier");
   sfx(g, "firman_page");
 }
 function shadowUpdate(g: Game, dt: number) {
@@ -6512,7 +6581,12 @@ function shadowUpdate(g: Game, dt: number) {
   if (S.slashes.some((q) => q.t > 0.55)) S.slashes = S.slashes.filter((q) => q.t <= 0.55);
   for (const q of S.waves) q.t += dt;
   if (S.waves.some((q) => q.t > 0.7)) S.waves = S.waves.filter((q) => q.t <= 0.7);
-  // Dual Gaze: Crimson Burn berkala
+  for (const q of S.blood) q.t += dt;
+  if (S.blood.some((q) => q.t > 1.1)) S.blood = S.blood.filter((q) => q.t <= 1.1);
+  for (const q of S.tele) q.t += dt;
+  if (S.tele.some((q) => q.t > 0.5)) S.tele = S.tele.filter((q) => q.t <= 0.5);
+  for (const e of g.enemies) if (e.shDefT) e.shDefT = max0(e.shDefT - dt);
+  // Dual Gaze: api biru berkala
   const G = SH.gaze;
   for (const m of S.gaze) {
     m.t -= dt;
@@ -6525,57 +6599,30 @@ function shadowUpdate(g: Game, dt: number) {
     }
   }
   if (S.gaze.some((m) => m.t <= 0)) S.gaze = S.gaze.filter((m) => m.t > 0);
-  const O = SH.od;
-  for (const nd of S.rain) {
-    nd.t += dt;
-    if (!nd.hit && nd.t >= O.chainFall) {
-      nd.hit = true;
-      areaDamage(g, nd.x, nd.z, O.chainR, O.chainDmg, { ...SHADOW_HIT, reaction: false });
-    }
-  }
-  if (S.rain.some((n) => n.t > 0.9)) S.rain = S.rain.filter((n) => n.t <= 0.9);
-  const E = SH.e;
-  for (const tr of S.trails) {
-    tr.t += dt;
-    if (!tr.boom && tr.t >= E.dashT + E.boomDelay) {
-      tr.boom = true;
-      // ledakan rantai biru di titik akhir dash
-      areaDamage(g, tr.x2, tr.z2, E.boomR, E.boom, SHADOW_HIT);
-      g.shake = Math.max(g.shake, 0.4);
-      sfx(g, "boom");
-      puff(g, 10, tr.x2, 0.8, tr.z2, 18, 8);
-    }
-  }
-  if (S.trails.some((t) => t.t > E.dashT + E.boomDelay + 0.9))
-    S.trails = S.trails.filter((t) => t.t <= E.dashT + E.boomDelay + 0.9);
-  // Q: kurungan tetap berjalan sampai habis walau wujud dilepas
-  if (S.prison) {
-    const b = S.prison,
-      Q = SH.prison;
+  // Q: benang biru tetap berjalan sampai habis walau wujud dilepas
+  if (S.threads) {
+    const b = S.threads,
+      Q = SH.thread;
     b.t += dt;
     if (!b.hit && b.t >= Q.rise) {
       b.hit = true;
       for (const e of g.enemies) {
         if (e.dead || e.spawnT > 0 || d2(b.x, b.z, e.x, e.z) > (Q.r + e.r) ** 2) continue;
         b.ids.push(e.id);
-        // tarik ke tengah lingkaran
-        const pull = e.kind === 2 ? Q.pull * 0.5 : Q.pull;
-        e.x += (b.x - e.x) * pull;
-        e.z += (b.z - e.z) * pull;
-        // perisai elemen terbakar
-        if (e.shield > 0) e.shield = max0(e.shield - Math.max(e.maxShield, e.shield) * Q.shieldBurn);
-        e.bindT = Math.max(e.bindT, Q.stun);
+        e.bindT = Math.max(e.bindT, Q.bind);
         e.wind = 0;
+        e.shDefT = Math.max(e.shDefT ?? 0, Q.defDur);
         if (e.kind !== 2) {
-          e.rootT = Math.max(e.rootT ?? 0, Q.stun);
+          e.rootT = Math.max(e.rootT ?? 0, Q.bind);
           e.rootX = e.x;
           e.rootZ = e.z;
         }
         damage(g, e, Q.dmg, SHADOW_HIT);
+        shadowBleed(g, e, Math.atan2(e.x - b.x, e.z - b.z), 12, e.kind === 2);
       }
-      g.shake = Math.max(g.shake, 0.35);
-      g.banner = { text: `BLUE-FLAME PRISON — ${b.ids.length} MUSUH TERKURUNG`, t: 1.4 };
-      sfx(g, "boom");
+      g.shake = Math.max(g.shake, 0.3);
+      g.banner = { text: `HUNDRED AZURE THREADS — ${b.ids.length} MUSUH TERIKAT · DEF −${Math.round(Q.defDown * 100)}%`, t: 1.6 };
+      sfx(g, "shadow_pierce");
     }
     if (b.hit) {
       b.tick += dt;
@@ -6584,13 +6631,15 @@ function shadowUpdate(g: Game, dt: number) {
         for (const e of g.enemies) {
           if (e.dead || !b.ids.includes(e.id)) continue;
           damage(g, e, Q.dps * Q.tick, { ...SHADOW_HIT, reaction: false });
-          if (e.shield > 0) e.shield = max0(e.shield - e.maxShield * 0.05);
         }
       }
     }
-    if (b.t >= Q.rise + b.dur) S.prison = null;
+    if (b.t >= Q.rise + Q.bind) S.threads = null;
   }
-  if (!S.on) return;
+  if (!S.on) {
+    S.stab = null;
+    return;
+  }
   if (g.active !== FIRMAN_HERO) {
     shadowEnd(g, "");
     return;
@@ -6602,55 +6651,75 @@ function shadowUpdate(g: Game, dt: number) {
     shadowEnd(g, "FAJAR TIBA — WUJUD BAYANGAN BERAKHIR");
     return;
   }
-  // E: melesat + tebasan beruntun di sepanjang jalur
-  if (S.dash) {
-    const d = S.dash;
-    d.t += dt;
-    const k = Math.min(1, d.t / E.dashT);
-    const px0 = p.x,
-      pz0 = p.z;
-    p.x = d.sx + (d.tx - d.sx) * k;
-    p.z = d.sz + (d.tz - d.sz) * k;
-    const due = Math.min(E.hits, Math.floor(k * E.hits + 1e-6));
-    while (d.hit < due) {
-      d.hit++;
-      lineDamage(g, px0, pz0, p.x, p.z, E.w, E.hitDmg, SHADOW_HIT);
-      // tebasan tambahan pada musuh yang sudah dilewati (multi-hit beruntun)
-      lineDamage(g, d.sx, d.sz, p.x, p.z, E.w * 0.8, E.hitDmg * 0.5, { ...SHADOW_HIT, reaction: false });
-    }
-    if (k >= 1) S.dash = null;
+  // R: jendela tekan manual
+  if (S.stab) {
+    S.stab.t += dt;
+    S.stab.win -= dt;
+    if (S.stab.n >= SH.stab.max ? S.stab.t > 0.3 : S.stab.win <= 0) shadowThrustEnd(g);
   }
-  // R: bayangan → muncul di belakang target → tebasan silang PASTI KRITIKAL
-  if (S.phantom) {
-    const m = S.phantom,
-      T = SH.phantom;
+  // E: kedipan → muncul di belakang → tebas punggung + terpental + stun
+  if (S.blink) {
+    const m = S.blink,
+      B = SH.blink;
     m.t += dt;
-    if (!m.done && m.t >= T.mist) {
+    if (!m.done && m.t >= B.delay) {
       m.done = true;
       const tgt = g.enemies.find((e) => e.id === m.tid && !e.dead);
+      shadowTele(g, m.ox, m.oz, m.bx, m.bz);
       p.x = m.bx;
       p.z = m.bz;
-      if (tgt) {
-        p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
-        damage(g, tgt, T.dmg * (m.counter ? 1.3 : 1), { ...SHADOW_HIT, crit: true });
+      if (tgt) m.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
+      p.yaw = m.yaw;
+      const fx = Math.sin(m.yaw),
+        fz = Math.cos(m.yaw);
+      const hitN: Enemy[] = [];
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        const isT = e === tgt;
+        const dx = e.x - p.x,
+          dz = e.z - p.z,
+          fw = dx * fx + dz * fz;
+        if (!isT && (fw < -0.5 || d2(p.x, p.z, e.x, e.z) > (B.cleave + e.r) ** 2)) continue;
+        damage(g, e, isT ? B.dmg : B.dmg * 0.4, { ...SHADOW_HIT, crit: true });
+        hitN.push(e);
       }
-      m.yaw = p.yaw;
-      meleeArc(g, T.crossR, Math.PI, T.dmg * 0.35, { ...SHADOW_HIT, crit: true });
-      S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 4, r: 5 });
-      g.banner = { text: m.counter ? "COUNTER — CRIMSON-AZURE PHANTOM STEP!" : "CRIMSON-AZURE PHANTOM STEP", t: 1.2 };
-      g.shake = Math.max(g.shake, 0.3);
-      sfx(g, "obs_slash");
-      puff(g, 10, p.x, p.y + 1, p.z, 26, 7);
+      for (const e of hitN) {
+        // terpental menjauh dari Firman (searah tebasan) + stun
+        const kb = e.kind === 2 ? B.knockBoss : B.knock;
+        let nx = e.x + fx * kb,
+          nz = e.z + fz * kb;
+        if (!g.explore) {
+          const q = constrainTerrain(g.wave, nx, nz);
+          nx = q.x;
+          nz = q.z;
+        } else if (exploreFloor(nx, nz) >= 1e3) {
+          nx = e.x;
+          nz = e.z;
+        }
+        e.x = nx;
+        e.z = nz;
+        if (e.rootT && e.rootT > 0) {
+          e.rootX = nx;
+          e.rootZ = nz;
+        }
+        e.bindT = Math.max(e.bindT, B.stun);
+        e.wind = 0;
+        shadowBleed(g, e, m.yaw, e === tgt ? 18 : 8, e === tgt);
+      }
+      S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: m.yaw, t: 0, k: 4, r: 4 });
+      g.shake = Math.max(g.shake, 0.32);
+      g.hitstop = Math.max(g.hitstop, 0.05);
+      sfx(g, "shadow_heavy");
     }
-    if (m.t >= T.mist + 0.55) S.phantom = null;
+    if (m.t >= B.delay + B.rec) S.blink = null;
   }
-  // ULTIMATE: I Am... Eclipse Blue Atomic
+  // ULTIMATE: I Am... Obsidian Blue Atomic
   if (S.atomic) {
     const a = S.atomic,
       Q = SH.ult;
     a.t += dt;
     if (a.t < Q.dome) {
-      // kurungan kubah: semua musuh tertahan di dalam kota
+      // barier: semua musuh tertahan
       for (const e of g.enemies) {
         if (e.dead) continue;
         if (e.kind === 2) e.slowT = Math.max(e.slowT, 0.4);
@@ -6660,7 +6729,7 @@ function shadowUpdate(g: Game, dt: number) {
           e.rootZ ??= e.z;
         }
       }
-      g.shake = Math.max(g.shake, 0.06 + 0.12 * (a.t / Q.dome));
+      g.shake = Math.max(g.shake, 0.08 + 0.16 * (a.t / Q.dome));
     } else if (!a.hit) {
       a.hit = true;
       for (const e of g.enemies) {
@@ -6668,11 +6737,10 @@ function shadowUpdate(g: Game, dt: number) {
         damage(g, e, Q.dmg, { ...SHADOW_HIT, pure: true, reaction: false });
         a.n++;
       }
-      g.banner = { text: "I AM... ECLIPSE BLUE ATOMIC", t: 3 };
-      g.shake = Math.max(g.shake, 1.4);
-      sfx(g, "impact");
-      sfx(g, "boom");
-    } else if (a.t < Q.dome + Q.blast) g.shake = Math.max(g.shake, 0.55);
+      g.banner = { text: "I AM... OBSIDIAN BLUE ATOMIC", t: 3 };
+      g.shake = Math.max(g.shake, 1.6);
+      sfx(g, "shadow_nuke");
+    } else if (a.t < Q.dome + Q.blast) g.shake = Math.max(g.shake, 0.6);
     if (a.t >= Q.dome + Q.blast + Q.tail) S.atomic = null;
   }
 }
@@ -12801,6 +12869,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   g.impactCd = max0(g.impactCd - real);
   if (g.phase === "playing" && g.hitstop > 0) {
     g.hitstop = max0(g.hitstop - real);
+    // REVISI v40: tekan R (Shadow Blink Thrust) saat hit-stop tidak hilang — disimpan & dikeluarkan sesudahnya
+    if (inp.skill2 && g.firman.shadow?.stab) g.firman.shadow.stab.q = true;
     return;
   }
   const dt = real * (g.phase === "playing" && g.slowmo > 0 ? GIL_Q.slowScale : 1);
@@ -12893,7 +12963,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   const arthurLocked =
     (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) ||
     (g.active === FIRMAN_HERO && !!g.firman.jet) ||
-    (g.active === FIRMAN_HERO && (!!g.firman.shadow?.atomic || !!g.firman.shadow?.dash || !!g.firman.shadow?.phantom)) ||
+    (g.active === FIRMAN_HERO && (!!g.firman.shadow?.atomic || (!!g.firman.shadow?.blink && !g.firman.shadow.blink.done))) ||
     !!g.lovers ||
     xbalBusy(g) ||
     hercBusy(g);
@@ -13032,8 +13102,11 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     p.dashCd = DASH.cd * (blessing ? BOSS_BLESSING.dash : 1);
     p.iframe = Math.max(p.iframe, DASH.iframe);
     p.atkT = 0;
-    puff(g, 6, p.x, p.y + 1, p.z, 14, 3);
-    sfx(g, "dash");
+    // REVISI v40: Sovereign of the Obsidian Night (T) aktif → dash jadi TELEPORT bayangan
+    if (!shadowDashBlink(g)) {
+      puff(g, 6, p.x, p.y + 1, p.z, 14, 3);
+      sfx(g, "dash");
+    }
   }
   // REVISI v28: Jelajah — sedang kerja / mancing / duduk / tidur / ditahan penjaga → dash yang berjalan langsung berhenti
   if (g.explore && g.civicLock && p.dashT > 0) p.dashT = 0;
