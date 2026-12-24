@@ -54,20 +54,51 @@ function medallionTexture() {
   g.beginPath(); g.arc(0, 0, 46, 0, Math.PI * 2); g.globalAlpha = 0.6; g.fill(); g.globalAlpha = 1;
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
-/** REVISI v38: bulan PURNAMA BIRU (wujud bayangan Firman) — piringan penuh, maria biru tua, halo biru lembut (tak menyilaukan) */
+/** REVISI v40: bulan PURNAMA BIRU HD (wujud bayangan Firman) — piringan 1024px dengan gelap tepi (limb darkening),
+ *  maria biru tua berlapis lembut, kawah halus bertepi terang, tepi tajam bersih; halo dipisah ke sprite sendiri. */
 function blueMoonTexture() {
-  const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const S = 1024, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
   const x = cv.getContext("2d")!;
-  const g = x.createRadialGradient(c, c, c * 0.36, c, c, c); g.addColorStop(0, "rgba(120,180,255,0.42)"); g.addColorStop(0.45, "rgba(70,130,255,0.14)"); g.addColorStop(1, "rgba(40,90,255,0)");
-  x.fillStyle = g; x.fillRect(0, 0, S, S);
-  const R0 = c * 0.42;
-  const mg = x.createRadialGradient(c - 36, c - 30, 10, c, c, R0); mg.addColorStop(0, "#e6f2ff"); mg.addColorStop(0.6, "#9cc6ff"); mg.addColorStop(1, "#5d8ff0");
+  const R0 = c * 0.9;
+  // piringan dasar: terang di tengah-kiri atas, gelap halus ke tepi
+  const mg = x.createRadialGradient(c - R0 * 0.25, c - R0 * 0.22, R0 * 0.05, c, c, R0);
+  mg.addColorStop(0, "#f2f8ff"); mg.addColorStop(0.45, "#c3dcff"); mg.addColorStop(0.8, "#86b2f6"); mg.addColorStop(1, "#4f7fe0");
   x.fillStyle = mg; x.beginPath(); x.arc(c, c, R0, 0, TAU); x.fill();
   const r = rng(91);
   x.save(); x.beginPath(); x.arc(c, c, R0, 0, TAU); x.clip();
-  for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * R0 * 0.7, rr = 16 + r() * 36; x.fillStyle = `rgba(30,60,150,${0.16 + r() * 0.16})`; x.beginPath(); x.ellipse(c + Math.cos(a) * d, c + Math.sin(a) * d, rr, rr * (0.7 + r() * 0.3), r() * 3, 0, TAU); x.fill(); }
-  for (let i = 0; i < 46; i++) { const a = r() * TAU, d = r() * R0 * 0.92, rr = 2 + r() * 6; x.strokeStyle = "rgba(40,70,160,0.32)"; x.lineWidth = 1.2; x.beginPath(); x.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, rr, 0, TAU); x.stroke(); }
+  // maria: gumpalan biru tua berlapis lembut (blur) seperti "laut" bulan
+  x.filter = "blur(14px)";
+  for (let i = 0; i < 16; i++) {
+    const a = r() * TAU, d = r() * R0 * 0.62, rr = R0 * (0.08 + r() * 0.2);
+    x.fillStyle = `rgba(28,58,150,${0.12 + r() * 0.14})`;
+    x.beginPath(); x.ellipse(c + Math.cos(a) * d, c + Math.sin(a) * d, rr, rr * (0.6 + r() * 0.4), r() * 3, 0, TAU); x.fill();
+  }
+  x.filter = "blur(2px)";
+  // kawah: lekuk gelap + bibir terang di sisi cahaya
+  for (let i = 0; i < 70; i++) {
+    const a = r() * TAU, d = Math.sqrt(r()) * R0 * 0.9, rr = 3 + r() * r() * 26;
+    const px = c + Math.cos(a) * d, py = c + Math.sin(a) * d;
+    x.fillStyle = `rgba(36,70,170,${0.18 + r() * 0.16})`; x.beginPath(); x.arc(px, py, rr, 0, TAU); x.fill();
+    x.strokeStyle = "rgba(235,245,255,0.28)"; x.lineWidth = Math.max(1, rr * 0.18);
+    x.beginPath(); x.arc(px, py, rr, PI * 0.9, PI * 1.6); x.stroke();
+  }
+  x.filter = "none";
+  // gelap tepi (limb darkening) + kilau tipis di tepi
+  const lg = x.createRadialGradient(c, c, R0 * 0.55, c, c, R0);
+  lg.addColorStop(0, "rgba(10,30,90,0)"); lg.addColorStop(0.85, "rgba(10,30,90,0.18)"); lg.addColorStop(1, "rgba(10,30,90,0.42)");
+  x.fillStyle = lg; x.fillRect(0, 0, S, S);
   x.restore();
+  x.strokeStyle = "rgba(200,225,255,0.55)"; x.lineWidth = 3; x.beginPath(); x.arc(c, c, R0 - 1.5, 0, TAU); x.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+/** halo bulan biru: cahaya lembut berlapis + cincin tipis (dipasang aditif, lebih besar dari piringan) */
+function blueHaloTexture() {
+  const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d")!;
+  const g = x.createRadialGradient(c, c, c * 0.3, c, c, c);
+  g.addColorStop(0, "rgba(140,190,255,0.55)"); g.addColorStop(0.22, "rgba(90,150,255,0.3)"); g.addColorStop(0.5, "rgba(50,100,255,0.1)"); g.addColorStop(1, "rgba(30,70,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  x.strokeStyle = "rgba(150,200,255,0.18)"; x.lineWidth = 6; x.beginPath(); x.arc(c, c, c * 0.62, 0, TAU); x.stroke();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function moonTexture() {
@@ -1253,7 +1284,9 @@ export function createOasisArena(R: number) {
   const moonLight = new THREE.DirectionalLight(0xb8c8ff, 0.55); moonLight.position.set(-320, 330, -560); group.add(moonLight);
   // REVISI v38: bulan purnama biru (wujud bayangan Firman) — sprite terpisah, bulan biasa memudar
   const blueMoon = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueMoonTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false }));
-  blueMoon.position.set(-190, 250, -600); blueMoon.scale.setScalar(300); blueMoon.visible = false; group.add(blueMoon);
+  blueMoon.position.set(-190, 250, -600); blueMoon.scale.setScalar(150); blueMoon.visible = false; blueMoon.renderOrder = 1; group.add(blueMoon);
+  const blueHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueHaloTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  blueHalo.position.copy(blueMoon.position); blueHalo.scale.setScalar(520); blueHalo.visible = false; group.add(blueHalo);
   const SH_TOP = new THREE.Color(0x03081e), SH_MID = new THREE.Color(0x0b2160), SH_BOT = new THREE.Color(0x173a86), SH_FOG = new THREE.Color(0x0a1a44), SH_HEMI = new THREE.Color(0x4f7fd8), SH_DL = new THREE.Color(0x7fb0ff), SH_BLK = new THREE.Color(0x000004);
   // REVISI v20: matahari (cahaya mekar lembut di atas piringan langit)
   const sunGlow = glowSprite(0xffe2a8, 1, 0.8); sunGlow.material.fog = false; sunGlow.scale.set(170, 170, 1); group.add(sunGlow);
@@ -1377,7 +1410,7 @@ export function createOasisArena(R: number) {
       // REVISI JELAJAH URUK: langit, bintang, bulan & matahari ikut kamera (tak "menabrak" kubah saat jalan jauh), kota hidup
       if (cam) {
         skyDome.position.set(cam.x, 0, cam.z); sky.position.set(cam.x, 0, cam.z);
-        moon.position.set(-190 + cam.x, 250, -600 + cam.z); blueMoon.position.set(-190 + cam.x, 250, -600 + cam.z);
+        moon.position.set(-190 + cam.x, 250, -600 + cam.z); blueMoon.position.set(-190 + cam.x, 250, -600 + cam.z); blueHalo.position.copy(blueMoon.position);
       }
       if (cam) bridgeCam.copy(cam);
       city.update(t, dt, cam ?? null);
@@ -1391,12 +1424,12 @@ export function createOasisArena(R: number) {
       const shK = shadowSky.k, shD = shadowSky.dark, shF = shadowSky.flash;
       if (shK > 0.002 || shD > 0.002 || shF > 0.002) {
         moon.material.opacity *= 1 - shK; moon.visible = moon.material.opacity > 0.01;
-        blueMoon.material.opacity = shK * (1 - Q.rain * 0.6) * (1 - shD * 0.85); blueMoon.visible = blueMoon.material.opacity > 0.01;
+        blueMoon.material.opacity = shK * (1 - Q.rain * 0.6) * (1 - shD * 0.85); blueMoon.visible = blueMoon.material.opacity > 0.01; blueHalo.material.opacity = blueMoon.material.opacity * (0.75 + 0.08 * Math.sin(performance.now() * 0.0006)); blueHalo.visible = blueMoon.visible;
         SU.uTop.value.lerp(SH_TOP, shK * 0.75); SU.uMid.value.lerp(SH_MID, shK * 0.65); SU.uBot.value.lerp(SH_BOT, shK * 0.55);
         SU.uTop.value.lerp(SH_BLK, shD * 0.9); SU.uMid.value.lerp(SH_BLK, shD * 0.85); SU.uBot.value.lerp(SH_BLK, shD * 0.75);
         moonLight.color.setHex(0xb8c8ff).lerp(SH_DL, shK); moonLight.intensity = (0.55 + 0.2 * shK) * Q.night * (1 - Q.rain * 0.7) * (1 - shD * 0.8) + shF * 3;
         SU.uFlash.value = Math.max(SU.uFlash.value, shF * 0.9);
-      } else if (blueMoon.visible) { blueMoon.visible = false; moonLight.color.setHex(0xb8c8ff); }
+      } else if (blueMoon.visible) { blueMoon.visible = false; blueHalo.visible = false; moonLight.color.setHex(0xb8c8ff); }
       sunGlow.position.copy(Q.sunDir).multiplyScalar(820); if (cam) { sunGlow.position.x += cam.x; sunGlow.position.z += cam.z; } sunGlow.material.opacity = Q.sunVis * 0.55; sunGlow.material.color.copy(Q.sun); sunGlow.visible = Q.sunVis > 0.01;
       // tanah, gunung, air
       U.uDay.value = Q.day; U.uTint.value.copy(Q.tint); // gunung jauh menyatu ke warna cakrawala (tak jadi siluet gelap saat hujan/kabut); campuran terjadi SETELAH konversi
