@@ -109,7 +109,7 @@ describe("Uruk HD v5", () => {
         rr = W.ringR(am);
       expect(p.r1 <= rr - W.RIVER_HALF_W || p.r0 >= rr + W.RIVER_HALF_W).toBe(true);
     }
-    expect(L.parcels.length).toBeGreaterThan(250);
+    expect(L.parcels.length).toBeGreaterThan(150); // REVISI v32: sektor depan tembok kini pasir gurun (tanpa ladang)
   });
   it("jalan prosesi arena → Gerbang Ishtar menyambung (tanah = jalan, tanpa potongan)", () => {
     for (let d = W.GATE_D - 60; d < W.GATE_D; d += 4) {
