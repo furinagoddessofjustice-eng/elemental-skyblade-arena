@@ -21,8 +21,9 @@ import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
 import { createUrukResidents } from "./urukResidents";
-import { FISH_BOAT, fishInto, fishingBoatGeo } from "./urukHarbor";
-import { jobOpen, type UrukJob } from "../urukSchedule";
+import { FISH_BOAT, fishBerths, fishInto, fishingBoatGeo } from "./urukHarbor";
+import { jobOpen, lightsOn, QUEST_JOB, type UrukJob } from "../urukSchedule";
+import { routeBetween } from "../urukRoutes";
 import { civicPlaces, civicView, setCivicCrowd, setCivicSoldiers } from "../urukCivic";
 import { createGobPortalMesh, createGobPortalSet } from "./gobPortal";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
@@ -654,6 +655,17 @@ export function createUrukLife(detail: number): UrukLife {
     sit?: boolean;
     /** REVISI v36: indeks kursi di api unggun kemah (giliran bercerita) */
     camp?: number;
+    /** REVISI v37: duduk BERSILA di tanah (pengelana kemah) — paha melebar ke samping, betis bersilang */
+    cross?: boolean;
+    /** REVISI v37: PULANG KE RUMAH — rute berjalan (titik dunia) yang sedang ditempuh setelah jam kerja habis */
+    go?: { pts: [number, number][]; cum: number[]; len: number; d: number } | null;
+    /** REVISI v37: sudah minta rute pulang (dihitung bergiliran, maks. 1 rute A* per frame) */
+    goReq?: boolean;
+    /** REVISI v37: lama tertahan menunggu tak terlihat (rute tak ditemukan) */
+    goWait?: number;
+    /** REVISI v37: posisi kerja awal (x, y, z, yaw) → dipulihkan saat warga datang lagi besok */
+    w0?: [number, number, number, number];
+    sit0?: boolean;
     /** REVISI v26: ikat kepala & kendi di pinggang */
     band?: boolean;
     jar?: boolean;
@@ -771,7 +783,8 @@ export function createUrukLife(detail: number): UrukLife {
         load: r() < 0.3,
         sc: 1.02 + r() * 0.12,
         bend: 0,
-        ...(k % 2 ? { job: "stroll" as const } : {}),
+        // REVISI v37: SEMUA pejalan kaki pulang malam (dulu hanya separuh) → malam kota sepi
+        job: "stroll" as const,
       });
   });
   // pedagang
@@ -889,6 +902,7 @@ export function createUrukLife(detail: number): UrukLife {
       n.load = true;
       n.fem = r() < 0.6;
       n.wait = 0;
+      n.job = "water"; // REVISI v37: pembawa air 06.00–18.00
       npcs.push(n);
     }
   });
@@ -922,6 +936,7 @@ export function createUrukLife(detail: number): UrukLife {
       if (!W.inStreet(f, s, 0) || Math.abs(W.cityFloor(f, s) - CY) > 0.01) continue;
       const [x, z] = W.toWorld(f, s);
       const n = base(5, x, z, CY, yawOfLocal(cf, sn) + (r() - 0.5));
+      n.job = "sweep"; // REVISI v37: penyapu 06.00–17.00
       npcs.push(n);
       made++;
     }
@@ -945,6 +960,7 @@ export function createUrukLife(detail: number): UrukLife {
       n.stopped = false;
       n.wait = 0;
       n.sc = 1.08;
+      n.job = "noble"; // REVISI v37: bangsawan 08.00–17.00
       npcs.push(n);
     }
   });
@@ -971,7 +987,10 @@ export function createUrukLife(detail: number): UrukLife {
     for (const q of CP.quests) {
       if (q.id === "vendor" || q.id === "siduri") continue; // pedagang kios & Siduri sudah ada
       const [x, z] = W.toWorld(q.at[0], q.at[1]);
-      const fl = Math.max(0, W.exploreFloor(x, z));
+      // REVISI v37 (NELAYAN ADAPA MELAYANG): tepi sungai miring → lantai jalan (dijepit ≥ 0) lebih tinggi dari tanah yang
+      //  TERLIHAT (±−0.6 m) → nelayan tampak terbang. Kini berdiri di permukaan tanah sebenarnya → pelampung jatuh di air.
+      const fl =
+        q.id === "fisher" ? W.urukSurfaceY(x, z) : Math.max(0, W.exploreFloor(x, z));
       const n = base(
         q.id === "fisher" ? 7 : 8,
         x,
@@ -982,6 +1001,9 @@ export function createUrukLife(detail: number): UrukLife {
       // REVISI v28: pemberi quest harian baru — juru masak kedai, pembawa air & penenun adalah wanita
       n.fem = q.id === "bakery" || q.id === "water" || q.id === "weave";
       n.band = !n.fem;
+      // REVISI v37: pemberi quest ikut jam kerjanya & pulang di luar jam itu (tidak ada pemberi quest di malam hari)
+      const qj = QUEST_JOB[q.id];
+      if (qj) n.job = qj;
       npcs.push(n);
     }
     // REVISI v34: AWAK PERAHU NELAYAN — tiap perahu 2 orang: pendayung di buritan & penebar jala di haluan
@@ -1028,14 +1050,19 @@ export function createUrukLife(detail: number): UrukLife {
       const n = base(8, x, z, CY, Math.atan2(dx - x, dz - z) + 0.6);
       n.fem = false;
       n.sc = 1.08;
+      n.job = "seller"; // REVISI v37: penjual rumah 07.00–17.00
       npcs.push(n);
     }
   }
   // REVISI v36: 3 PENGELANA KAFILAH duduk begadang mengelilingi api unggun, bergiliran bercerita (W.caravanCamp)
   W.caravanCamp().seats.forEach((S, i) => {
     const fl = W.exploreFloor(S.x, S.z);
-    const n = base(9, S.x, S.z, fl >= W.BLOCK ? CY : Math.max(0, fl), S.yaw);
+    // REVISI v37: pengelana DATANG MALAM SAJA (17.00–05.00) & duduk BERSILA di bantal (pinggul ±0.2 m di atas tanah)
+    const gy = Math.max(W.urukSurfaceY(S.x, S.z), fl >= W.BLOCK ? -1e3 : fl);
+    const n = base(9, S.x, S.z, gy - 0.36, S.yaw);
     n.sit = true;
+    n.cross = true;
+    n.job = "camp";
     n.camp = i;
     n.fem = i === 1;
     n.band = i !== 1;
@@ -1047,6 +1074,9 @@ export function createUrukLife(detail: number): UrukLife {
     const h = ((i * 2654435761) >>> 0) / 4294967296;
     if (n.band === undefined) n.band = !n.fem && n.kind !== 6 && h < 0.55;
     n.jar = n.kind === 0 && n.fem && !n.load && h > 0.62;
+    // REVISI v37: posisi kerja awal warga diam / petani → dipulihkan saat datang bekerja lagi setelah pulang
+    if (!n.path && n.kind !== 0 && n.boat === undefined) n.w0 = [n.x, n.y, n.z, n.yaw];
+    n.sit0 = !!n.sit;
   });
   const nBroom = npcs.filter((n) => n.kind === 5).length;
 
@@ -2190,13 +2220,30 @@ export function createUrukLife(detail: number): UrukLife {
         // ---- REVISI v34: perahu nelayan Eufrat + jala tebar
         for (const b of boats) {
           const S = boatState(b.i, t);
+          const B = berths[b.i % berths.length]!;
           // REVISI v36: perahu jala hanya melaut di jam nelayan (19.00–07.00); berganti saat jauh dari kamera (> 90 m)
+          // REVISI v37: di luar jam nelayan perahu TIDAK hilang — BERSANDAR di slot tambat pelabuhan masing-masing
+          //  (berjajar ±4 m, tidak menumpuk). Peralihan sungai ↔ dermaga hanya saat KEDUA tempat jauh / tak terlihat.
           {
             const want = jobOpen("fish", V.hour),
-              far = (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 > 90 * 90;
+              far =
+                (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 > 90 * 90 && (cam.x - B.x) ** 2 + (cam.z - B.z) ** 2 > 90 * 90;
             if (boatOn[b.i] !== want && (far || !b.g.visible)) boatOn[b.i] = want;
           }
-          const near = !!boatOn[b.i] && exploring && (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 < 260 * 260;
+          if (!boatOn[b.i]) {
+            const nearD = exploring && (cam.x - B.x) ** 2 + (cam.z - B.z) ** 2 < 260 * 260;
+            b.g.visible = nearD;
+            b.net.visible = b.splash.visible = b.rope.visible = false;
+            if (!nearD) continue;
+            b.g.position.set(B.x, -0.6 + Math.sin(t * 1.2 + b.i * 2.1) * 0.04, B.z);
+            b.g.rotation.set(0, B.yaw, Math.sin(t * 0.9 + b.i) * 0.03);
+            const lampD = lightsOn(V.hour);
+            b.lglow.visible = b.lfire.visible = lampD;
+            b.oar.rotation.set(0.2, 0, 0.35);
+            b.pile.scale.set(1, 0.3, 1);
+            continue;
+          }
+          const near = exploring && (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 < 260 * 260;
           b.g.visible = near;
           if (!near) {
             b.net.visible = b.splash.visible = b.rope.visible = false;
@@ -2205,7 +2252,8 @@ export function createUrukLife(detail: number): UrukLife {
           b.g.position.set(S.x, S.y, S.z);
           b.g.rotation.set(0, S.yaw, Math.sin(t * 1.1 + b.i) * 0.03);
           // REVISI v35: lentera buritan menyala dari senja sampai fajar
-          const lampOn = V.hour >= 17.5 || (V.hour >= 0 && V.hour < 6.5);
+          // REVISI v37: semua lampu Uruk 17.00–05.00
+          const lampOn = lightsOn(V.hour);
           b.lglow.visible = b.lfire.visible = lampOn;
           if (lampOn) b.lglow.material.opacity = 0.5 + Math.sin(t * 8 + b.i) * 0.07;
           const tau = S.tau;
@@ -2633,6 +2681,100 @@ export function createUrukLife(detail: number): UrukLife {
     out.makeBasis(_ikX, _ikY, _ikN).setPosition(sx, sy, sz);
     return PI - Math.acos(cb);
   };
+  // ================================================================ REVISI v37: WARGA PULANG KE RUMAH
+  const berths = fishBerths();
+  /** pintu rumah yang bisa dipijak di dalam tembok (lokal kota) */
+  const homeDoors: [number, number][] = [];
+  for (const h of LY.houses) {
+    const f = h.f + Math.cos(h.yaw) * (h.d / 2 + 1.6),
+      sv = h.s + Math.sin(h.yaw) * (h.d / 2 + 1.6);
+    if (Math.hypot(f, sv) > W.WALL_R - 8) continue;
+    const [x, z] = W.toWorld(f, sv);
+    if (W.exploreFloor(x, z) >= W.BLOCK) continue;
+    homeDoors.push([f, sv]);
+  }
+  const angD = (a: number, b: number) => Math.abs((((a - b + PI * 3) % TAU) + TAU) % TAU - PI);
+  /** rute pulang (titik dunia): dalam kota → A* ke pintu rumah terdekat; luar tembok → (jembatan) → gerbang → masuk kota;
+   *  pengelana kemah → berjalan menjauh ke padang pasir */
+  const planHome = (n: Npc): [number, number][] | null => {
+    if (n.kind === 9) {
+      const C = W.caravanCamp();
+      const ox = n.x - C.x,
+        oz = n.z - C.z,
+        ol = Math.hypot(ox, oz) || 1;
+      const sx = -W.CDZ,
+        sz = W.CDX;
+      return [
+        [n.x, n.z],
+        [n.x + (ox / ol) * 4, n.z + (oz / ol) * 4],
+        [C.x + sx * 46 - W.CDX * 18 + (ox / ol) * 5, C.z + sz * 46 - W.CDZ * 18 + (oz / ol) * 5],
+      ];
+    }
+    const [f, sv] = W.toLocal(n.x, n.z);
+    const r0 = Math.hypot(f, sv);
+    if (r0 < W.WALL_R - 6) {
+      let best: [number, number] | null = null,
+        bd = Infinity;
+      for (const d of homeDoors) {
+        const dd = (d[0] - f) ** 2 + (d[1] - sv) ** 2;
+        if (dd < bd && dd > 4) {
+          bd = dd;
+          best = d;
+        }
+      }
+      if (!best) return null;
+      const R = routeBetween([f, sv], best);
+      if (!R) return bd < 30 * 30 ? [[n.x, n.z], W.toWorld(best[0], best[1])] : null;
+      return R.pts.map((q) => W.toWorld(q[0], q[1]));
+    }
+    // luar tembok: lewat jembatan sungai terdekat (bila di seberang sungai) lalu gerbang kota terdekat
+    const th = Math.atan2(sv, f);
+    const pts: [number, number][] = [[n.x, n.z]];
+    let aRef = th;
+    const ringHere = W.ringR(th);
+    const P = (a: number, rr: number) => W.toWorld(Math.cos(a) * rr, Math.sin(a) * rr);
+    if (r0 > ringHere - W.RIVER_HALF_W) {
+      let bb = W.RIVER_BRIDGES[0]!;
+      for (const b of W.RIVER_BRIDGES) if (angD(b.a, th) < angD(bb.a, th)) bb = b;
+      const rb = W.ringR(bb.a);
+      if (r0 > ringHere) pts.push(P(bb.a, rb + W.RIVER_HALF_W + 7));
+      pts.push(P(bb.a, rb - W.RIVER_HALF_W - 7));
+      aRef = bb.a;
+    }
+    let g = W.GATES[0]!;
+    for (const q of W.GATES) if (angD(q.a, aRef) < angD(g.a, aRef)) g = q;
+    pts.push(P(g.a, W.WALL_R + 10), P(g.a, W.WALL_R - 14));
+    return pts;
+  };
+  const startGo = (n: Npc, pts: [number, number][]) => {
+    const cum = [0];
+    for (let k = 1; k < pts.length; k++)
+      cum.push(cum[k - 1]! + Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]));
+    n.go = { pts, cum, len: cum[cum.length - 1]!, d: 0 };
+    n.sit = false;
+    n.chat = 0;
+  };
+  /** warga selesai pulang / masuk rumah → tidak digambar; posisi kerja dipulihkan untuk besok */
+  const goneHome = (n: Npc) => {
+    n.on = false;
+    n.go = null;
+    n.goReq = false;
+    n.goWait = 0;
+  };
+  const backToWork = (n: Npc) => {
+    n.sit = !!n.sit0;
+    if (n.kind === 2 && n.fp !== undefined) {
+      [n.x, n.z] = farmSpot(n.fp);
+      [n.tx, n.tz] = farmSpot(n.fp);
+      n.fw = 1 + r() * 4;
+      n.load = false;
+    } else if (n.w0) {
+      n.x = n.w0[0];
+      n.y = n.w0[1];
+      n.z = n.w0[2];
+      n.yaw = n.w0[3];
+    }
+  };
   let frame = 0;
   // REVISI v25 (ZERO-ALLOCATION): semua titik tetap dihitung sekali, daftar mesh instans disimpan (tanpa Object.values per frame)
   const [throneX, throneZ] = W.toWorld(PL.throne.f, PL.throne.s);
@@ -2658,6 +2800,15 @@ export function createUrukLife(detail: number): UrukLife {
   const NPC_R2 = NPC_ACTIVE_R * NPC_ACTIVE_R;
   // REVISI v23: jarak gambar warga 48 → 32 m (NPC_ACTIVE_R); prajurit tembok & kereta tetap sampai 90 m
   const FAR_UNIT2 = 90 * 90;
+  /** REVISI v37: titik TIDAK terlihat pemain (jauh > 45 m atau di belakang kamera) → aman untuk datang/pulang */
+  const unseen = (x: number, z: number) => {
+    const dx = x - vcx,
+      dz = z - vcz,
+      d2 = dx * dx + dz * dz;
+    if (d2 > 45 * 45) return true;
+    if (d2 < 100 || !W.urukView.set) return false;
+    return dx * W.urukView.dx + dz * W.urukView.dz < -0.35 * Math.sqrt(d2);
+  };
   const seen = (x: number, z: number, r2 = NPC_R2) => {
     const dx = x - vcx,
       dz = z - vcz,
@@ -2807,23 +2958,74 @@ export function createUrukLife(detail: number): UrukLife {
         iRd = 0,
         cN = 0;
       const hourNow = civicView.hour;
+      let routeBudget = 1; // REVISI v37: maks. 1 rute A* pulang per frame (tanpa patah-patah)
       for (let i = 0; i < N; i++) {
         const n = npcs[i]!;
         // REVISI v36: JADWAL KERJA — di luar jam kerja warga "pulang": tidak dihitung & tidak digambar (lebih ringan).
         //  Status hanya berganti saat warga jauh dari kamera (> 45 m) → tidak hilang/muncul tiba-tiba di depan mata.
+        // REVISI v37: JAM KERJA DITEGAKKAN — saat jam kerja habis warga yang terlihat BERJALAN PULANG ke pintu rumah
+        //  terdekat (rute A*, keluar ladang lewat gerbang, pengelana kemah pergi ke padang pasir) lalu masuk rumah.
+        //  Warga yang tak terlihat (> 45 m / di belakang kamera) langsung dianggap sudah pulang. Datang kerja lagi hanya
+        //  saat tempat kerjanya tak terlihat → tidak muncul tiba-tiba di depan mata.
         if (n.boat !== undefined) {
           if (!boatOn[n.boat]) continue;
         } else if (n.job) {
           const want = jobOpen(n.job, hourNow);
           if (n.on === undefined) n.on = want;
-          else if (n.on !== want && (n.x - vcx) ** 2 + (n.z - vcz) ** 2 > 45 * 45) n.on = want;
+          else if (n.on !== want) {
+            if (want) {
+              if (!n.go) {
+                const ax = n.w0 ? n.w0[0] : n.x,
+                  az = n.w0 ? n.w0[2] : n.z;
+                if (n.kind === 2 || unseen(ax, az)) {
+                  backToWork(n);
+                  n.on = true;
+                }
+              }
+            } else if (unseen(n.x, n.z)) goneHome(n);
+            else if (!n.go) {
+              n.goWait = (n.goWait ?? 0) + step;
+              if (!n.goReq && routeBudget > 0) {
+                routeBudget--;
+                n.goReq = true;
+                const pts = planHome(n);
+                if (pts && pts.length > 1) startGo(n, pts);
+              } else if (n.goReq && n.goWait > 20) goneHome(n); // tak ada rute → masuk diam-diam
+            }
+          }
           if (!n.on) continue;
         }
         let sw = 0,
           bob = 0,
           armExtra = 0,
           tw = 0;
-        if (n.kind === 4 || n.kind === 6) {
+        if (n.go) {
+          // REVISI v37: BERJALAN PULANG menyusuri rute
+          const G = n.go;
+          G.d += 1.35 * step;
+          if (G.d >= G.len) {
+            goneHome(n);
+            continue;
+          }
+          let k = 1;
+          while (k < G.pts.length - 1 && G.cum[k]! < G.d) k++;
+          const a = G.pts[k - 1]!,
+            b = G.pts[k]!,
+            seg = Math.max(1e-6, G.cum[k]! - G.cum[k - 1]!),
+            u = (G.d - G.cum[k - 1]!) / seg;
+          n.x = a[0] + (b[0] - a[0]) * u;
+          n.z = a[1] + (b[1] - a[1]) * u;
+          const gy = W.urukSurfaceY(n.x, n.z),
+            fy = W.exploreFloor(n.x, n.z);
+          n.y = fy < W.BLOCK && fy > gy + 0.3 ? fy : gy;
+          n.yaw = angLerp(n.yaw, Math.atan2(b[0] - a[0], b[1] - a[1]), Math.min(1, step * 5));
+          n.u += 1.35 * step;
+          n.bend = 0.03;
+          n.chat = 0;
+          const ph = n.u / 0.17 + n.ph;
+          sw = Math.sin(ph) * 0.5;
+          bob = Math.abs(Math.cos(ph)) * 0.03;
+        } else if (n.kind === 4 || n.kind === 6) {
           // REVISI URUK HD v3: pejalan berperan dengan jeda (mengisi guci / membungkuk di puncak jembatan)
           const p = n.path!;
           if (n.wait! > 0) {
@@ -3062,7 +3264,7 @@ export function createUrukLife(detail: number): UrukLife {
           gripR.copy(_gT).applyMatrix4(_bendI);
           gripL.copy(_gB).addScaledVector(_gD, 0.68).applyMatrix4(_bendI); // tangan bawah 26 cm di bawah tangan atas
           gripOn = true;
-        } else if (n.kind === 7 && n.boat === undefined) {
+        } else if (n.kind === 7 && n.boat === undefined && !n.go) {
           // REVISI v31: joran DIGENGGAM dua tangan — tangan bawah di pangkal, tangan atas ±16 cm di depannya
           const jerk = Math.max(0, Math.sin(t * 0.45 + n.ph) - 0.93) * 9;
           const th = 0.9 + Math.sin(t * 0.8 + n.ph) * 0.04 - jerk * 0.12;
@@ -3118,7 +3320,7 @@ export function createUrukLife(detail: number): UrukLife {
           I.band.setColorAt(iBd, col.setHex(cBand[i]!));
           I.band.setMatrixAt(iBd++, _m2);
         }
-        if ((n.kind === 2 && !(n.fw! <= 0)) || (n.kind === 7 && n.boat === undefined)) {
+        if (!n.go && ((n.kind === 2 && !(n.fw! <= 0)) || (n.kind === 7 && n.boat === undefined))) {
           // keranjang gandum / ikan di tanah, di samping kaki (REVISI v34: petani yang berjalan tidak menyeret keranjang)
           _r.copy(_m).multiply(_t.makeTranslation(0.5, 0, n.kind === 7 ? -0.35 : 0.3));
           I.basket.setMatrixAt(iBk++, _r);
@@ -3130,23 +3332,39 @@ export function createUrukLife(detail: number): UrukLife {
             li = ci * 2 + k;
           // REVISI v30: LUTUT menekuk saat kaki terayun ke belakang & diangkat (langkah luwes, bukan tongkat lurus)
           const legA = n.sit ? -1.48 + (k ? 0.05 : -0.04) : sd * sw;
-          _r.copy(_m)
-            .multiply(_t.makeTranslation(sd * 0.1, 0.55, 0))
-            .multiply(_t.makeRotationX(legA));
-          I.thigh.setMatrixAt(li, _r);
-          I.thigh.setColorAt(li, col);
-          const knee = n.sit ? 1.42 : walking ? 0.12 + Math.max(0, legA) * 1.3 : 0.04 + (n.bend ?? 0) * 0.6;
-          _r.multiply(_t.makeTranslation(0, -0.29, 0)).multiply(_t.makeRotationX(knee));
-          I.shin.setMatrixAt(li, _r);
-          I.shin.setColorAt(li, col);
+          if (n.cross && n.sit) {
+            // REVISI v37: DUDUK BERSILA — paha datar melebar ke samping-depan, betis terlipat bersilang di depan pinggul
+            //  (kaki kanan sedikit di depan kaki kiri → tidak saling tembus)
+            _r.copy(_m)
+              .multiply(_t.makeTranslation(sd * 0.1, 0.55, 0))
+              .multiply(_t.makeRotationY(sd * 0.78))
+              .multiply(_t.makeRotationX(-1.5 + (k ? 0.06 : 0)));
+            I.thigh.setMatrixAt(li, _r);
+            I.thigh.setColorAt(li, col);
+            _r.multiply(_t.makeTranslation(0, -0.29, 0))
+              .multiply(_t.makeRotationZ(-sd * (k ? 2.12 : 2.3)))
+              .multiply(_t.makeRotationX(k ? 0.08 : -0.04));
+            I.shin.setMatrixAt(li, _r);
+            I.shin.setColorAt(li, col);
+          } else {
+            _r.copy(_m)
+              .multiply(_t.makeTranslation(sd * 0.1, 0.55, 0))
+              .multiply(_t.makeRotationX(legA));
+            I.thigh.setMatrixAt(li, _r);
+            I.thigh.setColorAt(li, col);
+            const knee = n.sit ? 1.42 : walking ? 0.12 + Math.max(0, legA) * 1.3 : 0.04 + (n.bend ?? 0) * 0.6;
+            _r.multiply(_t.makeTranslation(0, -0.29, 0)).multiply(_t.makeRotationX(knee));
+            I.shin.setMatrixAt(li, _r);
+            I.shin.setColorAt(li, col);
+          }
           const armSw =
             n.load && k === 0
               ? -2.8
               : n.jar && k === 0
                 ? -0.12
-                : n.kind === 8 && k === 0
+                : n.kind === 8 && k === 0 && !n.go
                   ? -2.4 + Math.sin(t * 5 + n.ph) * 0.35
-                  : n.kind === 7
+                  : n.kind === 7 && !n.go
                     ? armExtra
                     : n.chat
                       ? (k === 1
