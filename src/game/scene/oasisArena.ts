@@ -21,6 +21,7 @@ const _v = new THREE.Vector3(), _c = new THREE.Color();
 import { buildUrukCity, cityBrickMat } from "./urukCity";
 import { splitForCulling } from "./cullSplit";
 import * as UW from "../urukWorld";
+import { civicView } from "../urukCivic";
 // ---------------------------------------------------------------- TEKSTUR
 /** REVISI HD v5: medali lantai — Bintang Ishtar 8 sudut, cincin ganda & lingkar tanda paku (cuneiform) bertatah emas. */
 function medallionTexture() {
@@ -209,9 +210,10 @@ function starField(radius: number, count: number, r: () => number, band: THREE.V
 export const OASIS_TIME_COUNT = 5;
 const sm = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Jam (0..24), hujan (0..1), kabut (0..1) & "deep" (0..1 = kegelapan tengah malam). Mode otomatis: 1 menit nyata = 1 jam game. */
-export function oasisClock(mode: number, nowMs: number, rainOn = false, fogOn = false, out?: { hour: number; rain: number; fog: number; deep: number }) {
+export function oasisClock(mode: number, nowMs: number, rainOn = false, fogOn = false, out?: { hour: number; rain: number; fog: number; deep: number }, cityHour = -1) {
+  // REVISI v31: selama Jelajah Uruk jam langit SELALU mengikuti penghitung HARI kota (pagi → senja → malam)
   const autoH = (nowMs / 60000) % 24;
-  const hour = mode === 0 ? 5.45 : mode === 1 ? 12.5 : mode === 2 ? 17.2 : mode === 3 ? 20.6 : mode === 4 ? 0.2 : autoH;
+  const hour = cityHour >= 0 ? cityHour : mode === 0 ? 5.45 : mode === 1 ? 12.5 : mode === 2 ? 17.2 : mode === 3 ? 20.6 : mode === 4 ? 0.2 : autoH;
   const deep = hour >= 12 ? sm(20.8, 23.6, hour) : 1 - sm(1.2, 4.2, hour);
   // REVISI v25: objek keluaran bisa dipakai ulang (loop render tanpa alokasi)
   const o = out ?? { hour: 0, rain: 0, fog: 0, deep: 0 };
@@ -1127,7 +1129,7 @@ export function createOasisArena(R: number) {
   const layer = (dst: typeof P, b: Pal, k: number, dim = 1) => { if (k <= 0) return; for (const key of keys) dst[key].lerp(C(b[key]).multiplyScalar(dim), k); };
   const _ck = { hour: 0, rain: 0, fog: 0, deep: 0 };
   const target = (mode: number, now: number, rainOn: boolean, fogOn: boolean) => {
-    const ck = oasisClock(mode, now, rainOn, fogOn, _ck);
+    const ck = oasisClock(mode, now, rainOn, fogOn, _ck, civicView.hour);
     sunDirOf(ck.hour, P.sunDir);
     const e = P.sunDir.y;
     P.day = sm(-0.08, 0.3, e); P.night = 1 - sm(-0.24, -0.02, e); P.gold = Math.exp(-(((e - 0.04) / 0.14) ** 2));
