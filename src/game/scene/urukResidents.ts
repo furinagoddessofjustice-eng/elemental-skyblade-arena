@@ -3,7 +3,6 @@
 //  jarak/di belakang kamera, dan animasi dibekukan bila jauh → FPS HP tetap stabil. Tanpa alokasi per frame.
 import * as THREE from "three";
 import { buildHeroView, RIG_OF, type Anim, type HeroView, type Rig } from "./heroes";
-import { glowSprite } from "./builders";
 import { siduriRig, type SiduriRig } from "./urukPeople";
 import { FACE_CELL } from "./npcFace";
 import * as W from "../urukWorld";
@@ -34,6 +33,10 @@ interface Slot {
   yaw: number;
   heart: THREE.Sprite;
   ph: number;
+  /** REVISI v31: state game sendiri per penghuni (bukan satu stub bersama untuk 10 hero) */
+  game: Game | null;
+  /** REVISI v31: pose istirahat tulang utama — dipulihkan SEBELUM animasi tiap frame → tak ada sisa pose aneh */
+  rest: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion }[];
 }
 export interface UrukResidents {
   group: THREE.Group;
@@ -41,8 +44,52 @@ export interface UrukResidents {
   /** jumlah model yang sedang tampil (uji/diagnostik) */
   shown(): number;
 }
-let stubGame: Game | null = null;
 const noEmit = () => {};
+// REVISI v31: IKON HATI tegas (kanvas, dibuat sekali & dipakai bersama) — dulu bulatan cahaya pink yang kabur
+let heartTex: THREE.Texture | null = null;
+function heartTexture() {
+  if (heartTex) return heartTex;
+  const S = 128;
+  const cv = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  if (!cv || !cv.getContext) return (heartTex = new THREE.Texture());
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d");
+  if (!g) return (heartTex = new THREE.Texture());
+  const path = (s: number) => {
+    g.beginPath();
+    const cx = S / 2,
+      top = S * 0.34;
+    g.moveTo(cx, S * 0.86 * s + S * 0.5 * (1 - s));
+    g.bezierCurveTo(cx - S * 0.46 * s, S * (0.5 + 0.08 * s), cx - S * 0.42 * s, top - S * 0.22 * s, cx, top);
+    g.bezierCurveTo(cx + S * 0.42 * s, top - S * 0.22 * s, cx + S * 0.46 * s, S * (0.5 + 0.08 * s), cx, S * 0.86 * s + S * 0.5 * (1 - s));
+    g.closePath();
+  };
+  // pendar lembut di belakang
+  g.shadowColor = "rgba(255,110,160,0.9)";
+  g.shadowBlur = 14;
+  path(1);
+  g.fillStyle = "#ff3d7f";
+  g.fill();
+  g.shadowBlur = 0;
+  g.lineWidth = 5;
+  g.strokeStyle = "#ffe3ee";
+  g.stroke();
+  // kilau
+  g.beginPath();
+  g.ellipse(S * 0.38, S * 0.36, S * 0.07, S * 0.045, -0.6, 0, Math.PI * 2);
+  g.fillStyle = "rgba(255,255,255,0.75)";
+  g.fill();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (heartTex = t);
+}
+function heartSprite() {
+  const m = new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, opacity: 0, depthWrite: false });
+  const sp = new THREE.Sprite(m);
+  sp.scale.setScalar(0.3);
+  sp.renderOrder = 5;
+  return sp;
+}
 const _look = new THREE.Vector3();
 
 export function createUrukResidents(): UrukResidents {
@@ -57,7 +104,7 @@ export function createUrukResidents(): UrukResidents {
     const yaw0 = Math.atan2(fx - x, fz - z);
     holder.rotation.y = yaw0;
     holder.visible = false;
-    const heart = glowSprite(0xff6a9a, 0.34, 0);
+    const heart = heartSprite();
     heart.position.y = 2.25;
     holder.add(heart);
     group.add(holder);
@@ -75,6 +122,8 @@ export function createUrukResidents(): UrukResidents {
       yaw: yaw0,
       heart,
       ph: i * 1.7,
+      game: null,
+      rest: [],
     };
   });
   const build = (s: Slot) => {
@@ -89,6 +138,12 @@ export function createUrukResidents(): UrukResidents {
     if (!rig) s.view.root.traverse((o) => (rig ??= RIG_OF.get(o)));
     s.rig = rig ?? null;
     s.holder.add(s.view.root);
+    s.game = createGame();
+    if (s.rig) {
+      const R = s.rig;
+      for (const o of [R.body, R.hips, R.torso, R.head, R.armL, R.armR, R.legL, R.legR])
+        s.rest.push({ o, p: o.position.clone(), q: o.quaternion.clone() });
+    }
   };
   let shown = 0;
   return {
@@ -146,11 +201,20 @@ export function createUrukResidents(): UrukResidents {
               a.k = cyc / 1.3;
             }
           }
-          stubGame ??= createGame();
+          for (let b = 0; b < s.rest.length; b++) {
+            const rb = s.rest[b]!;
+            rb.o.position.copy(rb.p);
+            rb.o.quaternion.copy(rb.q);
+          }
           try {
-            s.view.update(stubGame, a, noEmit);
+            s.view.update(s.game!, a, noEmit);
           } catch {
-            /* pose santai tetap aman walau state game minimal */
+            /* animasi gagal → tetap di pose istirahat yang sudah dipulihkan di atas */
+            for (let b = 0; b < s.rest.length; b++) {
+              const rb = s.rest[b]!;
+              rb.o.position.copy(rb.p);
+              rb.o.quaternion.copy(rb.q);
+            }
           }
           const R = s.rig;
           if (R) {
@@ -177,7 +241,9 @@ export function createUrukResidents(): UrukResidents {
         m.opacity += (hk - m.opacity) * Math.min(1, dt * 5);
         if (m.opacity > 0.01) {
           s.heart.position.y = 2.2 + Math.sin(tt * 2.2) * 0.06;
-          s.heart.scale.setScalar(0.34 + Math.sin(tt * 4) * 0.03);
+          // denyut jantung ganda (lub-dub) — terbaca jelas sebagai ikon hati
+          const beat = Math.max(0, Math.sin(tt * 6.2)) ** 6 + Math.max(0, Math.sin(tt * 6.2 - 0.9)) ** 8 * 0.6;
+          s.heart.scale.setScalar(0.3 + beat * 0.05);
         }
       }
     },
