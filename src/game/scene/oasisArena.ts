@@ -19,6 +19,7 @@ const Z: V3 = [0, 0, 0];
 import { addFire, merge, noiseP, palm, put, rng, triGeo } from "./oasisKit";
 const _v = new THREE.Vector3(), _c = new THREE.Color();
 import { buildUrukCity, cityBrickMat } from "./urukCity";
+import { sailBoatGeo } from "./urukHarbor";
 import { splitForCulling } from "./cullSplit";
 import * as UW from "../urukWorld";
 import { civicView } from "../urukCivic";
@@ -447,6 +448,8 @@ export function createOasisArena(R: number) {
   const OUT = R + 900;   // REVISI URUK HD: kota dimundurkan & diperbesar → medan diperluas
   // REVISI JELAJAH URUK: medan (bukit pasir, kolam, jalan prosesi, sungai) dari urukWorld → sama persis dengan tabrakan engine
   const { CITY_A, CX, CZ, cityMask, pondAt, CDX, CDZ, GATE_D, roadY, roadMask, riverMask, groundY } = UW;
+  // REVISI v35: tinggi permukaan YANG DIGAMBAR (gurun / lempeng tanah kota) — tanaman & tenda tak lagi tenggelam
+  const sY = (x: number, z: number) => Math.max(groundY(x, z), UW.urukSurfaceY(x, z));
   void CX; void CZ;
   const ponds = UW.PONDS;
   let desertColors: (x: number, z: number, n: THREE.Vector3, outN: THREE.Color, outD: THREE.Color) => void = () => {};
@@ -557,7 +560,7 @@ export function createOasisArena(R: number) {
     // REVISI v21: cincin kilau "donat" DIHAPUS → air biasa yang jernih
     // pohon kurma rimbun mengelilingi kolam (berkelompok, tinggi bervariasi)
     const n = nPalm(p.r * 0.85);
-    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + r() * 0.35, d = p.r + 6 + r() * 9; const x = px + Math.cos(a) * d * 1.2, z = pz + Math.sin(a) * d; palm(L, x, groundY(x, z) - 0.3, z, 7 + r() * 7, r, detail > 0.6 ? 1 : 0.75, Math.hypot(x, z) > p.d + 4); }   // REVISI v24: sisi danau yang jauh dari arena = kurma ringan
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + r() * 0.35, d = p.r + 6 + r() * 9; const x = px + Math.cos(a) * d * 1.2, z = pz + Math.sin(a) * d; palm(L, x, sY(x, z) - 0.3, z, 7 + r() * 7, r, detail > 0.6 ? 1 : 0.75, Math.hypot(x, z) > p.d + 4); }   // REVISI v24: sisi danau yang jauh dari arena = kurma ringan
     // alang-alang & rumput tepi air: helai tipis (segitiga) bergerombol
     const rp: number[] = [], rc: number[] = [];
     const RG = [new THREE.Color(0x2a5a2a), new THREE.Color(0x3a6a2a), new THREE.Color(0x4a6a30)];
@@ -565,14 +568,14 @@ export function createOasisArena(R: number) {
       const a = r() * TAU, d = p.r + 2.5 + r() * 5, cx = px + Math.cos(a) * d * 1.2, cz = pz + Math.sin(a) * d;
       for (let b = 0; b < 6; b++) {
         const ba = r() * TAU, hh = 0.9 + r() * 1.4, lx = Math.cos(ba) * 0.35, lz = Math.sin(ba) * 0.35, ox = cx + (r() - 0.5) * 0.5, oz = cz + (r() - 0.5) * 0.5, wv = 0.05;
-        rp.push(ox - wv, -0.2, oz, ox + wv, -0.2, oz, ox + lx, hh - 0.2, oz + lz);
+        const gy0 = Math.max(-0.3, sY(ox, oz) - 0.12); rp.push(ox - wv, gy0, oz, ox + wv, gy0, oz, ox + lx, hh + gy0, oz + lz);
         const cc = RG[b % 3]!; rc.push(cc.r * 0.6, cc.g * 0.6, cc.b * 0.6, cc.r * 0.6, cc.g * 0.6, cc.b * 0.6, cc.r * 1.2, cc.g * 1.2, cc.b * 1.2);
       }
     }
     put(L, triGeo(rp, rc), 0);
     for (let i = 0; i < 7; i++) { const a = r() * TAU, d = p.r + 5 + r() * 3; put(L, new THREE.DodecahedronGeometry(0.8 + r() * 1.2, 1), 0x4e4a52, [px + Math.cos(a) * d * 1.2, 0, pz + Math.sin(a) * d], [r(), r(), r()], [1.3, 0.6, 1]); }
-    for (let i = 0; i < 26; i++) { const a = r() * TAU, d = p.r + 4.5 + r() * 2.5; put(L, sph(0.8 + r() * 0.8, 7, 5), r() < 0.5 ? 0x24502a : 0x2f5e30, [px + Math.cos(a) * d * 1.2, 0.1, pz + Math.sin(a) * d], Z, [1.4, 0.65, 1.4]); }
-    for (let i = 0; i < 14; i++) { const a = r() * TAU, d = p.r + 5 + r() * 3; put(L, sph(0.18, 5, 4), r() < 0.5 ? 0xf5f0e0 : 0xffd36a, [px + Math.cos(a) * d * 1.2, 0.85, pz + Math.sin(a) * d]); }
+    for (let i = 0; i < 26; i++) { const a = r() * TAU, d = p.r + 4.5 + r() * 2.5; put(L, sph(0.8 + r() * 0.8, 7, 5), r() < 0.5 ? 0x24502a : 0x2f5e30, [px + Math.cos(a) * d * 1.2, sY(px + Math.cos(a) * d * 1.2, pz + Math.sin(a) * d) + 0.1, pz + Math.sin(a) * d], Z, [1.4, 0.65, 1.4]); }
+    for (let i = 0; i < 14; i++) { const a = r() * TAU, d = p.r + 5 + r() * 3; put(L, sph(0.18, 5, 4), r() < 0.5 ? 0xf5f0e0 : 0xffd36a, [px + Math.cos(a) * d * 1.2, sY(px + Math.cos(a) * d * 1.2, pz + Math.sin(a) * d) + 0.85, pz + Math.sin(a) * d]); }
   }
   // kurma tunggal & kelompok kecil di padang (bukan di puncak bukit) + semak kering bercabang
   for (let i = 0; i < nPalm(30); i++) {
@@ -818,7 +821,7 @@ export function createOasisArena(R: number) {
       const [x, z] = RIV[i]!, [x2, z2] = RIV[i + 1]!; let tx = x2 - x, tz = z2 - z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       for (const sd of [-1, 1]) {
         if (r() < 0.8) for (let c2 = 0; c2 < 3; c2++) {
-          const off = RW + 5 + r() * 8, cx2 = x - tz * off * sd + tx * (r() - 0.5) * 6, cz2 = z + tx * off * sd + tz * (r() - 0.5) * 6, cy = groundY(cx2, cz2);
+          const off = RW + 5 + r() * 8, cx2 = x - tz * off * sd + tx * (r() - 0.5) * 6, cz2 = z + tx * off * sd + tz * (r() - 0.5) * 6, cy = sY(cx2, cz2);
           if (cityMask(cx2, cz2) > 0.5) continue;
           for (let b = 0; b < 5; b++) {
             const ba = r() * TAU, hh = 1 + r() * 1.8, lx = Math.cos(ba) * 0.4, lz = Math.sin(ba) * 0.4, ox = cx2 + (r() - 0.5) * 0.6, oz = cz2 + (r() - 0.5) * 0.6;
@@ -828,7 +831,7 @@ export function createOasisArena(R: number) {
         }
         if (i % 5 === 0 && r() < 0.75 * detail + 0.2) {
           const off = RW + 14 + r() * 14, px2 = x - tz * off * sd, pz2 = z + tx * off * sd;
-          if (cityMask(px2, pz2) < 0.3 && roadMask(px2, pz2) <= 0) palm(L, px2, groundY(px2, pz2) - 0.3, pz2, 7 + r() * 7, r, detail > 0.6 ? 0.9 : 0.7, true);
+          if (cityMask(px2, pz2) < 0.3 && roadMask(px2, pz2) <= 0) palm(L, px2, sY(px2, pz2) - 0.3, pz2, 7 + r() * 7, r, detail > 0.6 ? 0.9 : 0.7, true);
         }
       }
     }
@@ -847,16 +850,12 @@ export function createOasisArena(R: number) {
     const mainF0 = bridgeFs.find((b) => b.main)?.f ?? 0.5, margin = 30 / rivLen0;
     const boatLo = Math.max(0.03, ...bridgeFs.filter((b) => !b.main && b.f < mainF0).map((b) => b.f + margin));
     const boatHi = Math.min(0.97, ...bridgeFs.filter((b) => !b.main && b.f > mainF0).map((b) => b.f - margin));
+    const sailGeo = sailBoatGeo(true), sailMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     for (let k = 0; k < 4; k++) {
-      const b = new THREE.Group(), BL: THREE.BufferGeometry[] = [];
-      put(BL, new THREE.BoxGeometry(2.2, 0.8, 7.5), 0x5a3a22, [0, 0.1, 0]);
-      put(BL, new THREE.BoxGeometry(1.6, 0.5, 6.4), 0x7a5232, [0, 0.45, 0]);
-      put(BL, cone(1.1, 2, 4), 0x5a3a22, [0, 0.1, 4.5], [PI / 2, 0, 0], [1, 1, 0.5]);
-      put(BL, cyl(0.09, 0.11, 7.5, 5), 0x3a2a1a, [0, 4.1, 0.6]);
-      const sail: number[] = [0, 7.6, 2.8, 0, 1.2, -2.6, 0, 1.4, 2.6], sc: number[] = [];
-      for (let q = 0; q < 3; q++) sc.push(0.92, 0.88, 0.78);
-      put(BL, triGeo(sail, sc), 0);
-      b.add(new THREE.Mesh(merge(BL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+      // REVISI v35: perahu layar HD berawak (juru mudi, awak tali layar, penumpang) + lentera buritan menyala malam
+      const b = new THREE.Group();
+      b.add(new THREE.Mesh(sailGeo, sailMat));
+      const lg = glowSprite(0xffb050, 2.2, 0.55); lg.position.set(0.5, 2.1, -3.3); b.add(lg);
       group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, sd: k % 2 ? 1 : -1, f: boatLo + (boatHi - boatLo) * (0.12 + k * 0.25), dir: k % 2 ? 1 : -1 });
     }
     // REVISI URUK HD v5: perahu kini bergerak bertahap (bisa menunggu jembatan angkat dibuka)
@@ -1001,22 +1000,60 @@ export function createOasisArena(R: number) {
       }
     }
     // perkemahan kafilah di samping jalan: tenda kain bergaris, unta beristirahat, api unggun
+    // REVISI v35: tenda & api unggun dulu TENGGELAM — tinggi diambil dari medan gurun (groundY) padahal yang digambar di
+    //  sini lempeng tanah kota (urukSurfaceY, lebih tinggi). Kini memakai permukaan yang DIGAMBAR (maks. keduanya), tenda
+    //  berbentuk tenda kafilah sungguhan (atap pelana kain bergaris + dinding belakang + tiang + tali pasak), dan api unggun
+    //  punya kayu bakar bersilang, batu melingkar & bara.
+    const surf = (x: number, z: number) => Math.max(groundY(x, z), UW.urukSurfaceY(x, z));
     const cd = (d0 + d1) * 0.5, side = 1, cx0 = CDX * cd + sx * 30 * side, cz0 = CDZ * cd + sz * 30 * side;
     const TENT = [0x8a2a22, 0xc8a070, 0x2a3e6a];
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.4, tx = cx0 + Math.cos(a) * 9, tz = cz0 + Math.sin(a) * 9, ty = groundY(tx, tz);
-      put(L, cone(3.4, 3.2, 4), TENT[i % 3]!, [tx, ty + 1.6, tz], [0, a, 0], [1.4, 1, 1]);
-      put(L, cyl(0.08, 0.08, 4, 4), 0x4a3422, [tx, ty + 2, tz]);
+      const a = (i / 4) * TAU + 0.4, tx = cx0 + Math.cos(a) * 9, tz = cz0 + Math.sin(a) * 9;
+      // dasar tenda = titik TERTINGGI di tapaknya (tidak ada sudut yang terbenam)
+      let ty = -1e9;
+      for (const [ox, oz] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]] as const) ty = Math.max(ty, surf(tx + ox, tz + oz));
+      const yaw = -a + PI / 2, c = Math.cos(yaw), sn = Math.sin(yaw), col = TENT[i % 3]!;
+      const at = (lx: number, ly: number, lz: number): V3 => [tx + c * lx + sn * lz, ty + ly, tz - sn * lx + c * lz];
+      // atap pelana: 2 bidang kain miring + garis-garis warna
+      for (const sd of [-1, 1]) {
+        put(L, new THREE.BoxGeometry(2.1, 0.06, 4.4), col, at(sd * 0.67, 1.25, 0), [0, yaw, -sd * 0.88]);
+        for (let k = 0; k < 3; k++) put(L, new THREE.BoxGeometry(2.12, 0.065, 0.28), 0xeadcc0, at(sd * 0.67, 1.25, -1.5 + k * 1.5), [0, yaw, -sd * 0.88]);
+      }
+      // dinding belakang segitiga + alas tikar + tiang bubungan + tali pasak
+      {
+        const p1 = at(-1.34, 0.44, -2.2), p2 = at(1.34, 0.44, -2.2), p3 = at(0, 2.06, -2.2);
+        const cc = new THREE.Color(col).multiplyScalar(0.75);
+        put(L, triGeo([...p1, ...p2, ...p3], [cc.r, cc.g, cc.b, cc.r, cc.g, cc.b, cc.r, cc.g, cc.b]), 0);
+        put(L, new THREE.BoxGeometry(2.68, 0.44, 0.05), col, at(0, 0.22, -2.2), [0, yaw, 0]);
+      }
+      put(L, new THREE.BoxGeometry(3.6, 0.05, 4.8), 0x7a4a2a, at(0, 0.03, 0.2), [0, yaw, 0]);
+      for (const lz of [-2.1, 2.1]) put(L, cyl(0.06, 0.07, 2.1, 5), 0x4a3422, at(0, 1.05, lz));
+      put(L, cyl(0.05, 0.05, 4.5, 5), 0x4a3422, at(0, 2.08, 0), [PI / 2, yaw, 0]);
+      for (const sd of [-1, 1]) for (const lz of [-2, 2]) {
+        put(L, cyl(0.015, 0.015, 1.6, 3), 0xc8b088, at(sd * 1.9, 0.25, lz), [0, yaw, sd * 1.1]);
+        put(L, cyl(0.04, 0.03, 0.3, 4), 0x5a3a1e, at(sd * 2.5, 0.1, lz));
+      }
     }
     for (let i = 0; i < 3; i++) {
-      const a = r() * TAU, ux = cx0 + Math.cos(a) * 15, uz = cz0 + Math.sin(a) * 15, uy = groundY(ux, uz), fa = r() * TAU, fxx = Math.cos(fa), fzz = Math.sin(fa);
+      const a = r() * TAU, ux = cx0 + Math.cos(a) * 15, uz = cz0 + Math.sin(a) * 15, uy = surf(ux, uz), fa = r() * TAU, fxx = Math.cos(fa), fzz = Math.sin(fa);
       put(L, sph(1, 8, 6), 0xb08654, [ux, uy + 0.9, uz], [0, -fa, 0], [1.7, 0.75, 0.9]);         // badan unta (duduk)
       put(L, sph(0.6, 8, 6), 0xa07a4a, [ux, uy + 1.7, uz], Z, [1, 0.9, 1]);                       // punuk
       put(L, cyl(0.2, 0.26, 1.6, 6), 0xb08654, [ux + fxx * 1.7, uy + 1.6, uz + fzz * 1.7], [0, 0, 0]);   // leher
       put(L, sph(0.34, 7, 5), 0xa07a4a, [ux + fxx * 2.05, uy + 2.45, uz + fzz * 2.05], Z, [1.5, 0.8, 0.8]);
     }
-    addFire(group, anim, cx0, groundY(cx0, cz0) + 0.2, cz0, 3.2);
-    put(L, new THREE.TorusGeometry(1.1, 0.35, 5, 12), 0x5a5048, [cx0, groundY(cx0, cz0) + 0.2, cz0], [PI / 2, 0, 0]);
+    // api unggun: lingkar batu + kayu bakar bersilang (piramida) + bara, api di atas kayu
+    const fy = surf(cx0, cz0);
+    for (let k = 0; k < 10; k++) {
+      const aa = (k / 10) * TAU;
+      put(L, sph(0.28, 7, 5), k % 2 ? 0x6a6058 : 0x5a5048, [cx0 + Math.cos(aa) * 1.15, fy + 0.12, cz0 + Math.sin(aa) * 1.15], [0, aa, 0], [1.2, 0.7, 1]);
+    }
+    for (let k = 0; k < 6; k++) {
+      const aa = (k / 6) * TAU + 0.3;
+      put(L, cyl(0.09, 0.11, 1.5, 6), k % 2 ? 0x4a3020 : 0x5a3a22, [cx0 + Math.cos(aa) * 0.32, fy + 0.42, cz0 + Math.sin(aa) * 0.32], [Math.sin(aa) * 0.9, 0, -Math.cos(aa) * 0.9]);
+    }
+    for (const aa of [0.2, 1.8]) put(L, cyl(0.1, 0.1, 1.7, 6), 0x3a2618, [cx0, fy + 0.12, cz0], [0, aa, PI / 2]);
+    put(L, cyl(0.6, 0.7, 0.08, 12), 0xff6a20, [cx0, fy + 0.06, cz0]);
+    addFire(group, anim, cx0, fy + 0.55, cz0, 2.4);
   }
   group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
