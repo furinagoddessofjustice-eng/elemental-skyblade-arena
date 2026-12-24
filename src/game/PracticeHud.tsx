@@ -598,6 +598,21 @@ function useBriefTalk(text: string | null | undefined, hold = 1600, again = 3000
   }, [text, hold, again]);
   return shown;
 }
+/** REVISI v34: kartu info (penghuni terdekat / status hubungan) hanya tampil SEKILAS saat targetnya BERGANTI
+ *  (dulu terus menyala selama pemain berdiri dekat NPC → layar "terus-terusan disorot"). */
+function useBriefKey(key: string | null | undefined, hold = 3200) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!key) {
+      setOn(false);
+      return;
+    }
+    setOn(true);
+    const a = window.setTimeout(() => setOn(false), hold);
+    return () => window.clearTimeout(a);
+  }, [key, hold]);
+  return on;
+}
 /** arah tujuan (rad dunia) → panah relatif terhadap arah hadap karakter (derajat, 0 = lurus ke depan) */
 const relDeg = (dir: number, yaw: number) => ((((dir - yaw) * 180) / Math.PI + 540) % 360) - 180;
 function GuideArrow({ deg }: { deg: number }) {
@@ -619,6 +634,9 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   const [relOpen, setRelOpen] = useState(false);
   // REVISI v31: lipatan tombol sosial (kembali tertutup bila tidak ada target sosial di dekat pemain)
   const [socialOpen, setSocialOpen] = useState(false);
+  const guideOn = useBriefKey(cv?.guide ? `${cv.guide.name}|${cv.summon ? 1 : 0}` : null, 5000);
+  const nearOn = useBriefKey(cv?.near ? cv.near.name : null, 3000);
+  const relOn = useBriefKey(cv?.rel ? `${cv.rel.name}|${cv.rel.stage}|${cv.rel.p}|${cv.rel.mood ?? ""}` : null, 3800);
   const hasRom = !!cv?.options.some((o) => o.id.startsWith("rom:"));
   useEffect(() => {
     if (!hasRom) setSocialOpen(false);
@@ -647,14 +665,14 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex flex-col items-center gap-1 px-4">
         {zone && (
           <span
-            className={`rounded-full border border-[#ffd257]/40 bg-ink/70 px-3 py-0.5 font-display text-[11px] font-black tracking-[0.2em] text-[#ffe08a] uppercase shadow transition-opacity duration-500 ${zone.on ? "opacity-100" : "opacity-0"}`}
+            className={`rounded-full border border-[#ffd257]/40 bg-ink/65 px-2.5 py-0.5 font-display text-[9px] font-black tracking-[0.18em] text-[#ffe08a] uppercase shadow transition-opacity duration-500 ${zone.on ? "opacity-100" : "opacity-0"}`}
           >
             {L(zone.text)}
           </span>
         )}
         {talk && (
           <span
-            className={`max-w-sm rounded-xl border border-primary-foreground/20 bg-ink/70 px-3 py-1 text-center text-[10px] leading-snug text-primary-foreground shadow-lg transition-opacity duration-500 ${talk.on ? "opacity-100" : "opacity-0"}`}
+            className={`max-w-[15rem] rounded-lg border border-primary-foreground/20 bg-ink/65 px-2 py-0.5 text-center text-[9px] leading-snug text-primary-foreground shadow-lg transition-opacity duration-500 ${talk.on ? "opacity-100" : "opacity-0"}`}
           >
             {L(talk.text)}
           </span>
@@ -835,9 +853,14 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           {!cv?.quest && cv?.guide && cv.wanted === 0 && (
             <div className="pointer-events-none flex items-center gap-1 rounded-lg border border-[#ffd257]/35 bg-ink/75 px-2 py-1 text-[9px] font-bold leading-tight text-[#ffe08a] shadow">
               <GuideArrow deg={relDeg(cv.guide.dir, e.yaw)} />
+              {/* REVISI v34: teks penunjuk tempat tampil sekilas saat tujuan berganti, lalu tinggal panah + jarak */}
               <span>
-                {L(cv.summon ? "Dipanggil Raja — temui" : "Cari kerja (tanda ! emas):")}{" "}
-                {L(cv.guide.name)} ·{" "}
+                {(guideOn || cv.summon) && (
+                  <>
+                    {L(cv.summon ? "Dipanggil Raja — temui" : "Cari kerja (tanda ! emas):")}{" "}
+                    {L(cv.guide.name)} ·{" "}
+                  </>
+                )}
                 <span className="tabular-nums">{Math.round(cv.guide.dist)} m</span>
               </span>
             </div>
@@ -896,8 +919,10 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
         </div>
       )}
       {/* REVISI v32: penghuni terdekat — pekerjaan & kegiatannya (jadwal harian) */}
-      {cv?.near && (
-        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-56 -translate-y-full rounded-lg border border-[#ffd27a]/40 bg-[#1f160b]/80 px-2.5 py-1 text-[10px] text-primary-foreground shadow-lg backdrop-blur-sm">
+      {/* REVISI v34: dulu -translate-y-full di atas kartu yang sudah di tepi atas → kartu terdorong KELUAR layar
+          ("terlalu ke atas"); kini kecil, di bawah baris dialog, tampil sekilas saat penghuni terdekat berganti */}
+      {cv?.near && !cv.rel && (
+        <div className={`explore-near pointer-events-none absolute inset-x-0 z-30 mx-auto w-max max-w-[13rem] rounded-md border border-[#ffd27a]/35 bg-[#1f160b]/70 px-2 py-0.5 text-center text-[9px] leading-tight text-primary-foreground shadow transition-opacity duration-500 ${nearOn ? "opacity-100" : "opacity-0"}`}>
           <p className="font-display font-black tracking-wider text-[#ffe08a]">{cv.near.name}</p>
           <p className="text-primary-foreground/80">
             {L(cv.near.role)} · {L(cv.near.doing)}
@@ -905,8 +930,8 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
         </div>
       )}
       {/* REVISI v30: status hubungan target terdekat — kartu kecil di atas tombol aksi (landscape HP) */}
-      {cv?.rel && (
-        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-56 rounded-xl border border-[#ff9ac0]/50 bg-[#2a0f1c]/85 px-2.5 py-1.5 text-[10px] text-primary-foreground shadow-xl backdrop-blur-sm">
+      {cv?.rel && (relOn || socialOpen) && (
+        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-48 rounded-lg border border-[#ff9ac0]/45 bg-[#2a0f1c]/80 px-2 py-1 text-[9px] leading-tight text-primary-foreground shadow-lg backdrop-blur-sm">
           <p className="flex items-center justify-between font-display font-black tracking-wider">
             <span className="text-[#ffd0e0]">{cv.rel.name}</span>
             <span className={cv.rel.dating ? "text-[#ff7aa8]" : "text-primary-foreground/80"}>
