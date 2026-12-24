@@ -15,7 +15,7 @@ import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
 import { civicView } from "../urukCivic";
-import { jobOpen } from "../urukSchedule";
+import { jobOpen, lightsOn } from "../urukSchedule";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -249,6 +249,23 @@ export function sailBoatGeo(crew = true) {
   return merge(L);
 }
 
+/** REVISI v37: 6 tempat tambat perahu jala di sela dermaga pelabuhan (dunia x, z, yaw) — di luar jam nelayan semua perahu
+ *  jala (urukLife) BERSANDAR di sini, berjajar rapi berjarak ±4 m (tidak menumpuk). Sama dengan slot tambat statis. */
+export function fishBerths(): { x: number; z: number; yaw: number }[] {
+  const H = W.harborFrame();
+  const YAW = W.CITY_ROT - H.a;
+  return [
+    { u: H.rb + 9, t: 6, d: 0.04 },
+    { u: H.rb + 10.5, t: -1.6, d: -0.06 },
+    { u: H.rb + 10.2, t: -13.6, d: 0.05 },
+    { u: H.rb + 10, t: 13.8, d: -0.03 },
+    { u: H.rb + 7.5, t: -22.6, d: 0.02 },
+    { u: H.rb + 10, t: -5.4, d: -0.04 },
+  ].map((b) => {
+    const [x, z] = W.harborPoint(b.u, b.t);
+    return { x, z, yaw: YAW + b.d };
+  });
+}
 export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
   const H = W.harborFrame();
   const r = rng(80331);
@@ -543,10 +560,15 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
       lastOpen = harborOpen;
       tarpMesh.visible = !harborOpen;
     }
+    // REVISI v37: selama Jelajah (jam kota ≥ 0) 5 perahu jala tertambat digantikan perahu jala HIDUP (urukLife) yang
+    //  bersandar di slot yang sama di luar jam nelayan → tidak ada perahu ganda / menumpuk. Lentera hanya 17.00–05.00.
+    const exploring = hr >= 0,
+      lamps = !exploring || lightsOn(hr);
     for (let i = 0; i < moored.length; i++) {
       const b = moored[i]!;
-      const away = fishing && i < 3;
-      b.m.visible = b.glow.visible = !away;
+      const away = exploring ? i < 5 : fishing && i < 3;
+      b.m.visible = !away;
+      b.glow.visible = !away && lamps;
       if (away) continue;
       b.m.position.y = -0.62 + Math.sin(t * 1.2 + b.ph) * 0.05;
       b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03;
