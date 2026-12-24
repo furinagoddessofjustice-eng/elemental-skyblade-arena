@@ -1408,15 +1408,22 @@ export const FIRMAN = {
   lovers: { cd: 25, hug: 1.5, gap: 0.62, hits: [900, 1100, 1800] as const, r: [8, 9, 12] as const },
 };
 /**
- * REVISI v38 — WUJUD BAYANGAN FIRMAN "SHADOW OF VANITAS" (tombol khusus V / ikon bulan biru).
- *  Hanya bisa dibuka 17.00–05.00 (jam game); fajar tiba → wujud kembali sendiri. Grimoire terbuka, bulan purnama biru.
- *  - Pasif: di Uruk bisa TERBANG tinggi & berdiri di tempat tinggi mana pun (atap, tembok, puncak ziggurat, udara).
- *  - Serang biasa "Shadow-Curse Blade": 3 tebasan bayangan + tusukan gelombang sihir; hit ke-4 = tanda Azure Malnomen.
- *  - E "Malnomen Slash": melesat lurus, jejak rantai biru meledak 1 dtk kemudian, kroco ditarik ke jalur.
- *  - R "Chains of the Blue Moon": puluhan rantai spektral mengikat semua musuh sekitar + DEF tersedot.
- *  - T "Phantom Slime Mirage": jadi kabut (kebal), muncul di belakang target, tebasan silang (kritikal bila counter).
- *  - F "Grimoire Overdrive: Azure Mist": kecepatan serang naik, tebasan lebih jauh, tiap tebasan memanggil hujan jarum.
- *  - Q "I Am... Azure Atomic": kubah mantra seluas kota Uruk 5 dtk → ledakan atom biru 3 dtk, 1.000.000 TRUE DAMAGE.
+ * REVISI v39 — WUJUD BAYANGAN FIRMAN "SHADOW OF VANITAS" (Cid Kagenou × Vanitas), REWORK TOTAL.
+ *  Hanya bisa dibuka 17.00–05.00 (jam game); fajar tiba → wujud kembali sendiri. Tombol khusus V.
+ *  - Pasif terbang: di Uruk bisa TERBANG tinggi & berdiri di tempat tinggi mana pun.
+ *  - Serang biasa "Gilded Shadow Arts": 3 tebasan cepat pedang lurus hitam (jejak emas gelap + bayangan biru),
+ *    serangan ke-4 = gelombang energi dari Kitab Vanitas.
+ *    Pasif "Dual Gaze" (tiap serangan ke-4): mata biru → api biru dingin (slow), mata merah → Crimson Burn (bakar berkala).
+ *  - E "Golden-Trimmed Eclipse": pedang berselimut aura emas-biru, melesat menembus barisan musuh (multi-hit beruntun
+ *    di jalur lurus) → ledakan rantai biru di titik akhir dash.
+ *  - Q "Blue-Flame Prison": Kitab Vanitas terangkat, mata kanan berkobar → pilar api biru + rantai emas-biru dari tanah:
+ *    musuh di area target DIKURUNG (stun), perisai musuh terbakar, & ditarik ke tengah lingkaran.
+ *  - R "Crimson-Azure Phantom Step": melebur ke jubah bayangan (kebal), muncul di belakang musuh dengan dua bayangan
+ *    kembar (biru & merah) → tebasan silang PASTI KRITIKAL.
+ *  - T "Sovereign of the Blue Moon": Overdrive — gerak lebih cepat, serang biasa jadi tebasan gelombang jarak jauh,
+ *    tiap serangan memanggil hujan rantai cahaya.
+ *  - F ULTIMATE "I Am... Eclipse Blue Atomic": gerhana bulan biru raksasa berbingkai emas di langit + kubah mantra seluas
+ *    kota (5 dtk) → ledakan atom biru (3 dtk), 1.000.000 TRUE DAMAGE.
  */
 export const FIRMAN_SHADOW = {
   /** jam buka (≥ from ATAU < to) */
@@ -1424,22 +1431,32 @@ export const FIRMAN_SHADOW = {
   /** durasi animasi berubah wujud (grimoire terbuka) */
   morph: 1.2,
   toggleCd: 3,
-  atk: { dmg: [210, 225, 245, 420] as const, dur: [0.3, 0.3, 0.32, 0.52] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.6, markT: 4, markSlow: 4, markCdCut: 0.6 },
-  e: { len: 18, w: 2.2, dmg: 520, boom: 900, delay: 1, pull: 10, dashT: 0.18 },
-  r: { range: 26, root: 4, tick: 0.5, dps: 90, defDown: 0.5, chains: 36 },
-  t: { mist: 0.45, iframe: 0.7, dmg: 1350, range: 20 },
-  f: { dur: 10, atkSpd: 1.45, range: 1.4, needles: 6, needleDmg: 120, needleR: 2.2 },
-  q: { dome: 5, blast: 3, tail: 0.8, dmg: 1_000_000, r: 240, slowmo: 0 },
-  cd: { e: 5, r: 12, t: 6, f: 18, q: 30 },
+  /** serang biasa: 3 tebasan + gelombang Kitab Vanitas (hit ke-4) */
+  atk: { dmg: [210, 225, 245, 460] as const, dur: [0.27, 0.27, 0.3, 0.5] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.8 },
+  /** pasif Dual Gaze (tiap serangan ke-4): api biru dingin (slow) + Crimson Burn (damage berkala) */
+  gaze: { slow: 3, burnDur: 4, burnDps: 150, tick: 0.5 },
+  /** E Golden-Trimmed Eclipse */
+  e: { len: 18, w: 2.4, hits: 6, hitDmg: 150, boom: 900, boomR: 6.5, boomDelay: 0.3, pull: 4, dashT: 0.24 },
+  /** Q Blue-Flame Prison */
+  prison: { aim: 12, r: 8, stun: 3, pull: 0.92, pillars: 8, chains: 14, dmg: 380, dps: 120, tick: 0.5, shieldBurn: 0.6, rise: 0.35 },
+  /** R Crimson-Azure Phantom Step */
+  phantom: { mist: 0.42, iframe: 0.95, dmg: 1350, range: 20, crossR: 4.5 },
+  /** T Sovereign of the Blue Moon (Overdrive) */
+  od: { dur: 10, atkSpd: 1.3, move: 1.35, waveLen: 18, waveW: 1.6, waveMul: 0.8, chains: 4, chainDmg: 130, chainR: 2.2, chainFall: 0.32 },
+  /** ULTIMATE I Am... Eclipse Blue Atomic */
+  ult: { dome: 5, blast: 3, tail: 0.8, dmg: 1_000_000, r: 240 },
+  cd: { e: 5, q: 12, r: 6, t: 18, f: 30 },
   fly: { climb: 14, max: 140, roofPad: 0.05 },
 };
+/** nama skill per TOMBOL (E · Q · R · T · F) */
 export const FIRMAN_SHADOW_NAMES = {
-  atk: "Shadow-Curse Blade",
-  e: "Malnomen Slash",
-  r: "Chains of the Blue Moon",
-  t: "Phantom Slime Mirage",
-  f: "Grimoire Overdrive: Azure Mist",
-  q: "I Am... Azure Atomic",
+  atk: "Gilded Shadow Arts",
+  passive: "Dual Gaze",
+  e: "Golden-Trimmed Eclipse",
+  q: "Blue-Flame Prison",
+  r: "Crimson-Azure Phantom Step",
+  t: "Sovereign of the Blue Moon",
+  f: "I Am... Eclipse Blue Atomic",
 };
 /** jam game boleh berubah wujud? (17.00–05.00) */
 export function shadowHourOk(hour: number) {
