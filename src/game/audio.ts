@@ -1698,3 +1698,147 @@ export function isLobbyMusicPlaying() {
 }
 /** Judul lagu lobby yang sedang diputar ("" bila tidak ada). */
 export function lobbyTrackName() { return lobbyOn ? lobbyName : ""; }
+// ================================================================ REVISI v31: SUASANA KOTA URUK (AMBIENCE)
+// Lapisan suara latar saat Jelajah Uruk: angin gurun, aliran Sungai Eufrat, gumam & langkah warga, keramaian pasar
+// (dentang tembaga, ketuk peti, seruan pedagang jauh) dan jangkrik malam. Semua PROSEDURAL — tiap lapisan di-render
+// SEKALI ke buffer loop pendek (24 kHz, mono, sambungan di-crossfade) lalu diputar berulang → beban CPU ~nol.
+// Volume tiap lapisan dicampur halus dari posisi pemain (dekat sungai / pasar / kerumunan) & jam kota.
+interface UrukAmb { out: GainNode; g: Record<AmbKey, GainNode>; srcs: AudioBufferSourceNode[]; want: Record<AmbKey, number>; offT: number }
+type AmbKey = "wind" | "river" | "crowd" | "market" | "night";
+const AMB_SR = 24000;
+const AMB_LEVEL: Record<AmbKey, number> = { wind: 0.16, river: 0.26, crowd: 0.24, market: 0.17, night: 0.1 };
+let amb: UrukAmb | null = null;
+function ambRand(seed: number) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+/** buffer loop: fn mengisi `len + fade` sampel; ekor di-crossfade ke awal → loop tanpa "klik" */
+function ambLoop(c: AudioContext, sec: number, fn: (d: Float32Array, sr: number) => void) {
+  const len = Math.floor(sec * AMB_SR), F = Math.floor(0.25 * AMB_SR);
+  const raw = new Float32Array(len + F);
+  fn(raw, AMB_SR);
+  let peak = 0;
+  for (let i = 0; i < raw.length; i++) peak = Math.max(peak, Math.abs(raw[i]!));
+  const k = peak > 0 ? 0.9 / peak : 1;
+  const b = c.createBuffer(1, len, AMB_SR), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = raw[i]! * k;
+  for (let i = 0; i < F; i++) { const u = i / F; d[i] = (raw[i]! * u + raw[len + i]! * (1 - u)) * k; }
+  return b;
+}
+function buildUrukAmb(c: AudioContext, dest: AudioNode): UrukAmb {
+  const out = c.createGain(); out.gain.value = 1; out.connect(dest);
+  const srcs: AudioBufferSourceNode[] = [];
+  const g = {} as Record<AmbKey, GainNode>;
+  const chain = (key: AmbKey, buf: AudioBuffer, filters: BiquadFilterNode[]) => {
+    const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+    const gn = c.createGain(); gn.gain.value = 0;
+    let n: AudioNode = s; for (const f of filters) { n.connect(f); n = f; }
+    n.connect(gn); gn.connect(out); s.start(c.currentTime + Math.random() * 0.05);
+    srcs.push(s); g[key] = gn;
+  };
+  const bq = (type: BiquadFilterType, f: number, q = 0.7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+  // 1 · angin gurun: noise cokelat + hembusan (siklus bulat dalam loop)
+  const windB = ambLoop(c, 7.2, (d, sr) => {
+    const r = ambRand(11); let y = 0; const L = 7.2 * sr;
+    for (let i = 0; i < d.length; i++) {
+      y = y * 0.985 + (r() * 2 - 1) * 0.06;
+      const u = (i % L) / L, gust = 0.55 + 0.3 * Math.sin(u * Math.PI * 2 * 2) + 0.15 * Math.sin(u * Math.PI * 2 * 5 + 1);
+      d[i] = y * gust;
+    }
+  });
+  chain("wind", windB, [bq("lowpass", 620), bq("highpass", 60)]);
+  // 2 · sungai: desis air + gelembung kecil (sinus naik cepat, meluruh)
+  const riverB = ambLoop(c, 6.1, (d, sr) => {
+    const r = ambRand(23); let lp = 0;
+    for (let i = 0; i < d.length; i++) { lp = lp * 0.6 + (r() * 2 - 1) * 0.4; d[i] = lp * 0.5; }
+    for (let b = 0; b < 46; b++) {
+      const s0 = Math.floor(r() * (d.length - sr * 0.08)), f0 = 380 + r() * 700, dur = 0.02 + r() * 0.05, a = 0.25 + r() * 0.35;
+      let ph = 0;
+      for (let j = 0; j < dur * sr; j++) { const u = j / (dur * sr); ph += (2 * Math.PI * f0 * (1 + u * 0.9)) / sr; d[s0 + j]! += Math.sin(ph) * a * Math.sin(Math.PI * u) * (1 - u); }
+    }
+  });
+  chain("river", riverB, [bq("bandpass", 950, 0.5), bq("lowpass", 2600)]);
+  // 3 · gumam warga + langkah sandal di jalan bata
+  const crowdB = ambLoop(c, 8.3, (d, sr) => {
+    const r = ambRand(37);
+    for (let v = 0; v < 9; v++) {
+      const f0 = 105 + r() * 150; let t0 = r() * 0.6;
+      while (t0 < d.length / sr - 0.3) {
+        const syl = 0.09 + r() * 0.2, s0 = Math.floor(t0 * sr), n = Math.floor(syl * sr), pitch = f0 * (0.92 + r() * 0.2), amp = 0.12 + r() * 0.14;
+        let ph = 0;
+        for (let j = 0; j < n && s0 + j < d.length; j++) {
+          const u = j / n, e = Math.sin(Math.PI * u) ** 1.5; ph += (2 * Math.PI * pitch * (1 + 0.04 * Math.sin(u * 6))) / sr;
+          d[s0 + j]! += (Math.sin(ph) + 0.5 * Math.sin(2 * ph) + 0.3 * Math.sin(3 * ph + 0.4) + 0.18 * Math.sin(5 * ph)) * e * amp;
+        }
+        t0 += syl + (r() < 0.25 ? 0.4 + r() * 0.9 : 0.02 + r() * 0.08);
+      }
+    }
+    for (let t0 = 0.1; t0 < d.length / sr - 0.1; t0 += 0.22 + r() * 0.35) {
+      const s0 = Math.floor(t0 * sr), n = Math.floor(0.06 * sr), f = 70 + r() * 50, a = 0.25 + r() * 0.25;
+      for (let j = 0; j < n; j++) { const u = j / n; d[s0 + j]! += (Math.sin((2 * Math.PI * f * j) / sr) * 0.8 + (r() * 2 - 1) * 0.35) * a * (1 - u) ** 3; }
+    }
+  });
+  chain("crowd", crowdB, [bq("bandpass", 620, 0.55), bq("lowpass", 1900)]);
+  // 4 · pasar: dentang tembaga, ketuk peti kayu, seruan pedagang di kejauhan
+  const marketB = ambLoop(c, 9.4, (d, sr) => {
+    const r = ambRand(53);
+    for (let k = 0; k < 9; k++) {
+      const s0 = Math.floor(r() * (d.length - sr * 0.6)), base = 1700 + r() * 900, a = 0.18 + r() * 0.2;
+      for (let j = 0; j < 0.55 * sr; j++) { const tt = j / sr, e = Math.exp(-tt * 9); d[s0 + j]! += (Math.sin(2 * Math.PI * base * tt) + 0.6 * Math.sin(2 * Math.PI * base * 2.76 * tt) + 0.35 * Math.sin(2 * Math.PI * base * 5.4 * tt)) * e * a; }
+    }
+    for (let k = 0; k < 7; k++) {
+      const s0 = Math.floor(r() * (d.length - sr * 0.1)), f = 220 + r() * 160, a = 0.3 + r() * 0.2;
+      for (let j = 0; j < 0.08 * sr; j++) { const tt = j / sr; d[s0 + j]! += (Math.sin(2 * Math.PI * f * tt) + (r() * 2 - 1) * 0.5) * Math.exp(-tt * 55) * a; }
+    }
+    for (let k = 0; k < 3; k++) {
+      const s0 = Math.floor(r() * (d.length - sr * 1.3)), f0 = 190 + r() * 110, dur = 0.8 + r() * 0.4, a = 0.12;
+      let ph = 0;
+      for (let j = 0; j < dur * sr; j++) { const u = j / (dur * sr), f = f0 * (1 + 0.18 * Math.sin(u * Math.PI) - 0.1 * u); ph += (2 * Math.PI * f) / sr; const e = Math.min(1, u * 8) * (1 - u) ** 1.2; d[s0 + j]! += (Math.sin(ph) + 0.6 * Math.sin(2 * ph) + 0.4 * Math.sin(3 * ph) + 0.25 * Math.sin(4 * ph)) * e * a; }
+    }
+  });
+  chain("market", marketB, [bq("highpass", 160), bq("lowpass", 5200)]);
+  // 5 · jangkrik malam: kerik bergetar 4.3 kHz berkelompok
+  const nightB = ambLoop(c, 5.3, (d, sr) => {
+    const r = ambRand(71);
+    for (let c2 = 0; c2 < 3; c2++) {
+      const f = 4100 + c2 * 380 + r() * 120;
+      for (let t0 = r() * 0.4; t0 < d.length / sr - 0.4; t0 += 0.55 + r() * 0.9) {
+        const s0 = Math.floor(t0 * sr), pulses = 3 + Math.floor(r() * 3), a = 0.12 + r() * 0.1;
+        for (let p = 0; p < pulses; p++) for (let j = 0; j < 0.028 * sr; j++) {
+          const i2 = s0 + Math.floor(p * 0.045 * sr) + j; if (i2 >= d.length) break;
+          const u = j / (0.028 * sr); d[i2]! += Math.sin((2 * Math.PI * f * j) / sr) * Math.sin(Math.PI * u) * a;
+        }
+      }
+    }
+  });
+  chain("night", nightB, [bq("highpass", 2500)]);
+  return { out, g, srcs, want: { wind: 0, river: 0, crowd: 0, market: 0, night: 0 }, offT: 0 };
+}
+/** Panggil tiap frame dari loop game. on = sedang Jelajah Uruk; nilai lain 0..1 (dekat sungai, keramaian, pasar, malam, di dalam rumah). */
+export function updateUrukAmbience(on: boolean, river = 0, crowd = 0, market = 0, night = 0, indoor = 0, dt = 1 / 60) {
+  if (!ctx || !master) return;
+  if (!on && !amb) return;
+  if (on && !amb) {
+    try { amb = buildUrukAmb(ctx, master); } catch { amb = null; return; }
+  }
+  const A = amb!;
+  const out = 1 - indoor * 0.78;
+  const w: Record<AmbKey, number> = on
+    ? {
+        wind: (0.45 + 0.35 * night) * out,
+        river: river * out,
+        crowd: crowd * (1 - night * 0.7) * out,
+        market: market * (1 - night * 0.85) * out,
+        night: night * (1 - crowd * 0.5) * out,
+      }
+    : { wind: 0, river: 0, crowd: 0, market: 0, night: 0 };
+  const now = ctx.currentTime;
+  for (const k of Object.keys(w) as AmbKey[]) {
+    const v = Math.min(1, Math.max(0, w[k])) * AMB_LEVEL[k];
+    if (Math.abs(v - A.want[k]) > 0.004) { A.want[k] = v; A.g[k].gain.setTargetAtTime(v, now, 0.7); }
+  }
+  // lama tidak menjelajah → node dilepas (hemat CPU & memori)
+  A.offT = on ? 0 : A.offT + dt;
+  if (A.offT > 4) {
+    for (const s of A.srcs) { try { s.stop(); } catch { /* sudah berhenti */ } s.disconnect(); }
+    A.out.disconnect();
+    amb = null;
+  }
+}
