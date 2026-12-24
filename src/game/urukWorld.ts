@@ -741,10 +741,12 @@ function fieldBlocked(f: number, s: number) {
   return false;
 }
 
-// ---------------------------------------------------------------- REVISI v34: PELABUHAN IKAN KECIL (tepi dalam Eufrat)
-/** Dermaga bongkar ikan + lapak penjual ikan di tebing dalam sungai, antara Jembatan Utama & jembatan samping kanan.
- *  Bingkai lokal: u = radial (menuju sungai), t = tangensial. Dermaga (pier) menjorok ke air & BISA DIINJAK. */
-export const HARBOR_A = 1.12;
+// ---------------------------------------------------------------- REVISI v35: PELABUHAN BESAR dekat GERBANG SAMPING KANAN
+/** REVISI v35 — pelabuhan dipindah dari antara Jembatan Utama & jembatan kanan (1.12 rad) ke dekat GERBANG SAMPING
+ *  (3π/4 − 0.2 rad, ±60 m dari gerbang & jembatan samping) dan diperbesar ±3×: dermaga batu 48 × 21.5 m, 5 dermaga kayu
+ *  menjorok ke air, 4 lapak ikan, 2 gudang, rak jemur, rumah juragan perahu. Bingkai lokal: u = radial (menuju sungai),
+ *  t = tangensial. Dermaga (pier) menjorok ke air & BISA DIINJAK. */
+export const HARBOR_A = (3 * PI) / 4 - 0.2;
 export interface HarborRect { u0: number; u1: number; t0: number; t1: number; top: number }
 let _harbor: {
   a: number; c: number; sn: number; rb: number;
@@ -763,21 +765,32 @@ export function harborFrame() {
   const deckY = CY + 0.12;
   _harbor = {
     a, c, sn, rb, deckY,
-    quay: { u0: rb - 13, u1: rb + 3.5, t0: -14, t1: 14, top: CY + 0.06 },
+    quay: { u0: rb - 18, u1: rb + 3.5, t0: -24, t1: 24, top: CY + 0.06 },
+    // [0] dermaga utama (perahu juragan / kerja malam), [1..4] dermaga tambat
     piers: [
-      { u0: rb + 2, u1: rb + 15, t0: 0.3, t1: 3.7, top: deckY },
-      { u0: rb + 2, u1: rb + 11, t0: 8.2, t1: 10.8, top: deckY },
+      { u0: rb + 2, u1: rb + 16, t0: 0.3, t1: 3.9, top: deckY },
+      { u0: rb + 2, u1: rb + 12, t0: 8.2, t1: 10.8, top: deckY },
+      { u0: rb + 2, u1: rb + 13, t0: -10.8, t1: -8.2, top: deckY },
+      { u0: rb + 2, u1: rb + 11, t0: 17.2, t1: 19.8, top: deckY },
+      { u0: rb + 2, u1: rb + 12, t0: -19.8, t1: -17.2, top: deckY },
     ],
     solids: [
-      // dua lapak ikan beratap kain (meja + tiang)
+      // [0,1] dua lapak ikan beratap kain (meja + tiang)
       { u0: rb - 7.4, u1: rb - 5.6, t0: -11.6, t1: -8.4, top: BLOCK },
       { u0: rb - 7.4, u1: rb - 5.6, t0: -6.6, t1: -3.4, top: BLOCK },
-      // gudang ikan beratap alang-alang
+      // [2] gudang ikan beratap alang-alang
       { u0: rb - 12.6, u1: rb - 8.6, t0: 3, t1: 8.6, top: BLOCK },
-      // tumpukan peti & keranjang di pangkal dermaga
+      // [3] tumpukan peti & keranjang di pangkal dermaga
       { u0: rb - 1.6, u1: rb + 0.2, t0: 4.4, t1: 6.6, top: BLOCK },
-      // rak jemur ikan
+      // [4] rak jemur ikan
       { u0: rb - 12.2, u1: rb - 11.4, t0: -12, t1: -4, top: BLOCK },
+      // [5,6] dua lapak ikan tambahan (sisi kanan)
+      { u0: rb - 7.4, u1: rb - 5.6, t0: 12.4, t1: 15.6, top: BLOCK },
+      { u0: rb - 7.4, u1: rb - 5.6, t0: 17.4, t1: 20.6, top: BLOCK },
+      // [7] gudang garam & jaring (besar, sisi kiri belakang)
+      { u0: rb - 17, u1: rb - 12.8, t0: -21.5, t1: -14.5, top: BLOCK },
+      // [8] rumah juragan perahu (pondok kecil)
+      { u0: rb - 16.5, u1: rb - 13.5, t0: 13, t1: 18, top: BLOCK },
     ],
   };
   return _harbor;
@@ -793,12 +806,50 @@ export function harborAt(f: number, s: number, pad = 0) {
 export function harborFloor(x: number, z: number): number {
   const [f, s] = toLocal(x, z);
   const H = harborFrame(), u = f * H.c + s * H.sn, t = -f * H.sn + s * H.c;
-  if (Math.abs(t) > 20 || u < H.quay.u0 - 1 || u > H.rb + 17) return NaN;
+  if (Math.abs(t) > 30 || u < H.quay.u0 - 1 || u > H.rb + 18) return NaN;
   for (const q of H.solids) if (_inR(q, u, t, 0.15)) return BLOCK;
   for (const p of H.piers) if (_inR(p, u, t)) return p.top;
   if (_inR(H.quay, u, t)) return H.quay.top;
   return NaN;
 }
+/** koordinat pelabuhan (u, t) dari titik dunia */
+export function harborUT(x: number, z: number): [number, number] {
+  const [f, s] = toLocal(x, z);
+  const H = harborFrame();
+  return [f * H.c + s * H.sn, -f * H.sn + s * H.c];
+}
+
+// ---------------------------------------------------------------- REVISI v35: NAIK PERAHU (kerja malam nelayan)
+/** Saat pemain naik perahu juragan, langkah pemain (exploreStep/exploreRideY) memakai air Sungai Eufrat sebagai
+ *  lantai — seluruh sungai bisa dijelajahi; darat, dermaga & tiang jembatan menjadi tepi. Status ini HANYA dipakai
+ *  langkah pemain (NPC/penjaga tetap memakai exploreFloor biasa). */
+let _boat = false;
+/** tinggi pijakan pemain di atas perahu (geladak berdiri) */
+export const BOAT_DECK_Y = 0;
+export const setBoatRide = (on: boolean) => {
+  _boat = on;
+};
+export const boatRide = () => _boat;
+/** air yang bisa dilayari perahu (cukup jauh dari tebing, bukan di bawah dermaga / di pilar jembatan) */
+export function boatWater(x: number, z: number): boolean {
+  if (Math.hypot(x, z) > EXPLORE_R) return false;
+  if (riverDist(x, z) > RIVER_HALF_W - 2.6) return false;
+  if (!Number.isNaN(harborFloor(x, z))) return false;
+  return true;
+}
+function boatStep(ox: number, oz: number, nx: number, nz: number): [number, number] {
+  const out = _stepOut;
+  if (boatWater(nx, nz)) return ((out[0] = nx), (out[1] = nz), out);
+  if (boatWater(nx, oz)) return ((out[0] = nx), (out[1] = oz), out);
+  if (boatWater(ox, nz)) return ((out[0] = ox), (out[1] = nz), out);
+  return ((out[0] = ox), (out[1] = oz), out);
+}
+/** titik air di samping ujung dermaga utama (naik/turun perahu) */
+export function boatDock(): [number, number] {
+  const H = harborFrame(), p = H.piers[0]!;
+  return harborPoint(p.u1 - 3, p.t1 + 3.2);
+}
+
 /** titik dunia dari koordinat pelabuhan (u radial, t tangensial) */
 export function harborPoint(u: number, t: number): [number, number] {
   const H = harborFrame();
@@ -1506,6 +1557,7 @@ export function exploreStep(
   nz: number,
   y: number,
 ): [number, number] {
+  if (_boat) return boatStep(ox, oz, nx, nz);
   const out = _stepOut;
   const cur = exploreFloor(ox, oz);
   const stuck = cur >= BLOCK || cur - y > STEP_UP;
@@ -1562,6 +1614,7 @@ export function exploreStep(
  *  menerus (tidak pernah di bawah puncak anak tangga yang diinjak → kaki tak terbenam), di bordes/teras/aula = bidang datar
  *  bordes itu sendiri (dikunci, tanpa interpolasi jatuh). Tabrakan tetap memakai exploreFloor (puncak anak tangga). */
 export function exploreRideY(x: number, z: number): number {
+  if (_boat) return BOAT_DECK_Y;
   const fl = exploreFloor(x, z);
   if (fl >= BLOCK) return fl;
   const lx = x - CX,
@@ -1659,6 +1712,8 @@ let _routes: {
   patrol: Route[];
   noble: Route[];
   water: Route[];
+  /** REVISI v35: pembeli ikan — lapak pelabuhan → gerbang samping → rumah di dalam kota */
+  fish: Route[];
 } | null = null;
 export function urukRoutes() {
   if (_routes) return _routes;
@@ -1804,7 +1859,41 @@ export function urukRoutes() {
     ],
     loop: false,
   }));
-  _routes = { walk, cart, patrol, noble, water };
+  // REVISI v35: PEMBELI IKAN pulang dari pelabuhan (dekat gerbang samping kanan) lewat gerbang ke rumah-rumah
+  const fish: Route[] = [];
+  {
+    const H = harborFrame(), GA = (3 * PI) / 4;
+    const L2W = (r: number, a: number) => toWorld(Math.cos(a) * r, Math.sin(a) * r);
+    const ends = [
+      [WALL_R - 13, GA + 0.0],
+      [WALL_R - 13, GA - 0.05],
+      [WALL_R - 13, GA + 0.05],
+      [WALL_R - 26, GA],
+    ] as const;
+    const starts = [-10, -5, 14, 19];
+    ends.forEach(([er, ea], i) => {
+      const H0 = harborPoint(H.rb - 4.4, starts[i]!);
+      // lorong depan lapak → lorong tengah (t≈0.9, bebas gudang & rak) → keluar dari belakang dermaga batu
+      const pts: [number, number][] = [H0, harborPoint(H.rb - 4.4, 0.9), harborPoint(H.quay.u0 + 1.2, 0.9), harborPoint(H.quay.u0 - 3, 0.9)];
+      const a0 = HARBOR_A, a1 = GA, rr = WALL_R + 9;
+      pts.push(L2W(rr, a0));
+      for (let k = 1; k <= 6; k++) pts.push(L2W(rr, a0 + ((a1 - a0) * k) / 6));
+      pts.push(L2W(WALL_R + 2, GA), L2W(WALL_R - 6, GA), L2W(WALL_R - 13, GA));
+      if (er < WALL_R - 13) pts.push(L2W(er, ea));
+      else if (ea !== GA) pts.push(L2W(er, ea));
+      // potong rute di titik pertama yang tidak bisa dipijak (aman: warga tak pernah menembus benda/air)
+      const ok: [number, number][] = [pts[0]!];
+      outer: for (let j = 1; j < pts.length; j++) {
+        const [ax, az] = ok[ok.length - 1]!, [bx, bz] = pts[j]!;
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.2));
+        for (let k = 1; k <= n; k++)
+          if (exploreFloor(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n) >= BLOCK) break outer;
+        ok.push(pts[j]!);
+      }
+      if (ok.length >= 8) fish.push({ pts: ok, loop: false });
+    });
+  }
+  _routes = { walk, cart, patrol, noble, water, fish };
   return _routes;
 }
 
@@ -1884,4 +1973,124 @@ export function exploreTalk(x: number, z: number, time: number): string {
   const r = Math.hypot(f, s);
   if (r > FIELD.r0 && r < FLAT_R && Math.floor(time / 9) % 3 === 0) return pick(TALK.farmer);
   return "";
+}
+// ---------------------------------------------------------------- REVISI v35: RENCANA IRIGASI TERSAMBUNG
+/** Saluran irigasi ladang: parit keliling (RD) + saluran radial ke Sungai Eufrat. REVISI v35: dulu sebagian parit
+ *  keliling terputus jalan/gerbang/pelabuhan menjadi ruas yang TIDAK punya saluran ke sungai, dan potongan saluran radial
+ *  di balik jalan menggantung tanpa sumber air. Kini direncanakan & DIBUKTIKAN tersambung: tiap ruas parit keliling punya
+ *  ≥1 saluran radial yang mengalir ke sungai (ditambah saluran pengumpan bila perlu), saluran yang dilintasi jalan
+ *  disambung gorong-gorong batu, dan potongan yang tetap tak tersambung tidak digambar. */
+export const IRR = { RD: FIELD.r0 - 2.6, RE: FLAT_R - 11, HW: 0.9, NR: 360, culvert: 14 };
+export function irrigationBlocked(f: number, s2: number): boolean {
+  const rr = Math.hypot(f, s2),
+    th = Math.atan2(s2, f);
+  if (Math.abs(th) < FRONT_SAND + 0.04) return true;
+  if (f > 0 && Math.abs(s2) < 16) return true;
+  for (const gt of GATES)
+    if (!gt.main && Math.cos(th - gt.a) > 0 && Math.abs(rr * Math.sin(th - gt.a)) < gt.w + 5) return true;
+  if (harborAt(f, s2, 3)) return true;
+  const [x, z] = toWorld(f, s2);
+  return bridgeCorridor(x, z) > 0.05;
+}
+export interface IrrPiece { r0: number; r1: number; riverStart: boolean; riverEnd: boolean }
+export interface IrrRadial { a: number; pieces: IrrPiece[]; culverts: [number, number][]; sluices: number[] }
+function scanRadial(a: number) {
+  const c = Math.cos(a), sn = Math.sin(a);
+  const pieces: IrrPiece[] = [];
+  let r0: number | null = null, prevRiver = false, startRiver = false;
+  for (let rr = IRR.RD; rr <= IRR.RE; rr += 1) {
+    const f = c * rr, s2 = sn * rr;
+    const [x, z] = toWorld(f, s2);
+    const inRiver = riverDist(x, z) < RIVER_HALF_W + 7.5;
+    const ok = !inRiver && !irrigationBlocked(f, s2);
+    if (ok && r0 === null) { r0 = rr; startRiver = prevRiver; }
+    if (!ok && r0 !== null) {
+      if (rr - r0 > 1) pieces.push({ r0, r1: rr, riverStart: startRiver, riverEnd: inRiver });
+      r0 = null;
+    }
+    prevRiver = inRiver;
+  }
+  if (r0 !== null && IRR.RE - r0 > 1) pieces.push({ r0, r1: IRR.RE, riverStart: startRiver, riverEnd: false });
+  return pieces;
+}
+/** komponen potongan yang tersambung (lewat gorong-gorong ≤ IRR.culvert m) */
+function radialComponents(pieces: IrrPiece[]) {
+  const comp: number[][] = [];
+  pieces.forEach((p, i) => {
+    const prev = pieces[i - 1];
+    if (prev && !prev.riverEnd && !p.riverStart && p.r0 - prev.r1 <= IRR.culvert) comp[comp.length - 1]!.push(i);
+    else comp.push([i]);
+  });
+  return comp;
+}
+let _irr: { ring: [number, number][]; radials: IrrRadial[] } | null = null;
+export function irrigationPlan() {
+  if (_irr) return _irr;
+  const { RD, NR } = IRR;
+  // ruas parit keliling (indeks sel 0..NR-1, bisa melingkar)
+  const open = Array.from({ length: NR }, (_, i) => {
+    const am = ((i + 0.5) / NR) * TAU;
+    return !irrigationBlocked(Math.cos(am) * RD, Math.sin(am) * RD);
+  });
+  const segs: [number, number][] = [];
+  const first = open.indexOf(false);
+  if (first < 0) segs.push([0, NR]);
+  else
+    for (let k = 1, i0 = -1; k <= NR; k++) {
+      const i = (first + k) % NR;
+      if (open[i] && i0 < 0) i0 = first + k;
+      if ((!open[i] || k === NR) && i0 >= 0) {
+        segs.push([i0, first + k + (open[i] ? 1 : 0)]);
+        i0 = -1;
+      }
+    }
+  const segOf = (a: number) => {
+    const ci = Math.floor((((a / TAU) % 1) + 1) % 1 * NR);
+    return segs.findIndex(([s0, s1]) => (ci >= s0 && ci < s1) || (ci + NR >= s0 && ci + NR < s1));
+  };
+  // saluran radial dasar (16, di garis pematang) + pengumpan bagi ruas tanpa saluran ke sungai
+  const cand = Array.from({ length: 16 }, (_, k) => (k / 16) * TAU - PI + 0.6 / FIELD.r0);
+  const info = (a: number) => {
+    const pieces = scanRadial(a);
+    const comps = radialComponents(pieces);
+    const ringComp = comps.find((cp) => pieces[cp[0]!]!.r0 === RD) ?? null;
+    const wet = (cp: number[]) => cp.some((i) => pieces[i]!.riverStart || pieces[i]!.riverEnd);
+    return { a, pieces, comps, ringComp, wet, seg: segOf(a) };
+  };
+  const rad = cand.map(info);
+  const segWet = segs.map((_, si) => rad.some((r) => r.seg === si && r.ringComp && r.wet(r.ringComp)));
+  segs.forEach(([s0, s1], si) => {
+    if (segWet[si]) return;
+    // cari sudut pengumpan di dalam ruas (dari tengah ke tepi) yang mengalir langsung ke sungai
+    const n = s1 - s0, mid = (s0 + s1) / 2;
+    for (let d = 0; d < n / 2 - 1; d += 1)
+      for (const sd of [1, -1]) {
+        const a = ((mid + sd * d) / NR) * TAU;
+        const r = info(a);
+        if (r.seg === si && r.ringComp && r.wet(r.ringComp)) {
+          rad.push(r);
+          segWet[si] = true;
+          return;
+        }
+      }
+  });
+  const radials: IrrRadial[] = [];
+  for (const r of rad) {
+    const keep: number[] = [];
+    for (const cp of r.comps) {
+      const ringAttached = cp === r.ringComp && r.seg >= 0 && segWet[r.seg]!;
+      if (r.wet(cp) || ringAttached) keep.push(...cp);
+    }
+    const pieces = keep.map((i) => r.pieces[i]!);
+    const culverts: [number, number][] = [];
+    for (let i = 1; i < pieces.length; i++) {
+      const p = pieces[i - 1]!, q = pieces[i]!;
+      if (!p.riverEnd && !q.riverStart && q.r0 - p.r1 <= IRR.culvert) culverts.push([p.r1, q.r0]);
+    }
+    const sluices = pieces.filter((p) => p.riverEnd).map((p) => p.r1);
+    if (pieces.length) radials.push({ a: r.a, pieces, culverts, sluices });
+  }
+  const ring = segs.filter((_, si) => segWet[si]).map(([s0, s1]) => [(s0 / NR) * TAU, (s1 / NR) * TAU] as [number, number]);
+  _irr = { ring, radials };
+  return _irr;
 }
