@@ -525,21 +525,22 @@ export const GARDENS = [-1, 1].map((sd) => ({
 export const TEMPLE = {
   f: -100,
   s: 0,
+  // REVISI v32 (KUIL DIPERKECIL ±30%): dulu alas 29 × 29 m sampai f −114.5 — nyaris menempel kanal cincin & menutup mulut
+  //  jembatan kanal belakang; kaki tangga di f −79.5 memakan pelataran jembatan parit. Kini alas 21 m (sisa ±7.5 m jalan
+  //  di depan kanal) & kaki tangga di f −85 (pelataran 15 m bebas di depan jembatan parit).
   tiers: [
-    { half: 14.5, top: 6 },
-    { half: 11, top: 11.5 },
-    { half: 7.5, top: 16 },
+    { half: 10.5, top: 4.5 },
+    { half: 8, top: 8.5 },
+    { half: 5.6, top: 12 },
   ],
   /** tangga depan: |s| < w, dari f0 (tanah, dekat jembatan parit) naik ke f1 (tepi teras puncak) */
-  // REVISI v23: tangga kuil DIPENDEKKAN (kaki tangga dulu di f −73.5, tepat di mulut jembatan parit → menghalangi
-  //  orang lewat). Kini mulai f −79.5 & sedikit lebih ramping; jumlah anak tangga tetap (tiap anak tangga ±22 cm lebih curam).
-  stair: { w: 2.8, f0: -79.5, f1: -92.5, top: 16, n: 54 },
+  stair: { w: 2.4, f0: -85, f1: -94.4, top: 12, n: 44 },
   /** bangunan kuil di puncak (padat) */
-  shrine: 4.6,
-  shrineH: 7,
+  shrine: 3.4,
+  shrineH: 5.4,
   /** setengah sisi & tinggi puncak teras (kompatibel lama) */
-  half: 14.5,
-  top: 16,
+  half: 10.5,
+  top: 12,
   /** REVISI v25: BALUSTRADE batu kapur nyata (0.8 m) di tepi teras puncak kuil & pagar sisi tangga kuil
    *  (pengganti pagar tak kasatmata) — tabrakan = yang digambar. gap = celah depan tempat tangga tiba. */
   rail: { h: 0.8, t: 0.5, gap: 3.3, stairT: 0.9 },
@@ -708,9 +709,14 @@ export interface Parcel {
   a0: number;
   a1: number;
 }
+/** REVISI v32 (DEPAN TEMBOK = PADANG PASIR): sektor depan kota (menghadap Arena Enkidu, ±66° dari gerbang utama) tanpa
+ *  ladang, parit irigasi & tanggul — hanya pasir gurun yang menyatu dengan arena. */
+export const FRONT_SAND = 1.15;
+export const inFrontSand = (f: number, s: number) => Math.abs(Math.atan2(s, f)) < FRONT_SAND;
 function fieldBlocked(f: number, s: number) {
   const r = Math.hypot(f, s),
     th = Math.atan2(s, f);
+  if (Math.abs(th) < FRONT_SAND) return true;
   if (f > 0 && Math.abs(s) < 15) return true; // jalan prosesi
   for (const g of GATES)
     if (!g.main && Math.cos(th - g.a) > 0 && Math.abs(r * Math.sin(th - g.a)) < g.w + 6)
