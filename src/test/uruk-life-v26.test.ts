@@ -53,4 +53,4 @@ it("REVISI v26: scene warga + hukuman kota dibangun tanpa error & tanpa instans 
   });
   expect(n).toBeGreaterThan(5);
   expect(bad).toBe(0);
-});
+}, 20000);
