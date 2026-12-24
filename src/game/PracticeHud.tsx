@@ -616,6 +616,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   const talk = useBriefTalk(e.talk);
   const zone = useBriefTalk(e.zone, 1800, 0);
   const cv = e.civic ?? null;
+  const [relOpen, setRelOpen] = useState(false);
   const S = 100;
   const near = map === 1;
   const span = near ? 170 : EXPLORE_R + 10;
@@ -887,6 +888,66 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           )}
         </div>
       )}
+      {/* REVISI v30: status hubungan target terdekat — kartu kecil di atas tombol aksi (landscape HP) */}
+      {cv?.rel && (
+        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-56 rounded-xl border border-[#ff9ac0]/50 bg-[#2a0f1c]/85 px-2.5 py-1.5 text-[10px] text-primary-foreground shadow-xl backdrop-blur-sm">
+          <p className="flex items-center justify-between font-display font-black tracking-wider">
+            <span className="text-[#ffd0e0]">{cv.rel.name}</span>
+            <span className={cv.rel.dating ? "text-[#ff7aa8]" : "text-primary-foreground/80"}>
+              {cv.rel.dating ? "♥ " : ""}
+              {L(cv.rel.stage)}
+            </span>
+          </p>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/70">
+            <div
+              className="h-full bg-gradient-to-r from-[#ff7aa8] to-[#ffd0e0]"
+              style={{ width: `${cv.rel.next ? Math.min(100, (cv.rel.p / cv.rel.next) * 100) : 100}%` }}
+            />
+          </div>
+          <p className="mt-0.5 text-[9px] text-primary-foreground/70">
+            {L("Kepercayaan")} {cv.rel.p}
+            {cv.rel.next ? ` / ${cv.rel.next}` : ""}
+            {cv.rel.mood === "shy" ? " · (tersipu)" : cv.rel.mood === "refuse" ? " · (menolak sopan)" : cv.rel.mood === "love" ? " · ♥" : ""}
+          </p>
+        </div>
+      )}
+      {/* REVISI v30: daftar hubungan ringkas (tombol ♥ kecil) */}
+      {cv && cv.rels.length > 0 && !cv.home && (
+        <button
+          type="button"
+          aria-label={L("Daftar hubungan")}
+          onPointerDown={(ev) => {
+            ev.preventDefault();
+            setRelOpen((v) => !v);
+          }}
+          className="explore-relbtn pointer-events-auto absolute z-30 rounded-full border border-[#ff9ac0]/60 bg-[#2a0f1c]/80 px-2 py-1 font-display text-[10px] font-black text-[#ffd0e0] shadow-md active:scale-95"
+        >
+          ♥ {cv.rels.filter((r) => r.dating).length}/{cv.rels.length}
+        </button>
+      )}
+      {relOpen && cv && cv.rels.length > 0 && (
+        <div
+          className="pointer-events-auto absolute inset-x-0 top-[16%] z-40 mx-auto max-h-[60vh] w-64 overflow-y-auto rounded-xl border border-[#ff9ac0]/50 bg-[#1c0a14]/92 p-2.5 text-[10px] text-primary-foreground shadow-2xl"
+          onPointerDown={() => setRelOpen(false)}
+        >
+          <p className="font-display text-[11px] font-black tracking-widest text-[#ffd0e0]">{L("HUBUNGAN DI URUK")}</p>
+          {cv.rels.map((r) => (
+            <div key={r.id} className="mt-1.5">
+              <p className="flex justify-between">
+                <b>{r.name}</b>
+                <span className={r.dating ? "text-[#ff7aa8]" : "text-primary-foreground/75"}>
+                  {r.dating ? "♥ " : ""}
+                  {L(r.stage)} · {r.p}
+                </span>
+              </p>
+              <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-ink/70">
+                <div className="h-full bg-[#ff7aa8]" style={{ width: `${r.next ? Math.min(100, (r.p / r.next) * 100) : 100}%` }} />
+              </div>
+            </div>
+          ))}
+          <p className="mt-2 text-[9px] text-primary-foreground/55">{L("Ketuk untuk menutup · tersimpan otomatis di perangkat")}</p>
+        </div>
+      )}
       {/* tombol aksi kontekstual: di tengah bawah, di atas bar HP — tidak menutupi joystick (kiri) & tombol skill (kanan) */}
       {cv && cv.options.length > 0 && (
         <div className="explore-acts pointer-events-auto absolute inset-x-0 z-30 mx-auto flex max-w-[46vw] flex-wrap justify-center gap-1.5">
@@ -899,7 +960,7 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
                 ev.preventDefault();
                 practiceCivic(o.id);
               }}
-              className={`rounded-full border px-3 py-1.5 font-display text-[10px] font-black tracking-wider shadow-lg active:scale-95 disabled:opacity-60 ${o.id === "steal" ? "border-red-300/70 bg-red-900/80 text-red-50" : o.id.startsWith("quest") ? "border-[#7fe8ff]/70 bg-[#0a3a4a]/85 text-[#dff8ff]" : "border-[#ffd257]/70 bg-[#4a360a]/85 text-[#ffe08a]"}`}
+              className={`rounded-full border px-3 py-1.5 font-display text-[10px] font-black tracking-wider shadow-lg active:scale-95 disabled:opacity-60 ${o.id === "steal" ? "border-red-300/70 bg-red-900/80 text-red-50" : o.id.startsWith("quest") ? "border-[#7fe8ff]/70 bg-[#0a3a4a]/85 text-[#dff8ff]" : o.id.startsWith("rom:") ? "border-[#ff9ac0]/70 bg-[#4a1430]/85 text-[#ffe0ec]" : "border-[#ffd257]/70 bg-[#4a360a]/85 text-[#ffe08a]"}`}
             >
               {L(o.label)}
             </button>
