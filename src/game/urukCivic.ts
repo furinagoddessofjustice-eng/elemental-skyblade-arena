@@ -828,6 +828,25 @@ export function civicHour(c: { dayT: number }) {
   return (((6 + (c.dayT / CIVIC.dayLen) * 24) % 24) + 24) % 24;
 }
 
+/**
+ * REVISI v39: LOMPAT WAKTU (Jelajah Uruk) — pemain memilih jam tujuan sendiri.
+ *  Waktu selalu MAJU: jam yang sudah lewat hari ini = jam itu besok (hari +1, quest baru tersedia).
+ *  Tidak bisa saat tidur / duduk / pindah ruangan / sedang dihukum. Mengembalikan teks banner (null = ditolak).
+ */
+export function civicSkipTo(c: CivicState, hour: number): string | null {
+  if (!Number.isFinite(hour)) return null;
+  if (c.mode === "sleep" || c.mode === "sit" || c.trans || c.punish) return null;
+  const h = (((Math.round(hour * 2) / 2) % 24) + 24) % 24;
+  const target = (((h - 6) / 24 + 1) % 1) * CIVIC.dayLen;
+  let nextDay = false;
+  if (target <= c.dayT + 1e-6) nextDay = true;
+  c.dayT = target;
+  if (nextDay) c.day++;
+  c.dirty = true;
+  const hh = `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
+  return nextDay ? `WAKTU BERLALU — HARI KE-${c.day}, PUKUL ${hh}` : `WAKTU BERLALU — PUKUL ${hh}`;
+}
+
 // ---------------------------------------------------------------- SIMPAN / MUAT
 export const CIVIC_KEY = "esa-uruk-civic-v1";
 export function civicFresh(): CivicSave {
