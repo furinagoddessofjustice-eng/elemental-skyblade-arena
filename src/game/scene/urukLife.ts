@@ -633,7 +633,8 @@ export function createUrukLife(detail: number): UrukLife {
     nobleP = RT.noble.map(samplePath),
     waterP = RT.water.map(samplePath),
     cartP = RT.cart.map(samplePath),
-    patrolP = RT.patrol.map(samplePath);
+    patrolP = RT.patrol.map(samplePath),
+    fishP = RT.fish.map(samplePath); // REVISI v35: pembeli ikan pulang
 
   // ================================================================ WARGA
   type Npc = {
@@ -665,6 +666,8 @@ export function createUrukLife(detail: number): UrukLife {
     lat?: number;
     /** REVISI v28: sedang berhenti mengobrol (0..1) */
     chat?: number;
+    /** REVISI v35: pembeli ikan (pelabuhan → rumah); ramai malam sampai pagi, siang beristirahat di rumah */
+    fishB?: boolean;
     /** REVISI v34: awak perahu nelayan (indeks perahu) & kursi (0 pendayung buritan, 1 penebar jala haluan) */
     boat?: number;
     seat?: number;
@@ -680,9 +683,10 @@ export function createUrukLife(detail: number): UrukLife {
   /** siklus 17 dtk: 0–7 berlayar pelan, 7–8.4 menebar jala, 8.4–11.5 jala tenggelam, 11.5–14.5 menarik jala, 14.5–17 memilah ikan */
   const BOAT_T = 17,
     BOAT_DRIFT = 7;
-  const BOATS = [0.78, -0.9, 1.6, -1.55].map((mid, i) => ({
+  // REVISI v35: +2 perahu di ruas belakang (dekat pelabuhan baru & gerbang samping) → seluruh Eufrat dijala
+  const BOATS = [0.78, -0.9, 1.6, -1.55, 2.42, -2.42].map((mid, i) => ({
     mid,
-    amp: 0.36 + (i % 2) * 0.1,
+    amp: i >= 4 ? 0.22 : 0.36 + (i % 2) * 0.1,
     w: 0.006 + i * 0.0012,
     ph: i * 1.7,
     off: (i % 2 ? -1 : 1) * 4.5,
@@ -866,6 +870,22 @@ export function createUrukLife(detail: number): UrukLife {
       npcs.push(n);
     }
   });
+  // REVISI v35: PEMBELI IKAN — membeli di lapak pelabuhan (membungkuk memilih ikan), lalu memikul keranjang ikan pulang
+  //  lewat gerbang samping ke rumahnya, lalu kembali lagi. Ramai malam–pagi (18.00–09.00), siang tinggal di rumah.
+  fishP.forEach((path, pi) => {
+    for (let k = 0; k < 3; k++) {
+      const n = base(4, 0, 0, CY, 0);
+      n.path = path;
+      n.u = ((k + pi * 0.37) / 3) * path.len;
+      n.dir = k % 2 ? -1 : 1;
+      n.sp = 0.9 + r() * 0.3;
+      n.load = true;
+      n.fishB = true;
+      n.fem = (k + pi) % 2 === 0;
+      n.wait = 0;
+      npcs.push(n);
+    }
+  });
   // penyapu di depan pintu rumah yang menghadap jalan
   {
     let made = 0;
@@ -954,7 +974,9 @@ export function createUrukLife(detail: number): UrukLife {
     // REVISI v34: PELABUHAN IKAN — penjual di balik meja lapak (menghadap darat) & pembeli yang menawar ikan
     {
       const H = W.harborFrame();
-      H.solids.slice(0, 2).forEach((sl, si) => {
+      // REVISI v35: 4 lapak (indeks 0, 1, 5, 6) + kuli angkut peti di pangkal dermaga
+      [0, 1, 5, 6].map((k) => H.solids[k]!).forEach((sl, si0) => {
+        const si = si0 % 2;
         const uc = (sl.u0 + sl.u1) / 2,
           tc = (sl.t0 + sl.t1) / 2;
         {
@@ -1645,7 +1667,17 @@ export function createUrukLife(detail: number): UrukLife {
     //  jala bundar DITEBAR (melebar di udara, mendarat dengan cipratan, tenggelam, ditarik kembali berisi ikan) dan
     //  tumpukan ikan di perahu bertambah setiap tarikan; dayung buritan mengayuh saat berlayar.
     const boatGeo = fishingBoatGeo(false);
-    const boatMat = lit();
+    // REVISI v35: DoubleSide + lambung 2 lapis → perahu nelayan tidak lagi tembus pandang
+    const boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    // lentera buritan (tiang + kap tembaga), menyala malam
+    const lampGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, cyl(0.035, 0.045, 1.5, 5), 0x4a3018, [-0.45, 1.1, -2.55]);
+      put(L, new THREE.BoxGeometry(0.4, 0.04, 0.05), 0x4a3018, [-0.3, 1.84, -2.55]);
+      put(L, cyl(0.11, 0.09, 0.26, 8), 0xd89a3a, [-0.12, 1.66, -2.55]);
+      put(L, cone(0.14, 0.12, 8), 0x5a3a1e, [-0.12, 1.86, -2.55]);
+      return merge(L);
+    })();
     const fishPileGeo = (() => {
       const L: THREE.BufferGeometry[] = [];
       const rr = rng(5151);
@@ -1701,7 +1733,12 @@ export function createUrukLife(detail: number): UrukLife {
       const pile = new THREE.Mesh(fishPileGeo, boatMat);
       const oar = new THREE.Mesh(oarGeo, boatMat);
       oar.position.set(0.72, 0.95, -2.3);
-      g2.add(hull, pile, oar);
+      const lamp = new THREE.Mesh(lampGeo, boatMat);
+      const lglow = glowSprite(0xffb050, 2.4, 0.6);
+      lglow.position.set(-0.12, 1.66, -2.55);
+      const lfire = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), flameMat);
+      lfire.position.copy(lglow.position);
+      g2.add(hull, pile, oar, lamp, lglow, lfire);
       root.add(g2);
       const net = new THREE.Group();
       const bag = new THREE.Mesh(netGeo, netMat);
@@ -1721,8 +1758,26 @@ export function createUrukLife(detail: number): UrukLife {
       rope.frustumCulled = false;
       rope.visible = false;
       root.add(rope);
-      return { g: g2, pile, oar, net, bag, rim, catchM, splash, rope, i };
+      return { g: g2, pile, oar, net, bag, rim, catchM, splash, rope, i, lglow, lfire };
     });
+    // ---- REVISI v35: PERAHU TUMPANGAN PEMAIN (kerja Nelayan Perahu Malam) — perahu juragan lebih besar dengan geladak
+    //  berdiri, lentera buritan & jala di haluan; mengikuti pemain di atas air, berayun & meninggalkan riak.
+    const ride = (() => {
+      const g2 = new THREE.Group();
+      const hull = new THREE.Mesh(fishingBoatGeo(true, true), boatMat);
+      hull.scale.setScalar(1.25);
+      const lamp = new THREE.Mesh(lampGeo, boatMat);
+      lamp.scale.setScalar(1.25);
+      const glow = glowSprite(0xffb050, 3.2, 0.65);
+      glow.position.set(-0.15, 2.08, -3.2);
+      const wake = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 32), splashMat.clone());
+      wake.rotation.x = -PI / 2;
+      wake.position.y = 0.08;
+      g2.add(hull, lamp, glow, wake);
+      g2.visible = false;
+      root.add(g2);
+      return { g: g2, glow, wake, yaw: 0, px: NaN, pz: NaN, sp: 0 };
+    })();
     // ---- REVISI v28: ASAP TIPIS dapur rumah & dupa kuil (sprite ringan, hanya dihitung bila dekat kamera)
     const smokeSrc: { x: number; y: number; z: number; ph: number }[] = [];
     LY.houses.forEach((h, i) => {
@@ -2074,6 +2129,25 @@ export function createUrukLife(detail: number): UrukLife {
             b.glow.material.opacity = 0.45 + Math.sin(t * 9 + k) * 0.08;
           }
         }
+        // ---- REVISI v35: perahu tumpangan pemain
+        {
+          const B = V.boat;
+          ride.g.visible = !!B;
+          if (B) {
+            const mv = Number.isNaN(ride.px) ? 0 : Math.hypot(B.x - ride.px, B.z - ride.pz);
+            ride.sp += (Math.min(1, mv / Math.max(1e-3, dt) / 6) - ride.sp) * Math.min(1, dt * 3);
+            if (mv > 0.01 && mv < 3) ride.yaw = angLerp(ride.yaw, Math.atan2(B.x - ride.px, B.z - ride.pz), Math.min(1, dt * 2.5));
+            else if (Number.isNaN(ride.px)) ride.yaw = B.yaw;
+            ride.px = B.x;
+            ride.pz = B.z;
+            ride.g.position.set(B.x, -0.62 + Math.sin(t * 1.4) * 0.04, B.z);
+            ride.g.rotation.set(Math.sin(t * 0.9) * 0.02, ride.yaw, Math.sin(t * 1.2) * 0.03);
+            const wm = ride.wake.material as THREE.MeshBasicMaterial;
+            wm.opacity = 0.35 * ride.sp;
+            ride.wake.scale.setScalar(1 + ((t * 0.8) % 1) * 0.6);
+            ride.glow.material.opacity = 0.55 + Math.sin(t * 8) * 0.06;
+          } else ride.px = ride.pz = NaN;
+        }
         // ---- REVISI v34: perahu nelayan Eufrat + jala tebar
         for (const b of boats) {
           const S = boatState(b.i, t);
@@ -2085,6 +2159,10 @@ export function createUrukLife(detail: number): UrukLife {
           }
           b.g.position.set(S.x, S.y, S.z);
           b.g.rotation.set(0, S.yaw, Math.sin(t * 1.1 + b.i) * 0.03);
+          // REVISI v35: lentera buritan menyala dari senja sampai fajar
+          const lampOn = V.hour >= 17.5 || (V.hour >= 0 && V.hour < 6.5);
+          b.lglow.visible = b.lfire.visible = lampOn;
+          if (lampOn) b.lglow.material.opacity = 0.5 + Math.sin(t * 8 + b.i) * 0.07;
           const tau = S.tau;
           // dayung buritan: mengayuh saat berlayar, diam saat menjala
           b.oar.rotation.set(tau < 0 ? Math.sin(t * 1.9 + b.i) * 0.55 : 0.2, 0, 0.35);
@@ -2706,11 +2784,21 @@ export function createUrukLife(detail: number): UrukLife {
               n.dir = -1;
               n.stopped = false;
               n.wait = n.kind === 4 ? 2.5 : 1.5;
+              // REVISI v35: pembeli ikan tiba di rumah → keranjang ditaruh; siang hari tinggal lebih lama di rumah
+              if (n.fishB) {
+                n.load = false;
+                const hr = civicView.hour;
+                n.wait = hr >= 9 && hr < 18 ? 25 + n.ph * 3 : 6;
+              }
             } else if (n.u < 0) {
               n.u = 0;
               n.dir = 1;
               n.stopped = false;
               n.wait = n.kind === 4 ? 4 : 1.5;
+              if (n.fishB) {
+                n.load = true; // ikan sudah dibeli → dipikul pulang
+                n.wait = 5;
+              }
             }
             const q = pathAt(p, n.u, n.dir);
             n.lat =
