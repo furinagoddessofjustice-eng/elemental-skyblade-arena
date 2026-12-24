@@ -73,6 +73,13 @@ export interface Hud {
   loversOn: boolean;
   loversCd: number;
   loversActive: boolean;
+  /** REVISI v38: wujud bayangan Firman (Shadow of Vanitas) */
+  shadowOn: boolean;
+  shadowReady: boolean;
+  shadowCd: number;
+  shadowAir: boolean;
+  shadowMist: number;
+  gameHour: number;
   plunge: boolean;
   envLabel: string;
   bossTest: boolean;
@@ -144,6 +151,12 @@ export const useHud = create<Hud>(() => ({
   loversOn: false,
   loversCd: 0,
   loversActive: false,
+  shadowOn: false,
+  shadowReady: false,
+  shadowCd: 0,
+  shadowAir: false,
+  shadowMist: 0,
+  gameHour: -1,
   plunge: false,
   envLabel: "",
   bossTest: false,
