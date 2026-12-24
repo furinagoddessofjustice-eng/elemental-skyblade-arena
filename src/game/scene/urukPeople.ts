@@ -16,7 +16,7 @@ import { enkiduView } from "./enkiduView";
 import { glowSprite } from "./builders";
 import type { Enemy } from "../engine";
 import * as W from "../urukWorld";
-import { addSpearArm, addWarriorBody, addWarriorHead } from "./npcFace";
+import { addFemaleFace, addSpearArm, addWarriorBody, addWarriorHead } from "./npcFace";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -262,26 +262,26 @@ export function siduriRig(): SiduriRig {
             0.172,
             Math.cos(k * 0.22) * 0.118 + 0.012,
           ]);
-        // mata besar anime (iris teal-coklat, sorot putih), alis tipis
+        // REVISI v29: wajah Siduri gaya heroine playable — varian wajah khusus (mata besar madu-emas berbinar, kelopak
+        //  berbusur, bulu mata lentik, alis halus, pipi bersemu) di permukaan kepala yang tepat + rahang halus
+        put(L, sph(0.088, 18, 12), SK, [0, 0.05, 0.03], Z, [0.96, 0.86, 0.9]);
+        addFemaleFace(
+          L,
+          { cy: 0.1, cz: 0.008, rx: 0.12 * 0.88, ry: 0.12 * 1.06, rz: 0.12 * 0.95 },
+          { v: 3, lips: 0xc85a52 },
+        );
+        // helai rambut bergelombang menjuntai dari bawah kerudung di kedua sisi wajah
+        for (const sd of [-1, 1])
+          for (let k = 0; k < 4; k++)
+            put(
+              L,
+              sph(0.028 - k * 0.002, 8, 6),
+              HR,
+              [sd * (0.1 + Math.sin(k * 1.9) * 0.006), 0.07 - k * 0.05, 0.035 - k * 0.012],
+              Z,
+              [0.8, 1.3, 0.9],
+            );
         for (const sd of [-1, 1]) {
-          put(L, sph(0.026, 10, 8), 0xffffff, [sd * 0.043, 0.112, 0.103], Z, [1, 1.2, 0.5]);
-          put(L, sph(0.019, 10, 8), 0x3a6a5a, [sd * 0.043, 0.11, 0.113], Z, [1, 1.25, 0.5]);
-          put(L, sph(0.009, 6, 5), 0x141018, [sd * 0.043, 0.11, 0.12], Z, [1, 1.2, 0.5]);
-          put(L, sph(0.006, 5, 4), 0xffffff, [sd * 0.037, 0.12, 0.123]);
-          put(
-            L,
-            new THREE.BoxGeometry(0.05, 0.009, 0.01),
-            0x1a1010,
-            [sd * 0.045, 0.137, 0.112],
-            [0, 0, -sd * 0.18],
-          );
-          put(
-            L,
-            new THREE.BoxGeometry(0.038, 0.006, 0.01),
-            0x3a2418,
-            [sd * 0.046, 0.158, 0.108],
-            [0, 0, -sd * 0.12],
-          );
           // anting emas
           put(
             L,
