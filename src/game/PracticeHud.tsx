@@ -617,6 +617,12 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   const zone = useBriefTalk(e.zone, 1800, 0);
   const cv = e.civic ?? null;
   const [relOpen, setRelOpen] = useState(false);
+  // REVISI v31: lipatan tombol sosial (kembali tertutup bila tidak ada target sosial di dekat pemain)
+  const [socialOpen, setSocialOpen] = useState(false);
+  const hasRom = !!cv?.options.some((o) => o.id.startsWith("rom:"));
+  useEffect(() => {
+    if (!hasRom) setSocialOpen(false);
+  }, [hasRom]);
   const S = 100;
   const near = map === 1;
   const span = near ? 170 : EXPLORE_R + 10;
@@ -661,7 +667,8 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             <Coins className="size-3" /> {cv.gold}
           </span>
           <span className="rounded-lg border border-primary-foreground/20 bg-ink/65 px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground/80">
-            {L("HARI")} {cv.day}
+            {L("HARI")} {cv.day} · {cv.hour >= 5 && cv.hour < 18.5 ? "☀" : "☾"}{" "}
+            {String(Math.floor(cv.hour)).padStart(2, "0")}:{String(Math.floor((cv.hour % 1) * 6) * 10).padStart(2, "0")}
           </span>
           {cv.house && (
             <span className="flex items-center rounded-lg border border-emerald-300/40 bg-ink/65 px-1 py-0.5 text-emerald-200">
@@ -909,6 +916,9 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             {cv.rel.next ? ` / ${cv.rel.next}` : ""}
             {cv.rel.mood === "shy" ? " · (tersipu)" : cv.rel.mood === "refuse" ? " · (menolak sopan)" : cv.rel.mood === "love" ? " · ♥" : ""}
           </p>
+          <p className="text-[9px] text-[#ffd0e0]/80">
+            🎁 {cv.rel.likes ? `${L("Suka")}: ${L(cv.rel.likes)}` : L("Ngobrol dulu untuk tahu kesukaannya")}
+          </p>
         </div>
       )}
       {/* REVISI v30: daftar hubungan ringkas (tombol ♥ kecil) */}
@@ -943,15 +953,44 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
               <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-ink/70">
                 <div className="h-full bg-[#ff7aa8]" style={{ width: `${r.next ? Math.min(100, (r.p / r.next) * 100) : 100}%` }} />
               </div>
+              <p className="mt-0.5 text-[9px] text-[#ffd0e0]/75">
+                🎁 {r.likes ? `${L("Suka")}: ${L(r.likes)}` : L("Kesukaan belum diketahui")}
+              </p>
             </div>
           ))}
           <p className="mt-2 text-[9px] text-primary-foreground/55">{L("Ketuk untuk menutup · tersimpan otomatis di perangkat")}</p>
         </div>
       )}
       {/* tombol aksi kontekstual: di tengah bawah, di atas bar HP — tidak menutupi joystick (kiri) & tombol skill (kanan) */}
+      {/* REVISI v31 (HP LANDSCAPE): tombol sosial dilipat ke satu chip "♥ SOSIAL" bila bersamaan dengan tombol
+          kota/quest/istana → area tombol tidak penuh; maksimal ±2 baris dan bisa digulir */}
       {cv && cv.options.length > 0 && (
-        <div className="explore-acts pointer-events-auto absolute inset-x-0 z-30 mx-auto flex max-w-[46vw] flex-wrap justify-center gap-1.5">
-          {cv.options.map((o) => (
+        <div className="explore-acts pointer-events-auto absolute inset-x-0 z-30 mx-auto flex max-h-[22vh] max-w-[46vw] flex-wrap justify-center gap-1.5 overflow-y-auto">
+          {(() => {
+            const rom = cv.options.filter((o) => o.id.startsWith("rom:")),
+              other = cv.options.filter((o) => !o.id.startsWith("rom:"));
+            if (!rom.length || !other.length) return null;
+            return (
+              <button
+                key="__social"
+                type="button"
+                onPointerDown={(ev) => {
+                  ev.preventDefault();
+                  setSocialOpen((v) => !v);
+                }}
+                className="rounded-full border border-[#ff9ac0]/70 bg-[#4a1430]/85 px-3 py-1.5 font-display text-[10px] font-black tracking-wider text-[#ffe0ec] shadow-lg active:scale-95"
+              >
+                {socialOpen ? `← ${L("KEMBALI")}` : `♥ ${L("SOSIAL")} (${rom.length})`}
+              </button>
+            );
+          })()}
+          {cv.options
+            .filter((o) => {
+              const mixed = cv.options.some((x) => x.id.startsWith("rom:")) && cv.options.some((x) => !x.id.startsWith("rom:"));
+              if (!mixed) return true;
+              return socialOpen ? o.id.startsWith("rom:") : !o.id.startsWith("rom:");
+            })
+            .map((o) => (
             <button
               key={o.id + o.label}
               type="button"
