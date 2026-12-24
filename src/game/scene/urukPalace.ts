@@ -49,7 +49,8 @@ export type WinFn = (
 /** Geser (shear) geometri sepanjang Y: y += k × (x atau z). Ujung balok tetap tegak; normal dihitung ulang. */
 function shearY(g: THREE.BufferGeometry, axis: "x" | "z", k: number) {
   const p = g.getAttribute("position") as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + k * (axis === "x" ? p.getX(i) : p.getZ(i)));
+  for (let i = 0; i < p.count; i++)
+    p.setY(i, p.getY(i) + k * (axis === "x" ? p.getX(i) : p.getZ(i)));
   p.needsUpdate = true;
   g.computeVertexNormals();
 }
@@ -550,8 +551,16 @@ function balustrade(B: Bld, f0: number, f1: number, s0: number, s1: number, y: n
     cs = (s0 + s1) / 2,
     t = alongF ? s1 - s0 : f1 - f0;
   if (len <= 0.2) return;
-  const bx = (f: number, s: number, y0: number, l: number, hh: number, tt: number, k: PK, tint = 0xffffff) =>
-    alongF ? B.box(k, f, s, y0, tt, hh, l, tint) : B.box(k, f, s, y0, l, hh, tt, tint);
+  const bx = (
+    f: number,
+    s: number,
+    y0: number,
+    l: number,
+    hh: number,
+    tt: number,
+    k: PK,
+    tint = 0xffffff,
+  ) => (alongF ? B.box(k, f, s, y0, tt, hh, l, tint) : B.box(k, f, s, y0, l, hh, tt, tint));
   bx(cf, cs, y, len, 0.16, t + 0.06, "lime", 0xfff4e4);
   bx(cf, cs, y + h - 0.13, len + 0.06, 0.13, t + 0.1, "sand", 0xfff0dc);
   bx(cf, cs, y + h - 0.2, len, 0.06, t * 0.6, "glaze");
@@ -561,7 +570,16 @@ function balustrade(B: Bld, f0: number, f1: number, s0: number, s1: number, y: n
     const f = alongF ? cf + u : cf,
       s = alongF ? cs : cs + u;
     const post = k === 0 || k === n || k % 6 === 0;
-    bx(f, s, y + 0.16, post ? 0.34 : 0.16, h - 0.36, post ? t + 0.04 : t * 0.55, post ? "lime" : "sand", 0xfff6ea);
+    bx(
+      f,
+      s,
+      y + 0.16,
+      post ? 0.34 : 0.16,
+      h - 0.36,
+      post ? t + 0.04 : t * 0.55,
+      post ? "lime" : "sand",
+      0xfff6ea,
+    );
   }
 }
 
@@ -1014,7 +1032,13 @@ export function buildPalaceComplex(
       }
       // air terjun di muka depan (+f) dari teras ini ke teras di bawahnya / tanah
       const yLow = i ? CY + gd.tiers[i - 1]!.top + 0.2 : CY + 0.2;
-      put(GW, new THREE.BoxGeometry(2.6, yT + 0.2 - yLow, 0.14), 0x7cc8e8, P(gd.f + t.half + 0.12, gd.s, (yT + 0.2 + yLow) / 2), ROT);
+      put(
+        GW,
+        new THREE.BoxGeometry(2.6, yT + 0.2 - yLow, 0.14),
+        0x7cc8e8,
+        P(gd.f + t.half + 0.12, gd.s, (yT + 0.2 + yLow) / 2),
+        ROT,
+      );
       B.box("gold", gd.f + t.half + 0.25, gd.s, yT - 0.1, 3.2, 0.3, 0.5);
     });
     // kolam penampung di kaki taman (depan)
@@ -1092,9 +1116,26 @@ export function buildThroneHallShell(
     // REVISI v23 (GLITCH PINTU KANAN-KIRI SINGGASANA): muka dalam kusen dulu SEBIDANG dengan ujung dinding bata
     //  (f = SD.f0 / SD.f1) & alas ambang sebidang dengan dasar dinding di atas pintu → bata & batu kapur berkedip
     //  bergantian. Kini kusen menonjol 3 cm ke dalam bukaan & ambang 3 cm di bawah dinding → tidak ada muka sebidang.
-    for (const e of [SD.f0 - 0.47, SD.f1 + 0.47]) B.box("lime", e, sd * (H - WT / 2), FL, WT + 0.5, SD.h - 0.03, 1.0);
-    B.box("lime", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h - 0.03, WT + 0.6, 1.0, SD.f1 - SD.f0 + 2.0);
-    B.box("gold", (SD.f0 + SD.f1) / 2, sd * (H - WT / 2), FL + SD.h + 0.96, WT + 0.7, 0.2, SD.f1 - SD.f0 + 2.2);
+    for (const e of [SD.f0 - 0.47, SD.f1 + 0.47])
+      B.box("lime", e, sd * (H - WT / 2), FL, WT + 0.5, SD.h - 0.03, 1.0);
+    B.box(
+      "lime",
+      (SD.f0 + SD.f1) / 2,
+      sd * (H - WT / 2),
+      FL + SD.h - 0.03,
+      WT + 0.6,
+      1.0,
+      SD.f1 - SD.f0 + 2.0,
+    );
+    B.box(
+      "gold",
+      (SD.f0 + SD.f1) / 2,
+      sd * (H - WT / 2),
+      FL + SD.h + 0.96,
+      WT + 0.7,
+      0.2,
+      SD.f1 - SD.f0 + 2.2,
+    );
   }
   // --- fasad luar: penopang, panel glasir, jendela, lis lazuardi-emas & gerigi
   const faces: [number, number][] = [
@@ -1133,8 +1174,26 @@ export function buildThroneHallShell(
   B.box("sand", PL.f0 - 0.2, 0, FL - 0.2, H * 2 + 0.4, 1.0, 0.4, 0xf8ecd8);
   // Alas samping dipotong di depan pintu samping agar tidak menjadi ambang setinggi lutut.
   for (const sd of [-1, 1]) {
-    B.box("sand", (PL.f0 - 0.2 + SD.f0 - 1) / 2, sd * (H + 0.2), FL - 0.2, 0.4, 1.0, SD.f0 - 1 - (PL.f0 - 0.2), 0xf8ecd8);
-    B.box("sand", (SD.f1 + 1 + PL.f1 + 0.2) / 2, sd * (H + 0.2), FL - 0.2, 0.4, 1.0, PL.f1 + 0.2 - (SD.f1 + 1), 0xf8ecd8);
+    B.box(
+      "sand",
+      (PL.f0 - 0.2 + SD.f0 - 1) / 2,
+      sd * (H + 0.2),
+      FL - 0.2,
+      0.4,
+      1.0,
+      SD.f0 - 1 - (PL.f0 - 0.2),
+      0xf8ecd8,
+    );
+    B.box(
+      "sand",
+      (SD.f1 + 1 + PL.f1 + 0.2) / 2,
+      sd * (H + 0.2),
+      FL - 0.2,
+      0.4,
+      1.0,
+      PL.f1 + 0.2 - (SD.f1 + 1),
+      0xf8ecd8,
+    );
   }
   // --- MENARA SUDUT (6 × 6 m)
   const fireAt: [number, number, number][] = [];
@@ -1229,8 +1288,9 @@ export function buildThroneHallShell(
   R.box("brick", 0, 0, yR, H * 2 + 1.0, 1.0, H * 2 + 1.0);
   R.box("gold", 0, 0, yR + 1.0, H * 2 + 1.4, 0.3, H * 2 + 1.4);
   R.box("sand", 0, 0, yR + 1.3, H * 2 + 0.6, 0.5, H * 2 + 0.6, 0xfff0dc);
-  for (let f = PL.f0 + 2; f < PL.f1; f += 2.6)
-    R.box("cedar", f, 0, yR - 0.58, H * 2 - 2, 0.55, 0.5); // REVISI v24: 3 cm di bawah pelat atap (tak sebidang)
+  // REVISI v28: balok cedar polos di bawah pelat atap DIHAPUS — dulu menjorok sampai 0.58 m di bawah atap dan menembus /
+  //  berkedip dengan PLAFON COFFERED interior (lazuardi + emas, lihat buildThroneHallInterior). Dari dalam aula kini hanya
+  //  plafon berpanel yang terlihat; pelat atap bata tetap menutup dari luar.
   // mahkota: paviliun batu kapur bertiang + atap piramida emas bertingkat + suar
   const C = W.ZIG.crown,
     y0 = yR + 1.8;
@@ -1517,40 +1577,60 @@ export function buildThroneHallInterior(
       c0 = inF0,
       c1 = PL.f1 - 1.85,
       cs = inS;
-    B.box("cedar", (c0 + c1) / 2, 0, yR - 0.17, cs * 2, 0.15, c1 - c0, 0x7a4e30);
+    // REVISI v28: PLAFON COFFERED HD Mesopotamia — pelat dasar LAZUARDI, rusuk kayu cedar bersalut EMAS, tiap kaset
+    //  berbingkai emas dengan panel GLASIR biru & ROSET BINTANG 8 SUDUT emas di tengah, lis batu kapur + pita emas keliling,
+    //  dan lampu gantung perunggu BERAPI hangat. Semua lapis berjarak ≥ 3 cm (tanpa z-fighting) dan seluruhnya ≥ 5 cm
+    //  di bawah pelat atap luar (atap luar disembunyikan saat kamera di dalam aula).
+    B.box("lapis", (c0 + c1) / 2, 0, yR - 0.2, cs * 2, 0.15, c1 - c0, 0xb8c8ff);
     const nF = 10,
       nS = 10,
       dF = (c1 - c0) / nF,
       dS = (cs * 2) / nS;
     for (let k = 0; k <= nF; k++) {
       const f = c0 + k * dF;
-      B.box("cedar", f, 0, yR - 0.9, cs * 2, 0.73, 0.42, 0xa8724a);
-      B.box("gold", f, 0, yR - 0.95, cs * 2 - 0.1, 0.06, 0.5);
+      B.box("cedar", f, 0, yR - 0.95, cs * 2, 0.73, 0.42, 0xa8724a);
+      B.box("gold", f, 0, yR - 1.0, cs * 2 - 0.1, 0.06, 0.5);
     }
     for (let k = 0; k <= nS; k++) {
       const sc = -cs + k * dS;
-      B.box("cedar", (c0 + c1) / 2, sc, yR - 0.86, 0.4, 0.68, c1 - c0, 0x9a6a44);
-      B.box("gold", (c0 + c1) / 2, sc, yR - 0.91, 0.48, 0.05, c1 - c0 - 0.1);
+      B.box("cedar", (c0 + c1) / 2, sc, yR - 0.91, 0.4, 0.68, c1 - c0, 0x9a6a44);
+      B.box("gold", (c0 + c1) / 2, sc, yR - 0.97, 0.48, 0.05, c1 - c0 - 0.1);
     }
+    const star = (f: number, sc: number, y: number, size: number, k: PK, rot: number) =>
+      B.geo(k, new THREE.BoxGeometry(size, 0.03, size), 0xffffff, f, sc, y, [0, CITY_ROT + rot, 0]);
     for (let i = 0; i < nF; i++)
       for (let j = 0; j < nS; j++) {
         const f = c0 + (i + 0.5) * dF,
           sc = -cs + (j + 0.5) * dS;
-        B.box("lapis", f, sc, yR - 0.34, dS - 0.62, 0.16, dF - 0.62);
-        B.box("glaze", f, sc, yR - 0.4, dS - 1.5, 0.06, dF - 1.5);
-        B.geo("gold", cyl(0.42, 0.5, 0.1, 16), 0xffffff, f, sc, yR - 0.5);
-        B.geo("gold", sph(0.16, 10, 8), 0xffffff, f, sc, yR - 0.58);
+        // bingkai emas (pelat lebar) → panel glasir lazuardi lebih kecil 3 cm di bawahnya
+        B.box("gold", f, sc, yR - 0.27, dS - 0.55, 0.04, dF - 0.55);
+        B.box("glaze", f, sc, yR - 0.33, dS - 0.95, 0.03, dF - 0.95);
+        // roset bintang 8 sudut: dua bujur sangkar emas berselisih 45° (beda tinggi 3 cm) + kelopak & pusat bulat
+        const sz = Math.min(dS, dF) * 0.42;
+        star(f, sc, yR - 0.385, sz, "gold", 0);
+        star(f, sc, yR - 0.415, sz, "gold", PI / 4);
+        star(f, sc, yR - 0.445, sz * 0.55, "lapis", PI / 8);
+        B.geo("gold", sph(0.15, 10, 8), 0xfff2b0, f, sc, yR - 0.5);
       }
-    // lis batu kapur di pertemuan dinding & plafon
-    for (const sd of [-1, 1]) B.box("sand", (c0 + c1) / 2, sd * (cs - 0.25), yR - 1.5, 0.5, 0.55, c1 - c0, 0xfff0dc);
-    B.box("sand", c0 + 0.25, 0, yR - 1.5, cs * 2 - 1, 0.55, 0.5, 0xfff0dc);
-    // lampu gantung perunggu (rantai + mangkuk emas) di atas lorong tengah
+    // lis batu kapur + pita emas di pertemuan dinding & plafon
+    for (const sd of [-1, 1]) {
+      B.box("sand", (c0 + c1) / 2, sd * (cs - 0.25), yR - 1.55, 0.5, 0.55, c1 - c0, 0xfff0dc);
+      B.box("gold", (c0 + c1) / 2, sd * (cs - 0.5), yR - 1.66, 0.1, 0.1, c1 - c0 - 0.2);
+    }
+    B.box("sand", c0 + 0.25, 0, yR - 1.55, cs * 2 - 1, 0.55, 0.5, 0xfff0dc);
+    B.box("gold", c0 + 0.5, 0, yR - 1.66, cs * 2 - 1.2, 0.1, 0.1);
+    // lampu gantung perunggu (rantai + mangkuk emas) BERAPI — aksen cahaya obor hangat di bawah plafon
     for (const f of [-6, 4, 14])
       for (const sc of [-5, 5]) {
-        B.geo("bronze", cyl(0.04, 0.04, 3.2, 6), 0xffffff, f, sc, yR - 2.5);
-        B.geo("bronze", cyl(0.55, 0.25, 0.4, 14), 0xffffff, f, sc, yR - 4.3);
-        B.geo("gold", new THREE.TorusGeometry(0.56, 0.05, 6, 18), 0xffffff, f, sc, yR - 4.1, [PI / 2, 0, 0]);
-        B.geo("gold", sph(0.2, 10, 8), 0xfff2b0, f, sc, yR - 3.9);
+        B.geo("bronze", cyl(0.04, 0.04, 3.2, 6), 0xffffff, f, sc, yR - 2.6);
+        B.geo("bronze", cyl(0.55, 0.25, 0.4, 14), 0xffffff, f, sc, yR - 4.4);
+        B.geo("gold", new THREE.TorusGeometry(0.56, 0.05, 6, 18), 0xffffff, f, sc, yR - 4.2, [
+          PI / 2,
+          0,
+          0,
+        ]);
+        const [lx, , lz] = P(f, sc, 0);
+        addFire(group, anim, lx, yR - 4.05, lz, 0.9, true);
       }
   }
   B.build(group);
