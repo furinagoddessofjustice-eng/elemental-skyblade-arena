@@ -587,7 +587,10 @@ function useBriefTalk(text: string | null | undefined, hold = 1600, again = 3000
       () => setShown((v) => (v && v.text === text ? { text, on: false } : v)),
       hold,
     );
-    const b = window.setTimeout(() => setShown((v) => (v && v.text === text ? null : v)), hold + 500);
+    const b = window.setTimeout(
+      () => setShown((v) => (v && v.text === text ? null : v)),
+      hold + 500,
+    );
     return () => {
       window.clearTimeout(a);
       window.clearTimeout(b);
@@ -664,6 +667,11 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
               <Home className="size-3" />
             </span>
           )}
+          {cv.lux && (
+            <span className="flex items-center gap-0.5 rounded-lg border border-[#ffd257]/50 bg-[#1a2a5a]/75 px-1 py-0.5 text-[9px] font-black text-[#ffe08a]">
+              <Home className="size-3" /> {L("MEWAH")}
+            </span>
+          )}
           {cv.wanted > 0 && (
             <span
               className={`flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[9px] font-black ${cv.wanted >= 3 ? "border-[#ffd257] bg-[#7a5a0a]/80 text-[#ffe08a]" : cv.wanted === 2 ? "border-emerald-300 bg-emerald-900/80 text-emerald-100" : "border-red-300 bg-red-900/80 text-red-100"}`}
@@ -680,7 +688,8 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
         </div>
       )}
       <div className="explore-map pointer-events-auto absolute z-20 flex items-start gap-1.5">
-        {map < 2 && (
+        {/* REVISI v28: di dalam rumah peta mini disembunyikan (ruangan berada di luar peta kota) */}
+        {map < 2 && !cv?.home && (
           <svg
             width={S}
             height={S}
@@ -819,7 +828,8 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             <div className="pointer-events-none flex items-center gap-1 rounded-lg border border-[#ffd257]/35 bg-ink/75 px-2 py-1 text-[9px] font-bold leading-tight text-[#ffe08a] shadow">
               <GuideArrow deg={relDeg(cv.guide.dir, e.yaw)} />
               <span>
-                {L(cv.summon ? "Dipanggil Raja — temui" : "Cari kerja (tanda ! emas):")} {L(cv.guide.name)} ·{" "}
+                {L(cv.summon ? "Dipanggil Raja — temui" : "Cari kerja (tanda ! emas):")}{" "}
+                {L(cv.guide.name)} ·{" "}
                 <span className="tabular-nums">{Math.round(cv.guide.dist)} m</span>
               </span>
             </div>
@@ -840,13 +850,18 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             {L(cv.work.label)}
           </span>
           <div className="h-2 w-full overflow-hidden rounded-full border border-[#7fe8ff]/50 bg-ink/70">
-            <div className="h-full bg-gradient-to-r from-[#3ac8e8] to-[#bff4ff]" style={{ width: `${Math.round(cv.work.k * 100)}%` }} />
+            <div
+              className="h-full bg-gradient-to-r from-[#3ac8e8] to-[#bff4ff]"
+              style={{ width: `${Math.round(cv.work.k * 100)}%` }}
+            />
           </div>
         </div>
       )}
       {cv?.rep && (
         <div className="pointer-events-none absolute inset-x-0 top-[22%] z-30 mx-auto w-64 rounded-xl border border-[#ffd257]/50 bg-[#1e1808]/90 p-2.5 text-[10px] text-primary-foreground shadow-2xl">
-          <p className="font-display text-[11px] font-black tracking-widest text-[#ffe08a]">{L("REPUTASI DI URUK")}</p>
+          <p className="font-display text-[11px] font-black tracking-widest text-[#ffe08a]">
+            {L("REPUTASI DI URUK")}
+          </p>
           <p className="mt-1">
             {L("Gelar")}: <b className="text-[#ffe08a]">{L(cv.rep.title)}</b>
           </p>
@@ -856,7 +871,10 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           {cv.rep.next ? (
             <>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/70">
-                <div className="h-full bg-[#ffd257]" style={{ width: `${Math.min(100, (cv.rep.rep / cv.rep.next.rep) * 100)}%` }} />
+                <div
+                  className="h-full bg-[#ffd257]"
+                  style={{ width: `${Math.min(100, (cv.rep.rep / cv.rep.next.rep) * 100)}%` }}
+                />
               </div>
               <p className="mt-0.5 text-primary-foreground/80">
                 {cv.rep.summon
@@ -895,6 +913,15 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           style={{ animation: "exSleep 5.5s ease-in-out" }}
         >
           Z z z
+        </div>
+      )}
+      {/* REVISI v28: layar transisi singkat (±0,8 dtk) saat masuk / keluar rumah */}
+      {cv?.fade && (
+        <div
+          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-black font-display text-sm font-black tracking-[0.35em] text-[#ffe08a]/80 uppercase"
+          style={{ opacity: cv.fade.k }}
+        >
+          {L(cv.fade.text)}
         </div>
       )}
       {cv?.punish && cv.punish !== "guard" && (
