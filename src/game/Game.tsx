@@ -39,7 +39,8 @@ import {
   ZONE_NAME_SHORT,
 } from "./engine";
 import { createFrameProbe } from "./performance";
-import { HOME_Y, homeAt } from "./urukWorld";
+import { CANAL, HOME_Y, MARKET_AVE, MARKET_GATE, RIVER_HALF_W, homeAt, riverDist, toLocal as urukToLocal } from "./urukWorld";
+import { civicView, crowdNear } from "./urukCivic";
 import { cam, held, input, joy, keys } from "./input";
 import {
   initAudio,
@@ -48,6 +49,7 @@ import {
   setMusicEnabled,
   updateChapterBgm,
   stopGameplayMusic,
+  updateUrukAmbience,
 } from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
@@ -647,6 +649,7 @@ function Scene({
   /** Detik tanpa aksi tempur selama Jelajah Uruk (efek tempur dilewati setelah tenang). */
   const exploreQuiet = useRef(0);
   const exploreActed = useRef(false);
+  const ambFrame = useRef(0);
   const sitCam = useRef<{ zoom: number; pitch: number } | null>(null);
   const sleptSeen = useRef(0);
 
@@ -1183,9 +1186,29 @@ function Scene({
       const sl = game.civicSlept ?? 0;
       if (sl !== sleptSeen.current) {
         sleptSeen.current = sl;
-        const ws = useSettings.getState();
-        ws.set({ oasisTime: ws.oasisTime >= 3 || ws.oasisTime < 0 ? 2 : 3 });
+        // REVISI v31: langit kini mengikuti HARI kota — bangun tidur = pagi 06.00 (dulu memaksa pengaturan waktu ke
+        //  sore/malam & tersimpan permanen sehingga siklus hari "macet")
       }
+    }
+    // REVISI v31: SUASANA KOTA URUK — angin, sungai/kanal, gumam & langkah warga, pasar, jangkrik malam (dicampur dari
+    //  posisi pemain & jam kota; dihitung tiap 6 frame agar murah)
+    ambFrame.current = (ambFrame.current + 1) % 6;
+    if (!exploring) updateUrukAmbience(false, 0, 0, 0, 0, 0, dt);
+    else if (ambFrame.current === 0) {
+      const px = game.p.x,
+        pz = game.p.z;
+      const [lf, ls] = urukToLocal(px, pz);
+      const lr = Math.hypot(lf, ls);
+      const water = Math.max(
+        1 - Math.min(1, Math.max(0, (riverDist(px, pz) - RIVER_HALF_W) / 45)),
+        1 - Math.min(1, Math.abs(lr - (CANAL.r0 + CANAL.r1) / 2) / 26),
+      );
+      const crowd = Math.min(1, crowdNear(px, pz, 16) / 10);
+      const mf = Math.min(1, Math.max(0, 1 - Math.max(MARKET_AVE.f0 - 12 - lf, lf - (MARKET_GATE.f1 + 10), 0) / 30));
+      const market = mf * Math.min(1, Math.max(0, 1 - (Math.abs(ls) - MARKET_GATE.w) / 25));
+      const hr = civicView.hour;
+      const night = hr < 0 ? 0 : 1 - Math.min(1, Math.max(0, Math.min((hr - 4.5) / 2, (19.5 - hr) / 2)));
+      updateUrukAmbience(true, water, crowd, market, night, civicView.home ? 1 : 0, dt * 6);
     }
     if (!exploring) exploreActed.current = false;
     else if (acted) exploreActed.current = true;
