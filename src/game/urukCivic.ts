@@ -24,6 +24,22 @@ import {
   toWorld,
   urukLayout,
 } from "./urukWorld";
+import {
+  loadRomance,
+  romanceAct,
+  romanceOffense,
+  romanceOptions,
+  relationRows,
+  romTarget,
+  entryOf,
+  stageOf,
+  STAGES,
+  ROM,
+  type Mood,
+  type RelRow,
+  type RomAct,
+  type RomanceState,
+} from "./urukRomance";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -226,6 +242,10 @@ export interface CivicState extends CivicSave {
   tp: { x: number; z: number; y: number | null; yaw: number } | null;
   /** REVISI v28: berbaring/duduk dari mana (titik berdiri saat bangun) */
   tpFrom: "sleep" | "sit" | null;
+  /** REVISI v30: kepercayaan & pacaran (disimpan terpisah, offline) */
+  rom: RomanceState;
+  /** reaksi sosial terakhir (animasi sapaan penghuni): id target, suasana hati, detik berjalan */
+  romFx: { id: string; mood: Mood; t: number } | null;
 }
 export interface CivicInput {
   x: number;
@@ -292,7 +312,20 @@ let _places: {
   foot: [number, number];
   /** REVISI v28: anglo jalur tembok (quest Periksa Obor Malam) */
   torches: [number, number][];
+  /** REVISI v30: penghuni Uruk bernama (karakter playable & wanita kota) — titik lokal, arah tatap, aktivitas */
+  residents: Resident[];
 } | null = null;
+export interface Resident {
+  id: string;
+  name: string;
+  /** indeks hero playable (buildHeroView) atau null = wanita kota (rig Siduri tanpa cadar) */
+  hero: number | null;
+  at: [number, number];
+  face: [number, number];
+  act: "idle" | "train" | "read" | "watch";
+  /** bisa didekati untuk ngobrol / menggoda / pacaran */
+  rom: boolean;
+}
 /** REVISI v28: titik tepi sungai untuk memancing — 2.2 m dari bibir air (dulu 4.5 m → pelampung jatuh di tanah) */
 export const FISH_BANK = RIVER_HALF_W + 2.2;
 export function civicPlaces() {
@@ -535,7 +568,29 @@ export function civicPlaces() {
     door[0] + Math.cos(best.yaw + PI / 2) * 3,
     door[1] + Math.sin(best.yaw + PI / 2) * 3,
   );
+  // REVISI v30: PENGHUNI — lokasi santai yang cocok (pasar, taman kanal, halaman istana, area latihan, meja batu)
+  const qAt = (id: QuestId) => quests.find((q) => q.id === id)!.at;
+  const off = (p: [number, number], df: number, ds: number) => settle(p[0] + df, p[1] + ds);
+  const ringPt = (a: number, r: number): [number, number] => settle(Math.cos(a) * r, Math.sin(a) * r);
+  const train = ringPt(PI / 8 + 0.06, 168);
+  const court: [number, number] = [MOAT.o + 7, 0];
+  const residents: Resident[] = [
+    { id: "anastasya", name: "Anastasya", hero: 0, at: off(front(10), 0, 1.8), face: front(10), act: "idle", rom: true },
+    { id: "rinnedottir", name: "Rinnedottir", hero: 1, at: off(dock, 3.5, 2.5), face: dock, act: "watch", rom: true },
+    { id: "rukkha", name: "Rukkhadevata", hero: 8, at: off(dock, -3.5, -3), face: dock, act: "idle", rom: true },
+    { id: "arthur", name: "Arthur", hero: 5, at: off(train, 0, 2.2), face: off(train, 0, -2.2), act: "train", rom: false },
+    { id: "heracles", name: "Heracles", hero: 11, at: off(train, 0, -2.2), face: off(train, 0, 2.2), act: "train", rom: false },
+    { id: "ali", name: "Ali", hero: 7, at: off(front(18), 1.5, -1.5), face: front(18), act: "idle", rom: false },
+    { id: "ghost", name: "Ghost", hero: 6, at: off(torches[1]!, -3, 0), face: torches[1]!, act: "watch", rom: false },
+    { id: "capitano", name: "Il Capitano", hero: 2, at: settle(court[0], court[1] + 16), face: [0, 16], act: "watch", rom: false },
+    { id: "pierro", name: "Pierro", hero: 3, at: settle(court[0], court[1] - 16), face: [court[0] + 6, -16], act: "read", rom: false },
+    { id: "xbalaque", name: "Xbalaque", hero: 10, at: off(band(0, 0.2, 0.15), 0, 0), face: band(0, 0.26, 0.5), act: "watch", rom: false },
+    { id: "ninsun", name: "Ninsun", hero: null, at: off(qAt("vendor"), 1.2, 1.6), face: qAt("vendor"), act: "idle", rom: true },
+    { id: "ninlil", name: "Ninlil", hero: null, at: off(qAt("water"), -1.2, 1.6), face: qAt("water"), act: "idle", rom: true },
+    { id: "amagestin", name: "Ama-gestin", hero: null, at: off(qAt("weave"), 1.4, -1.4), face: qAt("weave"), act: "idle", rom: true },
+  ];
   _places = {
+    residents,
     quests,
     seller,
     door: settle(door[0], door[1]),
@@ -626,6 +681,10 @@ export const civicView: {
   cast: [number, number, number] | null;
   /** REVISI v28: sedang di dalam rumah (tier) */
   home: 0 | 1 | 2;
+  /** REVISI v30: reaksi sosial penghuni (menoleh, melambai, tersipu) + hati bila pacaran */
+  rom: { id: string; mood: Mood; t: number; dating: boolean } | null;
+  /** REVISI v30: penghuni dengan status pacaran (hati kecil di atas kepala) */
+  dating: string[];
 } = {
   guards: [],
   enk: null,
@@ -643,6 +702,8 @@ export const civicView: {
   torches: [],
   cast: null,
   home: 0,
+  rom: null,
+  dating: [],
 };
 
 // ---------------------------------------------------------------- SIMPAN / MUAT
@@ -748,6 +809,8 @@ export function newCivic(save: CivicSave = loadCivic()): CivicState {
     trans: null,
     tp: null,
     tpFrom: null,
+    rom: loadRomance(),
+    romFx: null,
   };
   c.summon = kingSummons(c);
   return c;
@@ -765,6 +828,24 @@ const near = (pt: [number, number], x: number, z: number, r: number = CIVIC.talk
   return dist2(pt, f, s) < r * r;
 };
 const questDef = (id: QuestId) => civicPlaces().quests.find((q) => q.id === id)!;
+/** REVISI v30: target sosial terdekat (penghuni bisa didekati / Siduri saat menemui pemain) */
+export function romNearId(c: CivicState, x: number, z: number): string | null {
+  if (c.home) return null;
+  const P = civicPlaces();
+  let best: string | null = null,
+    bd = 3.2 * 3.2;
+  const [f, s] = toLocal(x, z);
+  for (const r of P.residents) {
+    if (!r.rom) continue;
+    const d = dist2(r.at, f, s);
+    if (d < bd) {
+      bd = d;
+      best = r.id;
+    }
+  }
+  if (!best && c.meet >= 0 && near(P.foot, x, z, 7)) best = "siduri";
+  return best;
+}
 export const questDoneToday = (c: CivicState, id: QuestId) => c.done[id] === c.day;
 /** prestasi berikut yang siap dihadiahkan Raja (null = belum cukup reputasi) */
 export function nextHonor(c: CivicSave) {
@@ -862,6 +943,9 @@ export function civicOffense(
   c.audience = false;
   if (c.quest?.id === "siduri") c.quest = null;
   c.rep = Math.max(0, c.rep - 1);
+  // REVISI v30: merusuh menurunkan kepercayaan semua kenalan (saksi terdekat paling kecewa) — tidak pernah menaikkan
+  romanceOffense(c.rom, romNearId(c, x, z));
+  c.romFx = null;
   c.heatT = 0;
   c.dirty = true;
   // HUKUMAN 4 — masih melawan saat diikat Enkidu / dalam masa percobaan → GILGAMESH sendiri turun
@@ -1036,6 +1120,7 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
   c.blockCd = Math.max(0, c.blockCd - dt);
   c.repT = Math.max(0, c.repT - dt);
   if (c.giftT >= 0) c.giftT = c.giftT > 4 ? -1 : c.giftT + dt;
+  if (c.romFx) c.romFx = c.romFx.t > 6 ? null : { ...c.romFx, t: c.romFx.t + dt };
   // hari game
   c.dayT += dt;
   if (c.dayT >= CIVIC.dayLen) {
@@ -1306,6 +1391,12 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
       o.push({ id: "siduri:bye", label: "PAMIT" });
     }
   }
+  // REVISI v30: INTERAKSI SOSIAL — ngobrol, puji/goda, hadiah, nyatakan perasaan, kencan (jeda ringan anti-spam)
+  const rid = romNearId(c, x, z);
+  if (rid) {
+    if (c.wanted > 0) o.push({ id: "none", label: `${romTarget(rid)!.name.toUpperCase()} MENJAUHI BURONAN` });
+    else o.push(...romanceOptions(c.rom, rid, Date.now(), c.gold));
+  }
   if ((c.audience || c.summon) && nearThrone(x, z) && nextHonor(c))
     o.push({ id: "king:reward", label: "BERLUTUT & TERIMA HADIAH RAJA" });
   if (near(P.seller, x, z)) {
@@ -1377,6 +1468,16 @@ function doorYaw(door: [number, number]) {
 export function civicAct(c: CivicState, id: string, x: number, z: number): string | null {
   const ok = civicOptions(c, x, z).some((o) => o.id === id);
   if (!ok || id === "none") return null;
+  if (id.startsWith("rom:")) {
+    const [, tid, act] = id.split(":") as [string, string, RomAct];
+    const r = romanceAct(c.rom, tid, act, Date.now(), c.gold);
+    if (r.cost) {
+      c.gold -= r.cost;
+      c.dirty = true;
+    }
+    if (r.ok) c.romFx = { id: tid, mood: r.mood, t: 0 };
+    return r.text || null;
+  }
   if (id.startsWith("quest:")) {
     const q = questDef(id.slice(6) as QuestId);
     c.quest = { id: q.id, i: 0 };
@@ -1556,6 +1657,24 @@ export interface CivicHud {
   lux: boolean;
   /** REVISI v28: layar transisi masuk/keluar rumah — kegelapan 0..1 & teks */
   fade: { k: number; text: string } | null;
+  /** REVISI v30: status hubungan target sosial terdekat */
+  rel: { name: string; stage: string; p: number; next: number | null; dating: boolean; mood: Mood | null } | null;
+  /** REVISI v30: daftar hubungan ringkas (hanya yang sudah dikenal) */
+  rels: RelRow[];
+}
+function relOf(c: CivicState, x: number, z: number): CivicHud["rel"] {
+  const id = romNearId(c, x, z);
+  if (!id) return null;
+  const e = entryOf(c.rom, id),
+    st = stageOf(e);
+  return {
+    name: romTarget(id)!.name,
+    stage: STAGES[st]!,
+    p: e.p,
+    next: st >= 5 ? null : st === 4 ? ROM.confessAt : ROM.at[st + 1]!,
+    dating: e.dating,
+    mood: c.romFx && c.romFx.id === id && c.romFx.t < 4 ? c.romFx.mood : null,
+  };
 }
 export function civicHud(c: CivicState, x: number, z: number, now: number): CivicHud {
   const P = civicPlaces();
@@ -1637,6 +1756,8 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
       c.chasers.length && !c.punish
         ? { n: c.chasers.length, seen: c.chasers.some((h) => h.seen) }
         : null,
+    rel: relOf(c, x, z),
+    rels: relationRows(c.rom).filter((r) => r.p > 0 || r.dating),
     home: c.home,
     lux: c.lux,
     fade: c.trans
@@ -1678,6 +1799,8 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
     V.houseLux = V.cast = null;
     V.torches = [];
     V.home = 0;
+    V.rom = null;
+    V.dating = [];
     return;
   }
   const P = civicPlaces();
@@ -1755,6 +1878,9 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
     V.siduri = { x: sx, z: sz, yaw: Math.atan2(x - sx, z - sz), t: c.meet };
   } else V.siduri = null;
   V.gift = c.giftT >= 0 ? { x, z, t: c.giftT } : null;
+  V.rom = c.romFx ? { ...c.romFx, dating: entryOf(c.rom, c.romFx.id).dating } : null;
+  if (V.dating.length) V.dating.length = 0;
+  for (const id in c.rom.e) if (c.rom.e[id]!.dating) V.dating.push(id);
   // REVISI v28: tidur & duduk kini di kasur / kursi dalam rumah → tikar luar tidak dipakai lagi
   V.rest = c.mode !== "walk" && !c.home ? { x, z, yaw, sleep: c.mode === "sleep" } : null;
   V.cast = c.work?.kind === "fish" ? fishCast(x, z) : null;
