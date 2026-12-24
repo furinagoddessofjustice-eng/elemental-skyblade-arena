@@ -337,7 +337,9 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
   if (pose) st.pose = pose;
   for (const o of P.all) if (o.parent !== st.holder) st.holder.add(o);
   for (const o of P.all) o.visible = false;
-  root.rotation.order = "XYZ";
+  // REVISI v29: urutan rotasi HARUS "YXZ" (yaw dulu, lalu condong) — dulu "XYZ" membuat condong dash 0.55 rad
+  //  diterapkan pada sumbu dunia → karakter miring ke samping saat dash sejak awal permainan (tergantung arah hadap)
+  root.rotation.order = "YXZ";
   if (st.w < 0.01 && !active) return;
   const w = st.w,
     p = st.pose ?? "",
