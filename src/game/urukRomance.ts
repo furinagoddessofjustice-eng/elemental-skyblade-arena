@@ -286,7 +286,11 @@ export interface RelRow {
   p: number;
   next: number | null;
   dating: boolean;
+  /** REVISI v31: hadiah kesukaan — terungkap setelah tingkat "Kenal" (null = belum tahu) */
+  likes: string | null;
 }
+/** REVISI v31: kesukaan baru diketahui setelah cukup kenal (tingkat ≥ 1) */
+export const likesKnown = (e: RomEntry) => stageOf(e) >= 1;
 export function relationRows(s: RomanceState): RelRow[] {
   return ROM_TARGETS.map((t) => {
     const e = entryOf(s, t.id),
@@ -298,6 +302,7 @@ export function relationRows(s: RomanceState): RelRow[] {
       p: e.p,
       next: st >= 5 ? null : st === 4 ? ROM.confessAt : ROM.at[st + 1]!,
       dating: e.dating,
+      likes: likesKnown(e) ? t.likes : null,
     };
   });
 }
