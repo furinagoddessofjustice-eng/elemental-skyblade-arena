@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, put } from "./oasisKit";
 import { HOMES, HOME_Y, type HomeRoom } from "../urukWorld";
-import { mosaicTexture, tapestryTexture } from "./urukTextures";
+import { mosaicTexture, plankTexture, plasterTexture, tapestryTexture } from "./urukTextures";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -61,7 +61,7 @@ function walls(
   bx(Lg, H, 0, hz - 0.03, 2.5, dw * 2 + 0.3, 0.18, 0.08, o.trim ?? 0x6a4422);
   for (const sd of [-1, 1])
     bx(Lg, H, sd * (dw + 0.08), hz - 0.03, 0, 0.16, 2.6, 0.08, o.trim ?? 0x6a4422);
-  put(Lg, sph(0.05, 8, 6), 0xd8b050, at(H, 0.55, 1.2, hz - 0.03));
+  put(Lg, sph(0.05, 16, 12), 0xd8b050, at(H, 0.55, 1.2, hz - 0.03));
   // dado bawah (2 cm di depan muka dinding → tidak berkedip)
   const ins = 0.02;
   bx(Lg, H, 0, -hz + ins, 0, hx * 2, o.dadoH, 0.04, o.dado);
@@ -86,7 +86,7 @@ function walls(
 }
 
 function oilLamp(Lg: L, H: HomeRoom, u: number, y: number, v: number) {
-  put(Lg, sph(0.09, 10, 6), 0xb0703a, at(H, u, y + 0.04, v), Z, [1.4, 0.55, 1]);
+  put(Lg, sph(0.09, 20, 12), 0xb0703a, at(H, u, y + 0.04, v), Z, [1.4, 0.55, 1]);
   put(Lg, cone(0.03, 0.08, 6), 0xb0703a, at(H, u + 0.12, y + 0.06, v), [0, 0, -PI / 2]);
 }
 function jar(Lg: L, H: HomeRoom, u: number, v: number, s: number, col: number, band = 0x2a56a8) {
@@ -102,7 +102,7 @@ function jar(Lg: L, H: HomeRoom, u: number, v: number, s: number, col: number, b
         new THREE.Vector2(0.11, 0.9),
         new THREE.Vector2(0.15, 0.95),
       ].map((p) => p.multiplyScalar(s)),
-      16,
+      28,
     ),
     col,
     at(H, u, 0, v),
@@ -115,20 +115,20 @@ function jar(Lg: L, H: HomeRoom, u: number, v: number, s: number, col: number, b
 }
 function plant(Lg: L, H: HomeRoom, u: number, v: number) {
   jar(Lg, H, u, v, 1.05, 0xb06a3a, 0xe0b048);
-  put(Lg, cyl(0.26, 0.26, 0.04, 14), 0x3a2a1a, at(H, u, 0.98, v));
+  put(Lg, cyl(0.26, 0.26, 0.04, 24), 0x3a2a1a, at(H, u, 0.98, v));
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * TAU,
       tilt = 0.7 + (k % 3) * 0.2;
     put(
       Lg,
-      sph(0.16, 8, 5),
+      sph(0.16, 16, 10),
       k % 2 ? 0x3a7a2a : 0x4a8a34,
       at(H, u + Math.cos(a) * 0.32, 1.45 + (k % 3) * 0.12, v + Math.sin(a) * 0.32),
       [Math.sin(a) * tilt, a, Math.cos(a) * tilt],
       [0.35, 0.08, 1.6],
     );
   }
-  put(Lg, cyl(0.04, 0.05, 0.7, 6), 0x6a4a28, at(H, u, 1.25, v));
+  put(Lg, cyl(0.04, 0.05, 0.7, 12), 0x6a4a28, at(H, u, 1.25, v));
 }
 function rug(
   Lg: L,
@@ -183,7 +183,7 @@ function buildBasic(
   // plafon + balok batang palem
   bx(Lg, H, 0, 0, H.h, H.hx * 2 + 0.6, 0.2, H.hz * 2 + 0.6, 0x9a7048);
   for (let k = -5; k <= 5; k++)
-    put(Lg, cyl(0.1, 0.1, H.hx * 2, 8), 0x7a5030, at(H, 0, H.h - 0.12, k * 1.0), [0, 0, PI / 2]);
+    put(Lg, cyl(0.1, 0.1, H.hx * 2, 16), 0x7a5030, at(H, 0, H.h - 0.12, k * 1.0), [0, 0, PI / 2]);
   // jendela tinggi berkisi kayu (cahaya langit lembut)
   bx(Lg, H, -1.5, -H.hz + 0.03, 2.6, 1.4, 0.9, 0.04, 0x9ac0e0);
   for (let k = 0; k < 5; k++)
@@ -198,7 +198,7 @@ function buildBasic(
   bx(Lg, H, bu, bv, 0.36, 2.15, 0.26, 3.25, 0xece4d2);
   bx(Lg, H, bu, bv + 0.55, 0.6, 2.2, 0.06, 2.2, 0x34509a);
   bx(Lg, H, bu, bv + 0.55, 0.62, 2.22, 0.03, 0.2, 0xe0b048);
-  put(Lg, sph(0.34, 12, 6), 0xf4ece0, at(H, bu, 0.68, bv - 0.75), Z, [2.2, 0.45, 0.9]);
+  put(Lg, sph(0.34, 20, 12), 0xf4ece0, at(H, bu, 0.68, bv - 0.75), Z, [2.2, 0.45, 0.9]);
   bx(Lg, H, bu, bv - 1.72, 0, 2.3, 1.25, 0.1, 0x7a4a28);
   bx(Lg, H, bu, bv - 1.66, 1.0, 1.6, 0.14, 0.03, 0xe0b048);
   // MEJA & KURSI
@@ -207,17 +207,17 @@ function buildBasic(
   bx(Lg, H, tu, tv, 0.72, 2.0, 0.08, 1.5, 0x9a6a3a);
   for (const a of [-1, 1])
     for (const b of [-1, 1]) bx(Lg, H, tu + a * 0.88, tv + b * 0.62, 0, 0.09, 0.72, 0.09, 0x6a4422);
-  put(Lg, cyl(0.2, 0.14, 0.1, 14), 0x2a56a8, at(H, tu - 0.4, 0.85, tv));
+  put(Lg, cyl(0.2, 0.14, 0.1, 24), 0x2a56a8, at(H, tu - 0.4, 0.85, tv));
   for (let k = 0; k < 6; k++)
     put(
       Lg,
-      sph(0.035, 6, 4),
+      sph(0.035, 12, 8),
       0x5a2a14,
       at(H, tu - 0.45 + (k % 3) * 0.05, 0.92, tv - 0.04 + (k >> 1) * 0.03),
       Z,
       [1, 1.4, 1],
     );
-  put(Lg, sph(0.1, 10, 8), 0xb0703a, at(H, tu + 0.45, 0.88, tv - 0.2), Z, [1, 1.3, 1]);
+  put(Lg, sph(0.1, 20, 14), 0xb0703a, at(H, tu + 0.45, 0.88, tv - 0.2), Z, [1, 1.3, 1]);
   oilLamp(Lg, H, tu + 0.1, 0.76, tv + 0.35);
   const cu = H.seat.u,
     cv = H.seat.v;
@@ -231,16 +231,16 @@ function buildBasic(
   // kendi hias & lampu minyak berdiri di sudut depan
   jar(Lg, H, -5.9, 4.6, 1.15, 0xb06a3a);
   jar(Lg, H, -5.4, 5.0, 0.75, 0x2a56a8, 0xe0b048);
-  put(Lg, cyl(0.05, 0.08, 1.4, 8), 0x8a6a3a, at(H, 5.9, 0.7, 4.5));
-  put(Lg, cyl(0.22, 0.25, 0.06, 10), 0x8a6a3a, at(H, 5.9, 0.02, 4.5));
-  put(Lg, cyl(0.2, 0.1, 0.14, 12), 0xc0903a, at(H, 5.9, 1.45, 4.5));
+  put(Lg, cyl(0.05, 0.08, 1.4, 16), 0x8a6a3a, at(H, 5.9, 0.7, 4.5));
+  put(Lg, cyl(0.22, 0.25, 0.06, 20), 0x8a6a3a, at(H, 5.9, 0.02, 4.5));
+  put(Lg, cyl(0.2, 0.1, 0.14, 24), 0xc0903a, at(H, 5.9, 1.45, 4.5));
   // rak dinding: kendi kecil & lempeng tanah liat
   for (const y of [0.6, 1.3, 2.0]) bx(Lg, H, 6.1, 0.2, y, 0.7, 0.06, 2.6, 0x7a4a28);
   bx(Lg, H, 6.42, 0.2, 0, 0.06, 2.1, 2.6, 0x6a4422);
   for (let k = 0; k < 4; k++)
     put(
       Lg,
-      sph(0.12, 8, 6),
+      sph(0.12, 16, 12),
       [0xb06a3a, 0x2a56a8, 0xa8803a, 0xc8b088][k]!,
       at(H, 6.05, 0.78, -0.7 + k * 0.6),
       Z,
@@ -290,7 +290,7 @@ function buildLux(
   }
   for (let k = 0; k < 14; k++) {
     const u = -H.hx + 0.7 + k * ((H.hx * 2 - 1.4) / 13);
-    put(Lg, cyl(0.16, 0.16, 0.04, 8), GD, at(H, u, H.h - 1.1, -H.hz + 0.05), [PI / 2, 0, 0]);
+    put(Lg, cyl(0.16, 0.16, 0.04, 16), GD, at(H, u, H.h - 1.1, -H.hz + 0.05), [PI / 2, 0, 0]);
   }
   bx(Lg, H, 0, -H.hz + 0.06, H.h - 1.45, H.hx * 2, 0.7, 0.04, LP);
   // plafon berkaset cedar + roset emas
@@ -299,7 +299,7 @@ function buildLux(
   for (let k = -3; k <= 3; k++) bx(Lg, H, 0, k * 2.5, H.h - 0.3, H.hx * 2, 0.26, 0.26, 0x8a5a3a);
   for (let i = -4; i < 4; i++)
     for (let j = -3; j < 3; j++)
-      put(Lg, cyl(0.28, 0.28, 0.03, 8), GD, at(H, (i + 0.5) * 2.5, H.h - 0.05, (j + 0.5) * 2.5));
+      put(Lg, cyl(0.28, 0.28, 0.03, 16), GD, at(H, (i + 0.5) * 2.5, H.h - 0.05, (j + 0.5) * 2.5));
   // RANJANG BERKANOPI
   const bu = -8.1,
     bv = -6.3;
@@ -309,11 +309,11 @@ function buildLux(
   bx(Lg, H, bu, bv + 0.6, 0.7, 3.06, 0.06, 2.7, 0x7a1c4a);
   bx(Lg, H, bu, bv + 0.6, 0.72, 3.08, 0.03, 0.25, GD);
   for (const a of [-0.7, 0.7])
-    put(Lg, sph(0.36, 12, 6), 0xf8f0e4, at(H, bu + a, 0.8, bv - 0.1), Z, [1.5, 0.5, 0.85]);
+    put(Lg, sph(0.36, 20, 12), 0xf8f0e4, at(H, bu + a, 0.8, bv - 0.1), Z, [1.5, 0.5, 0.85]);
   for (const a of [-1, 1])
     for (const b of [-1, 1]) {
-      put(Lg, cyl(0.07, 0.08, 2.9, 10), 0x7a4a28, at(H, bu + a * 1.55, 1.45, bv + b * 2.05));
-      put(Lg, sph(0.1, 10, 8), GD, at(H, bu + a * 1.55, 2.95, bv + b * 2.05));
+      put(Lg, cyl(0.07, 0.08, 2.9, 20), 0x7a4a28, at(H, bu + a * 1.55, 1.45, bv + b * 2.05));
+      put(Lg, sph(0.1, 20, 14), GD, at(H, bu + a * 1.55, 2.95, bv + b * 2.05));
     }
   bx(Lg, H, bu, bv, 2.85, 3.3, 0.1, 4.3, GD);
   bx(Lg, H, bu, bv, 2.95, 3.2, 0.05, 4.2, 0x8a1c3a);
@@ -332,18 +332,18 @@ function buildLux(
   bx(Lg, H, tu, tv, 0.865, 4.4, 0.01, 0.6, 0x34509a);
   for (let k = 0; k < 3; k++) {
     const x = tu - 1.5 + k * 1.5;
-    put(Lg, cyl(0.32, 0.28, 0.04, 18), GD, at(H, x, 0.89, tv));
+    put(Lg, cyl(0.32, 0.28, 0.04, 24), GD, at(H, x, 0.89, tv));
     for (let q = 0; q < 5; q++)
       put(
         Lg,
-        sph(0.07, 8, 6),
+        sph(0.07, 16, 12),
         [0xd8402a, 0x8ac040, 0xe8b020, 0x9a2a6a, 0xc8843a][(q + k) % 5]!,
         at(H, x - 0.12 + (q % 3) * 0.12, 0.96, tv - 0.06 + (q >> 1) * 0.1),
       );
-    put(Lg, cyl(0.04, 0.05, 0.1, 10), GD, at(H, x + 0.5, 0.93, tv + 0.5));
-    put(Lg, cyl(0.07, 0.04, 0.09, 10), GD, at(H, x + 0.5, 1.03, tv + 0.5));
+    put(Lg, cyl(0.04, 0.05, 0.1, 20), GD, at(H, x + 0.5, 0.93, tv + 0.5));
+    put(Lg, cyl(0.07, 0.04, 0.09, 20), GD, at(H, x + 0.5, 1.03, tv + 0.5));
   }
-  put(Lg, sph(0.13, 10, 8), 0xb0703a, at(H, tu + 2.0, 1.0, tv - 0.6), Z, [1, 1.4, 1]);
+  put(Lg, sph(0.13, 20, 14), 0xb0703a, at(H, tu + 2.0, 1.0, tv - 0.6), Z, [1, 1.4, 1]);
   // KURSI EMPUK ×3 (menghadap meja)
   for (const cu of [3.0, 4.5, 6.0]) {
     const cv = H.seat.v;
@@ -354,7 +354,7 @@ function buildLux(
         bx(Lg, H, cu + a * 0.37, cv + b * 0.37, 0, 0.08, 0.38, 0.08, 0x5a3a1c);
     bx(Lg, H, cu, cv + 0.41, 0.38, 0.86, 0.95, 0.08, 0x7a4a28);
     bx(Lg, H, cu, cv + 0.37, 0.6, 0.7, 0.6, 0.06, 0xa8302a);
-    put(Lg, sph(0.05, 8, 6), GD, at(H, cu, 1.36, cv + 0.41));
+    put(Lg, sph(0.05, 16, 12), GD, at(H, cu, 1.36, cv + 0.41));
   }
   // DIPAN BANTAL di dinding kanan
   bx(Lg, H, 9.45, 1.0, 0, 1.1, 0.45, 3.8, 0x7a4a28);
@@ -362,7 +362,7 @@ function buildLux(
   for (let k = 0; k < 4; k++)
     put(
       Lg,
-      sph(0.24, 10, 6),
+      sph(0.24, 20, 12),
       [0xa8302a, 0xe0b048, 0x7a1c4a, 0xa8302a][k]!,
       at(H, 9.75, 0.82, -0.3 + k * 0.85),
       Z,
@@ -388,13 +388,13 @@ function buildLux(
     [4.0, 7.8],
   ];
   for (const [u, v] of lamps) {
-    put(Lg, cyl(0.26, 0.32, 0.08, 12), 0xc0903a, at(H, u, 0.04, v));
-    put(Lg, cyl(0.05, 0.06, 1.7, 8), 0xc0903a, at(H, u, 0.9, v));
-    put(Lg, cyl(0.26, 0.12, 0.18, 14), GD, at(H, u, 1.8, v));
+    put(Lg, cyl(0.26, 0.32, 0.08, 24), 0xc0903a, at(H, u, 0.04, v));
+    put(Lg, cyl(0.05, 0.06, 1.7, 16), 0xc0903a, at(H, u, 0.9, v));
+    put(Lg, cyl(0.26, 0.12, 0.18, 24), GD, at(H, u, 1.8, v));
   }
   // lampu gantung tengah
-  put(Lg, cyl(0.03, 0.03, 2.2, 6), 0xc0903a, at(H, -0.8, H.h - 1.1, 2.2));
-  put(Lg, cyl(0.5, 0.22, 0.3, 16), 0xc0903a, at(H, -0.8, H.h - 2.35, 2.2));
+  put(Lg, cyl(0.03, 0.03, 2.2, 12), 0xc0903a, at(H, -0.8, H.h - 1.1, 2.2));
+  put(Lg, cyl(0.5, 0.22, 0.3, 24), 0xc0903a, at(H, -0.8, H.h - 2.35, 2.2));
   put(Lg, new THREE.TorusGeometry(0.5, 0.04, 6, 18), GD, at(H, -0.8, H.h - 2.2, 2.2), [
     PI / 2,
     0,
@@ -417,6 +417,58 @@ export function buildHomeInteriors(anim: ((t: number) => void)[]) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1a0c });
   buildBasic(HOMES[0]!, root, anim, mat);
   buildLux(HOMES[1]!, root, anim, mat);
+  // REVISI v29: INTERIOR HD — plester dinding bertekstur (sapuan kapi, noda usia) di atas dado, lantai papan cedar
+  //  berserat di rumah biasa, mozaik batu kapur di rumah mewah. Lapis 1–3 cm di depan permukaan + polygonOffset → tak berkedip.
+  for (const [hi, base, dadoH] of [
+    [0, "#e2caa2", 0.95],
+    [1, "#f2e6cc", 1.15],
+  ] as const) {
+    const R = HOMES[hi]!;
+    const tx = plasterTexture(base);
+    if (!tx) continue;
+    const top = dadoH + (hi === 1 ? 0.1 : 0.1);
+    const hgt = R.h - top;
+    const wm = new THREE.MeshLambertMaterial({
+      map: tx,
+      emissive: 0x2a1a0c,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const wall = (w: number, x: number, z: number, ry: number, rep: number) => {
+      const t = tx.clone();
+      t.needsUpdate = true;
+      t.repeat.set(rep, hgt / 4);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), wm.clone());
+      (m.material as THREE.MeshLambertMaterial).map = t;
+      m.position.set(x, HOME_Y + top + hgt / 2, z);
+      m.rotation.y = ry;
+      root.add(m);
+    };
+    wall(R.hx * 2, R.x, R.z - R.hz + 0.01, 0, (R.hx * 2) / 4);
+    wall(R.hz * 2, R.x - R.hx + 0.01, R.z, PI / 2, (R.hz * 2) / 4);
+    wall(R.hz * 2, R.x + R.hx - 0.01, R.z, -PI / 2, (R.hz * 2) / 4);
+  }
+  {
+    const R = HOMES[0]!;
+    const pt = plankTexture();
+    if (pt) {
+      pt.repeat.set((R.hx * 2) / 3, (R.hz * 2) / 3);
+      const fl = new THREE.Mesh(
+        new THREE.PlaneGeometry(R.hx * 2, R.hz * 2),
+        new THREE.MeshLambertMaterial({
+          map: pt,
+          emissive: 0x1a1006,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+      );
+      fl.rotation.x = -PI / 2;
+      fl.position.set(R.x, HOME_Y + 0.003, R.z);
+      root.add(fl);
+    }
+  }
   // lantai berpola batu kapur (tekstur mozaik) untuk rumah mewah — 3 cm di atas lantai dasar
   const H = HOMES[1]!;
   const tex = mosaicTexture();
