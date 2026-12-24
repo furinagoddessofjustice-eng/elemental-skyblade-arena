@@ -84,11 +84,16 @@ import {
   PRACTICE_R,
 } from "./rules";
 import { oasisLayout } from "./scene/oasisArena";
+import { shadowReady } from "./engine";
 import { createKingFx } from "./scene/kingFx";
 import { createBossFx } from "./scene/bossFx";
 import { createRegionFx } from "./scene/regionFx";
 import { createDendroFx } from "./scene/dendroFx";
 import { createHydroFx } from "./scene/hydroFx";
+import { createShadowFx } from "./scene/shadowFx";
+import { shadowSky } from "./shadowSky";
+import { oasisClock } from "./scene/oasisArena";
+import { FIRMAN_HERO as SHADOW_HERO, FIRMAN_SHADOW } from "./rules";
 import { createPyroFx } from "./scene/pyroFx";
 import { createHeracleFx } from "./scene/heracleFx";
 import { createAnaFrostFx } from "./scene/anaFrostFx";
@@ -105,9 +110,9 @@ import { isKingUnlocked, unlockKing } from "./auth-save";
 /** REVISI v32 (SKILL FIRMAN TAK MUNCUL DI JELAJAH): dulu FX jurus hero hanya dinyalakan bila input skill terbaca di frame
  *  render — padahal engine sudah menghapus input di step yang sama, sehingga E (Rantai Abyss) & R (Grimoire) Firman yang
  *  tak memakai eT/qT tak pernah tampil. Kini FX hero tetap hidup selama ada efek jurus yang sedang berjalan. */
-function heroFxLive(g: { firman?: { chains: unknown[]; grim: unknown; swordT: number; jet: unknown; bullets: unknown[]; splashes: unknown[]; slashes?: unknown[] } }) {
+function heroFxLive(g: { firman?: { chains: unknown[]; grim: unknown; swordT: number; jet: unknown; bullets: unknown[]; splashes: unknown[]; slashes?: unknown[]; shadow?: { on: boolean } | null } }) {
   const f = g.firman;
-  return !!f && (f.chains.length > 0 || !!f.grim || f.swordT > 0 || !!f.jet || f.bullets.length > 0 || f.splashes.length > 0 || (f.slashes?.length ?? 0) > 0);
+  return !!f && (!!f.shadow?.on || f.chains.length > 0 || !!f.grim || f.swordT > 0 || !!f.jet || f.bullets.length > 0 || f.splashes.length > 0 || (f.slashes?.length ?? 0) > 0);
 }
 
 export const game = createGame();
@@ -184,6 +189,8 @@ const LOB_SHOT = 16,
   LOB_ORDER = [0, 1, 2, 3, 6, 5, 4] as const;
 const lobLay = oasisLayout(PRACTICE_R);
 const lobCd = new THREE.Vector2(lobLay.cityX, lobLay.cityZ).normalize();
+/** REVISI v38: objek jam dipakai ulang (tanpa alokasi per frame) */
+const hourCk = { hour: 0, rain: 0, fog: 0, deep: 0 };
 const lobS = { t: 0, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
 const _lp = new THREE.Vector3(),
   _ll = new THREE.Vector3(),
@@ -527,6 +534,13 @@ function syncHud() {
     loversOn: loversReady(g),
     loversCd: g.loversCd,
     loversActive: !!g.lovers,
+    // REVISI v38: wujud bayangan Firman
+    shadowOn: g.active === 9 && !!g.firman.shadow?.on,
+    shadowReady: shadowReady(g),
+    shadowCd: g.firman.shadow?.cd ?? 0,
+    shadowAir: !!g.firman.shadow?.air,
+    shadowMist: g.firman.shadow?.mistT ?? 0,
+    gameHour: g.hour ?? -1,
     dashCd: g.p.dashCd,
     boss: boss
       ? {
@@ -611,6 +625,7 @@ function Scene({
   const dendroFx = useMemo(createDendroFx, []);
   // REVISI: efek air Firman sebelumnya TIDAK pernah dipasang ke scene (skill Firman tak terlihat) — sekarang dirender
   const hydroFx = useMemo(createHydroFx, []);
+  const shadowFx = useMemo(createShadowFx, []);
   const pyroFx = useMemo(createPyroFx, []);
   const heracleFx = useMemo(createHeracleFx, []);
   // REVISI Anastasya R: ARENA BEKU off-field 10 dtk
@@ -630,6 +645,10 @@ function Scene({
   const lobbySwapAt = useRef(0);
   const lobbyOpenAt = useRef(0);
   const xcam = useRef(0);
+  /** REVISI v38: kamera Azure Atomic (mundur jauh agar kubah & ledakan seluas Uruk terlihat utuh) */
+  const shCam = useRef(0);
+  const shPos = useMemo(() => new THREE.Vector3(), []);
+  const shLook = useMemo(() => new THREE.Vector3(), []);
   // REVISI v22: kamera MULUS — dt diratakan (HP sering memberi jarak frame tak rata → sorot "ceket-ceket") &
   // sudut putar kamera dihaluskan (geser jari langsung memutar kamera secara patah).
   const camDt = useRef(1 / 60);
@@ -707,6 +726,17 @@ function Scene({
     input.my = my;
     input.camYaw = cam.yaw;
     input.attack = held.mouse || held.key || held.touch;
+    // REVISI v38: terbang naik (X) / turun (Z) — pasif wujud bayangan Firman di Uruk
+    input.flyUp = keys.has("KeyX") || held.flyUp;
+    input.flyDown = keys.has("KeyZ") || held.flyDown;
+    // REVISI v38: jam game untuk gerbang wujud bayangan (17.00–05.00) = jam langit Arena Enkidu / kota Uruk
+    {
+      const ws = useSettings.getState();
+      game.hour =
+        game.explore || worldArena(game.wave) === 7
+          ? oasisClock(ws.oasisTime, Date.now(), false, false, hourCk, civicView.hour).hour
+          : -1;
+    }
     if (game.phase === "menu" && !useHud.getState().paused) cam.yaw += dt * 0.06;
 
     // 2. simulation
@@ -829,6 +859,32 @@ function Scene({
         c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
       }
     } else lobS.init = false;
+    // REVISI v38 — I Am... Azure Atomic: kamera naik & mundur jauh; saat meledak menyorot dari jauh (ledakan seluas Uruk)
+    {
+      const at = game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
+      shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.8 : 2.4) * dt));
+      const moonOn = game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
+      shadowSky.k += ((moonOn ? 1 : 0) - shadowSky.k) * (1 - Math.exp(-(moonOn ? 1.4 : 2.2) * dt));
+      const SQ = FIRMAN_SHADOW.q;
+      // langit gelap gulita sesaat sebelum meledak, kilat biru saat meledak
+      const darkK = at ? (at.t < SQ.dome ? Math.min(1, at.t / SQ.dome) ** 1.5 : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6) : 0;
+      shadowSky.dark += (darkK - shadowSky.dark) * (1 - Math.exp(-6 * dt));
+      shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / SQ.blast) : 0;
+      if (shCam.current > 0.002) {
+        const w = shCam.current * shCam.current * (3 - 2 * shCam.current);
+        const ax = at ? at.x : p.x,
+          az = at ? at.z : p.z;
+        const u = at ? Math.min(1, Math.max(0, (at.t - (SQ.dome - 0.5)) / 0.7)) : 1,
+          far = u * u * (3 - 2 * u);
+        const D = 170 + 330 * far,
+          H = 95 + 175 * far;
+        shPos.set(ax + Math.sin(ca.yaw) * D, H, az + Math.cos(ca.yaw) * D);
+        shLook.set(ax, 25 + 70 * far, az);
+        c.position.lerp(shPos, w);
+        cineLook.copy(tgt.current).lerp(shLook, w);
+        c.lookAt(cineLook);
+      }
+    }
     // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
     // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
     // pandangan diangkat ke arah Gilgamesh di langit supaya terlihat jelas saat mengangkat Ea.
@@ -1148,6 +1204,7 @@ function Scene({
       regionFx.root.visible =
       dendroFx.root.visible =
       hydroFx.root.visible =
+      shadowFx.root.visible =
       pyroFx.root.visible =
       heracleFx.root.visible =
         !lobby;
@@ -1239,6 +1296,7 @@ function Scene({
     if (skipHero)
       dendroFx.root.visible =
         hydroFx.root.visible =
+        shadowFx.root.visible =
         pyroFx.root.visible =
         heracleFx.root.visible =
         gilEaFx.root.visible =
@@ -1253,6 +1311,7 @@ function Scene({
     if (!skipHero) {
       guard("dendroFx", () => dendroFx.update(game, t, c));
       guard("hydroFx", () => hydroFx.update(game, t, c));
+      guard("shadowFx", () => shadowFx.update(game, t, c));
       guard("pyroFx", () => pyroFx.update(game, t, c));
       guard("heracleFx", () => heracleFx.update(game, t, c));
       guard("gilEaFx", () => {
@@ -1360,6 +1419,7 @@ function Scene({
       <primitive object={regionFx.root} />
       <primitive object={dendroFx.root} />
       <primitive object={hydroFx.root} />
+      <primitive object={shadowFx.root} />
       <primitive object={pyroFx.root} />
       <primitive object={heracleFx.root} />
       <primitive object={anaFrostFx.root} />
@@ -1431,6 +1491,7 @@ export default function GameScreen() {
       if (c === "KeyE") input.skill = true;
       else if (c === "KeyR") input.skill2 = true;
       else if (c === "KeyG") input.lovers = true;
+      else if (c === "KeyV") input.shadow = true;
       else if (c === "KeyT") input.skill3 = true;
       else if (c === "KeyF") input.skill4 = true;
       else if (c === "KeyQ") input.burst = true;
