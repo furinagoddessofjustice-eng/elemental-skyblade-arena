@@ -17,7 +17,7 @@ import {
   setCivicCrowd,
   type CivicState,
 } from "../game/urukCivic";
-import { BLOCK, exploreFloor, toLocal, toWorld } from "../game/urukWorld";
+import { BLOCK, HOMES, exploreFloor, homeWorld, toLocal, toWorld } from "../game/urukWorld";
 
 const step = (
   c: CivicState,
@@ -39,10 +39,23 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
 
   it("semua pemberi quest, titik tugas, penjual rumah & gerbang bisa dipijak", () => {
     const P = civicPlaces();
-    expect(P.quests.map((q) => q.id).sort()).toEqual(["farmer", "fisher", "siduri", "vendor"]);
+    // REVISI v28: + 5 quest harian baru (roti kedai, lempeng surat, air kanal, obor malam, tenun & rempah)
+    expect(P.quests.map((q) => q.id).sort()).toEqual([
+      "bakery",
+      "farmer",
+      "fisher",
+      "letter",
+      "siduri",
+      "torch",
+      "vendor",
+      "water",
+      "weave",
+    ]);
     const pts: [number, number][] = [
       P.seller,
       P.door,
+      P.doorLux,
+      ...P.torches,
       P.gateIn,
       P.gateOut,
       ...P.quests.flatMap((q) => [q.at, ...q.steps]),
@@ -135,18 +148,29 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     expect(c.house).toBe(true);
     expect(c.gold).toBe(5);
     expect(loadCivic().house).toBe(true);
+    // REVISI v28: di pintu → MASUK RUMAH → layar transisi → interior; tidur & duduk HANYA di dalam rumah
     const [dx, dz] = W(P.door);
+    expect(civicOptions(c, dx, dz).some((o) => o.id === "sleep")).toBe(false);
+    civicAct(c, "home:enter", dx, dz);
+    let tele: [number, number] | null = null;
+    for (let i = 0; i < 30 * (CIVIC.fadeT + 0.3); i++) tele = step(c, dx, dz).tele ?? tele;
+    expect(c.home).toBe(1);
+    const H = HOMES[0]!;
+    expect(tele).toEqual(homeWorld(H, H.spawn.u, H.spawn.v));
+    const [bx, bz] = homeWorld(H, H.bedAt[0], H.bedAt[1]);
     const day = c.day;
-    civicAct(c, "sleep", dx, dz);
+    civicAct(c, "sleep", bx, bz);
     let slept = false;
-    for (let i = 0; i < 30 * (CIVIC.sleepT + 1.5); i++) slept = step(c, dx, dz).slept || slept;
+    for (let i = 0; i < 30 * (CIVIC.sleepT + 1.5); i++) slept = step(c, bx, bz).slept || slept;
     expect(slept).toBe(true);
     expect(c.day).toBe(day + 1);
-    // hari baru → quest petani tersedia lagi
-    expect(civicOptions(c, gx, gz).some((o) => o.id === "quest:farmer")).toBe(true);
-    civicAct(c, "sit", dx, dz);
-    expect(step(c, dx, dz).lock).toBe(true);
-    civicAct(c, "stand", dx, dz);
+    // hari baru → quest petani tersedia lagi (dicek dari luar: di dalam rumah hanya ada aksi rumah)
+    expect(c.done.farmer).not.toBe(c.day);
+    expect(civicOptions(c, gx, gz).some((o) => o.id === "quest:farmer")).toBe(false);
+    const [cx, cz] = homeWorld(H, H.seatAt[0], H.seatAt[1]);
+    civicAct(c, "sit", cx, cz);
+    expect(step(c, cx, cz).lock).toBe(true);
+    civicAct(c, "stand", cx, cz);
     expect(c.mode).toBe("walk");
   });
 
@@ -165,8 +189,16 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
     const push = civicPalacePush(c, pt![0], pt![1]);
     expect(push).not.toBeNull();
     expect(push!.to).toEqual([ox, oz]);
-    // warga teladan (reputasi cukup) → dipanggil Raja → boleh naik
-    const fam = newCivic({ ...loadCivic(), rep: CIVIC.honors[0].rep, honors: 0 });
+    // REVISI v28: mengambil quest Siduri TIDAK membuka tangga istana bagi warga berreputasi rendah
+    c.quest = { id: "siduri", i: 0 };
+    expect(civicPalacePush(c, pt![0], pt![1])).not.toBeNull();
+    c.quest = null;
+    // "Warga Teladan" (prestasi pertama) → cukup diberi Siduri di kaki tangga, BELUM dipanggil ke singgasana
+    const fresh = newCivic({ ...loadCivic(), rep: CIVIC.honors[0].rep, honors: 0 });
+    expect(fresh.summon).toBe(false);
+    expect(civicPalacePush(fresh, pt![0], pt![1])).not.toBeNull();
+    // reputasi tinggi (Sahabat Uruk dst.) → panggilan resmi Raja → boleh naik
+    const fam = newCivic({ ...loadCivic(), rep: CIVIC.honors[1].rep, honors: 1 });
     expect(fam.summon).toBe(true);
     expect(civicPalacePush(fam, pt![0], pt![1])).toBeNull();
   });
