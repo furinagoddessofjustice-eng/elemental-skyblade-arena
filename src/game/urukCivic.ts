@@ -1,5 +1,6 @@
 // REVISI v26 — KEHIDUPAN KOTA URUK (mode Jelajah): emas/shekel, status buronan, hukuman Penjaga → Enkidu → Gilgamesh,
 //  quest kerja harian & rumah pribadi. SIMULASI MURNI (tanpa three.js) → bisa diuji; disimpan 100% offline (localStorage).
+import { residentPose, blankPose, type ResidentPlan, type ResidentPose } from "./urukRoutes";
 import {
   BLOCK,
   CANAL,
@@ -33,6 +34,7 @@ import {
   romTarget,
   entryOf,
   stageOf,
+  likesKnown,
   STAGES,
   ROM,
   type Mood,
@@ -325,6 +327,10 @@ export interface Resident {
   act: "idle" | "train" | "read" | "watch";
   /** bisa didekati untuk ngobrol / menggoda / pacaran */
   rom: boolean;
+  /** REVISI v32: pekerjaan di kota (pejabat, komandan, pedagang pasar, …) */
+  role?: string;
+  /** REVISI v32: jadwal harian — rumah, tempat kerja (= at), tempat santai (bisa di luar tembok) */
+  plan?: ResidentPlan;
 }
 /** REVISI v28: titik tepi sungai untuk memancing — 2.2 m dari bibir air (dulu 4.5 m → pelampung jatuh di tanah) */
 export const FISH_BANK = RIVER_HALF_W + 2.2;
@@ -418,8 +424,9 @@ export function civicPlaces() {
       id: "farmer",
       name: "Panen Gandum",
       giver: "Petani Enmerkar",
-      at: band(0, 0.24, 0.5),
-      steps: [band(0, 0.3, 0.3), band(0, 0.36, 0.7), band(0, 0.42, 0.4), band(0, 0.48, 0.6)],
+      // REVISI v32: sektor depan tembok kini padang pasir → ladang garapan pindah ke sisi kanan kota
+      at: band(0, 1.44, 0.5),
+      steps: [band(0, 1.5, 0.3), band(0, 1.56, 0.7), band(0, 1.62, 0.4), band(0, 1.68, 0.6)],
       stepLabel: "Panen gandum di ladang",
       hint: "Pergi ke petak gandum bertanda pilar cahaya biru, lalu potong gandum dengan sabit",
       workLabel: "Memanen gandum…",
@@ -584,11 +591,39 @@ export function civicPlaces() {
     { id: "ghost", name: "Ghost", hero: 6, at: off(torches[1]!, -3, 0), face: torches[1]!, act: "watch", rom: false },
     { id: "capitano", name: "Il Capitano", hero: 2, at: settle(court[0], court[1] + 16), face: [0, 16], act: "watch", rom: false },
     { id: "pierro", name: "Pierro", hero: 3, at: settle(court[0], court[1] - 16), face: [court[0] + 6, -16], act: "read", rom: false },
-    { id: "xbalaque", name: "Xbalaque", hero: 10, at: off(band(0, 0.2, 0.15), 0, 0), face: band(0, 0.26, 0.5), act: "watch", rom: false },
+    { id: "xbalaque", name: "Xbalaque", hero: 10, at: off(band(0, 1.4, 0.15), 0, 0), face: band(0, 1.46, 0.5), act: "watch", rom: false },
     { id: "ninsun", name: "Ninsun", hero: null, at: off(qAt("vendor"), 1.2, 1.6), face: qAt("vendor"), act: "idle", rom: true },
     { id: "ninlil", name: "Ninlil", hero: null, at: off(qAt("water"), -1.2, 1.6), face: qAt("water"), act: "idle", rom: true },
     { id: "amagestin", name: "Ama-gestin", hero: null, at: off(qAt("weave"), 1.4, -1.4), face: qAt("weave"), act: "idle", rom: true },
   ];
+  // REVISI v32 (HERO PENGHUNI BEBAS BERJALAN): pekerjaan, rumah masing-masing (pintu rumah terdekat dari tempat kerja,
+  //  tak ada dua penghuni serumah) & tempat santai siang — sebagian keluar gerbang ke padang pasir / tepi Efrat.
+  const outFront = (df: number, ds: number) => settle(WALL_R + df, ds);
+  const JOBS: Record<string, { role: string; out: [number, number] | null }> = {
+    anastasya: { role: "Pedagang Permata di Pasar", out: off(dock, 2, -5) },
+    rinnedottir: { role: "Syahbandar Dermaga Kanal", out: bank(0.42) },
+    rukkha: { role: "Tabib & Perawat Taman Kota", out: bank(-0.62) },
+    arthur: { role: "Komandan Prajurit Uruk", out: outFront(24, 9) },
+    heracles: { role: "Pelatih Prajurit", out: front(14) },
+    ali: { role: "Saudagar Kafilah Rempah", out: outFront(40, -12) },
+    ghost: { role: "Penjaga Menara Tembok", out: null },
+    capitano: { role: "Komandan Pengawal Istana", out: off(train, 4, 0) },
+    pierro: { role: "Pejabat Juru Tulis Istana", out: front(4) },
+    xbalaque: { role: "Petani Ladang Luar Tembok", out: bank(1.25) },
+    ninsun: { role: "Penjual Buah di Pasar", out: null },
+    ninlil: { role: "Pengangkut Air Kanal", out: null },
+    amagestin: { role: "Penenun Kain", out: null },
+  };
+  const taken: [number, number][] = [];
+  residents.forEach((r, i) => {
+    const j = JOBS[r.id];
+    if (!j) return;
+    r.role = j.role;
+    if (r.hero === null) return; // wanita kota tetap di kiosnya (pemberi tugas)
+    const h = housesNear(r.at, 6, 0, 10).find((d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36)) ?? null;
+    if (h) taken.push(h);
+    r.plan = { id: r.id, home: h, work: r.at, out: j.out, shift: ((i * 0.37) % 1) * 1.2 };
+  });
   _places = {
     residents,
     quests,
@@ -685,6 +720,8 @@ export const civicView: {
   rom: { id: string; mood: Mood; t: number; dating: boolean } | null;
   /** REVISI v30: penghuni dengan status pacaran (hati kecil di atas kepala) */
   dating: string[];
+  /** REVISI v31: jam kota (0..24) selama Jelajah — −1 = tidak menjelajah (langit ikut pengaturan cuaca) */
+  hour: number;
 } = {
   guards: [],
   enk: null,
@@ -704,7 +741,24 @@ export const civicView: {
   home: 0,
   rom: null,
   dating: [],
+  hour: -1,
 };
+
+const _rp = blankPose();
+/** REVISI v32: posisi penghuni (lokal kota) pada jam kota — sama untuk logika & tampilan */
+export function residentAt(r: Resident, hour: number, o: ResidentPose = _rp): ResidentPose {
+  if (r.plan) return residentPose(r.plan, hour, o);
+  o.f = r.at[0];
+  o.s = r.at[1];
+  o.dirF = o.dirS = 0;
+  o.moving = o.inside = false;
+  o.phase = 2;
+  return o;
+}
+/** REVISI v31: jam kota dari penghitung hari — hari dimulai pukul 06.00, satu hari kota = CIVIC.dayLen detik */
+export function civicHour(c: { dayT: number }) {
+  return (((6 + (c.dayT / CIVIC.dayLen) * 24) % 24) + 24) % 24;
+}
 
 // ---------------------------------------------------------------- SIMPAN / MUAT
 export const CIVIC_KEY = "esa-uruk-civic-v1";
@@ -835,9 +889,12 @@ export function romNearId(c: CivicState, x: number, z: number): string | null {
   let best: string | null = null,
     bd = 3.2 * 3.2;
   const [f, s] = toLocal(x, z);
+  const hr = civicHour(c);
   for (const r of P.residents) {
     if (!r.rom) continue;
-    const d = dist2(r.at, f, s);
+    const ps = residentAt(r, hr);
+    if (ps.inside) continue;
+    const d = dist2([ps.f, ps.s], f, s);
     if (d < bd) {
       bd = d;
       best = r.id;
@@ -1620,6 +1677,8 @@ export interface CivicHud {
   wanted: Wanted;
   ban: number;
   day: number;
+  /** REVISI v31: jam kota 0..24 */
+  hour: number;
   house: boolean;
   punish: Punish["by"] | null;
   mode: CivicState["mode"];
@@ -1658,9 +1717,31 @@ export interface CivicHud {
   /** REVISI v28: layar transisi masuk/keluar rumah — kegelapan 0..1 & teks */
   fade: { k: number; text: string } | null;
   /** REVISI v30: status hubungan target sosial terdekat */
-  rel: { name: string; stage: string; p: number; next: number | null; dating: boolean; mood: Mood | null } | null;
+  rel: { name: string; stage: string; p: number; next: number | null; dating: boolean; mood: Mood | null; likes: string | null } | null;
   /** REVISI v30: daftar hubungan ringkas (hanya yang sudah dikenal) */
   rels: RelRow[];
+  /** REVISI v32: penghuni terdekat — nama, pekerjaan & kegiatan sekarang */
+  near: { name: string; role: string; doing: string } | null;
+}
+const DOING = ["Di rumah", "Berangkat kerja", "Sedang bekerja", "Jalan-jalan", "Bersantai", "Pulang ke rumah"];
+function nearOf(c: CivicState, x: number, z: number): CivicHud["near"] {
+  if (c.home) return null;
+  const [f, s] = toLocal(x, z),
+    hr = civicHour(c);
+  let best: CivicHud["near"] = null,
+    bd = 4.5 * 4.5;
+  for (const r of civicPlaces().residents) {
+    if (!r.role) continue;
+    const ps = residentAt(r, hr);
+    if (ps.inside) continue;
+    const d = dist2([ps.f, ps.s], f, s);
+    if (d < bd) {
+      bd = d;
+      const out = Math.hypot(ps.f, ps.s) > WALL_R + 4;
+      best = { name: r.name, role: r.role, doing: out && ps.phase === 4 ? "Bersantai di luar Uruk" : DOING[ps.phase]! };
+    }
+  }
+  return best;
 }
 function relOf(c: CivicState, x: number, z: number): CivicHud["rel"] {
   const id = romNearId(c, x, z);
@@ -1674,6 +1755,7 @@ function relOf(c: CivicState, x: number, z: number): CivicHud["rel"] {
     next: st >= 5 ? null : st === 4 ? ROM.confessAt : ROM.at[st + 1]!,
     dating: e.dating,
     mood: c.romFx && c.romFx.id === id && c.romFx.t < 4 ? c.romFx.mood : null,
+    likes: likesKnown(e) ? romTarget(id)!.likes : null,
   };
 }
 export function civicHud(c: CivicState, x: number, z: number, now: number): CivicHud {
@@ -1733,6 +1815,7 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
     wanted: c.wanted,
     ban: Math.ceil(banLeft(c, now) / 1000),
     day: c.day,
+    hour: civicHour(c),
     house: c.house,
     punish: c.punish?.by ?? null,
     mode: c.mode,
@@ -1757,6 +1840,7 @@ export function civicHud(c: CivicState, x: number, z: number, now: number): Civi
         ? { n: c.chasers.length, seen: c.chasers.some((h) => h.seen) }
         : null,
     rel: relOf(c, x, z),
+    near: nearOf(c, x, z),
     rels: relationRows(c.rom).filter((r) => r.p > 0 || r.dating),
     home: c.home,
     lux: c.lux,
@@ -1788,6 +1872,7 @@ export function carryOf(c: CivicState): CarryKind | null {
 export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: number) {
   const V = civicView;
   V.me = [x, z];
+  V.hour = c ? civicHour(c) : -1;
   if (!c) {
     V.guards = [];
     V.enk = V.gil = null;
