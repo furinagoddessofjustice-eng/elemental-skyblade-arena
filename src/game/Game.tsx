@@ -39,6 +39,7 @@ import {
   ZONE_NAME_SHORT,
 } from "./engine";
 import { createFrameProbe } from "./performance";
+import { HOME_Y, homeAt } from "./urukWorld";
 import { cam, held, input, joy, keys } from "./input";
 import {
   initAudio,
@@ -153,74 +154,124 @@ const MOBILE =
 /** Error per lapisan dicatat sekali saja (tidak membanjiri konsol) — game tetap berjalan. */
 const guardSeen = new Set<string>();
 /** Kamera lobby per arena latar: r = jari-jari orbit, h = tinggi, far = titik pandang di seberang, lookH = tinggi titik pandang. */
-const LOBBY_CAM: Record<number, { r: number; h: number; bob: number; far: number; lookH: number }> = {
-  4: { r: 33, h: 19, bob: 2, far: 30, lookH: 8 },     // Kota Uruk (cadangan)
-  5: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 },    // Celtic → taman candi hijau Majapahit
-  2: { r: 26, h: 10, bob: 1.2, far: 34, lookH: 7 },   // Chinese → Colosseum Qin
-  3: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 },    // Persian → Istana Persepolis
-  6: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 },    // Japanese → Kastil Azuchi
-  7: { r: 40, h: 4.5, bob: 0.6, far: 60, lookH: 10 }, // Arabian → Oasis malam (langit berbintang)
-};
+const LOBBY_CAM: Record<number, { r: number; h: number; bob: number; far: number; lookH: number }> =
+  {
+    4: { r: 33, h: 19, bob: 2, far: 30, lookH: 8 }, // Kota Uruk (cadangan)
+    5: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 }, // Celtic → taman candi hijau Majapahit
+    2: { r: 26, h: 10, bob: 1.2, far: 34, lookH: 7 }, // Chinese → Colosseum Qin
+    3: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 }, // Persian → Istana Persepolis
+    6: { r: 26, h: 9, bob: 1.2, far: 34, lookH: 7 }, // Japanese → Kastil Azuchi
+    7: { r: 40, h: 4.5, bob: 0.6, far: 60, lookH: 10 }, // Arabian → Oasis malam (langit berbintang)
+  };
 
 // ================================================================ REVISI v20: KAMERA SINEMATIK LOBBY (Arena Enkidu)
 // 6 sudut pandang bergantian: orbit tinggi · menyusuri tepi arena · jalan prosesi ke Gerbang Ishtar · melintas di depan
 // istana & ziggurat Uruk · dari udara (atas) · tepi oasis. Tiap sudut bergerak pelan sendiri; perpindahan dicampur
 // 5 detik dengan kurva halus + pegas teredam → tidak ada patahan/"ceket" sama sekali.
-const LOB_SHOT = 16, LOB_FADE = 5, LOB_ORDER = [0, 1, 2, 3, 6, 5, 4] as const;
+const LOB_SHOT = 16,
+  LOB_FADE = 5,
+  LOB_ORDER = [0, 1, 2, 3, 6, 5, 4] as const;
 const lobLay = oasisLayout(PRACTICE_R);
 const lobCd = new THREE.Vector2(lobLay.cityX, lobLay.cityZ).normalize();
 const lobS = { t: 0, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
-const _lp = new THREE.Vector3(), _ll = new THREE.Vector3(), _lp2 = new THREE.Vector3(), _ll2 = new THREE.Vector3();
+const _lp = new THREE.Vector3(),
+  _ll = new THREE.Vector3(),
+  _lp2 = new THREE.Vector3(),
+  _ll2 = new THREE.Vector3();
 /** Sampel lintasan sungai berdasarkan jarak kumulatif (bukan indeks diskret) agar kamera tidak melompat. */
 function riverAtDistance(rv: [number, number, number][], distance: number, out: THREE.Vector3) {
   const end = rv[rv.length - 1]![2];
   const d = Math.max(0, Math.min(end, distance));
-  let lo = 0, hi = rv.length - 1;
+  let lo = 0,
+    hi = rv.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
     if (rv[mid]![2] <= d) lo = mid;
     else hi = mid;
   }
-  const a = rv[lo]!, b = rv[hi]!, w = (d - a[2]) / Math.max(0.001, b[2] - a[2]);
+  const a = rv[lo]!,
+    b = rv[hi]!,
+    w = (d - a[2]) / Math.max(0.001, b[2] - a[2]);
   return out.set(a[0] + (b[0] - a[0]) * w, 0, a[1] + (b[1] - a[1]) * w);
 }
 function lobbyShot(i: number, u: number, T: number, pos: THREE.Vector3, look: THREE.Vector3) {
-  const R = PRACTICE_R, cx = lobCd.x, cz = lobCd.y, sx = -cz, sz = cx;
-  if (i === 0) { const a = 0.6 + T * 0.03; pos.set(Math.sin(a) * 150, 46, Math.cos(a) * 150); look.set(0, 4, 0); }
-  else if (i === 1) { const a = 2 + u * 0.5; pos.set(Math.cos(a) * (R + 6), 9, Math.sin(a) * (R + 6)); look.set(Math.cos(a + 0.38) * R, 5, Math.sin(a + 0.38) * R); }
+  const R = PRACTICE_R,
+    cx = lobCd.x,
+    cz = lobCd.y,
+    sx = -cz,
+    sz = cx;
+  if (i === 0) {
+    const a = 0.6 + T * 0.03;
+    pos.set(Math.sin(a) * 150, 46, Math.cos(a) * 150);
+    look.set(0, 4, 0);
+  } else if (i === 1) {
+    const a = 2 + u * 0.5;
+    pos.set(Math.cos(a) * (R + 6), 9, Math.sin(a) * (R + 6));
+    look.set(Math.cos(a + 0.38) * R, 5, Math.sin(a + 0.38) * R);
+  }
   // REVISI URUK HD v4: dulu titik pandang setinggi 55 m dari kamera 14 m → kamera mendongak ke langit kosong.
   //  Kini memandang lurus ke Gerbang Ishtar & ziggurat (tinggi 24 m) sambil maju menyusuri jalan prosesi.
-  else if (i === 2) { const d = R + 15 + u * 90; pos.set(cx * d + sx * 16, 16, cz * d + sz * 16); look.set(cx * lobLay.cityD, 24, cz * lobLay.cityD); }
+  else if (i === 2) {
+    const d = R + 15 + u * 90;
+    pos.set(cx * d + sx * 16, 16, cz * d + sz * 16);
+    look.set(cx * lobLay.cityD, 24, cz * lobLay.cityD);
+  }
   // REVISI v21: kamera kota kini DI LUAR tembok (dulu menembus tembok → sudut jelek) — melintas pelan di depan Gerbang Ishtar,
   //  prajurit penjaga, istana & ziggurat
-  else if (i === 3) { const lat = -55 + u * 110, d = lobLay.gateD - 70; pos.set(cx * d + sx * lat, 26, cz * d + sz * lat); look.set(cx * (lobLay.gateD + 60), 30, cz * (lobLay.gateD + 60)); }
-  else if (i === 6) {
+  else if (i === 3) {
+    const lat = -55 + u * 110,
+      d = lobLay.gateD - 70;
+    pos.set(cx * d + sx * lat, 26, cz * d + sz * lat);
+    look.set(cx * (lobLay.gateD + 60), 30, cz * (lobLay.gateD + 60));
+  } else if (i === 6) {
     // REVISI v21: menyusuri Sungai Eufrat — kamera rendah di atas air, memandang ke hilir
-    const rv = lobLay.river, f = 0.3 + u * 0.12, total = rv[rv.length - 1]![2];
+    const rv = lobLay.river,
+      f = 0.3 + u * 0.12,
+      total = rv[rv.length - 1]![2];
     const here = riverAtDistance(rv, total * f, _lp2);
     const ahead = riverAtDistance(rv, total * f + 150, _ll2);
-    pos.set(here.x, 11, here.z); look.set(ahead.x, 4, ahead.z);
+    pos.set(here.x, 11, here.z);
+    look.set(ahead.x, 4, ahead.z);
+  } else if (i === 4) {
+    const p0 = lobLay.ponds[0]!,
+      a = p0.a + (u - 0.5) * 0.14;
+    pos.set(Math.cos(a) * (R + 3), 7, Math.sin(a) * (R + 3));
+    look.set(Math.cos(p0.a) * (p0.d + 30), 3, Math.sin(p0.a) * (p0.d + 30));
   }
-  else if (i === 4) { const p0 = lobLay.ponds[0]!, a = p0.a + (u - 0.5) * 0.14; pos.set(Math.cos(a) * (R + 3), 7, Math.sin(a) * (R + 3)); look.set(Math.cos(p0.a) * (p0.d + 30), 3, Math.sin(p0.a) * (p0.d + 30)); }
   // REVISI URUK HD v4: PANORAMA UDARA — kamera tinggi di belakang arena, menyapu pelan; arena di depan & seluruh
   //  Kota Uruk (tembok bundar, sungai, ladang, istana-ziggurat) terlihat utuh dari atas
-  else { const lat = -70 + u * 140, back = 95; pos.set(-cx * back + sx * lat, 235, -cz * back + sz * lat); look.set(cx * lobLay.cityD * 0.55, 0, cz * lobLay.cityD * 0.55); }
+  else {
+    const lat = -70 + u * 140,
+      back = 95;
+    pos.set(-cx * back + sx * lat, 235, -cz * back + sz * lat);
+    look.set(cx * lobLay.cityD * 0.55, 0, cz * lobLay.cityD * 0.55);
+  }
 }
 function lobbyCamera(dt: number, c: THREE.PerspectiveCamera) {
   lobS.t += Math.min(dt, 0.05);
-  const T = lobS.t, n = Math.floor(T / LOB_SHOT), local = T - n * LOB_SHOT;
-  const cur = LOB_ORDER[n % LOB_ORDER.length]!, nxt = LOB_ORDER[(n + 1) % LOB_ORDER.length]!;
+  const T = lobS.t,
+    n = Math.floor(T / LOB_SHOT),
+    local = T - n * LOB_SHOT;
+  const cur = LOB_ORDER[n % LOB_ORDER.length]!,
+    nxt = LOB_ORDER[(n + 1) % LOB_ORDER.length]!;
   lobbyShot(cur, local / LOB_SHOT, T, _lp, _ll);
   const w0 = Math.min(1, Math.max(0, (local - (LOB_SHOT - LOB_FADE)) / LOB_FADE));
   if (w0 > 0) {
-    const w = w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10);   // smootherstep
+    const w = w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10); // smootherstep
     lobbyShot(nxt, (local - LOB_SHOT) / LOB_SHOT, T, _lp2, _ll2);
-    _lp.lerp(_lp2, w); _ll.lerp(_ll2, w);
+    _lp.lerp(_lp2, w);
+    _ll.lerp(_ll2, w);
   }
-  if (!lobS.init) { lobS.pos.copy(_lp); lobS.look.copy(_ll); lobS.init = true; }
+  if (!lobS.init) {
+    lobS.pos.copy(_lp);
+    lobS.look.copy(_ll);
+    lobS.init = true;
+  }
   const k = 1 - Math.exp(-2.2 * Math.min(dt, 0.05));
-  lobS.pos.lerp(_lp, k); lobS.look.lerp(_ll, k);
-  c.position.copy(lobS.pos); c.lookAt(lobS.look);
+  lobS.pos.lerp(_lp, k);
+  lobS.look.lerp(_ll, k);
+  c.position.copy(lobS.pos);
+  c.lookAt(lobS.look);
 }
 
 function guard(name: string, fn: () => void) {
@@ -674,13 +725,24 @@ function Scene({
     const cdt = camDt.current;
     const k = 1 - Math.exp(-CAM_FOLLOW * cdt);
     const ca = camAng.current;
-    if (!ca.init || game.phase !== "playing") { ca.yaw = cam.yaw; ca.pitch = cam.pitch; ca.init = true; }
-    else {
+    if (!ca.init || game.phase !== "playing") {
+      ca.yaw = cam.yaw;
+      ca.pitch = cam.pitch;
+      ca.init = true;
+    } else {
       const ka = 1 - Math.exp(-22 * cdt);
       let dy = cam.yaw - ca.yaw;
       dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
-      ca.yaw += dy * ka; ca.pitch += (cam.pitch - ca.pitch) * ka;
+      ca.yaw += dy * ka;
+      ca.pitch += (cam.pitch - ca.pitch) * ka;
     }
+    // REVISI v28: pindah ruang (masuk/keluar rumah) → kamera langsung lompat, tidak terbang melintasi gurun
+    if (game.explore && Math.hypot(p.x - tgt.current.x, p.z - tgt.current.z) > 60) {
+      tgt.current.x = p.x;
+      tgt.current.y = p.y + CAM_HEIGHT;
+      tgt.current.z = p.z;
+    }
+    const homeIn = game.explore ? homeAt(p.x, p.z) : null;
     tgt.current.x += (p.x - tgt.current.x) * k;
     // HERO BARU Xbalaque: saat ulti meteor kamera ikut naik cepat ke luar angkasa & mundur supaya meteor raksasa terlihat utuh
     const xbalSky = game.active === 10 && !!game.xbal.meteor;
@@ -689,7 +751,11 @@ function Scene({
     gcam.current += ((gilSky ? 1 : 0) - gcam.current) * (1 - Math.exp(-2.5 * dt));
     // REVISI: saat Enuma Elish kamera IKUT Gilgamesh naik & turun (target = tinggi tubuhnya), sedikit mundur agar Ea & hempasan terlihat
     tgt.current.y +=
-      (p.y * (1 - 0.1 * gcam.current) + CAM_HEIGHT + (game.active === HERC_HERO ? 0.55 : 0) + bossFraming * 2.5 - tgt.current.y) *
+      (p.y * (1 - 0.1 * gcam.current) +
+        CAM_HEIGHT +
+        (game.active === HERC_HERO ? 0.55 : 0) +
+        bossFraming * 2.5 -
+        tgt.current.y) *
       (xbalSky ? 1 - Math.exp(-14 * dt) : gilSky ? 1 - Math.exp(-9 * dt) : k);
     tgt.current.z += (p.z - tgt.current.z) * k;
     const c = st.camera as THREE.PerspectiveCamera;
@@ -700,7 +766,9 @@ function Scene({
       (1 + xcam.current * 1.1) *
       (1 + gcam.current * 0.85) *
       // Heracles 1,45× lebih tinggi: kamera sedikit mundur agar tubuh & senjatanya tetap utuh di layar
-      (game.active === HERC_HERO ? 1.14 : 1);
+      (game.active === HERC_HERO ? 1.14 : 1) *
+      // REVISI v28: di dalam rumah kamera lebih dekat agar ruangan terasa lega & tidak menembus dinding
+      (homeIn ? 0.62 : 1);
     const cp = Math.cos(ca.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
@@ -709,20 +777,43 @@ function Scene({
       tgt.current.z + Math.cos(ca.yaw) * cp * dist + (Math.random() - 0.5) * sh,
     );
     c.lookAt(tgt.current);
+    if (homeIn) {
+      // REVISI v28: kamera dijepit di dalam dinding & di bawah plafon rumah
+      const m = 0.4;
+      c.position.x = Math.min(
+        homeIn.x + homeIn.hx - m,
+        Math.max(homeIn.x - homeIn.hx + m, c.position.x),
+      );
+      c.position.z = Math.min(
+        homeIn.z + homeIn.hz - m,
+        Math.max(homeIn.z - homeIn.hz + m, c.position.z),
+      );
+      c.position.y = Math.min(HOME_Y + homeIn.h - 0.35, Math.max(HOME_Y + 0.6, c.position.y));
+      c.lookAt(tgt.current);
+    }
     // Lobby: kamera sinematik mengitari arena latar perlahan. REVISI LOBBY v2: latar berganti mengikuti budaya
     // lagu tema (Celtic → taman candi hijau Majapahit, Arabian → oasis malam, Chinese → Colosseum Qin, Japanese → Kastil Azuchi,
     // Persian → Istana Persepolis). Pergantian latar ditutup tirai gelap singkat agar pembangunan arena tak terlihat.
     if (game.phase === "menu" && !useHud.getState().paused) {
       const lb = useLobby.getState();
       if (lb.scene !== lobbyScene.current) {
-        if (!lb.curtain) { useLobby.setState({ curtain: true }); lobbySwapAt.current = t + 0.6; }
-        else if (t >= lobbySwapAt.current) { lobbyScene.current = lb.scene; lobbyOpenAt.current = t + 0.45; }
+        if (!lb.curtain) {
+          useLobby.setState({ curtain: true });
+          lobbySwapAt.current = t + 0.6;
+        } else if (t >= lobbySwapAt.current) {
+          lobbyScene.current = lb.scene;
+          lobbyOpenAt.current = t + 0.45;
+        }
       } else if (lb.curtain && t >= lobbyOpenAt.current) useLobby.setState({ curtain: false });
       if (lobbyScene.current === 7) lobbyCamera(cdt, c);
       else {
         const lc = LOBBY_CAM[lobbyScene.current] ?? LOBBY_CAM[4]!;
         const ly = cam.yaw;
-        c.position.set(Math.sin(ly) * lc.r, lc.h + Math.sin(t * 0.15) * lc.bob, Math.cos(ly) * lc.r);
+        c.position.set(
+          Math.sin(ly) * lc.r,
+          lc.h + Math.sin(t * 0.15) * lc.bob,
+          Math.cos(ly) * lc.r,
+        );
         c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
       }
     } else lobS.init = false;
@@ -876,7 +967,10 @@ function Scene({
     }
     {
       const esk = game.practice?.enk.sk;
-      const ek = esk && esk.k === 12 && !game.practice?.clash ? game.enemies.find((e) => e.kind === 2 && !e.dead) : undefined;
+      const ek =
+        esk && esk.k === 12 && !game.practice?.clash
+          ? game.enemies.find((e) => e.kind === 2 && !e.dead)
+          : undefined;
       // REVISI v22: kamera menatap titik TENGAH portal asal ↔ kepala rantai yang DIHALUSKAN — tidak lagi ikut menyentak
       // kanan-kiri mengikuti kepala rantai yang melesat.
       if (ek) {
@@ -889,7 +983,13 @@ function Scene({
         else enkLook.lerp(enkTmp.set(lx, ly, lz), 1 - Math.exp(-2.5 * dt));
       }
       enkCam.current += ((ek ? 1 : 0) - enkCam.current) * (1 - Math.exp(-(ek ? 2.4 : 1.3) * dt));
-      if (enkCam.current > 0.002 && cine.current < 0.5 && rideCine.current < 0.5 && pierroCam.current < 0.5 && exCam.current < 0.5) {
+      if (
+        enkCam.current > 0.002 &&
+        cine.current < 0.5 &&
+        rideCine.current < 0.5 &&
+        pierroCam.current < 0.5 &&
+        exCam.current < 0.5
+      ) {
         const r0 = enkCam.current,
           w = r0 * r0 * (3 - 2 * r0);
         // REVISI v3: Enuma Elish lebih tinggi (34 m) → kamera mundur sedikit lebih jauh agar puncak tetap terlihat
@@ -899,7 +999,10 @@ function Scene({
         const sh6 = game.shake * 0.3;
         c.position.set(
           tgt.current.x + Math.sin(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh6,
-          Math.max(tgt.current.y + Math.sin(pitch) * far + 1 * w + (Math.random() - 0.5) * sh6, 0.4),
+          Math.max(
+            tgt.current.y + Math.sin(pitch) * far + 1 * w + (Math.random() - 0.5) * sh6,
+            0.4,
+          ),
           tgt.current.z + Math.cos(cam.yaw) * cpp * far + (Math.random() - 0.5) * sh6,
         );
         cineLook.set(
@@ -983,7 +1086,23 @@ function Scene({
     const lobby = game.phase === "menu" && !useHud.getState().paused;
     guard("world", () =>
       lobby
-        ? world.update(t, dt, c, pxScale, 0, lobbyScene.current, 0, 0, 1, false, false, false, false, false, false)
+        ? world.update(
+            t,
+            dt,
+            c,
+            pxScale,
+            0,
+            lobbyScene.current,
+            0,
+            0,
+            1,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+          )
         : world.update(
             t,
             dt,
@@ -1054,7 +1173,7 @@ function Scene({
       if (sitting) {
         if (!sitCam.current) sitCam.current = { zoom: cam.zoom, pitch: cam.pitch };
         cam.yaw += dt * 0.09;
-        cam.zoom += (1.7 - cam.zoom) * (1 - Math.exp(-1.5 * dt));
+        cam.zoom += ((game.civic.home ? 1.05 : 1.7) - cam.zoom) * (1 - Math.exp(-1.5 * dt));
         cam.pitch += (0.2 - cam.pitch) * (1 - Math.exp(-1.5 * dt));
       } else if (sitCam.current) {
         cam.zoom = sitCam.current.zoom;
@@ -1073,8 +1192,24 @@ function Scene({
     // REVISI PERFORMA: manager efek bos & jurus dibekukan di LOBBY dan saat jelajah santai (tanpa pertempuran)
     const skipBoss = lobby || exploring;
     const skipHero = lobby || (exploring && (!exploreActed.current || exploreQuiet.current > 2));
-    if (skipBoss) kingFx.root.visible = bossFx.root.visible = regionFx.root.visible = enkiduFx.root.visible = gobStormFx.root.visible = clashFx.root.visible = eaStrikeFx.root.visible = false;
-    if (skipHero) dendroFx.root.visible = hydroFx.root.visible = pyroFx.root.visible = heracleFx.root.visible = gilEaFx.root.visible = gilMeroFx.root.visible = anaFrostFx.root.visible = false;
+    if (skipBoss)
+      kingFx.root.visible =
+        bossFx.root.visible =
+        regionFx.root.visible =
+        enkiduFx.root.visible =
+        gobStormFx.root.visible =
+        clashFx.root.visible =
+        eaStrikeFx.root.visible =
+          false;
+    if (skipHero)
+      dendroFx.root.visible =
+        hydroFx.root.visible =
+        pyroFx.root.visible =
+        heracleFx.root.visible =
+        gilEaFx.root.visible =
+        gilMeroFx.root.visible =
+        anaFrostFx.root.visible =
+          false;
     if (!skipBoss) {
       guard("kingFx", () => kingFx.update(game, t, c));
       guard("bossFx", () => bossFx.update(game, t));
@@ -1154,7 +1289,8 @@ function Scene({
                       : n.c === 12
                         ? "0 0 2px #ff2a1a, 0 0 6px #d0101a, 1px 1px 0 #ff3a2a, -1px -1px 0 #7a0008"
                         : "";
-          el.style.webkitTextStroke = n.c === 8 ? "0.6px #ffffffcc" : n.c === 12 ? "0.6px #ff3a2acc" : "";
+          el.style.webkitTextStroke =
+            n.c === 8 ? "0.6px #ffffffcc" : n.c === 12 ? "0.6px #ff3a2acc" : "";
           el.style.fontSize = `${(n.crit ? 34 : n.big ? 30 : 20) * (small ? 0.85 : 1)}px`;
         }
         el.style.display = "block";
