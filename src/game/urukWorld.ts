@@ -1,3 +1,4 @@
+// FILE: src/game/urukWorld.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // Source path: src/game/urukWorld.ts
 
 // REVISI JELAJAH URUK — data dunia MURNI (tanpa three.js) untuk Arena Enkidu (oasis) + Kerajaan Uruk yang bisa dijelajahi.
@@ -819,6 +820,81 @@ export function harborUT(x: number, z: number): [number, number] {
   return [f * H.c + s * H.sn, -f * H.sn + s * H.c];
 }
 
+// ---------------------------------------------------------------- REVISI v36: PERKEMAHAN KAFILAH (dekat arena & jembatan utama)
+/** Perkemahan kecil 3 tenda mengelilingi api unggun + 3 pengelana duduk begadang bercerita. Dulu 4 tenda besar (r 9 m)
+ *  + unta (r 15 m) berpusat hanya ±29 m dari Sungai Eufrat → tenda/unta "kelewat" ke tebing sungai & bisa ditembus.
+ *  Kini pusat digeser ke sisi arena (±60 m dari sungai), tenda kecil (2.1 × 2.7 m) & semuanya PADAT (exploreFloor). */
+export interface CampTent {
+  x: number;
+  z: number;
+  yaw: number;
+  hw: number;
+  hl: number;
+}
+let _camp: {
+  x: number;
+  z: number;
+  tents: CampTent[];
+  seats: { x: number; z: number; yaw: number }[];
+  camels: { x: number; z: number; yaw: number }[];
+  fireR: number;
+} | null = null;
+export function caravanCamp() {
+  if (_camp) return _camp;
+  const mid = ringR(0),
+    [mbx, mbz] = toWorld(mid, 0),
+    dB = mbx * CDX + mbz * CDZ;
+  const d = dB - 64,
+    off = 24,
+    sx = -CDZ,
+    sz = CDX;
+  const x = CDX * d + sx * off,
+    z = CDZ * d + sz * off;
+  // arah "ke jalan" (dari pusat kemah ke jalan prosesi) — sisi itu dibiarkan terbuka (jalan masuk kemah)
+  const roadA = Math.atan2(-sz, -sx);
+  const tents: CampTent[] = [],
+    seats: { x: number; z: number; yaw: number }[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = roadA + PI / 3 + (i * 2 * PI) / 4.2 + 0.25,
+      tx = x + Math.cos(a) * 5.4,
+      tz = z + Math.sin(a) * 5.4;
+    // pintu tenda menghadap api unggun
+    tents.push({ x: tx, z: tz, yaw: Math.atan2(x - tx, z - tz), hw: 1.15, hl: 1.45 });
+    const sa = a + PI / 4.2,
+      px = x + Math.cos(sa) * 2.25,
+      pz = z + Math.sin(sa) * 2.25;
+    seats.push({ x: px, z: pz, yaw: Math.atan2(x - px, z - pz) });
+  }
+  const camels = [0, 1].map((k) => {
+    const a = roadA + PI + (k ? 0.75 : -0.75),
+      cx = x + Math.cos(a) * 10,
+      cz = z + Math.sin(a) * 10;
+    return { x: cx, z: cz, yaw: a + PI / 2 };
+  });
+  _camp = { x, z, tents, seats, camels, fireR: 1.05 };
+  return _camp;
+}
+/** titik dunia di dalam benda padat perkemahan (tenda, api unggun, unta)? */
+export function campSolid(x: number, z: number): boolean {
+  const C = caravanCamp();
+  const dx = x - C.x,
+    dz = z - C.z;
+  if (dx * dx + dz * dz > 15 * 15) return false;
+  if (dx * dx + dz * dz < C.fireR * C.fireR) return true;
+  for (const t of C.tents) {
+    const ex = x - t.x,
+      ez = z - t.z,
+      c = Math.cos(t.yaw),
+      sn = Math.sin(t.yaw);
+    // yaw = arah hadap (sumbu lokal z) → lx sumbu kanan, lz sumbu depan
+    const lx = ex * c - ez * sn,
+      lz = ex * sn + ez * c;
+    if (Math.abs(lx) < t.hw && Math.abs(lz) < t.hl) return true;
+  }
+  for (const k of C.camels) if ((x - k.x) ** 2 + (z - k.z) ** 2 < 1.5 * 1.5) return true;
+  return false;
+}
+
 // ---------------------------------------------------------------- REVISI v35: NAIK PERAHU (kerja malam nelayan)
 /** Saat pemain naik perahu juragan, langkah pemain (exploreStep/exploreRideY) memakai air Sungai Eufrat sebagai
  *  lantai — seluruh sungai bisa dijelajahi; darat, dermaga & tiang jembatan menjadi tepi. Status ini HANYA dipakai
@@ -1516,6 +1592,7 @@ export function exploreFloor(x: number, z: number): number {
   const hb = harborFloor(x, z);
   if (!Number.isNaN(hb)) return hb;
   if (riverDist(x, z) < RIVER_HALF_W + 1) return BLOCK;
+  if (campSolid(x, z)) return BLOCK; // REVISI v36: tenda, api unggun & unta perkemahan kafilah padat
   for (const p of PONDS) {
     const px = Math.cos(p.a) * p.d,
       pz = Math.sin(p.a) * p.d;
