@@ -54,11 +54,11 @@ import { saveParty, useHud } from "./store";
 import { LANGS, useSettings, type Quality } from "./settings";
 import { LANG_NAME, useT, type TKey } from "./i18n";
 import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby";
-import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, FIRMAN_SHADOW, FIRMAN_SHADOW_NAMES, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
 import { FIRMAN_ONLY_TEXT } from "./urukRomance";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
-import { Lock, LockOpen, KeyRound, EyeOff } from "lucide-react";
+import { Lock, LockOpen, KeyRound, EyeOff, Moon, ChevronsUp, ChevronsDown } from "lucide-react";
 import { held, input, joy } from "./input";
 import { initAudio, isLobbyMusicPlaying, playLobbyTrack, setMusicEnabled, skipLobbyTrack, startLobbyMusic, stopLobbyMusic } from "./audio";
 import { begin, game } from "./Game";
@@ -1345,6 +1345,9 @@ export function Hud() {
   const L = LOOK[s.active] ?? LOOK[0];
   // selama Pedang Hitam dikeluarkan semua skill (E/R/T/Q) terkunci rantai
   const firLock = s.active === 9 && s.firmanSword > 0;
+  // REVISI v38: wujud bayangan Firman — semua skill berganti nama & cooldown
+  const sh = s.active === 9 && s.shadowOn;
+  const SHN = FIRMAN_SHADOW_NAMES, SHC = FIRMAN_SHADOW.cd;
   if (!hero || !st || !L) return null;
   const hpFrac = Math.max(0, Math.min(1, s.hp / s.maxHp));
   const party = s.party.length ? s.party : [s.active];
@@ -1601,21 +1604,21 @@ export function Hud() {
         </Btn>
         {/* Skill E */}
         <Btn
-          label={s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.e.name}` : `Skill: ${hero.eName}`}
+          label={sh ? `Skill: ${SHN.e}` : s.active === 2 && st.eT > 0 ? "Skill: Obsidian Plunge" : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.e.name}` : `Skill: ${hero.eName}`}
           hint="E"
           locked={firLock}
           size="size-14"
           pos="right-[7.4rem] bottom-3"
           ring={L.ring}
           cd={s.active === 2 && st.eT > 0 ? 0 : st.eCd}
-          max={s.active === 4 && s.gilEaKey ? GIL_EA_SK.e.cd : hero.eCd}
+          max={sh ? SHC.e : s.active === 4 && s.gilEaKey ? GIL_EA_SK.e.cd : hero.eCd}
           lit={st.eT > 0}
           onPress={() => (input.skill = true)}
         >
           {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
-        <Btn label={s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : s.active === 4 && s.gilEaEnergy < 100 && st.qT <= 0 ? `Burst: ${hero.qName} (Energi Ea ${Math.floor(s.gilEaEnergy)}% — serang dulu)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={L.ring} cd={st.qCd} max={hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+        <Btn label={sh ? `Burst: ${SHN.q} (1.000.000 TRUE DAMAGE)` : s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : s.active === 4 && s.gilEaEnergy < 100 && st.qT <= 0 ? `Burst: ${hero.qName} (Energi Ea ${Math.floor(s.gilEaEnergy)}% — serang dulu)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={sh ? "border-sky-400/90" : L.ring} cd={st.qCd} max={sh ? SHC.q : hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
           {s.active === 5 ? (
             s.arthurSeals < ARTHUR_SEAL.need ? (
               // Excalibur masih tersegel: pedang redup + gembok
@@ -1647,13 +1650,13 @@ export function Hud() {
         {s.active === 5 && <SealRing seals={s.arthurSeals} />}
         {/* Skill R (Rantai Enkidu) */}
         {hero.rName && (
-          <Btn label={s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.r.name}` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
+          <Btn label={sh ? `Skill: ${SHN.r}` : s.active === 6 ? `Ganti Senjata (${GHOST_WEAPONS[s.ghostW] ?? "Pedang"})` : s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.r.name}` : `Skill: ${hero.rName}`} hint="R" locked={firLock} size="size-12" pos="right-[11.6rem] bottom-4" ring={L.ring} cd={st.rCd} max={sh ? SHC.r : hero.rCd ?? 7} onPress={() => (input.skill2 = true)}>
             {s.active === 6 ? <span className={`font-display text-[10px] font-black leading-none ${L.text}`}>{GHOST_WEAPONS[s.ghostW] ?? "Pedang"}</span> : (() => { const I = R_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
         {/* Skill ke-3 (T / F): Rukkhadevata & Firman */}
         {hero.tName && (
-          <Btn label={`Skill: ${hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
+          <Btn label={`Skill: ${sh ? SHN.t : hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={sh ? SHC.t : hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
             {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
@@ -1662,6 +1665,40 @@ export function Hud() {
           <Btn label={s.active === 4 && s.gilEaKey ? `Skill: ${GIL_EA_SK.f.name}` : `Skill: ${hero.fName}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring={L.ring} cd={st.fCd ?? 0} max={s.active === 4 && s.gilEaKey ? GIL_EA_SK.f.cd : hero.fCd ?? 7} onPress={() => (input.skill4 = true)}>
             <Swords className={`size-5 ${L.text}`} />
           </Btn>
+        )}
+        {/* REVISI v38: F khusus wujud bayangan Firman — Grimoire Overdrive: Azure Mist */}
+        {sh && (
+          <Btn label={`Skill: ${SHN.f}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring="border-sky-400/80" cd={st.fCd ?? 0} max={SHC.f} lit={s.shadowMist > 0} onPress={() => (input.skill4 = true)}>
+            <Swords className="size-5 text-sky-300" />
+          </Btn>
+        )}
+        {/* REVISI v38: tombol khusus berubah wujud (V) — hanya bisa 17.00–05.00 */}
+        {s.active === 9 && (
+          <Btn
+            label={s.shadowOn ? "Lepas Wujud Bayangan" : s.shadowReady ? "Wujud Bayangan: Shadow of Vanitas" : "Wujud Bayangan (hanya 17.00–05.00)"}
+            hint="V"
+            size="size-12"
+            pos="right-[16rem] bottom-[7rem]"
+            ring={s.shadowOn ? "border-sky-300" : "border-sky-500/70"}
+            cd={s.shadowCd}
+            max={FIRMAN_SHADOW.toggleCd}
+            lit={s.shadowOn}
+            locked={!s.shadowOn && !s.shadowReady}
+            onPress={() => (input.shadow = true)}
+          >
+            <Moon className={`size-5 ${s.shadowOn ? "fill-sky-300/70 text-sky-200 drop-shadow-[0_0_8px_rgba(125,190,255,1)]" : "text-sky-300"}`} />
+          </Btn>
+        )}
+        {/* REVISI v38: pasif terbang (Uruk) — tahan untuk naik / turun */}
+        {sh && !!s.practice?.explore && (
+          <>
+            <Btn label="Terbang naik" hint="X" size="size-11" pos="right-[20.6rem] bottom-[7.4rem]" ring="border-sky-300/70" onPress={() => (held.flyUp = true)} onRelease={() => (held.flyUp = false)}>
+              <ChevronsUp className="size-5 text-sky-200" />
+            </Btn>
+            <Btn label="Turun / mendarat" hint="Z" size="size-11" pos="right-[20.6rem] bottom-[3.6rem]" ring="border-sky-300/70" lit={s.shadowAir} onPress={() => (held.flyDown = true)} onRelease={() => (held.flyDown = false)}>
+              <ChevronsDown className="size-5 text-sky-200" />
+            </Btn>
+          </>
         )}
         {/* khusus Firman × Rukkhadevata satu tim — berpelukan lalu 3 serangan bersama */}
         {s.loversOn && (
