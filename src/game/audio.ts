@@ -38,7 +38,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.7, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: 3.2, shadow_nuke: 3.6, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -554,6 +554,32 @@ const SOUNDS: Record<string, () => void> = {
   herc_blink: () => { noise(0.16, 0.22, "bandpass", 3200, 700, 1.8); noise(0.12, 0.12, "highpass", 5000, 8000, 1, 0.02); tone(140, 0.12, "sine", 0.18, 60); },
   herc_revive: () => { tone(55, 1.8, "sine", 0.34, 110); tone(220, 1.6, "triangle", 0.06, 440, 0.2); noise(1.6, 0.18, "lowpass", 300, 2000, 0.8, 0.1); tone(330, 1.2, "sine", 0.05, 660, 0.5); },
   // REVISI Ultimate Enkidu: rantai kecil saling menganyam → badan rantai raksasa ditempa → ujung tombak menyatu
+  // REVISI v40 Firman Shadow of Vanitas: tebasan bayangan, kedipan teleport, tusukan, benang slime, aura, barier raksasa, nuklir
+  shadow_slash: () => { noise(0.2, 0.26, "bandpass", 2600, 600, 1.6); noise(0.16, 0.1, "lowpass", 900, 200, 1, 0.03); tone(150, 0.16, "sine", 0.12, 60); },
+  shadow_heavy: () => { noise(0.32, 0.32, "bandpass", 1800, 300, 1.2); tone(70, 0.45, "sine", 0.34, 30); noise(0.22, 0.2, "lowpass", 1200, 180, 1, 0.04); crackle(6, 0.15, 0.06, 300, 900, 0.03); },
+  shadow_blink: () => { noise(0.1, 0.22, "highpass", 4200, 9000, 1.4); tone(1400, 0.08, "sine", 0.05, 300); noise(0.14, 0.12, "bandpass", 900, 3000, 2, 0.04); },
+  shadow_stab: () => { noise(0.12, 0.28, "bandpass", 3400, 900, 2.2); tone(210, 0.12, "sine", 0.16, 70, 0.02); noise(0.12, 0.12, "lowpass", 1100, 260, 1, 0.03); },
+  shadow_thread: () => { crackle(60, 0.5, 0.07, 2600, 7200); noise(0.6, 0.12, "highpass", 5200, 3000, 1, 0); tone(880, 0.5, "sine", 0.03, 1760, 0.05); },
+  shadow_pierce: () => { crackle(80, 0.35, 0.09, 1500, 5200); noise(0.4, 0.24, "bandpass", 2400, 700, 1.4); tone(80, 0.4, "sine", 0.24, 40, 0.02); noise(0.3, 0.14, "lowpass", 1300, 200, 1, 0.05); },
+  shadow_sovereign: () => { tone(46, 1.4, "sawtooth", 0.07, 38); tone(92, 1.2, "sine", 0.1, 69, 0.05); noise(1.3, 0.16, "lowpass", 260, 900, 0.8); tone(740, 1.0, "sine", 0.03, 555, 0.2); },
+  /** dengung barier RAKSASA ±3 dtk: drone rendah berdenyut + paduan nada disonan naik + desis bertekanan */
+  shadow_barrier: () => {
+    voice({ f: 38, f2: 55, dur: 3.1, type: "sawtooth", vol: 0.2, ff: 240, ff2: 900, drive: 3, att: 0.25, rel: 0.4, trem: 3, trem2: 14, depth: 0.5 });
+    voice({ f: 57, f2: 82, dur: 3.0, type: "sine", vol: 0.28, att: 0.2, rel: 0.3, trem: 2, trem2: 9, depth: 0.35 });
+    voice({ f: 233, f2: 466, dur: 3.0, type: "triangle", vol: 0.05, att: 0.6, rel: 0.3, det: 18 });
+    voice({ f: 247, f2: 494, dur: 3.0, type: "triangle", vol: 0.05, att: 0.6, rel: 0.3, det: -18 });
+    nz({ dur: 3.0, vol: 0.14, type: "bandpass", f: 300, f2: 2600, q: 0.9, att: 0.4, rel: 0.2, trem: 4, trem2: 18, depth: 0.5 });
+    zap(14, 2.8, 0.05, 0.2);
+  },
+  /** BOOM nuklir: kilat tajam → hantaman bawah sangat dalam → gemuruh panjang */
+  shadow_nuke: () => {
+    noise(0.25, 0.5, "highpass", 1200, 7000, 0.7);
+    voice({ f: 60, f2: 18, dur: 3.4, type: "sine", vol: 0.7, att: 0.004, rel: 3.0 });
+    voice({ f: 40, f2: 20, dur: 3.2, type: "sawtooth", vol: 0.26, ff: 420, ff2: 70, drive: 5, att: 0.01, rel: 2.8 });
+    nz({ dur: 3.4, vol: 0.55, type: "lowpass", f: 1800, f2: 50, q: 0.7, att: 0.01, rel: 2.9, trem: 10, trem2: 2, depth: 0.45 });
+    nz({ dur: 1.6, vol: 0.22, type: "bandpass", f: 2600, f2: 400, q: 1.2, delay: 0.05 });
+    crackle(40, 2.6, 0.1, 150, 900, 0.2);
+  },
   enk_weave: () => { crackle(40, 1.4, 0.1, 1800, 5200); noise(1.4, 0.1, "highpass", 4200, 6400, 1, 0.1); tone(660, 1.2, "sine", 0.04, 990, 0.2); },
   enk_forge: () => { tone(88, 1.4, "sawtooth", 0.06, 132); noise(1.3, 0.16, "bandpass", 700, 1800, 1, 0.05); tone(440, 1.2, "sine", 0.06, 880, 0.2); crackle(20, 1.1, 0.08, 1200, 3600, 0.2); },
   enk_tip: () => { tone(1320, 0.9, "sine", 0.06, 1760); tone(990, 1.0, "triangle", 0.05, 1320, 0.1); noise(0.9, 0.12, "highpass", 5000, 8000, 1, 0.1); tone(66, 0.9, "sine", 0.3, 44, 0.2); },
