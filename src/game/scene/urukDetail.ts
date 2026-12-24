@@ -711,9 +711,11 @@ export function buildCityDetail(
           px = x - tz * sd * d,
           pz = z + tx * sd * d;
         if (W.onRiverBridge(px, pz) || W.bridgeCorridor(px, pz) > 0.2) continue;
-        const gy = W.groundY(px, pz);
+        // REVISI v35: tinggi = permukaan tanah kota YANG DIGAMBAR (dulu medan gurun → rumpun papirus tenggelam)
+        const gy = Math.max(W.groundY(px, pz), W.urukSurfaceY(px, pz));
         if (gy < -0.9) continue;
         const [f, s] = W.toLocal(px, pz);
+        if (W.harborAt(f, s, 2)) continue;
         add(f, s, gy);
       }
     }
@@ -1064,12 +1066,30 @@ export function buildCityDetail(
     }
     const tuft = merge(TL);
     const spots: [number, number, number][] = [];
-    const per = Math.round(30 * detail);
+    // REVISI v35 (LADANG RAPI & TERTATA): rumpun ditanam BERBARIS lurus mengikuti alur petak (baris sejajar sisi radial
+    //  petak, jarak antar-rumpun & antar-baris tetap, tepi pematang 0.9 m dibiarkan kosong) — dulu posisi acak per petak
+    //  sehingga ladang tampak jarang, bolong & berantakan. Jumlah rumpun per petak tetap hemat (±48·detail).
+    const per = Math.max(24, Math.round(64 * detail));
     for (const p of LY.parcels) {
-      for (let k = 0; k < per; k++) {
-        const a = p.a0 + (0.08 + rt() * 0.84) * (p.a1 - p.a0),
-          rr = p.r0 + (0.1 + rt() * 0.8) * (p.r1 - p.r0);
-        spots.push([Math.cos(a) * rr, Math.sin(a) * rr, p.kind]);
+      const rm = (p.r0 + p.r1) / 2,
+        arcL = (p.a1 - p.a0) * rm,
+        radL = p.r1 - p.r0,
+        edge = 0.9;
+      const ua = Math.max(1, arcL - edge * 2),
+        ur = Math.max(1, radL - edge * 2);
+      // grid baris (lintas busur) × rumpun (sepanjang baris radial) mendekati per, sel hampir persegi
+      let nRow = Math.max(2, Math.round(Math.sqrt((per * ua) / ur))),
+        nAl = Math.max(2, Math.round(per / nRow));
+      if (nRow * nAl > per * 1.25) nAl = Math.max(2, Math.floor((per * 1.25) / nRow));
+      for (let i = 0; i < nRow; i++) {
+        const fa = (edge + ((i + 0.5) / nRow) * ua) / arcL;
+        for (let j = 0; j < nAl; j++) {
+          // baris berselang setengah langkah (pola tanam zig-zag rapi)
+          const fr = (edge + ((j + 0.5 + (i % 2 ? 0.25 : -0.25)) / nAl) * ur) / radL;
+          const a = p.a0 + fa * (p.a1 - p.a0) + (rt() - 0.5) * (0.05 / rm),
+            rr = p.r0 + fr * radL + (rt() - 0.5) * 0.06;
+          spots.push([Math.cos(a) * rr, Math.sin(a) * rr, p.kind]);
+        }
       }
     }
     const m = new THREE.InstancedMesh(
@@ -1085,7 +1105,7 @@ export function buildCityDetail(
       col = new THREE.Color();
     spots.forEach(([f, s, kd], i) => {
       const [x, , z] = P(f, s, 0);
-      const sc = 0.85 + rt() * 0.4;
+      const sc = 1.1 + rt() * 0.12; // REVISI v35: tinggi seragam (ladang rapi)
       // REVISI v34: rumpun berdiri di permukaan tanah yang digambar (dulu tinggi tetap CY → melayang/tenggelam di
       //  tepi tebing). Rumpun yang terlalu dekat air dikecilkan ke nol (tidak tumbuh di lereng sungai).
       const wet = W.riverDist(x, z) < W.RIVER_HALF_W + 9;
