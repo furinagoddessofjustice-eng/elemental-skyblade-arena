@@ -7,6 +7,7 @@ import {
   Ban,
   ChevronDown,
   ChevronUp,
+  Clock,
   Coins,
   Dumbbell,
   Eye,
@@ -61,6 +62,7 @@ import {
   practiceReset,
   practiceSkill,
   practiceTele,
+  practiceTime,
 } from "./Game";
 import { withLoading } from "./loading";
 
@@ -624,6 +626,64 @@ function GuideArrow({ deg }: { deg: number }) {
     </svg>
   );
 }
+/** REVISI v39: panel kecil LOMPAT WAKTU — 24 jam + pintasan pagi/siang/senja/malam. Waktu selalu maju. */
+const TIME_PRESETS: { h: number; label: string; icon: string }[] = [
+  { h: 6, label: "Pagi", icon: "🌅" },
+  { h: 12, label: "Siang", icon: "☀" },
+  { h: 17, label: "Senja", icon: "🌇" },
+  { h: 20, label: "Malam", icon: "☾" },
+  { h: 0, label: "Tengah malam", icon: "✦" },
+];
+function TimeSkipPanel({ hour, onPick, onClose }: { hour: number; onPick: (h: number) => void; onClose: () => void }) {
+  const [sel, setSel] = useState(() => (Math.floor(hour) + 1) % 24);
+  const now = Math.floor(hour);
+  const fmt = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  const tomorrow = sel <= hour;
+  return (
+    <div className="explore-time pointer-events-auto absolute z-30 w-[13.5rem] rounded-xl border border-sky-300/40 bg-ink/90 p-2 text-primary-foreground shadow-2xl backdrop-blur-sm">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="flex items-center gap-1 font-display text-[10px] font-black tracking-[0.14em] text-sky-200 uppercase">
+          <Clock className="size-3" /> {L("Lompat waktu")}
+        </span>
+        <button type="button" onClick={onClose} className="rounded px-1 text-[11px] text-primary-foreground/60 hover:text-primary-foreground" aria-label={L("Tutup")}>
+          ✕
+        </button>
+      </div>
+      <div className="mb-1.5 flex flex-wrap gap-1">
+        {TIME_PRESETS.map((p) => (
+          <button
+            key={p.h}
+            type="button"
+            onClick={() => setSel(p.h)}
+            className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold ${sel === p.h ? "border-sky-300 bg-sky-800/80 text-sky-50" : "border-primary-foreground/20 bg-primary-foreground/5 text-primary-foreground/80"}`}
+          >
+            {p.icon} {L(p.label)}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-6 gap-0.5">
+        {Array.from({ length: 24 }, (_, h) => (
+          <button
+            key={h}
+            type="button"
+            onClick={() => setSel(h)}
+            className={`rounded py-0.5 text-[9px] font-bold tabular-nums ${sel === h ? "bg-sky-400 text-ink" : h === now ? "bg-[#ffd257]/25 text-[#ffe08a]" : h >= 17 || h < 5 ? "bg-indigo-950/70 text-indigo-100/85" : "bg-amber-900/30 text-amber-50/85"}`}
+          >
+            {String(h).padStart(2, "0")}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => onPick(sel)}
+        className="mt-1.5 w-full rounded-lg border border-sky-300/70 bg-sky-700/80 py-1 text-[10px] font-black tracking-wide text-sky-50 hover:bg-sky-600/90"
+      >
+        {L("Lompat ke")} {fmt(sel)}
+        {tomorrow ? ` · ${L("besok")}` : ""}
+      </button>
+    </div>
+  );
+}
 export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   useSettings((st) => st.lang);
   // REVISI v26: peta mini di KIRI ATAS (dulu kanan → menabrak tombol skill di HP landscape). 3 mode: dunia → dekat → sembunyi
@@ -634,6 +694,8 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
   const [relOpen, setRelOpen] = useState(false);
   // REVISI v31: lipatan tombol sosial (kembali tertutup bila tidak ada target sosial di dekat pemain)
   const [socialOpen, setSocialOpen] = useState(false);
+  // REVISI v39: tombol kecil LOMPAT WAKTU — pemain memilih sendiri jam tujuan
+  const [timeOpen, setTimeOpen] = useState(false);
   const guideOn = useBriefKey(cv?.guide ? `${cv.guide.name}|${cv.summon ? 1 : 0}` : null, 5000);
   const nearOn = useBriefKey(cv?.near ? cv.near.name : null, 3000);
   const relOn = useBriefKey(cv?.rel ? `${cv.rel.name}|${cv.rel.stage}|${cv.rel.p}|${cv.rel.mood ?? ""}` : null, 3800);
@@ -688,6 +750,15 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             {L("HARI")} {cv.day} · {cv.hour >= 5 && cv.hour < 18.5 ? "☀" : "☾"}{" "}
             {String(Math.floor(cv.hour)).padStart(2, "0")}:{String(Math.floor((cv.hour % 1) * 6) * 10).padStart(2, "0")}
           </span>
+          <button
+            type="button"
+            aria-label={L("Lompat waktu")}
+            title={L("Lompat waktu")}
+            onClick={() => setTimeOpen((v) => !v)}
+            className={`pointer-events-auto flex items-center rounded-lg border px-1 py-0.5 transition-colors ${timeOpen ? "border-sky-300 bg-sky-900/80 text-sky-100" : "border-primary-foreground/25 bg-ink/65 text-primary-foreground/85 hover:border-sky-300/70"}`}
+          >
+            <Clock className="size-3" />
+          </button>
           {cv.house && (
             <span className="flex items-center rounded-lg border border-emerald-300/40 bg-ink/65 px-1 py-0.5 text-emerald-200">
               <Home className="size-3" />
@@ -712,6 +783,16 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
             </span>
           )}
         </div>
+      )}
+      {cv && timeOpen && (
+        <TimeSkipPanel
+          hour={cv.hour}
+          onPick={(h) => {
+            practiceTime(h);
+            setTimeOpen(false);
+          }}
+          onClose={() => setTimeOpen(false)}
+        />
       )}
       <div className="explore-map pointer-events-auto absolute z-20 flex items-start gap-1.5">
         {/* REVISI v28: di dalam rumah peta mini disembunyikan (ruangan berada di luar peta kota) */}
