@@ -221,9 +221,10 @@ export function buildUrukCity(
         //  antara petak). Tanpa soilHit → seluruh dataran ladang memakai material gurun yang sama dengan arena.
         if (kd !== undefined && kd < W.FIELD_KINDS)
           return tmp.copy(cSand).multiplyScalar(1.0 + n * 0.03);
-        if (Math.abs(rr - (W.FIELD.r0 - 2.6)) < 2.2) return tmp.copy(cSand).multiplyScalar(0.97);
+        if (Math.abs(rr - (W.FIELD.r0 - 2.6)) < 2.2 && !W.inFrontSand(f, s)) return tmp.copy(cSand).multiplyScalar(0.97);
       }
-      return tmp.copy(cEarth).lerp(cSand, Math.min(1, Math.max(0, (rr - W.FLAT_R + 40) / 70)));
+      // REVISI v32: di luar tembok tanah = PASIR GURUN (dulu cincin tanah cokelat gelap mengelilingi kaki tembok)
+      return tmp.copy(cSand).multiplyScalar(0.99 + n * 0.03);
     };
     // REVISI URUK HD v4 (AKAR MASALAH TANAH BERGERIGI & BERLUBANG): dulu tiap petak grid 2.8–3.8 m dipilih utuh ke SATU
     // lapis (pasir/jalan/pelataran) dan petak di atas air dibuang → tepi jalan, cincin ubin lazuardi & tepi kanal berbentuk
@@ -287,7 +288,7 @@ export function buildUrukCity(
         //  di istana → garis ubin sejajar tembok istana & parit, simetris kiri-kanan, sama rapi dengan paving luar parit.
         vUv.set([f, sv], k * 2);
         // pasir gurun terbuka di luar tembok (bukan ladang/parit/jalan/air kota) → digambar dengan material gurun arena
-        if (Math.hypot(f, sv) > W.WALL_R + 9 && soilN === 0 && w3[1] === 0 && w3[2] === 0 && !wet)
+        if (Math.hypot(f, sv) > W.WALL_R + 5 && soilN === 0 && w3[1] === 0 && w3[2] === 0 && !wet)
           outer[k] = 1;
       }
     const idx: number[] = [],
@@ -989,6 +990,7 @@ export function buildUrukCity(
       const ditchBlocked = (f: number, s2: number) => {
         const rr = Math.hypot(f, s2),
           th = Math.atan2(s2, f);
+        if (Math.abs(th) < W.FRONT_SAND + 0.04) return true; // REVISI v32: sektor depan = pasir gurun saja
         if (f > 0 && Math.abs(s2) < 16) return true;
         for (const gt of W.GATES)
           if (!gt.main && Math.cos(th - gt.a) > 0 && Math.abs(rr * Math.sin(th - gt.a)) < gt.w + 5)
