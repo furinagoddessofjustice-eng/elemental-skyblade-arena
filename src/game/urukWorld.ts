@@ -305,13 +305,17 @@ export const PONDS = [
   { a: 4.3, d: R + 38, r: 18 },
   { a: 5.5, d: R + 85, r: 26 },
 ];
+/** REVISI v33 (AIR OASIS "TINGGAL SEPARUH"): mesh air kolam berbentuk ELIPS (lebar ×1.25 di sumbu x, jari-jari r + 6) tetapi
+ *  cekungan tanah dulu LINGKARAN r → di sisi lebar elips tanah naik menimbun air (21–35 % permukaan air hilang), dan dua
+ *  kolam dekat Uruk tertimbun lempeng tanah kota hampir seluruhnya. Kini cekungan = elips yang sama dengan air. */
+export const POND_SX = 1.25;
 export const pondAt = (x: number, z: number) => {
   let m = 0;
   for (const p of PONDS) {
     const px = Math.cos(p.a) * p.d,
       pz = Math.sin(p.a) * p.d,
-      dd = Math.hypot(x - px, z - pz);
-    m = Math.max(m, 1 - Math.min(1, Math.max(0, dd - p.r) / 22));
+      dd = Math.hypot((x - px) / POND_SX, z - pz);
+    m = Math.max(m, 1 - Math.min(1, Math.max(0, dd - (p.r + 6.5)) / 14));
   }
   return m;
 };
@@ -711,7 +715,9 @@ export interface Parcel {
 }
 /** REVISI v32 (DEPAN TEMBOK = PADANG PASIR): sektor depan kota (menghadap Arena Enkidu, ±66° dari gerbang utama) tanpa
  *  ladang, parit irigasi & tanggul — hanya pasir gurun yang menyatu dengan arena. */
-export const FRONT_SAND = 1.15;
+// REVISI v34 (LADANG DEPAN KEMBALI): sektor pasir depan dipersempit 1.15 → 0.22 rad (±13°) — hanya koridor jalan
+//  prosesi + Jembatan Utama yang tetap pasir; kiri-kanannya kembali ladang gandum (petani memanen di depan & belakang).
+export const FRONT_SAND = 0.22;
 export const inFrontSand = (f: number, s: number) => Math.abs(Math.atan2(s, f)) < FRONT_SAND;
 function fieldBlocked(f: number, s: number) {
   const r = Math.hypot(f, s),
@@ -724,9 +730,79 @@ function fieldBlocked(f: number, s: number) {
   for (const b of RIVER_BRIDGES)
     if (Math.cos(th - b.a) > 0 && Math.abs(r * Math.sin(th - b.a)) < b.w + 7) return true;
   const [x, z] = toWorld(f, s);
-  if (riverDist(x, z) < RIVER_HALF_W + 5) return true;
+  // REVISI v34 (PETAK KELEWAT KE SUNGAI): tebing sungai mulai melandai di rd < RIVER_HALF_W + 7 → petak berhenti
+  //  di tanah rata (dulu + 5 → gandum menggantung di lereng tebing / seolah masuk air)
+  if (riverDist(x, z) < RIVER_HALF_W + 10) return true;
   if (r > FLAT_R - 6) return true;
+  // REVISI v34: ladang depan tidak menimpa oase arena & kolam-kolamnya
+  if (Math.hypot(f - CITY_D, s) < R + 78) return true;
+  if (pondAt(x, z) > 0) return true;
+  if (harborAt(f, s, 6)) return true;
   return false;
+}
+
+// ---------------------------------------------------------------- REVISI v34: PELABUHAN IKAN KECIL (tepi dalam Eufrat)
+/** Dermaga bongkar ikan + lapak penjual ikan di tebing dalam sungai, antara Jembatan Utama & jembatan samping kanan.
+ *  Bingkai lokal: u = radial (menuju sungai), t = tangensial. Dermaga (pier) menjorok ke air & BISA DIINJAK. */
+export const HARBOR_A = 1.12;
+export interface HarborRect { u0: number; u1: number; t0: number; t1: number; top: number }
+let _harbor: {
+  a: number; c: number; sn: number; rb: number;
+  quay: HarborRect; piers: HarborRect[]; solids: HarborRect[]; deckY: number;
+} | null = null;
+export function harborFrame() {
+  if (_harbor) return _harbor;
+  const a = HARBOR_A, c = Math.cos(a), sn = Math.sin(a);
+  // tepi atas tebing (tanah masih rata) di sepanjang radial
+  let rb = ringR(a) - RIVER_HALF_W - 14;
+  for (let k = 0; k < 80; k++) {
+    const [x, z] = toWorld(c * rb, sn * rb);
+    if (riverDist(x, z) < RIVER_HALF_W + 7) break;
+    rb += 0.25;
+  }
+  const deckY = CY + 0.12;
+  _harbor = {
+    a, c, sn, rb, deckY,
+    quay: { u0: rb - 13, u1: rb + 3.5, t0: -14, t1: 14, top: CY + 0.06 },
+    piers: [
+      { u0: rb + 2, u1: rb + 15, t0: 0.3, t1: 3.7, top: deckY },
+      { u0: rb + 2, u1: rb + 11, t0: 8.2, t1: 10.8, top: deckY },
+    ],
+    solids: [
+      // dua lapak ikan beratap kain (meja + tiang)
+      { u0: rb - 7.4, u1: rb - 5.6, t0: -11.6, t1: -8.4, top: BLOCK },
+      { u0: rb - 7.4, u1: rb - 5.6, t0: -6.6, t1: -3.4, top: BLOCK },
+      // gudang ikan beratap alang-alang
+      { u0: rb - 12.6, u1: rb - 8.6, t0: 3, t1: 8.6, top: BLOCK },
+      // tumpukan peti & keranjang di pangkal dermaga
+      { u0: rb - 1.6, u1: rb + 0.2, t0: 4.4, t1: 6.6, top: BLOCK },
+      // rak jemur ikan
+      { u0: rb - 12.2, u1: rb - 11.4, t0: -12, t1: -4, top: BLOCK },
+    ],
+  };
+  return _harbor;
+}
+const _inR = (R0: HarborRect, u: number, t: number, pad = 0) =>
+  u >= R0.u0 - pad && u <= R0.u1 + pad && t >= R0.t0 - pad && t <= R0.t1 + pad;
+/** titik lokal kota (f,s) di area pelabuhan (dengan bantalan pad)? */
+export function harborAt(f: number, s: number, pad = 0) {
+  const H = harborFrame(), u = f * H.c + s * H.sn, t = -f * H.sn + s * H.c;
+  return _inR(H.quay, u, t, pad) || H.piers.some((p) => _inR(p, u, t, pad));
+}
+/** tinggi lantai pelabuhan pada titik dunia; NaN bila di luar pelabuhan */
+export function harborFloor(x: number, z: number): number {
+  const [f, s] = toLocal(x, z);
+  const H = harborFrame(), u = f * H.c + s * H.sn, t = -f * H.sn + s * H.c;
+  if (Math.abs(t) > 20 || u < H.quay.u0 - 1 || u > H.rb + 17) return NaN;
+  for (const q of H.solids) if (_inR(q, u, t, 0.15)) return BLOCK;
+  for (const p of H.piers) if (_inR(p, u, t)) return p.top;
+  if (_inR(H.quay, u, t)) return H.quay.top;
+  return NaN;
+}
+/** titik dunia dari koordinat pelabuhan (u radial, t tangensial) */
+export function harborPoint(u: number, t: number): [number, number] {
+  const H = harborFrame();
+  return toWorld(H.c * u - H.sn * t, H.sn * u + H.c * t);
 }
 
 // ---------------------------------------------------------------- TATA LETAK (rumah, kios, ladang, kotak tabrakan)
@@ -821,13 +897,10 @@ function buildLayout() {
         am = (a0 + a1) / 2;
       const [r0, r1] = fieldBand(b, am),
         rm = (r0 + r1) / 2;
-      const pts: [number, number][] = [
-        [rm, am],
-        [r0 + 1, a0 + 0.004],
-        [r1 - 1, a0 + 0.004],
-        [r0 + 1, a1 - 0.004],
-        [r1 - 1, a1 - 0.004],
-      ];
+      // REVISI v34: 3×3 titik (sudut + tengah sisi) → kelokan sungai di antara sudut petak ikut terdeteksi
+      const pts: [number, number][] = [];
+      for (const q of [r0 + 1, rm, r1 - 1])
+        for (const a of [a0 + 0.004, am, a1 - 0.004]) pts.push([q, a]);
       if (pts.some(([q, a]) => fieldBlocked(Math.cos(a) * q, Math.sin(a) * q))) continue;
       const kind = FIELD_PATTERN[b]![j % 6]!;
       parcels.push({ b, j, kind, r0, r1, a0, a1 });
@@ -1241,6 +1314,9 @@ export function urukSurfaceY(x: number, z: number): number {
   // REVISI v26: transisi smoothstep FLAT_R → CITY_GROUND_R (dulu patahan keras di FLAT_R → lingkar tanah luar Uruk
   //  tampak miring/terpatah di sudut tertentu)
   let y = CY + (g - CY) * sm(FLAT_R, CITY_GROUND_R, r);
+  // REVISI v33: cekungan kolam oasis tidak ditimbun lempeng tanah kota
+  const pm = r > FLAT_R - 20 ? pondAt(x, z) : 0;
+  if (pm > 0) y = y * (1 - pm) + g * pm;
   // REVISI v25 (SIMETRI MUTLAK): di dalam lingkar tembok tanah RATA SEMPURNA di CY — campuran jalan prosesi hanya di luar tembok
   if (r < WALL_R + WALL_T) return CY;
   const rm = roadMask(x, z);
@@ -1385,6 +1461,9 @@ export function exploreFloor(x: number, z: number): number {
   // REVISI v22: geladak + ramp landai di kedua ujung (tinggi mengikuti yang digambar)
   const rb = riverBridgeY(x, z);
   if (!Number.isNaN(rb)) return rb;
+  // REVISI v34: pelabuhan ikan (dermaga di atas air bisa diinjak, lapak & gudang padat)
+  const hb = harborFloor(x, z);
+  if (!Number.isNaN(hb)) return hb;
   if (riverDist(x, z) < RIVER_HALF_W + 1) return BLOCK;
   for (const p of PONDS) {
     const px = Math.cos(p.a) * p.d,
