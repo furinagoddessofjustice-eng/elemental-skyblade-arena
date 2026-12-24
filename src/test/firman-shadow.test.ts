@@ -1,6 +1,6 @@
-// REVISI v39 — Wujud bayangan Firman (Shadow of Vanitas) — rework total + lompat waktu Jelajah
+// REVISI v40 — Wujud bayangan Firman (Shadow of Vanitas) — rombak skill hitam-biru + lompat waktu Jelajah
 import { describe, expect, it } from "vitest";
-import { createGame, practiceTimeSkip, setPracticeExplore, startGame, startPractice, step, type Game, type Input } from "../game/engine";
+import { createGame, damage, practiceTimeSkip, setPracticeExplore, startGame, startPractice, step, type Game, type Input } from "../game/engine";
 import { civicHour } from "../game/urukCivic";
 import { FIRMAN_HERO, FIRMAN_SHADOW, shadowHourOk } from "../game/rules";
 import { perchY, exploreFloor, toWorld, WALL_R, CY, WALL_H, BLOCK } from "../game/urukWorld";
@@ -68,82 +68,100 @@ describe("Firman Shadow of Vanitas", () => {
     expect(sl).toBeDefined();
     expect(Math.abs(sl.yaw - g.p.yaw)).toBeLessThan(1e-6);
   });
-  it("E Golden-Trimmed Eclipse dashes with multi-hit slashes and a chain blast at the end", () => {
+  it("E Blink Backstab: appears BEHIND the enemy, cuts its back with blood, knocks it far and stuns 1 s", () => {
     const { g, input } = arena();
     const e = g.enemies[0]!;
-    press(g, input, "shadow");
-    run(g, input, FIRMAN_SHADOW.morph + 0.1);
-    e.x = g.p.x + Math.sin(g.p.yaw) * 8; e.z = g.p.z + Math.cos(g.p.yaw) * 8;
-    const hp0 = e.hp;
-    press(g, input, "skill");
-    expect(g.firman.shadow!.dash).not.toBeNull();
-    run(g, input, FIRMAN_SHADOW.e.dashT + 0.05);
-    expect(g.firman.shadow!.dash).toBeNull();
-    expect(e.hp).toBeLessThan(hp0);
-    expect(g.firman.shadow!.trails.length).toBeGreaterThan(0);
-  });
-  it("Q Blue-Flame Prison stuns, burns shields and pulls enemies to the centre", () => {
-    const { g, input } = arena();
-    const e = g.enemies[0]!;
-    e.x = g.p.x + 5; e.z = g.p.z + 6; e.freezeT = 0; e.shield = e.maxShield = 1000;
-    press(g, input, "shadow");
-    run(g, input, FIRMAN_SHADOW.morph + 0.1);
-    press(g, input, "burst");
-    const b = g.firman.shadow!.prison!;
-    expect(b).not.toBeNull();
-    expect(g.firman.chains.length).toBe(0);
-    const d0 = Math.hypot(e.x - b.x, e.z - b.z);
-    run(g, input, FIRMAN_SHADOW.prison.rise + 0.05);
-    expect(b.ids).toContain(e.id);
-    expect(e.bindT).toBeGreaterThan(0);
-    expect(e.shield).toBeLessThan(1000);
-    expect(Math.hypot(e.x - b.x, e.z - b.z)).toBeLessThanOrEqual(d0);
-  });
-  it("R Phantom Step: i-frames, reappears behind the target with a guaranteed crit", () => {
-    const { g, input } = arena();
-    const e = g.enemies[0]!;
+    e.freezeT = 0;
     e.x = g.p.x; e.z = g.p.z + 6;
     press(g, input, "shadow");
     run(g, input, FIRMAN_SHADOW.morph + 0.1);
-    g.p.iframe = 0;
-    const hp0 = e.hp;
-    press(g, input, "skill2");
-    expect(g.firman.shadow!.phantom).not.toBeNull();
-    expect(g.p.iframe).toBeGreaterThan(0);
-    run(g, input, FIRMAN_SHADOW.phantom.mist + 0.05);
+    const hp0 = e.hp, z0 = e.z;
+    press(g, input, "skill");
+    expect(g.firman.shadow!.blink).not.toBeNull();
+    run(g, input, FIRMAN_SHADOW.blink.delay + 0.05);
+    expect(g.p.z).toBeGreaterThan(z0); // muncul di BELAKANG musuh
     expect(e.hp).toBeLessThan(hp0);
-    expect(g.p.z).toBeGreaterThan(e.z); // di BELAKANG musuh
-    expect(g.firman.swordT).toBe(0);
+    expect(e.bindT).toBeGreaterThan(0.8);
+    expect(e.z - z0).toBeLessThan(-FIRMAN_SHADOW.blink.knock * 0.5); // terpental menjauh dari Firman
+    expect(g.firman.shadow!.blood.length).toBeGreaterThan(0);
   });
-  it("T Sovereign of the Blue Moon: Overdrive with long-range wave slashes and chain rain", () => {
+  it("Q Hundred Azure Threads binds enemies and lowers DEF by 70%", () => {
+    const { g, input } = arena();
+    const e = g.enemies[0]!;
+    e.x = g.p.x + 4; e.z = g.p.z + 6; e.freezeT = 0;
+    press(g, input, "shadow");
+    run(g, input, FIRMAN_SHADOW.morph + 0.1);
+    press(g, input, "burst");
+    expect(g.firman.shadow!.threads).not.toBeNull();
+    run(g, input, FIRMAN_SHADOW.thread.rise + 0.05);
+    expect(g.firman.shadow!.threads!.ids).toContain(e.id);
+    expect(e.bindT).toBeGreaterThan(0);
+    expect(e.shDefT ?? 0).toBeGreaterThan(0);
+    // DEF −70% → damage yang diterima ≈ 3,33×
+    const avg = (n: number) => { let s2 = 0; for (let i = 0; i < n; i++) { const h0 = e.hp; damage(g, e, 100, { c: 10, source: FIRMAN_HERO, reaction: false }); s2 += h0 - e.hp; } return s2 / n; };
+    const withDown = avg(200);
+    e.shDefT = 0;
+    const normal = avg(200);
+    expect(withDown / normal).toBeGreaterThan(2.8);
+    expect(g.firman.shadow!.blood.length).toBeGreaterThan(0);
+  });
+  it("R Shadow Blink Thrust is MANUAL: one press = one teleport stab, up to 10, then cooldown", () => {
+    const { g, input } = arena();
+    const e = g.enemies[0]!;
+    e.x = g.p.x; e.z = g.p.z + 5;
+    press(g, input, "shadow");
+    run(g, input, FIRMAN_SHADOW.morph + 0.1);
+    press(g, input, "skill2");
+    expect(g.firman.shadow!.stab!.n).toBe(1);
+    run(g, input, 0.5);
+    expect(g.firman.shadow!.stab!.n).toBe(1); // tidak menyerang sendiri
+    for (let i = 2; i <= 10; i++) {
+      press(g, input, "skill2");
+      run(g, input, 0.15); // tekan saat hit-stop disimpan lalu keluar → hitungan naik tepat 1 per tekan
+      expect(g.firman.shadow!.stab!.n).toBe(i);
+    }
+    run(g, input, 0.4);
+    expect(g.firman.shadow!.stab).toBeNull();
+    expect(g.heroes[FIRMAN_HERO]!.rCd).toBeGreaterThan(0);
+    expect(e.hp).toBeLessThan(e.maxHp);
+  });
+  it("T Sovereign: 15 s, dash becomes a teleport, 8-move combo with guaranteed crits", () => {
     const { g, input } = arena();
     const e = g.enemies[0]!;
     press(g, input, "shadow");
     run(g, input, FIRMAN_SHADOW.morph + 0.1);
     press(g, input, "skill3");
-    expect(g.firman.shadow!.odT).toBeGreaterThan(0);
-    run(g, input, 0.4);
-    e.x = g.p.x + Math.sin(g.p.yaw) * 14; e.z = g.p.z + Math.cos(g.p.yaw) * 14;
-    const hp0 = e.hp;
-    input.attack = true; step(g, input, 1 / 60); input.attack = false;
-    expect(g.firman.shadow!.rain.length).toBeGreaterThan(0);
-    run(g, input, 0.6);
-    expect(e.hp).toBeLessThan(hp0);
+    expect(g.firman.shadow!.odT).toBeCloseTo(FIRMAN_SHADOW.od.dur, 1);
+    run(g, input, 0.5);
+    const x0 = g.p.x, z0 = g.p.z;
+    press(g, input, "dash");
+    expect(Math.hypot(g.p.x - x0, g.p.z - z0)).toBeGreaterThan(FIRMAN_SHADOW.od.blink * 0.6); // teleport instan
+    expect(g.firman.shadow!.tele.length).toBeGreaterThan(0);
+    e.x = g.p.x + Math.sin(g.p.yaw) * 3; e.z = g.p.z + Math.cos(g.p.yaw) * 3;
+    const steps = new Set<number>();
+    input.attack = true;
+    for (let i = 0; i < 400 && steps.size < 8; i++) { step(g, input, 1 / 60); const sl = g.firman.shadow!.slashes.at(-1); if (sl && sl.k >= 10) steps.add(sl.k); }
+    input.attack = false;
+    expect(steps.size).toBe(8);
+    expect(e.hp).toBeLessThan(e.maxHp);
+    expect(g.firman.shadow!.blood.length).toBeGreaterThan(0);
   });
-  it("F Eclipse Blue Atomic: 5 s dome, then 1,000,000 true damage to every enemy on the map", () => {
+  it("F Obsidian Blue Atomic: 3 s barrier, then 100,000,000 true damage to every enemy on the map", () => {
     const { g, input } = arena();
     const far = g.enemies[0]!;
     far.x = g.p.x + 90; far.z = g.p.z;
     far.shield = 1e9; // perisai pun ditembus
-    for (const e of g.enemies) { e.hp = e.maxHp = 5e6; }
+    for (const e of g.enemies) { e.hp = e.maxHp = 5e8; }
     press(g, input, "shadow");
     run(g, input, FIRMAN_SHADOW.morph + 0.1);
     press(g, input, "skill4");
     expect(g.firman.shadow!.atomic).not.toBeNull();
+    expect(g.sfx).toContain("shadow_barrier");
     run(g, input, FIRMAN_SHADOW.ult.dome - 0.2);
-    expect(far.hp).toBe(5e6);
+    expect(far.hp).toBe(5e8);
     run(g, input, 0.4);
-    expect(5e6 - far.hp).toBe(FIRMAN_SHADOW.ult.dmg);
+    expect(5e8 - far.hp).toBe(FIRMAN_SHADOW.ult.dmg);
+    expect(FIRMAN_SHADOW.ult.dmg).toBe(100_000_000);
     run(g, input, FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail + 0.2);
     expect(g.firman.shadow!.atomic).toBeNull();
   });
