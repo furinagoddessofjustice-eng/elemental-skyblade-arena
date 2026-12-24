@@ -24,6 +24,11 @@ import {
   toLocal,
   toWorld,
   urukLayout,
+  harborFrame,
+  setBoatRide,
+  boatRide,
+  boatDock,
+  BOAT_DECK_Y,
 } from "./urukWorld";
 import {
   loadRomance,
@@ -113,7 +118,7 @@ export const CIVIC = {
 } as const;
 
 export type QuestId =
-  "vendor" | "farmer" | "fisher" | "siduri" | "bakery" | "letter" | "water" | "torch" | "weave";
+  "vendor" | "farmer" | "fisher" | "siduri" | "bakery" | "letter" | "water" | "torch" | "weave" | "boat";
 /** REVISI v28: semua quest harian (urutan = urutan simpan) */
 export const QUEST_IDS: readonly QuestId[] = [
   "vendor",
@@ -125,6 +130,7 @@ export const QUEST_IDS: readonly QuestId[] = [
   "water",
   "torch",
   "weave",
+  "boat",
 ];
 export type Wanted = 0 | 1 | 2 | 3;
 /** pose kerja karakter saat menjalankan quest */
@@ -334,6 +340,18 @@ export interface Resident {
 }
 /** REVISI v28: titik tepi sungai untuk memancing — 2.2 m dari bibir air (dulu 4.5 m → pelampung jatuh di tanah) */
 export const FISH_BANK = RIVER_HALF_W + 2.2;
+/** REVISI v35: titik ikan kerja perahu malam (sudut cincin Sungai Eufrat) — tersebar jauh di sepanjang sungai */
+export const BOAT_SPOTS = [2.55, 1.75, 1.02] as const;
+/** REVISI v35: jam buka kerja perahu malam */
+export const boatOpen = (hour: number) => hour >= 18 || hour < 6;
+const riverSpot = (a: number): [number, number] => {
+  const r = ringR(a) - 3;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+};
+const harborLocal = (u: number, t: number): [number, number] => {
+  const H = harborFrame();
+  return [H.c * u - H.sn * t, H.sn * u + H.c * t];
+};
 export function civicPlaces() {
   if (_places) return _places;
   const LY = urukLayout();
@@ -448,6 +466,34 @@ export function civicPlaces() {
       workT: 4,
       reward: 40,
       carry: ["rod", "fish", "fish", "fish"],
+    },
+    // REVISI v35: KERJA MALAM NELAYAN PERAHU — naik perahu juragan di dermaga utama pelabuhan (dekat gerbang samping),
+    //  berlayar ke 3 titik ikan di sepanjang Sungai Eufrat, tebar jala, lalu kembali bongkar ikan di dermaga.
+    //  Hanya buka malam hari (18.00–06.00).
+    {
+      id: "boat",
+      name: "Nelayan Perahu Malam",
+      giver: "Juragan Perahu Lugal-banda",
+      at: harborLocal(harborFrame().rb - 3.2, -1.6),
+      steps: [
+        harborLocal(harborFrame().piers[0]!.u1 - 1.4, (harborFrame().piers[0]!.t0 + harborFrame().piers[0]!.t1) / 2),
+        riverSpot(BOAT_SPOTS[0]!),
+        riverSpot(BOAT_SPOTS[1]!),
+        riverSpot(BOAT_SPOTS[2]!),
+        (() => {
+          const [x, z] = boatDock();
+          return toLocal(x, z);
+        })(),
+      ],
+      stepLabel: "Berlayar & menebar jala",
+      hint: "Naik perahu di ujung dermaga, dayung menyusuri Sungai Eufrat ke pilar cahaya & tebar jala, lalu bongkar ikan di dermaga",
+      workLabel: "Menebar & menarik jala…",
+      work: "fish",
+      works: ["give", "fish", "fish", "fish", "drop"],
+      workT: 4.5,
+      reward: 90,
+      rep: 2,
+      carry: [null, "rod", "fish", "fish", "fish", "fish"],
     },
     {
       id: "siduri",
@@ -722,6 +768,8 @@ export const civicView: {
   dating: string[];
   /** REVISI v31: jam kota (0..24) selama Jelajah — −1 = tidak menjelajah (langit ikut pengaturan cuaca) */
   hour: number;
+  /** REVISI v35: pemain sedang naik perahu kerja malam (posisi & arah perahu) */
+  boat: { x: number; z: number; yaw: number } | null;
 } = {
   guards: [],
   enk: null,
@@ -742,6 +790,7 @@ export const civicView: {
   rom: null,
   dating: [],
   hour: -1,
+  boat: null,
 };
 
 const _rp = blankPose();
@@ -1149,6 +1198,12 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
     teleYaw: null,
   };
   const { x, z } = inp;
+  // REVISI v35: pengaman perahu — quest perahu batal/dihukum → turun ke dermaga; quest perahu tanpa perahu → ulang naik
+  if (boatRide() && !(c.quest?.id === "boat" && c.quest.i >= 1 && c.quest.i < questDef("boat").steps.length)) {
+    setBoatRide(false);
+    out.tele = W2(questDef("boat").steps[0]!);
+  } else if (!boatRide() && c.quest?.id === "boat" && c.quest.i >= 1 && c.quest.i < questDef("boat").steps.length)
+    c.quest.i = 0;
   // REVISI v28: layar transisi MASUK / KELUAR RUMAH (gelap ±0.4 dtk → pindah → terang ±0.4 dtk)
   if (c.trans) {
     const tr = c.trans;
@@ -1348,6 +1403,20 @@ export function civicStep(c: CivicState, inp: CivicInput, dt: number): CivicOut 
         c.quest.i < q.steps.length
           ? `${q.stepLabel.toUpperCase()} ${c.quest.i}/${q.steps.length} — LANJUT KE PILAR CAHAYA BERIKUTNYA`
           : `TUGAS SELESAI — KEMBALI KE ${q.giver.toUpperCase()}`;
+      // REVISI v35: kerja perahu malam — naik perahu (langkah 1) & turun di dermaga (langkah terakhir)
+      if (q.id === "boat" && c.quest.i === 1) {
+        setBoatRide(true);
+        const [bx, bz] = boatDock();
+        out.tele = [bx, bz];
+        out.teleY = BOAT_DECK_Y;
+        out.teleYaw = riverYaw(bx, bz) + Math.PI / 2;
+        out.banner = "NAIK PERAHU — DAYUNG KE PILAR CAHAYA DI SUNGAI EUFRAT & TEBAR JALA (1/3)";
+      } else if (q.id === "boat" && c.quest.i === q.steps.length) {
+        setBoatRide(false);
+        out.tele = W2(q.steps[0]!);
+        out.teleY = null;
+        out.banner = `IKAN DIBONGKAR DI DERMAGA — KEMBALI KE ${q.giver.toUpperCase()}`;
+      }
     } else if (!c.quest) c.work = null;
   } else if (c.quest && !c.punish) {
     // progres quest: tiba di titik tugas → mulai bekerja
@@ -1427,6 +1496,8 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (!near(q.at, x, z)) continue;
     if (c.quest?.id === q.id) continue;
     if (questDoneToday(c, q.id)) o.push({ id: "none", label: `${q.giver}: SUDAH CUKUP HARI INI` });
+    else if (q.id === "boat" && !boatOpen(civicHour(c)))
+      o.push({ id: "none", label: `${q.giver.toUpperCase()}: PERAHU BERANGKAT MALAM (18.00–06.00)` });
     else if (!c.quest && c.wanted === 0)
       o.push({ id: `quest:${q.id}`, label: `KERJA: ${q.name.toUpperCase()} (+${q.reward})` });
   }
@@ -1873,7 +1944,9 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   const V = civicView;
   V.me = [x, z];
   V.hour = c ? civicHour(c) : -1;
+  V.boat = c && boatRide() ? { x, z, yaw } : null;
   if (!c) {
+    setBoatRide(false);
     V.guards = [];
     V.enk = V.gil = null;
     V.house = V.seller = null;
