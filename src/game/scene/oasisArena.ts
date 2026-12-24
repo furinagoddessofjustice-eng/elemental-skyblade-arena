@@ -11,6 +11,7 @@
 //  • Langit: bintang dengan ukuran/kecerahan alami (sedikit bintang terang, banyak bintang redup), warna
 //    suhu bintang (biru-putih → kuning-jingga), berkelip pelan, Bima Sakti berawan dengan jalur debu gelap,
 //    cahaya langit (airglow) di cakrawala, bulan sabit dengan bayangan kawah & cahaya bumi, meteor sesekali.
+import { shadowSky } from "../shadowSky";
 import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { sceneDetail } from "../settings";
@@ -52,6 +53,22 @@ function medallionTexture() {
   }
   g.beginPath(); g.arc(0, 0, 46, 0, Math.PI * 2); g.globalAlpha = 0.6; g.fill(); g.globalAlpha = 1;
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
+}
+/** REVISI v38: bulan PURNAMA BIRU (wujud bayangan Firman) — piringan penuh, maria biru tua, halo biru lembut (tak menyilaukan) */
+function blueMoonTexture() {
+  const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d")!;
+  const g = x.createRadialGradient(c, c, c * 0.36, c, c, c); g.addColorStop(0, "rgba(120,180,255,0.42)"); g.addColorStop(0.45, "rgba(70,130,255,0.14)"); g.addColorStop(1, "rgba(40,90,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const R0 = c * 0.42;
+  const mg = x.createRadialGradient(c - 36, c - 30, 10, c, c, R0); mg.addColorStop(0, "#e6f2ff"); mg.addColorStop(0.6, "#9cc6ff"); mg.addColorStop(1, "#5d8ff0");
+  x.fillStyle = mg; x.beginPath(); x.arc(c, c, R0, 0, TAU); x.fill();
+  const r = rng(91);
+  x.save(); x.beginPath(); x.arc(c, c, R0, 0, TAU); x.clip();
+  for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * R0 * 0.7, rr = 16 + r() * 36; x.fillStyle = `rgba(30,60,150,${0.16 + r() * 0.16})`; x.beginPath(); x.ellipse(c + Math.cos(a) * d, c + Math.sin(a) * d, rr, rr * (0.7 + r() * 0.3), r() * 3, 0, TAU); x.fill(); }
+  for (let i = 0; i < 46; i++) { const a = r() * TAU, d = r() * R0 * 0.92, rr = 2 + r() * 6; x.strokeStyle = "rgba(40,70,160,0.32)"; x.lineWidth = 1.2; x.beginPath(); x.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, rr, 0, TAU); x.stroke(); }
+  x.restore();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function moonTexture() {
   const S = 512, c = S / 2, cv = document.createElement("canvas"); cv.width = cv.height = S;
@@ -1234,6 +1251,10 @@ export function createOasisArena(R: number) {
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTexture(), transparent: true, depthWrite: false, fog: false }));
   moon.position.set(-190, 250, -600); moon.scale.setScalar(260); group.add(moon);
   const moonLight = new THREE.DirectionalLight(0xb8c8ff, 0.55); moonLight.position.set(-320, 330, -560); group.add(moonLight);
+  // REVISI v38: bulan purnama biru (wujud bayangan Firman) — sprite terpisah, bulan biasa memudar
+  const blueMoon = new THREE.Sprite(new THREE.SpriteMaterial({ map: blueMoonTexture(), transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  blueMoon.position.set(-190, 250, -600); blueMoon.scale.setScalar(300); blueMoon.visible = false; group.add(blueMoon);
+  const SH_TOP = new THREE.Color(0x03081e), SH_MID = new THREE.Color(0x0b2160), SH_BOT = new THREE.Color(0x173a86), SH_FOG = new THREE.Color(0x0a1a44), SH_HEMI = new THREE.Color(0x4f7fd8), SH_DL = new THREE.Color(0x7fb0ff), SH_BLK = new THREE.Color(0x000004);
   // REVISI v20: matahari (cahaya mekar lembut di atas piringan langit)
   const sunGlow = glowSprite(0xffe2a8, 1, 0.8); sunGlow.material.fog = false; sunGlow.scale.set(170, 170, 1); group.add(sunGlow);
   // ---- REVISI v20: HUJAN (garis tetes mengikuti kamera, dihitung di GPU) + kilat
@@ -1278,7 +1299,12 @@ export function createOasisArena(R: number) {
   });
   let firesShown = true;
   const nightBasic: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
-  group.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.material.vertexColors && o.geometry.getAttribute("colorDay") === undefined) {
+  // REVISI v38 (PASIR GURUN GELAP SAAT SIANG): setelah splitForCulling, mesh induk gurun tinggal cangkang TANPA atribut
+  //  (tanpa colorDay) tetapi masih memakai material pasir yang SAMA → dulu ikut dianggap "jendela kota" dan warna
+  //  materialnya diredupkan ke 25% tiap siang. Material yang dipakai mesh ber-colorDay (pasir/gunung) kini dikecualikan.
+  const dualMats = new Set<THREE.Material>();
+  group.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry.getAttribute("colorDay") !== undefined) dualMats.add(o.material as THREE.Material); });
+  group.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.material.vertexColors && !dualMats.has(o.material) && o.geometry.getAttribute("position") !== undefined && o.geometry.getAttribute("colorDay") === undefined) {
     // jendela kota menyala (satu-satunya MeshBasic berwarna-titik tanpa colorDay di grup ini)
     nightBasic.push({ m: o.material, c: o.material.color.clone() });
   } });
@@ -1335,6 +1361,7 @@ export function createOasisArena(R: number) {
   // REVISI v25 (ZERO-ALLOCATION): daftar kunci transisi dibuat SEKALI (dulu array baru disusun tiap frame → GC tersendat)
   const COL_KEYS = [...keys, "sun", "tint"] as const;
   const NUM_KEYS = ["hemiInt", "dlInt", "near", "far", "day", "night", "gold", "sunVis", "star", "rain", "fogK", "haze", "city", "lit"] as const;
+  const shTmp = new THREE.Color();
   let lastT = -1, first = true, flashV = 0, nextFlash = 4, lastCity = -1, lastLit = -1;
   return { group, theme,
     /** t = waktu scene; cam = posisi kamera (untuk hujan); mode = pilihan waktu (-1 otomatis). */
@@ -1350,7 +1377,7 @@ export function createOasisArena(R: number) {
       // REVISI JELAJAH URUK: langit, bintang, bulan & matahari ikut kamera (tak "menabrak" kubah saat jalan jauh), kota hidup
       if (cam) {
         skyDome.position.set(cam.x, 0, cam.z); sky.position.set(cam.x, 0, cam.z);
-        moon.position.set(-190 + cam.x, 250, -600 + cam.z);
+        moon.position.set(-190 + cam.x, 250, -600 + cam.z); blueMoon.position.set(-190 + cam.x, 250, -600 + cam.z);
       }
       if (cam) bridgeCam.copy(cam);
       city.update(t, dt, cam ?? null);
@@ -1360,6 +1387,16 @@ export function createOasisArena(R: number) {
       starVis = Q.star; mw.mat.uniforms["uVis"]!.value = Q.star; stars.mat.uniforms["uVis"]!.value = Q.star; stars.pts.visible = mw.mesh.visible = Q.star > 0.01;
       moon.material.opacity = (1 - sm(0.0, 0.22, Q.sunDir.y)) * (1 - Q.rain * 0.9) * (1 - Q.fogK * 0.6); moon.visible = moon.material.opacity > 0.01;
       moonLight.intensity = 0.55 * Q.night * (1 - Q.rain * 0.7);
+      // REVISI v38: wujud bayangan Firman → langit malam biru indah + bulan purnama biru (cukup gelap untuk bersembunyi)
+      const shK = shadowSky.k, shD = shadowSky.dark, shF = shadowSky.flash;
+      if (shK > 0.002 || shD > 0.002 || shF > 0.002) {
+        moon.material.opacity *= 1 - shK; moon.visible = moon.material.opacity > 0.01;
+        blueMoon.material.opacity = shK * (1 - Q.rain * 0.6) * (1 - shD * 0.85); blueMoon.visible = blueMoon.material.opacity > 0.01;
+        SU.uTop.value.lerp(SH_TOP, shK * 0.75); SU.uMid.value.lerp(SH_MID, shK * 0.65); SU.uBot.value.lerp(SH_BOT, shK * 0.55);
+        SU.uTop.value.lerp(SH_BLK, shD * 0.9); SU.uMid.value.lerp(SH_BLK, shD * 0.85); SU.uBot.value.lerp(SH_BLK, shD * 0.75);
+        moonLight.color.setHex(0xb8c8ff).lerp(SH_DL, shK); moonLight.intensity = (0.55 + 0.2 * shK) * Q.night * (1 - Q.rain * 0.7) * (1 - shD * 0.8) + shF * 3;
+        SU.uFlash.value = Math.max(SU.uFlash.value, shF * 0.9);
+      } else if (blueMoon.visible) { blueMoon.visible = false; moonLight.color.setHex(0xb8c8ff); }
       sunGlow.position.copy(Q.sunDir).multiplyScalar(820); if (cam) { sunGlow.position.x += cam.x; sunGlow.position.z += cam.z; } sunGlow.material.opacity = Q.sunVis * 0.55; sunGlow.material.color.copy(Q.sun); sunGlow.visible = Q.sunVis > 0.01;
       // tanah, gunung, air
       U.uDay.value = Q.day; U.uTint.value.copy(Q.tint); // gunung jauh menyatu ke warna cakrawala (tak jadi siluet gelap saat hujan/kabut); campuran terjadi SETELAH konversi
@@ -1390,6 +1427,17 @@ export function createOasisArena(R: number) {
       theme.skyBot = Q.bot.getHex(); theme.skyMid = Q.mid.getHex(); theme.skyTop = Q.top.getHex(); theme.cloud = Q.cloud.getHex(); theme.fog = Q.fog.getHex(); theme.sun = Q.sun.getHex();
       theme.hemiSky = Q.hs.getHex(); theme.hemiGnd = Q.hg.getHex(); theme.dlCol = Q.dl.getHex(); theme.hemiInt = Q.hemiInt + flashV * 0.6; theme.dlInt = Q.dlInt;
       theme.fogNear = Q.near; theme.fogFar = Q.far; theme.lightDir.copy(Q.lightDir); theme.rain = Q.rain; theme.fogK = Q.fogK;
+      if (shK > 0.002 || shD > 0.002 || shF > 0.002) {
+        // biru lembut, sedikit lebih redup dari malam biasa (bayang-bayang lebih pekat) · kubah Azure: gelap gulita · ledakan: kilat biru-putih
+        shTmp.setHex(theme.skyTop).lerp(SH_TOP, shK * 0.75).lerp(SH_BLK, shD * 0.9); theme.skyTop = shTmp.getHex();
+        shTmp.setHex(theme.skyMid).lerp(SH_MID, shK * 0.65).lerp(SH_BLK, shD * 0.85); theme.skyMid = shTmp.getHex();
+        shTmp.setHex(theme.skyBot).lerp(SH_BOT, shK * 0.55).lerp(SH_BLK, shD * 0.75); theme.skyBot = shTmp.getHex();
+        shTmp.setHex(theme.fog).lerp(SH_FOG, shK * 0.6).lerp(SH_BLK, shD * 0.8); theme.fog = shTmp.getHex();
+        shTmp.setHex(theme.hemiSky).lerp(SH_HEMI, shK * 0.6); theme.hemiSky = shTmp.getHex();
+        shTmp.setHex(theme.dlCol).lerp(SH_DL, shK * 0.7); theme.dlCol = shTmp.getHex();
+        theme.hemiInt = theme.hemiInt * (1 - 0.12 * shK) * (1 - 0.75 * shD) + shF * 2.4;
+        theme.dlInt = theme.dlInt * (1 - 0.1 * shK) * (1 - 0.8 * shD) + shF * 2;
+      }
     } };
 }
 
