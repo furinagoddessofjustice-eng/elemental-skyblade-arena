@@ -1,5 +1,7 @@
+// FILE: src/game/urukCivic.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // REVISI v26 — KEHIDUPAN KOTA URUK (mode Jelajah): emas/shekel, status buronan, hukuman Penjaga → Enkidu → Gilgamesh,
 //  quest kerja harian & rumah pribadi. SIMULASI MURNI (tanpa three.js) → bisa diuji; disimpan 100% offline (localStorage).
+import { jobHoursLabel, jobOpen } from "./urukSchedule";
 import { residentPose, blankPose, type ResidentPlan, type ResidentPose } from "./urukRoutes";
 import {
   BLOCK,
@@ -342,8 +344,8 @@ export interface Resident {
 export const FISH_BANK = RIVER_HALF_W + 2.2;
 /** REVISI v35: titik ikan kerja perahu malam (sudut cincin Sungai Eufrat) — tersebar jauh di sepanjang sungai */
 export const BOAT_SPOTS = [2.55, 1.75, 1.02] as const;
-/** REVISI v35: jam buka kerja perahu malam */
-export const boatOpen = (hour: number) => hour >= 18 || hour < 6;
+/** REVISI v35: jam buka kerja perahu malam — REVISI v36: ikut jadwal nelayan (19.00–07.00, urukSchedule.ts) */
+export const boatOpen = (hour: number) => jobOpen("fish", hour);
 const riverSpot = (a: number): [number, number] => {
   const r = ringR(a) - 3;
   return [Math.cos(a) * r, Math.sin(a) * r];
@@ -469,7 +471,7 @@ export function civicPlaces() {
     },
     // REVISI v35: KERJA MALAM NELAYAN PERAHU — naik perahu juragan di dermaga utama pelabuhan (dekat gerbang samping),
     //  berlayar ke 3 titik ikan di sepanjang Sungai Eufrat, tebar jala, lalu kembali bongkar ikan di dermaga.
-    //  Hanya buka malam hari (18.00–06.00).
+    //  Hanya buka malam hari (REVISI v36: 19.00–07.00, ikut jadwal nelayan).
     {
       id: "boat",
       name: "Nelayan Perahu Malam",
@@ -733,6 +735,9 @@ export type HeroPose =
   | "fill"
   | "light"
   | "gather"
+  /** REVISI v36: duduk mendayung di perahu kerja malam & duduk menebar jala (bukan berjalan / memancing) */
+  | "row"
+  | "net"
   | null;
 export const civicView: {
   /** semua penjaga/prajurit pengejar & penahan (run < 0 = berdiri menahan) */
@@ -1497,7 +1502,7 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (c.quest?.id === q.id) continue;
     if (questDoneToday(c, q.id)) o.push({ id: "none", label: `${q.giver}: SUDAH CUKUP HARI INI` });
     else if (q.id === "boat" && !boatOpen(civicHour(c)))
-      o.push({ id: "none", label: `${q.giver.toUpperCase()}: PERAHU BERANGKAT MALAM (18.00–06.00)` });
+      o.push({ id: "none", label: `${q.giver.toUpperCase()}: PERAHU BERANGKAT MALAM (${jobHoursLabel("fish")})` });
     else if (!c.quest && c.wanted === 0)
       o.push({ id: `quest:${q.id}`, label: `KERJA: ${q.name.toUpperCase()} (+${q.reward})` });
   }
@@ -2017,7 +2022,9 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   else if (c.work) {
     pose = c.work.kind;
     k = c.work.t / c.work.dur;
-  }
+    // REVISI v36: di atas perahu kerja malam → menebar jala sambil duduk (bukan joran)
+    if (pose === "fish" && boatRide()) pose = "net";
+  } else if (boatRide()) pose = "row"; // REVISI v36: duduk mendayung, tidak lagi berjalan kaki di atas perahu
   const carry = pn ? null : carryOf(c);
   if (!pose && carry === "crate") pose = "carry";
   if (!pose && carry === "tray") pose = "tray";
