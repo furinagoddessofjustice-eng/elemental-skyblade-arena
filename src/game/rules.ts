@@ -1407,6 +1407,45 @@ export const FIRMAN = {
   /** berpelukan lalu 3 serangan bersama. */
   lovers: { cd: 25, hug: 1.5, gap: 0.62, hits: [900, 1100, 1800] as const, r: [8, 9, 12] as const },
 };
+/**
+ * REVISI v38 — WUJUD BAYANGAN FIRMAN "SHADOW OF VANITAS" (tombol khusus V / ikon bulan biru).
+ *  Hanya bisa dibuka 17.00–05.00 (jam game); fajar tiba → wujud kembali sendiri. Grimoire terbuka, bulan purnama biru.
+ *  - Pasif: di Uruk bisa TERBANG tinggi & berdiri di tempat tinggi mana pun (atap, tembok, puncak ziggurat, udara).
+ *  - Serang biasa "Shadow-Curse Blade": 3 tebasan bayangan + tusukan gelombang sihir; hit ke-4 = tanda Azure Malnomen.
+ *  - E "Malnomen Slash": melesat lurus, jejak rantai biru meledak 1 dtk kemudian, kroco ditarik ke jalur.
+ *  - R "Chains of the Blue Moon": puluhan rantai spektral mengikat semua musuh sekitar + DEF tersedot.
+ *  - T "Phantom Slime Mirage": jadi kabut (kebal), muncul di belakang target, tebasan silang (kritikal bila counter).
+ *  - F "Grimoire Overdrive: Azure Mist": kecepatan serang naik, tebasan lebih jauh, tiap tebasan memanggil hujan jarum.
+ *  - Q "I Am... Azure Atomic": kubah mantra seluas kota Uruk 5 dtk → ledakan atom biru 3 dtk, 1.000.000 TRUE DAMAGE.
+ */
+export const FIRMAN_SHADOW = {
+  /** jam buka (≥ from ATAU < to) */
+  hours: { from: 17, to: 5 },
+  /** durasi animasi berubah wujud (grimoire terbuka) */
+  morph: 1.2,
+  toggleCd: 3,
+  atk: { dmg: [210, 225, 245, 420] as const, dur: [0.3, 0.3, 0.32, 0.52] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.6, markT: 4, markSlow: 4, markCdCut: 0.6 },
+  e: { len: 18, w: 2.2, dmg: 520, boom: 900, delay: 1, pull: 10, dashT: 0.18 },
+  r: { range: 26, root: 4, tick: 0.5, dps: 90, defDown: 0.5, chains: 36 },
+  t: { mist: 0.45, iframe: 0.7, dmg: 1350, range: 20 },
+  f: { dur: 10, atkSpd: 1.45, range: 1.4, needles: 6, needleDmg: 120, needleR: 2.2 },
+  q: { dome: 5, blast: 3, tail: 0.8, dmg: 1_000_000, r: 240, slowmo: 0 },
+  cd: { e: 5, r: 12, t: 6, f: 18, q: 30 },
+  fly: { climb: 14, max: 140, roofPad: 0.05 },
+};
+export const FIRMAN_SHADOW_NAMES = {
+  atk: "Shadow-Curse Blade",
+  e: "Malnomen Slash",
+  r: "Chains of the Blue Moon",
+  t: "Phantom Slime Mirage",
+  f: "Grimoire Overdrive: Azure Mist",
+  q: "I Am... Azure Atomic",
+};
+/** jam game boleh berubah wujud? (17.00–05.00) */
+export function shadowHourOk(hour: number) {
+  const h = ((hour % 24) + 24) % 24;
+  return h >= FIRMAN_SHADOW.hours.from || h < FIRMAN_SHADOW.hours.to;
+}
 /** HERO BARU: Xbalaque — Penguasa Api Purba (Pyro), petarung tangan kosong suku Natlan. */
 export const XBAL_HERO = 10;
 /**
