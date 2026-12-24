@@ -895,6 +895,15 @@ export function ExploreHud({ e }: { e: NonNullable<PracticeHud["explore"]> }) {
           )}
         </div>
       )}
+      {/* REVISI v32: penghuni terdekat — pekerjaan & kegiatannya (jadwal harian) */}
+      {cv?.near && (
+        <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-56 -translate-y-full rounded-lg border border-[#ffd27a]/40 bg-[#1f160b]/80 px-2.5 py-1 text-[10px] text-primary-foreground shadow-lg backdrop-blur-sm">
+          <p className="font-display font-black tracking-wider text-[#ffe08a]">{cv.near.name}</p>
+          <p className="text-primary-foreground/80">
+            {L(cv.near.role)} · {L(cv.near.doing)}
+          </p>
+        </div>
+      )}
       {/* REVISI v30: status hubungan target terdekat — kartu kecil di atas tombol aksi (landscape HP) */}
       {cv?.rel && (
         <div className="explore-rel pointer-events-none absolute inset-x-0 z-30 mx-auto w-56 rounded-xl border border-[#ff9ac0]/50 bg-[#2a0f1c]/85 px-2.5 py-1.5 text-[10px] text-primary-foreground shadow-xl backdrop-blur-sm">
