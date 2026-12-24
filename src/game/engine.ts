@@ -136,6 +136,7 @@ import {
   ENKIDU_BOSS,
   bossesBefore,
 } from "./rules";
+import { FIRMAN_ONLY_TEXT, urukHero } from "./urukRomance";
 import {
   enkEscImpact,
   enkEscOff,
@@ -12196,7 +12197,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   if (stunnedByQin) inp.attack = false;
   g.exSkill = !!g.explore && (skill || burst || skill2 || skill3 || skill4);
   g.civicAtk = !!g.explore && inp.attack;
-  const sw = inp.switchTo;
+  let sw = inp.switchTo;
   inp.skill = inp.burst = inp.dash = false;
   inp.skill2 = false;
   inp.skill3 = false;
@@ -12261,7 +12262,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   }
   // Excalibur: selama ulti Arthur terkunci di tempat (tidak bisa jalan/geser/ganti hero)
   g.loversCd = max0(g.loversCd - dt);
-  if (loversIn) startLovers(g);
+  if (loversIn && !g.explore) startLovers(g);
   const arthurLocked =
     (g.active === 5 && (g.heroes[5]?.qT ?? 0) > 0) ||
     (g.active === FIRMAN_HERO && !!g.firman.jet) ||
@@ -12273,6 +12274,13 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
 
   // Ganti hero: permintaan yang datang saat cooldown / animasi terkunci DISIMPAN sebentar (bukan dibuang),
   // jadi tombol hero tidak terasa "macet" — hero langsung berganti begitu boleh.
+  // REVISI v30: KUNCI MC — selama Jelajah & aktivitas kota Uruk karakter aktif selalu FIRMAN (ganti hero ditolak)
+  if (g.explore) {
+    if (sw >= 0 && sw !== FIRMAN_HERO) g.banner = { text: FIRMAN_ONLY_TEXT.toUpperCase(), t: 1.6 };
+    sw = -1;
+    g.switchQ = null;
+    g.active = urukHero(g.active, true);
+  }
   if (sw >= 0) {
     if (g.heroLocked[sw])
       g.banner = { text: `GILGAMESH TERKUNCI — TAKLUKKAN LANTAI ${SECRET_STAGE}`, t: 1.6 };
@@ -17592,6 +17600,7 @@ function updatePractice(g: Game, dt: number) {
 }
 // Gilgamesh (AI) vs Enkidu (AI). Pemain hanya menonton; HP keduanya sama tebal, pemenang tak menentu.
 /** keluar dari arena & jalan-jalan bebas sampai batas padang pasir dan Sungai Eufrat. */
+let preExploreHero = -1;
 export function setPracticeExplore(g: Game, on: boolean) {
   const pr = g.practice;
   if (!pr || !!g.explore === on) return;
@@ -17611,10 +17620,16 @@ export function setPracticeExplore(g: Game, on: boolean) {
     urukLayout();
     g.civic = newCivic();
     g.civicLock = false;
+    // REVISI v30: masuk Uruk → Firman jadi MC (hero sebelumnya dikembalikan saat keluar Jelajah)
+    preExploreHero = g.active;
+    g.switchQ = null;
+    g.active = FIRMAN_HERO;
     g.banner = { text: "JELAJAH URUK — IKUTI JALAN PROSESI KE GERBANG ISHTAR", t: 3.2 };
     sfx(g, "switch");
   } else {
     if (g.civic) saveCivic(g.civic);
+    if (preExploreHero >= 0 && g.heroes[preExploreHero] && !g.heroLocked[preExploreHero]) g.active = preExploreHero;
+    preExploreHero = -1;
     g.civic = null;
     g.civicLock = false;
     civicSyncView(null, 0, 0, 0);
