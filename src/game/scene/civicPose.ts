@@ -1,3 +1,4 @@
+// FILE: src/game/scene/civicPose.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // REVISI v27 — POSE KEHIDUPAN KOTA untuk karakter pemain di Jelajah Uruk:
 //  memikul peti dagangan di atas kepala, memanggul ikat gandum di bahu, membungkuk memotong gandum dengan sabit,
 //  memancing dengan joran (tali + pelampung + ikan tertangkap), membawa TALAM BESAR berisi hidangan, menurunkan peti,
@@ -248,7 +249,70 @@ function buildProps() {
       put(L, sph(0.07, 10, 8), 0x8a5a2a, [-0.16, -0.08, 0.1], [0, 0, 0], [1, 1.2, 1]);
     }),
   );
+  // REVISI v36: JALA TEBAR bundar (kubah jaring berpemberat + tali) & 2 DAYUNG untuk kerja perahu malam (duduk)
+  const netTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    g.strokeStyle = "rgba(236,226,196,0.95)";
+    g.lineWidth = 2;
+    for (let i = -128; i <= 256; i += 11) {
+      g.beginPath();
+      g.moveTo(i, 0);
+      g.lineTo(i + 128, 128);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(i, 128);
+      g.lineTo(i + 128, 0);
+      g.stroke();
+    }
+    const t2 = new THREE.CanvasTexture(c);
+    t2.wrapS = t2.wrapT = THREE.RepeatWrapping;
+    t2.repeat.set(3, 3);
+    t2.colorSpace = THREE.SRGBColorSpace;
+    return t2;
+  })();
+  const net = new THREE.Group();
+  {
+    const bag = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 20, 6, 0, PI * 2, PI / 2, PI / 2),
+      new THREE.MeshLambertMaterial({ map: netTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, color: 0xd8ccaa, depthWrite: false }),
+    );
+    bag.scale.set(1, 0.35, 1);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 4, 28), new THREE.MeshLambertMaterial({ color: 0x7a6a4a }));
+    rim.rotation.x = PI / 2;
+    const sinkers = mk(
+      G((L) => {
+        for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * PI * 2;
+          put(L, sph(0.045, 6, 4), 0x5a5048, [Math.cos(a), 0, Math.sin(a)]);
+        }
+      }),
+    );
+    sinkers.visible = true;
+    const catchFish = mk(
+      G((L) => {
+        for (let k = 0; k < 8; k++) {
+          const a = k * 2.3;
+          put(L, sph(0.09, 8, 6), 0xb9c6cf, [Math.cos(a) * 0.3, -0.22, Math.sin(a) * 0.3], [0, a, 0], [0.55, 0.7, 2]);
+        }
+      }),
+    );
+    catchFish.name = "catch";
+    net.add(bag, rim, sinkers, catchFish);
+    net.visible = false;
+  }
+  const oarGeo = G((L) => {
+    put(L, cyl(0.03, 0.03, 2.4, 6), 0x7a5432, [0, -1.2, 0]);
+    put(L, new THREE.BoxGeometry(0.05, 0.62, 0.2), 0x8a6440, [0, -2.35, 0]);
+    put(L, cyl(0.04, 0.04, 0.22, 6), 0x4a3018, [0, -0.05, 0]);
+  });
+  const oarL = mk(oarGeo),
+    oarR = mk(oarGeo);
   const all = [
+    net,
+    oarL,
+    oarR,
     crate,
     sheaf,
     tray,
@@ -266,6 +330,9 @@ function buildProps() {
     bundle,
   ];
   return {
+    net,
+    oarL,
+    oarR,
     crate,
     sheaf,
     tray,
@@ -447,6 +514,60 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
       rot(r.head, 0.05, Math.sin(t * 0.35) * 0.5, 0, w);
       break;
     }
+    case "row":
+    case "net": {
+      // REVISI v36: DUDUK di geladak perahu (kaki selonjor menahan papan), tidak lagi berjalan kaki di atas perahu.
+      //  row = mendayung dua dayung (badan condong maju-mundur seirama kayuhan), net = menebar jala sambil duduk.
+      lower(0.74);
+      rot(r.legL, -1.38, 0, 0.14, w);
+      rot(r.legR, -1.32, 0, -0.14, w);
+      shin(0, 0.45);
+      shin(1, 0.35);
+      if (cur === "row") {
+        const ph = t * (moving ? 2.3 : 0.7),
+          s1 = Math.sin(ph),
+          c1 = Math.cos(ph);
+        const amp = moving ? 1 : 0.25;
+        rot(r.torso, -0.05 + s1 * 0.22 * amp, 0, 0, w);
+        rot(r.armL, -1.25 + s1 * 0.45 * amp, 0, 0.3, w);
+        rot(r.armR, -1.25 + s1 * 0.45 * amp, 0, -0.3, w);
+        fore(0, -0.55 - c1 * 0.35 * amp);
+        fore(1, -0.55 - c1 * 0.35 * amp);
+        rot(r.head, -0.05, 0, 0, w);
+      } else {
+        // fase tebar jala (k 0..1): ayun ke belakang → lempar melebar → tunggu tenggelam → tarik tali berulang
+        if (k < 0.22) {
+          const e = k / 0.22;
+          rot(r.torso, 0.1, -0.65 * e, 0, w);
+          rot(r.armR, -0.6 - e * 0.6, 0, -0.5 - e * 0.4, w);
+          rot(r.armL, -0.9 - e * 0.4, 0, 0.2, w);
+          fore(0, -0.8);
+          fore(1, -0.4);
+        } else if (k < 0.34) {
+          const e = (k - 0.22) / 0.12;
+          rot(r.torso, 0.1 - e * 0.15, -0.65 + e * 1.05, 0, w);
+          rot(r.armR, -1.2 - e * 0.9, 0, -0.9 + e * 0.6, w);
+          rot(r.armL, -1.3 - e * 0.8, 0, 0.2 + e * 0.2, w);
+          fore(0, -0.4 + e * 0.3);
+          fore(1, -0.4 + e * 0.3);
+        } else if (k < 0.7) {
+          rot(r.torso, 0.06 + Math.sin(t * 1.4) * 0.02, 0.15, 0, w);
+          rot(r.armR, -1.0, 0, -0.2, w);
+          rot(r.armL, -0.95, 0, 0.2, w);
+          fore(0, -0.7);
+          fore(1, -0.7);
+        } else {
+          const pull = Math.sin((k - 0.7) * 60);
+          rot(r.torso, -0.08 - Math.max(0, pull) * 0.12, 0.1, 0, w);
+          rot(r.armR, -1.15 + pull * 0.5, 0, -0.2, w);
+          rot(r.armL, -1.15 - pull * 0.5, 0, 0.2, w);
+          fore(0, -0.9 - Math.max(0, -pull) * 0.5);
+          fore(1, -0.9 - Math.max(0, pull) * 0.5);
+        }
+        rot(r.head, 0.12, 0.1, 0, w);
+      }
+      break;
+    }
     case "sleep": {
       // tidur telentang di alas tidur
       root.rotation.order = "YXZ";
@@ -615,6 +736,67 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
   }
   if (carry === "bundle" || (cur === "gather" && k > 0.5))
     show(P.bundle, (hR.x + hL.x) / 2, (hR.y + hL.y) / 2 + 0.08, (hR.z + hL.z) / 2 + 0.08);
+  if (cur === "row") {
+    // dua dayung digenggam, daun dayung menyapu air seirama kayuhan
+    const ph = t * (moving ? 2.3 : 0.7),
+      sw = Math.sin(ph) * (moving ? 0.55 : 0.15);
+    show(P.oarL, hL.x, hL.y, hL.z, sw, 0, Math.sign(hL.x || 1) * 1.02);
+    show(P.oarR, hR.x, hR.y, hR.z, sw, 0, Math.sign(hR.x || -1) * 1.02);
+  }
+  if (cur === "net") {
+    // jala terbang melebar dari tangan ke titik air, mengapung & tenggelam, lalu ditarik kembali berisi ikan
+    const cast = civicView.cast;
+    let px = 0,
+      py = -0.4,
+      pz = 3.2;
+    if (cast) {
+      root.worldToLocal(_h3.set(cast[0], cast[1], cast[2]));
+      px = _h3.x;
+      py = _h3.y;
+      pz = _h3.z;
+    }
+    const mx = (hR.x + hL.x) / 2,
+      my = (hR.y + hL.y) / 2,
+      mz = (hR.z + hL.z) / 2;
+    let nx = mx,
+      ny = my - 0.1,
+      nz = mz,
+      R = 0.22,
+      depth = 0.5;
+    if (k >= 0.22 && k < 0.34) {
+      const e = (k - 0.22) / 0.12;
+      nx = mx + (px - mx) * e;
+      nz = mz + (pz - mz) * e;
+      ny = my + (py - my) * e + Math.sin(PI * e) * 1.6;
+      R = 0.25 + 1.75 * Math.pow(e, 0.7);
+      depth = 0.15;
+    } else if (k >= 0.34 && k < 0.7) {
+      const e = (k - 0.34) / 0.36;
+      nx = px;
+      nz = pz;
+      ny = py - e * 0.25;
+      R = 2.0;
+      depth = 0.15 + e * 0.3;
+    } else if (k >= 0.7) {
+      const e = (k - 0.7) / 0.3;
+      nx = px + (mx - px) * e;
+      nz = pz + (mz - pz) * e;
+      ny = py - 0.25 + (my - 0.2 - (py - 0.25)) * e * e;
+      R = 2.0 * (1 - e) + 0.35 * e;
+      depth = 0.45 + e * 0.5;
+    }
+    show(P.net, nx, ny, nz, 0, t * 0.3, 0);
+    P.net.scale.set(R, Math.max(0.3, depth * 2), R);
+    const ct = P.net.getObjectByName("catch");
+    if (ct) ct.visible = k > 0.78;
+    if (k >= 0.22) {
+      const pa = P.line.geometry.getAttribute("position") as THREE.BufferAttribute;
+      pa.setXYZ(0, hR.x, hR.y, hR.z);
+      pa.setXYZ(1, nx, ny, nz);
+      pa.needsUpdate = true;
+      P.line.visible = true;
+    }
+  }
   if (cur === "fish") {
     const tug = k > 0.72 ? Math.min(1, (k - 0.72) / 0.28) : 0;
     const pitch = 0.95 - tug * 0.4; // sudut dari vertikal ke depan
