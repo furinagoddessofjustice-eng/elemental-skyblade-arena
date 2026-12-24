@@ -101,6 +101,15 @@ import { createGilMeroFx } from "./scene/gilMeroFx";
 import { kingAnchor, setKingGame } from "./scene/worldBosses";
 import { isKingUnlocked, unlockKing } from "./auth-save";
 
+
+/** REVISI v32 (SKILL FIRMAN TAK MUNCUL DI JELAJAH): dulu FX jurus hero hanya dinyalakan bila input skill terbaca di frame
+ *  render — padahal engine sudah menghapus input di step yang sama, sehingga E (Rantai Abyss) & R (Grimoire) Firman yang
+ *  tak memakai eT/qT tak pernah tampil. Kini FX hero tetap hidup selama ada efek jurus yang sedang berjalan. */
+function heroFxLive(g: { firman?: { chains: unknown[]; grim: unknown; swordT: number; jet: unknown; bullets: unknown[]; splashes: unknown[]; slashes?: unknown[] } }) {
+  const f = g.firman;
+  return !!f && (f.chains.length > 0 || !!f.grim || f.swordT > 0 || !!f.jet || f.bullets.length > 0 || f.splashes.length > 0 || (f.slashes?.length ?? 0) > 0);
+}
+
 export const game = createGame();
 setKingGame(game);
 /** Gilgamesh terkunci di roster sampai Lantai 101 dimenangkan. */
@@ -1158,7 +1167,8 @@ function Scene({
       !!input.skill3 ||
       !!input.skill4 ||
       input.burst ||
-      game.heroes.some((h) => h.eT > 0 || h.qT > 0);
+      game.heroes.some((h) => h.eT > 0 || h.qT > 0) ||
+      heroFxLive(game);
     exploreQuiet.current = exploring && !busy ? exploreQuiet.current + dt : 0;
     // REVISI v24: FX jurus hero langsung disembunyikan begitu masuk Jelajah; jeda 2 dtk hanya berlaku SETELAH pemain
     //  benar-benar menyerang / memakai skill di mode jelajah
@@ -1169,7 +1179,9 @@ function Scene({
       !!input.skill3 ||
       !!input.skill4 ||
       input.burst ||
-      game.heroes.some((h) => h.eT > 0 || h.qT > 0);
+      !!game.exSkill ||
+      game.heroes.some((h) => h.eT > 0 || h.qT > 0) ||
+      heroFxLive(game);
     // REVISI v26: DUDUK SANTAI = kamera nyaman mengorbit pelan & sedikit menjauh; TIDUR = ganti siang ↔ malam
     if (exploring && game.civic) {
       const sitting = game.civic.mode === "sit";
