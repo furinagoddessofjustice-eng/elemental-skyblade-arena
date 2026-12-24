@@ -206,7 +206,9 @@
 .explore-map { top: calc(max(.5rem, env(safe-area-inset-top)) + 2.5rem); left: max(.5rem, env(safe-area-inset-left)); }
 .explore-acts { bottom: 15.5rem; }
 /* REVISI v30: kartu hubungan (tengah atas) & tombol daftar hubungan (kanan atas, di bawah keterangan Firman) */
-.explore-rel { top: calc(max(.5rem, env(safe-area-inset-top)) + .2rem); }
+/* REVISI v34: kartu hubungan & penghuni terdekat di BAWAH baris dialog (dulu menempel tepi atas & terdorong keluar layar) */
+.explore-rel { top: calc(max(.5rem, env(safe-area-inset-top)) + 5.6rem); }
+.explore-near { top: calc(max(.5rem, env(safe-area-inset-top)) + 5.6rem); }
 .explore-relbtn { top: calc(max(.5rem, env(safe-area-inset-top)) + 2.7rem); right: calc(max(.5rem, env(safe-area-inset-right)) + 2.75rem); }
 @media (orientation: landscape) {
   .explore-acts { bottom: calc(max(.5rem, env(safe-area-inset-bottom)) + 3.9rem); }
