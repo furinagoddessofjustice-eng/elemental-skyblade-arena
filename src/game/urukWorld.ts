@@ -1690,6 +1690,30 @@ export function exploreStep(
 /** REVISI v25 (LERENG TANGGA MULUS): tinggi pijakan VISUAL — di anak tangga mengikuti garis kemiringan tangga secara
  *  menerus (tidak pernah di bawah puncak anak tangga yang diinjak → kaki tak terbenam), di bordes/teras/aula = bidang datar
  *  bordes itu sendiri (dikunci, tanpa interpolasi jatuh). Tabrakan tetap memakai exploreFloor (puncak anak tangga). */
+/** REVISI v38 (PASIF WUJUD BAYANGAN FIRMAN): tinggi puncak yang bisa DIPIJAK DARI UDARA di titik dunia (x,z) —
+ *  lantai biasa bila bisa dijalani; atap rumah/kios/menara/aula (puncak kotak tabrakan), puncak tembok kota, atau
+ *  permukaan air (berdiri di atas air dengan sigil bayangan). Tidak pernah BLOCK. */
+export function perchY(x: number, z: number): number {
+  const fl = exploreFloor(x, z);
+  if (fl < BLOCK) return exploreRideY(x, z);
+  const [f, s] = toLocal(x, z);
+  const r = Math.hypot(f, s);
+  let y = 0;
+  if (r < WALL_R + 60) {
+    y = CY;
+    if (Math.abs(r - WALL_R) < WALL_T / 2 + 0.6) y = Math.max(y, CY + WALL_H);
+    const L = urukLayout(),
+      gi = Math.floor(f / L.CELL) + L.O,
+      gj = Math.floor(s / L.CELL) + L.O;
+    if (gi >= 0 && gj >= 0 && gi < L.N && gj < L.N)
+      for (const i of L.grid[gi * L.N + gj]!) {
+        const b = L.boxes[i]!;
+        if (b.top < BLOCK && inBox(b, f, s)) y = Math.max(y, b.top);
+      }
+    for (const t of ZIG.tiers) if (Math.abs(f) <= t.half && Math.abs(s) <= t.half) y = Math.max(y, CY + t.top);
+  }
+  return y;
+}
 export function exploreRideY(x: number, z: number): number {
   if (_boat) return BOAT_DECK_Y;
   const fl = exploreFloor(x, z);
