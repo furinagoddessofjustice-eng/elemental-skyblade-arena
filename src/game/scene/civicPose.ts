@@ -30,10 +30,17 @@ function buildProps() {
   const crate = mk(
     G((L) => {
       put(L, new THREE.BoxGeometry(0.62, 0.36, 0.46), 0x8a5a30, [0, 0, 0]);
-      for (const y of [-0.15, 0.15]) put(L, new THREE.BoxGeometry(0.64, 0.05, 0.48), 0x5a3818, [0, y, 0]);
-      for (const x of [-0.29, 0.29]) put(L, new THREE.BoxGeometry(0.05, 0.38, 0.48), 0x5a3818, [x, 0, 0]);
+      for (const y of [-0.15, 0.15])
+        put(L, new THREE.BoxGeometry(0.64, 0.05, 0.48), 0x5a3818, [0, y, 0]);
+      for (const x of [-0.29, 0.29])
+        put(L, new THREE.BoxGeometry(0.05, 0.38, 0.48), 0x5a3818, [x, 0, 0]);
       put(L, new THREE.BoxGeometry(0.5, 0.08, 0.36), 0x2a56a8, [0, 0.2, 0]);
-      for (let k = 0; k < 5; k++) put(L, sph(0.06, 8, 6), k % 2 ? 0xd84a20 : 0xe8b020, [-0.2 + k * 0.1, 0.27, (k % 2) * 0.08 - 0.04]);
+      for (let k = 0; k < 5; k++)
+        put(L, sph(0.06, 8, 6), k % 2 ? 0xd84a20 : 0xe8b020, [
+          -0.2 + k * 0.1,
+          0.27,
+          (k % 2) * 0.08 - 0.04,
+        ]);
     }),
   );
   // ikat gandum keemasan (dipanggul di bahu)
@@ -42,8 +49,20 @@ function buildProps() {
       for (let k = 0; k < 14; k++) {
         const a = (k / 14) * PI * 2,
           r = 0.05 + (k % 3) * 0.025;
-        put(L, cyl(0.012, 0.012, 1.2, 4), 0xd8b050, [Math.cos(a) * r, Math.sin(a) * r, 0], [PI / 2, 0, 0]);
-        put(L, cyl(0.03, 0.018, 0.2, 5), 0xe8c868, [Math.cos(a) * r * 1.6, Math.sin(a) * r * 1.6, 0.66], [PI / 2 + Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15]);
+        put(
+          L,
+          cyl(0.012, 0.012, 1.2, 4),
+          0xd8b050,
+          [Math.cos(a) * r, Math.sin(a) * r, 0],
+          [PI / 2, 0, 0],
+        );
+        put(
+          L,
+          cyl(0.03, 0.018, 0.2, 5),
+          0xe8c868,
+          [Math.cos(a) * r * 1.6, Math.sin(a) * r * 1.6, 0.66],
+          [PI / 2 + Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15],
+        );
       }
       put(L, new THREE.TorusGeometry(0.1, 0.025, 5, 12), 0x8a6a30, [0, 0, 0.05]);
     }),
@@ -56,8 +75,21 @@ function buildProps() {
       put(L, sph(0.11, 10, 6), 0xc8843a, [-0.16, 0.07, 0.1], [0, 0, 0], [1.3, 0.5, 1]);
       put(L, sph(0.1, 10, 6), 0xb8742a, [-0.12, 0.07, -0.14], [0, 0, 0], [1.3, 0.5, 1]);
       put(L, cyl(0.1, 0.07, 0.07, 14), 0x2a56a8, [0.15, 0.05, 0.12]);
-      for (let k = 0; k < 5; k++) put(L, sph(0.026, 6, 4), 0x5a2a14, [0.12 + (k % 3) * 0.03, 0.1, 0.1 + (k >> 1) * 0.03], [0, 0, 0], [1, 1.4, 1]);
-      for (let k = 0; k < 4; k++) put(L, sph(0.045, 8, 6), [0xd8402a, 0x8ac040, 0xe8b020, 0x9a2a6a][k]!, [0.02 + (k % 2) * 0.08, 0.06, -0.08 - (k >> 1) * 0.08]);
+      for (let k = 0; k < 5; k++)
+        put(
+          L,
+          sph(0.026, 6, 4),
+          0x5a2a14,
+          [0.12 + (k % 3) * 0.03, 0.1, 0.1 + (k >> 1) * 0.03],
+          [0, 0, 0],
+          [1, 1.4, 1],
+        );
+      for (let k = 0; k < 4; k++)
+        put(L, sph(0.045, 8, 6), [0xd8402a, 0x8ac040, 0xe8b020, 0x9a2a6a][k]!, [
+          0.02 + (k % 2) * 0.08,
+          0.06,
+          -0.08 - (k >> 1) * 0.08,
+        ]);
       put(L, sph(0.08, 10, 8), 0xc8922a, [0.2, 0.1, -0.12], [0, 0, 0], [1, 1.35, 1]);
       put(L, cyl(0.025, 0.035, 0.08, 8), 0xc8922a, [0.2, 0.22, -0.12]);
       put(L, cyl(0.04, 0.05, 0.012, 12), 0xe8bc58, [-0.02, 0.025, 0.25]);
@@ -69,12 +101,19 @@ function buildProps() {
   const rod = mk(
     G((L) => {
       put(L, cyl(0.022, 0.012, 2.6, 6), 0xb08a50, [0, 1.3, 0]);
-      for (let k = 0; k < 5; k++) put(L, cyl(0.026 - k * 0.002, 0.026 - k * 0.002, 0.03, 6), 0x6a4a20, [0, 0.3 + k * 0.5, 0]);
+      for (let k = 0; k < 5; k++)
+        put(L, cyl(0.026 - k * 0.002, 0.026 - k * 0.002, 0.03, 6), 0x6a4a20, [0, 0.3 + k * 0.5, 0]);
       put(L, cyl(0.035, 0.035, 0.1, 8), 0x5a3a18, [0.05, 0.35, 0], [0, 0, PI / 2]);
     }),
   );
-  const lineGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
-  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf0f0e8, transparent: true, opacity: 0.85 }));
+  const lineGeo = new THREE.BufferGeometry().setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(6), 3),
+  );
+  const line = new THREE.Line(
+    lineGeo,
+    new THREE.LineBasicMaterial({ color: 0xf0f0e8, transparent: true, opacity: 0.85 }),
+  );
   line.frustumCulled = false;
   line.visible = false;
   const bob = mk(
@@ -86,7 +125,14 @@ function buildProps() {
   const fish = mk(
     G((L) => {
       put(L, sph(0.09, 10, 8), 0x9ab0b8, [0, 0, 0], [0, 0, 0], [0.55, 0.8, 2.2]);
-      put(L, new THREE.ConeGeometry(0.1, 0.16, 4), 0x7a909a, [0, 0, -0.26], [-PI / 2, 0, 0], [1, 1, 0.3]);
+      put(
+        L,
+        new THREE.ConeGeometry(0.1, 0.16, 4),
+        0x7a909a,
+        [0, 0, -0.26],
+        [-PI / 2, 0, 0],
+        [1, 1, 0.3],
+      );
     }),
   );
   // keranjang ikan (dijinjing tangan kiri)
@@ -95,7 +141,8 @@ function buildProps() {
       put(L, cyl(0.2, 0.15, 0.26, 14), 0xa8803a, [0, -0.13, 0]);
       put(L, new THREE.TorusGeometry(0.2, 0.02, 5, 16), 0x7a5a20, [0, 0, 0], [PI / 2, 0, 0]);
       put(L, new THREE.TorusGeometry(0.17, 0.012, 4, 16, PI), 0x7a5a20, [0, 0, 0]);
-      for (let k = 0; k < 3; k++) put(L, sph(0.07, 8, 6), 0x9ab0b8, [-0.08 + k * 0.08, 0.02, 0], [0, 0, 0], [0.6, 0.6, 2]);
+      for (let k = 0; k < 3; k++)
+        put(L, sph(0.07, 8, 6), 0x9ab0b8, [-0.08 + k * 0.08, 0.02, 0], [0, 0, 0], [0.6, 0.6, 2]);
     }),
   );
   // sabit perunggu
@@ -104,7 +151,13 @@ function buildProps() {
       put(L, cyl(0.022, 0.02, 0.3, 6), 0x6a4020, [0, -0.15, 0]);
       for (let k = 0; k < 7; k++) {
         const a = (k / 6) * PI * 0.95;
-        put(L, new THREE.BoxGeometry(0.06, 0.018, 0.012), 0xc89a50, [Math.cos(a) * 0.16 - 0.16 + 0.16, -0.3 - Math.sin(a) * 0.16, 0], [0, 0, -a]);
+        put(
+          L,
+          new THREE.BoxGeometry(0.06, 0.018, 0.012),
+          0xc89a50,
+          [Math.cos(a) * 0.16 - 0.16 + 0.16, -0.3 - Math.sin(a) * 0.16, 0],
+          [0, 0, -a],
+        );
       }
     }),
   );
@@ -114,13 +167,122 @@ function buildProps() {
       for (let k = 0; k < 18; k++) {
         const x = ((k * 37) % 11) / 11 - 0.5,
           z = ((k * 53) % 7) / 7 - 0.5;
-        put(L, cyl(0.01, 0.012, 1.05, 4), 0xd0a848, [x * 0.5, 0.52, z * 0.4], [x * 0.2, 0, z * 0.2]);
-        put(L, cyl(0.028, 0.012, 0.17, 5), 0xe8c868, [x * 0.55, 1.1, z * 0.45], [x * 0.2, 0, z * 0.2]);
+        put(
+          L,
+          cyl(0.01, 0.012, 1.05, 4),
+          0xd0a848,
+          [x * 0.5, 0.52, z * 0.4],
+          [x * 0.2, 0, z * 0.2],
+        );
+        put(
+          L,
+          cyl(0.028, 0.012, 0.17, 5),
+          0xe8c868,
+          [x * 0.55, 1.1, z * 0.45],
+          [x * 0.2, 0, z * 0.2],
+        );
       }
     }),
   );
-  const all = [crate, sheaf, tray, rod, line, bob, fish, basket, sickle, stalks];
-  return { crate, sheaf, tray, rod, line, bob, fish, basket, sickle, stalks, all };
+  // REVISI v28: barang quest harian baru
+  // lempeng surat tanah liat bertulis paku (cuneiform)
+  const tablet = mk(
+    G((L) => {
+      put(L, new THREE.BoxGeometry(0.2, 0.27, 0.045), 0xb88a58, [0, 0, 0]);
+      for (let k = 0; k < 6; k++)
+        for (let q = 0; q < 4; q++)
+          put(
+            L,
+            new THREE.BoxGeometry(0.022, 0.01, 0.012),
+            0x6a4422,
+            [-0.06 + q * 0.04, 0.1 - k * 0.04, 0.026],
+            [0, 0, (k + q) % 2 ? 0.5 : -0.3],
+          );
+      put(L, new THREE.BoxGeometry(0.22, 0.02, 0.05), 0x9a6a3a, [0, 0.135, 0]);
+    }),
+  );
+  // kendi air tanah liat berglasir biru (dipanggul di bahu kiri)
+  const jar = mk(
+    G((L) => {
+      put(L, sph(0.16, 14, 10), 0xb06a3a, [0, 0, 0], [0, 0, 0], [1, 1.15, 1]);
+      put(L, cyl(0.06, 0.08, 0.12, 12), 0xb06a3a, [0, 0.22, 0]);
+      put(L, new THREE.TorusGeometry(0.07, 0.018, 6, 14), 0x8a4a22, [0, 0.28, 0], [PI / 2, 0, 0]);
+      put(L, new THREE.TorusGeometry(0.162, 0.02, 6, 20), 0x2a56a8, [0, 0.04, 0], [PI / 2, 0, 0]);
+      put(L, cyl(0.065, 0.065, 0.01, 12), 0x5a9ac8, [0, 0.275, 0]);
+    }),
+  );
+  // obor kayu berbalut kain minyak + api
+  const torch = mk(
+    G((L) => {
+      put(L, cyl(0.025, 0.03, 0.75, 6), 0x6a4020, [0, 0.2, 0]);
+      put(L, cyl(0.05, 0.04, 0.14, 8), 0x3a2a1a, [0, 0.6, 0]);
+    }),
+  );
+  const flame = new THREE.Mesh(
+    G((L) => {
+      put(L, new THREE.ConeGeometry(0.08, 0.3, 8), 0xffa030, [0, 0, 0]);
+      put(L, new THREE.ConeGeometry(0.045, 0.2, 8), 0xfff0a0, [0, -0.03, 0]);
+    }),
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  flame.visible = false;
+  // gulungan kain tenun & kantong rempah (dipeluk dua tangan)
+  const bundle = mk(
+    G((L) => {
+      put(L, cyl(0.1, 0.1, 0.5, 12), 0x2a56a8, [-0.08, 0, 0], [0, 0, PI / 2]);
+      put(L, cyl(0.09, 0.09, 0.46, 12), 0xc83a2a, [0.06, 0.13, 0.02], [0, 0, PI / 2]);
+      for (const x of [-0.3, 0.12, 0.3])
+        put(
+          L,
+          new THREE.TorusGeometry(0.1, 0.012, 4, 12),
+          0xe8bc58,
+          [x * 0.6, 0, 0],
+          [0, PI / 2, 0],
+        );
+      put(L, sph(0.09, 10, 8), 0xa87a3a, [0.14, -0.08, 0.1], [0, 0, 0], [1, 1.2, 1]);
+      put(L, sph(0.07, 10, 8), 0x8a5a2a, [-0.16, -0.08, 0.1], [0, 0, 0], [1, 1.2, 1]);
+    }),
+  );
+  const all = [
+    crate,
+    sheaf,
+    tray,
+    rod,
+    line,
+    bob,
+    fish,
+    basket,
+    sickle,
+    stalks,
+    tablet,
+    jar,
+    torch,
+    flame,
+    bundle,
+  ];
+  return {
+    crate,
+    sheaf,
+    tray,
+    rod,
+    line,
+    bob,
+    fish,
+    basket,
+    sickle,
+    stalks,
+    tablet,
+    jar,
+    torch,
+    flame,
+    bundle,
+    all,
+  };
 }
 
 interface St {
@@ -135,7 +297,9 @@ function stateOf(root: THREE.Object3D): St | null {
   if (_st.has(root)) return _st.get(root)!;
   let rig: Rig | undefined = RIG_OF.get(root);
   if (!rig) root.traverse((o) => (rig ??= RIG_OF.get(o)));
-  const st = rig ? { rig, j: JOINTS_OF.get(rig.torso) ?? null, w: 0, pose: null, holder: new THREE.Group() } : null;
+  const st = rig
+    ? { rig, j: JOINTS_OF.get(rig.torso) ?? null, w: 0, pose: null, holder: new THREE.Group() }
+    : null;
   if (st) {
     st.holder.name = "civic-props";
     root.add(st.holder);
@@ -149,7 +313,8 @@ function rot(o: THREE.Object3D | undefined, x: number, y: number, z: number, w: 
   o.rotation.set(lerp(o.rotation.x, x, w), lerp(o.rotation.y, y, w), lerp(o.rotation.z, z, w));
 }
 const _h = new THREE.Vector3(),
-  _h2 = new THREE.Vector3();
+  _h2 = new THREE.Vector3(),
+  _h3 = new THREE.Vector3();
 /** posisi tangan (lokal root) */
 function hand(st: St, root: THREE.Object3D, side: 0 | 1, out: THREE.Vector3) {
   const arm = side ? st.rig.armR : st.rig.armL;
@@ -251,6 +416,21 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
       break;
     }
     case "sit": {
+      if (civicView.home) {
+        // REVISI v28: duduk santai di KURSI dalam rumah — paha datar, betis menjuntai, tangan di pangkuan/meja
+        lower(0.74);
+        rot(r.legL, -1.5, 0, 0.08, w);
+        rot(r.legR, -1.5, 0, -0.08, w);
+        shin(0, 1.5);
+        shin(1, 1.42);
+        rot(r.torso, 0.04 + Math.sin(t * 1.3) * 0.015, 0, 0, w);
+        rot(r.armL, -0.55, 0, 0.12, w);
+        rot(r.armR, -0.7, 0, -0.12, w);
+        fore(0, -0.75);
+        fore(1, -0.6 + Math.sin(t * 0.8) * 0.08);
+        rot(r.head, 0.05, Math.sin(t * 0.35) * 0.4, 0, w);
+        break;
+      }
       // duduk santai di tikar: kaki selonjor ke depan, tangan menopang ke belakang, kepala menoleh pelan
       lower(0.74);
       rot(r.legL, -1.45, 0, 0.1, w);
@@ -310,9 +490,73 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
       rot(r.head, -0.25 + s, 0, 0, w);
       break;
     }
+    case "give": {
+      // menyerahkan lempeng surat dengan dua tangan & sedikit membungkuk hormat
+      const e = Math.sin(Math.min(1, k) * PI);
+      rot(r.torso, 0.35 * e, 0, 0, w);
+      rot(r.armL, -0.6 - e * 0.75, 0, 0.12, w);
+      rot(r.armR, -0.6 - e * 0.75, 0, -0.12, w);
+      fore(0, -1.0 + e * 0.7);
+      fore(1, -1.0 + e * 0.7);
+      rot(r.head, 0.25 * e, 0, 0, w);
+      break;
+    }
+    case "fill": {
+      // berjongkok di tepi kanal mencelupkan kendi
+      const d = Math.min(1, k * 3);
+      lower((j ? 0.42 : 0.2) * d);
+      rot(r.torso, 0.6 * d, 0, 0, w);
+      rot(r.legL, -1.2 * d, 0, 0.12, w);
+      rot(r.legR, -0.5 * d, 0, -0.1, w);
+      shin(0, 1.6 * d);
+      shin(1, 1.2 * d);
+      rot(r.armL, -1.1, 0, 0.2, w);
+      rot(r.armR, -1.1, 0, -0.2, w);
+      fore(0, -0.3);
+      fore(1, -0.3);
+      break;
+    }
+    case "light": {
+      // mengangkat obor ke anglo
+      const e = Math.sin(Math.min(1, k) * PI * 0.5);
+      rot(r.armR, -1.5 - e * 0.6, 0, -0.15, w);
+      fore(1, -0.4);
+      rot(r.armL, -0.2, 0, 0.2, w);
+      rot(r.torso, 0.12, 0, 0, w);
+      rot(r.head, -0.15, 0, 0, w);
+      break;
+    }
+    case "gather": {
+      // membungkuk mengambil gulungan kain & rempah dari kios
+      const d = Math.sin(Math.min(1, k) * PI);
+      lower((j ? 0.18 : 0.06) * d);
+      rot(r.torso, 0.65 * d, 0, 0, w);
+      rot(r.armL, -1.2 - d * 0.3, 0, 0.25, w);
+      rot(r.armR, -1.2 - d * 0.3, 0, -0.25, w);
+      fore(0, -0.6);
+      fore(1, -0.6);
+      shin(0, 0.6 * d);
+      shin(1, 0.6 * d);
+      break;
+    }
     case "walkcarry":
     default: {
-      if (carry === "rod") {
+      if (carry === "tablet") {
+        rot(r.armL, -0.65, 0, 0.12, w);
+        fore(0, -1.15);
+      } else if (carry === "jar") {
+        // kendi di bahu kiri, tangan kiri menahan
+        rot(r.armL, -2.6, 0, 0.35, w);
+        fore(0, -1.25);
+      } else if (carry === "torch") {
+        rot(r.armR, -0.95, 0, -0.1, w);
+        fore(1, -0.85);
+      } else if (carry === "bundle") {
+        rot(r.armL, -0.75, 0, 0.25, w);
+        rot(r.armR, -0.75, 0, -0.25, w);
+        fore(0, -1.05);
+        fore(1, -1.05);
+      } else if (carry === "rod") {
         rot(r.armR, -0.35, 0, -0.1, w);
         fore(1, -1.1);
       } else if (carry === "fish") {
@@ -333,14 +577,42 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
   if ((cur === "carry" && carry !== "sheaf") || (cur === "drop" && k < 0.75))
     show(P.crate, (hR.x + hL.x) / 2, Math.max(hR.y, hL.y) + 0.14, (hR.z + hL.z) / 2);
   if (cur === "drop" && k >= 0.75) show(P.crate, 0, 0.18, 0.7);
-  if (carry === "sheaf" && cur !== "harvest") show(P.sheaf, hR.x - 0.02, hR.y + 0.02, hR.z - 0.1, 0.25, 0.2, 0);
-  if (cur === "tray" || cur === "serve") show(P.tray, (hR.x + hL.x) / 2, Math.max(hR.y, hL.y) + 0.05, (hR.z + hL.z) / 2 + 0.06);
+  if (carry === "sheaf" && cur !== "harvest")
+    show(P.sheaf, hR.x - 0.02, hR.y + 0.02, hR.z - 0.1, 0.25, 0.2, 0);
+  if (cur === "tray" || cur === "serve")
+    show(P.tray, (hR.x + hL.x) / 2, Math.max(hR.y, hL.y) + 0.05, (hR.z + hL.z) / 2 + 0.06);
   if (cur === "harvest") {
     show(P.sickle, hR.x, hR.y, hR.z, -0.8 + Math.sin(t * 7.5) * 0.5, 0, PI / 2);
     P.stalks.visible = true;
     P.stalks.position.set(0.05, 0, 0.75);
     P.stalks.scale.set(1, Math.max(0.15, 1 - k * 0.85), 1);
   } else if (carry === "sickle") show(P.sickle, hR.x, hR.y, hR.z, -0.2, 0, PI / 2);
+  // REVISI v28: barang quest harian baru
+  if (cur === "give" || carry === "tablet")
+    show(
+      P.tablet,
+      cur === "give" ? (hR.x + hL.x) / 2 : hL.x,
+      (cur === "give" ? Math.max(hR.y, hL.y) : hL.y) + 0.06,
+      (cur === "give" ? (hR.z + hL.z) / 2 : hL.z) + 0.04,
+      -0.3,
+    );
+  if (cur === "fill")
+    show(
+      P.jar,
+      (hR.x + hL.x) / 2,
+      Math.min(hR.y, hL.y) - 0.12 - k * 0.1,
+      (hR.z + hL.z) / 2 + 0.05,
+      0.6 * (1 - k),
+    );
+  else if (carry === "jar") show(P.jar, hL.x + 0.02, hL.y + 0.12, hL.z - 0.06, 0, 0, 0.35);
+  if (cur === "light" || carry === "torch") {
+    show(P.torch, hR.x, hR.y - 0.2, hR.z + 0.02, cur === "light" ? 0.9 : 0.35);
+    const fp = _h3.set(0, 0.8, 0).applyEuler(P.torch.rotation).add(P.torch.position);
+    show(P.flame, fp.x, fp.y, fp.z);
+    P.flame.scale.set(1, 0.85 + Math.sin(t * 17) * 0.15 + Math.sin(t * 7.3) * 0.08, 1);
+  }
+  if (carry === "bundle" || (cur === "gather" && k > 0.5))
+    show(P.bundle, (hR.x + hL.x) / 2, (hR.y + hL.y) / 2 + 0.08, (hR.z + hL.z) / 2 + 0.08);
   if (cur === "fish") {
     const tug = k > 0.72 ? Math.min(1, (k - 0.72) / 0.28) : 0;
     const pitch = 0.95 - tug * 0.4; // sudut dari vertikal ke depan
@@ -349,10 +621,27 @@ export function applyCivicPose(root: THREE.Object3D, t: number, dt: number, movi
     const tx = hR.x,
       ty = hR.y + Math.cos(pitch) * L,
       tz = hR.z + Math.sin(pitch) * L;
-    const bobY = -0.35 + Math.sin(t * 2.4) * 0.03 - (k > 0.6 && k < 0.72 ? Math.abs(Math.sin(t * 18)) * 0.06 : 0);
-    const bx = tx,
+    // REVISI v28: pelampung dilempar ke titik air Sungai Eufrat (dunia → lokal root), bukan 3.6 m ke tanah
+    const cast = civicView.cast;
+    let bx = tx,
       bz = tz + 1.1,
-      by = tug > 0.5 ? ty - 0.6 : bobY;
+      byW = -0.35;
+    if (cast) {
+      root.worldToLocal(_h3.set(cast[0], cast[1], cast[2]));
+      bx = _h3.x;
+      bz = _h3.z;
+      byW = _h3.y;
+    }
+    const bobY =
+      byW +
+      Math.sin(t * 2.4) * 0.03 -
+      (k > 0.6 && k < 0.72 ? Math.abs(Math.sin(t * 18)) * 0.06 : 0);
+    const by = tug > 0.5 ? ty - 0.6 : bobY;
+    if (tug > 0.5 && cast) {
+      // ikan ditarik ke dekat ujung joran
+      bx = lerp(bx, tx, 0.85);
+      bz = lerp(bz, tz + 0.6, 0.85);
+    }
     const pa = P.line.geometry.getAttribute("position") as THREE.BufferAttribute;
     pa.setXYZ(0, tx, ty, tz);
     pa.setXYZ(1, bx, by, bz);
