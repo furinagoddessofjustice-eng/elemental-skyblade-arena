@@ -43,7 +43,7 @@ describe("Uruk v24", () => {
   });
   it("semua petak ladang ditanami gandum", () => {
     const L = W.urukLayout();
-    expect(L.parcels.length).toBeGreaterThan(250);
+    expect(L.parcels.length).toBeGreaterThan(150); // REVISI v32: sektor depan tembok kini pasir gurun (tanpa ladang)
     for (const p of L.parcels) expect(p.kind === 0 || p.kind === 1).toBe(true);
   });
 });
