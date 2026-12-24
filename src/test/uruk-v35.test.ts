@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import * as W from "../game/urukWorld";
-import { boatOpen, BOAT_SPOTS, civicOptions, civicPlaces, civicStep, newCivic } from "../game/urukCivic";
+import { boatOpen, BOAT_SPOTS, CIVIC, civicOptions, civicPlaces, civicStep, newCivic } from "../game/urukCivic";
 
 describe("Uruk v35 — ladang rapi, irigasi tersambung, pelabuhan besar, kerja perahu malam", () => {
   beforeEach(() => W.setBoatRide(false));
@@ -91,9 +91,9 @@ describe("Uruk v35 — ladang rapi, irigasi tersambung, pelabuhan besar, kerja p
     const c = newCivic();
     const [gx, gz] = W.toWorld(q.at[0], q.at[1]);
     // siang (12.00): ditolak; malam (20.00): bisa diambil
-    c.dayT = 6 * 30;
+    c.dayT = (6 / 24) * CIVIC.dayLen;
     expect(civicOptions(c, gx, gz).some((o) => o.id === "quest:boat")).toBe(false);
-    c.dayT = 14 * 30;
+    c.dayT = (14 / 24) * CIVIC.dayLen;
     expect(civicOptions(c, gx, gz).some((o) => o.id === "quest:boat")).toBe(true);
     c.quest = { id: "boat", i: 0 } as typeof c.quest;
     let x = 0, z = 0;
