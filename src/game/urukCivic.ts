@@ -1,7 +1,7 @@
 // FILE: src/game/urukCivic.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // REVISI v26 — KEHIDUPAN KOTA URUK (mode Jelajah): emas/shekel, status buronan, hukuman Penjaga → Enkidu → Gilgamesh,
 //  quest kerja harian & rumah pribadi. SIMULASI MURNI (tanpa three.js) → bisa diuji; disimpan 100% offline (localStorage).
-import { jobHoursLabel, jobOpen } from "./urukSchedule";
+import { DAY_SEC, jobHoursLabel, jobOpen, QUEST_JOB, questOpen, urukWeather } from "./urukSchedule";
 import { residentPose, blankPose, type ResidentPlan, type ResidentPose } from "./urukRoutes";
 import {
   BLOCK,
@@ -69,7 +69,8 @@ export const CIVIC = {
   /** larangan masuk kota setelah dihukum Gilgamesh (ms) */
   banMs: 5 * 60 * 1000,
   /** panjang 1 hari game (detik bermain di Jelajah) */
-  dayLen: 12 * 60,
+  // REVISI v37: hari kota 48 menit nyata (dulu 12 menit) — lihat urukSchedule.DAY_SEC
+  dayLen: DAY_SEC,
   /** HUKUMAN 1: 1 penjaga mengejar — LEBIH LAMBAT dari pemain (jalan 7.5 m/s) → bisa kabur / sembunyi */
   guardSpeed: 6.6,
   /** HUKUMAN 2: regu prajurit (pos & patroli) — sedikit lebih cepat dari pemain → harus sembunyi di balik bangunan */
@@ -667,7 +668,11 @@ export function civicPlaces() {
     const j = JOBS[r.id];
     if (!j) return;
     r.role = j.role;
-    if (r.hero === null) return; // wanita kota tetap di kiosnya (pemberi tugas)
+    // REVISI v37: wanita kota (pemberi tugas) kini juga PULANG di luar jam kerja (06.00–18.30 di kiosnya; malam di rumah)
+    if (r.hero === null) {
+      r.plan = { id: r.id, home: null, work: r.at, out: null, shift: ((i * 0.37) % 1) * 1.2 };
+      return;
+    }
     const h = housesNear(r.at, 6, 0, 10).find((d) => !taken.some((q) => dist2(q, d[0], d[1]) < 36)) ?? null;
     if (h) taken.push(h);
     r.plan = { id: r.id, home: h, work: r.at, out: j.out, shift: ((i * 0.37) % 1) * 1.2 };
@@ -775,6 +780,11 @@ export const civicView: {
   hour: number;
   /** REVISI v35: pemain sedang naik perahu kerja malam (posisi & arah perahu) */
   boat: { x: number; z: number; yaw: number } | null;
+  /** REVISI v37: cuaca acak harian kota (0..1) — hujan penuh sehari / kabut pagi / kabut malam */
+  rain: number;
+  fog: number;
+  /** REVISI v37: hari kota ke- (untuk cuaca) */
+  day: number;
 } = {
   guards: [],
   enk: null,
@@ -796,7 +806,11 @@ export const civicView: {
   dating: [],
   hour: -1,
   boat: null,
+  rain: 0,
+  fog: 0,
+  day: 0,
 };
+const _wx = { rain: 0, fog: 0 };
 
 const _rp = blankPose();
 /** REVISI v32: posisi penghuni (lokal kota) pada jam kota — sama untuk logika & tampilan */
@@ -1503,17 +1517,23 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
     if (questDoneToday(c, q.id)) o.push({ id: "none", label: `${q.giver}: SUDAH CUKUP HARI INI` });
     else if (q.id === "boat" && !boatOpen(civicHour(c)))
       o.push({ id: "none", label: `${q.giver.toUpperCase()}: PERAHU BERANGKAT MALAM (${jobHoursLabel("fish")})` });
+    // REVISI v37: pemberi quest PULANG di luar jam kerjanya → quest tidak tersedia
+    else if (!questOpen(q.id, civicHour(c)))
+      o.push({ id: "none", label: `${q.giver.toUpperCase()} SUDAH PULANG — BUKA ${jobHoursLabel(QUEST_JOB[q.id]!)}` });
     else if (!c.quest && c.wanted === 0)
       o.push({ id: `quest:${q.id}`, label: `KERJA: ${q.name.toUpperCase()} (+${q.reward})` });
   }
   // KAKI TANGGA AGUNG: dihadang penjaga → temui Siduri → quest / reputasi / menghadap Raja
   if (near(P.foot, x, z, 7)) {
     if (c.wanted > 0) o.push({ id: "none", label: "PENJAGA: PERGI, BURONAN!" });
+    // REVISI v37: Siduri hanya melayani di jam kerja istana (kecuali ada panggilan resmi Raja)
+    else if (c.meet < 0 && !c.summon && !questOpen("siduri", civicHour(c)))
+      o.push({ id: "none", label: `PENJAGA: SIDURI SUDAH BERISTIRAHAT — KEMBALI ${jobHoursLabel("palace")}` });
     else if (c.meet < 0) o.push({ id: "siduri:call", label: "TEMUI SIDURI" });
     else {
       if (c.summon) o.push({ id: "siduri:audience", label: "MENGHADAP RAJA (PANGGILAN RESMI)" });
       if (siduriHonor(c)) o.push({ id: "siduri:honor", label: "TERIMA PENGHARGAAN SIDURI" });
-      if (!c.quest && !questDoneToday(c, "siduri"))
+      if (!c.quest && !questDoneToday(c, "siduri") && questOpen("siduri", civicHour(c)))
         o.push({
           id: "quest:siduri",
           label: `QUEST SIDURI: URUSAN ISTANA (+${questDef("siduri").reward})`,
@@ -1571,7 +1591,8 @@ export function civicOptions(c: CivicState, x: number, z: number): CivicOption[]
         ? { id: "none", label: "PENJAGA MENGAWASIMU — TAK BISA MASUK" }
         : { id: "home:lux", label: "MASUK RUMAH MEWAH" },
     );
-  if (c.stealCd <= 0 && c.wanted < 2 && inCity(x, z) && !onTop(x, z)) {
+  // REVISI v37: pasar tutup (tak ada pedagang) → tidak ada yang bisa dicuri
+  if (c.stealCd <= 0 && c.wanted < 2 && jobOpen("market", civicHour(c)) && inCity(x, z) && !onTop(x, z)) {
     const [f, s] = toLocal(x, z);
     if (urukLayout().stalls.some((st) => dist2([st.f, st.s], f, s) < 3.8 * 3.8))
       o.push({ id: "steal", label: "CURI DAGANGAN" });
@@ -1949,6 +1970,13 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
   const V = civicView;
   V.me = [x, z];
   V.hour = c ? civicHour(c) : -1;
+  // REVISI v37: cuaca tidak menentu per hari (hujan sehari penuh / kabut pagi / kabut malam)
+  if (c) {
+    urukWeather(c.day, V.hour, _wx);
+    V.rain = _wx.rain;
+    V.fog = _wx.fog;
+    V.day = c.day;
+  } else V.rain = V.fog = V.day = 0;
   V.boat = c && boatRide() ? { x, z, yaw } : null;
   if (!c) {
     setBoatRide(false);
@@ -2007,7 +2035,8 @@ export function civicSyncView(c: CivicState | null, x: number, z: number, yaw: n
     return {
       x: wx,
       z: wz,
-      on: q.id !== "siduri" && !questDoneToday(c, q.id) && c.quest?.id !== q.id,
+      // REVISI v37: ikon quest hanya tampil saat pemberi quest sedang bekerja
+      on: q.id !== "siduri" && !questDoneToday(c, q.id) && c.quest?.id !== q.id && questOpen(q.id, V.hour),
     };
   });
   // pose karakter
