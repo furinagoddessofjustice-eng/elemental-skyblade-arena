@@ -24,6 +24,7 @@ import { sailBoatGeo } from "./urukHarbor";
 import { splitForCulling } from "./cullSplit";
 import * as UW from "../urukWorld";
 import { civicView } from "../urukCivic";
+import { jobOpen, lightK, lightsOn } from "../urukSchedule";
 // ---------------------------------------------------------------- TEKSTUR
 /** REVISI HD v5: medali lantai — Bintang Ishtar 8 sudut, cincin ganda & lingkar tanda paku (cuneiform) bertatah emas. */
 function medallionTexture() {
@@ -844,7 +845,7 @@ export function createOasisArena(R: number) {
     }
     put(L, triGeo(rp, rc), 0);
     // perahu layar (felucca) hanyut pelan menyusuri arus
-    const boats: { m: THREE.Group; u: number; f: number; dir: number }[] = [];
+    const boats: { m: THREE.Group; u: number; f: number; dir: number; lg: THREE.Sprite; bf: number; side: number; lat: number }[] = [];
     // REVISI v36: semua jembatan bisa diangkat → perahu layar berlayar bolak-balik di SELURUH lingkar sungai kota
     //  (dari sebelum jembatan pertama sampai sesudah jembatan terakhir), lewat TENGAH celah tiap jembatan angkat.
     const rivLen = RIV[RIV.length - 1]![2];
@@ -855,7 +856,24 @@ export function createOasisArena(R: number) {
       const b = new THREE.Group();
       b.add(new THREE.Mesh(sailGeo, sailMat));
       const lg = glowSprite(0xffb050, 2.2, 0.55); lg.position.set(0.5, 2.1, -3.3); b.add(lg);
-      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, f: boatLo + (boatHi - boatLo) * (0.1 + k * 0.24), dir: k % 2 ? 1 : -1 });
+      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, f: boatLo + (boatHi - boatLo) * (0.1 + k * 0.24), dir: k % 2 ? 1 : -1, lg, bf: 0, side: k % 2 ? 1 : -1, lat: 0 });
+    }
+    // REVISI v37: PERAHU LAYAR HANYA BERLAYAR DI JAM PELABUHAN (07.00–19.00). Di luar jam itu tiap perahu menuju tempat
+    //  labuh SENDIRI di tepi sungai (≥ 45 m dari jembatan, antar-perahu ≥ 60 m → tidak menumpuk), menepi & berlabuh.
+    {
+      const cand: number[] = [];
+      for (let f = boatLo; f <= boatHi; f += 4 / rivLen) if (fs.every((bf) => Math.abs(bf - f) * rivLen > 45)) cand.push(f);
+      const pick: number[] = [];
+      for (const bt of boats) {
+        let best = -1, bd = Infinity;
+        for (const f of cand) {
+          if (pick.some((p) => Math.abs(p - f) * rivLen < 60)) continue;
+          const d = Math.abs(f - bt.f);
+          if (d < bd) { bd = d; best = f; }
+        }
+        bt.bf = best >= 0 ? best : bt.f;
+        pick.push(bt.bf);
+      }
     }
     let lastT = -1;
     const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -863,7 +881,19 @@ export function createOasisArena(R: number) {
     anim.push((t) => {
       const dt = lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
       want.fill(false);
+      const hrB = civicView.hour, sailing = hrB < 0 || jobOpen("harbor", hrB), lampB = hrB < 0 || lightsOn(hrB);
       for (const bt of boats) {
+        bt.lg.visible = lampB;
+        // malam: menuju tempat labuh sendiri lalu menepi; siang: kembali ke lajur tengah & berlayar lagi
+        let moor = false;
+        if (!sailing) {
+          const gap = (bt.bf - bt.f) * rivLen;
+          if (Math.abs(gap) < 0.6) moor = true;
+          else bt.dir = gap > 0 ? 1 : -1;
+        }
+        const latT = moor ? bt.side * (RW - 4.5) : 0;
+        bt.lat += Math.max(-dt * 0.6, Math.min(dt * 0.6, latT - bt.lat));
+        if (moor || (sailing && Math.abs(bt.lat) > 0.3)) continue;
         // jembatan TERDEKAT di depan perahu: minta dibuka bila ≤ 45 m; berhenti menunggu bila daun belum terbuka penuh
         let stop = false;
         for (let bi = 0; bi < bridgeLeaves.length; bi++) {
@@ -873,7 +903,7 @@ export function createOasisArena(R: number) {
         }
         // jaga jarak dengan perahu lain di depan (tidak bertabrakan saat antre di jembatan)
         for (const o of boats) if (o !== bt && o.dir === bt.dir) { const gap = (o.f - bt.f) * rivLen * bt.dir; if (gap > 0 && gap < 14) stop = true; }
-        if (!stop) bt.f += dt * 0.0016 * bt.dir;
+        if (!stop) bt.f += sailing ? dt * 0.0016 * bt.dir : Math.min(Math.abs(bt.bf - bt.f), dt * 0.0016) * bt.dir;
         if (bt.f > boatHi) { bt.f = boatHi; bt.dir = -1; }
         if (bt.f < boatLo) { bt.f = boatLo; bt.dir = 1; }
       }
@@ -900,7 +930,8 @@ export function createOasisArena(R: number) {
       for (const bt of boats) {
         const f = bt.f, fi = f * (RIV.length - 1), i0 = Math.min(RIV.length - 2, Math.floor(fi)), w = fi - i0;
         const [ax, az] = RIV[i0]!, [bx, bz] = RIV[i0 + 1]!;
-        const x = ax + (bx - ax) * w, z = az + (bz - az) * w, tx = bx - ax, tz = bz - az;
+        const tx = bx - ax, tz = bz - az, tl = Math.hypot(tx, tz) || 1;
+        const x = ax + (bx - ax) * w - (tz / tl) * bt.lat, z = az + (bz - az) * w + (tx / tl) * bt.lat;
         // jalur TENGAH sungai (perahu nelayan menjala di lajur ±4.5 m) → selalu tepat di tengah celah jembatan
         bt.m.position.set(x, -0.5 + Math.sin(t * 1.3 + bt.u * 20) * 0.08, z);
         bt.m.rotation.set(Math.sin(t * 0.9 + bt.u * 9) * 0.03, Math.atan2(tx, tz) + (bt.dir < 0 ? PI : 0), Math.sin(t * 1.1 + bt.u * 7) * 0.04);
@@ -1099,6 +1130,50 @@ export function createOasisArena(R: number) {
     put(L, cyl(0.01, 0.01, 0.4, 3), 0x2a2420, [cx0, fy + 1.4, cz0]);
     // kayu bakar cadangan & kendi air
     for (let k = 0; k < 4; k++) put(L, cyl(0.07, 0.07, 1.0, 6), 0x5a3a22, [cx0 + Math.cos(CAMP.seats[0]!.yaw + PI / 2) * 3.4, fy + 0.07 + (k > 2 ? 0.13 : 0), cz0 + k * 0.15 - Math.sin(CAMP.seats[0]!.yaw + PI / 2) * 3.4], [0, 0.3, PI / 2]);
+    // REVISI v37: KEMAH LEBIH HD — permadani bundar bermotif di sekeliling api (tempat duduk bersila), tiang lentera di sela
+    //  tenda (menyala 17.00–05.00 bersama api unggun), pelana, kantong air kulit & karung rempah di dekat unta, tikar kecil
+    {
+      const ringAt = (r0: number, r1: number, col: number, y: number) => {
+        const g = new THREE.RingGeometry(r0, r1, 48);
+        g.rotateX(-PI / 2);
+        put(L, g, col, [cx0, fy + y, cz0]);
+      };
+      ringAt(1.2, 3.35, 0x8a2a22, 0.03);
+      ringAt(1.32, 1.5, 0xe0b048, 0.034);
+      ringAt(2.0, 2.12, 0x2456b8, 0.034);
+      ringAt(2.55, 2.68, 0xe0b048, 0.034);
+      ringAt(3.15, 3.35, 0xeadcc0, 0.036);
+      // motif belah ketupat di cincin tengah
+      for (let k = 0; k < 16; k++) {
+        const aa = (k / 16) * TAU;
+        put(L, new THREE.BoxGeometry(0.22, 0.012, 0.22), k % 2 ? 0xeadcc0 : 0x2a3e6a, [cx0 + Math.cos(aa) * 2.34, fy + 0.04, cz0 + Math.sin(aa) * 2.34], [0, aa + PI / 4, 0]);
+      }
+      // tiang lentera di 2 sela tenda (bukan di sisi jalan masuk)
+      const ta = CAMP.tents.map((T) => Math.atan2(T.z - cz0, T.x - cx0)).sort((a, b) => a - b);
+      const gaps = ta.map((a, i) => {
+        const b = i + 1 < ta.length ? ta[i + 1]! : ta[0]! + TAU;
+        return { mid: (a + b) / 2, w: b - a };
+      }).sort((a, b) => a.w - b.w);
+      for (const gp of gaps.slice(0, 2)) {
+        const lx = cx0 + Math.cos(gp.mid) * 4.9, lz = cz0 + Math.sin(gp.mid) * 4.9, ly = surf(lx, lz);
+        put(L, cyl(0.05, 0.065, 2.3, 6), 0x4a3422, [lx, ly + 1.15, lz]);
+        put(L, cyl(0.03, 0.03, 0.5, 5), 0x4a3422, [lx + Math.cos(gp.mid) * -0.22, ly + 2.25, lz + Math.sin(gp.mid) * -0.22], [0, -gp.mid, PI / 2]);
+        const hx = lx - Math.cos(gp.mid) * 0.42, hz = lz - Math.sin(gp.mid) * 0.42;
+        put(L, cyl(0.11, 0.13, 0.26, 8), 0x8a6a2a, [hx, ly + 1.92, hz]);
+        put(L, cone(0.14, 0.14, 8), 0xe0b048, [hx, ly + 2.12, hz]);
+        addFire(group, anim, hx, ly + 1.86, hz, 0.32, true);
+      }
+      // pelana, kantong air kulit & karung rempah di dekat unta
+      for (const K of CAMP.camels) {
+        const uy = surf(K.x, K.z), rx = Math.cos(K.yaw), rz = -Math.sin(K.yaw);
+        const bx = K.x - rx * 1.7, bz = K.z - rz * 1.7;
+        put(L, sph(0.3, 10, 7), 0x8a6a3a, [bx, uy + 0.22, bz], [0, K.yaw, 0], [1, 0.75, 1.2]);
+        put(L, sph(0.22, 8, 6), 0x6a4a2a, [bx + 0.45, uy + 0.18, bz + 0.25], [0, K.yaw, 0], [1.3, 0.8, 0.9]);
+        put(L, cyl(0.2, 0.26, 0.5, 9), 0xd8c49c, [bx - 0.35, uy + 0.25, bz - 0.4]);
+        put(L, cyl(0.21, 0.21, 0.05, 9), 0xa0582a, [bx - 0.35, uy + 0.52, bz - 0.4]);
+        put(L, new THREE.BoxGeometry(1.1, 0.03, 0.7), 0x2a3e6a, [bx, uy + 0.02, bz], [0, K.yaw, 0]);
+      }
+    }
     addFire(group, anim, cx0, fy + 0.42, cz0, 1.6);
   }
   group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
@@ -1182,10 +1257,26 @@ export function createOasisArena(R: number) {
     sp.position.set(Math.cos(a) * d, 2 + r() * 4, Math.sin(a) * d); sp.scale.set(70 + r() * 40, 12 + r() * 6, 1); sp.userData["i"] = i; group.add(sp); return sp;
   });
   // ---- kumpulkan cahaya malam (api, jendela, suar kota) → diredupkan siang hari
-  const glows: { m: { color: THREE.Color }; c: THREE.Color }[] = [];
-  group.traverse((o) => { if (o instanceof THREE.Sprite && o !== moon && o !== sunGlow && !mist.includes(o) && !o.userData["fire"]) glows.push({ m: o.material, c: o.material.color.clone() }); });
+  // REVISI v37: lamp = lampu/obor/api (padam di luar 17.00–05.00); selain itu hanya diredupkan siang hari seperti dulu
+  const glows: { m: { color: THREE.Color }; c: THREE.Color; lamp: boolean }[] = [];
+  group.traverse((o) => { if (o instanceof THREE.Sprite && o !== moon && o !== sunGlow && !mist.includes(o) && !o.userData["fire"]) {
+    const c = o.material.color;
+    glows.push({ m: o.material, c: c.clone(), lamp: o.material.opacity >= 0.2 && c.r > 0.9 && c.b < 0.8 });
+  } });
   // REVISI PERFORMA: pendar api kini satu mesh batch per induk (warna di uniform) → tetap ikut diredupkan siang hari
-  group.traverse((o) => { const hc = o.userData["fireHalo"] as THREE.Color | undefined; if (hc) glows.push({ m: { color: hc }, c: hc.clone() }); });
+  group.traverse((o) => { const hc = o.userData["fireHalo"] as THREE.Color | undefined; if (hc) glows.push({ m: { color: hc }, c: hc.clone(), lamp: true }); });
+  // REVISI v37: SEMUA API (batch nyala api obor/anglo/lentera/api unggun + pantulan api di air) — padam 05.00–17.00
+  const fireObjs: THREE.Object3D[] = [];
+  const flameCols: { c: THREE.Color; base: THREE.Color }[] = [];
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.userData["fire"]) return;
+    fireObjs.push(o);
+    if (o.name === "fire-batch" && o.material instanceof THREE.ShaderMaterial) {
+      const c = o.material.uniforms["uColor"]?.value as THREE.Color | undefined;
+      if (c) flameCols.push({ c, base: c.clone() });
+    }
+  });
+  let firesShown = true;
   const nightBasic: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
   group.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.material.vertexColors && o.geometry.getAttribute("colorDay") === undefined) {
     // jendela kota menyala (satu-satunya MeshBasic berwarna-titik tanpa colorDay di grup ini)
@@ -1196,7 +1287,7 @@ export function createOasisArena(R: number) {
   const theme = { ...OASIS_THEME_BASE, fogNear: 220, fogFar: 1250, lightDir: moonDir.clone(), hour: 0, rain: 0, fogK: 0 };
   const P = {
     top: new THREE.Color(), mid: new THREE.Color(), bot: new THREE.Color(), fog: new THREE.Color(), cloud: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), dl: new THREE.Color(), sun: new THREE.Color(),
-    hemiInt: 1.15, dlInt: 1.25, near: 220, far: 1250, day: 0, night: 1, gold: 0, sunVis: 0, star: 1, rain: 0, fogK: 0, haze: 0, city: 1, tint: new THREE.Color(1, 1, 1), sunDir: new THREE.Vector3(), lightDir: moonDir.clone(),
+    hemiInt: 1.15, dlInt: 1.25, near: 220, far: 1250, day: 0, night: 1, gold: 0, sunVis: 0, star: 1, rain: 0, fogK: 0, haze: 0, city: 1, lit: 1, tint: new THREE.Color(1, 1, 1), sunDir: new THREE.Vector3(), lightDir: moonDir.clone(),
   };
   const Q = { ...P, top: P.top.clone(), mid: P.mid.clone(), bot: P.bot.clone(), fog: P.fog.clone(), cloud: P.cloud.clone(), hs: P.hs.clone(), hg: P.hg.clone(), dl: P.dl.clone(), sun: P.sun.clone(), tint: P.tint.clone(), sunDir: P.sunDir.clone(), lightDir: P.lightDir.clone() };
   const C = (h: number) => _c.setHex(h);
@@ -1213,6 +1304,10 @@ export function createOasisArena(R: number) {
   const _ck = { hour: 0, rain: 0, fog: 0, deep: 0 };
   const target = (mode: number, now: number, rainOn: boolean, fogOn: boolean) => {
     const ck = oasisClock(mode, now, rainOn, fogOn, _ck, civicView.hour);
+    // REVISI v37: selama Jelajah cuaca kota TIDAK MENENTU per hari (hujan sehari penuh / kabut pagi / kabut malam);
+    //  tombol Hujan / Kabut di Pengaturan tetap bisa memaksa cuaca itu menyala.
+    if (civicView.hour >= 0) { ck.rain = Math.max(ck.rain, civicView.rain); ck.fog = Math.max(ck.fog, civicView.fog); }
+    P.lit = lightK(ck.hour);
     sunDirOf(ck.hour, P.sunDir);
     const e = P.sunDir.y;
     P.day = sm(-0.08, 0.3, e); P.night = 1 - sm(-0.24, -0.02, e); P.gold = Math.exp(-(((e - 0.04) / 0.14) ** 2));
@@ -1239,8 +1334,8 @@ export function createOasisArena(R: number) {
   };
   // REVISI v25 (ZERO-ALLOCATION): daftar kunci transisi dibuat SEKALI (dulu array baru disusun tiap frame → GC tersendat)
   const COL_KEYS = [...keys, "sun", "tint"] as const;
-  const NUM_KEYS = ["hemiInt", "dlInt", "near", "far", "day", "night", "gold", "sunVis", "star", "rain", "fogK", "haze", "city"] as const;
-  let lastT = -1, first = true, flashV = 0, nextFlash = 4, lastCity = -1;
+  const NUM_KEYS = ["hemiInt", "dlInt", "near", "far", "day", "night", "gold", "sunVis", "star", "rain", "fogK", "haze", "city", "lit"] as const;
+  let lastT = -1, first = true, flashV = 0, nextFlash = 4, lastCity = -1, lastLit = -1;
   return { group, theme,
     /** t = waktu scene; cam = posisi kamera (untuk hujan); mode = pilihan waktu (-1 otomatis). */
     update(t: number, cam?: THREE.Vector3, mode = -1, rainOn = false, fogOn = false) {
@@ -1275,11 +1370,15 @@ export function createOasisArena(R: number) {
       else { WU.uSunDir.value.copy(moonDir); WU.uSunCol.value.setHex(0xb8c8ff).multiplyScalar(0.7 * Q.night * (1 - Q.rain)); }
       WU.uFogC.value.copy(Q.fog); WU.uFogN.value = Q.near; WU.uFogF.value = Q.far;
       // cahaya malam: api tetap menyala, jendela & suar kota redup di siang hari
-      if (Math.abs(Q.city - lastCity) > 0.004) {
-        lastCity = Q.city;
-        for (const g of glows) g.m.color.copy(g.c).multiplyScalar(Q.city);
-        for (const g of nightBasic) g.m.color.copy(g.c).multiplyScalar(0.25 + 0.75 * (1 - Q.day));
+      // REVISI v37: lampu, obor & api menyala HANYA 17.00–05.00 (peralihan halus ±6 menit kota), siang padam total
+      if (Math.abs(Q.city - lastCity) > 0.004 || Math.abs(Q.lit - lastLit) > 0.004) {
+        lastCity = Q.city; lastLit = Q.lit;
+        for (const g of glows) g.m.color.copy(g.c).multiplyScalar(Q.city * (g.lamp ? Q.lit : 1));
+        for (const g of nightBasic) g.m.color.copy(g.c).multiplyScalar((0.25 + 0.75 * (1 - Q.day)) * (0.35 + 0.65 * Q.lit));
+        for (const f of flameCols) f.c.copy(f.base).multiplyScalar(Q.lit);
       }
+      const showF = Q.lit > 0.02;
+      if (showF !== firesShown) { firesShown = showF; for (const o of fireObjs) o.visible = showF; }
       dustK = (1 - Q.rain) * (0.6 + 0.4 * Q.day);
       // hujan + kilat
       rain.visible = Q.rain > 0.01; rainU.uRain.value = Q.rain; rainU.uT.value = t; if (cam) rainU.uCam.value.copy(cam);
