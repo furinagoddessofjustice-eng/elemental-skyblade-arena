@@ -1408,22 +1408,18 @@ export const FIRMAN = {
   lovers: { cd: 25, hug: 1.5, gap: 0.62, hits: [900, 1100, 1800] as const, r: [8, 9, 12] as const },
 };
 /**
- * REVISI v39 — WUJUD BAYANGAN FIRMAN "SHADOW OF VANITAS" (Cid Kagenou × Vanitas), REWORK TOTAL.
+ * REVISI v40 — WUJUD BAYANGAN FIRMAN "SHADOW OF VANITAS" — ROMBAK SKILL (dominan HITAM & BIRU, tanpa emas).
  *  Hanya bisa dibuka 17.00–05.00 (jam game); fajar tiba → wujud kembali sendiri. Tombol khusus V.
  *  - Pasif terbang: di Uruk bisa TERBANG tinggi & berdiri di tempat tinggi mana pun.
- *  - Serang biasa "Gilded Shadow Arts": 3 tebasan cepat pedang lurus hitam (jejak emas gelap + bayangan biru),
- *    serangan ke-4 = gelombang energi dari Kitab Vanitas.
- *    Pasif "Dual Gaze" (tiap serangan ke-4): mata biru → api biru dingin (slow), mata merah → Crimson Burn (bakar berkala).
- *  - E "Golden-Trimmed Eclipse": pedang berselimut aura emas-biru, melesat menembus barisan musuh (multi-hit beruntun
- *    di jalur lurus) → ledakan rantai biru di titik akhir dash.
- *  - Q "Blue-Flame Prison": Kitab Vanitas terangkat, mata kanan berkobar → pilar api biru + rantai emas-biru dari tanah:
- *    musuh di area target DIKURUNG (stun), perisai musuh terbakar, & ditarik ke tengah lingkaran.
- *  - R "Crimson-Azure Phantom Step": melebur ke jubah bayangan (kebal), muncul di belakang musuh dengan dua bayangan
- *    kembar (biru & merah) → tebasan silang PASTI KRITIKAL.
- *  - T "Sovereign of the Blue Moon": Overdrive — gerak lebih cepat, serang biasa jadi tebasan gelombang jarak jauh,
- *    tiap serangan memanggil hujan rantai cahaya.
- *  - F ULTIMATE "I Am... Eclipse Blue Atomic": gerhana bulan biru raksasa berbingkai emas di langit + kubah mantra seluas
- *    kota (5 dtk) → ledakan atom biru (3 dtk), 1.000.000 TRUE DAMAGE.
+ *  - Serang biasa "Obsidian Shadow Arts": 3 tebasan pedang hitam + gelombang Kitab Vanitas (hit ke-4, Dual Gaze).
+ *  - E (Skill 1) "Blink: Backstab": teleport secepat kedipan mata ke BELAKANG musuh → tebas punggung, darah memercik,
+ *    musuh terpental jauh & STUN 1 detik.
+ *  - Q (Skill 2) "Hundred Azure Threads": ratusan BENANG SLIME BIRU tipis menusuk & mengikat musuh, DEF −70%, darah.
+ *  - R (Skill 3) "Shadow Blink Thrust": tusukan bayangan — tiap TEKAN = 1 teleport + tusukan (MANUAL, maks 10×).
+ *  - T (Skill 4) "Sovereign of the Obsidian Night": 15 dtk — dash jadi TELEPORT, aura bayangan, tebasan menguat &
+ *    PASTI KRITIKAL, 8 jurus tebasan baru (hitam pekat + aura biru), darah.
+ *  - F ULTIMATE "I Am... Obsidian Blue Atomic": barier biru-hitam MELEBIHI LUAS Uruk (3 dtk, dengung barier raksasa)
+ *    → ledakan nuklir biru (BOOM), 100.000.000 TRUE DAMAGE.
  */
 export const FIRMAN_SHADOW = {
   /** jam buka (≥ from ATAU < to) */
@@ -1433,30 +1429,35 @@ export const FIRMAN_SHADOW = {
   toggleCd: 3,
   /** serang biasa: 3 tebasan + gelombang Kitab Vanitas (hit ke-4) */
   atk: { dmg: [210, 225, 245, 460] as const, dur: [0.27, 0.27, 0.3, 0.5] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.8 },
-  /** pasif Dual Gaze (tiap serangan ke-4): api biru dingin (slow) + Crimson Burn (damage berkala) */
+  /** pasif Dual Gaze (tiap serangan ke-4): api biru dingin (slow) + api biru pekat (damage berkala) */
   gaze: { slow: 3, burnDur: 4, burnDps: 150, tick: 0.5 },
-  /** E Golden-Trimmed Eclipse */
-  e: { len: 18, w: 2.4, hits: 6, hitDmg: 150, boom: 900, boomR: 6.5, boomDelay: 0.3, pull: 4, dashT: 0.24 },
-  /** Q Blue-Flame Prison */
-  prison: { aim: 12, r: 8, stun: 3, pull: 0.92, pillars: 8, chains: 14, dmg: 380, dps: 120, tick: 0.5, shieldBurn: 0.6, rise: 0.35 },
-  /** R Crimson-Azure Phantom Step */
-  phantom: { mist: 0.42, iframe: 0.95, dmg: 1350, range: 20, crossR: 4.5 },
-  /** T Sovereign of the Blue Moon (Overdrive) */
-  od: { dur: 10, atkSpd: 1.3, move: 1.35, waveLen: 18, waveW: 1.6, waveMul: 0.8, chains: 4, chainDmg: 130, chainR: 2.2, chainFall: 0.32 },
-  /** ULTIMATE I Am... Eclipse Blue Atomic */
-  ult: { dome: 5, blast: 3, tail: 0.8, dmg: 1_000_000, r: 240 },
-  cd: { e: 5, q: 12, r: 6, t: 18, f: 30 },
+  /** E Blink: Backstab — `delay` = lama kedipan (menghilang) sebelum muncul di belakang */
+  blink: { range: 22, delay: 0.1, back: 1.7, dmg: 1600, knock: 9, knockBoss: 2.5, stun: 1, iframe: 0.6, cleave: 3.2, rec: 0.42 },
+  /** Q Hundred Azure Threads — `n` benang digambar; DEF −70% selama `defDur` */
+  thread: { aim: 14, r: 9, n: 220, rise: 0.4, bind: 3, dmg: 520, dps: 160, tick: 0.5, defDown: 0.7, defDur: 8 },
+  /** R Shadow Blink Thrust — tekan manual hingga `max`× dalam jendela `window` dtk sejak tusukan terakhir */
+  stab: { max: 10, window: 2.4, range: 22, dmg: 420, last: 1500, gap: 0.12, iframe: 0.25 },
+  /** T Sovereign of the Obsidian Night — `blink` = jarak dash-teleport; 8 jurus tebasan */
+  od: {
+    dur: 15, move: 1.3, blink: 10, atkMul: 1.6,
+    dmg: [260, 260, 290, 320, 300, 340, 360, 620] as const,
+    dur8: [0.24, 0.24, 0.27, 0.3, 0.3, 0.32, 0.27, 0.45] as const,
+    range: 7.2, half: 1.4, waveLen: 14, waveW: 1.6, waveMul: 0.7,
+  },
+  /** ULTIMATE I Am... Obsidian Blue Atomic — barier `dome` dtk lalu ledakan; r > tembok Uruk (230) */
+  ult: { dome: 3, blast: 3.2, tail: 0.8, dmg: 100_000_000, r: 360 },
+  cd: { e: 6, q: 14, r: 12, t: 22, f: 30 },
   fly: { climb: 14, max: 140, roofPad: 0.05 },
 };
 /** nama skill per TOMBOL (E · Q · R · T · F) */
 export const FIRMAN_SHADOW_NAMES = {
-  atk: "Gilded Shadow Arts",
+  atk: "Obsidian Shadow Arts",
   passive: "Dual Gaze",
-  e: "Golden-Trimmed Eclipse",
-  q: "Blue-Flame Prison",
-  r: "Crimson-Azure Phantom Step",
-  t: "Sovereign of the Blue Moon",
-  f: "I Am... Eclipse Blue Atomic",
+  e: "Blink: Backstab",
+  q: "Hundred Azure Threads",
+  r: "Shadow Blink Thrust",
+  t: "Sovereign of the Obsidian Night",
+  f: "I Am... Obsidian Blue Atomic",
 };
 /** jam game boleh berubah wujud? (17.00–05.00) */
 export function shadowHourOk(hour: number) {
