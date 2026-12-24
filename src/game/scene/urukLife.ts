@@ -20,6 +20,7 @@ import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
 import { createUrukResidents } from "./urukResidents";
+import { fishInto, fishingBoatGeo } from "./urukHarbor";
 import { civicPlaces, civicView, setCivicCrowd, setCivicSoldiers } from "../urukCivic";
 import { createGobPortalMesh, createGobPortalSet } from "./gobPortal";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
@@ -57,6 +58,7 @@ const chatK = (t: number, ph: number) => {
   return c < 0.11 ? Math.min(1, c / 0.012, (0.11 - c) / 0.012) : 0;
 };
 const { CY } = W;
+const FIELD_NJ0 = W.FIELD.nj;
 export interface UrukLife {
   group: THREE.Group;
   update(t: number, dt: number, cam: THREE.Vector3, camF: number, camS: number): void;
@@ -663,8 +665,69 @@ export function createUrukLife(detail: number): UrukLife {
     lat?: number;
     /** REVISI v28: sedang berhenti mengobrol (0..1) */
     chat?: number;
+    /** REVISI v34: awak perahu nelayan (indeks perahu) & kursi (0 pendayung buritan, 1 penebar jala haluan) */
+    boat?: number;
+    seat?: number;
+    /** REVISI v34: petani berkeliling — indeks petak, titik tujuan, sisa waktu memanen, jumlah panen */
+    fp?: number;
+    tx?: number;
+    tz?: number;
+    fw?: number;
+    hv?: number;
   };
   const npcs: Npc[] = [];
+  // ================================================================ REVISI v34: PERAHU NELAYAN (posisi murni dari waktu)
+  /** siklus 17 dtk: 0–7 berlayar pelan, 7–8.4 menebar jala, 8.4–11.5 jala tenggelam, 11.5–14.5 menarik jala, 14.5–17 memilah ikan */
+  const BOAT_T = 17,
+    BOAT_DRIFT = 7;
+  const BOATS = [0.78, -0.9, 1.6, -1.55].map((mid, i) => ({
+    mid,
+    amp: 0.36 + (i % 2) * 0.1,
+    w: 0.006 + i * 0.0012,
+    ph: i * 1.7,
+    off: (i % 2 ? -1 : 1) * 4.5,
+    to: i * 4.3,
+  }));
+  const boatAt = (b: (typeof BOATS)[number], a: number): [number, number] => {
+    const r2 = W.ringR(a) + b.off;
+    return W.toWorld(Math.cos(a) * r2, Math.sin(a) * r2);
+  };
+  type BoatState = { x: number; z: number; y: number; yaw: number; tau: number; cyc: number; side: number; t: number };
+  const boatSt: BoatState[] = BOATS.map(() => ({ x: 0, z: 0, y: 0, yaw: 0, tau: -1, cyc: 0, side: 1, t: NaN }));
+  const boatState = (bi: number, t: number): BoatState => {
+    const S = boatSt[bi]!;
+    if (S.t === t) return S;
+    const b = BOATS[bi]!;
+    const tt = t + b.to,
+      cyc = Math.floor(tt / BOAT_T),
+      tm = tt - cyc * BOAT_T;
+    const sd = cyc * BOAT_DRIFT + Math.min(tm, BOAT_DRIFT);
+    const arg = sd * b.w * 6 * (BOAT_T / BOAT_DRIFT) + b.ph;
+    const a = b.mid + Math.sin(arg) * b.amp;
+    const dir = Math.cos(arg) >= 0 ? 1 : -1;
+    const [x, z] = boatAt(b, a),
+      [x2, z2] = boatAt(b, a + dir * 0.004);
+    S.x = x;
+    S.z = z;
+    S.yaw = Math.atan2(x2 - x, z2 - z);
+    S.y = -0.52 + Math.sin(t * 1.3 + b.ph) * 0.04;
+    S.tau = tm >= BOAT_DRIFT ? tm - BOAT_DRIFT : -1;
+    S.cyc = cyc;
+    // jala ditebar ke sisi perahu yang menghadap tengah sungai
+    if (S.tau < 0 || Number.isNaN(S.t)) {
+      const rx = Math.cos(S.yaw),
+        rz = -Math.sin(S.yaw);
+      S.side = W.riverDist(x + rx * 5, z + rz * 5) <= W.riverDist(x - rx * 5, z - rz * 5) ? 1 : -1;
+    }
+    S.t = t;
+    return S;
+  };
+  /** titik lokal perahu (lx kanan, lz depan) → dunia */
+  const boatPt = (S: BoatState, lx: number, lz: number): [number, number] => {
+    const c = Math.cos(S.yaw),
+      sn = Math.sin(S.yaw);
+    return [S.x + c * lx + sn * lz, S.z - sn * lx + c * lz];
+  };
   // REVISI v23: warga sedikit dikurangi (90+70·detail → 64+46·detail) — kota tetap ramai di sekitar pemain
   // REVISI v29: model warga jauh lebih HD → jumlah dikurangi sedikit (64+46·detail → 50+36·detail)
   const budget = Math.round(50 + 36 * detail);
@@ -711,22 +774,31 @@ export function createUrukLife(detail: number): UrukLife {
       bend: 0,
     });
   }
-  // petani di sawah & ladang
+  // petani di sawah & ladang — REVISI v34: jumlah TETAP 24, kini BERKELILING memanen (jalan ke titik petak, menyabit
+  //  beberapa detik, pindah ke rumpun berikut / petak sebelah, sesekali memikul ikatan gandum). Separuh di ladang DEPAN.
   const crops = LY.parcels.filter((p) => p.kind <= 3);
+  const parcelIx = new Map<number, number>();
+  LY.parcels.forEach((p, i) => parcelIx.set(p.b * 160 + p.j, i));
+  const farmSpot = (pi: number): [number, number] => {
+    const fd = LY.parcels[pi]!;
+    const a = fd.a0 + (0.15 + r() * 0.7) * (fd.a1 - fd.a0),
+      rr = fd.r0 + (0.15 + r() * 0.7) * (fd.r1 - fd.r0);
+    return W.toWorld(Math.cos(a) * rr, Math.sin(a) * rr);
+  };
+  const front = crops.filter((p) => Math.abs((p.a0 + p.a1) / 2) < 1.6),
+    rest = crops.filter((p) => Math.abs((p.a0 + p.a1) / 2) >= 1.6);
   for (let k = 0; k < Math.min(24, crops.length); k++) {
-    const fd = crops[Math.floor(r() * crops.length)]!;
-    const am = (fd.a0 + fd.a1) / 2,
-      rm = (fd.r0 + fd.r1) / 2;
-    const [x, z] = W.toWorld(
-      Math.cos(am) * rm + (r() - 0.5) * 5,
-      Math.sin(am) * rm + (r() - 0.5) * 5,
-    );
+    const pool = k % 2 === 0 && front.length ? front : rest.length ? rest : crops;
+    const fd = pool[Math.floor(r() * pool.length)]!;
+    const pi = parcelIx.get(fd.b * 160 + fd.j)!;
+    const [x, z] = farmSpot(pi);
+    const [tx, tz] = farmSpot(pi);
     npcs.push({
       kind: 2,
       p: -1,
       u: 0,
       dir: 1,
-      sp: 0,
+      sp: 0.6 + r() * 0.25,
       x,
       y: CY,
       z,
@@ -736,8 +808,24 @@ export function createUrukLife(detail: number): UrukLife {
       load: false,
       sc: 1.04,
       bend: 0,
+      fp: pi,
+      tx,
+      tz,
+      fw: 1 + r() * 6,
+      hv: 0,
     });
   }
+  /** titik panen berikut: 75 % petak yang sama, 25 % petak tetangga di jalur yang sama */
+  const nextFarm = (n: Npc) => {
+    let pi = n.fp!;
+    if (r() < 0.25) {
+      const p = LY.parcels[pi]!;
+      const nb = parcelIx.get(p.b * 160 + ((p.j + (r() < 0.5 ? 1 : -1) + FIELD_NJ0) % FIELD_NJ0));
+      if (nb !== undefined && LY.parcels[nb]!.kind <= 3) pi = nb;
+    }
+    n.fp = pi;
+    [n.tx, n.tz] = farmSpot(pi);
+  };
 
   // ---- REVISI URUK HD v3: WARGA BERPERAN
   const base = (kind: Npc["kind"], x: number, z: number, y: number, yaw: number): Npc => ({
@@ -824,7 +912,8 @@ export function createUrukLife(detail: number): UrukLife {
       const a = Math.atan2(s, f);
       return yawOfLocal(Math.cos(a), Math.sin(a));
     };
-    const fishA = [-0.62, -0.95, -1.35, -1.9, 0.62, 0.95, 1.4, 1.95];
+    // REVISI v34: 3 nelayan joran di dekat pelabuhan dipindah ke PERAHU (lihat awak perahu di bawah)
+    const fishA = [-0.62, -1.35, -1.9, 0.62, 1.95];
     for (const a of fishA) {
       if (W.RIVER_BRIDGES.some((b) => Math.abs(((a - b.a + PI * 3) % TAU) - PI) < 0.12)) continue;
       const rr = W.ringR(a) - W.RIVER_HALF_W - 3.4,
@@ -850,6 +939,38 @@ export function createUrukLife(detail: number): UrukLife {
       n.fem = q.id === "bakery" || q.id === "water" || q.id === "weave";
       n.band = !n.fem;
       npcs.push(n);
+    }
+    // REVISI v34: AWAK PERAHU NELAYAN — tiap perahu 2 orang: pendayung di buritan & penebar jala di haluan
+    BOATS.forEach((_, bi) => {
+      for (const seat of [0, 1]) {
+        const n = base(7, 0, 0, 0, 0);
+        n.boat = bi;
+        n.seat = seat;
+        n.fem = false;
+        n.band = true;
+        npcs.push(n);
+      }
+    });
+    // REVISI v34: PELABUHAN IKAN — penjual di balik meja lapak (menghadap darat) & pembeli yang menawar ikan
+    {
+      const H = W.harborFrame();
+      H.solids.slice(0, 2).forEach((sl, si) => {
+        const uc = (sl.u0 + sl.u1) / 2,
+          tc = (sl.t0 + sl.t1) / 2;
+        {
+          const [x, z] = W.harborPoint(sl.u1 + 0.65, tc);
+          const n = base(1, x, z, H.quay.top, yawOfLocal(-H.c, -H.sn));
+          n.fem = si === 1;
+          npcs.push(n);
+        }
+        for (let b = 0; b < (si ? 1 : 2); b++) {
+          const [x, z] = W.harborPoint(sl.u0 - 0.75, tc + (b - (si ? 0 : 0.5)) * 1.4);
+          const n = base(3, x, z, H.quay.top, yawOfLocal(H.c, H.sn));
+          n.fem = b === 0;
+          npcs.push(n);
+        }
+        void uc;
+      });
     }
     {
       const [x, z] = W.toWorld(CP.seller[0], CP.seller[1]);
@@ -895,7 +1016,7 @@ export function createUrukLife(detail: number): UrukLife {
   const count = (fn: (n: Npc, i: number) => boolean) => npcs.filter(fn).length;
   const nM = count((n) => !n.fem),
     nW = N - nM,
-    nL = count((n) => n.load),
+    nL = count((n) => n.load || n.fp !== undefined), // REVISI v34: petani bisa memikul ikatan gandum
     nBand = count((n) => !!n.band),
     nBasket = count((n) => n.kind === 2 || n.kind === 7),
     nJar = count((n) => !!n.jar),
@@ -1520,49 +1641,88 @@ export function createUrukLife(detail: number): UrukLife {
       root.add(g2);
       return { g: g2, fire, glow, x, z };
     });
-    // ---- REVISI v28: PERAHU kecil bergerak pelan di Sungai Eufrat (perahu buluh + pendayung bergalah)
-    const boatGeo = (() => {
+    // ---- REVISI v34: PERAHU NELAYAN bergerak pelan di Sungai Eufrat — awaknya warga HD (lihat BOATS / boatState),
+    //  jala bundar DITEBAR (melebar di udara, mendarat dengan cipratan, tenggelam, ditarik kembali berisi ikan) dan
+    //  tumpukan ikan di perahu bertambah setiap tarikan; dayung buritan mengayuh saat berlayar.
+    const boatGeo = fishingBoatGeo(false);
+    const boatMat = lit();
+    const fishPileGeo = (() => {
       const L: THREE.BufferGeometry[] = [];
-      put(L, sph(0.6, 14, 8), 0xb89858, [0, 0, 0], Z, [1, 0.32, 3.4]);
-      for (const sd of [-1, 1])
-        put(L, cone(0.2, 1.1, 8), 0xa8884a, [0, 0.35, sd * 2.1], [sd * -1.1, 0, 0]);
-      for (let k = 0; k < 7; k++)
-        put(
-          L,
-          new THREE.TorusGeometry(0.58, 0.025, 4, 14, PI),
-          0x7a5a30,
-          [0, 0.02, -1.5 + k * 0.5],
-          [0, PI / 2, PI],
-        );
-      put(L, new THREE.BoxGeometry(0.9, 0.06, 1.6), 0x8a6a3a, [0, 0.16, 0]);
-      // muatan: karung & kendi
-      put(L, sph(0.25, 8, 6), 0xc8b088, [0.1, 0.35, 0.7], Z, [1.2, 0.8, 1]);
-      put(L, sph(0.2, 8, 6), 0xb06a3a, [-0.2, 0.35, 0.3]);
-      // pendayung berdiri memegang galah
-      put(L, cyl(0.14, 0.2, 0.95, 8), 0xe8dcc0, [0, 0.66, -1.0]);
-      put(L, sph(0.12, 10, 8), 0xb07a50, [0, 1.25, -1.0]);
-      put(L, cyl(0.13, 0.13, 0.06, 10), 0xe8dcc0, [0, 1.36, -1.0]);
-      put(L, cyl(0.03, 0.03, 3.4, 5), 0x6a4a28, [0.32, 0.6, -0.8], [0.35, 0, 0.2]);
+      const rr = rng(5151);
+      put(L, cyl(0.36, 0.28, 0.44, 10), 0xb08a50, [0.3, 0.34, -0.7]);
+      for (let k = 0; k < 14; k++)
+        fishInto(L, [(rr() - 0.5) * 0.9, 0.18 + rr() * 0.16, -0.3 + (rr() - 0.5) * 1.8], rr() * TAU, 0.9 + rr() * 0.4, rr() < 0.25 ? 0xd8a070 : 0xb9c6cf);
       return merge(L);
     })();
-    const boatMat = lit();
-    const boats = [0.9, -0.9, 1.6, -1.55].map((mid, i) => {
-      const m = new THREE.Mesh(boatGeo, boatMat);
-      m.visible = false;
-      root.add(m);
-      return {
-        m,
-        mid,
-        amp: 0.45 + (i % 2) * 0.1,
-        w: 0.006 + i * 0.0012,
-        ph: i * 1.7,
-        off: (i % 2 ? -1 : 1) * 4.5,
-      };
+    const netTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const g = c.getContext("2d")!;
+      g.strokeStyle = "rgba(232,222,190,0.95)";
+      g.lineWidth = 2;
+      for (let i = -128; i <= 256; i += 12) {
+        g.beginPath();
+        g.moveTo(i, 0);
+        g.lineTo(i + 128, 128);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(i, 128);
+        g.lineTo(i + 128, 0);
+        g.stroke();
+      }
+      const t2 = new THREE.CanvasTexture(c);
+      t2.wrapS = t2.wrapT = THREE.RepeatWrapping;
+      t2.repeat.set(3, 3);
+      t2.colorSpace = THREE.SRGBColorSpace;
+      return t2;
+    })();
+    const netGeo = new THREE.SphereGeometry(1, 20, 6, 0, TAU, PI / 2, PI / 2); // kubah terbalik = kantong jala
+    const netMat = new THREE.MeshLambertMaterial({ map: netTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, color: 0xd8ccaa, depthWrite: false });
+    const netRimGeo = new THREE.TorusGeometry(1, 0.035, 4, 28);
+    const netRimMat = new THREE.MeshLambertMaterial({ color: 0x8a7a5a });
+    const netFishGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      const rr = rng(6262);
+      for (let k = 0; k < 10; k++) fishInto(L, [(rr() - 0.5) * 0.7, -0.35 - rr() * 0.3, (rr() - 0.5) * 0.7], rr() * TAU, 1, 0xc8d4dc);
+      return merge(L);
+    })();
+    const splashMat = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    const ropeMat = new THREE.LineBasicMaterial({ color: 0xcfc39a });
+    const oarGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, cyl(0.035, 0.035, 2.6, 5), 0x6a4a28, [0, -1.0, 0]);
+      put(L, new THREE.BoxGeometry(0.05, 0.6, 0.22), 0x7a5432, [0, -2.25, 0]);
+      return merge(L);
+    })();
+    const boats = BOATS.map((_, i) => {
+      const g2 = new THREE.Group();
+      g2.visible = false;
+      const hull = new THREE.Mesh(boatGeo, boatMat);
+      const pile = new THREE.Mesh(fishPileGeo, boatMat);
+      const oar = new THREE.Mesh(oarGeo, boatMat);
+      oar.position.set(0.72, 0.95, -2.3);
+      g2.add(hull, pile, oar);
+      root.add(g2);
+      const net = new THREE.Group();
+      const bag = new THREE.Mesh(netGeo, netMat);
+      const rim = new THREE.Mesh(netRimGeo, netRimMat);
+      rim.rotation.x = PI / 2;
+      const catchM = new THREE.Mesh(netFishGeo, boatMat);
+      net.add(bag, rim, catchM);
+      net.visible = false;
+      root.add(net);
+      const splash = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 28), splashMat.clone());
+      splash.rotation.x = -PI / 2;
+      splash.visible = false;
+      root.add(splash);
+      const ropeG = new THREE.BufferGeometry();
+      ropeG.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+      const rope = new THREE.Line(ropeG, ropeMat);
+      rope.frustumCulled = false;
+      rope.visible = false;
+      root.add(rope);
+      return { g: g2, pile, oar, net, bag, rim, catchM, splash, rope, i };
     });
-    const boatPos = (b: (typeof boats)[number], a: number): [number, number] => {
-      const r2 = W.ringR(a) + b.off;
-      return W.toWorld(Math.cos(a) * r2, Math.sin(a) * r2);
-    };
     // ---- REVISI v28: ASAP TIPIS dapur rumah & dupa kuil (sprite ringan, hanya dihitung bila dekat kamera)
     const smokeSrc: { x: number; y: number; z: number; ph: number }[] = [];
     LY.houses.forEach((h, i) => {
@@ -1914,17 +2074,78 @@ export function createUrukLife(detail: number): UrukLife {
             b.glow.material.opacity = 0.45 + Math.sin(t * 9 + k) * 0.08;
           }
         }
-        // ---- perahu Eufrat (bolak-balik pelan di ruas sungai antar jembatan)
+        // ---- REVISI v34: perahu nelayan Eufrat + jala tebar
         for (const b of boats) {
-          const a = b.mid + Math.sin(t * b.w * 6 + b.ph) * b.amp;
-          const [x, z] = boatPos(b, a);
-          const near = exploring && (cam.x - x) ** 2 + (cam.z - z) ** 2 < 260 * 260;
-          b.m.visible = near;
-          if (!near) continue;
-          const dir = Math.cos(t * b.w * 6 + b.ph) >= 0 ? 1 : -1;
-          const [x2, z2] = boatPos(b, a + dir * 0.004);
-          b.m.position.set(x, -0.52 + Math.sin(t * 1.3 + b.ph) * 0.04, z);
-          b.m.rotation.set(0, Math.atan2(x2 - x, z2 - z), Math.sin(t * 1.1 + b.ph) * 0.03);
+          const S = boatState(b.i, t);
+          const near = exploring && (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 < 260 * 260;
+          b.g.visible = near;
+          if (!near) {
+            b.net.visible = b.splash.visible = b.rope.visible = false;
+            continue;
+          }
+          b.g.position.set(S.x, S.y, S.z);
+          b.g.rotation.set(0, S.yaw, Math.sin(t * 1.1 + b.i) * 0.03);
+          const tau = S.tau;
+          // dayung buritan: mengayuh saat berlayar, diam saat menjala
+          b.oar.rotation.set(tau < 0 ? Math.sin(t * 1.9 + b.i) * 0.55 : 0.2, 0, 0.35);
+          // tumpukan ikan bertambah tiap tarikan (5 tarikan → penuh, lalu dibongkar di pelabuhan)
+          const full = (S.cyc % 6) / 5 + (tau > 7.5 ? 0.2 : 0);
+          b.pile.scale.set(1, 0.35 + Math.min(1, full) * 0.75, 1);
+          // titik tangan penebar jala & titik jatuh jala (5 m ke sisi tengah sungai)
+          const [hx, hz] = boatPt(S, 0.15 + S.side * 0.45, 1.5),
+            hy = S.y + 1.7;
+          const [px, pz] = boatPt(S, S.side * 5.2, 2.2),
+            wy = -0.5;
+          let show = tau >= 0.6 && tau < 7.5,
+            cx = px,
+            cz = pz,
+            cyy = wy,
+            R = 2.4,
+            depth = 0.25;
+          if (tau >= 0.6 && tau < 1.4) {
+            const k = (tau - 0.6) / 0.8;
+            cx = hx + (px - hx) * k;
+            cz = hz + (pz - hz) * k;
+            cyy = hy + (wy - hy) * k + Math.sin(PI * k) * 2.2;
+            R = 0.3 + 2.1 * Math.pow(k, 0.7);
+            depth = 0.08;
+          } else if (tau >= 1.4 && tau < 4.5) {
+            const k = (tau - 1.4) / 3.1;
+            cyy = wy - k * 0.25;
+            depth = 0.25 + k * 0.25;
+          } else if (tau >= 4.5 && tau < 7.5) {
+            const k = (tau - 4.5) / 3;
+            const [sx, sz] = boatPt(S, S.side * 1.2, 1.6);
+            cx = px + (sx - px) * k;
+            cz = pz + (sz - pz) * k;
+            cyy = wy - 0.25 + (S.y + 1.0 - (wy - 0.25)) * k * k;
+            R = 2.4 * (1 - k) + 0.42 * k;
+            depth = 0.5 + k * 0.6;
+          }
+          b.net.visible = show;
+          if (show) {
+            b.net.position.set(cx, cyy, cz);
+            b.net.rotation.set(0, t * 0.3, 0);
+            b.bag.scale.set(R, depth, R);
+            b.rim.scale.set(R, R, 1);
+            b.catchM.visible = tau > 5.2;
+            b.catchM.scale.setScalar(Math.max(0.3, Math.min(1, R)));
+            b.catchM.position.y = -depth * 0.3;
+            const ps = b.rope.geometry.getAttribute("position") as THREE.BufferAttribute;
+            ps.setXYZ(0, hx, hy - 0.2, hz);
+            ps.setXYZ(1, cx, cyy, cz);
+            ps.needsUpdate = true;
+          }
+          b.rope.visible = show;
+          // cipratan saat jala menyentuh air
+          const sp = tau >= 1.4 && tau < 2.4;
+          b.splash.visible = sp;
+          if (sp) {
+            const k = (tau - 1.4) / 1.0;
+            b.splash.position.set(px, -0.47, pz);
+            b.splash.scale.setScalar(2.2 + k * 1.8);
+            (b.splash.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - k);
+          }
         }
         // ---- asap tipis dapur & dupa
         for (let si = 0; si < smokeSrc.length; si++) {
@@ -2546,6 +2767,42 @@ export function createUrukLife(detail: number): UrukLife {
         } else if (n.kind === 1) {
           armExtra = -0.5 - Math.max(0, Math.sin(t * 1.3 + n.ph)) * 0.8;
           bob = Math.sin(t * 1.1 + n.ph) * 0.005;
+        } else if (n.kind === 7 && n.boat !== undefined) {
+          // REVISI v34: awak perahu — ikut perahu; pendayung mengayuh, penebar jala: tebar → tunggu → tarik → pilah ikan
+          const S = boatState(n.boat, t);
+          const [x, z] = boatPt(S, n.seat ? 0.15 : -0.1, n.seat ? 1.5 : -2.0);
+          n.x = x;
+          n.z = z;
+          n.y = S.y + 0.23;
+          const tau = S.tau;
+          if (!n.seat) {
+            n.yaw = S.yaw;
+            const row = tau < 0 ? Math.sin(t * 1.9 + n.ph) : 0;
+            armExtra = tau < 0 ? -1.15 + row * 0.45 : -0.25;
+            n.bend = tau < 0 ? 0.22 + row * 0.12 : 0.08;
+            tw = tau < 0 ? row * 0.18 : 0;
+          } else {
+            n.yaw = S.yaw + (S.side > 0 ? PI / 2 : -PI / 2);
+            if (tau < 0) {
+              armExtra = -0.25;
+              n.bend = 0.06;
+            } else if (tau < 1.4) {
+              const k = tau / 1.4;
+              armExtra = k < 0.45 ? -0.5 + (k / 0.45) * 0.45 : -0.05 - ((k - 0.45) / 0.55) * 2.3;
+              tw = k < 0.45 ? -(k / 0.45) * 0.55 : -0.55 + ((k - 0.45) / 0.55) * 0.9;
+              n.bend = 0.12 + (k > 0.45 ? 0.15 : 0);
+            } else if (tau < 4.5) {
+              armExtra = -0.95;
+              n.bend = 0.14;
+            } else if (tau < 7.5) {
+              const pull = Math.sin((tau - 4.5) * 5.5);
+              armExtra = -1.25 + pull * 0.5;
+              n.bend = 0.3 + pull * 0.1;
+            } else {
+              armExtra = -0.8 - Math.sin(t * 2.2 + n.ph) * 0.3;
+              n.bend = 0.62 + Math.sin(t * 1.1 + n.ph) * 0.06;
+            }
+          }
         } else if (n.kind === 7) {
           // nelayan: kedua tangan menggenggam joran ke depan, sesekali menyentak tali
           const jerk = Math.max(0, Math.sin(t * 0.45 + n.ph) - 0.93) * 9;
@@ -2555,6 +2812,36 @@ export function createUrukLife(detail: number): UrukLife {
           // pemberi quest: berdiri tegak, melambai memanggil pemain
           armExtra = -0.15;
           bob = Math.sin(t * 1.2 + n.ph) * 0.006;
+        } else if (n.kind === 2 && n.fp !== undefined) {
+          // REVISI v34: PETANI BERKELILING — memanen (menyabit membungkuk) lalu berjalan ke rumpun berikutnya
+          if (n.fw! > 0) {
+            n.fw! -= step;
+            n.bend = 0.7 + Math.sin(t * 0.9 + n.ph) * 0.25;
+            armExtra = -0.9 - Math.sin(t * 1.8 + n.ph) * 0.35;
+            if (n.fw! <= 0) {
+              n.hv = (n.hv ?? 0) + 1;
+              n.load = n.hv % 4 === 0; // tiap 4 kali panen memikul ikatan gandum ke rumpun berikut
+              nextFarm(n);
+            }
+          } else {
+            const dx = n.tx! - n.x,
+              dz = n.tz! - n.z,
+              d = Math.hypot(dx, dz);
+            if (d < 0.25) {
+              n.fw = 3.5 + r() * 4.5;
+              n.load = false;
+            } else {
+              const mv = Math.min(d, n.sp * step);
+              n.x += (dx / d) * mv;
+              n.z += (dz / d) * mv;
+              n.u += mv;
+              n.yaw = angLerp(n.yaw, Math.atan2(dx, dz), Math.min(1, step * 5));
+              n.bend = 0.05;
+              const ph = n.u / 0.16 + n.ph;
+              sw = Math.sin(ph) * 0.42;
+              bob = Math.abs(Math.cos(ph)) * 0.028;
+            }
+          }
         } else {
           n.bend = 0.7 + Math.sin(t * 0.9 + n.ph) * 0.25;
           armExtra = -0.9 - Math.sin(t * 1.8 + n.ph) * 0.35;
@@ -2605,7 +2892,7 @@ export function createUrukLife(detail: number): UrukLife {
           gripR.copy(_gT).applyMatrix4(_bendI);
           gripL.copy(_gB).addScaledVector(_gD, 0.68).applyMatrix4(_bendI); // tangan bawah 26 cm di bawah tangan atas
           gripOn = true;
-        } else if (n.kind === 7) {
+        } else if (n.kind === 7 && n.boat === undefined) {
           // REVISI v31: joran DIGENGGAM dua tangan — tangan bawah di pangkal, tangan atas ±16 cm di depannya
           const jerk = Math.max(0, Math.sin(t * 0.45 + n.ph) - 0.93) * 9;
           const th = 0.9 + Math.sin(t * 0.8 + n.ph) * 0.04 - jerk * 0.12;
@@ -2661,8 +2948,8 @@ export function createUrukLife(detail: number): UrukLife {
           I.band.setColorAt(iBd, col.setHex(cBand[i]!));
           I.band.setMatrixAt(iBd++, _m2);
         }
-        if (n.kind === 2 || n.kind === 7) {
-          // keranjang gandum / ikan di tanah, di samping kaki
+        if ((n.kind === 2 && !(n.fw! <= 0)) || (n.kind === 7 && n.boat === undefined)) {
+          // keranjang gandum / ikan di tanah, di samping kaki (REVISI v34: petani yang berjalan tidak menyeret keranjang)
           _r.copy(_m).multiply(_t.makeTranslation(0.5, 0, n.kind === 7 ? -0.35 : 0.3));
           I.basket.setMatrixAt(iBk++, _r);
         }
