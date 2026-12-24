@@ -954,13 +954,22 @@ export function createUrukLife(detail: number): UrukLife {
     broom: mk(
       (() => {
         const L: THREE.BufferGeometry[] = [];
-        put(L, cyl(0.022, 0.022, 1.35, 5), 0x8a6a3a, [0, 0.6, 0]);
-        put(L, cone(0.16, 0.42, 7), 0xc8b070, [0, -0.15, 0], [PI, 0, 0], [1, 1, 0.45]);
+        // REVISI v31: sapu buluh Mesopotamia — gagang kayu + ikatan tali + ijuk MELEBAR ke bawah (dulu kerucut terbalik)
+        put(L, cyl(0.022, 0.02, 1.35, 6), 0x8a6a3a, [0, 0.6, 0]);
+        put(L, new THREE.CylinderGeometry(0.045, 0.17, 0.42, 9, 1, true), 0xc8b070, [0, -0.15, 0], Z, [1, 1, 0.42]);
+        put(L, cyl(0.17, 0.17, 0.012, 9), 0xb09a5a, [0, -0.36, 0], Z, [1, 1, 0.42]);
+        put(L, new THREE.TorusGeometry(0.05, 0.012, 4, 10), 0x5a3a1a, [0, 0.05, 0], [PI / 2, 0, 0], [1, 0.5, 1]);
+        put(L, new THREE.TorusGeometry(0.075, 0.01, 4, 10), 0x5a3a1a, [0, -0.06, 0], [PI / 2, 0, 0], [1, 0.48, 1]);
         return merge(L);
       })(),
       nBroom,
     ),
   };
+  // REVISI v31: nama mesh alat & lengan (diagnostik/uji genggaman)
+  I.broom.name = "npc-broom";
+  I.rod.name = "npc-rod";
+  I.jar.name = "npc-jar";
+  I.foreArm.name = "npc-forearm";
   const col = new THREE.Color();
   // REVISI v23: warna tiap warga disimpan → instans DIPADATKAN tiap frame (hanya warga terlihat yang digambar)
   const cSkin = new Uint32Array(N),
@@ -2238,6 +2247,48 @@ export function createUrukLife(detail: number): UrukLife {
     _p = new THREE.Vector3(),
     _s = new THREE.Vector3(),
     _up = new THREE.Vector3(0, 1, 0);
+  // REVISI v31: IK 2-tulang lengan warga (bahu → siku → telapak) agar tangan BENAR-BENAR menggenggam alat
+  //  (sapu, joran, kendi). Semua vektor dialokasikan sekali (zero-allocation di loop render).
+  const ARM_L1 = 0.29,
+    ARM_L2 = 0.335,
+    _ikV = new THREE.Vector3(),
+    _ikW = new THREE.Vector3(),
+    _ikU = new THREE.Vector3(),
+    _ikN = new THREE.Vector3(),
+    _ikX = new THREE.Vector3(),
+    _ikY = new THREE.Vector3(),
+    _gA = new THREE.Vector3(),
+    _gB = new THREE.Vector3(),
+    _gT = new THREE.Vector3(),
+    _gD = new THREE.Vector3(),
+    _bend = new THREE.Matrix4(),
+    _bendI = new THREE.Matrix4(),
+    _tool = new THREE.Matrix4(),
+    _hand = new THREE.Vector3();
+  const gripL = new THREE.Vector3(),
+    gripR = new THREE.Vector3();
+  let gripOn = false;
+  /** bahu (sx,sy,sz) → target genggaman; pole = arah siku menonjol. Menulis basis lengan atas ke `out`, kembalikan sudut siku. */
+  const armIK = (sx: number, sy: number, sz: number, tg: THREE.Vector3, px: number, py: number, pz: number, out: THREE.Matrix4) => {
+    _ikV.set(tg.x - sx, tg.y - sy, tg.z - sz);
+    const d = Math.min(ARM_L1 + ARM_L2 - 0.005, Math.max(0.1, _ikV.length()));
+    _ikV.normalize();
+    const ca = Math.max(-1, Math.min(1, (ARM_L1 * ARM_L1 + d * d - ARM_L2 * ARM_L2) / (2 * ARM_L1 * d)));
+    const cb = Math.max(-1, Math.min(1, (ARM_L1 * ARM_L1 + ARM_L2 * ARM_L2 - d * d) / (2 * ARM_L1 * ARM_L2)));
+    const al = Math.acos(ca);
+    _ikW.set(px, py, pz);
+    _ikW.addScaledVector(_ikV, -_ikW.dot(_ikV));
+    if (_ikW.lengthSq() < 1e-6) _ikW.set(0, 0, -1).addScaledVector(_ikV, _ikV.z);
+    _ikW.normalize();
+    _ikU.copy(_ikV).multiplyScalar(Math.cos(al)).addScaledVector(_ikW, Math.sin(al));
+    _ikN.copy(_ikV).addScaledVector(_ikU, -_ikV.dot(_ikU));
+    if (_ikN.lengthSq() < 1e-6) _ikN.copy(_ikW).negate();
+    _ikN.normalize();
+    _ikY.copy(_ikU).negate();
+    _ikX.crossVectors(_ikY, _ikN);
+    out.makeBasis(_ikX, _ikY, _ikN).setPosition(sx, sy, sz);
+    return PI - Math.acos(cb);
+  };
   let frame = 0;
   // REVISI v25 (ZERO-ALLOCATION): semua titik tetap dihitung sekali, daftar mesh instans disimpan (tanpa Object.values per frame)
   const [throneX, throneZ] = W.toWorld(PL.throne.f, PL.throne.s);
@@ -2405,7 +2456,8 @@ export function createUrukLife(detail: number): UrukLife {
         const n = npcs[i]!;
         let sw = 0,
           bob = 0,
-          armExtra = 0;
+          armExtra = 0,
+          tw = 0;
         if (n.kind === 4 || n.kind === 6) {
           // REVISI URUK HD v3: pejalan berperan dengan jeda (mengisi guci / membungkuk di puncak jembatan)
           const p = n.path!;
@@ -2457,8 +2509,10 @@ export function createUrukLife(detail: number): UrukLife {
           armExtra = -0.3 - Math.max(0, Math.sin(t * 1.3 + n.ph + PI)) * 0.9;
           n.bend = 0.06 + Math.max(0, Math.sin(t * 2.6 + n.ph)) * 0.06;
         } else if (n.kind === 5) {
-          n.bend = 0.38;
-          armExtra = -0.95 + Math.sin(t * 2.4 + n.ph) * 0.12;
+          // REVISI v31: badan menunduk + sedikit memutar (Y) SEFASE dengan ayunan sapu (t * 2.4 + n.ph)
+          const bph = t * 2.4 + n.ph;
+          n.bend = 0.42 + Math.cos(bph) * 0.04;
+          tw = Math.sin(bph) * 0.2;
         } else if (n.kind === 0 && chatK(t, n.ph) > 0) {
           // REVISI v28: warga sesekali BERHENTI MENGOBROL — badan menoleh ke samping, tangan bergerak, kepala mengangguk
           n.chat = chatK(t, n.ph);
@@ -2519,11 +2573,52 @@ export function createUrukLife(detail: number): UrukLife {
         _q.setFromAxisAngle(_up, n.yaw);
         _m.compose(_p.set(n.x, n.y + bob, n.z), _q, _s.set(s, s, s));
         _m2.copy(_m);
-        if (n.bend)
-          _m2
-            .multiply(_t.makeTranslation(0, 0.95, 0))
-            .multiply(_r.makeRotationX(n.bend))
+        if (n.bend || tw) {
+          // matriks tekuk pinggang (lokal) disimpan → titik genggam alat bisa dipindah antar-ruang (akar ↔ badan atas)
+          _bend
+            .makeTranslation(0, 0.95, 0)
+            .multiply(_r.makeRotationY(tw))
+            .multiply(_t.makeRotationX(n.bend ?? 0))
             .multiply(_t.makeTranslation(0, -0.95, 0));
+          _m2.multiply(_bend);
+        } else _bend.identity();
+        gripOn = false;
+        if (n.kind === 5) {
+          // REVISI v31 (SAPU DIGENGGAM): tangan kanan (atas) di ujung gagang dekat dada, tangan kiri (bawah)
+          //  lebih rendah & maju di tengah gagang. Sapu dihitung DARI titik genggam atas → ujung ijuk tetap menyentuh tanah.
+          const bs = Math.sin(t * 2.4 + n.ph);
+          _gT.set(-0.03 - bs * 0.05, 1.14, 0.2).applyMatrix4(_bend); // genggam atas di depan dada (ruang akar)
+          const LG = 1.3; // jarak ujung ijuk → genggam atas di sepanjang sapu (gagang sisa ±33 cm di atas tangan)
+          const hy = Math.min(_gT.y, LG - 0.05),
+            hd = Math.sqrt(LG * LG - hy * hy),
+            psi = bs * 0.3; // ayunan ijuk kiri-kanan (sebagian besar dibawa putaran badan tw)
+          _gA.set(_gT.x + Math.sin(psi) * hd, _gT.y - hy, _gT.z + Math.cos(psi) * hd); // ujung ijuk di tanah
+          _gD.copy(_gT).sub(_gA).normalize(); // arah gagang (naik)
+          _gB.copy(_gA).addScaledVector(_gD, 0.36); // pangkal ijuk = titik asal geometri sapu
+          _ikX.set(1, 0, 0).addScaledVector(_gD, -_gD.x).normalize();
+          _ikN.crossVectors(_ikX, _gD);
+          _tool.makeBasis(_ikX, _gD, _ikN).setPosition(_gB);
+          _r.copy(_m).multiply(_tool);
+          I.broom.setMatrixAt(iB++, _r);
+          // titik genggam → ruang badan atas (untuk IK lengan)
+          _bendI.copy(_bend).invert();
+          gripR.copy(_gT).applyMatrix4(_bendI);
+          gripL.copy(_gB).addScaledVector(_gD, 0.68).applyMatrix4(_bendI); // tangan bawah 26 cm di bawah tangan atas
+          gripOn = true;
+        } else if (n.kind === 7) {
+          // REVISI v31: joran DIGENGGAM dua tangan — tangan bawah di pangkal, tangan atas ±16 cm di depannya
+          const jerk = Math.max(0, Math.sin(t * 0.45 + n.ph) - 0.93) * 9;
+          const th = 0.9 + Math.sin(t * 0.8 + n.ph) * 0.04 - jerk * 0.12;
+          _gD.set(0, Math.cos(th), Math.sin(th));
+          _gB.set(0.03, 1.0, 0.32);
+          _r.copy(_m2)
+            .multiply(_t.makeTranslation(_gB.x - _gD.x * 0.08, _gB.y - _gD.y * 0.08, _gB.z - _gD.z * 0.08))
+            .multiply(_t2.makeRotationX(th));
+          I.rod.setMatrixAt(iRd++, _r);
+          gripL.copy(_gB);
+          gripR.copy(_gB).addScaledVector(_gD, 0.16);
+          gripOn = true;
+        }
         // REVISI v30 (BUG WAJAH PUTIH): warna SEMUA slot terlihat ditulis tiap frame (murah: ±80 warga) —
         //  dulu hanya ditulis saat daftar terlihat berubah → slot yang bergeser bisa tertinggal warna lama/putih
         const ov = (n.fem ? 4 : 0) + cOut[i]!,
@@ -2571,25 +2666,6 @@ export function createUrukLife(detail: number): UrukLife {
           _r.copy(_m).multiply(_t.makeTranslation(0.5, 0, n.kind === 7 ? -0.35 : 0.3));
           I.basket.setMatrixAt(iBk++, _r);
         }
-        if (n.kind === 7) {
-          _r.copy(_m2)
-            .multiply(_t.makeTranslation(0, 1.08, 0.5))
-            .multiply(_t.makeRotationX(0.9 + Math.sin(t * 0.8 + n.ph) * 0.04));
-          I.rod.setMatrixAt(iRd++, _r);
-        }
-        if (n.jar) {
-          _r.copy(_m2).multiply(_t.makeTranslation(0.33, 0.98, 0.06));
-          I.jar.setMatrixAt(iJ++, _r);
-        }
-        if (n.kind === 5) {
-          // REVISI v23: sapu DIGENGGAM — gagang melewati tangan, ujung ijuk menyapu tanah di depan kaki
-          const sw2 = Math.sin(t * 2.4 + n.ph) * 0.38;
-          _r.copy(_m)
-            .multiply(_t.makeRotationY(sw2))
-            .multiply(_t.makeTranslation(0, 0.3, 1.0 / n.sc))
-            .multiply(_t.makeRotationX(-0.6));
-          I.broom.setMatrixAt(iB++, _r);
-        }
         col.setHex(cSkin[i]!);
         const walking = sw !== 0;
         for (let k = 0; k < 2; k++) {
@@ -2620,10 +2696,16 @@ export function createUrukLife(detail: number): UrukLife {
                           ? -0.55 - Math.abs(Math.sin(t * 3.1 + n.ph)) * 0.75
                           : -0.25 + Math.sin(t * 2.3 + n.ph) * 0.22) * n.chat
                       : -sd * sw * 0.8 + armExtra;
-          _r.copy(_m2)
-            .multiply(_t.makeTranslation(sd * 0.25, 1.38, 0))
-            .multiply(_t.makeRotationX(armSw))
-            .multiply(_t.makeRotationZ(sd * 0.08));
+          let ikElbow = -1;
+          if (gripOn) {
+            // REVISI v31: lengan atas diputar KE DALAM menuju gagang (IK); siku menonjol ke bawah-luar
+            ikElbow = armIK(sd * 0.23, 1.37, 0.01, k ? gripR : gripL, sd * 0.55, -1, -0.35, _tool);
+            _r.copy(_m2).multiply(_tool);
+          } else
+            _r.copy(_m2)
+              .multiply(_t.makeTranslation(sd * 0.25, 1.38, 0))
+              .multiply(_t.makeRotationX(armSw))
+              .multiply(_t.makeRotationZ(sd * 0.08));
           I.upArm.setMatrixAt(li, _r);
           I.upArm.setColorAt(li, col);
           // SIKU: sedikit menekuk saat berayun ke depan, menekuk dalam saat memikul / memegang / bergerak menjelaskan
@@ -2639,9 +2721,15 @@ export function createUrukLife(detail: number): UrukLife {
                     : n.jar && k === 0
                       ? 0.9
                       : 0.22 + Math.max(0, -armSw) * 0.35 + (n.kind === 3 || n.kind === 1 ? 0.5 : 0);
-          _r.multiply(_t.makeTranslation(0, -0.29, 0)).multiply(_t.makeRotationX(-elbow));
+          _r.multiply(_t.makeTranslation(0, -0.29, 0)).multiply(_t.makeRotationX(-(ikElbow >= 0 ? ikElbow : elbow)));
           I.foreArm.setMatrixAt(li, _r);
           I.foreArm.setColorAt(li, col);
+          if (n.jar && k === 0) {
+            // REVISI v31: kendi MENEMPEL di telapak (leher kendi di genggaman) → ikut ayunan lengan & tekukan badan
+            _hand.set(0, -0.335, 0.01).applyMatrix4(_r);
+            _r.copy(_m).setPosition(_hand.x, _hand.y - 0.07 * n.sc, _hand.z);
+            I.jar.setMatrixAt(iJ++, _r);
+          }
         }
       }
       I.thigh.count = I.shin.count = I.upArm.count = I.foreArm.count = cN * 2;
