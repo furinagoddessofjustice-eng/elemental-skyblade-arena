@@ -3,6 +3,7 @@
 //  (jalan & gang lebih murah → mereka berjalan di jalan, bukan menembus halaman), lalu dirapikan (string-pull).
 //  Posisi = fungsi murni dari jam kota → logika (ngobrol/pacaran) & tampilan selalu sepakat, tanpa state tambahan.
 import { BLOCK, CY, WALL_R, exploreFloor, inStreet, toWorld } from "./urukWorld";
+import { HOUR_SEC } from "./urukSchedule";
 
 export type Pt = [number, number];
 export interface ResidentPlan {
@@ -29,8 +30,9 @@ export interface ResidentPose {
   phase: number;
 }
 
-/** kecepatan jalan dalam meter per JAM KOTA (1 jam kota = 30 dtk nyata → ±1.5 m/dtk) */
-export const RES_WALK = 46;
+/** kecepatan jalan dalam meter per JAM KOTA — REVISI v37: hari kota lebih panjang (1 jam kota = 120 dtk nyata),
+ *  kecepatan tetap ±1.5 m/dtk nyata */
+export const RES_WALK = 1.5 * HOUR_SEC;
 const CELL = 3,
   EXT = WALL_R + 48,
   NG = Math.ceil((EXT * 2) / CELL) + 1;
@@ -302,6 +304,11 @@ export function residentPose(p: ResidentPlan, hour: number, o: ResidentPose = bl
   o.s = at[1];
   o.phase = phase;
   o.inside = phase === 0 && !!p.home && at === p.home;
+  // REVISI v37: penghuni tanpa rumah terdaftar tetap PULANG di luar jam kerja (tidak berdiri di tempat kerja semalaman)
+  if (!p.home && (hour < 6 + p.shift || hour >= 18.5 + p.shift)) {
+    o.inside = true;
+    o.phase = 0;
+  }
   return o;
 }
 export const blankPose = (): ResidentPose => ({ f: 0, s: 0, dirF: 0, dirS: 0, moving: false, inside: false, phase: 2 });
