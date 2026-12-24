@@ -1,3 +1,4 @@
+// FILE: src/game/scene/urukLife.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // Source path: src/game/scene/urukLife.ts
 
 // REVISI JELAJAH URUK HD v2 (kehidupan kota yang lues & tidak kaku):
@@ -20,7 +21,8 @@ import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
 import { createUrukResidents } from "./urukResidents";
-import { fishInto, fishingBoatGeo } from "./urukHarbor";
+import { FISH_BOAT, fishInto, fishingBoatGeo } from "./urukHarbor";
+import { jobOpen, type UrukJob } from "../urukSchedule";
 import { civicPlaces, civicView, setCivicCrowd, setCivicSoldiers } from "../urukCivic";
 import { createGobPortalMesh, createGobPortalSet } from "./gobPortal";
 import { goldAuraMaterial, treasureGeometries } from "./treasury";
@@ -444,6 +446,8 @@ interface Cart {
   dir: number;
   sp: number;
   yaw: number;
+  /** REVISI v36: kereta pasar beroperasi 03.00–15.00 (jadwal pasar) */
+  on?: boolean;
 }
 /** kepala kusir kereta (lokal kereta) */
 const CART_KH: HeadShape = { cy: 2.0, cz: -0.6, rx: 0.11, ry: 0.125, rz: 0.12 };
@@ -639,8 +643,17 @@ export function createUrukLife(detail: number): UrukLife {
   // ================================================================ WARGA
   type Npc = {
     /** 0 pejalan, 1 pedagang, 2 petani, 3 pembeli di kios, 4 pembawa air, 5 penyapu, 6 bangsawan,
-     *  7 nelayan (REVISI v26), 8 pemberi quest / penjual rumah berdiri (REVISI v26) */
-    kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+     *  7 nelayan (REVISI v26), 8 pemberi quest / penjual rumah berdiri (REVISI v26),
+     *  9 pengelana duduk begadang bercerita di api unggun perkemahan kafilah (REVISI v36) */
+    kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+    /** REVISI v36: jadwal kerja (urukSchedule.ts) — di luar jam kerja tidak dihitung & tidak digambar */
+    job?: UrukJob;
+    /** REVISI v36: status hadir saat ini (diganti hanya saat jauh dari kamera → tidak "muncul/hilang" di depan mata) */
+    on?: boolean;
+    /** REVISI v36: duduk (paha datar ke depan, betis turun) — awak perahu & pengelana kemah */
+    sit?: boolean;
+    /** REVISI v36: indeks kursi di api unggun kemah (giliran bercerita) */
+    camp?: number;
     /** REVISI v26: ikat kepala & kendi di pinggang */
     band?: boolean;
     jar?: boolean;
@@ -684,9 +697,11 @@ export function createUrukLife(detail: number): UrukLife {
   const BOAT_T = 17,
     BOAT_DRIFT = 7;
   // REVISI v35: +2 perahu di ruas belakang (dekat pelabuhan baru & gerbang samping) → seluruh Eufrat dijala
-  const BOATS = [0.78, -0.9, 1.6, -1.55, 2.42, -2.42].map((mid, i) => ({
+  // REVISI v36: tiap perahu jala BERLAYAR DI ANTARA 2 jembatan (tidak lagi menembus jembatan): ruas 0..1.45 rad,
+  //  1.45..2.36 rad & 2.36..2.72 rad di kedua sisi kota (jembatan di 0, ±1.45, ±2.36 rad). Melaut hanya 19.00–07.00.
+  const BOATS = [0.72, -0.72, 1.9, -1.9, 2.55, -2.55].map((mid, i) => ({
     mid,
-    amp: i >= 4 ? 0.22 : 0.36 + (i % 2) * 0.1,
+    amp: i >= 4 ? 0.07 : i >= 2 ? 0.28 : 0.42,
     w: 0.006 + i * 0.0012,
     ph: i * 1.7,
     off: (i % 2 ? -1 : 1) * 4.5,
@@ -697,6 +712,8 @@ export function createUrukLife(detail: number): UrukLife {
     return W.toWorld(Math.cos(a) * r2, Math.sin(a) * r2);
   };
   type BoatState = { x: number; z: number; y: number; yaw: number; tau: number; cyc: number; side: number; t: number };
+  /** REVISI v36: perahu sedang melaut (jadwal nelayan) — diganti hanya saat jauh dari kamera */
+  const boatOn: boolean[] = BOATS.map(() => true);
   const boatSt: BoatState[] = BOATS.map(() => ({ x: 0, z: 0, y: 0, yaw: 0, tau: -1, cyc: 0, side: 1, t: NaN }));
   const boatState = (bi: number, t: number): BoatState => {
     const S = boatSt[bi]!;
@@ -754,6 +771,7 @@ export function createUrukLife(detail: number): UrukLife {
         load: r() < 0.3,
         sc: 1.02 + r() * 0.12,
         bend: 0,
+        ...(k % 2 ? { job: "stroll" as const } : {}),
       });
   });
   // pedagang
@@ -776,6 +794,7 @@ export function createUrukLife(detail: number): UrukLife {
       load: false,
       sc: 1.05,
       bend: 0,
+      job: "market",
     });
   }
   // petani di sawah & ladang — REVISI v34: jumlah TETAP 24, kini BERKELILING memanen (jalan ke titik petak, menyabit
@@ -817,6 +836,7 @@ export function createUrukLife(detail: number): UrukLife {
       tz,
       fw: 1 + r() * 6,
       hv: 0,
+      job: "farm",
     });
   }
   /** titik panen berikut: 75 % petak yang sama, 25 % petak tetangga di jalur yang sama */
@@ -854,7 +874,9 @@ export function createUrukLife(detail: number): UrukLife {
     const c = Math.cos(st.yaw),
       sn = Math.sin(st.yaw);
     const [x, z] = W.toWorld(st.f + c * 2.3, st.s + sn * 2.3 + (r() - 0.5) * 0.8);
-    npcs.push(base(3, x, z, CY, yawOfLocal(-c, -sn)));
+    const nb = base(3, x, z, CY, yawOfLocal(-c, -sn));
+    nb.job = "market";
+    npcs.push(nb);
   });
   // pembawa air: kanal → rumah (berhenti mengisi guci di tepi kanal)
   waterP.forEach((path) => {
@@ -881,6 +903,7 @@ export function createUrukLife(detail: number): UrukLife {
       n.sp = 0.9 + r() * 0.3;
       n.load = true;
       n.fishB = true;
+      n.job = "harbor"; // REVISI v36: pembeli ikan datang saat pelabuhan buka (07.00–19.00)
       n.fem = (k + pi) % 2 === 0;
       n.wait = 0;
       npcs.push(n);
@@ -933,7 +956,8 @@ export function createUrukLife(detail: number): UrukLife {
       return yawOfLocal(Math.cos(a), Math.sin(a));
     };
     // REVISI v34: 3 nelayan joran di dekat pelabuhan dipindah ke PERAHU (lihat awak perahu di bawah)
-    const fishA = [-0.62, -1.35, -1.9, 0.62, 1.95];
+    // REVISI v36: nelayan joran di tepi sungai DIHAPUS — nelayan Uruk kini duduk menebar JALA di perahu (bukan memancing)
+    const fishA: number[] = [];
     for (const a of fishA) {
       if (W.RIVER_BRIDGES.some((b) => Math.abs(((a - b.a + PI * 3) % TAU) - PI) < 0.12)) continue;
       const rr = W.ringR(a) - W.RIVER_HALF_W - 3.4,
@@ -966,6 +990,8 @@ export function createUrukLife(detail: number): UrukLife {
         const n = base(7, 0, 0, 0, 0);
         n.boat = bi;
         n.seat = seat;
+        n.sit = true;
+        n.job = "fish";
         n.fem = false;
         n.band = true;
         npcs.push(n);
@@ -983,12 +1009,14 @@ export function createUrukLife(detail: number): UrukLife {
           const [x, z] = W.harborPoint(sl.u1 + 0.65, tc);
           const n = base(1, x, z, H.quay.top, yawOfLocal(-H.c, -H.sn));
           n.fem = si === 1;
+          n.job = "harbor";
           npcs.push(n);
         }
         for (let b = 0; b < (si ? 1 : 2); b++) {
           const [x, z] = W.harborPoint(sl.u0 - 0.75, tc + (b - (si ? 0 : 0.5)) * 1.4);
           const n = base(3, x, z, H.quay.top, yawOfLocal(H.c, H.sn));
           n.fem = b === 0;
+          n.job = "harbor";
           npcs.push(n);
         }
         void uc;
@@ -1003,6 +1031,17 @@ export function createUrukLife(detail: number): UrukLife {
       npcs.push(n);
     }
   }
+  // REVISI v36: 3 PENGELANA KAFILAH duduk begadang mengelilingi api unggun, bergiliran bercerita (W.caravanCamp)
+  W.caravanCamp().seats.forEach((S, i) => {
+    const fl = W.exploreFloor(S.x, S.z);
+    const n = base(9, S.x, S.z, fl >= W.BLOCK ? CY : Math.max(0, fl), S.yaw);
+    n.sit = true;
+    n.camp = i;
+    n.fem = i === 1;
+    n.band = i !== 1;
+    n.sc = 1.05;
+    npcs.push(n);
+  });
   // variasi aksesori (hash per warga → tidak mengganggu urutan acak tata letak)
   npcs.forEach((n, i) => {
     const h = ((i * 2654435761) >>> 0) / 4294967296;
@@ -2151,7 +2190,13 @@ export function createUrukLife(detail: number): UrukLife {
         // ---- REVISI v34: perahu nelayan Eufrat + jala tebar
         for (const b of boats) {
           const S = boatState(b.i, t);
-          const near = exploring && (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 < 260 * 260;
+          // REVISI v36: perahu jala hanya melaut di jam nelayan (19.00–07.00); berganti saat jauh dari kamera (> 90 m)
+          {
+            const want = jobOpen("fish", V.hour),
+              far = (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 > 90 * 90;
+            if (boatOn[b.i] !== want && (far || !b.g.visible)) boatOn[b.i] = want;
+          }
+          const near = !!boatOn[b.i] && exploring && (cam.x - S.x) ** 2 + (cam.z - S.z) ** 2 < 260 * 260;
           b.g.visible = near;
           if (!near) {
             b.net.visible = b.splash.visible = b.rope.visible = false;
@@ -2715,6 +2760,16 @@ export function createUrukLife(detail: number): UrukLife {
 
       // --- kereta kuda
       for (const c of carts) {
+        // REVISI v36: kereta kuda ikut jadwal pasar (03.00–15.00) — berganti saat jauh dari kamera (> 90 m)
+        {
+          const want = jobOpen("market", civicView.hour);
+          if (c.on === undefined) c.on = want;
+          else if (c.on !== want && (c.root.position.x - vcx) ** 2 + (c.root.position.z - vcz) ** 2 > 90 * 90) c.on = want;
+          if (!c.on) {
+            c.root.visible = false;
+            continue;
+          }
+        }
         c.u += c.sp * step * c.dir;
         if (c.u > c.path.len) {
           c.u = c.path.len;
@@ -2751,8 +2806,19 @@ export function createUrukLife(detail: number): UrukLife {
         iJ = 0,
         iRd = 0,
         cN = 0;
+      const hourNow = civicView.hour;
       for (let i = 0; i < N; i++) {
         const n = npcs[i]!;
+        // REVISI v36: JADWAL KERJA — di luar jam kerja warga "pulang": tidak dihitung & tidak digambar (lebih ringan).
+        //  Status hanya berganti saat warga jauh dari kamera (> 45 m) → tidak hilang/muncul tiba-tiba di depan mata.
+        if (n.boat !== undefined) {
+          if (!boatOn[n.boat]) continue;
+        } else if (n.job) {
+          const want = jobOpen(n.job, hourNow);
+          if (n.on === undefined) n.on = want;
+          else if (n.on !== want && (n.x - vcx) ** 2 + (n.z - vcz) ** 2 > 45 * 45) n.on = want;
+          if (!n.on) continue;
+        }
         let sw = 0,
           bob = 0,
           armExtra = 0,
@@ -2858,10 +2924,11 @@ export function createUrukLife(detail: number): UrukLife {
         } else if (n.kind === 7 && n.boat !== undefined) {
           // REVISI v34: awak perahu — ikut perahu; pendayung mengayuh, penebar jala: tebar → tunggu → tarik → pilah ikan
           const S = boatState(n.boat, t);
-          const [x, z] = boatPt(S, n.seat ? 0.15 : -0.1, n.seat ? 1.5 : -2.0);
+          // REVISI v36: awak DUDUK di bangku perahu (pendayung bangku buritan, penebar jala bangku haluan)
+          const [x, z] = boatPt(S, 0, n.seat ? FISH_BOAT.benches[2] : FISH_BOAT.benches[0]);
           n.x = x;
           n.z = z;
-          n.y = S.y + 0.23;
+          n.y = S.y + FISH_BOAT.benchY + 0.05 - 0.55;
           const tau = S.tau;
           if (!n.seat) {
             n.yaw = S.yaw;
@@ -2896,6 +2963,21 @@ export function createUrukLife(detail: number): UrukLife {
           const jerk = Math.max(0, Math.sin(t * 0.45 + n.ph) - 0.93) * 9;
           armExtra = -1.1 - jerk * 0.25;
           n.bend = 0.1 + jerk * 0.05;
+        } else if (n.kind === 9) {
+          // REVISI v36: begadang di api unggun — satu orang bercerita (tangan bergerak, badan condong), dua mendengarkan
+          //  (mengangguk, sesekali tertawa); giliran bercerita berpindah tiap ±7 detik
+          const turn = Math.floor((t + 3) / 7) % 3 === n.camp;
+          if (turn) {
+            n.chat = 1;
+            n.bend = 0.12 + Math.max(0, Math.sin(t * 2.1 + n.ph)) * 0.08;
+            tw = Math.sin(t * 0.7 + n.ph) * 0.25;
+          } else {
+            n.chat = 0;
+            const laugh = Math.max(0, Math.sin(t * 0.9 + n.ph * 3) - 0.9) * 10;
+            n.bend = 0.18 + Math.sin(t * 1.6 + n.ph) * 0.03 - laugh * 0.08;
+            armExtra = -0.75;
+            tw = 0;
+          }
         } else if (n.kind === 8) {
           // pemberi quest: berdiri tegak, melambai memanggil pemain
           armExtra = -0.15;
@@ -3047,13 +3129,13 @@ export function createUrukLife(detail: number): UrukLife {
           const sd = k ? -1 : 1,
             li = ci * 2 + k;
           // REVISI v30: LUTUT menekuk saat kaki terayun ke belakang & diangkat (langkah luwes, bukan tongkat lurus)
-          const legA = sd * sw;
+          const legA = n.sit ? -1.48 + (k ? 0.05 : -0.04) : sd * sw;
           _r.copy(_m)
             .multiply(_t.makeTranslation(sd * 0.1, 0.55, 0))
             .multiply(_t.makeRotationX(legA));
           I.thigh.setMatrixAt(li, _r);
           I.thigh.setColorAt(li, col);
-          const knee = walking ? 0.12 + Math.max(0, legA) * 1.3 : 0.04 + (n.bend ?? 0) * 0.6;
+          const knee = n.sit ? 1.42 : walking ? 0.12 + Math.max(0, legA) * 1.3 : 0.04 + (n.bend ?? 0) * 0.6;
           _r.multiply(_t.makeTranslation(0, -0.29, 0)).multiply(_t.makeRotationX(knee));
           I.shin.setMatrixAt(li, _r);
           I.shin.setColorAt(li, col);
