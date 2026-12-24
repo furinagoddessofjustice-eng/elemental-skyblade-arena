@@ -538,3 +538,64 @@ export function brickDetailTexture() {
     return finish(c, false);
   });
 }
+/** REVISI v29: PLESTER DINDING interior rumah — sapuan kapi halus, noda usia & butir pasir (berwarna, sRGB). */
+export function plasterTexture(base = "#e8d2aa") {
+  return memo("plaster" + base, () => {
+    const S = 512,
+      cv = canvas(S, S);
+    if (!cv) return null;
+    const [c, g] = cv;
+    g.fillStyle = base;
+    g.fillRect(0, 0, S, S);
+    const img = g.getImageData(0, 0, S, S),
+      d = img.data;
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const n =
+          (vnoise((x / S) * 6, (y / S) * 6, 6) - 0.5) * 0.14 +
+          (vnoise((x / S) * 24, (y / S) * 24, 24) - 0.5) * 0.08 +
+          (hash(x * 1.31 + y * 7.17) - 0.5) * 0.05 +
+          // sapuan kapi melengkung
+          Math.sin((x + vnoise((x / S) * 4, (y / S) * 4, 4) * 90) * 0.06 + y * 0.025) * 0.018;
+        const o = (y * S + x) * 4,
+          k = 1 + n;
+        d[o] = Math.min(255, d[o]! * k);
+        d[o + 1] = Math.min(255, d[o + 1]! * k);
+        d[o + 2] = Math.min(255, d[o + 2]! * k);
+      }
+    g.putImageData(img, 0, 0);
+    return finish(c, true);
+  });
+}
+/** REVISI v29: LANTAI PAPAN KAYU CEDAR — papan berserat, sambungan & paku, warna bervariasi tiap papan. */
+export function plankTexture() {
+  return memo("plank", () => {
+    const S = 512,
+      cv = canvas(S, S);
+    if (!cv) return null;
+    const [c, g] = cv;
+    const img = g.createImageData(S, S),
+      d = img.data;
+    const PW = S / 6;
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const p = Math.floor(x / PW),
+          xx = x - p * PW,
+          seg = Math.floor((y + hash(p * 3.7) * S) / (S / 2)),
+          yy = (y + hash(p * 3.7) * S) % (S / 2);
+        const id = hash(p * 11.3 + seg * 7.1);
+        const grain =
+          Math.sin((xx + vnoise((x / S) * 3, (y / S) * 40, 40) * 14) * 0.9) * 0.05 +
+          (vnoise((x / S) * 60, (y / S) * 6, 6) - 0.5) * 0.1;
+        let L = 0.86 + id * 0.16 + grain;
+        if (xx < 2 || yy < 2) L = 0.45;
+        const o = (y * S + x) * 4;
+        d[o] = Math.min(255, 168 * L);
+        d[o + 1] = Math.min(255, 112 * L);
+        d[o + 2] = Math.min(255, 66 * L);
+        d[o + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+    return finish(c, true);
+  });
+}
