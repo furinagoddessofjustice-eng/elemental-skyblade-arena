@@ -1,3 +1,4 @@
+// FILE: src/game/scene/urukHarbor.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // Source path: src/game/scene/urukHarbor.ts
 // REVISI v34 — PELABUHAN IKAN KECIL di tebing dalam Sungai Eufrat (antara Jembatan Utama & jembatan samping kanan):
 //  dermaga batu berpaving + dinding penahan tebing, 2 dermaga kayu menjorok ke air (bisa diinjak), 2 lapak ikan beratap
@@ -11,8 +12,10 @@
 //  bawah perahu). Kini lambung 2 lapis (luar + dalam terbalik) + lantai papan + lis tebal → padat dari segala arah.
 import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
-import { addFire, merge, put, rng } from "./oasisKit";
+import { addFire, merge, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
+import { civicView } from "../urukCivic";
+import { jobOpen } from "../urukSchedule";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -28,22 +31,6 @@ export function fishInto(L: THREE.BufferGeometry[], p: V3, yaw: number, s = 1, c
     sn = Math.sin(yaw);
   const tp: V3 = hang ? [p[0], p[1] + 0.19 * s, p[2]] : [p[0] - sn * 0.19 * s, p[1], p[2] - c * 0.19 * s];
   put(L, cone(0.06 * s, 0.12 * s, 4), 0x8a98a2, tp, hang ? [0, yaw, 0] : [PI / 2, yaw, 0], [1, 1, 0.35]);
-}
-/** balik arah muka geometri (sisi dalam lambung jadi sisi depan) */
-function flipFaces(g: THREE.BufferGeometry) {
-  const ix = g.getIndex();
-  if (ix) {
-    const a = ix.array as Uint16Array | Uint32Array;
-    for (let i = 0; i < a.length; i += 3) {
-      const t = a[i + 1]!;
-      a[i + 1] = a[i + 2]!;
-      a[i + 2] = t;
-    }
-    ix.needsUpdate = true;
-  }
-  const n = g.getAttribute("normal") as THREE.BufferAttribute | undefined;
-  if (n) for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
-  return g;
 }
 /** REVISI v35: awak perahu / pekerja dermaga sederhana (badan, cawat, kepala, ikat kepala, lengan) — digabung ke geometri
  *  perahu layar & dermaga. pose: 0 berdiri, 1 duduk, 2 memegang kemudi/tali (lengan terangkat) */
@@ -75,59 +62,152 @@ export function crewInto(L: THREE.BufferGeometry[], p: V3, yaw: number, pose: 0 
     put(L, cyl(0.055, 0.05, 0.58, 6), skin, at(sd * 0.27, hip + (up ? 0.85 : 0.44), up ? 0.12 : 0.04), [up ? -0.9 : sit ? -0.6 : 0.05, yaw, sd * 0.12]);
   }
 }
-/** perahu nelayan (papan kayu + lambung alang-alang) — dipakai pelabuhan & perahu bergerak (urukLife)
- *  REVISI v35: deck = lantai berdiri (perahu tumpangan pemain, setinggi bangku) */
+/** REVISI v36: LAMBUNG PERAHU HD (loft papan) — bukan lagi setengah bola. Haluan & buritan runcing yang meninggi,
+ *  dasar sedikit melengkung (rocker), 6 lajur papan (strake) berselang warna + garis nat gelap, lis tepi (gunwale) tebal,
+ *  lapis dalam (muka dibalik) dengan gading-gading gelap → padat dari segala arah, tanpa celah / z-fighting.
+ *  Sumbu panjang = z (haluan +z), keel di y = keelY, sheer (bibir) = keelY + depth (+ rise di ujung). */
+export function hullInto(
+  L: THREE.BufferGeometry[],
+  o: { halfL: number; beam: number; depth: number; rise: number; keelY: number; c1: number; c2: number; inner: number; rim: number; band?: number },
+) {
+  const NS = 30,
+    NR = 18;
+  const ws = (u: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.2)), 0.55);
+  const sheer = (u: number) => o.keelY + o.depth + o.rise * u * u;
+  const bottom = (u: number) => o.keelY + o.depth * 0.22 * Math.pow(Math.abs(u), 4);
+  const C1 = new THREE.Color(o.c1),
+    C2 = new THREE.Color(o.c2),
+    CI = new THREE.Color(o.inner),
+    CR = new THREE.Color(o.rim),
+    CS = new THREE.Color(o.c2).multiplyScalar(0.55),
+    CB = o.band !== undefined ? new THREE.Color(o.band) : null;
+  /** titik penampang: a ∈ [−1, 1] (−1 bibir kiri, 0 lunas, 1 bibir kanan) */
+  const pt = (u: number, a: number, inset: number): [number, number, number] => {
+    const ph = (Math.abs(a) * PI) / 2,
+      w = Math.max(0, o.beam * ws(u) - inset),
+      yb = bottom(u) + inset * 0.9,
+      yt = sheer(u) - inset * 0.2;
+    return [Math.sign(a) * w * Math.sin(ph), yb + (yt - yb) * Math.pow(1 - Math.cos(ph), 0.85), u * o.halfL * (1 - inset * 0.15)];
+  };
+  const surf = (inset: number, flip: boolean, colAt: (i: number, j: number, v: number) => THREE.Color) => {
+    const pos: number[] = [],
+      col: number[] = [],
+      idx: number[] = [];
+    for (let i = 0; i <= NS; i++) {
+      const u = -1 + (2 * i) / NS;
+      for (let j = 0; j <= NR; j++) {
+        const a = -1 + (2 * j) / NR;
+        pos.push(...pt(u, a, inset));
+        const c = colAt(i, j, Math.abs(a));
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let i = 0; i < NS; i++)
+      for (let j = 0; j < NR; j++) {
+        const a0 = i * (NR + 1) + j,
+          b0 = a0 + NR + 1;
+        if (flip) idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0);
+        else idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    put(L, g, 0);
+  };
+  const tmp = new THREE.Color();
+  // luar: lajur papan berselang + nat gelap + pita warna di bawah bibir
+  surf(0, false, (i, _j, v) => {
+    const plank = Math.min(5, Math.floor(v * 6)),
+      edge = Math.abs(v * 6 - Math.round(v * 6)) < 0.09 && v > 0.05 && v < 0.98;
+    if (v > 0.93) return CR;
+    if (CB && v > 0.83) return CB;
+    if (edge) return CS;
+    tmp.copy(plank % 2 ? C2 : C1).multiplyScalar(0.94 + ((i * 7 + plank * 3) % 5) * 0.025);
+    return tmp;
+  });
+  // dalam: kayu gelap + gading-gading (rusuk) tiap 3 stasiun
+  surf(0.07, true, (i) => (i % 3 === 0 && i > 1 && i < NS - 1 ? CS : CI));
+  // lis tepi (gunwale): menutup bibir luar ↔ dalam + lis tebal di atasnya
+  {
+    const pos: number[] = [],
+      col: number[] = [];
+    for (const a of [-1, 1])
+      for (let i = 0; i < NS; i++) {
+        const u0 = -1 + (2 * i) / NS,
+          u1 = -1 + (2 * (i + 1)) / NS;
+        const p0 = pt(u0, a, 0),
+          p1 = pt(u1, a, 0),
+          q0 = pt(u0, a, 0.07),
+          q1 = pt(u1, a, 0.07);
+        const up = 0.05;
+        const P0: [number, number, number] = [p0[0], p0[1] + up, p0[2]],
+          P1: [number, number, number] = [p1[0], p1[1] + up, p1[2]],
+          Q0: [number, number, number] = [q0[0], q0[1] + up, q0[2]],
+          Q1: [number, number, number] = [q1[0], q1[1] + up, q1[2]];
+        // atas
+        pos.push(...P0, ...Q0, ...P1, ...Q0, ...Q1, ...P1);
+        // sisi luar & dalam lis
+        pos.push(...p0, ...P0, ...p1, ...P0, ...P1, ...p1);
+        pos.push(...q0, ...q1, ...Q0, ...Q0, ...q1, ...Q1);
+        for (let k = 0; k < 18; k++) col.push(CR.r, CR.g, CR.b);
+      }
+    put(L, triGeo(pos, col), 0);
+  }
+}
+/** perahu nelayan Eufrat — REVISI v36: lambung papan HD (hullInto) + linggi haluan/buritan berukir melengkung, 3 bangku
+ *  melintang (tempat awak DUDUK), lantai papan, dayung bersandar, tali tambat; deck = geladak rata (perahu pemain). */
+export const FISH_BOAT = { keelY: -0.2, floorY: 0.14, benchY: 0.44, benches: [-1.9, -0.2, 1.5] as const };
 export function fishingBoatGeo(withCargo = true, deck = false) {
   const L: THREE.BufferGeometry[] = [];
   const HULL = 0x8a5e34,
-    HULL2 = 0x6e4626,
-    REED = 0xc8a860,
+    HULL2 = 0x744c2a,
     TIE = 0x4a3018;
-  // lambung mulus: setengah elipsoid (terbuka di atas) + 2 lajur papan gelap + lis tepi + dasar papan
-  {
-    const hull = new THREE.SphereGeometry(1, 26, 9, 0, TAU, PI / 2, PI / 2);
-    put(L, hull, HULL, [0, 0.62, 0], [0, 0, 0], [0.8, 0.6, 3.2]);
-    // REVISI v35: lapis DALAM lambung (muka dibalik) — perahu tidak lagi tembus pandang dari atas
-    const inner = flipFaces(new THREE.SphereGeometry(1, 26, 8, 0, TAU, PI / 2, PI / 2 - 0.04));
-    put(L, inner, 0x6a4424, [0, 0.625, 0], [0, 0, 0], [0.74, 0.55, 3.05]);
-    // gading-gading (rusuk) kayu di sisi dalam
-    for (let k = -4; k <= 4; k++) {
-      const z = k * 0.62,
-        w = 0.74 * Math.sqrt(Math.max(0.05, 1 - (z / 3.05) ** 2));
-      const rib = new THREE.TorusGeometry(1, 0.025, 4, 14, PI);
-      rib.rotateZ(PI);
-      put(L, rib, 0x553418, [0, 0.62, z], [0, 0, 0], [w * 0.98, 0.52, 1]);
-    }
-    for (const [k, c2] of [[1.012, HULL2], [1.02, HULL2]] as const) {
-      const band = new THREE.SphereGeometry(1, 22, 2, 0, TAU, PI / 2 + (k > 1.015 ? 0.55 : 0.25), 0.1);
-      put(L, band, c2, [0, 0.62, 0], [0, 0, 0], [0.8 * k, 0.6 * k, 3.2 * k]);
-    }
-    const rim = new THREE.TorusGeometry(1, 0.06, 5, 32);
-    rim.rotateX(PI / 2);
-    put(L, rim, 0x5a3a1e, [0, 0.62, 0], [0, 0, 0], [0.8, 1, 3.2]);
-  }
-  // lantai papan (3 bilah + celah)
-  for (const x of [-0.31, 0, 0.31]) put(L, new THREE.BoxGeometry(0.28, 0.06, 3.6), x ? HULL2 : 0x7a5030, [x, 0.22, 0]);
+  const B = FISH_BOAT;
+  hullInto(L, { halfL: 3.2, beam: 0.82, depth: 0.95, rise: 0.55, keelY: B.keelY, c1: HULL, c2: HULL2, inner: 0x5e3c20, rim: 0x4a2e16, band: 0x2a5aa0 });
+  // lantai papan (5 bilah) mengikuti lebar lambung
+  for (let k = -2; k <= 2; k++) put(L, new THREE.BoxGeometry(0.17, 0.04, 4.1 - Math.abs(k) * 0.7), k % 2 ? HULL2 : 0x7a5030, [k * 0.19, B.floorY, 0]);
   if (deck) {
-    // geladak berdiri (setinggi bangku) untuk perahu tumpangan pemain
-    for (let k = 0; k < 6; k++) put(L, new THREE.BoxGeometry(1.25, 0.05, 0.44), k % 2 ? 0xa07448 : 0x8a6440, [0, 0.48, -1.3 + k * 0.5]);
+    // geladak rata (setinggi bibir bangku) untuk perahu tumpangan pemain — papan melintang + lis
+    for (let k = 0; k < 9; k++) {
+      const z = -2.0 + k * 0.5,
+        u = z / 3.2,
+        hw = 0.82 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.2)), 0.55) * 0.9;
+      put(L, new THREE.BoxGeometry(hw * 2, 0.05, 0.46), k % 2 ? 0xa07448 : 0x8a6440, [0, 0.475, z]);
+    }
   }
-  // haluan & buritan meninggi (ikatan alang-alang melengkung keluar)
+  // linggi haluan & buritan: tiang lengkung berukir + cincin ikatan + ujung berbentuk kuncup
   for (const sd of [-1, 1]) {
-    put(L, cyl(0.1, 0.26, 1.1, 8), REED, [0, 0.95, sd * 3.0], [sd * 0.6, 0, 0]);
-    for (let k = 0; k < 3; k++) put(L, new THREE.TorusGeometry(0.2 - k * 0.03, 0.03, 4, 10), TIE, [0, 0.7 + k * 0.22, sd * (2.92 + k * 0.13)], [PI / 2 + sd * 0.6, 0, 0]);
+    for (let k = 0; k < 5; k++) {
+      const e = k / 4;
+      put(L, cyl(0.075 - e * 0.025, 0.085 - e * 0.025, 0.26, 7), 0x5a3a1e, [0, 1.05 + e * 0.5, sd * (3.05 + e * 0.32 - e * e * 0.12)], [sd * (0.5 - e * 0.45), 0, 0]);
+    }
+    put(L, sph(0.09, 8, 6), 0xc89a48, [0, 1.62, sd * 3.27]);
+    for (let k = 0; k < 3; k++) put(L, new THREE.TorusGeometry(0.1, 0.022, 4, 10), TIE, [0, 1.05 + k * 0.16, sd * (3.02 + k * 0.07)], [PI / 2 + sd * 0.5, 0, 0]);
   }
-  // bangku
-  for (const z of [-1.6, 0.2, 1.7]) put(L, new THREE.BoxGeometry(1.45, 0.06, 0.3), 0xa07448, [0, 0.5, z]);
+  // bangku melintang (tempat duduk awak) + penyangga
+  for (const z of B.benches) {
+    const u = z / 3.2,
+      hw = 0.82 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.2)), 0.55) * 0.93;
+    put(L, new THREE.BoxGeometry(hw * 2, 0.06, 0.32), 0xa07448, [0, B.benchY, z]);
+    put(L, new THREE.BoxGeometry(0.08, B.benchY - B.floorY, 0.08), 0x5a3a1e, [0, (B.benchY + B.floorY) / 2, z]);
+  }
+  // pengait dayung (tholepin) di bibir kedua sisi
+  for (const sd of [-1, 1]) put(L, cyl(0.025, 0.025, 0.22, 5), 0x3a2414, [sd * 0.74, 0.86, -1.6]);
   if (withCargo) {
-    // tumpukan jaring basah di haluan
-    put(L, sph(0.42, 10, 6), 0x7a7258, [0.05, 0.3, 2.2], [0, 0, 0], [1.1, 0.35, 0.9]);
+    // tumpukan jaring basah di haluan (bundel lipatan + pemberat batu)
+    put(L, sph(0.42, 12, 8), 0x7a7258, [0.05, B.floorY + 0.14, 2.15], [0, 0, 0], [1.05, 0.38, 0.85]);
+    for (let k = 0; k < 7; k++) put(L, sph(0.04, 5, 4), 0x5a5048, [Math.cos(k) * 0.35, B.floorY + 0.08, 2.15 + Math.sin(k) * 0.3]);
     // keranjang ikan + ikan di dasar perahu
-    put(L, cyl(0.34, 0.27, 0.42, 10), 0xb08a50, [0.32, 0.34, -0.6]);
-    put(L, cyl(0.3, 0.24, 0.38, 10), 0xa07a44, [-0.34, 0.33, -1.0]);
+    put(L, cyl(0.3, 0.24, 0.38, 12), 0xb08a50, [0.28, B.floorY + 0.19, -0.75]);
+    put(L, cyl(0.27, 0.21, 0.34, 12), 0xa07a44, [-0.3, B.floorY + 0.17, -1.15]);
     const rr = rng(3311);
     for (let k = 0; k < 9; k++)
-      fishInto(L, [(rr() - 0.5) * 0.9, 0.2 + rr() * 0.12, -0.2 + (rr() - 0.5) * 1.6], rr() * TAU, 0.9 + rr() * 0.4, rr() < 0.25 ? 0xd8a070 : 0xb9c6cf);
+      fishInto(L, [(rr() - 0.5) * 0.7, B.floorY + 0.05 + rr() * 0.1, 0.4 + (rr() - 0.5) * 1.1], rr() * TAU, 0.9 + rr() * 0.4, rr() < 0.25 ? 0xd8a070 : 0xb9c6cf);
+    // dayung bersandar di bangku
+    put(L, cyl(0.03, 0.03, 2.6, 5), 0x6a4a28, [0.42, 0.55, 0.2], [PI / 2 - 0.12, 0, 0.05]);
+    put(L, new THREE.BoxGeometry(0.04, 0.2, 0.55), 0x7a5432, [0.42, 0.42, -1.1], [-0.12, 0, 0]);
   }
   return merge(L);
 }
@@ -137,13 +217,8 @@ export function fishingBoatGeo(withCargo = true, deck = false) {
 export function sailBoatGeo(crew = true) {
   const L: THREE.BufferGeometry[] = [];
   const HULL = 0x6a4428;
-  // lambung luar + dalam (2 lapis, tidak tembus pandang)
-  put(L, new THREE.SphereGeometry(1, 26, 9, 0, TAU, PI / 2, PI / 2), HULL, [0, 0.8, 0], [0, 0, 0], [1.2, 0.85, 4.2]);
-  put(L, flipFaces(new THREE.SphereGeometry(1, 26, 8, 0, TAU, PI / 2, PI / 2 - 0.04)), 0x553418, [0, 0.805, 0], [0, 0, 0], [1.12, 0.78, 4.02]);
-  for (const k of [0.3, 0.55]) put(L, new THREE.SphereGeometry(1.012, 26, 2, 0, TAU, PI / 2 + k, 0.08), 0x4a2e18, [0, 0.8, 0], [0, 0, 0], [1.2, 0.85, 4.2]);
-  const rim = new THREE.TorusGeometry(1, 0.08, 5, 36);
-  rim.rotateX(PI / 2);
-  put(L, rim, 0x3e2814, [0, 0.8, 0], [0, 0, 0], [1.2, 1, 4.2]);
+  // REVISI v36: lambung papan HD (loft) 2 lapis + lis tebal + pita lazuardi di bawah bibir
+  hullInto(L, { halfL: 4.2, beam: 1.22, depth: 1.05, rise: 0.7, keelY: -0.15, c1: HULL, c2: 0x5a3820, inner: 0x4a2e18, rim: 0x3e2814, band: 0x2456b8 });
   // geladak papan
   for (let k = 0; k < 9; k++) put(L, new THREE.BoxGeometry(1.7 * Math.sqrt(1 - ((k - 4) / 5.2) ** 2), 0.05, 0.62), k % 2 ? 0x8a6440 : 0x7a5432, [0, 0.42, -2.5 + k * 0.62]);
   // haluan runcing meninggi & kemudi buritan
@@ -371,6 +446,49 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
     if (k % 2) put(L, new THREE.TorusGeometry(0.28, 0.08, 5, 12), 0xc8b088, Q(u, t, top + 0.08), [PI / 2, 0, 0]);
     else put(L, sph(0.3, 9, 7), 0xb06a3a, Q(u, t, top + 0.3), [0, 0, 0], [1, 1.25, 1]);
   }
+  // ---- REVISI v36: DETAIL HD PELABUHAN — bantalan alang-alang (fender) di dinding dermaga, tangga kayu di ujung dermaga
+  //  kayu, derek kayu pengangkat keranjang (shaduf) di pangkal dermaga utama, gulungan tali di tiang tambat, guci air
+  //  & papan nama juragan ikan berhias ikan tembaga.
+  for (let t = q.t0 + 1.6; t <= q.t1 - 1.6; t += 3.2) {
+    if (H.piers.some((p) => t > p.t0 - 0.6 && t < p.t1 + 0.6)) continue;
+    put(L, cyl(0.16, 0.16, 0.9, 8), 0xb8984e, Q(q.u1 + 0.05, t, top - 0.75), [0, 0, 0], [1, 1, 0.7]);
+    for (const dy of [-0.3, 0.3]) put(L, cyl(0.17, 0.17, 0.05, 8), 0x5a4020, Q(q.u1 + 0.05, t, top - 0.75 + dy), [0, 0, 0], [1, 1, 0.7]);
+  }
+  for (const p of H.piers) {
+    const tc = (p.t0 + p.t1) / 2;
+    // tangga kayu turun ke air di ujung dermaga
+    for (const sd of [-0.35, 0.35]) put(L, cyl(0.04, 0.04, 1.8, 5), WOOD2, Q(p.u1 + 0.1, tc + sd, p.top - 0.85));
+    for (let k = 0; k < 4; k++) box(p.u1 + 0.1, tc, p.top - 0.2 - k * 0.42, 0.72, 0.05, 0.08, WOOD);
+    // gulungan tali di ujung dermaga
+    put(L, new THREE.TorusGeometry(0.22, 0.06, 5, 14), 0xc8b088, Q(p.u1 - 1.2, tc + 0.5, p.top + 0.08), [PI / 2, 0, 0]);
+    put(L, new THREE.TorusGeometry(0.15, 0.05, 5, 12), 0xb8a078, Q(p.u1 - 1.2, tc + 0.5, p.top + 0.17), [PI / 2, 0, 0]);
+  }
+  {
+    // derek kayu (shaduf): tiang A + lengan tuas + pemberat batu + keranjang tergantung di atas air
+    const u0 = q.u1 - 1.6,
+      t0 = 8.6;
+    for (const sd of [-0.5, 0.5]) put(L, cyl(0.1, 0.13, 3.2, 7), WOOD2, Q(u0, t0 + sd, top + 1.6), [0, YAW, sd * 0.18]);
+    box(u0, t0, top + 3.15, 0.14, 0.14, 1.3, WOOD2, 0);
+    {
+      const g = new THREE.BoxGeometry(0.12, 0.12, 6.2);
+      g.rotateX(-0.32);
+      g.rotateY(YAW + PI / 2);
+      put(L, g, 0x6a4a28, Q(u0 + 0.6, t0, top + 3.25));
+    }
+    put(L, sph(0.42, 9, 7), 0x8a7a62, Q(u0 - 2.2, t0, top + 2.35));
+    put(L, cyl(0.012, 0.012, 1.6, 3), 0xc8b088, Q(u0 + 3.35, t0, top + 3.3));
+    put(L, cyl(0.32, 0.25, 0.42, 10), 0xb08a50, Q(u0 + 3.35, t0, top + 2.4));
+  }
+  {
+    // papan nama juragan ikan di depan gudang
+    const g = H.solids[2]!;
+    for (const tt of [g.t0 - 0.6, g.t0 + 1.6]) put(L, cyl(0.06, 0.07, 2.4, 6), WOOD2, Q(g.u1 + 1.2, tt, top + 1.2));
+    box(g.u1 + 1.2, g.t0 + 0.5, top + 2.15, 0.08, 0.7, 2.5, 0x2a5aa0);
+    box(g.u1 + 1.22, g.t0 + 0.5, top + 2.15, 0.06, 0.55, 2.3, 0xe0caa0);
+    for (let k = 0; k < 3; k++) fishInto(L, Q(g.u1 + 1.27, g.t0 - 0.3 + k * 0.8, top + 2.15), YAW + PI / 2, 1.2, 0xc8803a);
+    // guci air & kendi di samping pintu
+    for (let k = 0; k < 3; k++) put(L, sph(0.28, 10, 8), k % 2 ? 0xb06a3a : 0xa05a30, Q(g.u1 + 0.5, g.t1 + 0.6 + k * 0.6, top + 0.3), [0, 0, 0], [1, 1.3, 1]);
+  }
   const mesh = new THREE.Mesh(merge(L), lam());
   mesh.name = "uruk-harbor";
   group.add(mesh);
@@ -397,11 +515,39 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
       s2 = Math.sin(b.yaw);
     g.position.set(x - s2 * 2.6, 1.2, z - c2 * 2.6);
     group.add(g);
-    return { m, ph: i * 2.1 };
+    return { m, glow: g, ph: i * 2.1 };
   });
   void glows;
+  // ---- REVISI v36: JADWAL — pelabuhan buka 07.00–19.00 (jual ikan). Saat tutup, meja lapak ditutup kain terpal berikat
+  //  tali; 3 perahu nelayan tertambat BERANGKAT melaut (19.00–07.00) → yang di sungai = perahu kerja (urukLife).
+  [0, 1, 5, 6].forEach((si) => {
+    const sl = H.solids[si]!;
+    const uc2 = (sl.u0 + sl.u1) / 2,
+      tc = (sl.t0 + sl.t1) / 2,
+      w = sl.t1 - sl.t0,
+      d = sl.u1 - sl.u0;
+    box(uc2, tc, top + 1.06, w + 0.2, 0.3, d + 0.2, 0x8a7a5a);
+    for (const sd of [-1, 1]) box(uc2 + sd * (d / 2 + 0.11), tc, top + 0.78, w + 0.2, 0.36, 0.03, 0x7a6a4c);
+    for (let k = 0; k < 3; k++) box(uc2, tc - w / 2 + (k + 0.5) * (w / 3), top + 1.22, 0.04, 0.03, d + 0.24, 0xc8b088);
+  });
+  const tarpMesh = new THREE.Mesh(merge(L), lam());
+  tarpMesh.name = "uruk-harbor-closed";
+  tarpMesh.visible = false;
+  group.add(tarpMesh);
+  let lastOpen: boolean | null = null;
   anim.push((t) => {
-    for (const b of moored) {
+    const hr = civicView.hour,
+      harborOpen = jobOpen("harbor", hr),
+      fishing = hr >= 0 && jobOpen("fish", hr);
+    if (lastOpen !== harborOpen) {
+      lastOpen = harborOpen;
+      tarpMesh.visible = !harborOpen;
+    }
+    for (let i = 0; i < moored.length; i++) {
+      const b = moored[i]!;
+      const away = fishing && i < 3;
+      b.m.visible = b.glow.visible = !away;
+      if (away) continue;
       b.m.position.y = -0.62 + Math.sin(t * 1.2 + b.ph) * 0.05;
       b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03;
     }
