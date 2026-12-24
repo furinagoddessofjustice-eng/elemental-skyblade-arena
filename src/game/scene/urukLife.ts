@@ -15,6 +15,7 @@
 import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, outline, type V3 } from "./builders";
 import { merge, put, rng } from "./oasisKit";
+import { taper } from "./heroKit";
 import { gilgamesh } from "./heroes";
 import * as W from "../urukWorld";
 import { cityEnkidu, guardPosts, NPC_ACTIVE_R, siduriRig } from "./urukPeople";
@@ -122,39 +123,97 @@ function partGeos() {
   };
   const WH = 0xffffff;
   return {
+    // REVISI v29: tubuh warga HD bergaya karakter playable — badan berprofil (dada, pinggang, pinggul) dari lathe halus,
+    //  bahu menyatu (trapezius + deltoid), kain tunik berlipit tepi, bukan tabung 10 sisi
     kilt: g((L) => {
-      put(L, cyl(0.19, 0.27, 0.92, 10), WH, [0, 0.96, 0]);
-      put(L, sph(0.2, 10, 6), WH, [0, 1.38, 0], Z, [1.25, 0.45, 0.85]);
+      put(
+        L,
+        new THREE.LatheGeometry(
+          [
+            [0.27, 0.5],
+            [0.255, 0.62],
+            [0.225, 0.86],
+            [0.2, 1.0],
+            [0.205, 1.12],
+            [0.23, 1.26],
+            [0.24, 1.35],
+            [0.2, 1.43],
+            [0.1, 1.48],
+            [0.06, 1.5],
+          ].map(([r, y]) => new THREE.Vector2(r!, y!)),
+          18,
+        ),
+        WH,
+        Z,
+        Z,
+        [1, 1, 0.8],
+      );
+      // lipit kain di tepi bawah tunik
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * TAU;
+        put(L, cyl(0.022, 0.03, 0.34, 4), WH, [Math.sin(a) * 0.262, 0.66, Math.cos(a) * 0.262 * 0.8]);
+      }
+      // bahu menyatu ke badan
+      for (const sd of [-1, 1]) {
+        put(L, sph(0.085, 12, 8), WH, [sd * 0.22, 1.38, 0], Z, [1.2, 0.85, 1]);
+        put(L, cyl(0.05, 0.07, 0.2, 10), WH, [sd * 0.12, 1.44, 0], [0, 0, sd * 1.25]);
+      }
+      // sabuk kain
+      put(L, new THREE.TorusGeometry(0.205, 0.028, 6, 22), WH, [0, 1.0, 0], [PI / 2, 0, 0], [1, 0.8, 1]);
     }),
     gown: g((L) => {
       put(
         L,
         new THREE.LatheGeometry(
           [
-            new THREE.Vector2(0.001, 0.04),
-            new THREE.Vector2(0.34, 0.04),
-            new THREE.Vector2(0.27, 0.5),
-            new THREE.Vector2(0.2, 1.0),
-            new THREE.Vector2(0.2, 1.38),
-            new THREE.Vector2(0.12, 1.46),
-            new THREE.Vector2(0.001, 1.47),
-          ],
-          12,
+            [0.001, 0.04],
+            [0.35, 0.04],
+            [0.33, 0.2],
+            [0.28, 0.5],
+            [0.215, 0.85],
+            [0.18, 1.0],
+            [0.19, 1.12],
+            [0.215, 1.26],
+            [0.215, 1.36],
+            [0.17, 1.43],
+            [0.09, 1.47],
+            [0.001, 1.48],
+          ].map(([r, y]) => new THREE.Vector2(r!, y!)),
+          20,
         ),
         WH,
+        Z,
+        Z,
+        [1, 1, 0.84],
       );
+      // kain selempang menyilang & tepi rok berumbai
+      put(L, new THREE.TorusGeometry(0.2, 0.024, 5, 22), WH, [0, 1.17, 0.01], [PI / 2 - 0.55, 0, 0.3], [1, 0.84, 1]);
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * TAU;
+        put(L, sph(0.03, 5, 4), WH, [Math.sin(a) * 0.35, 0.06, Math.cos(a) * 0.35 * 0.84]);
+      }
+      for (const sd of [-1, 1]) put(L, sph(0.08, 12, 8), WH, [sd * 0.2, 1.37, 0], Z, [1.15, 0.8, 0.95]);
     }),
-    // REVISI v28: kepala + telinga; hidung kecil menyatu warna kulit (bola hidung gelap di mesh wajah DIHAPUS)
+    // REVISI v29: kepala HD (tengkorak + dagu/rahang + tulang pipi seperti kepala hero playable), hidung berbentuk
     head: g((L) => {
-      put(L, cyl(0.06, 0.07, 0.16, 7), WH, [0, 1.47, 0]);
-      put(L, sph(0.13, 14, 10), WH, [0, 1.62, 0.005], Z, [0.92, 1.05, 1]);
-      put(L, sph(0.024, 7, 5), WH, [0, 1.607, faceZ(HEAD, 0, 1.607) - 0.006], Z, [0.75, 1.1, 1]);
+      put(L, cyl(0.055, 0.068, 0.17, 12), WH, [0, 1.47, 0]);
+      put(L, sph(0.13, 22, 16), WH, [0, 1.62, 0.005], Z, [0.92, 1.05, 1]);
+      // rahang & dagu (menyempit ke bawah)
+      put(L, sph(0.098, 18, 12), WH, [0, 1.56, 0.03], Z, [0.98, 0.86, 0.92]);
+      for (const sd of [-1, 1]) put(L, sph(0.04, 10, 8), WH, [sd * 0.068, 1.59, 0.075], Z, [1, 0.8, 0.7]);
+      // hidung: batang + ujung
+      put(L, sph(0.018, 8, 6), WH, [0, 1.625, faceZ(HEAD, 0, 1.625) - 0.008], Z, [0.7, 1.9, 1]);
+      put(L, sph(0.023, 10, 7), WH, [0, 1.603, faceZ(HEAD, 0, 1.603) - 0.004], Z, [0.85, 0.85, 1]);
       for (const sd of [-1, 1])
-        put(L, sph(0.028, 6, 5), WH, [sd * 0.116, 1.615, 0], Z, [0.5, 1, 0.8]);
+        put(L, sph(0.028, 10, 7), WH, [sd * 0.116, 1.615, 0], Z, [0.5, 1, 0.8]);
     }),
-    // REVISI v28: wajah berwarna per-titik (sklera putih, iris, kilau mata, alis, bibir) — pria & wanita dipisah
-    faceM: g((L) => addMaleFace(L, HEAD)),
-    faceW: g((L) => addFemaleFace(L, HEAD)),
+    // REVISI v29: 3 varian wajah pria & 3 varian wajah wanita (beda bentuk mata, iris, alis, mulut)
+    faceM: g((L) => addMaleFace(L, HEAD, { v: 0 })),
+    faceM1: g((L) => addMaleFace(L, HEAD, { v: 1 })),
+    faceM2: g((L) => addMaleFace(L, HEAD, { v: 2 })),
+    faceW: g((L) => addFemaleFace(L, HEAD, { v: 0 })),
+    faceW1: g((L) => addFemaleFace(L, HEAD, { v: 1 })),
+    faceW2: g((L) => addFemaleFace(L, HEAD, { v: 2 })),
     hairM: g((L) => addMaleHair(L, HEAD, WH)),
     // REVISI v28: rambut wanita bergelombang + kepang lembut (dulu papan kotak datar 0.24 × 0.46)
     hairW: g((L) => addWavyHair(L, HEAD, WH)),
@@ -162,13 +221,24 @@ function partGeos() {
     tiara: g((L) => addTiara(L, HEAD)),
     // janggut Mesopotamia bertingkat ikal (variasi panjang per warga lewat skala matriks)
     beard: g((L) => addBeard(L, HEAD, WH)),
+    // REVISI v29: kaki HD — paha-lutut-betis halus + sandal bertali
     leg: g((L) => {
-      put(L, cyl(0.07, 0.055, 0.5, 7), WH, [0, -0.25, 0]);
-      put(L, new THREE.BoxGeometry(0.1, 0.06, 0.2), WH, [0, -0.52, 0.04]);
+      put(L, cyl(0.072, 0.06, 0.28, 12), WH, [0, -0.14, 0]);
+      put(L, sph(0.06, 10, 8), WH, [0, -0.29, 0.005]);
+      put(L, cyl(0.06, 0.045, 0.24, 12), WH, [0, -0.41, 0]);
+      put(L, sph(0.05, 10, 6), 0x6a4426, [0, -0.515, 0.05], Z, [1, 0.45, 2.1]);
+      put(L, new THREE.BoxGeometry(0.11, 0.025, 0.24), 0x4a2e18, [0, -0.537, 0.045]);
+      put(L, new THREE.TorusGeometry(0.05, 0.009, 4, 10), 0x4a2e18, [0, -0.5, 0], [PI / 2, 0, 0]);
     }),
+    // REVISI v29: lengan HD — lengan atas, siku, lengan bawah & TANGAN berjari (bukan bola polos)
     arm: g((L) => {
-      put(L, cyl(0.055, 0.045, 0.56, 7), WH, [0, -0.28, 0]);
-      put(L, sph(0.055, 6, 5), WH, [0, -0.6, 0]);
+      put(L, cyl(0.056, 0.048, 0.28, 12), WH, [0, -0.14, 0]);
+      put(L, sph(0.048, 10, 8), WH, [0, -0.29, 0]);
+      put(L, cyl(0.046, 0.036, 0.26, 12), WH, [0, -0.42, 0]);
+      put(L, sph(0.042, 10, 8), WH, [0, -0.59, 0.006], Z, [0.85, 1.2, 0.6]);
+      for (let f = 0; f < 4; f++)
+        put(L, cyl(0.0095, 0.008, 0.06, 5), WH, [(f - 1.5) * 0.017, -0.645, 0.012]);
+      put(L, cyl(0.011, 0.009, 0.05, 5), WH, [0.04, -0.6, 0.02], [0.3, 0, -0.6]);
     }),
     // REVISI v26: ikat kepala wol + simpul berjuntai di belakang
     band: g((L) => {
@@ -275,7 +345,15 @@ function guardGeo(tunic: number, legs = true) {
     bronze: BR,
     gold: GL,
   });
-  addWarriorHead(L, { cy: 1.66, skin: SK, bronze: BR, gold: GL, crest: RD, beard: 0x1e140c });
+  addWarriorHead(L, {
+    cy: 1.66,
+    skin: SK,
+    bronze: BR,
+    gold: GL,
+    crest: RD,
+    beard: 0x1e140c,
+    v: tunic === 0x8a1c1c ? 1 : 0,
+  });
   addSpearArm(L, { skin: SK, gold: GL, crest: RD });
   return merge(L);
 }
@@ -283,69 +361,9 @@ function guardGeo(tunic: number, legs = true) {
 function guardLegGeo() {
   const L: THREE.BufferGeometry[] = [];
   const SK = 0xb07a50;
-  put(L, cyl(0.075, 0.06, 0.55, 7), SK, [0, 0.3 - GUARD_HIP, 0]);
+  put(L, cyl(0.075, 0.06, 0.55, 12), SK, [0, 0.3 - GUARD_HIP, 0]);
   put(L, new THREE.BoxGeometry(0.12, 0.08, 0.24), 0x5a3a20, [0, 0.04 - GUARD_HIP, 0.04]);
-  put(L, cyl(0.085, 0.075, 0.2, 7), 0x5a3a20, [0, 0.16 - GUARD_HIP, 0]);
-  return merge(L);
-}
-
-// ---------------------------------------------------------------- SIDURI
-function siduriGeo() {
-  const L: THREE.BufferGeometry[] = [];
-  const SK = 0xe8c4a0,
-    WH = 0xf4f0e6,
-    BL = 0x34509a,
-    GD = 0xe0b048,
-    HR = 0x2a1810;
-  put(
-    L,
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.001, 0.02),
-        new THREE.Vector2(0.36, 0.02),
-        new THREE.Vector2(0.3, 0.45),
-        new THREE.Vector2(0.22, 0.95),
-        new THREE.Vector2(0.18, 1.02),
-      ],
-      18,
-    ),
-    WH,
-  );
-  put(L, new THREE.BoxGeometry(0.26, 0.9, 0.03), BL, [0, 0.5, 0.29], [-0.08, 0, 0]);
-  put(L, cyl(0.2, 0.19, 0.08, 14), GD, [0, 1.02, 0]);
-  put(L, cyl(0.16, 0.2, 0.42, 14), WH, [0, 1.24, 0]);
-  put(L, sph(0.17, 12, 6), WH, [0, 1.42, 0], Z, [1.2, 0.45, 0.85]);
-  put(L, new THREE.TorusGeometry(0.1, 0.018, 5, 14), GD, [0, 1.47, 0.02], [PI / 2 - 0.2, 0, 0]);
-  put(L, cyl(0.05, 0.055, 0.12, 8), SK, [0, 1.52, 0]);
-  put(L, sph(0.125, 14, 10), SK, [0, 1.65, 0.005], Z, [0.9, 1.04, 0.98]);
-  // REVISI v28: wajah & rambut Siduri sehalus warga wanita baru (mata bersklera, alis melengkung, bibir lembut, rambut
-  //  bergelombang berkepang, ikat kepala emas)
-  {
-    const SH: HeadShape = {
-      cy: 1.65,
-      cz: 0.005,
-      rx: 0.125 * 0.9,
-      ry: 0.125 * 1.04,
-      rz: 0.125 * 0.98,
-    };
-    addWavyHair(L, SH, HR, 1.25);
-    addFemaleFace(L, SH, { iris: 0x4a2a5a, lips: 0xb8524a });
-    addTiara(L, SH, GD, 0x2a56c8);
-  }
-  for (const sd of [-1, 1]) {
-    put(L, cyl(0.06, 0.07, 0.36, 8), WH, [sd * 0.24, 1.25, 0.05], [-0.4, 0, sd * 0.1]);
-    put(L, cyl(0.05, 0.06, 0.3, 8), WH, [sd * 0.17, 1.1, 0.2], [-1.4, 0, -sd * 0.5]);
-    put(L, sph(0.045, 6, 5), SK, [sd * 0.08, 1.12, 0.3]);
-  }
-  put(L, new THREE.BoxGeometry(0.22, 0.28, 0.04), 0x9a6a44, [0, 1.17, 0.31], [-0.5, 0, 0]);
-  for (let k = 0; k < 5; k++)
-    put(
-      L,
-      new THREE.BoxGeometry(0.16, 0.012, 0.005),
-      0x5a3a20,
-      [0, 1.07 + k * 0.045, 0.335 - k * 0.022],
-      [-0.5, 0, 0],
-    );
+  put(L, cyl(0.085, 0.075, 0.2, 12), 0x5a3a20, [0, 0.16 - GUARD_HIP, 0]);
   return merge(L);
 }
 
@@ -361,25 +379,124 @@ interface Cart {
   yaw: number;
 }
 function cartParts() {
+  // REVISI v29: KUDA HD — anatomi kuda nyata: dada bidang, perut, pinggul berotot, leher melengkung meruncing, kepala
+  //  panjang bermoncong dengan mata, lubang hidung & telinga, surai berhelai, jambul dahi, ekor mengalir, tali kekang
+  //  & kalung pakaian kerajaan; kaki bersendi (paha berotot → lutut → tulang kering → bulu kaki → kuku)
   const horse = (coat: number) => {
     const L: THREE.BufferGeometry[] = [];
-    const MN = 0x1a120c;
-    put(L, sph(0.5, 14, 10), coat, [0, 1.35, 0.95], Z, [0.85, 0.9, 1.75]);
-    put(L, sph(0.46, 12, 8), coat, [0, 1.38, 0.35], Z, [0.9, 0.95, 1]);
-    put(L, cyl(0.2, 0.3, 0.95, 10), coat, [0, 1.85, 1.75], [0.65, 0, 0]);
-    put(L, sph(0.22, 10, 8), coat, [0, 2.2, 2.12], Z, [0.85, 0.8, 1.5]);
-    put(L, cyl(0.1, 0.14, 0.4, 8), coat, [0, 2.07, 2.42], [1.25, 0, 0]);
-    for (const sd of [-1, 1]) put(L, cone(0.05, 0.16, 5), coat, [sd * 0.09, 2.42, 1.98]);
-    put(L, new THREE.BoxGeometry(0.06, 0.38, 0.9), MN, [0, 2.0, 1.66], [0.65, 0, 0]);
-    put(L, cyl(0.07, 0.03, 0.85, 6), MN, [0, 1.05, -0.12], [-0.5, 0, 0]);
-    put(L, new THREE.TorusGeometry(0.42, 0.04, 4, 14), 0x5a3a20, [0, 1.7, 1.55], [0.7, 0, 0]);
-    put(L, new THREE.BoxGeometry(0.75, 0.1, 0.6), 0x8a1c1c, [0, 1.82, 0.8]);
+    const MN = 0x1a120c,
+      DK = new THREE.Color(coat).multiplyScalar(0.78).getHex(),
+      LT = new THREE.Color(coat).lerp(new THREE.Color(0xffffff), 0.12).getHex();
+    // badan: perut, dada, pinggul kiri-kanan, punggung
+    put(L, sph(0.5, 24, 16), coat, [0, 1.36, 0.92], Z, [0.82, 0.86, 1.7]);
+    put(L, sph(0.44, 20, 14), coat, [0, 1.46, 1.55], Z, [0.86, 0.95, 0.8]);
+    for (const sd of [-1, 1]) {
+      put(L, sph(0.34, 18, 12), coat, [sd * 0.17, 1.42, 0.32], Z, [0.85, 1, 1.15]);
+      put(L, sph(0.22, 14, 10), LT, [sd * 0.2, 1.28, 1.62], Z, [0.6, 1, 0.8]);
+    }
+    put(L, sph(0.4, 18, 12), coat, [0, 1.5, 0.22], Z, [0.95, 0.8, 0.9]);
+    put(L, sph(0.42, 18, 10), DK, [0, 1.12, 0.95], Z, [0.7, 0.45, 1.5]);
+    // leher melengkung meruncing
+    put(
+      L,
+      taper(
+        [
+          [0, 1.62, 1.6],
+          [0, 1.98, 1.86],
+          [0, 2.24, 2.02],
+        ],
+        0.27,
+        0.14,
+        12,
+        14,
+      ),
+      coat,
+    );
+    // kepala: tengkorak, pipi, moncong meruncing, hidung
+    put(L, sph(0.17, 18, 12), coat, [0, 2.32, 2.12], Z, [0.78, 0.9, 1.05]);
+    for (const sd of [-1, 1]) put(L, sph(0.1, 12, 8), coat, [sd * 0.07, 2.22, 2.18], Z, [0.6, 1, 1.1]);
+    put(
+      L,
+      taper(
+        [
+          [0, 2.3, 2.2],
+          [0, 2.18, 2.42],
+          [0, 2.06, 2.6],
+        ],
+        0.13,
+        0.085,
+        8,
+        12,
+      ),
+      coat,
+    );
+    put(L, sph(0.095, 12, 8), DK, [0, 2.04, 2.64], Z, [1.05, 0.85, 0.9]);
+    for (const sd of [-1, 1]) {
+      put(L, sph(0.022, 6, 4), MN, [sd * 0.045, 2.03, 2.72], Z, [1, 0.7, 0.6]);
+      // mata besar gelap + kilau
+      put(L, sph(0.034, 10, 8), 0x120a06, [sd * 0.115, 2.36, 2.16], Z, [0.6, 1, 1.2]);
+      put(L, sph(0.009, 5, 4), 0xffffff, [sd * 0.135, 2.375, 2.18]);
+      // telinga
+      put(L, cone(0.045, 0.17, 7), coat, [sd * 0.075, 2.5, 2.05], [-0.2, 0, sd * -0.25], [1, 1, 0.6]);
+    }
+    // surai berhelai sepanjang leher + jambul dahi
+    for (let k = 0; k < 12; k++) {
+      const u = k / 11;
+      const y = 1.72 + u * 0.66,
+        z = 1.48 + u * 0.6;
+      put(
+        L,
+        new THREE.BoxGeometry(0.05, 0.3 - u * 0.08, 0.12),
+        MN,
+        [(k % 2 ? 0.035 : -0.035) * 1, y + 0.12, z - 0.08],
+        [0.55 + Math.sin(k * 1.3) * 0.1, 0, (k % 2 ? 1 : -1) * 0.25],
+      );
+    }
+    put(L, cone(0.07, 0.2, 6), MN, [0, 2.42, 2.25], [1.4, 0, 0]);
+    // ekor mengalir (tiga helai meruncing)
+    for (const sd of [-1, 0, 1])
+      put(
+        L,
+        taper(
+          [
+            [0, 1.55, -0.08],
+            [sd * 0.05, 1.25, -0.32],
+            [sd * 0.09, 0.8, -0.38],
+          ],
+          0.075,
+          0.025,
+          10,
+          8,
+        ),
+        MN,
+      );
+    // tali kekang: pita moncong, tali pipi, kekang ke kusir
+    put(L, new THREE.TorusGeometry(0.1, 0.014, 5, 16), 0x5a3a20, [0, 2.12, 2.48], [0.5, 0, 0], [0.95, 1, 1]);
+    for (const sd of [-1, 1]) {
+      put(L, cyl(0.011, 0.011, 0.34, 4), 0x5a3a20, [sd * 0.12, 2.25, 2.3], [0.9, 0, 0]);
+      put(L, sph(0.022, 6, 4), 0xe0b048, [sd * 0.125, 2.15, 2.45]);
+      put(L, cyl(0.008, 0.008, 2.2, 4), 0x4a2e18, [sd * 0.16, 1.82, 1.0], [PI / 2 - 0.35, 0, 0]);
+    }
+    // kalung pakaian & alas pelana merah berumbai emas
+    put(L, new THREE.TorusGeometry(0.36, 0.05, 6, 20), 0x5a3a20, [0, 1.72, 1.6], [0.75, 0, 0]);
+    for (let k = 0; k < 8; k++) put(L, sph(0.03, 6, 4), 0xe0b048, [Math.sin((k / 8) * TAU) * 0.36, 1.72 + Math.cos((k / 8) * TAU) * 0.26, 1.6 + Math.cos((k / 8) * TAU) * 0.18]);
+    put(L, new THREE.BoxGeometry(0.82, 0.06, 0.62), 0x8a1c1c, [0, 1.84, 0.82], [0, 0, 0], [1, 1, 1]);
+    for (const sd of [-1, 1]) {
+      put(L, new THREE.BoxGeometry(0.03, 0.34, 0.62), 0x8a1c1c, [sd * 0.42, 1.68, 0.82]);
+      put(L, new THREE.BoxGeometry(0.035, 0.04, 0.64), 0xe0b048, [sd * 0.425, 1.52, 0.82]);
+    }
     return merge(L);
   };
   const leg = (coat: number) => {
     const L: THREE.BufferGeometry[] = [];
-    put(L, cyl(0.1, 0.07, 1.0, 7), coat, [0, -0.5, 0]);
-    put(L, cyl(0.08, 0.09, 0.14, 7), 0x2a2018, [0, -1.02, 0.02]);
+    const DK = new THREE.Color(coat).multiplyScalar(0.72).getHex();
+    put(L, cyl(0.13, 0.075, 0.42, 12), coat, [0, -0.2, 0]);
+    put(L, sph(0.075, 10, 8), coat, [0, -0.43, 0.01]);
+    put(L, cyl(0.055, 0.05, 0.42, 10), coat, [0, -0.66, 0]);
+    put(L, sph(0.06, 10, 8), DK, [0, -0.88, 0.005]);
+    // bulu kaki di atas kuku
+    put(L, cyl(0.07, 0.085, 0.08, 10), 0xe8dcc8, [0, -0.93, 0.01]);
+    put(L, cyl(0.075, 0.095, 0.11, 12), 0x2a2018, [0, -1.03, 0.025]);
     return merge(L);
   };
   const cart = (() => {
@@ -399,14 +516,15 @@ function cartParts() {
     put(L, sph(0.28, 8, 6), 0xb8a080, [-0.35, 1.28, -1.25], Z, [1, 0.7, 1.2]);
     put(L, new THREE.BoxGeometry(0.6, 0.12, 0.35), WD, [0, 1.25, -0.6]);
     put(L, cyl(0.17, 0.22, 0.55, 9), 0xe8e0cc, [0, 1.6, -0.62]);
-    put(L, sph(0.12, 10, 8), 0xb07a50, [0, 2.0, -0.6]);
-    put(
-      L,
-      new THREE.SphereGeometry(0.125, 10, 6, 0, TAU, 0, PI * 0.55),
-      0x1a120c,
-      [0, 2.01, -0.61],
-    );
-    put(L, new THREE.BoxGeometry(0.15, 0.14, 0.08), 0x1a120c, [0, 1.9, -0.5]);
+    // REVISI v29: kusir berwajah HD (wajah varian pria, rambut, janggut) — dulu bola polos tanpa wajah
+    {
+      const KH: HeadShape = { cy: 2.0, cz: -0.6, rx: 0.115, ry: 0.125, rz: 0.12 };
+      put(L, sph(0.12, 18, 12), 0xb07a50, [0, 2.0, -0.6], Z, [0.96, 1.04, 1]);
+      put(L, sph(0.02, 8, 6), 0xb07a50, [0, 1.99, faceZ(KH, 0, 1.99) - 0.005]);
+      addMaleFace(L, KH, { v: 1 });
+      addMaleHair(L, KH, 0x1a120c);
+      addBeard(L, KH, 0x1a120c, 0.9);
+    }
     for (const sd of [-1, 1]) {
       put(L, cyl(0.055, 0.05, 0.5, 6), 0xe8e0cc, [sd * 0.2, 1.42, -0.45], [PI / 2 - 0.2, 0, 0]);
       put(L, cyl(0.05, 0.05, 0.5, 6), 0xb07a50, [sd * 0.18, 1.6, -0.35], [-0.9, 0, 0]);
@@ -483,7 +601,8 @@ export function createUrukLife(detail: number): UrukLife {
   };
   const npcs: Npc[] = [];
   // REVISI v23: warga sedikit dikurangi (90+70·detail → 64+46·detail) — kota tetap ramai di sekitar pemain
-  const budget = Math.round(64 + 46 * detail);
+  // REVISI v29: model warga jauh lebih HD → jumlah dikurangi sedikit (64+46·detail → 50+36·detail)
+  const budget = Math.round(50 + 36 * detail);
   const totalLen = walkP.reduce((a, p) => a + p.len, 0);
   walkP.forEach((p, i) => {
     const n = Math.max(1, Math.round((budget * p.len) / totalLen));
@@ -711,7 +830,11 @@ export function createUrukLife(detail: number): UrukLife {
     gown: mk(G.gown, nW),
     head: mk(G.head, N),
     faceM: mk(G.faceM, nM),
+    faceM1: mk(G.faceM1, nM),
+    faceM2: mk(G.faceM2, nM),
     faceW: mk(G.faceW, nW),
+    faceW1: mk(G.faceW1, nW),
+    faceW2: mk(G.faceW2, nW),
     hairM: mk(G.hairM, nM),
     hairW: mk(G.hairW, nW),
     tiara: mk(G.tiara, nW),
@@ -744,6 +867,12 @@ export function createUrukLife(detail: number): UrukLife {
       nSash,
     ),
   };
+  // REVISI v29: varian wajah per warga (hash indeks) → mesh wajah varian 0..2
+  const FM = [I.faceM, I.faceM1, I.faceM2],
+    FW = [I.faceW, I.faceW1, I.faceW2];
+  const cFace = new Uint8Array(npcs.length);
+  npcs.forEach((_, i) => (cFace[i] = (((i * 2246822519) >>> 0) >>> 7) % 3));
+  const cntF = [0, 0, 0, 0, 0, 0];
   const col = new THREE.Color();
   // REVISI v23: warna tiap warga disimpan → instans DIPADATKAN tiap frame (hanya warga terlihat yang digambar)
   const cSkin = new Uint32Array(N),
@@ -776,11 +905,11 @@ export function createUrukLife(detail: number): UrukLife {
       if (n.fem) {
         I.gown.setColorAt(iW, col.setHex(cl));
         I.hairW.setColorAt(iW, col.setHex(hr));
-        I.faceW.setColorAt(iW, col.setHex(0xffffff));
+        for (const m of FW) m.setColorAt(iW, col.setHex(0xffffff));
         I.tiara.setColorAt(iW, col.setHex(0xffffff));
         iW++;
       } else {
-        I.faceM.setColorAt(iM, col.setHex(0xffffff));
+        for (const m of FM) m.setColorAt(iM, col.setHex(0xffffff));
         I.kilt.setColorAt(iM, col.setHex(cl));
         cHair2[i] = r() < 0.3 ? 0xe8e0cc : hr;
         I.hairM.setColorAt(iM, col.setHex(cHair2[i]!));
@@ -909,8 +1038,48 @@ export function createUrukLife(detail: number): UrukLife {
       MAXT,
     );
     const tipsGlow = mkI(giantTipGeometry(), add(0xffe9a0, 0.35), MAXT);
+    // REVISI v29: kepala tombak kristal emas khas rantai Gilgamesh playable (bilah kristal 4 sisi + 2 duri + cincin)
+    const MAXG = 12;
+    const gSpearGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, new THREE.OctahedronGeometry(0.2, 0), 0xfff0b8, [0, 0, 0.42], Z, [0.85, 0.85, 3.1]);
+      put(L, new THREE.OctahedronGeometry(0.12, 0), 0xffd257, [0, 0, 0.1], Z, [1.4, 0.5, 1.2]);
+      for (const sd of [-1, 1])
+        put(L, cone(0.06, 0.36, 4), 0xffd257, [sd * 0.15, 0, -0.02], [-PI / 2, 0, sd * 0.7]);
+      put(L, new THREE.TorusGeometry(0.1, 0.028, 5, 12), 0xe0a030, [0, 0, -0.08]);
+      return merge(L);
+    })();
+    const gSpear = mkI(
+      gSpearGeo,
+      new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a5410 }),
+      MAXG,
+    );
+    const gSpearAura = mkI(gSpearGeo, goldAuraMaterial(0.42), MAXG);
+    // REVISI v29: AKAR & SULUR Enkidu (spesialis alam): akar hijau-emas tumbuh dari tanah melilit kaki pemain + rumput
+    const ROOTS = 14;
+    const rootGeo = (() => {
+      const L: THREE.BufferGeometry[] = [];
+      put(L, cone(0.1, 1.7, 6), 0x3a8a3a, [0, 0.85, 0]);
+      put(L, cone(0.05, 0.5, 5), 0x6ad04a, [0.06, 1.1, 0], [0, 0, -0.9]);
+      put(L, sph(0.09, 6, 4), 0x8aff6a, [0.25, 1.3, 0], Z, [1.6, 0.35, 0.8]);
+      put(L, sph(0.07, 6, 4), 0x8aff6a, [-0.18, 0.7, 0.05], Z, [1.5, 0.35, 0.8]);
+      return merge(L);
+    })();
+    const roots = mkI(
+      rootGeo,
+      new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0a2a08 }),
+      ROOTS,
+    );
+    const rootsGlow = mkI(rootGeo, add(0x9affb0, 0.16), ROOTS);
+    const eSigil = new THREE.Mesh(
+      new THREE.RingGeometry(0.82, 1, 72).rotateX(-PI / 2),
+      add(0xffe08a, 0),
+    );
+    const eSigil2 = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-PI / 2), add(0x7aff9a, 0));
+    root.add(eSigil, eSigil2);
     let nl = 0,
       nt = 0,
+      ng = 0,
       jade = true;
     const _o = new THREE.Object3D(),
       _d = new THREE.Vector3(),
@@ -946,7 +1115,11 @@ export function createUrukLife(detail: number): UrukLife {
       linksJade.setMatrixAt(nl, _o.matrix);
       nl++;
     };
-    /** rantai melengkung (Bezier kuadrat) dari a ke b dengan tonjolan `bow`, digambar sampai fraksi `k` */
+    /** waktu animasi rantai (diisi tiap frame) */
+    let chainT = 0;
+    /** rantai melengkung (Bezier kuadrat) dari a ke b dengan tonjolan `bow`, digambar sampai fraksi `k`.
+     *  REVISI v29: `wave` = liukan ular ke samping (rantai Enkidu MENGEJAR, tidak lurus kaku) yang mereda saat
+     *  rantai sampai & mengencang; `gilTip` = kepala tombak kristal emas Gilgamesh (seperti skill playable-nya) */
     const chainCurve = (
       a: THREE.Vector3,
       b: THREE.Vector3,
@@ -954,23 +1127,56 @@ export function createUrukLife(detail: number): UrukLife {
       k: number,
       sc: number,
       tip: boolean,
+      wave = 0,
+      gilTip = false,
+      seed = 0,
     ) => {
       _c.set((a.x + b.x) / 2, (a.y + b.y) / 2 + bow, (a.z + b.z) / 2);
-      const L = a.distanceTo(b) + bow;
+      const L = a.distanceTo(b) + Math.abs(bow);
       const n = Math.min(90, Math.max(4, Math.round((L * k) / (0.3 * sc))));
+      const hx = b.x - a.x,
+        hz = b.z - a.z,
+        hl = Math.hypot(hx, hz) || 1,
+        sx = -hz / hl,
+        sz = hx / hl,
+        wv = wave * (k < 1 ? 1 : 0.18);
       let px = a.x,
         py = a.y,
         pz = a.z;
       for (let i = 1; i <= n; i++) {
         const u = (i / n) * k,
           v = 1 - u;
-        const x = v * v * a.x + 2 * v * u * _c.x + u * u * b.x,
-          y = v * v * a.y + 2 * v * u * _c.y + u * u * b.y,
-          z = v * v * a.z + 2 * v * u * _c.z + u * u * b.z;
+        const w =
+          wv * Math.sin(u * PI * 3.2 - chainT * 11 + seed) * Math.sin((u / Math.max(k, 0.01)) * PI);
+        const x = v * v * a.x + 2 * v * u * _c.x + u * u * b.x + sx * w,
+          y =
+            v * v * a.y +
+            2 * v * u * _c.y +
+            u * u * b.y +
+            wv * 0.35 * Math.cos(u * PI * 2.4 - chainT * 8 + seed) * Math.sin(u * PI),
+          z = v * v * a.z + 2 * v * u * _c.z + u * u * b.z + sz * w;
         putLink((x + px) / 2, (y + py) / 2, (z + pz) / 2, x - px, y - py, z - pz, i, sc);
         px = x;
         py = y;
         pz = z;
+      }
+      if (tip && gilTip && ng < MAXG && k < 0.999) {
+        const u = k,
+          v = 1 - u;
+        _d.set(
+          2 * v * (_c.x - a.x) + 2 * u * (b.x - _c.x),
+          2 * v * (_c.y - a.y) + 2 * u * (b.y - _c.y),
+          2 * v * (_c.z - a.z) + 2 * u * (b.z - _c.z),
+        ).normalize();
+        _o.position.set(px, py, pz);
+        _o.quaternion.setFromUnitVectors(_zf, _d);
+        _o.scale.setScalar(1.15 * sc);
+        _o.updateMatrix();
+        gSpear.setMatrixAt(ng, _o.matrix);
+        _o.scale.setScalar(1.45 * sc);
+        _o.updateMatrix();
+        gSpearAura.setMatrixAt(ng++, _o.matrix);
+        return;
       }
       if (tip && nt < MAXT && k < 0.999) {
         // ujung tombak emas di kepala rantai yang masih melesat
@@ -1008,7 +1214,7 @@ export function createUrukLife(detail: number): UrukLife {
       }
     };
     const chainsBegin = () => {
-      nl = nt = 0;
+      nl = nt = ng = 0;
     };
     const chainsEnd = () => {
       for (const m of [links, linksGlow, linksJade]) {
@@ -1018,6 +1224,10 @@ export function createUrukLife(detail: number): UrukLife {
       for (const m of [tips, tipsGlow]) {
         m.count = nt;
         m.instanceMatrix.needsUpdate = nt > 0;
+      }
+      for (const m of [gSpear, gSpearAura]) {
+        m.count = ng;
+        m.instanceMatrix.needsUpdate = ng > 0;
       }
     };
     // ---- portal Enkidu (permukaan emas beriak dengan sentuhan giok) — 10 portal dari segala arah
@@ -1038,10 +1248,11 @@ export function createUrukLife(detail: number): UrukLife {
     const eRim = mkI(new THREE.TorusGeometry(0.98, 0.035, 6, 64), add(0xbfffd0, 0.9), EN);
     const eGlow = glowSprite(0x9affb8, 1, 0);
     root.add(eGlow);
+    // REVISI v29: portal Enkidu SELALU terbuka di TANAH (khas Enkidu — beda dengan GOB Gilgamesh di udara),
+    //  melingkar di sekitar pemain pada dua cincin jarak; rantai menyembul lalu meliuk mengejar seperti ular
     const ePts = Array.from({ length: EN }, (_, k) => {
       const a = (k / EN) * TAU + 0.3;
-      const hi = k % 3 === 0 ? 5.5 : k % 3 === 1 ? 2.4 : 0.15; // tanah, setinggi badan & dari udara
-      return { a, r: k % 3 === 0 ? 4.2 : 5.4, h: hi, d: 0.05 + (k % 5) * 0.09 };
+      return { a, r: k % 2 ? 6.2 : 4.0, h: 0.06, d: 0.05 + (k % 5) * 0.09 };
     });
     // ---- Gilgamesh + Gate of Babylon
     const gil = gilgamesh();
@@ -1314,6 +1525,7 @@ export function createUrukLife(detail: number): UrukLife {
           G.gr.rotation.x = run ? 0.14 : 0;
         }
         chainsBegin();
+        chainT = t;
         // ---- ENKIDU: rantai surgawi dari 10 portal (tanah, samping & udara) — pasti mengikat
         const ev = V.enk;
         let eN = 0;
@@ -1342,15 +1554,49 @@ export function createUrukLife(detail: number): UrukLife {
             _o.updateMatrix();
             eSurf.setMatrixAt(eN, _o.matrix);
             eRim.setMatrixAt(eN++, _o.matrix);
-            const k2 = Math.min(1, Math.max(0, (ev.t - 0.45 - P.d) / 0.55));
-            if (k2 > 0) chainCurve(_a, _b, P.h < 1 ? 1.4 : 0.6, k2, 1, true);
+            const k2 = Math.min(1, Math.max(0, (ev.t - 0.45 - P.d) / 0.65));
+            // rantai menyembul dari portal tanah, melengkung tinggi & meliuk seperti ular sebelum mengikat
+            if (k2 > 0) chainCurve(_a, _b, 2.2 + (k % 3) * 0.5, k2, 1, true, 0.75, false, k * 1.7);
           }
           const bind = Math.min(1, Math.max(0, (ev.t - 1.1) / 0.6));
           if (bind > 0) coil(ev.px, py, ev.pz, bind, t);
+          // akar & sulur alam tumbuh dari tanah melilit kaki (t 0.8 →), lingkar sigil emas-giok di tanah
+          const gr = Math.min(1, Math.max(0, (ev.t - 0.8) / 0.9));
+          let nr = 0;
+          if (gr > 0)
+            for (let k = 0; k < ROOTS; k++) {
+              const a = (k / ROOTS) * TAU + k * 0.37,
+                rr = 0.55 + (k % 3) * 0.32,
+                g2 = Math.min(1, Math.max(0, gr * 1.4 - (k % 4) * 0.12));
+              if (g2 <= 0) continue;
+              _o.position.set(ev.px + Math.cos(a) * rr, py, ev.pz + Math.sin(a) * rr);
+              // condong ke dalam (melilit tubuh) & bergoyang pelan
+              _o.rotation.set(0, -a + PI / 2, 0);
+              _o.rotateZ(0.42 + Math.sin(t * 2 + k) * 0.06);
+              _o.scale.set(0.9 + (k % 2) * 0.3, g2 * (0.8 + (k % 3) * 0.25), 0.9);
+              _o.updateMatrix();
+              roots.setMatrixAt(nr, _o.matrix);
+              rootsGlow.setMatrixAt(nr++, _o.matrix);
+            }
+          roots.count = rootsGlow.count = nr;
+          roots.instanceMatrix.needsUpdate = rootsGlow.instanceMatrix.needsUpdate = nr > 0;
+          const sg = Math.min(1, ev.t / 0.5);
+          eSigil.visible = eSigil2.visible = true;
+          eSigil.position.set(ev.px, py + 0.07, ev.pz);
+          eSigil.scale.setScalar(6.8 * sg);
+          eSigil.rotation.y = t * 0.6;
+          (eSigil.material as THREE.MeshBasicMaterial).opacity = 0.55 * sg;
+          eSigil2.position.set(ev.px, py + 0.06, ev.pz);
+          eSigil2.scale.setScalar(6.6 * sg);
+          (eSigil2.material as THREE.MeshBasicMaterial).opacity = 0.09 + Math.sin(t * 3) * 0.03;
           eGlow.position.set(ev.px, py + 1.1, ev.pz);
           eGlow.scale.set(2.4, 3.2, 1);
           eGlow.material.opacity = 0.14 + Math.sin(t * 5) * 0.04;
-        } else eGlow.material.opacity = 0;
+        } else {
+          eGlow.material.opacity = 0;
+          eSigil.visible = eSigil2.visible = false;
+          roots.count = rootsGlow.count = 0;
+        }
         eSurf.count = eRim.count = eN;
         eSurf.instanceMatrix.needsUpdate = eRim.instanceMatrix.needsUpdate = eN > 0;
         // ---- GILGAMESH: muncul melayang → memaki → rantai Enkidu dari portal emas → Gate of Babylon
@@ -1389,14 +1635,16 @@ export function createUrukLife(detail: number): UrukLife {
           for (let k = 0; k < CHP; k++) {
             const open = Math.min(1, Math.max(0, (gv.t - 2.4 - k * 0.06) / 0.35));
             if (open <= 0) continue;
+            // REVISI v29: seperti Rantai Surgawi Gilgamesh PLAYABLE — portal GOB melayang di UDARA (2.4–4.2 m),
+            //  rantai emas melesat lurus (sedikit melendut) berkepala tombak kristal lalu mengunci
             const a = (k / CHP) * TAU + 0.5,
-              h = k % 2 ? 3.2 : 0.8;
-            _a.set(gv.px + Math.cos(a) * 4.6, py + h, gv.pz + Math.sin(a) * 4.6);
+              h = 2.4 + (k % 3) * 0.9;
+            _a.set(gv.px + Math.cos(a) * 5, py + h, gv.pz + Math.sin(a) * 5);
             _po.position.copy(_a);
             _po.lookAt(_b);
             gob.add(_po, open * 0.9, t, k);
-            const k2 = Math.min(1, Math.max(0, (gv.t - 2.6 - k * 0.06) / 0.5));
-            if (k2 > 0) chainCurve(_a, _b, 0.5, k2, 1, true);
+            const k2 = Math.min(1, Math.max(0, (gv.t - 2.6 - k * 0.06) / 0.35));
+            if (k2 > 0) chainCurve(_a, _b, -0.3 * (1 - k2 * 0.7), k2, 1, true, 0, true);
           }
           const bind = Math.min(1, Math.max(0, (gv.t - 3) / 0.5));
           if (bind > 0) coil(gv.px, py, gv.pz, bind, t);
@@ -1699,7 +1947,6 @@ export function createUrukLife(detail: number): UrukLife {
   sid.root.scale.setScalar(1.06);
   place(sid.root, PL.siduri.f, PL.siduri.s, W.palaceDaisY(PL.siduri.f, PL.siduri.s), 0.85, -0.55);
   palace.add(sid.root);
-  void siduriGeo;
   // POS PENJAGA berartikulasi: Gerbang Ishtar (dalam), ujung 6 jembatan kanal, 3 jembatan parit, kaki tangga agung
   const posts: [number, number, number, number, number][] = [];
   const addPost = (f: number, s: number, df: number, ds: number) => {
@@ -2051,6 +2298,7 @@ export function createUrukLife(detail: number): UrukLife {
       }
 
       // --- warga
+      cntF.fill(0);
       let iM = 0,
         iW = 0,
         iL = 0,
@@ -2210,7 +2458,7 @@ export function createUrukLife(detail: number): UrukLife {
         if (n.fem) {
           I.gown.setMatrixAt(iW, _m2);
           I.hairW.setMatrixAt(iW, _m2);
-          I.faceW.setMatrixAt(iW, _m2);
+          FW[cFace[i]!]!.setMatrixAt(cntF[cFace[i]!]!++, _m2);
           const tk = cTiara[i]!;
           if (tk < 0.01)
             I.tiara.setMatrixAt(iW, _r.copy(_m2).multiply(_t.makeScale(0.001, 0.001, 0.001)));
@@ -2219,7 +2467,7 @@ export function createUrukLife(detail: number): UrukLife {
         } else {
           I.kilt.setMatrixAt(iM, _m2);
           I.hairM.setMatrixAt(iM, _m2);
-          I.faceM.setMatrixAt(iM, _m2);
+          FM[cFace[i]!]!.setMatrixAt(cntF[3 + cFace[i]!]!++, _m2);
           // janggut diskala dari dagu (y 1.555) → pendek / panjang / tanpa janggut
           const bk = cBeard[i]!;
           _r.copy(_m2)
@@ -2289,8 +2537,12 @@ export function createUrukLife(detail: number): UrukLife {
       }
       I.head.count = cN;
       I.leg.count = I.arm.count = cN * 2;
-      I.gown.count = I.hairW.count = I.faceW.count = I.tiara.count = iW;
-      I.kilt.count = I.hairM.count = I.beard.count = I.faceM.count = iM;
+      I.gown.count = I.hairW.count = I.tiara.count = iW;
+      I.kilt.count = I.hairM.count = I.beard.count = iM;
+      for (let k = 0; k < 3; k++) {
+        FW[k]!.count = cntF[k]!;
+        FM[k]!.count = cntF[3 + k]!;
+      }
       I.load.count = iL;
       I.broom.count = iB;
       I.sash.count = iS;
