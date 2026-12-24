@@ -265,17 +265,20 @@ export function createHydroFx() {
     const f = 1 - u;
     for (let k = 0; k < n; k++) {
       const a = hash(k * 1.3 + seed) * TAU, sp = 0.5 + hash(k * 2.7 + seed) * 0.6, rr = u * r * sp, yy = y + h * sp * (u * 2 - u * u * 2.2);
-      billboard(cam); o.position.set(x + Math.sin(a) * rr, Math.max(0.05, yy), z + Math.cos(a) * rr); o.scale.setScalar(size * (0.5 + hash(k + seed) * 0.8) * (0.4 + f * 0.8));
+      billboard(cam); o.position.set(x + Math.sin(a) * rr, Math.max(gy + 0.05, yy), z + Math.cos(a) * rr); o.scale.setScalar(size * (0.5 + hash(k + seed) * 0.8) * (0.4 + f * 0.8));
       put(drop, k % 3 ? ICEB : c, f * 1.2);
     }
   };
-  let lastT = 0;
+  let lastT = 0,
+    gy = 0;
   return {
     root,
     update(g: Game, t: number, cam: THREE.Camera) {
       const dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t; void dt;
       for (const m of pools) m.count = 0;
       const st = g.firman, p = g.p;
+      // REVISI v32: di Jelajah Uruk lantai tidak di y = 0 (tanah kota, tangga, jembatan) → efek lantai ikut naik
+      gy = g.explore ? (g.exploreY ?? 0) : 0;
       o.rotation.set(0, 0, 0); o.scale.setScalar(1);
       // ===== peluru air HD: bola bening berlapis + kilau + ekor tetesan
       for (const b of st.bullets) {
@@ -294,25 +297,25 @@ export function createHydroFx() {
         const life = s.k === 0 ? 0.9 : 0.6, u = clamp01(s.t / life), f = 1 - u, isBlood = s.k === 4;
         o.quaternion.identity();
         for (let r2 = 0; r2 < 2; r2++) {
-          o.position.set(s.x, 0.06 + r2 * 0.01, s.z); o.rotation.set(0, t * (r2 ? -1.5 : 2) + s.x, 0); o.quaternion.setFromEuler(o.rotation);
+          o.position.set(s.x, gy + 0.06 + r2 * 0.01, s.z); o.rotation.set(0, t * (r2 ? -1.5 : 2) + s.x, 0); o.quaternion.setFromEuler(o.rotation);
           o.scale.setScalar(s.r * 2 * (0.25 + u * (r2 ? 1.3 : 0.9))); put(ripple, isBlood ? 0x7a0a10 : r2 ? CYAN : AQUA, (r2 ? 0.8 : 1.3) * f);
         }
         if (s.k === 0) {
           const hgt = 6 * sstep(0, 0.22, u) * (1 - sstep(0.6, 1, u));
-          o.quaternion.identity(); o.position.set(s.x, 0, s.z); o.rotation.set(0, t * 3, 0); o.quaternion.setFromEuler(o.rotation);
+          o.quaternion.identity(); o.position.set(s.x, gy + 0, s.z); o.rotation.set(0, t * 3, 0); o.quaternion.setFromEuler(o.rotation);
           o.scale.set(s.r * 0.5, hgt + 0.01, s.r * 0.5); put(column, AQUA, 1);
           o.rotation.set(0, -t * 4, 0); o.quaternion.setFromEuler(o.rotation);
           o.scale.set(s.r * 0.3, hgt * 1.15 + 0.01, s.r * 0.3); put(column, FOAM, 1);
           o.scale.set(s.r * 0.72, hgt * 0.45 + 0.01, s.r * 0.72); put(column, DEEP, 0.8);
-          billboard(cam); o.position.set(s.x, hgt + 0.2, s.z); o.scale.setScalar(s.r * 1.1 * f + 0.2); put(glow, FOAM, f);
+          billboard(cam); o.position.set(s.x, gy + hgt + 0.2, s.z); o.scale.setScalar(s.r * 1.1 * f + 0.2); put(glow, FOAM, f);
         }
         if (isBlood) {
           for (let k = 0; k < 14; k++) {
-            const a = hash(k * 1.7 + s.x) * TAU, sp = 0.4 + hash(k * 3.1 + s.z) * 0.8, rr = u * s.r * 1.6 * sp, yy = 0.6 + 2.4 * sp * (u * 2 - u * u * 2.4);
-            o.quaternion.identity(); o.position.set(s.x + Math.sin(a) * rr, Math.max(0.04, yy), s.z + Math.cos(a) * rr); o.scale.setScalar((0.7 + hash(k) * 1.1) * (0.5 + f)); put(blood, k % 3 ? BLOOD : 0x6a050a, 1);
+            const a = hash(k * 1.7 + s.x) * TAU, sp = 0.4 + hash(k * 3.1 + s.z) * 0.8, rr = u * s.r * 1.6 * sp, yy = gy + 0.6 + 2.4 * sp * (u * 2 - u * u * 2.4);
+            o.quaternion.identity(); o.position.set(s.x + Math.sin(a) * rr, Math.max(gy + 0.04, yy), s.z + Math.cos(a) * rr); o.scale.setScalar((0.7 + hash(k) * 1.1) * (0.5 + f)); put(blood, k % 3 ? BLOOD : 0x6a050a, 1);
           }
-        } else spray(cam, s.x, 0.3, s.z, s.k === 2 ? 8 : 16, u, s.r * 1.1, s.k === 0 ? 4.5 : 1.8, s.x + s.z);
-        billboard(cam); o.position.set(s.x, 0.8, s.z); o.scale.setScalar(s.r * 1.3 * f); put(glow, isBlood ? 0x5a0a10 : AQUA, 0.7 * f);
+        } else spray(cam, s.x, gy + 0.3, s.z, s.k === 2 ? 8 : 16, u, s.r * 1.1, s.k === 0 ? 4.5 : 1.8, s.x + s.z);
+        billboard(cam); o.position.set(s.x, gy + 0.8, s.z); o.scale.setScalar(s.r * 1.3 * f); put(glow, isBlood ? 0x5a0a10 : AQUA, 0.7 * f);
       }
       // ===== tebasan sabit air HD (Pedang Hitam)
       let si = 0, fi = 0;
@@ -320,7 +323,7 @@ export function createHydroFx() {
         const u = clamp01(s.t / (s.full ? 0.5 : 0.36)), head = sstep(0, 0.55, u), fade = 1 - sstep(0.55, 1, u);
         if (s.full) {
           const m = fullMeshes[fi++]; if (!m) continue;
-          m.visible = true; m.position.set(s.x, 1.0, s.z); m.rotation.set(0, s.yaw, 0); m.scale.setScalar(s.r * (0.85 + u * 0.25));
+          m.visible = true; m.position.set(s.x, gy + 1.0, s.z); m.rotation.set(0, s.yaw, 0); m.scale.setScalar(s.r * (0.85 + u * 0.25));
           setU(m, 1.6 * fade, head, 0.95, t);
         } else {
           const m = slashMeshes[si], mi = slashInner[si]; si++; if (!m || !mi) continue;
@@ -329,20 +332,20 @@ export function createHydroFx() {
           for (const [mm, sc, a, lag] of [[m, 1, 1.9, 0], [mi, 0.78, 1.25, 0], [mo, 1.18, 0.9, 0.12]] as const) {
             if (!mm) continue;
             // REVISI: lapisan ke-3 (bayangan arus air biru tua) sedikit tertinggal → tebasan lebih tebal, panjang & megah
-            mm.visible = true; mm.position.set(s.x + Math.sin(s.yaw) * 0.3, 1.05 - lag, s.z + Math.cos(s.yaw) * 0.3);
+            mm.visible = true; mm.position.set(s.x + Math.sin(s.yaw) * 0.3, gy + 1.05 - lag, s.z + Math.cos(s.yaw) * 0.3);
             mm.rotation.set(0, s.yaw - side * lag, tilt * (1 + lag), "YXZ"); mm.scale.set(side * s.r * sc, s.r * sc, s.r * sc * (0.9 + u * 0.2));
             setU(mm, a * fade, Math.max(0, head - lag), 0.85, t);
           }
           // kilatan di kepala tebasan + kabut air
           const ha = s.yaw + side * (-1.25 + 2.5 * head);
-          billboard(cam); o.position.set(s.x + Math.sin(ha) * s.r * 0.95, 1.05, s.z + Math.cos(ha) * s.r * 0.95); o.scale.setScalar(1.6 * fade); put(glow, FOAM, 1.1 * fade);
+          billboard(cam); o.position.set(s.x + Math.sin(ha) * s.r * 0.95, gy + 1.05, s.z + Math.cos(ha) * s.r * 0.95); o.scale.setScalar(1.6 * fade); put(glow, FOAM, 1.1 * fade);
           o.scale.setScalar(2.8 * fade); put(glow, AQUA, 0.6 * fade);
         }
         // tetes air terlempar di sepanjang lengkung
         const arc = s.full ? TAU : 2.5, n = s.full ? 26 : 14;
         for (let k = 0; k < n; k++) {
           const w = hash(k * 1.9 + s.yaw), aa = s.yaw + (s.full ? w * TAU : (w - 0.5) * arc) * (s.s % 2 ? -1 : 1), rr = s.r * (0.75 + hash(k * 2.3) * 0.4) + u * 1.6;
-          billboard(cam); o.position.set(s.x + Math.sin(aa) * rr, 1.0 + (hash(k * 3.7) - 0.3) * 1.2 - u * u * 1.2, s.z + Math.cos(aa) * rr); o.scale.setScalar(0.3 + hash(k) * 0.3);
+          billboard(cam); o.position.set(s.x + Math.sin(aa) * rr, gy + 1.0 + (hash(k * 3.7) - 0.3) * 1.2 - u * u * 1.2, s.z + Math.cos(aa) * rr); o.scale.setScalar(0.3 + hash(k) * 0.3);
           put(drop, k % 2 ? FOAM : ICEB, (1 - u) * 1.3);
         }
       }
@@ -354,7 +357,7 @@ export function createHydroFx() {
         const lt = c.t - c.d; if (lt < 0) return;
         const open = sstep(0, 0.2, lt), close = 1 - sstep(E.delay + c.dur - 0.4, E.delay + c.dur, lt), k = open * close;
         const tgt = c.tid >= 0 ? g.enemies.find((e) => e.id === c.tid && !e.dead) : undefined;
-        const ex = tgt ? tgt.x : c.ex, ez = tgt ? tgt.z : c.ez, ey = tgt ? Math.max(0.4, tgt.y + tgt.r * 0.9) : 0;
+        const ex = tgt ? tgt.x : c.ex, ez = tgt ? tgt.z : c.ez, ey = tgt ? Math.max(gy + 0.4, tgt.y + tgt.r * 0.9) : gy;
         v.set(ex - c.px, ey - c.py, ez - c.pz).normalize();
         o.position.set(c.px, c.py, c.pz); o.quaternion.setFromUnitVectors(Zv, v); o.quaternion.multiply(q.setFromAxisAngle(Zv, t * 2 + i));
         o.scale.setScalar(1.6 * k); put(portal, AQUA, 1.3 * k);
@@ -363,7 +366,7 @@ export function createHydroFx() {
         if (lt < 0.5) for (let d = 0; d < 4; d++) { billboard(cam); o.position.set(c.px + (hash(d + i) - 0.5) * 0.8, c.py - lt * 3 - d * 0.2, c.pz + (hash(d * 3 + i) - 0.5) * 0.8); o.scale.setScalar(0.25); put(drop, ICEB, k); }
         const fly = sstep(0, E.delay, lt);
         chainLine(c.px, c.py, c.pz, c.px + (ex - c.px) * fly, c.py + (ey - c.py) * fly, c.pz + (ez - c.pz) * fly, close, c.thorn, i, t);
-        if (c.hit && !tgt) { o.quaternion.identity(); o.position.set(ex, 0.07, ez); o.rotation.set(0, i, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(1.6); put(ripple, DEEP, 0.9 * close); }
+        if (c.hit && !tgt) { o.quaternion.identity(); o.position.set(ex, gy + 0.07, ez); o.rotation.set(0, i, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(1.6); put(ripple, DEEP, 0.9 * close); }
       });
       for (const e of g.enemies) {
         if (e.dead) continue;
@@ -385,13 +388,13 @@ export function createHydroFx() {
         }
         if ((e.defDownT ?? 0) > 0) {
           const k = clamp01((e.defDownT ?? 0) / 0.5);
-          o.position.set(e.x, 0.08, e.z); o.rotation.set(0, -t * 0.7, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar((e.r + 1.4) * 2.2); put(floorSigil, STAR, 1.1 * k);
+          o.position.set(e.x, gy + 0.08, e.z); o.rotation.set(0, -t * 0.7, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar((e.r + 1.4) * 2.2); put(floorSigil, STAR, 1.1 * k);
         }
       }
       // ===== Grimoire Bintang Biru
       if (st.grim) {
         const u = clamp01(st.grim.t / st.grim.dur), f = 1 - sstep(0.7, 1, u), bx = p.x + Math.sin(p.yaw) * 0.3, bz = p.z + Math.cos(p.yaw) * 0.3, by = p.y + 2.2;
-        o.position.set(p.x, 0.08, p.z); o.rotation.set(0, t, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(6 + u * 10); put(floorSigil, STAR, 1.2 * f);
+        o.position.set(p.x, gy + 0.08, p.z); o.rotation.set(0, t, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(6 + u * 10); put(floorSigil, STAR, 1.2 * f);
         o.rotation.set(0, -t * 1.4, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(4 + u * 14); put(ripple, AQUA, 0.9 * f);
         for (let i = 0; i < 150; i++) {
           const s0 = hash(i * 1.7), a = hash(i * 2.3) * TAU, el = (hash(i * 3.1) - 0.3) * 1.4, r = (u * 1.4 + s0 * 0.25) % 1 * (6 + s0 * 14);
@@ -420,46 +423,46 @@ export function createHydroFx() {
         o.quaternion.identity();
         for (let c2 = 0; c2 < 3; c2++) {
           const hh = (4 + c2 * 3.5) * rise;
-          o.position.set(p.x, 0, p.z); o.rotation.set(0, t * (4 + c2) * (c2 % 2 ? -1 : 1), 0); o.quaternion.setFromEuler(o.rotation);
+          o.position.set(p.x, gy + 0, p.z); o.rotation.set(0, t * (4 + c2) * (c2 % 2 ? -1 : 1), 0); o.quaternion.setFromEuler(o.rotation);
           o.scale.set(1.5 - c2 * 0.35 + burst * 0.6, hh + 0.01, 1.5 - c2 * 0.35 + burst * 0.6); put(column, c2 === 0 ? DEEP : c2 === 1 ? AQUA : FOAM, 1.1 * fade);
         }
-        o.position.set(p.x, 0.08, p.z); o.rotation.set(0, t * 1.2, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(4 + burst * 6); put(floorSigil, AQUA, 1.4 * fade);
+        o.position.set(p.x, gy + 0.08, p.z); o.rotation.set(0, t * 1.2, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(4 + burst * 6); put(floorSigil, AQUA, 1.4 * fade);
         o.rotation.set(0, -t * 2, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(2 + burst * 9); put(floorSigil, STAR, 0.9 * fade);
         for (let w2 = 0; w2 < 3; w2++) {
           const u2 = clamp01((drawU - 0.3 - w2 * 0.15) / 0.8); if (u2 <= 0) continue;
-          o.rotation.set(0, w2 + t, 0); o.quaternion.setFromEuler(o.rotation); o.position.set(p.x, 0.07 + w2 * 0.01, p.z); o.scale.setScalar(2 + u2 * 16); put(ripple, w2 % 2 ? CYAN : FOAM, 1.3 * (1 - u2));
+          o.rotation.set(0, w2 + t, 0); o.quaternion.setFromEuler(o.rotation); o.position.set(p.x, gy + 0.07 + w2 * 0.01, p.z); o.scale.setScalar(2 + u2 * 16); put(ripple, w2 % 2 ? CYAN : FOAM, 1.3 * (1 - u2));
         }
         // rantai hitam pecah terlempar keluar
         for (let c3 = 0; c3 < 8; c3++) {
           const a3 = (c3 / 8) * TAU + 0.3, r0 = 0.6 + burst * 5.5, r1 = r0 + 1.4, y0 = 1.2 + Math.sin(c3 * 2.1) * 0.5 + burst * 1.2 - burst * burst * 1.8;
-          chainLine(p.x + Math.sin(a3) * r0, Math.max(0.2, y0), p.z + Math.cos(a3) * r0, p.x + Math.sin(a3 + 0.15) * r1, Math.max(0.2, y0 + 0.4), p.z + Math.cos(a3 + 0.15) * r1, fade * (1 - burst * 0.5), false, c3, t);
+          chainLine(p.x + Math.sin(a3) * r0, gy + Math.max(0.2, y0), p.z + Math.cos(a3) * r0, p.x + Math.sin(a3 + 0.15) * r1, gy + Math.max(0.2, y0 + 0.4), p.z + Math.cos(a3 + 0.15) * r1, fade * (1 - burst * 0.5), false, c3, t);
         }
         // semburan tetes & kilau di ujung pedang (di atas kepala)
-        spray(cam, p.x, 2.6, p.z, 30, clamp01(drawU / 1.3), 6, 5, 7.7, FOAM, 0.5);
+        spray(cam, p.x, gy + 2.6, p.z, 30, clamp01(drawU / 1.3), 6, 5, 7.7, FOAM, 0.5);
         billboard(cam); o.position.set(p.x, p.y + 3.2 * rise, p.z); o.scale.setScalar(4.5 * fade * (0.6 + rise * 0.6)); put(glow, FOAM, 1.2 * fade);
         o.scale.setScalar(8 * fade * burst); put(glow, AQUA, 0.7 * fade);
-        for (let k4 = 0; k4 < 24; k4++) { billboard(cam, t * 3 + k4); const a4 = hash(k4) * TAU, rr = burst * (3 + hash(k4 + 4) * 6); o.position.set(p.x + Math.sin(a4) * rr, 0.6 + hash(k4 * 2) * 4 * rise, p.z + Math.cos(a4) * rr); o.scale.setScalar(0.35 + hash(k4 * 5) * 0.4); put(star, k4 % 3 ? CYAN : FOAM, fade); }
+        for (let k4 = 0; k4 < 24; k4++) { billboard(cam, t * 3 + k4); const a4 = hash(k4) * TAU, rr = burst * (3 + hash(k4 + 4) * 6); o.position.set(p.x + Math.sin(a4) * rr, gy + 0.6 + hash(k4 * 2) * 4 * rise, p.z + Math.cos(a4) * rr); o.scale.setScalar(0.35 + hash(k4 * 5) * 0.4); put(star, k4 % 3 ? CYAN : FOAM, fade); }
       }
       // REVISI ulti MEGAH: pusaran air menjulang (tornado berlapis) + bintang air mengorbit di sekitar Firman
       if (jetOn) {
         const J0 = st.jet!, Q0 = FIRMAN.q, tE = Q0.aim + Q0.thrust + Q0.sweep + 0.35;
         const kk = sstep(0, 0.35, J0.t) * (1 - sstep(tE - 0.35, tE, J0.t));
         for (let i = 0; i < 3; i++) {
-          o.quaternion.identity(); o.position.set(p.x, 0, p.z); o.rotation.set(0, t * (3 + i) * (i % 2 ? -1 : 1), 0); o.quaternion.setFromEuler(o.rotation);
+          o.quaternion.identity(); o.position.set(p.x, gy + 0, p.z); o.rotation.set(0, t * (3 + i) * (i % 2 ? -1 : 1), 0); o.quaternion.setFromEuler(o.rotation);
           o.scale.set(1.1 + i * 0.55, (5.5 - i * 1.2) * kk + 0.01, 1.1 + i * 0.55); put(column, i === 0 ? FOAM : i === 1 ? AQUA : DEEP, (i === 2 ? 0.7 : 0.9) * kk);
         }
         for (let i = 0; i < 40; i++) {
           const a = t * (1.6 + hash(i) * 1.2) + i * 0.9, rr = 1.4 + hash(i * 3.1) * 2.4, yy = 0.3 + ((t * 0.6 + hash(i * 1.7)) % 1) * 5;
           billboard(cam, t * 4 + i); o.position.set(p.x + Math.sin(a) * rr, yy, p.z + Math.cos(a) * rr); o.scale.setScalar(0.28 + hash(i) * 0.3); put(i % 3 ? drop : star, i % 2 ? FOAM : CYAN, kk);
         }
-        billboard(cam); o.position.set(p.x, 1.4, p.z); o.scale.setScalar(5.5); put(glow, AQUA, 0.45 * kk);
+        billboard(cam); o.position.set(p.x, gy + 1.4, p.z); o.scale.setScalar(5.5); put(glow, AQUA, 0.45 * kk);
         o.scale.setScalar(3); put(glow, DEEP, 0.5 * kk);
       }
       if (swordOn) {
         const k = clamp01(st.swordT / 0.5);
-        o.position.set(p.x, 0.07, p.z); o.rotation.set(0, t * 1.5, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(3.2 + Math.sin(t * 3) * 0.2); put(ripple, AQUA, 0.8 * k);
-        for (let i = 0; i < 14; i++) { const a = t * 2.5 + (i / 14) * TAU; billboard(cam); o.position.set(p.x + Math.sin(a) * 0.9, 0.2 + ((t * 0.8 + i * 0.37) % 1) * 2, p.z + Math.cos(a) * 0.9); o.scale.setScalar(0.22); put(drop, i % 2 ? FOAM : ICEB, k); }
-        billboard(cam); o.position.set(p.x, 1.1, p.z); o.scale.setScalar(2.6); put(glow, DEEP, 0.35 * k);
+        o.position.set(p.x, gy + 0.07, p.z); o.rotation.set(0, t * 1.5, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(3.2 + Math.sin(t * 3) * 0.2); put(ripple, AQUA, 0.8 * k);
+        for (let i = 0; i < 14; i++) { const a = t * 2.5 + (i / 14) * TAU; billboard(cam); o.position.set(p.x + Math.sin(a) * 0.9, gy + 0.2 + ((t * 0.8 + i * 0.37) % 1) * 2, p.z + Math.cos(a) * 0.9); o.scale.setScalar(0.22); put(drop, i % 2 ? FOAM : ICEB, k); }
+        billboard(cam); o.position.set(p.x, gy + 1.1, p.z); o.scale.setScalar(2.6); put(glow, DEEP, 0.35 * k);
       }
       // ===== Tebasan Water Jet (MEGAH)
       const J = st.jet, Q = FIRMAN.q;
@@ -470,7 +473,7 @@ export function createHydroFx() {
         const aimK = sstep(0, Q.aim, J.t), shoot = J.t >= Q.aim, ext = sstep(Q.aim, Q.aim + Q.thrust * 0.5, J.t), end = 1 - sstep(tEnd - 0.35, tEnd, J.t);
         // sigil air raksasa di lantai & di punggung Firman
         bigSigil.visible = backSigil.visible = true;
-        bigSigil.position.set(p.x, 0.09, p.z); bigSigil.rotation.set(0, t * 0.6, 0); bigSigil.scale.setScalar(4 + aimK * 7 + (shoot ? Math.sin(t * 8) * 0.2 : 0));
+        bigSigil.position.set(p.x, gy + 0.09, p.z); bigSigil.rotation.set(0, t * 0.6, 0); bigSigil.scale.setScalar(4 + aimK * 7 + (shoot ? Math.sin(t * 8) * 0.2 : 0));
         (bigSigil.material as THREE.MeshBasicMaterial).color.set(AQUA); (bigSigil.material as THREE.MeshBasicMaterial).opacity = 1.1 * end * aimK;
         backSigil.position.set(p.x - Math.sin(J.yaw0) * 0.9, p.y + 2.1, p.z - Math.cos(J.yaw0) * 0.9); backSigil.rotation.set(0, J.yaw0, t * 0.8); backSigil.scale.setScalar(1.5 + aimK * 2.3);
         (backSigil.material as THREE.MeshBasicMaterial).color.set(CYAN); (backSigil.material as THREE.MeshBasicMaterial).opacity = 0.9 * end * aimK;
@@ -512,22 +515,22 @@ export function createHydroFx() {
           }
           // semburan di ujung laser (menghantam dinding/tanah)
           const tx = ox + fx * L, tz = oz + fz * L;
-          for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU + t * 9; billboard(cam); o.position.set(tx + Math.sin(a) * 0.9, 0.3 + Math.abs(Math.cos(a * 2 + t * 10)) * 2, tz + Math.cos(a) * 0.9); o.scale.setScalar(0.45); put(drop, FOAM, end); }
-          billboard(cam); o.position.set(tx, 0.8, tz); o.scale.setScalar(3.2); put(glow, AQUA, end);
-          o.quaternion.identity(); o.position.set(tx, 0.06, tz); o.rotation.set(0, t * 3, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(3.4); put(ripple, CYAN, end);
+          for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU + t * 9; billboard(cam); o.position.set(tx + Math.sin(a) * 0.9, gy + 0.3 + Math.abs(Math.cos(a * 2 + t * 10)) * 2, tz + Math.cos(a) * 0.9); o.scale.setScalar(0.45); put(drop, FOAM, end); }
+          billboard(cam); o.position.set(tx, gy + 0.8, tz); o.scale.setScalar(3.2); put(glow, AQUA, end);
+          o.quaternion.identity(); o.position.set(tx, gy + 0.06, tz); o.rotation.set(0, t * 3, 0); o.quaternion.setFromEuler(o.rotation); o.scale.setScalar(3.4); put(ripple, CYAN, end);
           // SAYATAN AIR di lantai sepanjang sapuan tebasan (bertahan sampai akhir ulti)
           const swept = Math.abs(J.yaw - J.yaw0), steps = Math.min(64, Math.ceil(swept / 0.1));
           for (let i = 0; i <= steps; i++) {
             const aa = J.yaw0 + J.dir * (steps ? (i / steps) * swept : 0), age = steps ? 1 - i / steps : 0;
             for (let k = 0; k < 3; k++) {
               const d = 3 + hash(i * 7.1 + k) * (L - 3);
-              o.quaternion.identity(); o.position.set(p.x + Math.sin(aa) * d, 0.05, p.z + Math.cos(aa) * d); o.rotation.set(0, aa, 0); o.quaternion.setFromEuler(o.rotation);
+              o.quaternion.identity(); o.position.set(p.x + Math.sin(aa) * d, gy + 0.05, p.z + Math.cos(aa) * d); o.rotation.set(0, aa, 0); o.quaternion.setFromEuler(o.rotation);
               o.scale.setScalar(0.9 + hash(i + k) * 0.8); put(ripple, k ? AQUA : FOAM, (0.9 - age * 0.5) * end);
             }
-            if (i % 2 === 0) { const d = 2 + hash(i * 3.3) * (L - 2); billboard(cam); o.position.set(p.x + Math.sin(aa) * d, 0.4 + hash(i) * 0.9 * (1 - age), p.z + Math.cos(aa) * d); o.scale.setScalar(0.35); put(drop, FOAM, (1 - age) * end); }
+            if (i % 2 === 0) { const d = 2 + hash(i * 3.3) * (L - 2); billboard(cam); o.position.set(p.x + Math.sin(aa) * d, gy + 0.4 + hash(i) * 0.9 * (1 - age), p.z + Math.cos(aa) * d); o.scale.setScalar(0.35); put(drop, FOAM, (1 - age) * end); }
           }
           // badai tetes di sekitar Firman selama tebasan
-          spray(cam, p.x, 0.4, p.z, 24, (t * 1.3) % 1, 4, 2.5, 11);
+          spray(cam, p.x, gy + 0.4, p.z, 24, (t * 1.3) % 1, 4, 2.5, 11);
         }
       } else { jetCore.visible = jetMid.visible = jetOuter.visible = bigSigil.visible = backSigil.visible = false; }
       for (const m of pools) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
