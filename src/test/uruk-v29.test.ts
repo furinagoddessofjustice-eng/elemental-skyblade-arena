@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { addFemaleFace, addMaleFace } from "../game/scene/npcFace";
+import { addFemaleHairV, addMaleHairV, cellOffset, FACE_CELL } from "../game/scene/npcFace";
 import { applyCivicPose } from "../game/scene/civicPose";
 
 const H = { cy: 1.62, cz: 0.005, rx: 0.12, ry: 0.1365, rz: 0.13 };
@@ -18,11 +18,14 @@ const sig = (fn: (L: THREE.BufferGeometry[]) => void) => {
 };
 
 describe("REVISI v29: NPC HD & bug dash", () => {
-  it("wajah warga punya 3 varian pria & 3 varian wanita yang benar-benar berbeda", () => {
-    const m = new Set([0, 1, 2].map((v) => sig((L) => addMaleFace(L, H, { v }))));
-    const w = new Set([0, 1, 2].map((v) => sig((L) => addFemaleFace(L, H, { v }))));
-    expect(m.size).toBe(3);
-    expect(w.size).toBe(3);
+  it("REVISI v30: wajah warga = 4 sel tekstur pria & 4 sel wanita berbeda; rambut 4 siluet tiap gender", () => {
+    const cells = (b: number) => new Set([0, 1, 2, 3].map((k) => cellOffset(b + k).join(",")));
+    expect(cells(FACE_CELL.male).size).toBe(4);
+    expect(cells(FACE_CELL.female).size).toBe(4);
+    const m = new Set([0, 1, 2, 3].map((v) => sig((L) => addMaleHairV(L, H, v))));
+    const w = new Set([0, 1, 2, 3].map((v) => sig((L) => addFemaleHairV(L, H, v))));
+    expect(m.size).toBe(4);
+    expect(w.size).toBe(4);
   });
   it("pose kota memakai urutan rotasi YXZ → condong dash tidak miring ke samping", () => {
     const root = new THREE.Group();
