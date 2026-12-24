@@ -16,7 +16,21 @@ import { enkiduView } from "./enkiduView";
 import { glowSprite } from "./builders";
 import type { Enemy } from "../engine";
 import * as W from "../urukWorld";
-import { addFemaleFace, addSpearArm, addWarriorBody, addWarriorHead } from "./npcFace";
+import {
+  addSmoothHead,
+  addSpearArm,
+  addWarriorBody,
+  addWarriorHead,
+  FACE_CELL,
+  faceDecalGeometry,
+  faceDecalMesh,
+  faceMaterial,
+  veilGeometry,
+  warriorHeadShape,
+  type HeadShape,
+} from "./npcFace";
+/** REVISI v30: kepala Siduri (lokal grup kepala) */
+const SIDURI_HEAD: HeadShape = { cy: 0.1, cz: 0.008, rx: 0.1056, ry: 0.1272, rz: 0.114, slim: 1 };
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -36,15 +50,23 @@ export interface SiduriRig {
   root: THREE.Group;
   update(t: number, kingWorld: THREE.Vector3): void;
 }
-export function siduriRig(): SiduriRig {
+/** REVISI v30: opsi gaya → wanita kota bernama (Ninsun, Ninlil, Ama-gestin) memakai rig yang sama tanpa cadar */
+export interface SiduriOpt {
+  dress?: [number, number, number];
+  hair?: number;
+  veil?: boolean;
+  tray?: boolean;
+  face?: number;
+}
+export function siduriRig(opt: SiduriOpt = {}): SiduriRig {
   // REVISI v27 — SIDURI DIPERCANTIK sesuai referensi anime: kerudung krem panjang berlapis abu-biru menjuntai ke
   //  pinggang, ikat kepala merah bermotif emas, CADAR gelap tipis menutup wajah bawah, mata besar berkilau, gaun panjang
   //  hijau-sage berlipit, satu bahu terbuka, selempang diagonal coklat-emas, sabuk lebar bergaris emas dengan tali merah
   //  berumbai, lengan kiri berlengan panjang hijau & lengan kanan terbuka bergelang emas bertumpuk, sepatu datar coklat.
   const SK = 0xf0d0b4,
-    SG = 0x8fa882,
-    SG2 = 0x6f8a64,
-    SG3 = 0xa8bf9a,
+    SG = opt.dress?.[0] ?? 0x8fa882,
+    SG2 = opt.dress?.[1] ?? 0x6f8a64,
+    SG3 = opt.dress?.[2] ?? 0xa8bf9a,
     CR = 0xeee2c8,
     CR2 = 0xd8cab0,
     LN = 0x7d8ea6,
@@ -52,14 +74,15 @@ export function siduriRig(): SiduriRig {
     GD2 = 0xc8922a,
     RD = 0xa82a2a,
     TN = 0xc8a070,
-    HR = 0x3a2416,
+    HR = opt.hair ?? 0x3a2416,
     SH = 0x6a4428;
   const root = new THREE.Group();
   const mat = lit();
   const veilMat = new THREE.MeshLambertMaterial({
     color: 0x24242e,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.76,
+    depthWrite: false,
     side: THREE.DoubleSide,
   });
   // --- gaun panjang hijau-sage (A-line berlipit) + kelim gelap + sepatu datar + gelang kaki
@@ -189,9 +212,8 @@ export function siduriRig(): SiduriRig {
   head.add(
     new THREE.Mesh(
       g((L) => {
-        // wajah oval lembut
-        put(L, sph(0.12, 18, 14), SK, [0, 0.1, 0.008], Z, [0.88, 1.06, 0.95]);
-        put(L, sph(0.06, 10, 8), SK, [0, 0.035, 0.05], Z, [1.1, 0.8, 1]);
+        // REVISI v30: wajah oval lembut SATU permukaan halus (tanpa bola rahang yang menonjol)
+        addSmoothHead(L, SIDURI_HEAD, SK, false);
         // rambut coklat tua di sisi wajah
         for (const sd of [-1, 1]) {
           put(L, cyl(0.022, 0.012, 0.24, 6), HR, [sd * 0.108, 0.03, 0.045], [0.08, 0, sd * 0.06]);
@@ -262,14 +284,6 @@ export function siduriRig(): SiduriRig {
             0.172,
             Math.cos(k * 0.22) * 0.118 + 0.012,
           ]);
-        // REVISI v29: wajah Siduri gaya heroine playable — varian wajah khusus (mata besar madu-emas berbinar, kelopak
-        //  berbusur, bulu mata lentik, alis halus, pipi bersemu) di permukaan kepala yang tepat + rahang halus
-        put(L, sph(0.088, 18, 12), SK, [0, 0.05, 0.03], Z, [0.96, 0.86, 0.9]);
-        addFemaleFace(
-          L,
-          { cy: 0.1, cz: 0.008, rx: 0.12 * 0.88, ry: 0.12 * 1.06, rz: 0.12 * 0.95 },
-          { v: 3, lips: 0xc85a52 },
-        );
         // helai rambut bergelombang menjuntai dari bawah kerudung di kedua sisi wajah
         for (const sd of [-1, 1])
           for (let k = 0; k < 4; k++)
@@ -295,23 +309,13 @@ export function siduriRig(): SiduriRig {
       mat,
     ),
   );
-  // CADAR gelap tipis (semi-transparan) menutup hidung ke bawah dan menjuntai ke dada
-  head.add(
-    new THREE.Mesh(
-      g((L) => {
-        put(
-          L,
-          new THREE.SphereGeometry(0.128, 18, 8, PI * 0.15, PI * 0.7, PI * 0.47, PI * 0.33),
-          0x24242e,
-          [0, 0.1, 0.004],
-          Z,
-          [0.98, 1.06, 1.02],
-        );
-        put(L, new THREE.PlaneGeometry(0.15, 0.13), 0x24242e, [0, -0.02, 0.085], [-0.3, 0, 0]);
-      }),
-      veilMat,
-    ),
-  );
+  // REVISI v30: WAJAH Siduri = bidang tekstur anime (mata madu-emas berbinar, bulu mata lentik) — bebas z-fighting
+  head.add(faceDecalMesh(SIDURI_HEAD, opt.face ?? FACE_CELL.siduri));
+  // REVISI v30: CADAR kain lembut melengkung mengikuti wajah dari pangkal hidung, lalu menjuntai berlipit ke dada
+  //  (dulu: bola terpotong + bidang datar kaku menempel di depan wajah)
+  const veil = new THREE.Mesh(veilGeometry(SIDURI_HEAD), veilMat);
+  veil.renderOrder = 3;
+  if (opt.veil !== false) head.add(veil);
   const mkArm = (sd: number, tray: boolean) => {
     // sd = +1 → lengan KIRI Siduri (berlengan panjang hijau); sd = -1 → lengan KANAN terbuka bergelang emas
     const sleeve = sd > 0;
@@ -397,7 +401,7 @@ export function siduriRig(): SiduriRig {
     }
     return { a, fore, tr: null as THREE.Group | null };
   };
-  const armT = mkArm(1, true),
+  const armT = mkArm(1, opt.tray !== false),
     armG = mkArm(-1, false);
   const _v = new THREE.Vector3();
   return {
@@ -460,6 +464,7 @@ function guardParts(tunic: number) {
   const arm = g((L) => addSpearArm(L, { skin: SK, gold: GL, crest: RD }));
   return { body, head, arm };
 }
+const GUARD_FACE = faceDecalGeometry(warriorHeadShape(1.66), FACE_CELL.warrior);
 /** Radius NPC aktif (m): di luar ini animasi warga/prajurit tidak dihitung. */
 /** REVISI v23: radius aktif NPC/penjaga 48 → 32 m (lebih ringan; di luar itu ditutup kabut & bangunan) */
 export const NPC_ACTIVE_R = 32;
@@ -487,7 +492,10 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
       group.add(m);
       return m;
     };
-    return { list, body: mk(parts.body), head: mk(parts.head), arm: mk(parts.arm) };
+    // REVISI v30: wajah tekstur ikut matriks kepala (menoleh bersama kepala)
+    const face = mk(GUARD_FACE);
+    face.material = faceMaterial();
+    return { list, body: mk(parts.body), head: mk(parts.head), arm: mk(parts.arm), face };
   });
   const _m = new THREE.Matrix4(),
     _a = new THREE.Matrix4(),
@@ -543,6 +551,7 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
             .multiply(_r.makeRotationY(headYaw[id]!))
             .multiply(_t.makeTranslation(0, -1.5, 0));
           S.head.setMatrixAt(i, _a);
+          S.face.setMatrixAt(i, _a);
           _a.copy(_m)
             .multiply(_t.makeTranslation(-0.26, 1.4, 0))
             .multiply(_r.makeRotationX(-sal * 0.55))
@@ -552,6 +561,7 @@ export function guardPosts(posts: [number, number, number, number, number][]): G
         gi += S.list.length;
         S.body.instanceMatrix.needsUpdate =
           S.head.instanceMatrix.needsUpdate =
+          S.face.instanceMatrix.needsUpdate =
           S.arm.instanceMatrix.needsUpdate =
             true;
       }
