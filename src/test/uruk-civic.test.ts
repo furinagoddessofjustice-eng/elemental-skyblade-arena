@@ -40,8 +40,10 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
   it("semua pemberi quest, titik tugas, penjual rumah & gerbang bisa dipijak", () => {
     const P = civicPlaces();
     // REVISI v28: + 5 quest harian baru (roti kedai, lempeng surat, air kanal, obor malam, tenun & rempah)
+    // REVISI v35: + kerja malam Nelayan Perahu (titik tugas 2..5 ada DI AIR → dicek terpisah di uruk-v35.test.ts)
     expect(P.quests.map((q) => q.id).sort()).toEqual([
       "bakery",
+      "boat",
       "farmer",
       "fisher",
       "letter",
@@ -58,7 +60,7 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
       ...P.torches,
       P.gateIn,
       P.gateOut,
-      ...P.quests.flatMap((q) => [q.at, ...q.steps]),
+      ...P.quests.flatMap((q) => (q.id === "boat" ? [q.at, q.steps[0]!] : [q.at, ...q.steps])),
     ];
     for (const p of pts) {
       const [x, z] = toWorld(p[0], p[1]);
