@@ -995,6 +995,7 @@ export function buildUrukCity(
         for (const gt of W.GATES)
           if (!gt.main && Math.cos(th - gt.a) > 0 && Math.abs(rr * Math.sin(th - gt.a)) < gt.w + 5)
             return true;
+        if (W.harborAt(f, s2, 3)) return true; // REVISI v34: parit tidak memotong pelabuhan ikan
         const [x, z] = toWorld(f, s2);
         return W.bridgeCorridor(x, z) > 0.05;
       };
