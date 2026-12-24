@@ -3,10 +3,11 @@
 // Procedural low-poly hero rigs. Each hero is built from merged primitives and posed in code.
 import * as THREE from "three";
 import { animeBody, animeFace, animeSkull, cloth, capsule, lathe, plate, ring as hring, taper } from "./heroKit";
-import { ARTHUR_E, ENKIDU, FIRMAN, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, HERC, XBAL, gilQPhase, gilTPhase } from "../rules";
+import { ARTHUR_E, ENKIDU, FIRMAN, FIRMAN_SHADOW, GHOST, GIL_EA_SK, GIL_F, GIL_M, GIL_Q, GIL_T, HERC, XBAL, gilQPhase, gilTPhase } from "../rules";
 import { goldAuraMaterial, merodachHD, treasureBuilders, treasureGeometries } from "./treasury";
 /** Durasi pengisian ulti Firman (pose tangan menunjuk). */
 const FIRMAN_Q_AIM = FIRMAN.q.aim;
+const FIRMAN_SHADOW_MIST = FIRMAN_SHADOW.phantom.mist;
 import type { Game } from "../engine";
 import { clashPlayableEa } from "./clashPlayable";
 import { addRukkhaFace, addRukkhaSkull, FIRMAN_STYLE } from "./rukkhaFace";
@@ -3569,19 +3570,24 @@ function firman(): HeroView {
   // halaman hitam yang berkibar saat buku terbuka
   const pageG: THREE.Group[] = [];
   for (let i = 0; i < 4; i++) { const pg = grp(bookIn); new PB().add(box(0.17, 0.23, 0.003), i % 2 ? 0x0a0b12 : 0x11131d, [0.09, 0, 0]).add(box(0.12, 0.002, 0.002), 0x4aa0ff, [0.09, 0.03 - i * 0.02, 0.003], Z, 1, "glow").build(pg); pageG.push(pg); }
-  // ===== REVISI v38 — WUJUD BAYANGAN "SHADOW OF VANITAS" (desain: jubah bertudung hitam, rune biru menyala, rantai perak,
-  //  sabuk kulit cokelat bergesper, sarung tangan hitam, bot tinggi bergesper, mata biru menyala di balik tudung,
-  //  pedang hitam panjang bertepi biru). Lapisan ini menutupi pakaian biasa & hanya tampil saat g.firman.shadow.on.
+  // ===== REVISI v39 — WUJUD BAYANGAN "SHADOW OF VANITAS" (Cid Kagenou × Vanitas) — DESAIN ULANG sesuai referensi:
+  //  jubah bertudung HITAM berlis EMAS, rune BIRU menyala, lapisan dalam UNGU gelap, permata biru di dada, rantai emas-perak
+  //  di bahu & dada, mantel koyak dengan api biru di ujungnya (efek di shadowFx), mata kanan API BIRU & mata kiri MERAH,
+  //  pedang LURUS hitam bertepi emas gelap & Kitab Vanitas berantai. Lapisan ini hanya tampil saat g.firman.shadow.on.
   const SHD: THREE.Group[] = [];
   const sg = (parent: THREE.Object3D, x = 0, y = 0, z = 0) => { const gg = grp(parent, x, y, z); gg.visible = false; SHD.push(gg); return gg; };
-  const CLK = 0x15161d, CLK2 = 0x1d1f29, RUNE = 0x3f8cff, RUNE2 = 0x7fc0ff, LEATH = 0x3a2a20, BUCK = 0x9aa2b2, CHAIN = 0xc9d0dc;
+  const CLK = 0x0e0f15, CLK2 = 0x17181f, RUNE = 0x3f8cff, RUNE2 = 0x7fc0ff, LEATH = 0x1a1410, BUCK = 0xc99a3c, CHAIN = 0xc9b27a, GTRIM = 0xd4a245, PURP = 0x2c1d44;
   // rompi & dada hitam berkancing perak + dasi kravat hitam + rantai melintang dada + sabuk kulit berlapis
   {
     const pb = new PB()
       .add(lathe([[0.122, -0.02], [0.124, 0.1], [0.137, 0.2], [0.153, 0.3], [0.154, 0.37], [0.134, 0.425], [0.09, 0.47]], 48), CLK2, Z, Z, [1.012, 1, 0.8])
       .add(lathe([[0.06, 0.46], [0.068, 0.52], [0.076, 0.56]], 28), 0x101117, Z, Z, [1, 1, 0.92])
       .add(plate([[0, 0], [0.05, -0.03], [0.03, -0.12], [0, -0.16], [-0.03, -0.12], [-0.05, -0.03]], 0.02, 0.006), 0x0b0c10, [0, 0.47, 0.11], [0.15, 0, 0])
-      .add(gem(0.01, 0.026), RUNE2, [0, 0.455, 0.125], Z, 1, "glow");
+      .add(gem(0.01, 0.026), RUNE2, [0, 0.455, 0.125], Z, 1, "glow")
+      // lis EMAS di tepi depan rompi + permata biru besar berbingkai emas di dada
+      .add(box(0.008, 0.36, 0.006), GTRIM, [0.058, 0.25, 0.126], [0.05, 0, 0.06]).add(box(0.008, 0.36, 0.006), GTRIM, [-0.058, 0.25, 0.126], [0.05, 0, -0.06])
+      .add(tor(0.03, 0.006, TAU, 20), GTRIM, [0, 0.33, 0.134]).add(gem(0.02, 0.04), RUNE2, [0, 0.33, 0.138], Z, 1, "glow")
+      .add(box(0.12, 0.006, 0.004), RUNE, [0, 0.2, 0.13], Z, 1, "glow");
     for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) pb.add(oct(0.008), BUCK, [sd * 0.035, 0.1 + i * 0.075, 0.118]);
     // rantai perak melintang dada (dari bahu kanan ke pinggang kiri) & rantai bahu
     for (let i = 0; i < 16; i++) { const u = i / 15; pb.add(tor(0.012, 0.0035, TAU, 8), CHAIN, [mix(-0.13, 0.12, u), mix(0.42, 0.3, u) - Math.sin(u * PI) * 0.05, 0.125 + Math.sin(u * PI) * 0.012], [i % 2 ? PI / 2 : 0, 0.3, 0]); }
@@ -3594,13 +3600,15 @@ function firman(): HeroView {
     pb.add(box(0.05, 0.06, 0.03), LEATH, [0.12, -0.02, 0.06], [0, 0.6, 0]).add(box(0.045, 0.055, 0.03), LEATH, [-0.12, -0.02, 0.06], [0, -0.6, 0])
       .add(taper([[0.0, -0.03, 0.11], [0.0, -0.09, 0.115]], 0.003, 0.003, 4, 4), CHAIN).add(gem(0.009, 0.03), RUNE2, [0, -0.11, 0.115], Z, 1, "glow");
     // bahu berlapis zirah hitam dengan rune biru
-    for (const sd of [-1, 1]) pb.add(sph(0.118, 22, 16), CLK, [sd * 0.175, 0.43, -0.01], Z, [1.3, 0.66, 1.2]).add(box(0.05, 0.006, 0.004), RUNE, [sd * 0.2, 0.44, 0.105], [0, 0, sd * 0.5], 1, "glow");
+    for (const sd of [-1, 1]) pb.add(sph(0.118, 22, 16), CLK, [sd * 0.175, 0.43, -0.01], Z, [1.3, 0.66, 1.2]).add(box(0.05, 0.006, 0.004), RUNE, [sd * 0.2, 0.44, 0.105], [0, 0, sd * 0.5], 1, "glow")
+      .add(tor(0.13, 0.007, PI, 24), GTRIM, [sd * 0.18, 0.4, -0.01], [0, sd * PI / 2, 0], [1.2, 0.6, 1.1]);
     pb.build(sg(r.torso));
   }
   // kerah jubah tinggi (luar hitam, dalam biru) + TUDUNG besar menaungi wajah
   new PB()
     .add(lathe([[0.09, 0.47], [0.11, 0.56], [0.14, 0.66], [0.16, 0.72]], 36, 1.05, TAU - 2.1), CLK, Z, Z, [1.05, 1, 0.95])
-    .add(lathe([[0.155, 0.715], [0.135, 0.655], [0.105, 0.56], [0.088, 0.475]], 36, 1.05, TAU - 2.1), 0x23406e, Z, Z, [1.02, 1, 0.92])
+    .add(lathe([[0.155, 0.715], [0.135, 0.655], [0.105, 0.56], [0.088, 0.475]], 36, 1.05, TAU - 2.1), PURP, Z, Z, [1.02, 1, 0.92])
+    .add(lathe([[0.158, 0.715], [0.163, 0.725], [0.16, 0.735]], 36, 1.05, TAU - 2.1), GTRIM, Z, Z, [1.05, 1, 0.95])
     .add(box(0.006, 0.2, 0.004), RUNE, [0.12, 0.6, 0.08], [0.3, 0.5, 0], 1, "glow").add(box(0.006, 0.2, 0.004), RUNE, [-0.12, 0.6, 0.08], [0.3, -0.5, 0], 1, "glow")
     .build(sg(r.torso));
   {
@@ -3613,22 +3621,29 @@ function firman(): HeroView {
       .add(new THREE.SphereGeometry(0.24, 32, 16, 0, TAU, 0, PI * 0.5), CLK2, [0, 0.13, 0.0], Z, [1.04, 0.62, 1.12])
       .add(cone(0.07, 0.14, 12), CLK, [0, 0.27, -0.17], [-1.0, 0, 0])
       // tepi tudung bergaris biru tipis + lipatan di bahu
-      .add(tor(0.215, 0.006, PI * 1.1, 32), 0x2a5fc0, [0, 0.02, 0.14], [0, 0, -PI * 0.05 + PI], [1.05, 1.1, 1], "glow")
+      .add(tor(0.215, 0.009, PI * 1.1, 32), GTRIM, [0, 0.02, 0.14], [0, 0, -PI * 0.05 + PI], [1.05, 1.1, 1])
+      .add(tor(0.205, 0.004, PI * 1.1, 32), RUNE, [0, 0.02, 0.135], [0, 0, -PI * 0.05 + PI], [1.05, 1.1, 1], "glow")
       // bayangan pekat di bawah lidah tudung
       .add(box(0.24, 0.05, 0.02), 0x020205, [0, 0.105, 0.17], [0.4, 0, 0])
-      // mata biru menyala di balik tudung
-      .add(sph(0.022, 12, 10), 0x6fc3ff, [0.055, 0.03, 0.178], Z, [1.4, 0.55, 0.5], "glow")
-      .add(sph(0.022, 12, 10), 0x6fc3ff, [-0.055, 0.03, 0.178], Z, [1.4, 0.55, 0.5], "glow")
+      // mata ganda di balik tudung: KIRI merah (crimson), KANAN biru menyala
+      .add(sph(0.022, 12, 10), 0xff3344, [0.055, 0.03, 0.178], Z, [1.4, 0.55, 0.5], "glow")
+      .add(sph(0.024, 12, 10), 0x6fc3ff, [-0.055, 0.03, 0.178], Z, [1.5, 0.6, 0.5], "glow")
       // anting kristal biru
       .add(gem(0.012, 0.04), RUNE2, [-0.16, -0.1, 0.0], Z, 1, "glow");
     pb.build(hood);
   }
-  const eyeGlowL = glowSprite(0x4fa8ff, 0.16, 0), eyeGlowR = glowSprite(0x4fa8ff, 0.16, 0);
+  const eyeGlowL = glowSprite(0xff2a40, 0.14, 0), eyeGlowR = glowSprite(0x4fa8ff, 0.2, 0);
   eyeGlowL.position.set(0.055, 0.03, 0.2); eyeGlowR.position.set(-0.055, 0.03, 0.2); r.head.add(eyeGlowL); r.head.add(eyeGlowR);
+  // lidah API BIRU panjang berkibar dari mata kanan (ke samping-belakang, seperti ilustrasi)
+  const eyeFlame: THREE.Sprite[] = [];
+  for (let i = 0; i < 4; i++) { const sp = glowSprite(i % 2 ? 0x2f7dff : 0x8fd0ff, 0.12, 0); r.head.add(sp); eyeFlame.push(sp); }
   // JUBAH PANJANG sampai mata kaki: panel belakang terbelah, dua panel depan terbuka, ujung koyak + RUNE BIRU di tepi bawah
   const robe = (h: number, w0: number, w1: number, b: number, f: number, col: number) => {
     const pb = new PB().add(cloth(w0, w1, h, b, f, 10, 16), col);
     pb.add(cloth(w1 * 0.98, w1, 0.045, b, 0, 10, 1), RUNE, [0, -h + 0.06, f - 0.004], Z, 1, "glow");
+    // lis EMAS kerajaan di atas rune bawah + garis emas tipis di tepi
+    pb.add(cloth(w1 * 0.97, w1 * 0.985, 0.022, b, 0, 10, 1), GTRIM, [0, -h + 0.11, f * 0.95 - 0.006]);
+    pb.add(cloth(w1 * 0.93, w1 * 0.94, 0.012, b, 0, 10, 1), GTRIM, [0, -h + 0.21, f * 0.8 - 0.007]);
     pb.add(cloth(w1 * 0.95, w1 * 0.96, 0.014, b, 0, 10, 1), RUNE2, [0, -h + 0.16, f * 0.85 - 0.006], Z, 1, "glow");
     // aksara rune vertikal & lingkaran di bagian bawah
     for (let i = 0; i < 4; i++) { const x = (i / 3 - 0.5) * w1 * 0.7, v = 0.78; pb.add(box(0.007, h * 0.16, 0.004), RUNE, [x, -h * v, b * (1 - 4 * (x / w1) ** 2) + f * v * v - 0.008], Z, 1, "glow"); }
@@ -3640,20 +3655,24 @@ function firman(): HeroView {
   const sCape = sg(r.torso, 0, 0.46, -0.07);
   robe(1.36, 0.24, 0.5, -0.12, -0.3, CLK).build(grp(sCape, 0.12, 0, -0.04));
   robe(1.36, 0.24, 0.5, -0.12, -0.3, CLK).build(grp(sCape, -0.12, 0, -0.04));
-  new PB().add(cloth(0.42, 0.9, 1.3, -0.06, -0.26, 14, 14), 0x1c3a6a, [0, -0.01, -0.02]).build(sCape);
-  new PB().add(cloth(0.5, 0.82, 0.5, -0.13, -0.12, 12, 8), CLK2, [0, 0.03, -0.075]).add(cloth(0.5, 0.82, 0.02, -0.13, -0.12, 12, 1), RUNE, [0, -0.47, -0.065], Z, 1, "glow").build(sCape);
+  new PB().add(cloth(0.42, 0.9, 1.3, -0.06, -0.26, 14, 14), PURP, [0, -0.01, -0.02]).build(sCape);
+  new PB().add(cloth(0.5, 0.82, 0.5, -0.13, -0.12, 12, 8), CLK2, [0, 0.03, -0.075]).add(cloth(0.5, 0.82, 0.02, -0.13, -0.12, 12, 1), RUNE, [0, -0.47, -0.065], Z, 1, "glow")
+    .add(cloth(0.5, 0.82, 0.016, -0.13, -0.12, 12, 1), GTRIM, [0, -0.43, -0.068]).build(sCape);
   const sCapeL = sg(r.torso, 0.19, 0.44, 0.0), sCapeR = sg(r.torso, -0.19, 0.44, 0.0);
   for (const [cg, sd] of [[sCapeL, 1], [sCapeR, -1]] as const) {
     const fg = grp(cg); fg.rotation.y = sd * 1.25; fg.position.x = sd * 0.045;
     robe(1.28, 0.22, 0.36, 0.06, 0.12, CLK).build(fg);
-    new PB().add(cloth(0.2, 0.34, 1.24, 0.055, 0.1, 8, 12), 0x1c3a6a, [0, -0.01, -0.012]).build(fg);
+    new PB().add(cloth(0.2, 0.34, 1.24, 0.055, 0.1, 8, 12), PURP, [0, -0.01, -0.012]).build(fg);
+    // lis emas vertikal di tepi depan panel jubah
+    new PB().add(box(0.012, 1.22, 0.006), GTRIM, [sd * -0.1, -0.62, 0.075], [0.06, 0, 0]).add(box(0.005, 1.1, 0.004), RUNE, [sd * -0.08, -0.62, 0.079], [0.06, 0, 0], 1, "glow").build(fg);
   }
   // lengan jubah hitam + manset rune biru, sarung tangan hitam di kedua tangan
   new PB().add(sph(0.07, 18, 14), CLK, [0, -0.2, 0], Z, [1.05, 1.55, 1.05]).add(box(0.006, 0.12, 0.004), RUNE, [0.05, -0.2, 0.05], [0, 0.8, 0], 1, "glow").build(sg(r.armR));
   new PB().add(sph(0.07, 18, 14), CLK, [0, -0.2, 0], Z, [1.05, 1.5, 1.05]).add(box(0.006, 0.12, 0.004), RUNE, [-0.05, -0.2, 0.05], [0, -0.8, 0], 1, "glow").build(sg(r.armL));
   for (const fo of [fores[0]!, fores[1]!]) new PB()
     .add(new THREE.CylinderGeometry(0.054, 0.046, 0.2, 16), CLK, [0, -0.1, 0])
-    .add(new THREE.CylinderGeometry(0.056, 0.05, 0.04, 16), CLK2, [0, -0.2, 0])
+    .add(new THREE.CylinderGeometry(0.058, 0.052, 0.045, 16), PURP, [0, -0.2, 0])
+    .add(hring(0.059, 0.005), GTRIM, [0, -0.18, 0], [PI / 2, 0, 0])
     .add(hring(0.054, 0.005), RUNE, [0, -0.2, 0], [PI / 2, 0, 0], 1, "glow")
     .add(sph(0.047, 16, 12), GLOVE, [0, -0.3, 0.004], Z, [0.9, 1.2, 0.7])
     .build(sg(fo));
@@ -3670,16 +3689,21 @@ function firman(): HeroView {
       .build(sg(shins[si]!));
     new PB().add(sph(0.078, 16, 12), 0x121318, [0, -0.42, 0.004], Z, [1.05, 0.92, 1.05]).add(tor(0.07, 0.007, TAU, 16), LEATH, [0, -0.3, 0], [PI / 2, 0, 0]).build(sg(si ? r.legR : r.legL));
   }
-  // PEDANG BAYANGAN: bilah hitam panjang bergerigi, tepi biru menyala, pelindung salib hitam, rantai menjuntai dari gagang
+  // PEDANG BAYANGAN (v39): pedang LURUS hitam pekat (slime hitam), tepi kilat EMAS GELAP, alur rune biru di tengah,
+  //  pelindung salib hitam berlis emas dengan permata biru, gagang hitam berbalut & pommel emas, rantai menjuntai.
   const shBlade = sg(fores[1]!, 0, -0.3, 0); shBlade.rotation.x = PI / 2;
   const shIn = grp(shBlade); shIn.rotation.y = PI / 2;
   new PB()
-    .add(plate([[-0.05, 0.12], [0.05, 0.12], [0.046, 0.7], [0.055, 0.78], [0.044, 0.86], [0.042, 1.5], [0, 1.82], [-0.042, 1.5], [-0.05, 1.1], [-0.04, 1.02], [-0.046, 0.6]], 0.02, 0.004), 0x07080c)
-    .add(plate([[-0.006, 0.16], [0.006, 0.16], [0.005, 1.5], [0, 1.7], [-0.005, 1.5]], 0.024, 0.001), RUNE, Z, Z, 1, "glow")
-    .add(plate([[0.044, 0.2], [0.05, 0.2], [0.046, 1.48], [0.004, 1.79], [0.0, 1.76], [0.04, 1.47]], 0.022, 0.001), 0x2c6ae8, Z, Z, 1, "glow")
-    .add(plate([[-0.2, 0.08], [-0.15, 0.13], [0, 0.12], [0.15, 0.13], [0.2, 0.08], [0.12, 0.06], [0, 0.07], [-0.12, 0.06]], 0.04, 0.006), 0x101118)
-    .add(oct(0.028), RUNE2, [0, 0.1, 0.025], Z, 1, "glow")
-    .add(cyl(0.021, 0.023, 0.26, 12), 0x0c0d12, [0, -0.05, 0]).add(oct(0.032), 0x1a1c26, [0, -0.19, 0])
+    .add(plate([[-0.042, 0.12], [0.042, 0.12], [0.04, 1.52], [0, 1.68], [-0.04, 1.52]], 0.02, 0.004), 0x050609)
+    .add(plate([[-0.007, 0.18], [0.007, 0.18], [0.006, 1.46], [0, 1.56], [-0.006, 1.46]], 0.024, 0.001), RUNE, Z, Z, 1, "glow")
+    .add(plate([[0.038, 0.16], [0.045, 0.16], [0.043, 1.52], [0.002, 1.69], [0, 1.66], [0.037, 1.51]], 0.022, 0.001), 0xb8862e, Z, Z, 1, "glow")
+    .add(plate([[-0.045, 0.16], [-0.038, 0.16], [-0.037, 1.51], [0, 1.66], [-0.002, 1.69], [-0.043, 1.52]], 0.022, 0.001), 0x2c6ae8, Z, Z, 1, "glow")
+    .add(plate([[-0.19, 0.09], [-0.16, 0.13], [0, 0.125], [0.16, 0.13], [0.19, 0.09], [0.12, 0.07], [0, 0.08], [-0.12, 0.07]], 0.042, 0.006), 0x0c0d12)
+    .add(plate([[-0.2, 0.085], [-0.165, 0.137], [0, 0.132], [0.165, 0.137], [0.2, 0.085], [0.16, 0.125], [0, 0.12], [-0.16, 0.125]], 0.046, 0.002), GTRIM)
+    .add(tor(0.03, 0.006, TAU, 18), GTRIM, [0, 0.1, 0.024]).add(oct(0.024), RUNE2, [0, 0.1, 0.026], Z, 1, "glow")
+    .add(cyl(0.02, 0.022, 0.26, 12), 0x0c0d12, [0, -0.05, 0])
+    .add(hring(0.023, 0.004), GTRIM, [0, 0.03, 0], [PI / 2, 0, 0]).add(hring(0.023, 0.004), GTRIM, [0, -0.13, 0], [PI / 2, 0, 0])
+    .add(oct(0.034), GTRIM, [0, -0.2, 0]).add(oct(0.016), RUNE2, [0, -0.2, 0.02], Z, 1, "glow")
     .build(shIn);
   {
     const cp = new PB();
@@ -3689,7 +3713,10 @@ function firman(): HeroView {
   const shBladeGlow = glowSprite(0x2f6bff, 2.2, 0); shBladeGlow.position.y = 0.9; shIn.add(shBladeGlow);
   // halaman grimoire bayangan: sigil biru menyala di sampul
   const shBook = sg(book);
-  new PB().add(tor(0.07, 0.006, TAU, 24), RUNE, [0, 0, 0.03], Z, 1, "glow").add(tor(0.04, 0.005, TAU, 18), RUNE2, [0, 0, 0.032], Z, 1, "glow").build(shBook);
+  new PB().add(tor(0.07, 0.006, TAU, 24), RUNE, [0, 0, 0.03], Z, 1, "glow").add(tor(0.04, 0.005, TAU, 18), RUNE2, [0, 0, 0.032], Z, 1, "glow")
+    // Kitab Vanitas: bingkai emas di sudut sampul + permata mata biru
+    .add(tor(0.09, 0.005, TAU, 4), GTRIM, [0, 0, 0.028], [0, 0, PI / 4], [1.2, 1.4, 1]).add(gem(0.014, 0.03), RUNE2, [0, 0, 0.036], Z, 1, "glow")
+    .build(shBook);
   for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; new PB().add(tor(0.016, 0.004, TAU, 8), CHAIN, [Math.cos(a) * 0.17, Math.sin(a) * 0.19, 0], [0, i % 2 ? PI / 2 : 0, a]).build(shBook); }
   const shBookGlow = glowSprite(0x3f8cff, 1.8, 0); book.add(shBookGlow);
   let shK = 0;
@@ -3754,10 +3781,18 @@ function firman(): HeroView {
       cape.visible = capeL.visible = capeR.visible = sash.visible = !shVis;
       swordG.visible = sword && !shVis;
       swordGlow.material.opacity = sword && !shVis ? 0.45 + Math.sin(t * 6) * 0.12 : 0;
-      const shMist = shOn && (st.shadow!.mistT ?? 0) > 0 ? 1 : 0;
+      const SHS = shOn ? st.shadow! : null;
+      const shMist = SHS && SHS.odT > 0 ? 1 : 0;
       shBladeGlow.material.opacity = shVis ? 0.55 + Math.sin(t * 7) * 0.15 + shMist * 0.25 : 0;
       shBookGlow.material.opacity = shVis ? 0.6 + Math.sin(t * 4) * 0.15 : 0;
-      eyeGlowL.material.opacity = eyeGlowR.material.opacity = shVis ? 0.9 + Math.sin(t * 3) * 0.1 : 0;
+      eyeGlowL.material.opacity = shVis ? 0.85 + Math.sin(t * 3) * 0.1 : 0;
+      eyeGlowR.material.opacity = shVis ? 1 : 0;
+      eyeFlame.forEach((sp, i) => {
+        const u = (t * 1.4 + i / eyeFlame.length) % 1, big = 1 + shMist * 0.8 + (SHS?.atomic ? 1.2 : 0);
+        sp.position.set(-0.07 - u * 0.12 * big, 0.04 + u * 0.06 * big + Math.sin(t * 9 + i) * 0.01, 0.17 - u * 0.2 * big);
+        sp.scale.setScalar((0.13 - u * 0.07) * big);
+        sp.material.opacity = shVis ? 0.9 * (1 - u) : 0;
+      });
       swAura.rotation.y = t * 7;
       // REVISI: Grimoire MELAYANG di samping bahu & TERTUTUP; hanya terbuka (beraura hitam-biru) saat Pedang Hitam dihunus
       let open = 0, bx = 0.5, by = 1.5 + Math.sin(t * 1.8) * 0.06, bz = -0.08, brx = -0.25;
@@ -3785,7 +3820,7 @@ function firman(): HeroView {
         r.head.rotation.x = -0.2;
       } else if (a.k >= 0 && sword) {
         // REVISI 6 jurus pedang: diagonal → sapuan balik → tusukan menerjang → tebasan naik melompat → putaran ganda → hujaman melompat
-        const k = a.k, s = duo ? (a.step % 3) * 2 + 1 : a.step % 6, wind = sm(0, 0.25, k), cut = sm(0.18, 0.55, k), rec = sm(0.65, 1, k), hold = 1 - rec;
+        const k = a.k, s = duo ? (a.step % 3) * 2 + 1 : shOn ? [0, 1, 4, 2][a.step % 4]! : a.step % 6, wind = sm(0, 0.25, k), cut = sm(0.18, 0.55, k), rec = sm(0.65, 1, k), hold = 1 - rec;
         if (s === 0) {
           r.armR.rotation.set(mix(-2.7, -0.55, cut) - wind * 0.15, 0, mix(0.15, 0.8, cut)); fores[1]!.rotation.set(mix(-0.7, -0.45, cut), 0, mix(0.2, 0.5, cut));
           r.torso.rotation.set(mix(-0.15, 0.32, cut), mix(0.55, -0.45, cut), 0); r.hips.rotation.y = mix(0.2, -0.2, cut);
@@ -3849,6 +3884,52 @@ function firman(): HeroView {
         r.armL.rotation.set(-1.9, 0, 0.3); r.armR.rotation.set(-1.6, 0, -0.5); fores[0]!.rotation.set(-0.3, 0, 0); fores[1]!.rotation.set(-0.4, 0, 0);
         by = 1.7; bz = 0.35;
       }
+      // ---- REVISI v39: pose khusus wujud bayangan (Kitab Vanitas, Eclipse dash, Phantom Step, Prison, Eclipse Blue Atomic)
+      let shFree = false, shBook = 0;
+      if (SHS && shVis && hug <= 0) {
+        const ph2 = SHS.phantom, pr = SHS.prison, at = SHS.atomic;
+        if (at) {
+          // pedang lurus diarahkan ke depan, kitab terbuka di samping, jubah berkibar lebar
+          const k = sm(0, 0.8, at.t);
+          r.armR.rotation.set(mix(r.armR.rotation.x, -PI / 2, k), 0, mix(r.armR.rotation.z, 0.02, k)); fores[1]!.rotation.set(mix(fores[1]!.rotation.x, -0.02, k), 0, 0);
+          r.armL.rotation.set(-1.2, 0, 1.0); fores[0]!.rotation.set(-0.5, 0, 0);
+          r.torso.rotation.set(-0.05, 0.1, 0); r.head.rotation.set(0.12, 0, 0);
+          r.legL.rotation.set(-0.3, 0, 0.12); r.legR.rotation.set(0.25, 0, -0.12); shins[0]!.rotation.x = 0.3; shins[1]!.rotation.x = 0.35;
+          r.body.position.y += 0.25 * k + Math.sin(t * 2) * 0.04;
+          shFree = true; shBook = 2;
+        } else if (SHS.dash) {
+          // melesat rendah: pedang ditarik ke belakang, badan condong jauh ke depan
+          r.armR.rotation.set(0.7, 0, 0.7); fores[1]!.rotation.set(-0.3, 0, 0.3);
+          r.armL.rotation.set(0.4, 0, 0.6); fores[0]!.rotation.set(-0.3, 0, 0);
+          r.torso.rotation.set(0.55, -0.25, 0); r.head.rotation.set(-0.35, 0.2, 0);
+          r.legL.rotation.set(-0.9, 0, 0.1); r.legR.rotation.set(0.8, 0, -0.1); shins[0]!.rotation.x = 0.7; shins[1]!.rotation.x = 0.4;
+          r.body.position.y -= 0.18;
+          shFree = true;
+        } else if (ph2 && ph2.done) {
+          // tebasan silang: kedua lengan terayun menyilang
+          const k = sm(0, 0.25, ph2.t - FIRMAN_SHADOW_MIST);
+          r.armR.rotation.set(mix(-2.4, -0.9, k), 0, mix(0.9, -0.5, k)); fores[1]!.rotation.set(-0.3, 0, 0.3);
+          r.armL.rotation.set(mix(-2.2, -0.8, k), 0, mix(-0.6, 0.9, k)); fores[0]!.rotation.set(-0.3, 0, 0);
+          r.torso.rotation.set(0.3 * k, mix(0.4, -0.4, k), 0);
+          r.legL.rotation.x = -0.6; r.legR.rotation.x = 0.5; shins[0]!.rotation.x = 0.6; shins[1]!.rotation.x = 0.5;
+          r.body.position.y -= 0.12 * k;
+          shFree = true;
+        } else if (pr && pr.t < 0.75) {
+          // Kitab Vanitas diangkat tinggi, mata kanan berkobar
+          r.armL.rotation.set(-2.7, 0, 0.2); fores[0]!.rotation.set(-0.25, 0, 0);
+          r.armR.rotation.set(-0.5, 0, 0.6); fores[1]!.rotation.set(-0.6, 0, 0.3);
+          r.head.rotation.x = -0.25; r.torso.rotation.x = -0.12;
+          shFree = true; shBook = 3;
+        } else if (a.k >= 0 && a.step % 4 === 3) {
+          // serangan ke-4: Kitab Vanitas didorong ke depan → gelombang energi; pedang diayun ke belakang
+          const k = sm(0.1, 0.45, a.k);
+          r.armL.rotation.set(mix(-0.8, -1.65, k), 0, mix(0.4, 0.1, k)); fores[0]!.rotation.set(mix(-1.0, -0.1, k), 0, 0);
+          r.armR.rotation.set(-0.35, 0, 0.95); fores[1]!.rotation.set(-0.4, 0, 0.4);
+          r.torso.rotation.set(0.12, mix(0.35, -0.3, k), 0);
+          r.legL.rotation.x = -0.55 * k; shins[0]!.rotation.x = 0.5 * k; r.legR.rotation.x = 0.4 * k;
+          shFree = true; shBook = 1;
+        }
+      }
       // ---- REVISI PENCABUTAN PEDANG: pedang diangkat tinggi ke langit (pilar air meledak), lalu diturunkan ke kuda-kuda
       const drawU = sword && !duo ? FIRMAN.sword.dur - st.swordT : 9;
       if (drawU < 0.85 && a.k < 0 && !jet && !grim && hug <= 0) {
@@ -3872,6 +3953,9 @@ function firman(): HeroView {
         swordG.visible = false; open = 0; by = 1.0; bx = 0.5; bz = -0.1;
       }
       if (sword && hug <= 0) { open = 1.5; bx = 0.62; by = 1.62 + Math.sin(t * 1.6) * 0.07; bz = -0.38; brx = -0.1; }
+      if (shBook === 1) { open = 1.5; bx = 0.12; by = 1.45; bz = 0.62; brx = -1.35; }
+      else if (shBook === 2) { open = 1.5; bx = 0.75; by = 1.7 + Math.sin(t * 2) * 0.05; bz = 0.25; brx = -0.6; }
+      else if (shBook === 3) { open = 1.5; bx = 0.28; by = 2.35; bz = 0.2; brx = -1.3; }
       book.visible = hug < 0.3;
       // haluskan (sendi mendekati target) — tebasan tetap tajam dengan respon lebih cepat saat menyerang
       const resp = 1 - Math.exp(-(a.k >= 0 || jet ? 32 : 13) * Math.max(a.dt, 1 / 240));
@@ -3883,7 +3967,7 @@ function firman(): HeroView {
       });
       first = false;
       // dua tangan memegang gagang pedang (IK lengan kiri)
-      twoW += ((sword && hug <= 0 && !jet ? 1 : 0) - twoW) * (1 - Math.exp(-14 * Math.max(a.dt, 1 / 240)));
+      twoW += ((sword && hug <= 0 && !jet && !shFree ? 1 : 0) - twoW) * (1 - Math.exp(-14 * Math.max(a.dt, 1 / 240)));
       twoHand(twoW);
       book.position.set(bx, by, bz);
       bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 - 0.35 * (1 - bookK), Math.sin(t * 1.1) * 0.08);
@@ -3919,7 +4003,7 @@ function firman(): HeroView {
       cape.rotation.set(0.1 + mv * 0.5 + flap + (jet ? 0.35 : 0) + swingT * 0.3, 0, Math.sin(t * 0.9) * 0.04 - sw * 0.06);
       capeL.rotation.set(0.04 + mv * 0.35 + flap * 0.8 + swingT * 0.22, 0, 0.05 + mv * 0.08 + swingT * 0.1);
       capeR.rotation.set(0.04 + mv * 0.35 + flap * 0.8 + swingT * 0.22, 0, -0.05 - mv * 0.08 - swingT * 0.1);
-      sCape.rotation.copy(cape.rotation); sCape.rotation.x += 0.04; sCapeL.rotation.copy(capeL.rotation); sCapeR.rotation.copy(capeR.rotation);
+      sCape.rotation.copy(cape.rotation); sCape.rotation.x += 0.04 + (SHS?.atomic ? 0.55 + Math.sin(t * 5) * 0.08 : SHS && SHS.odT > 0 ? 0.2 + Math.sin(t * 6) * 0.05 : 0); sCapeL.rotation.copy(capeL.rotation); sCapeR.rotation.copy(capeR.rotation);
       sash.rotation.set(0.1 + mv * 0.7 + Math.sin(t * 2.3) * 0.1 + swingT * 0.4, 0, Math.sin(t * 1.6) * 0.12);
       aura.material.opacity = sword ? 0.18 : grim ? 0.22 : jet ? 0.3 : 0;
       const P = r.root.position, yw = r.root.rotation.y;
