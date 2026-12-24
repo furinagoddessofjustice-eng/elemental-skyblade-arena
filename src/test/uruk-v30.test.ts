@@ -125,7 +125,10 @@ describe("v30 penghuni & interaksi sosial di kota", () => {
       expect(R.some((r) => r.id === id)).toBe(true);
     const c = newCivic(civicFresh());
     const an = R.find((r) => r.id === "anastasya")!;
-    const [x, z] = toWorld(an.at[0], an.at[1]);
+    // REVISI v32: penghuni kini berjalan sesuai jadwal → datangi posisinya pada jam kota sekarang
+    c.dayT = (CIVIC.dayLen * 4) / 24; // 10.00 — sedang bekerja di pasar
+    const ps = residentAt(an, civicHour(c));
+    const [x, z] = toWorld(ps.f, ps.s);
     const ids = civicOptions(c, x, z).map((o) => o.id);
     expect(ids).toContain("rom:anastasya:talk");
     expect(civicAct(c, "rom:anastasya:talk", x, z)).toMatch(/ANASTASYA/);
@@ -138,7 +141,7 @@ describe("v30 penghuni & interaksi sosial di kota", () => {
 });
 
 import * as THREE from "three";
-import { civicView } from "../game/urukCivic";
+import { civicView, residentAt, civicHour, CIVIC } from "../game/urukCivic";
 import { createUrukResidents } from "../game/scene/urukResidents";
 describe("v30 penghuni scene: dibangun malas & di-cull jarak", () => {
   it("hanya penghuni dekat yang dibangun & tampil", () => {
