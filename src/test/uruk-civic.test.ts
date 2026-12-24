@@ -128,6 +128,7 @@ describe("REVISI v26 — kehidupan kota Uruk (simulasi murni)", () => {
 
   it("quest kerja harian memberi shekel sekali per hari, rumah bisa dibeli, tidur ganti hari", () => {
     const c = newCivic();
+    c.dayT = (4 / 24) * CIVIC.dayLen; // REVISI v37: 10.00 — petani sedang bekerja (07.00–16.00)
     const q = civicPlaces().quests.find((d) => d.id === "farmer")!;
     const W = (p: [number, number]) => toWorld(p[0], p[1]);
     const [gx, gz] = W(q.at);
