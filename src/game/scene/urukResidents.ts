@@ -6,7 +6,8 @@ import { buildHeroView, RIG_OF, type Anim, type HeroView, type Rig } from "./her
 import { siduriRig, type SiduriRig } from "./urukPeople";
 import { FACE_CELL } from "./npcFace";
 import * as W from "../urukWorld";
-import { civicPlaces, civicView, type Resident } from "../urukCivic";
+import { civicPlaces, civicView, residentAt, type Resident } from "../urukCivic";
+import { blankPose } from "../urukRoutes";
 import { createGame, type Game } from "../engine";
 
 const PI = Math.PI;
@@ -25,6 +26,8 @@ interface Slot {
   z: number;
   y: number;
   yaw0: number;
+  /** REVISI v32: arah hadap di tempat kerja */
+  yawWork: number;
   holder: THREE.Group;
   view: HeroView | null;
   cit: SiduriRig | null;
@@ -35,6 +38,8 @@ interface Slot {
   ph: number;
   /** REVISI v31: state game sendiri per penghuni (bukan satu stub bersama untuk 10 hero) */
   game: Game | null;
+  /** REVISI v32: pose jadwal (jalan kaki rumah ⇄ kerja ⇄ santai) */
+  pose: ReturnType<typeof blankPose>;
   /** REVISI v31: pose istirahat tulang utama — dipulihkan SEBELUM animasi tiap frame → tak ada sisa pose aneh */
   rest: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion }[];
 }
@@ -114,6 +119,7 @@ export function createUrukResidents(): UrukResidents {
       z,
       y: holder.position.y,
       yaw0,
+      yawWork: yaw0,
       holder,
       view: null,
       cit: null,
@@ -123,9 +129,12 @@ export function createUrukResidents(): UrukResidents {
       heart,
       ph: i * 1.7,
       game: null,
+      pose: blankPose(),
       rest: [],
     };
   });
+  // REVISI v32: rute jadwal dihitung SEKALI saat memuat kota (bukan di tengah permainan)
+  for (const s of slots) if (s.r.plan) residentAt(s.r, 23.99, s.pose);
   const build = (s: Slot) => {
     if (s.r.hero === null) {
       const st = CITIZEN_STYLE[s.r.id];
@@ -157,9 +166,32 @@ export function createUrukResidents(): UrukResidents {
         exploring = civicView.givers.length > 0 && civicView.home === 0;
       group.visible = exploring;
       if (!exploring) return;
+      const hour = civicView.hour;
       for (let i = 0; i < slots.length; i++) {
-        const s = slots[i]!,
-          dx = s.x - cam.x,
+        const s = slots[i]!;
+        // REVISI v32 (BEBAS BERJALAN): posisi mengikuti jadwal harian — malam masuk rumah (tak tampil)
+        let walking = false;
+        if (s.r.plan) {
+          const ps = residentAt(s.r, hour, s.pose);
+          if (ps.inside) {
+            s.holder.visible = false;
+            continue;
+          }
+          const [nx, nz] = W.toWorld(ps.f, ps.s);
+          walking = ps.moving;
+          if (walking) {
+            const [ax, az] = W.toWorld(ps.f + ps.dirF, ps.s + ps.dirS);
+            s.yaw0 = Math.atan2(ax - nx, az - nz);
+          } else if (nx !== s.x || nz !== s.z) s.yaw0 = ps.phase === 2 ? s.yawWork : s.yaw; // tiba: hadap meja kerja / arah datang
+          if (nx !== s.x || nz !== s.z) {
+            s.x = nx;
+            s.z = nz;
+            const fy = W.exploreFloor(nx, nz);
+            if (fy < W.BLOCK && fy > -50) s.y = fy;
+            s.holder.position.set(nx, s.y, nz);
+          }
+        }
+        const dx = s.x - cam.x,
           dz = s.z - cam.z,
           d2 = dx * dx + dz * dz;
         if (!s.view && !s.cit && d2 < RES_BUILD_R * RES_BUILD_R && budget > 0) {
@@ -178,7 +210,7 @@ export function createUrukResidents(): UrukResidents {
         const pdx = me[0] - s.x,
           pdz = me[1] - s.z,
           pd2 = pdx * pdx + pdz * pdz;
-        if (react || (s.r.rom && pd2 < 3.5 * 3.5)) want = Math.atan2(pdx, pdz);
+        if (react || (s.r.rom && pd2 < 3.5 * 3.5 && !walking)) want = Math.atan2(pdx, pdz);
         if (react?.mood === "refuse") want += 0.9; // menolak sopan: sedikit memalingkan badan
         let dy = want - s.yaw;
         dy = ((dy + PI * 3) % (PI * 2)) - PI;
@@ -192,9 +224,10 @@ export function createUrukResidents(): UrukResidents {
           const a = s.anim;
           a.t = tt;
           a.dt = dt;
-          a.mv = 0;
+          a.mv += ((walking ? 0.6 : 0) - a.mv) * Math.min(1, dt * 8);
+          a.walk += dt * 7.5 * a.mv;
           a.k = -1;
-          if (s.r.act === "train" && !react) {
+          if (s.r.act === "train" && !react && !walking && s.pose.phase === 2) {
             const cyc = tt % 3.4;
             if (cyc < 1.3) {
               a.step = Math.floor(tt / 3.4) % 3;
@@ -218,7 +251,9 @@ export function createUrukResidents(): UrukResidents {
           }
           const R = s.rig;
           if (R) {
-            if (s.r.act === "read") R.head.rotation.x = 0.32 + Math.sin(tt * 0.5) * 0.04;
+            if (walking) {
+              /* kepala lurus ke depan saat berjalan */
+            } else if (s.r.act === "read") R.head.rotation.x = 0.32 + Math.sin(tt * 0.5) * 0.04;
             else if (s.r.act === "watch") R.head.rotation.y = Math.sin(tt * 0.35) * 0.45;
             if (react) {
               const k = Math.sin(Math.min(1, react.t / 0.4) * PI * 0.5);
