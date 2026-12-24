@@ -99,6 +99,8 @@ describe("REVISI v28 — Jelajah Uruk: rumah 2 tier, quest harian, mancing", () 
   it("semua quest harian baru memberi shekel + reputasi sekali per hari", () => {
     for (const id of ["bakery", "letter", "water", "torch", "weave"] as const) {
       const c = newCivic();
+      // REVISI v37: pemberi quest hanya ada di jam kerjanya (penjaga obor 16–22, lainnya siang) → 18.00 / 10.00
+      c.dayT = ((id === "torch" ? 12 : 4) / 24) * CIVIC.dayLen;
       const q = civicPlaces().quests.find((d) => d.id === id)!;
       const [gx, gz] = W(q.at);
       expect(civicOptions(c, gx, gz).some((o) => o.id === `quest:${id}`)).toBe(true);
@@ -140,6 +142,7 @@ describe("REVISI v28 — Jelajah Uruk: rumah 2 tier, quest harian, mancing", () 
       expect(Math.abs(Math.atan2(Math.sin(yaw - dir), Math.cos(yaw - dir)))).toBeLessThan(0.05);
     }
     const c = newCivic();
+    c.dayT = (4 / 24) * CIVIC.dayLen; // REVISI v37: 10.00 — Nelayan Adapa bekerja 07.00–17.00
     const [gx, gz] = W(q.at);
     civicAct(c, "quest:fisher", gx, gz);
     const [x, z] = W(q.steps[0]!);
