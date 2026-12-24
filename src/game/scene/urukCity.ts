@@ -1022,88 +1022,90 @@ export function buildUrukCity(
           0,
         );
       };
-      const HW = 0.9,
-        RD = W.FIELD.r0 - 2.6,
-        RE = W.FLAT_R - 11;
-      // parit keliling
-      const NR = 360;
-      for (let i = 0; i < NR; i++) {
-        const a0 = (i / NR) * TAU,
-          a1 = ((i + 1) / NR) * TAU,
-          am = (a0 + a1) / 2;
-        if (ditchBlocked(Math.cos(am) * RD, Math.sin(am) * RD)) continue;
-        const c0 = Math.cos(a0),
-          s0 = Math.sin(a0),
-          c1 = Math.cos(a1),
-          s1 = Math.sin(a1);
-        quad([
-          [c0 * (RD - HW), s0 * (RD - HW)],
-          [c0 * (RD + HW), s0 * (RD + HW)],
-          [c1 * (RD + HW), s1 * (RD + HW)],
-          [c1 * (RD - HW), s1 * (RD - HW)],
-        ]);
-        // REVISI URUK HD v5: tanggul parit = tanah liat rendah (dulu balok coklat tinggi → tampak seperti rel kayu)
-        if (i % 3 === 0) {
-          rbox(am, RD - HW - 0.3, CY - 0.05, ((TAU * RD) / NR) * 3 + 0.05, 0.3, 0.6, 0x6e5434);
-          rbox(am, RD + HW + 0.3, CY - 0.05, ((TAU * RD) / NR) * 3 + 0.05, 0.3, 0.6, 0x6e5434);
+      // REVISI v35: digambar dari W.irrigationPlan() — setiap ruas parit & saluran DIBUKTIKAN tersambung ke Sungai Eufrat
+      //  (lihat urukWorld.ts); saluran yang dilintasi jalan disambung GORONG-GORONG batu (air tetap mengalir di bawah jalan)
+      void ditchBlocked;
+      const IP = W.irrigationPlan();
+      const HW = W.IRR.HW,
+        RD = W.IRR.RD;
+      const NR = W.IRR.NR;
+      // parit keliling (hanya ruas yang tersambung)
+      for (const [ra0, ra1] of IP.ring) {
+        const n = Math.max(1, Math.round(((ra1 - ra0) / TAU) * NR));
+        for (let i = 0; i < n; i++) {
+          const a0 = ra0 + ((ra1 - ra0) * i) / n,
+            a1 = ra0 + ((ra1 - ra0) * (i + 1)) / n,
+            am = (a0 + a1) / 2;
+          const c0 = Math.cos(a0),
+            s0 = Math.sin(a0),
+            c1 = Math.cos(a1),
+            s1 = Math.sin(a1);
+          quad([
+            [c0 * (RD - HW), s0 * (RD - HW)],
+            [c0 * (RD + HW), s0 * (RD + HW)],
+            [c1 * (RD + HW), s1 * (RD + HW)],
+            [c1 * (RD - HW), s1 * (RD - HW)],
+          ]);
+          // tanggul parit = tanah liat rendah
+          if (i % 3 === 0) {
+            rbox(am, RD - HW - 0.3, CY - 0.05, ((TAU * RD) / NR) * 3 + 0.05, 0.3, 0.6, 0x6e5434);
+            rbox(am, RD + HW + 0.3, CY - 0.05, ((TAU * RD) / NR) * 3 + 0.05, 0.3, 0.6, 0x6e5434);
+          }
         }
+        // ujung buntu parit = sekat papan kayu (air tidak "terpotong" tiba-tiba)
+        for (const ae of [ra0, ra1]) rbox(ae, RD, CY + 0.05, 0.25, 0.5, HW * 2 + 0.4, 0x6a4a28);
       }
       // saluran radial ke sungai
-      for (let k = 0; k < 16; k++) {
-        // REVISI URUK HD v5: saluran tepat di garis pematang (tiap 6 petak) → tidak memotong petak
-        const a = (k / 16) * TAU - PI + 0.6 / W.FIELD.r0,
+      for (const rd of IP.radials) {
+        const a = rd.a,
           c = Math.cos(a),
           sn = Math.sin(a);
-        let r0: number | null = null;
-        const flush = (r1: number) => {
-          if (r0 !== null && r1 - r0 > 1) {
-            quad([
-              [c * r0 + sn * HW, sn * r0 - c * HW],
-              [c * r1 + sn * HW, sn * r1 - c * HW],
-              [c * r1 - sn * HW, sn * r1 + c * HW],
-              [c * r0 - sn * HW, sn * r0 + c * HW],
-            ]);
-            for (const sd of [-1, 1])
-              for (let rq = r0 + 1.5; rq < r1 - 0.5; rq += 3)
-                put(
-                  L,
-                  new THREE.BoxGeometry(0.55, 0.16, 3.0),
-                  0x6e5434,
-                  P(c * rq - sn * sd * (HW + 0.25), sn * rq + c * sd * (HW + 0.25), CY + 0.2),
-                  [0, yawL(a), 0],
-                );
-          }
-          r0 = null;
-        };
-        for (let rr = RD; rr < RE; rr += 1) {
-          const f = c * rr,
-            s2 = sn * rr;
-          const [x, z] = toWorld(f, s2);
-          const inRiver = W.riverDist(x, z) < W.RIVER_HALF_W + 7.5; // berhenti di bibir tebing → pintu air batu
-          const ok = !inRiver && !ditchBlocked(f, s2);
-          if (ok && r0 === null) r0 = rr;
-          if (!ok) {
-            // pintu air batu di bibir tebing sungai (ujung saluran tersambung ke sungai)
-            if (inRiver && r0 !== null) {
+        for (const pc of rd.pieces) {
+          const r0 = pc.r0,
+            r1 = pc.r1;
+          quad([
+            [c * r0 + sn * HW, sn * r0 - c * HW],
+            [c * r1 + sn * HW, sn * r1 - c * HW],
+            [c * r1 - sn * HW, sn * r1 + c * HW],
+            [c * r0 - sn * HW, sn * r0 + c * HW],
+          ]);
+          for (const sd of [-1, 1])
+            for (let rq = r0 + 1.5; rq < r1 - 0.5; rq += 3)
               put(
                 L,
-                new THREE.BoxGeometry(HW * 2 + 1.6, 1.1, 1.2),
-                0x9c8058,
-                P(c * rr, sn * rr, CY - 0.4),
+                new THREE.BoxGeometry(0.55, 0.16, 3.0),
+                0x6e5434,
+                P(c * rq - sn * sd * (HW + 0.25), sn * rq + c * sd * (HW + 0.25), CY + 0.2),
                 [0, yawL(a), 0],
               );
-              put(
-                L,
-                new THREE.BoxGeometry(HW * 2 + 1.8, 0.25, 1.4),
-                0xc4a87e,
-                P(c * rr, sn * rr, CY + 0.7),
-                [0, yawL(a), 0],
-              );
-            }
-            flush(rr);
+          // pertemuan dengan parit keliling: kolam bagi air kecil berbingkai batu
+          if (r0 === RD)
+            put(L, new THREE.BoxGeometry(HW * 2 + 1.2, 0.3, HW * 2 + 1.2), 0x9c8058, P(c * RD, sn * RD, CY - 0.02), [0, yawL(a), 0]);
+        }
+        // pintu air batu di bibir tebing (ujung saluran masuk ke sungai) + talang batu miring turun ke air
+        for (const rr of rd.sluices) {
+          put(L, new THREE.BoxGeometry(HW * 2 + 1.6, 1.1, 1.2), 0x9c8058, P(c * rr, sn * rr, CY - 0.4), [0, yawL(a), 0]);
+          put(L, new THREE.BoxGeometry(HW * 2 + 1.8, 0.25, 1.4), 0xc4a87e, P(c * rr, sn * rr, CY + 0.7), [0, yawL(a), 0]);
+          // talang (spillway) menurun dari pintu air ke permukaan sungai: air terlihat mengalir masuk Eufrat
+          for (let k = 0; k < 7; k++) {
+            const rq = rr + 0.8 + k * 0.9;
+            const [wx, wz] = toWorld(c * rq, sn * rq);
+            const gy = Math.max(-0.5, W.urukSurfaceY(wx, wz));
+            if (gy <= -0.45 && k > 1) break;
+            put(L, new THREE.BoxGeometry(HW * 2 + 0.5, 0.18, 1.0), 0x8a7050, P(c * rq, sn * rq, gy + 0.02), [0, yawL(a), 0]);
+            put(L, new THREE.BoxGeometry(HW * 2 - 0.2, 0.04, 1.0), 0x4a7aa0, P(c * rq, sn * rq, gy + 0.13), [0, yawL(a), 0]);
           }
         }
-        flush(RE);
+        // gorong-gorong batu di bawah jalan / koridor jembatan (air tetap mengalir)
+        for (const [g0, g1] of rd.culverts) {
+          const len = g1 - g0,
+            rm = (g0 + g1) / 2;
+          put(L, new THREE.BoxGeometry(HW * 2 + 0.2, 0.12, len), 0x3a5a78, P(c * rm, sn * rm, CY - 0.05), [0, yawL(a), 0]);
+          for (const ge of [g0, g1]) {
+            put(L, new THREE.BoxGeometry(HW * 2 + 1.4, 0.9, 0.6), 0x9c8058, P(c * ge, sn * ge, CY - 0.1), [0, yawL(a), 0]);
+            put(L, new THREE.BoxGeometry(HW * 2 - 0.3, 0.5, 0.62), 0x1e160e, P(c * ge, sn * ge, CY - 0.05), [0, yawL(a), 0]);
+          }
+        }
       }
       if (DP.length) {
         const dg = new THREE.BufferGeometry();
