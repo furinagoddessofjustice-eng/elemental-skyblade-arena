@@ -5883,8 +5883,9 @@ function firmanChains(g: Game, h: Game["heroes"][number]) {
         gr = 3 + rnd() * 12;
       ex = p.x + Math.sin(ga) * gr;
       ez = p.z + Math.cos(ga) * gr;
+      // REVISI v32: di Jelajah Uruk tidak ada tepi arena (pemain jauh dari titik 0) → rantai tak lagi terlempar ratusan meter
       const l = Math.hypot(ex, ez);
-      if (l > edge) {
+      if (!g.explore && l > edge) {
         ex *= edge / l;
         ez *= edge / l;
       }
@@ -5893,7 +5894,7 @@ function firmanChains(g: Game, h: Game["heroes"][number]) {
       pz = (e ? cz : (p.z + ez) / 2) + Math.cos(a) * rr;
     st.chains.push({
       px,
-      py: 3.2 + rnd() * 3.2,
+      py: (g.explore ? (g.exploreY ?? 0) : 0) + 3.2 + rnd() * 3.2,
       pz,
       ex: e ? e.x + (rnd() - 0.5) * e.r : ex,
       ez: e ? e.z + (rnd() - 0.5) * e.r : ez,
