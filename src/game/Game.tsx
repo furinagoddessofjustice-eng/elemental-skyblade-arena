@@ -26,6 +26,7 @@ import {
   practiceStats,
   setPracticeExplore,
   practiceCivicAct,
+  practiceTimeSkip,
   setPracticeAI,
   setPracticeTele,
   practiceResetBoss,
@@ -491,6 +492,11 @@ export function practiceCivic(id: string) {
   practiceCivicAct(game, id);
   syncHud();
 }
+/** REVISI v39: Jelajah Uruk — lompat waktu ke jam pilihan pemain */
+export function practiceTime(hour: number) {
+  practiceTimeSkip(game, hour);
+  syncHud();
+}
 export function beginExplore() {
   beginPractice("dummy");
   practiceExplore(true);
@@ -539,7 +545,7 @@ function syncHud() {
     shadowReady: shadowReady(g),
     shadowCd: g.firman.shadow?.cd ?? 0,
     shadowAir: !!g.firman.shadow?.air,
-    shadowMist: g.firman.shadow?.mistT ?? 0,
+    shadowMist: g.firman.shadow?.odT ?? 0,
     gameHour: g.hour ?? -1,
     dashCd: g.p.dashCd,
     boss: boss
@@ -865,7 +871,7 @@ function Scene({
       shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.8 : 2.4) * dt));
       const moonOn = game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
       shadowSky.k += ((moonOn ? 1 : 0) - shadowSky.k) * (1 - Math.exp(-(moonOn ? 1.4 : 2.2) * dt));
-      const SQ = FIRMAN_SHADOW.q;
+      const SQ = FIRMAN_SHADOW.ult;
       // langit gelap gulita sesaat sebelum meledak, kilat biru saat meledak
       const darkK = at ? (at.t < SQ.dome ? Math.min(1, at.t / SQ.dome) ** 1.5 : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6) : 0;
       shadowSky.dark += (darkK - shadowSky.dark) * (1 - Math.exp(-6 * dt));
