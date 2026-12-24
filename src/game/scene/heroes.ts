@@ -3472,22 +3472,34 @@ function firman(): HeroView {
   const hd = addRukkhaSkull(new PB(), SKIN, false);
   hd.add(sph(0.163, 48, 32), HAIR, [0, 0.045, -0.025], Z, [1.03, 0.93, 1.05]);
   const lock = (pts: V3[], r0: number, c = HAIR) => hd.add(taper(pts, r0, 0.004, 18, 10), c);
-  for (let i = 0; i < 11; i++) {
-    const x = (i - 5) * 0.028, j = R(i + 3) * 0.035;
-    lock([[x * 0.8, 0.17, 0.08], [x * 1.05, 0.12, 0.15], [x * 1.2 + (i % 2 ? 0.012 : -0.012), 0.03 - j, 0.166]], 0.026, i % 3 ? HAIR : HAIR2);
-  }
-  lock([[0.0, 0.16, 0.1], [0.03, 0.08, 0.165], [0.045, -0.005, 0.17]], 0.024, HAIR2);
-  for (const sd of [-1, 1]) {
-    lock([[sd * 0.13, 0.08, 0.06], [sd * 0.162, -0.02, 0.07], [sd * 0.155, -0.12, 0.065]], 0.03);
-    lock([[sd * 0.15, 0.05, -0.02], [sd * 0.182, -0.05, -0.03], [sd * 0.172, -0.14, -0.04]], 0.028, HAIR2);
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = PI + (i - 3.5) * 0.27;
-    lock([[Math.sin(a) * 0.12, 0.06, Math.cos(a) * 0.12 - 0.03], [Math.sin(a) * 0.165, -0.06, Math.cos(a) * 0.165 - 0.06], [Math.sin(a) * 0.15 + (R(i) - 0.5) * 0.05, -0.16, Math.cos(a) * 0.14 - 0.08]], 0.034, i % 2 ? HAIR : HAIR2);
-  }
-  // REVISI: helai puncak MENEMPEL di kulit kepala (mengikuti lengkung tengkorak) lalu mencuat sedikit di belakang — tidak lagi seperti kaki laba-laba
+  // REVISI v32 RAMBUT HD (Vanitas): rambut hitam bervolume berlapis — tiap helai TUMBUH dari kulit kepala lalu melengkung
+  //  keluar & meruncing; poni runcing berbentuk V di dahi, helai samping membingkai pipi sampai rahang, tengkuk berjumbai.
   const scalp = (ax: number, el: number, rr: number): V3 => [Math.sin(ax) * Math.cos(el) * rr * 1.03, 0.045 + Math.sin(el) * rr * 0.93, -0.025 + Math.cos(ax) * Math.cos(el) * rr * 1.05];
-  for (let i = 0; i < 6; i++) { const ax = PI + (i - 2.5) * 0.32; lock([scalp(ax * 0 + (i - 2.5) * 0.18, 1.35, 0.168), scalp(ax, 0.95, 0.172), scalp(ax, 0.45, 0.18)], 0.03, i % 2 ? HAIR2 : HAIR); }
+  // lapisan mahkota & belakang (3 cincin, setengah belakang + samping) → volume tanpa celah
+  const RINGS = [[1.3, 6, 1.0], [0.95, 9, 1.3], [0.55, 11, 1.5]] as const;
+  RINGS.forEach(([el, n, spread], ri) => {
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1) - 0.5, ax = PI + u * spread * 2, jt = (R(i * 7 + ri * 31) - 0.5) * 0.12;
+      lock([scalp(ax, el, 0.164), scalp(ax + jt * 0.5, el - 0.22, 0.188 + ri * 0.006), scalp(ax + jt, el - 0.42 - R(i + ri) * 0.08, 0.222 + ri * 0.01)], 0.05 - ri * 0.004, (i + ri) % 2 ? HAIR : HAIR2);
+    }
+  });
+  // poni: 13 helai runcing, tengah sedikit lebih panjang (jatuh di antara mata), ujung bergantian miring kiri/kanan
+  for (let i = 0; i < 13; i++) {
+    const u = (i - 6) / 6, ax = u * 0.82, x = Math.sin(ax) * 0.17, len = 0.035 + (1 - Math.abs(u)) * 0.045 + R(i + 11) * 0.015;
+    const tipX = x * 1.12 + (i % 2 ? 0.016 : -0.016) * (1 - Math.abs(u) * 0.5);
+    lock([scalp(ax, 1.05, 0.166), [x * 1.02, 0.13, 0.155 + (1 - Math.abs(u)) * 0.016], [tipX, 0.1 - len, 0.17 + (1 - Math.abs(u)) * 0.008]], 0.032, i % 3 ? HAIR : HAIR2);
+  }
+  for (const sd of [-1, 1]) {
+    // helai samping panjang membingkai wajah (sampai garis rahang) + lapisan kedua di depan telinga
+    lock([scalp(sd * 1.0, 0.75, 0.168), [sd * 0.158, 0.0, 0.085], [sd * 0.15, -0.11, 0.08], [sd * 0.138, -0.19, 0.07]], 0.03);
+    lock([scalp(sd * 1.25, 0.6, 0.168), [sd * 0.175, -0.03, 0.03], [sd * 0.168, -0.14, 0.02]], 0.029, HAIR2);
+    lock([scalp(sd * 1.6, 0.55, 0.168), [sd * 0.185, -0.02, -0.04], [sd * 0.18, -0.13, -0.06]], 0.03);
+  }
+  // jumbai tengkuk (menutupi leher belakang, ujung mencuat keluar)
+  for (let i = 0; i < 7; i++) {
+    const ax = PI + (i - 3) * 0.3;
+    lock([scalp(ax, 0.15, 0.168), [Math.sin(ax) * 0.17, -0.1, Math.cos(ax) * 0.17 - 0.05], [Math.sin(ax) * 0.2 + (R(i + 5) - 0.5) * 0.04, -0.15 - R(i) * 0.03, Math.cos(ax) * 0.19 - 0.11]], 0.042, i % 2 ? HAIR2 : HAIR);
+  }
   // kilau rambut biru tipis (tanpa ahoge — rambut Vanitas berantakan tapi rapi di puncak)
   for (let i = 0; i < 4; i++) hd.add(taper([[(i - 1.5) * 0.05, 0.17, 0.1], [(i - 1.5) * 0.062, 0.13, 0.145]], 0.005, 0.002, 6, 4), 0x34477e);
   // kuncir kecil di tengkuk + ikatan biru
@@ -3518,9 +3530,10 @@ function firman(): HeroView {
   cover(1).build(coverR); cover(-1).build(coverL);
   const spine = new PB().add(cyl(0.022, 0.022, 0.28, 12), SILVER).add(tor(0.035, 0.008, TAU, 16), SILVER, [0, 0.09, 0], [PI / 2, 0, 0]).add(tor(0.035, 0.008, TAU, 16), SILVER, [0, -0.09, 0], [PI / 2, 0, 0]);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; spine.add(box(0.012, 0.012, 0.012), SILVER, [Math.cos(a) * 0.045, 0.09, Math.sin(a) * 0.045]); }
-  for (let i = 0; i < 6; i++) spine.add(tor(0.012, 0.004, TAU, 8), 0x9aa6bc, [0, -0.15 - i * 0.022, 0], [i % 2 ? PI / 2 : 0, 0, 0]);
-  spine.add(gem(0.015, 0.04), GEM, [0, -0.3, 0], Z, 1, "glow");
+  // REVISI v32: buku biasa — tanpa rantai/permata menjuntai; balok halaman krem terlihat di tepi saat TERTUTUP
   spine.build(bookIn);
+  const pagesBlock = grp(bookIn);
+  new PB().add(box(0.186, 0.25, 0.036), 0xe9e2cf, [0.1, 0, 0]).add(box(0.187, 0.002, 0.037), 0xcfc6ae, [0.1, 0.06, 0]).add(box(0.187, 0.002, 0.037), 0xcfc6ae, [0.1, -0.05, 0]).build(pagesBlock);
   const bookGlow = glowSprite(0x4aa0ff, 0.9, 0.25); book.add(bookGlow);
   // ===== PEDANG HITAM GRIMOIRE — DIPERBESAR + arus air biru melilit bilah
   const swordG = grp(fores[1]!, 0, -0.3, 0); swordG.rotation.x = PI / 2;
@@ -3582,7 +3595,7 @@ function firman(): HeroView {
     r.armL.quaternion.copy(_q);
     fores[0]!.rotation.set(mix(fores[0]!.rotation.x, -bend, w), 0, fores[0]!.rotation.z * (1 - w));
   };
-  let twoW = 0;
+  let twoW = 0, bookK = 0;
   // ===== penghalus sendi: pose dihitung sebagai target lalu didekati lembut (gerakan tidak kaku)
   const joints: THREE.Object3D[] = [r.armL, r.armR, r.torso, r.head, r.legL, r.legR, r.hips, fores[0]!, fores[1]!, shins[0]!, shins[1]!, r.body];
   const prev = joints.map((j) => j.rotation.clone());
@@ -3738,10 +3751,16 @@ function firman(): HeroView {
       twoW += ((sword && hug <= 0 && !jet ? 1 : 0) - twoW) * (1 - Math.exp(-14 * Math.max(a.dt, 1 / 240)));
       twoHand(twoW);
       book.position.set(bx, by, bz);
-      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 + (open > 0.5 ? 0 : t * 0.4), Math.sin(t * 1.1) * 0.08);
-      coverR.rotation.y = -open * 0.5; coverL.rotation.y = open * 0.5;
-      pageG.forEach((pg, i) => { pg.visible = open > 0.3; pg.rotation.y = -open * 0.5 + (i + 0.5) / 4 * open + Math.sin(t * 9 + i * 1.7) * 0.12 * open; pg.position.z = -0.012; });
-      bookGlow.material.opacity = open > 0.5 ? 0.35 + Math.sin(t * 5) * 0.1 : 0.12;
+      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 - 0.35 * (1 - bookK), Math.sin(t * 1.1) * 0.08);
+      // REVISI v32 BUKU TERTUTUP: dulu kedua sampul berjajar datar (open = 0) sehingga buku TAMPAK TERBUKA terus.
+      //  Kini sampul belakang terlipat 180° di balik sampul depan (buku biasa tertutup) dan baru membuka mulus saat Pedang Hitam
+      bookK += ((open > 0.5 ? 1 : 0) - bookK) * (1 - Math.exp(-6 * Math.max(a.dt, 1 / 240)));
+      const ok = bookK * bookK * (3 - 2 * bookK);
+      coverR.rotation.y = -0.75 * ok; coverR.position.z = 0.02 * (1 - ok);
+      coverL.rotation.y = PI - (PI - 0.75) * ok; coverL.position.z = -0.02 * (1 - ok);
+      pagesBlock.visible = ok < 0.35;
+      pageG.forEach((pg, i) => { pg.visible = ok > 0.35; pg.rotation.y = -0.75 * ok + (i + 0.5) / 4 * 1.5 * ok + Math.sin(t * 9 + i * 1.7) * 0.18 * ok; pg.position.z = -0.012; });
+      bookGlow.material.opacity = bookK * (0.35 + Math.sin(t * 5) * 0.1);
       const darkOn = sword && hug <= 0 ? 1 : 0;
       bookDark.material.opacity = darkOn * (0.55 + Math.sin(t * 4) * 0.1); bookDark.scale.setScalar(1.1 + Math.sin(t * 3) * 0.12);
       bookBlue.material.opacity = darkOn * (0.5 + Math.sin(t * 6) * 0.15); bookBlue.scale.setScalar(1.3 + Math.sin(t * 5) * 0.15);
