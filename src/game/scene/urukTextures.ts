@@ -9,6 +9,7 @@
 //  - PERMADANI SUTRA merah tua bersulam emas
 // Semua tekstur berulang (RepeatWrapping), bermipmap & anisotropi tinggi agar tetap tajam dari kejauhan.
 import * as THREE from "three";
+import { sceneDetail } from "../settings";
 
 type Ctx = CanvasRenderingContext2D;
 const cache = new Map<string, THREE.Texture>();
@@ -58,57 +59,99 @@ function vnoise(x: number, y: number, p: number) {
   );
 }
 
-/** BATU BULAT jalan kota: sel Voronoi berulang → batu cembung tak beraturan, nat gelap di antaranya (≈ 4 m / ulang) */
+/** BATU BULAT jalan kota: sel Voronoi berulang → batu cembung tak beraturan, nat gelap di antaranya (≈ 4 m / ulang)
+ *  REVISI v31 (URUK HD): resolusi 1024 di grafis Tinggi (pencarian Voronoi GRID 3×3 → 9× lebih cepat dari dulu),
+ *  tiap batu diberi cahaya kubah terarah (kiri-atas) + bayang, 3 jenis batu (kapur krem, batu pasir, basal kelabu),
+ *  NAT TERISI PASIR hangat dengan kerikil kecil, retak rambut, aus di tengah jalur & noda gelap — tidak lagi datar. */
 export function cobbleTexture() {
-  return memo("cobble", () => {
-    const S = 512,
+  const hi = typeof document !== "undefined" && sceneDetail() >= 1;
+  return memo(hi ? "cobble-hd" : "cobble", () => {
+    const S = hi ? 1024 : 512,
       cv = canvas(S, S);
     if (!cv) return null;
     const [c, g] = cv;
-    const NC = 9,
-      pts: [number, number, number][] = [];
+    const NC = 9;
+    const P = new Float32Array(NC * NC * 3);
     for (let i = 0; i < NC; i++)
-      for (let j = 0; j < NC; j++)
-        pts.push([
-          (i + 0.15 + hash(i * 31 + j) * 0.7) / NC,
-          (j + 0.15 + hash(i * 17 + j * 7 + 3) * 0.7) / NC,
-          hash(i * 7 + j * 13),
-        ]);
+      for (let j = 0; j < NC; j++) {
+        const k = (i * NC + j) * 3;
+        P[k] = (i + 0.18 + hash(i * 31 + j) * 0.64) / NC;
+        P[k + 1] = (j + 0.18 + hash(i * 17 + j * 7 + 3) * 0.64) / NC;
+        P[k + 2] = hash(i * 7 + j * 13);
+      }
+    // warna dasar 3 jenis batu (linier 0..1)
+    const KIND = [
+      [1.02, 0.94, 0.8], // kapur krem
+      [0.98, 0.83, 0.62], // batu pasir
+      [0.78, 0.76, 0.72], // basal kelabu (jarang)
+    ];
     const img = g.createImageData(S, S),
       d = img.data;
-    for (let y = 0; y < S; y++)
+    for (let y = 0; y < S; y++) {
+      const v = y / S,
+        cj = Math.floor(v * NC);
       for (let x = 0; x < S; x++) {
         const u = x / S,
-          v = y / S;
+          ci = Math.floor(u * NC);
         let d1 = 9,
           d2 = 9,
-          id = 0;
-        for (let k = 0; k < pts.length; k++) {
-          const p = pts[k]!;
-          let dx = Math.abs(u - p[0]),
-            dy = Math.abs(v - p[1]);
-          dx = Math.min(dx, 1 - dx);
-          dy = Math.min(dy, 1 - dy);
-          const dd = dx * dx + dy * dy;
-          if (dd < d1) {
-            d2 = d1;
-            d1 = dd;
-            id = k;
-          } else if (dd < d2) d2 = dd;
-        }
+          id = 0,
+          ox = 0,
+          oy = 0;
+        for (let a = -1; a <= 1; a++)
+          for (let b = -1; b <= 1; b++) {
+            const ii = (ci + a + NC) % NC,
+              jj = (cj + b + NC) % NC,
+              k = (ii * NC + jj) * 3;
+            let dx = u - P[k]!,
+              dy = v - P[k + 1]!;
+            dx -= Math.round(dx);
+            dy -= Math.round(dy);
+            const dd = dx * dx + dy * dy;
+            if (dd < d1) {
+              d2 = d1;
+              d1 = dd;
+              id = k;
+              ox = dx;
+              oy = dy;
+            } else if (dd < d2) d2 = dd;
+          }
         const edge = Math.sqrt(d2) - Math.sqrt(d1);
-        const t = pts[id]![2];
-        const grain = vnoise(u * 64, v * 64, 64) * 0.18 + vnoise(u * 16, v * 16, 16) * 0.12;
-        const dome = Math.min(1, edge * 30);
-        let L = (0.86 + t * 0.22 + grain - 0.15) * (0.78 + dome * 0.22);
-        if (edge < 0.012) L = 0.5 + grain * 0.4; // nat
-        const warm = 0.96 + t * 0.06;
+        const t = P[id + 2]!;
+        const grain = vnoise(u * 96, v * 96, 96) * 0.12 + vnoise(u * 24, v * 24, 24) * 0.12;
+        const stain = vnoise(u * 5, v * 5, 5);
         const o = (y * S + x) * 4;
-        d[o] = Math.min(255, L * 255 * warm);
-        d[o + 1] = Math.min(255, L * 238);
-        d[o + 2] = Math.min(255, L * 212 * (1.04 - t * 0.08));
+        let r: number, gg: number, bb: number;
+        if (edge < 0.014) {
+          // nat berisi pasir halus + kerikil kecil
+          const peb = vnoise(u * 180, v * 180, 180);
+          const sandL = 0.62 + grain * 0.6 + (peb > 0.72 ? 0.16 : 0) - (edge < 0.006 ? 0.12 : 0);
+          r = sandL * 0.86;
+          gg = sandL * 0.72;
+          bb = sandL * 0.52;
+        } else {
+          const kind = t < 0.55 ? 0 : t < 0.88 ? 1 : 2;
+          const K = KIND[kind]!;
+          // kubah: tepi melengkung turun, cahaya dari kiri-atas, bayang di kanan-bawah
+          const dome = Math.min(1, edge * 26);
+          const len = Math.sqrt(d1) + 1e-5;
+          const lit = (-ox * 0.7 - oy * 0.7) / len;
+          const shade = 0.8 + dome * 0.2 + lit * (1 - dome) * 0.16;
+          const vary = 0.88 + hash(id * 3.1) * 0.2;
+          // retak rambut pada sebagian batu
+          const crack = t > 0.3 && t < 0.42 && Math.abs(Math.sin((ox * 3 + oy * 7) * 90 + t * 40)) < 0.05 ? 0.78 : 1;
+          // aus: batu di jalur tengah sedikit lebih halus & terang, noda gelap acak
+          const L = (vary + grain - 0.12) * shade * crack * (0.9 + (stain - 0.5) * 0.22);
+          r = K[0]! * L;
+          gg = K[1]! * L;
+          bb = K[2]! * L;
+        }
+        d[o] = Math.min(255, r * 255);
+        d[o + 1] = Math.min(255, gg * 255);
+        d[o + 2] = Math.min(255, bb * 255);
         d[o + 3] = 255;
       }
+    }
     g.putImageData(img, 0, 0);
     return finish(c);
   });
