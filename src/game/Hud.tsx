@@ -54,7 +54,8 @@ import { saveParty, useHud } from "./store";
 import { LANGS, useSettings, type Quality } from "./settings";
 import { LANG_NAME, useT, type TKey } from "./i18n";
 import { CULTURE_LABEL, LOBBY_TRACK_INFO, useLobby, type Culture } from "./lobby";
-import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+import { DASH, GIL_EA_SK, HEROES, SWITCH_CD, RIN_E, KING, KING_HERO, PARTY_SIZE, ARTHUR_SEAL, FIRMAN, FIRMAN_HERO, CHAPTERS, chapterOf, SECRET_STAGE, type Chapter } from "./rules";
+import { FIRMAN_ONLY_TEXT } from "./urukRomance";
 const LOVERS_CD = FIRMAN.lovers.cd;
 import { isKingUnlocked } from "./auth-save";
 import { Lock, LockOpen, KeyRound, EyeOff } from "lucide-react";
@@ -1403,8 +1404,18 @@ export function Hud() {
         </Button>
       </div>
 
+      {/* REVISI v30: Jelajah Uruk → tombol ganti karakter disembunyikan; MC dikunci ke Firman */}
+      {s.practice?.explore && (
+        <div className="combat-party pointer-events-none absolute z-10 flex max-w-[11rem] items-center gap-1.5 rounded-xl border border-primary-foreground/25 bg-ink/60 px-2 py-1 text-[9px] leading-tight font-bold text-primary-foreground/85 shadow-md backdrop-blur-sm">
+          {(() => {
+            const F = LOOK[FIRMAN_HERO];
+            return F ? <F.icon className="size-3.5 shrink-0 text-holy" /> : null;
+          })()}
+          <span>{LG(FIRMAN_ONLY_TEXT)}</span>
+        </div>
+      )}
       {/* Party 3 hero (samping tombol pause) */}
-      <div className="combat-party pointer-events-auto absolute z-10 flex flex-row items-center gap-1.5">
+      <div className={`combat-party pointer-events-auto absolute z-10 flex flex-row items-center gap-1.5 ${s.practice?.explore ? "hidden" : ""}`}>
         {party.map((i, slot) => {
           const h = HEROES[i];
           const H = LOOK[i] ?? LOOK[0];
