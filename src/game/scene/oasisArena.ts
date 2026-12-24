@@ -1,3 +1,4 @@
+// FILE: src/game/scene/oasisArena.ts  (salin SEMUA isi di bawah baris ini, Ctrl+A → Delete → tempel)
 // Source path: src/game/scene/oasisArena.ts
 
 // ARENA LATIHAN (vs Enkidu) — padang pasir luas (5× arena biasa) di kawasan OASIS, malam berbintang.
@@ -654,8 +655,9 @@ export function createOasisArena(R: number) {
     // lengkung voussoir di kedua sisi, pagar bata berpita lazuardi & tutup emas, tiang ujung bermahkota emas. Jembatan
     // UTAMA di depan Gerbang Ishtar = JEMBATAN ANGKAT (bascule): dua daun tengah terangkat saat perahu layar lewat, diapit
     // 4 menara mesin lazuardi bergerbang atas & rantai perunggu. Tabrakan tetap sama (onRiverBridge) → jalur tidak berubah.
-    const bridgeLeaves: { a: THREE.Group; b: THREE.Group; chains: THREE.Mesh[]; tops: THREE.Vector3[]; g: THREE.Group }[] = [];
-    let mainBridgeF = 0;
+    // REVISI v36: SEMUA 5 jembatan sungai = jembatan angkat (bascule) seperti jembatan utama → perahu layar berlayar
+    //  mengelilingi kota & melewati celah daun yang terbuka (tidak lagi menembus geladak/pilar).
+    const bridgeLeaves: { a: THREE.Group; b: THREE.Group; chains: THREE.Mesh[]; tops: THREE.Vector3[]; g: THREE.Group; w: number; half: number; f: number; open: number }[] = [];
     {
       // REVISI v23 (JEMBATAN HD): bata bertekstur detail (dulu warna polos)
       const brickM = cityBrickMat();
@@ -666,10 +668,10 @@ export function createOasisArena(R: number) {
         const bg = new THREE.Group(); bg.position.set(x, UW.BRIDGE_Y, z); bg.rotation.y = yaw; group.add(bg);
         const BL: THREE.BufferGeometry[] = [];
         const bx = (sx: number, sy: number, sz: number, px: number, py: number, pz: number, col: number, rot?: V3) => put(BL, new THREE.BoxGeometry(sx, sy, sz), col, [px, py, pz], rot);
-        const GAP = br.main ? 12 : 0, PIER = br.main ? GAP / 2 + 1.6 : H / 3;
+        const GAP = br.main ? 12 : 10, PIER = GAP / 2 + 1.6;
         const BRICK = 0xc4a47a, BRICK2 = 0xb08e64, LAPC = 0x2456b8, GOLD = 0xe0b048, PAVE = 0xd8c49c;
         // geladak (bagian tetap) — permukaan atas = BRIDGE_Y + 0.1
-        const decks: [number, number][] = br.main ? [[-H, -GAP / 2], [GAP / 2, H]] : [[-H, H]];
+        const decks: [number, number][] = [[-H, -GAP / 2], [GAP / 2, H]];
         for (const [z0, z1] of decks) {
           bx(w * 2, 0.9, z1 - z0, 0, -0.35, (z0 + z1) / 2, PAVE);
           for (let q = z0 + 1.5; q < z1 - 0.5; q += 3) bx(w * 2 - 1.4, 0.04, 0.12, 0, 0.11, q, 0xb8a47e); // nat ubin
@@ -679,13 +681,12 @@ export function createOasisArena(R: number) {
           bx(w * 2 + 1.2, 4.2, 3.0, 0, -4.6 + 2.1, pz, BRICK2);
           for (const e of [-1, 1]) put(BL, new THREE.CylinderGeometry(0, 1.6, 4.2, 4, 1), BRICK2, [e * (w + 0.8), -2.5, pz], [0, PI / 4, 0], [0.6, 1, 1]);
         }
-        if (!br.main) bx(w * 2 + 1.2, 4.2, 3.0, 0, -2.5, 0, BRICK2);
         // lengkung voussoir di kedua muka jembatan (antara tumpuan)
-        const supports = br.main ? [-H, -PIER, PIER, H] : [-H, -PIER, 0, PIER, H];
+        const supports = [-H, -PIER, PIER, H];
         for (const sd of [-1, 1])
           for (let k = 0; k < supports.length - 1; k++) {
             const za = supports[k]! + (k === 0 ? 0 : 1.5), zb = supports[k + 1]! - (k === supports.length - 2 ? 0 : 1.5);
-            if (br.main && k === 1) continue; // celah daun angkat
+            if (k === 1) continue; // celah daun angkat
             const zc = (za + zb) / 2, rad = (zb - za) / 2, N = 12;
             for (let q = 0; q <= N; q++) {
               const th = (q / N) * PI, zz = zc - Math.cos(th) * rad, yy = -0.8 - (1 - Math.sin(th)) * 2.6;
@@ -697,7 +698,7 @@ export function createOasisArena(R: number) {
         for (const [z0, z1] of decks)
           for (const sd of [-1, 1]) {
             bx(0.6, 1.0, z1 - z0, sd * (w - 0.3), 0.6, (z0 + z1) / 2, BRICK);
-            bx(0.62, 0.3, z1 - z0, sd * (w - 0.3), 0.75, (z0 + z1) / 2, LAPC);
+            bx(0.66, 0.3, z1 - z0 - 0.02, sd * (w - 0.3), 0.75, (z0 + z1) / 2, LAPC); // REVISI v36: sedikit lebih lebar → tanpa kedip
             bx(0.75, 0.16, z1 - z0 + 0.05, sd * (w - 0.3), 1.18, (z0 + z1) / 2, GOLD);
             for (let q = z0 + 0.4; q <= z1 - 0.3; q += Math.max(2.5, (z1 - z0 - 0.7) / Math.max(1, Math.round((z1 - z0) / 3.5)))) {
               bx(0.9, 1.6, 0.9, sd * (w - 0.3), 0.8, q, BRICK2);
@@ -723,10 +724,11 @@ export function createOasisArena(R: number) {
           }
         // menara mesin jembatan angkat + gerbang atas
         const tops: THREE.Vector3[] = [];
-        if (br.main) {
+        const TH = br.main ? 11 : 9.5;
+        {
           for (const tz of [-PIER, PIER])
             for (const sd of [-1, 1]) {
-              const TH = 11, tx = sd * (w + 1.0);
+              const tx = sd * (w + 1.0);
               bx(2.6, TH, 2.6, tx, TH / 2 - 0.4, tz, BRICK);
               bx(2.7, 1.2, 2.7, tx, TH * 0.55, tz, LAPC);
               bx(2.8, 0.25, 2.8, tx, TH * 0.55 + 0.7, tz, GOLD);
@@ -736,20 +738,25 @@ export function createOasisArena(R: number) {
               tops.push(new THREE.Vector3(tx * 0.82, TH - 1.4, tz - Math.sign(tz) * 1.6));
             }
           for (const tz of [-PIER, PIER]) { // balok gerbang atas
-            bx(w * 2 + 2, 1.4, 1.6, 0, 11.3, tz, BRICK);
-            bx(w * 2 + 2.1, 0.5, 1.7, 0, 10.6, tz, LAPC);
-            bx(w * 2 + 2.2, 0.2, 1.8, 0, 12.1, tz, GOLD);
-            for (let q = -3; q <= 3; q++) put(BL, sph(0.25, 8, 6), 0xf4ecd8, [q * 2.2, 10.6, tz + Math.sign(tz) * 0.9]);
+            bx(w * 2 + 2, 1.4, 1.6, 0, TH + 0.3, tz, BRICK);
+            bx(w * 2 + 2.1, 0.5, 1.7, 0, TH - 0.4, tz, LAPC);
+            bx(w * 2 + 2.2, 0.2, 1.8, 0, TH + 1.1, tz, GOLD);
+            const nR = Math.max(2, Math.floor(w / 2.2));
+            for (let q = -nR; q <= nR; q++) put(BL, sph(0.25, 8, 6), 0xf4ecd8, [q * 2.2, TH - 0.4, tz + Math.sign(tz) * 0.9]);
           }
         }
         bg.add(new THREE.Mesh(merge(BL), brickM));
         // daun angkat (bascule) — engsel di tepi celah, ujung bebas di tengah
-        if (br.main) {
+        {
           const leaf = (dir: number) => {
             const pv = new THREE.Group(); pv.position.set(0, 0, dir * GAP / 2); bg.add(pv);
             const LL: THREE.BufferGeometry[] = [], half = GAP / 2;
             put(LL, new THREE.BoxGeometry(w * 2 - 0.2, 0.7, half - 0.08), 0x8a6238, [0, -0.25, -dir * (half / 2)]);
-            for (let q = 0; q < 5; q++) put(LL, new THREE.BoxGeometry(w * 2 - 0.3, 0.06, 0.18), 0x5a3a22, [0, 0.12, -dir * (0.6 + q * 1.15)]);
+            const nb = Math.max(3, Math.round(half / 1.15) - 1);
+            for (let q = 0; q < nb; q++) put(LL, new THREE.BoxGeometry(w * 2 - 0.3, 0.06, 0.18), 0x5a3a22, [0, 0.13, -dir * (0.6 + q * ((half - 1.0) / Math.max(1, nb - 1)))]);
+            // REVISI v36: paku perunggu & pelat engsel emas (HD)
+            for (let q = 0; q < 4; q++) for (const sd of [-1, 1]) put(LL, sph(0.07, 6, 4), GOLD, [sd * (w - 0.9), 0.14, -dir * (0.9 + q * (half - 1.4) / 3)]);
+            for (const sd of [-1, 1]) put(LL, new THREE.BoxGeometry(0.9, 0.12, 0.3), GOLD, [sd * (w * 0.5), 0.12, -dir * 0.2]);
             for (const sd of [-1, 1]) {
               put(LL, new THREE.BoxGeometry(0.25, 0.9, half - 0.2), 0x5a3a22, [sd * (w - 0.35), 0.55, -dir * (half / 2)]);
               put(LL, new THREE.BoxGeometry(0.32, 0.12, half - 0.1), GOLD, [sd * (w - 0.35), 1.05, -dir * (half / 2)]);
@@ -763,10 +770,10 @@ export function createOasisArena(R: number) {
           const chainM = new THREE.MeshLambertMaterial({ color: 0x6a4a2a });
           const chains: THREE.Mesh[] = [];
           for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1, 5), chainM); bg.add(m); chains.push(m); }
-          bridgeLeaves.push({ a: la, b: lb, chains, tops, g: bg });
-          // posisi jembatan utama di sepanjang sungai (pecahan 0..1) → perahu menunggu / lewat
-          let best = 1e9;
-          for (let i = 0; i < RIV.length; i++) { const dd = Math.hypot(RIV[i]![0] - x, RIV[i]![1] - z); if (dd < best) { best = dd; mainBridgeF = i / (RIV.length - 1); } }
+          // posisi jembatan di sepanjang sungai (pecahan 0..1) → perahu menunggu / lewat
+          let best = 1e9, bf = 0;
+          for (let i = 0; i < RIV.length; i++) { const dd = Math.hypot(RIV[i]![0] - x, RIV[i]![1] - z); if (dd < best) { best = dd; bf = i / (RIV.length - 1); } }
+          bridgeLeaves.push({ a: la, b: lb, chains, tops, g: bg, w, half: GAP / 2, f: bf, open: 0 });
         }
       }
       // REVISI v22: RAMP LANDAI menyatu dengan geladak — permukaan atas persis sama dengan tabrakan (UW.riverBridgeY):
@@ -837,55 +844,52 @@ export function createOasisArena(R: number) {
     }
     put(L, triGeo(rp, rc), 0);
     // perahu layar (felucca) hanyut pelan menyusuri arus
-    const boats: { m: THREE.Group; u: number; sd: number; f: number; dir: number }[] = [];
-    // REVISI v22: perahu HANYA berlayar di ruas sungai antara dua jembatan tetap yang mengapit jembatan angkat (bolak-balik),
-    // dan menepi ke TENGAH celah jembatan angkat saat lewat. Dulu perahu menembus jembatan tetap & pilar jembatan angkat.
-    const rivLen0 = RIV[RIV.length - 1]![2];
-    const bridgeFs = UW.RIVER_BRIDGES.map((br) => {
-      const mid = UW.ringR(br.a), [bx0, bz0] = UW.toWorld(Math.cos(br.a) * mid, Math.sin(br.a) * mid);
-      let best = 1e18, bf = 0;
-      for (let i = 0; i < RIV.length; i++) { const dd = Math.hypot(RIV[i]![0] - bx0, RIV[i]![1] - bz0); if (dd < best) { best = dd; bf = i / (RIV.length - 1); } }
-      return { f: bf, main: br.main };
-    });
-    const mainF0 = bridgeFs.find((b) => b.main)?.f ?? 0.5, margin = 30 / rivLen0;
-    const boatLo = Math.max(0.03, ...bridgeFs.filter((b) => !b.main && b.f < mainF0).map((b) => b.f + margin));
-    const boatHi = Math.min(0.97, ...bridgeFs.filter((b) => !b.main && b.f > mainF0).map((b) => b.f - margin));
+    const boats: { m: THREE.Group; u: number; f: number; dir: number }[] = [];
+    // REVISI v36: semua jembatan bisa diangkat → perahu layar berlayar bolak-balik di SELURUH lingkar sungai kota
+    //  (dari sebelum jembatan pertama sampai sesudah jembatan terakhir), lewat TENGAH celah tiap jembatan angkat.
+    const rivLen = RIV[RIV.length - 1]![2];
+    const fs = bridgeLeaves.map((b) => b.f), margin = 70 / rivLen;
+    const boatLo = Math.max(0.03, Math.min(...fs) - margin), boatHi = Math.min(0.97, Math.max(...fs) + margin);
     const sailGeo = sailBoatGeo(true), sailMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     for (let k = 0; k < 4; k++) {
-      // REVISI v35: perahu layar HD berawak (juru mudi, awak tali layar, penumpang) + lentera buritan menyala malam
       const b = new THREE.Group();
       b.add(new THREE.Mesh(sailGeo, sailMat));
       const lg = glowSprite(0xffb050, 2.2, 0.55); lg.position.set(0.5, 2.1, -3.3); b.add(lg);
-      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, sd: k % 2 ? 1 : -1, f: boatLo + (boatHi - boatLo) * (0.12 + k * 0.25), dir: k % 2 ? 1 : -1 });
+      group.add(b); boats.push({ m: b, u: 0.12 + k * 0.17, f: boatLo + (boatHi - boatLo) * (0.1 + k * 0.24), dir: k % 2 ? 1 : -1 });
     }
-    // REVISI URUK HD v5: perahu kini bergerak bertahap (bisa menunggu jembatan angkat dibuka)
-    const rivLen = RIV[RIV.length - 1]![2];
-    let lastT = -1, open = 0;
+    let lastT = -1;
     const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    const want = bridgeLeaves.map(() => false);
     anim.push((t) => {
       const dt = lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
-      // jembatan angkat: buka bila ada perahu mendekat (≤ 45 m) & kamera/pemain jauh (> 55 m) dari jembatan
-      let want = false;
-      const bl = bridgeLeaves[0];
-      const camFar = bl ? Math.hypot(bridgeCam.x - bl.g.position.x, bridgeCam.z - bl.g.position.z) > 55 : false;
+      want.fill(false);
       for (const bt of boats) {
-        const ahead = (mainBridgeF - bt.f) * rivLen * bt.dir;
-        if (ahead > -14 && ahead < 45) want = true;
-        // berhenti menunggu di depan jembatan bila daun belum terbuka penuh
-        const stop = bl && ahead > 12 && ahead < 26 && open < 0.97;
+        // jembatan TERDEKAT di depan perahu: minta dibuka bila ≤ 45 m; berhenti menunggu bila daun belum terbuka penuh
+        let stop = false;
+        for (let bi = 0; bi < bridgeLeaves.length; bi++) {
+          const bl = bridgeLeaves[bi]!, ahead = (bl.f - bt.f) * rivLen * bt.dir;
+          if (ahead > -16 && ahead < 45) want[bi] = true;
+          if (ahead > 12 && ahead < 26 && bl.open < 0.97) stop = true;
+        }
+        // jaga jarak dengan perahu lain di depan (tidak bertabrakan saat antre di jembatan)
+        for (const o of boats) if (o !== bt && o.dir === bt.dir) { const gap = (o.f - bt.f) * rivLen * bt.dir; if (gap > 0 && gap < 14) stop = true; }
         if (!stop) bt.f += dt * 0.0016 * bt.dir;
         if (bt.f > boatHi) { bt.f = boatHi; bt.dir = -1; }
         if (bt.f < boatLo) { bt.f = boatLo; bt.dir = 1; }
       }
-      open = Math.min(1, Math.max(0, open + (want && camFar ? dt * 0.25 : -dt * 0.3)));
-      if (bl) {
-        const e = open * open * (3 - 2 * open), ang = e * 1.25;
+      for (let bi = 0; bi < bridgeLeaves.length; bi++) {
+        const bl = bridgeLeaves[bi]!;
+        // buka hanya bila kamera/pemain jauh (> 70 m) → pemain tidak pernah melihat/berjalan di atas celah terbuka
+        const camFar = Math.hypot(bridgeCam.x - bl.g.position.x, bridgeCam.z - bl.g.position.z) > 70;
+        bl.open = Math.min(1, Math.max(0, bl.open + (want[bi] && camFar ? dt * 0.25 : -dt * (camFar ? 0.3 : 0.6))));
+        const e = bl.open * bl.open * (3 - 2 * bl.open), ang = e * 1.25;
         bl.a.rotation.x = ang; bl.b.rotation.x = -ang;
+        if (!bl.g.visible) continue;
         // rantai perunggu: dari katrol menara ke ujung daun
         bl.a.updateMatrix(); bl.b.updateMatrix();
         for (let k = 0; k < 4; k++) {
           const lf = k < 2 ? bl.b : bl.a, top = bl.tops[k]!, sd = k % 2 ? 1 : -1;
-          const hw = UW.RIVER_BRIDGES[0]!.w - 0.6, half = 6;
+          const hw = bl.w - 0.6, half = bl.half;
           _q.set(sd * hw, 0.2, (lf === bl.a ? -1 : 1) * (half - 0.4)).applyMatrix4(lf.matrix);
           _p.copy(top); _p.x = Math.sign(top.x) === sd ? top.x : -top.x;
           const ch = bl.chains[k]!, len = _p.distanceTo(_q);
@@ -894,12 +898,11 @@ export function createOasisArena(R: number) {
         }
       }
       for (const bt of boats) {
-        const f = bt.f, fi = f * (RIV.length - 1), i0 = Math.floor(fi), w = fi - i0;
+        const f = bt.f, fi = f * (RIV.length - 1), i0 = Math.min(RIV.length - 2, Math.floor(fi)), w = fi - i0;
         const [ax, az] = RIV[i0]!, [bx, bz] = RIV[i0 + 1]!;
-        const x = ax + (bx - ax) * w, z = az + (bz - az) * w, tl = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / tl, tz = (bz - az) / tl;
-        // jarak lateral dari tengah sungai: 6 m biasanya, 0 m (tengah celah 12 m) saat dekat jembatan angkat
-        const nearMain = Math.abs((mainBridgeF - f) * rivLen), lat = 6 * Math.min(1, Math.max(0, (nearMain - 14) / 30));
-        bt.m.position.set(x - tz * lat * bt.sd, -0.5 + Math.sin(t * 1.3 + bt.u * 20) * 0.08, z + tx * lat * bt.sd);
+        const x = ax + (bx - ax) * w, z = az + (bz - az) * w, tx = bx - ax, tz = bz - az;
+        // jalur TENGAH sungai (perahu nelayan menjala di lajur ±4.5 m) → selalu tepat di tengah celah jembatan
+        bt.m.position.set(x, -0.5 + Math.sin(t * 1.3 + bt.u * 20) * 0.08, z);
         bt.m.rotation.set(Math.sin(t * 0.9 + bt.u * 9) * 0.03, Math.atan2(tx, tz) + (bt.dir < 0 ? PI : 0), Math.sin(t * 1.1 + bt.u * 7) * 0.04);
       }
     });
@@ -999,61 +1002,104 @@ export function createOasisArena(R: number) {
         addFire(group, anim, lx, y + 4.8, lz, 2.2);
       }
     }
-    // perkemahan kafilah di samping jalan: tenda kain bergaris, unta beristirahat, api unggun
-    // REVISI v35: tenda & api unggun dulu TENGGELAM — tinggi diambil dari medan gurun (groundY) padahal yang digambar di
-    //  sini lempeng tanah kota (urukSurfaceY, lebih tinggi). Kini memakai permukaan yang DIGAMBAR (maks. keduanya), tenda
-    //  berbentuk tenda kafilah sungguhan (atap pelana kain bergaris + dinding belakang + tiang + tali pasak), dan api unggun
-    //  punya kayu bakar bersilang, batu melingkar & bara.
+    // ---- REVISI v36: PERKEMAHAN KAFILAH HD (kecil, rapi, PADAT) — 3 tenda kafilah kecil mengelilingi api unggun, pintu
+    //  menghadap api, 3 bantal duduk para pengelana yang begadang bercerita (NPC di urukLife), 2 unta berbaring di
+    //  belakang kemah. Tata letak & tabrakan: UW.caravanCamp() / UW.campSolid() — yang digambar = yang ditabrak.
+    //  Dulu 4 tenda besar + unta berpusat ±29 m dari sungai → sebagian "kelewat" ke tebing sungai & bisa ditembus.
     const surf = (x: number, z: number) => Math.max(groundY(x, z), UW.urukSurfaceY(x, z));
-    const cd = (d0 + d1) * 0.5, side = 1, cx0 = CDX * cd + sx * 30 * side, cz0 = CDZ * cd + sz * 30 * side;
-    const TENT = [0x8a2a22, 0xc8a070, 0x2a3e6a];
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.4, tx = cx0 + Math.cos(a) * 9, tz = cz0 + Math.sin(a) * 9;
-      // dasar tenda = titik TERTINGGI di tapaknya (tidak ada sudut yang terbenam)
+    const CAMP = UW.caravanCamp();
+    const cx0 = CAMP.x, cz0 = CAMP.z;
+    const TENT = [0x8a2a22, 0x2a3e6a, 0x6a4a2a], STRIPE = [0xeadcc0, 0xe0b048, 0xd8c49c], TRIM = [0xe0b048, 0xc83a2a, 0x2456b8];
+    CAMP.tents.forEach((T, i) => {
+      const tx = T.x, tz = T.z;
       let ty = -1e9;
-      for (const [ox, oz] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]] as const) ty = Math.max(ty, surf(tx + ox, tz + oz));
-      const yaw = -a + PI / 2, c = Math.cos(yaw), sn = Math.sin(yaw), col = TENT[i % 3]!;
+      for (const [ox, oz] of [[0, 0], [1.2, 1.5], [-1.2, 1.5], [1.2, -1.5], [-1.2, -1.5]] as const) ty = Math.max(ty, surf(tx + ox, tz + oz));
+      const yaw = T.yaw, c = Math.cos(yaw), sn = Math.sin(yaw), col = TENT[i % 3]!, stc = STRIPE[i % 3]!, trc = TRIM[i % 3]!;
       const at = (lx: number, ly: number, lz: number): V3 => [tx + c * lx + sn * lz, ty + ly, tz - sn * lx + c * lz];
-      // atap pelana: 2 bidang kain miring + garis-garis warna
+      const HW = T.hw, HL = T.hl - 0.05, RY = 1.78, EY = 0.42;
+      // alas: permadani bergaris + tepi rumbai (sedikit di atas tanah, tidak sebidang)
+      put(L, new THREE.BoxGeometry(HW * 2 + 0.3, 0.04, HL * 2 + 0.5), 0x7a2a1e, at(0, 0.03, 0.15), [0, yaw, 0]);
+      for (let k = -2; k <= 2; k++) put(L, new THREE.BoxGeometry(0.16, 0.045, HL * 2 + 0.4), k % 2 ? 0xe0b048 : 0x2456b8, at(k * 0.42, 0.035, 0.15), [0, yaw, 0]);
+      // atap pelana kain: 2 bidang miring + garis-garis tenun + rumbai di sisi bawah
+      const slope = Math.atan2(RY - EY, HW), pw = Math.hypot(RY - EY, HW);
       for (const sd of [-1, 1]) {
-        put(L, new THREE.BoxGeometry(2.1, 0.06, 4.4), col, at(sd * 0.67, 1.25, 0), [0, yaw, -sd * 0.88]);
-        for (let k = 0; k < 3; k++) put(L, new THREE.BoxGeometry(2.12, 0.065, 0.28), 0xeadcc0, at(sd * 0.67, 1.25, -1.5 + k * 1.5), [0, yaw, -sd * 0.88]);
+        put(L, new THREE.BoxGeometry(pw + 0.06, 0.04, HL * 2), col, at(sd * HW / 2, (RY + EY) / 2, 0), [0, yaw, -sd * slope]);
+        for (let k = 0; k < 3; k++) put(L, new THREE.BoxGeometry(0.16, 0.045, HL * 2 + 0.02), stc, at(sd * (0.25 + k * 0.33), RY - (0.25 + k * 0.33) * ((RY - EY) / HW) + 0.004, 0), [0, yaw, -sd * slope]);
+        for (let k = 0; k < 9; k++) put(L, new THREE.BoxGeometry(0.05, 0.16, 0.12), k % 2 ? trc : 0xeadcc0, at(sd * (HW + 0.03), EY - 0.08, -HL + 0.15 + k * ((HL * 2 - 0.3) / 8)), [0, yaw, 0]);
       }
-      // dinding belakang segitiga + alas tikar + tiang bubungan + tali pasak
+      // dinding belakang (segitiga + dinding rendah) — kain lebih gelap
       {
-        const p1 = at(-1.34, 0.44, -2.2), p2 = at(1.34, 0.44, -2.2), p3 = at(0, 2.06, -2.2);
-        const cc = new THREE.Color(col).multiplyScalar(0.75);
+        const cc = new THREE.Color(col).multiplyScalar(0.72);
+        const p1 = at(-HW, EY, -HL), p2 = at(HW, EY, -HL), p3 = at(0, RY, -HL);
         put(L, triGeo([...p1, ...p2, ...p3], [cc.r, cc.g, cc.b, cc.r, cc.g, cc.b, cc.r, cc.g, cc.b]), 0);
-        put(L, new THREE.BoxGeometry(2.68, 0.44, 0.05), col, at(0, 0.22, -2.2), [0, yaw, 0]);
+        put(L, new THREE.BoxGeometry(HW * 2, EY, 0.04), cc.getHex(), at(0, EY / 2, -HL), [0, yaw, 0]);
+        for (const sd of [-1, 1]) put(L, new THREE.BoxGeometry(0.04, EY, HL * 2), cc.getHex(), at(sd * HW, EY / 2, 0), [0, yaw, 0]);
       }
-      put(L, new THREE.BoxGeometry(3.6, 0.05, 4.8), 0x7a4a2a, at(0, 0.03, 0.2), [0, yaw, 0]);
-      for (const lz of [-2.1, 2.1]) put(L, cyl(0.06, 0.07, 2.1, 5), 0x4a3422, at(0, 1.05, lz));
-      put(L, cyl(0.05, 0.05, 4.5, 5), 0x4a3422, at(0, 2.08, 0), [PI / 2, yaw, 0]);
-      for (const sd of [-1, 1]) for (const lz of [-2, 2]) {
-        put(L, cyl(0.015, 0.015, 1.6, 3), 0xc8b088, at(sd * 1.9, 0.25, lz), [0, yaw, sd * 1.1]);
-        put(L, cyl(0.04, 0.03, 0.3, 4), 0x5a3a1e, at(sd * 2.5, 0.1, lz));
+      // pintu depan: 2 tirai segitiga TERSINGKAP diikat ke tiang (bagian dalam tampak: bantal, peti & lentera)
+      {
+        const cc = new THREE.Color(col).multiplyScalar(0.9);
+        for (const sd of [-1, 1]) {
+          const p1 = at(0, RY, HL), p2 = at(sd * HW, EY, HL), p3 = at(sd * HW * 0.55, 0.05, HL + 0.25);
+          put(L, triGeo([...p1, ...p2, ...p3], [cc.r, cc.g, cc.b, cc.r, cc.g, cc.b, cc.r, cc.g, cc.b]), 0);
+          put(L, cyl(0.03, 0.03, 0.2, 5), trc, at(sd * HW * 0.62, 0.55, HL + 0.18));
+        }
+        put(L, sph(0.32, 10, 6), 0x9a2a2a, at(-0.45, 0.16, -0.6), [0, yaw, 0], [1.2, 0.45, 0.9]);
+        put(L, sph(0.3, 10, 6), 0x2456b8, at(0.45, 0.15, -0.75), [0, yaw, 0], [1.2, 0.45, 0.9]);
+        put(L, new THREE.BoxGeometry(0.7, 0.42, 0.42), 0x6a4422, at(0, 0.24, -1.1), [0, yaw, 0]);
+        put(L, new THREE.BoxGeometry(0.74, 0.06, 0.46), 0xe0b048, at(0, 0.46, -1.1), [0, yaw, 0]);
+        put(L, cyl(0.09, 0.07, 0.2, 8), 0xffc060, at(0.25, 0.6, -1.1));
       }
+      // tiang depan-belakang + bubungan + tali pasak
+      for (const lz of [-HL, HL]) put(L, cyl(0.045, 0.055, RY + 0.12, 6), 0x4a3422, at(0, (RY + 0.12) / 2, lz));
+      put(L, cyl(0.04, 0.04, HL * 2 + 0.3, 6), 0x4a3422, at(0, RY + 0.02, 0), [PI / 2, yaw, 0]);
+      put(L, sph(0.07, 8, 6), 0xe0b048, at(0, RY + 0.16, HL));
+      for (const sd of [-1, 1]) for (const lz of [-HL + 0.3, HL - 0.3]) {
+        const g0 = at(sd * HW, EY, lz), g1 = at(sd * (HW + 0.75), 0.02, lz), len = Math.hypot(g1[0] - g0[0], g1[1] - g0[1], g1[2] - g0[2]);
+        const rope = new THREE.CylinderGeometry(0.012, 0.012, len, 3);
+        const dir = new THREE.Vector3(g1[0] - g0[0], g1[1] - g0[1], g1[2] - g0[2]).normalize();
+        const qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), ee = new THREE.Euler().setFromQuaternion(qq);
+        put(L, rope, 0xc8b088, [(g0[0] + g1[0]) / 2, (g0[1] + g1[1]) / 2, (g0[2] + g1[2]) / 2], [ee.x, ee.y, ee.z]);
+        put(L, cyl(0.03, 0.02, 0.22, 4), 0x5a3a1e, [g1[0], g1[1] + 0.05, g1[2]]);
+      }
+    });
+    // bantal duduk para pengelana (NPC duduk begadang di urukLife) + cangkir & kendi di depan masing-masing
+    CAMP.seats.forEach((S, i) => {
+      const y = surf(S.x, S.z);
+      put(L, sph(0.36, 10, 6), [0x9a2a2a, 0x2456b8, 0xc89a48][i % 3]!, [S.x, y + 0.08, S.z], [0, -S.yaw, 0], [1.25, 0.32, 1.1]);
+      const fx = S.x + Math.sin(S.yaw) * 0.6, fz = S.z + Math.cos(S.yaw) * 0.6;
+      put(L, cyl(0.05, 0.04, 0.09, 8), 0xc89a48, [fx + Math.cos(S.yaw) * 0.25, y + 0.05, fz - Math.sin(S.yaw) * 0.25]);
+    });
+    // unta berbaring (badan, punuk, leher melengkung, kepala, kaki terlipat) + pelana & kantong bawaan
+    for (const K of CAMP.camels) {
+      const uy = surf(K.x, K.z), fxx = Math.sin(K.yaw), fzz = Math.cos(K.yaw), rx = Math.cos(K.yaw), rz = -Math.sin(K.yaw);
+      put(L, sph(1, 12, 8), 0xb08654, [K.x, uy + 0.62, K.z], [0, K.yaw, 0], [0.62, 0.55, 1.15]);
+      put(L, sph(0.5, 10, 8), 0xa07a4a, [K.x - fxx * 0.1, uy + 1.15, K.z - fzz * 0.1], [0, K.yaw, 0], [0.9, 0.8, 1.1]);
+      put(L, new THREE.BoxGeometry(1.05, 0.12, 0.9), 0x9a2a2a, [K.x, uy + 1.28, K.z], [0, K.yaw, 0]);
+      for (const sd of [-1, 1]) put(L, sph(0.26, 8, 6), 0x7a5a32, [K.x + rx * sd * 0.62, uy + 0.88, K.z + rz * sd * 0.62], [0, K.yaw, 0], [0.6, 1, 1.1]);
+      put(L, cyl(0.15, 0.2, 1.1, 8), 0xb08654, [K.x + fxx * 1.25, uy + 1.0, K.z + fzz * 1.25], [0.75, K.yaw, 0]);
+      put(L, sph(0.22, 10, 8), 0xa07a4a, [K.x + fxx * 1.62, uy + 1.45, K.z + fzz * 1.62], [0, K.yaw, 0], [0.8, 0.75, 1.6]);
+      for (const sd of [-1, 1]) for (const fb of [-0.65, 0.6]) put(L, cyl(0.1, 0.09, 0.85, 6), 0x9a7448, [K.x + rx * sd * 0.5 + fxx * fb, uy + 0.12, K.z + rz * sd * 0.5 + fzz * fb], [PI / 2, K.yaw, 0]);
     }
-    for (let i = 0; i < 3; i++) {
-      const a = r() * TAU, ux = cx0 + Math.cos(a) * 15, uz = cz0 + Math.sin(a) * 15, uy = surf(ux, uz), fa = r() * TAU, fxx = Math.cos(fa), fzz = Math.sin(fa);
-      put(L, sph(1, 8, 6), 0xb08654, [ux, uy + 0.9, uz], [0, -fa, 0], [1.7, 0.75, 0.9]);         // badan unta (duduk)
-      put(L, sph(0.6, 8, 6), 0xa07a4a, [ux, uy + 1.7, uz], Z, [1, 0.9, 1]);                       // punuk
-      put(L, cyl(0.2, 0.26, 1.6, 6), 0xb08654, [ux + fxx * 1.7, uy + 1.6, uz + fzz * 1.7], [0, 0, 0]);   // leher
-      put(L, sph(0.34, 7, 5), 0xa07a4a, [ux + fxx * 2.05, uy + 2.45, uz + fzz * 2.05], Z, [1.5, 0.8, 0.8]);
-    }
-    // api unggun: lingkar batu + kayu bakar bersilang (piramida) + bara, api di atas kayu
+    // api unggun: lingkar batu + kayu bakar bersilang + bara + tungku tiga kaki dengan periuk tembaga
     const fy = surf(cx0, cz0);
-    for (let k = 0; k < 10; k++) {
-      const aa = (k / 10) * TAU;
-      put(L, sph(0.28, 7, 5), k % 2 ? 0x6a6058 : 0x5a5048, [cx0 + Math.cos(aa) * 1.15, fy + 0.12, cz0 + Math.sin(aa) * 1.15], [0, aa, 0], [1.2, 0.7, 1]);
+    for (let k = 0; k < 12; k++) {
+      const aa = (k / 12) * TAU;
+      put(L, sph(0.24, 8, 6), k % 2 ? 0x6a6058 : 0x5a5048, [cx0 + Math.cos(aa) * 0.88, fy + 0.1, cz0 + Math.sin(aa) * 0.88], [0, aa, 0], [1.25, 0.7, 1]);
     }
     for (let k = 0; k < 6; k++) {
       const aa = (k / 6) * TAU + 0.3;
-      put(L, cyl(0.09, 0.11, 1.5, 6), k % 2 ? 0x4a3020 : 0x5a3a22, [cx0 + Math.cos(aa) * 0.32, fy + 0.42, cz0 + Math.sin(aa) * 0.32], [Math.sin(aa) * 0.9, 0, -Math.cos(aa) * 0.9]);
+      put(L, cyl(0.07, 0.09, 1.1, 6), k % 2 ? 0x4a3020 : 0x5a3a22, [cx0 + Math.cos(aa) * 0.24, fy + 0.33, cz0 + Math.sin(aa) * 0.24], [Math.sin(aa) * 0.9, 0, -Math.cos(aa) * 0.9]);
     }
-    for (const aa of [0.2, 1.8]) put(L, cyl(0.1, 0.1, 1.7, 6), 0x3a2618, [cx0, fy + 0.12, cz0], [0, aa, PI / 2]);
-    put(L, cyl(0.6, 0.7, 0.08, 12), 0xff6a20, [cx0, fy + 0.06, cz0]);
-    addFire(group, anim, cx0, fy + 0.55, cz0, 2.4);
+    put(L, cyl(0.5, 0.58, 0.06, 14), 0xff6a20, [cx0, fy + 0.05, cz0]);
+    for (let k = 0; k < 3; k++) {
+      const aa = (k / 3) * TAU + 0.5;
+      put(L, cyl(0.025, 0.025, 1.6, 5), 0x2a2420, [cx0 + Math.cos(aa) * 0.5, fy + 0.78, cz0 + Math.sin(aa) * 0.5], [Math.sin(aa) * -0.32, 0, Math.cos(aa) * 0.32]);
+    }
+    put(L, sph(0.2, 10, 8), 0xb06a3a, [cx0, fy + 1.05, cz0], Z, [1, 0.8, 1]);
+    put(L, cyl(0.01, 0.01, 0.4, 3), 0x2a2420, [cx0, fy + 1.4, cz0]);
+    // kayu bakar cadangan & kendi air
+    for (let k = 0; k < 4; k++) put(L, cyl(0.07, 0.07, 1.0, 6), 0x5a3a22, [cx0 + Math.cos(CAMP.seats[0]!.yaw + PI / 2) * 3.4, fy + 0.07 + (k > 2 ? 0.13 : 0), cz0 + k * 0.15 - Math.sin(CAMP.seats[0]!.yaw + PI / 2) * 3.4], [0, 0.3, PI / 2]);
+    addFire(group, anim, cx0, fy + 0.42, cz0, 1.6);
   }
   group.add(new THREE.Mesh(merge(L), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
