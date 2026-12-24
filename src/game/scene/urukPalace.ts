@@ -877,10 +877,11 @@ export function buildPalaceComplex(
       yT = CY + TP.top,
       HH = TP.shrineH;
     B.box("brick", TP.f, TP.s, yT - 0.1, SH * 2, HH + 0.1, SH * 2, 0xffe8dc);
+    // REVISI v32: jarak pilaster mengikuti ukuran kuil (dulu 1.35 m tetap → menonjol keluar sudut saat kuil diperkecil)
     for (let k = -3; k <= 3; k++)
       for (const sd of [-1, 1]) {
-        B.box("lime", TP.f + sd * (SH + 0.12), TP.s + k * 1.35, yT, 0.3, HH - 1.4, 0.55);
-        B.box("lime", TP.f + k * 1.35, TP.s + sd * (SH + 0.12), yT, 0.55, HH - 1.4, 0.3);
+        B.box("lime", TP.f + sd * (SH + 0.12), TP.s + k * SH * 0.29, yT, 0.3, HH - 1.4, 0.55);
+        B.box("lime", TP.f + k * SH * 0.29, TP.s + sd * (SH + 0.12), yT, 0.55, HH - 1.4, 0.3);
       }
     B.box("gold", TP.f, TP.s, yT + HH - 1.55, SH * 2 + 0.5, 0.15, SH * 2 + 0.5);
     B.box("glaze", TP.f, TP.s, yT + HH - 1.4, SH * 2 + 0.4, 1.05, SH * 2 + 0.4);
@@ -888,21 +889,21 @@ export function buildPalaceComplex(
     B.box("gold", TP.f, TP.s, yT + HH + 0.05, SH * 2 + 0.6, 0.14, SH * 2 + 0.6);
     for (let k = -2; k <= 2; k++)
       for (const sd of [-1, 1]) {
-        B.box("sand", TP.f + sd * (SH + 0.1), TP.s + k * 1.9, yT + HH + 0.2, 0.8, 0.7, 0.5);
-        B.box("sand", TP.f + k * 1.9, TP.s + sd * (SH + 0.1), yT + HH + 0.2, 0.5, 0.7, 0.8);
+        B.box("sand", TP.f + sd * (SH + 0.1), TP.s + k * SH * 0.41, yT + HH + 0.2, 0.8, 0.7, 0.5);
+        B.box("sand", TP.f + k * SH * 0.41, TP.s + sd * (SH + 0.1), yT + HH + 0.2, 0.5, 0.7, 0.8);
       }
     // pintu kuil menghadap istana
-    B.box("brick", TP.f + SH + 0.1, TP.s, yT, 2.6, 4.2, 0.35, 0x5a4038);
-    B.box("bronze", TP.f + SH + 0.25, TP.s, yT, 2.2, 3.8, 0.12);
-    for (const e of [-1, 1]) B.box("lime", TP.f + SH + 0.3, TP.s + e * 1.55, yT, 0.6, 4.6, 0.6);
-    B.box("lime", TP.f + SH + 0.35, TP.s, yT + 4.4, 3.8, 0.7, 0.7);
+    B.box("brick", TP.f + SH + 0.1, TP.s, yT, 2.4, 3.8, 0.35, 0x5a4038);
+    B.box("bronze", TP.f + SH + 0.25, TP.s, yT, 2.0, 3.4, 0.12);
+    for (const e of [-1, 1]) B.box("lime", TP.f + SH + 0.3, TP.s + e * 1.45, yT, 0.6, 4.2, 0.6);
+    B.box("lime", TP.f + SH + 0.35, TP.s, yT + 4.0, 3.6, 0.7, 0.7);
     B.geo(
       "gold",
-      new THREE.TorusGeometry(1.1, 0.14, 6, 20, PI),
+      new THREE.TorusGeometry(1.0, 0.14, 6, 20, PI),
       0xffffff,
       TP.f + SH + 0.5,
       TP.s,
-      yT + 3.4,
+      yT + 3.0,
       ROT,
     );
     // mahkota bertanduk & cakram bintang Anu
