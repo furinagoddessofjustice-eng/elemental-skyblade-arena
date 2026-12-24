@@ -1706,7 +1706,8 @@ export function lobbyTrackName() { return lobbyOn ? lobbyName : ""; }
 interface UrukAmb { out: GainNode; g: Record<AmbKey, GainNode>; srcs: AudioBufferSourceNode[]; want: Record<AmbKey, number>; offT: number }
 type AmbKey = "wind" | "river" | "crowd" | "market" | "night";
 const AMB_SR = 24000;
-const AMB_LEVEL: Record<AmbKey, number> = { wind: 0.16, river: 0.26, crowd: 0.24, market: 0.17, night: 0.1 };
+// REVISI v34: jangkrik 0.1 → 0.045 (latar pelan, tidak mengganggu eksplorasi)
+const AMB_LEVEL: Record<AmbKey, number> = { wind: 0.16, river: 0.26, crowd: 0.24, market: 0.17, night: 0.045 };
 let amb: UrukAmb | null = null;
 function ambRand(seed: number) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 /** buffer loop: fn mengisi `len + fade` sampel; ekor di-crossfade ke awal → loop tanpa "klik" */
@@ -1794,21 +1795,58 @@ function buildUrukAmb(c: AudioContext, dest: AudioNode): UrukAmb {
     }
   });
   chain("market", marketB, [bq("highpass", 160), bq("lowpass", 5200)]);
-  // 5 · jangkrik malam: kerik bergetar 4.3 kHz berkelompok
-  const nightB = ambLoop(c, 5.3, (d, sr) => {
+  // 5 · jangkrik malam — REVISI v34 (TIDAK MENUSUK TELINGA): dulu 3 sinus murni 4.1–4.9 kHz berbunyi rapat & keras
+  //  (nada "bip" tajam). Kini paduan alami dari kejauhan: 7 jangkrik pada jarak berbeda (amplitudo 0.25–1), nada
+  //  3.0–3.9 kHz sedikit turun di tiap kerik, amplop kerik lembut (sin²), jeda istirahat acak, + desis halus angin
+  //  malam & katak jauh 600 Hz sesekali. Disaring low-pass 4.6 kHz & dicampur pelan.
+  const nightB = ambLoop(c, 11.7, (d, sr) => {
     const r = ambRand(71);
-    for (let c2 = 0; c2 < 3; c2++) {
-      const f = 4100 + c2 * 380 + r() * 120;
-      for (let t0 = r() * 0.4; t0 < d.length / sr - 0.4; t0 += 0.55 + r() * 0.9) {
-        const s0 = Math.floor(t0 * sr), pulses = 3 + Math.floor(r() * 3), a = 0.12 + r() * 0.1;
-        for (let p = 0; p < pulses; p++) for (let j = 0; j < 0.028 * sr; j++) {
-          const i2 = s0 + Math.floor(p * 0.045 * sr) + j; if (i2 >= d.length) break;
-          const u = j / (0.028 * sr); d[i2]! += Math.sin((2 * Math.PI * f * j) / sr) * Math.sin(Math.PI * u) * a;
+    const T = d.length / sr;
+    for (let c2 = 0; c2 < 7; c2++) {
+      const dist = 0.25 + r() * 0.75,
+        f = 3000 + r() * 900,
+        rate = 0.05 + r() * 0.02; // jarak antar-pulsa dalam satu kerik
+      let t0 = r() * 1.2;
+      while (t0 < T - 0.6) {
+        const s0 = Math.floor(t0 * sr),
+          pulses = 2 + Math.floor(r() * 3),
+          a = 0.05 * dist * (0.7 + r() * 0.3),
+          pl = 0.022 + r() * 0.01;
+        for (let p = 0; p < pulses; p++) {
+          const n = Math.floor(pl * sr);
+          let ph = 0;
+          for (let j = 0; j < n; j++) {
+            const i2 = s0 + Math.floor(p * rate * sr) + j;
+            if (i2 >= d.length) break;
+            const u = j / n,
+              e = Math.sin(Math.PI * u) ** 2;
+            ph += (2 * Math.PI * f * (1 - 0.03 * u)) / sr;
+            d[i2]! += (Math.sin(ph) + 0.18 * Math.sin(2 * ph)) * e * a;
+          }
         }
+        // istirahat: kadang singkat, kadang panjang (tidak berirama mesin)
+        t0 += 0.6 + r() * 1.1 + (r() < 0.25 ? 1.2 + r() * 2 : 0);
       }
     }
+    // katak jauh: dengkur rendah lembut 2–3 kali dalam satu loop
+    for (let k = 0; k < 3; k++) {
+      const s0 = Math.floor((0.5 + r() * (T - 1.5)) * sr),
+        n = Math.floor(0.18 * sr),
+        f = 520 + r() * 160;
+      for (let j = 0; j < n && s0 + j < d.length; j++) {
+        const u = j / n,
+          e = Math.sin(Math.PI * u) * (0.6 + 0.4 * Math.sin(u * 40));
+        d[s0 + j]! += Math.sin((2 * Math.PI * f * j) / sr) * e * 0.035;
+      }
+    }
+    // desis lembut malam (mengisi celah, menutup "bip" tunggal)
+    let lp = 0;
+    for (let i = 0; i < d.length; i++) {
+      lp = lp * 0.9 + (r() * 2 - 1) * 0.1;
+      d[i]! += lp * 0.025;
+    }
   });
-  chain("night", nightB, [bq("highpass", 2500)]);
+  chain("night", nightB, [bq("highpass", 380), bq("lowpass", 4600, 0.5)]);
   return { out, g, srcs, want: { wind: 0, river: 0, crowd: 0, market: 0, night: 0 }, offT: 0 };
 }
 /** Panggil tiap frame dari loop game. on = sedang Jelajah Uruk; nilai lain 0..1 (dekat sungai, keramaian, pasar, malam, di dalam rumah). */
