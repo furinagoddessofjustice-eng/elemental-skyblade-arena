@@ -1405,15 +1405,8 @@ export function Hud() {
       </div>
 
       {/* REVISI v30: Jelajah Uruk → tombol ganti karakter disembunyikan; MC dikunci ke Firman */}
-      {s.practice?.explore && (
-        <div className="combat-party pointer-events-none absolute z-10 flex max-w-[11rem] items-center gap-1.5 rounded-xl border border-primary-foreground/25 bg-ink/60 px-2 py-1 text-[9px] leading-tight font-bold text-primary-foreground/85 shadow-md backdrop-blur-sm">
-          {(() => {
-            const F = LOOK[FIRMAN_HERO];
-            return F ? <F.icon className="size-3.5 shrink-0 text-holy" /> : null;
-          })()}
-          <span>{LG(FIRMAN_ONLY_TEXT)}</span>
-        </div>
-      )}
+      {/* REVISI v34: keterangan Firman hanya tampil SEKILAS (±4 dtk) saat masuk Jelajah, lalu menyusut jadi ikon kecil */}
+      {s.practice?.explore && <FirmanNote text={LG(FIRMAN_ONLY_TEXT)} />}
       {/* Party 3 hero (samping tombol pause) */}
       <div className={`combat-party pointer-events-auto absolute z-10 flex flex-row items-center gap-1.5 ${s.practice?.explore ? "hidden" : ""}`}>
         {party.map((i, slot) => {
@@ -1681,6 +1674,24 @@ export function Hud() {
           <Wind className="size-6" />
         </Btn>
       </div>
+    </div>
+  );
+}
+/** REVISI v34: catatan "hanya sebagai Firman" — sekilas lalu jadi ikon (tidak terus-terusan menyorot layar) */
+function FirmanNote({ text }: { text: string }) {
+  const [full, setFull] = useState(true);
+  useEffect(() => {
+    const a = window.setTimeout(() => setFull(false), 4000);
+    return () => window.clearTimeout(a);
+  }, []);
+  const F = LOOK[FIRMAN_HERO];
+  return (
+    <div
+      title={text}
+      className={`combat-party pointer-events-none absolute z-10 flex items-center gap-1.5 rounded-xl border border-primary-foreground/20 bg-ink/50 text-[9px] leading-tight font-bold text-primary-foreground/80 shadow backdrop-blur-sm transition-all duration-700 ${full ? "max-w-[11rem] px-2 py-1" : "max-w-[2rem] px-1.5 py-1 opacity-70"}`}
+    >
+      {F ? <F.icon className="size-3.5 shrink-0 text-holy" /> : null}
+      {full && <span>{text}</span>}
     </div>
   );
 }
