@@ -17,6 +17,7 @@ import * as THREE from "three";
 import { cone, cyl, glowSprite, sph, type V3 } from "./builders";
 import { addFire, merge, palm, put, rng } from "./oasisKit";
 import * as W from "../urukWorld";
+import { buildHarbor } from "./urukHarbor";
 import { mosaicTexture, reliefTexture, softTexture, tapestryTexture } from "./urukTextures";
 
 const PI = Math.PI,
@@ -992,6 +993,8 @@ export function buildCityDetail(
           -0.55,
         );
       }
+    // REVISI v34: pelabuhan ikan kecil (lapak penjual ikan, gudang, rak jemur, perahu nelayan tertambat)
+    buildHarbor(group, anim);
     anim.push((t) => {
       for (const b of boats) {
         b.m.position.y = b.y + Math.sin(t * 1.3 + b.ph) * 0.06;
@@ -1083,7 +1086,11 @@ export function buildCityDetail(
     spots.forEach(([f, s, kd], i) => {
       const [x, , z] = P(f, s, 0);
       const sc = 0.85 + rt() * 0.4;
-      _m.compose(_p.set(x, CY + 0.02, z), _q.setFromAxisAngle(up, rt() * TAU), _s.set(sc, sc, sc));
+      // REVISI v34: rumpun berdiri di permukaan tanah yang digambar (dulu tinggi tetap CY → melayang/tenggelam di
+      //  tepi tebing). Rumpun yang terlalu dekat air dikecilkan ke nol (tidak tumbuh di lereng sungai).
+      const wet = W.riverDist(x, z) < W.RIVER_HALF_W + 9;
+      const gy = Math.max(CY + 0.02, W.urukSurfaceY(x, z) + 0.02);
+      _m.compose(_p.set(x, gy, z), _q.setFromAxisAngle(up, rt() * TAU), wet ? _s.set(0, 0, 0) : _s.set(sc, sc, sc));
       m.setMatrixAt(i, _m);
       m.setColorAt(
         i,
