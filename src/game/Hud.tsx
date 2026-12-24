@@ -1618,7 +1618,7 @@ export function Hud() {
           {s.active === 2 && st.eT > 0 ? <Sword className={`size-5 rotate-180 ${L.text}`} /> : <span className={`font-display text-lg font-black ${L.text}`}>E</span>}
         </Btn>
         {/* Burst Q */}
-        <Btn label={sh ? `Burst: ${SHN.q} (1.000.000 TRUE DAMAGE)` : s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : s.active === 4 && s.gilEaEnergy < 100 && st.qT <= 0 ? `Burst: ${hero.qName} (Energi Ea ${Math.floor(s.gilEaEnergy)}% — serang dulu)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={sh ? "border-sky-400/90" : L.ring} cd={st.qCd} max={sh ? SHC.q : hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
+        <Btn label={sh ? `Skill: ${SHN.q}` : s.active === 4 && !s.gilEaKey ? `Burst: ${hero.qName} (terkunci — pakai Raungan Ea)` : s.active === 4 && s.gilEaEnergy < 100 && st.qT <= 0 ? `Burst: ${hero.qName} (Energi Ea ${Math.floor(s.gilEaEnergy)}% — serang dulu)` : `Burst: ${hero.qName}`} hint="Q" locked={firLock} size="size-16" pos="right-[6.6rem] bottom-[5.6rem]" ring={sh ? "border-sky-400/90" : L.ring} cd={st.qCd} max={sh ? SHC.q : hero.qCd} lit={st.qT > 0} onPress={() => (input.burst = true)}>
           {s.active === 5 ? (
             s.arthurSeals < ARTHUR_SEAL.need ? (
               // Excalibur masih tersegel: pedang redup + gembok
@@ -1656,7 +1656,7 @@ export function Hud() {
         )}
         {/* Skill ke-3 (T / F): Rukkhadevata & Firman */}
         {hero.tName && (
-          <Btn label={`Skill: ${sh ? SHN.t : hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={sh ? SHC.t : hero.tCd ?? 10} lit={s.active === 9 && s.firmanSword > 0} onPress={() => (input.skill3 = true)}>
+          <Btn label={`Skill: ${sh ? SHN.t : hero.tName}`} hint="T" locked={firLock} size="size-12" pos="right-[11.4rem] bottom-[5.4rem]" ring={L.ring} cd={st.tCd ?? 0} max={sh ? SHC.t : hero.tCd ?? 10} lit={(s.active === 9 && s.firmanSword > 0) || (sh && s.shadowMist > 0)} onPress={() => (input.skill3 = true)}>
             {(() => { const I = T_ICON[s.active] ?? Link; return <I className={`size-5 ${L.text}`} />; })()}
           </Btn>
         )}
@@ -1666,10 +1666,10 @@ export function Hud() {
             <Swords className={`size-5 ${L.text}`} />
           </Btn>
         )}
-        {/* REVISI v38: F khusus wujud bayangan Firman — Grimoire Overdrive: Azure Mist */}
+        {/* REVISI v39: F khusus wujud bayangan Firman — ULTIMATE I Am... Eclipse Blue Atomic */}
         {sh && (
-          <Btn label={`Skill: ${SHN.f}`} hint="F" size="size-12" pos="right-[16.2rem] bottom-[2.8rem]" ring="border-sky-400/80" cd={st.fCd ?? 0} max={SHC.f} lit={s.shadowMist > 0} onPress={() => (input.skill4 = true)}>
-            <Swords className="size-5 text-sky-300" />
+          <Btn label={`Ultimate: ${SHN.f} (1.000.000 TRUE DAMAGE)`} hint="F" size="size-14" pos="right-[16rem] bottom-[2.4rem]" ring="border-sky-300/90" cd={st.fCd ?? 0} max={SHC.f} lit={(st.fCd ?? 0) <= 0} onPress={() => (input.skill4 = true)}>
+            <Moon className="size-6 fill-sky-400/40 text-sky-200 drop-shadow-[0_0_8px_rgba(125,190,255,1)]" />
           </Btn>
         )}
         {/* REVISI v38: tombol khusus berubah wujud (V) — hanya bisa 17.00–05.00 */}
