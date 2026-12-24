@@ -1666,9 +1666,9 @@ export function Hud() {
             <Swords className={`size-5 ${L.text}`} />
           </Btn>
         )}
-        {/* REVISI v39: F khusus wujud bayangan Firman — ULTIMATE I Am... Eclipse Blue Atomic */}
+        {/* REVISI v40: F khusus wujud bayangan Firman — ULTIMATE I Am... Obsidian Blue Atomic */}
         {sh && (
-          <Btn label={`Ultimate: ${SHN.f} (1.000.000 TRUE DAMAGE)`} hint="F" size="size-14" pos="right-[16rem] bottom-[2.4rem]" ring="border-sky-300/90" cd={st.fCd ?? 0} max={SHC.f} lit={(st.fCd ?? 0) <= 0} onPress={() => (input.skill4 = true)}>
+          <Btn label={`Ultimate: ${SHN.f} (100.000.000 TRUE DAMAGE)`} hint="F" size="size-14" pos="right-[16rem] bottom-[2.4rem]" ring="border-sky-300/90" cd={st.fCd ?? 0} max={SHC.f} lit={(st.fCd ?? 0) <= 0} onPress={() => (input.skill4 = true)}>
             <Moon className="size-6 fill-sky-400/40 text-sky-200 drop-shadow-[0_0_8px_rgba(125,190,255,1)]" />
           </Btn>
         )}
