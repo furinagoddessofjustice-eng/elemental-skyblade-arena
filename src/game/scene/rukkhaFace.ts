@@ -32,11 +32,27 @@ function slimP(x: number, y: number, z: number): [number, number, number] {
   const k = 1 - 0.26 * s, fz = z > 0 ? 1 - 0.05 * s : 1;
   return [x * k, y * (1 - 0.08 * s), z * fz];
 }
-function skullGeometry(slim = false) {
+/** REVISI v46 — WAJAH PRIA RAMPING (Firman / gaya Vanitas): dulu Firman memakai tengkorak bulat penuh sehingga wajahnya
+ *  tampak BULAT & LEBAR. Kini: pipi bawah menyempit membentuk V tegas, rahang bersudut halus, dagu sedikit lebih panjang
+ *  & runcing, wajah keseluruhan sedikit lebih sempit (cranium atas tetap → rambut tetap pas). */
+function maleP(x: number, y: number, z: number): [number, number, number] {
+  const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const s = sm(0.02, -0.13, y), top = sm(0.07, -0.02, y);
+  // lebar: wajah 7% lebih sempit di bawah garis mata + rahang meruncing lembut ke dagu (V halus, bukan lancip)
+  const k = (1 - 0.07 * top) * (1 - 0.17 * s);
+  const yy = y * (1 - 0.03 * s);
+  const fz = z > 0 ? 1 - 0.05 * s : 1;
+  return [x * k, yy, z * fz];
+}
+/** bentuk wajah: false/0 = dasar, true/1 = wanita ramping, "male" = pria ramping (V) */
+export type SkullShape = boolean | "male";
+const shapeP = (sh: SkullShape, x: number, y: number, z: number): [number, number, number] =>
+  sh === "male" ? maleP(x, y, z) : sh ? slimP(x, y, z) : [x, y, z];
+function skullGeometry(slim: SkullShape = false) {
   const g = new THREE.SphereGeometry(1, 112, 84), p = g.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const d = [p.getX(i), p.getY(i), p.getZ(i)], r = surfR(d);
-    if (slim) { const q = slimP(d[0]! * r, d[1]! * r, d[2]! * r); p.setXYZ(i, q[0], q[1], q[2]); } else p.setXYZ(i, d[0]! * r, d[1]! * r, d[2]! * r);
+    const q = shapeP(slim, d[0]! * r, d[1]! * r, d[2]! * r); p.setXYZ(i, q[0], q[1], q[2]);
   }
   g.computeVertexNormals();
   return g;
@@ -45,13 +61,13 @@ function skullGeometry(slim = false) {
 const X0 = -0.13, X1 = 0.13, Y0 = -0.16, Y1 = 0.1, S = 1024, PX = S / (X1 - X0);
 const px = (x: number) => (x - X0) * PX, py = (y: number) => (Y1 - y) * PX;
 
-function decalGeometry(slim = false) {
+function decalGeometry(slim: SkullShape = false) {
   const N = 72, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const u = i / N, v = j / N, x = X0 + (X1 - X0) * u, y = Y0 + (Y1 - Y0) * v;
     const z = Math.max(frontZ(SKULL, x, y), frontZ(JAW, x, y));
     if (z < 0) pos.push(x, y, 0);
-    else { const l = Math.hypot(x, y, z), d = [x / l, y / l, z / l], r = surfR(d) + 0.0012; if (slim) pos.push(...slimP(d[0]! * r, d[1]! * r, d[2]! * r)); else pos.push(d[0]! * r, d[1]! * r, d[2]! * r); }
+    else { const l = Math.hypot(x, y, z), d = [x / l, y / l, z / l], r = surfR(d) + 0.0012; pos.push(...shapeP(slim, d[0]! * r, d[1]! * r, d[2]! * r)); }
     uv.push(u, v);
   }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -233,7 +249,7 @@ function elfEar() {
 
 export interface RukkhaFace { setBlink(open: boolean): void; setVisible(v: boolean): void }
 /** Tengkorak HD halus (segmen tinggi) + telinga elf berbentuk daun, ditambahkan ke PB kepala (material toon + garis tinta). */
-export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.72, slim = false) {
+export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.72, slim: SkullShape = false) {
   hd.add(skullGeometry(slim), skin);
   if (!ears) return hd;
   const eg = elfEar();
@@ -245,7 +261,7 @@ export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.7
 }
 /** Decal wajah HD (terbuka & terpejam untuk kedip) diproyeksikan ke permukaan tengkorak. */
 export function addRukkhaFace(head: THREE.Object3D, st: FaceStyle = RUKKHA_STYLE): RukkhaFace {
-  const geo = decalGeometry(!st.male);
+  const geo = decalGeometry(st.male ? "male" : true);
   const mk = (closed: boolean) => {
     const m = new THREE.MeshBasicMaterial({ map: paint(closed, st), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const me = new THREE.Mesh(geo, m); me.renderOrder = 2; me.userData["noOutline"] = true; head.add(me); return me;
