@@ -3423,29 +3423,24 @@ function firman(): HeroView {
   // REVISI v42: pakaian dasar disimpan → disembunyikan saat wujud bayangan (kerah putih & pita tidak lagi menembus jubah)
   const BASE: THREE.Object3D[] = [];
   BASE.push(tp.build(r.torso));
-  // ===== REVISI v46 — MANTEL-LONCENG (referensi Vanitas): dulu panel-panel kain datar seperti papan hitam + cangkang bahu
-  //  bulat. Kini satu mantel berbentuk LONCENG yang membungkus bahu lebar lalu MEKAR ke bawah sampai lutut, tertutup
-  //  kancing di dada lalu TERBELAH di depan (makin ke bawah makin terbuka), punggung sedikit lebih panjang, lapisan dalam
-  //  BIRU terlihat dari celah depan & tepi bawah. Dibagi 3 bagian (belakang + 2 sayap depan) yang tumpang-tindih
-  //  supaya tetap bisa berkibar lewat grup cape / capeL / capeR seperti sebelumnya.
-  const BELL = new THREE.SplineCurve([[0.085, 0.548], [0.175, 0.535], [0.245, 0.512], [0.29, 0.475], [0.312, 0.42], [0.33, 0.28], [0.37, 0.1], [0.43, -0.1], [0.485, -0.28], [0.5, -0.4], [0.475, -0.47]].map(([q, y]) => new THREE.Vector2(q, y)));
-  const smo = (e0: number, e1: number, v: number) => { const k = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
-  /** setengah-lebar celah depan (rad) pada ketinggian y: terbuka di kerah, rapat di kancing dada, mekar ke bawah */
-  const gapA = (y: number) => 0.15 + 0.32 * smo(0.4, 0.545, y) + 0.8 * smo(0.26, -0.45, y);
-  const bellGeo = (lo: (y: number) => number, hi: (y: number) => number, inset: number, piv: V3) => {
-    const NJ = 30, NI = 22, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-    const q = new THREE.Vector2();
+  // ===== REVISI v47 — JAS PANJANG NATURAL (dulu mantel-lonceng: satu cangkang bulat raksasa yang mekar sampai
+  //  radius 0,5 di lutut → dari belakang tampak seperti TABUNG / tempurung kura-kura). Kini jas panjang berpotongan
+  //  pas badan seperti busana bangsawan: (1) badan jas mengikuti lekuk rompi (bahu → dada → pinggang ramping),
+  //  terbuka di depan dengan kerah balik (lapel) berlapis biru; (2) LENGAN JAS hitam berbahu natural, manset biru
+  //  terlipat + ruffle kemeja putih di pergelangan; (3) ROK JAS 4 panel (depan & belakang tiap sisi) yang hanya
+  //  sedikit melebar ke bawah, berlipit kain vertikal, ujung bawah bergelombang, belakang lebih panjang dengan belahan
+  //  tengah. Tiap panel menempel di pinggul & ikut AYUNAN KAKI di sisinya → tidak tertembus kaki saat berjalan/menyerang.
+  const coatSmo = (e0: number, e1: number, v: number) => { const k = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+  /** permukaan kain: baris j = ketinggian (prof), kolom i = sudut θ dari depan (+Z); fold = amplitudo lipit */
+  const coatSurf = (NJ: number, NI: number, prof: (v: number) => { y: number; r: number; zs: number }, lo: (y: number) => number, hi: (y: number) => number, fold: (v: number) => number, hemY: (th: number, v: number) => number, piv: V3, inset = 0) => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let j = 0; j <= NJ; j++) {
-      const v = j / NJ;
-      BELL.getPoint(v, q);
-      const rr = q.x * (1 - inset * Math.min(1, v * 6)), y0 = q.y;
+      const v = j / NJ, P = prof(v);
       for (let i = 0; i <= NI; i++) {
-        const u = i / NI, th = lo(y0) + (hi(y0) - lo(y0)) * u;
-        const back = (1 - Math.cos(th)) / 2;
-        const y = y0 - 0.07 * v * v * back + 0.02 * v * v * (1 - back);
-        // penampang elips; punggung sedikit menggembung ke belakang (kain jatuh dari bahu)
-        const x = Math.sin(th) * rr * 1.04, z = -0.015 - 0.05 * v * back + Math.cos(th) * rr * (0.8 + 0.08 * back);
-        pos.push(x - piv[0], y - piv[1], z - piv[2]); uv.push(u, v);
+        const u = i / NI, th = lo(P.y) + (hi(P.y) - lo(P.y)) * u;
+        const f = fold(v), rr = (P.r - inset) * (1 + f * Math.sin(th * 11 + 0.6) + f * 0.5 * Math.sin(th * 5 - 1.1));
+        const y = P.y + hemY(th, v);
+        pos.push(Math.sin(th) * rr - piv[0], y - piv[1], Math.cos(th) * rr * P.zs - piv[2]); uv.push(u, v);
       }
     }
     for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) { const a0 = j * (NI + 1) + i, b0 = a0 + NI + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
@@ -3453,53 +3448,80 @@ function firman(): HeroView {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals(); return g;
   };
-  const cape = grp(r.torso, 0, 0.46, -0.06);
-  const capeL = grp(r.torso, 0.19, 0.44, 0.0), capeR = grp(r.torso, -0.19, 0.44, 0.0);
+  // ---- badan jas (torso): profil rompi + 1,6 cm, bahu sedikit lebih lebar & rata (bukan bulat)
+  const VPROF = [[0.0, 0.133], [0.1, 0.135], [0.2, 0.148], [0.3, 0.165], [0.37, 0.172], [0.42, 0.162], [0.46, 0.13], [0.49, 0.095]] as const;
+  const vR = (y: number) => { for (let i = 1; i < VPROF.length; i++) if (y <= VPROF[i]![0]) { const k = (y - VPROF[i - 1]![0]) / (VPROF[i]![0] - VPROF[i - 1]![0]); return VPROF[i - 1]![1] + (VPROF[i]![1] - VPROF[i - 1]![1]) * Math.max(0, Math.min(1, k)); } return VPROF[VPROF.length - 1]![1]; };
+  /** setengah-lebar celah depan badan jas: rapat di pinggang (satu kancing), terbuka lebar di dada (lapel) */
+  const gapT = (y: number) => 0.3 + 0.42 * coatSmo(0.08, 0.36, y) - 0.12 * coatSmo(0.4, 0.49, y);
   {
-    const PIV_B: V3 = [0, 0.46, -0.06], PIV_L: V3 = [0.19, 0.44, 0], PIV_R: V3 = [-0.19, 0.44, 0];
-    const SIDE = 1.95, BK = 1.62;
-    new PB()
-      .add(bellGeo(() => BK, () => TAU - BK, 0, PIV_B), COAT)
-      .add(bellGeo(() => BK + 0.04, () => TAU - BK - 0.04, 0.035, PIV_B), LINING)
-      // jahitan tengah punggung (lipit halus) & lekuk bahu
-      .add(taper([[0, 0.5 - PIV_B[1], -0.27 - PIV_B[2]], [0, 0.1 - PIV_B[1], -0.37 - PIV_B[2]], [0, -0.44 - PIV_B[1], -0.43 - PIV_B[2]]], 0.0035, 0.0035, 12, 4), 0x24262f)
-      .build(cape);
-    for (const [cg, sd, pv] of [[capeL, 1, PIV_L], [capeR, -1, PIV_R]] as const) {
-      const lo = (y: number) => (sd > 0 ? gapA(y) : -SIDE), hi = (y: number) => (sd > 0 ? SIDE : -gapA(y));
-      const lo2 = (y: number) => (sd > 0 ? gapA(y) + 0.03 : -SIDE + 0.05), hi2 = (y: number) => (sd > 0 ? SIDE - 0.05 : -gapA(y) - 0.03);
-      const pb = new PB().add(bellGeo(lo, hi, 0, pv), COAT).add(bellGeo(lo2, hi2, 0.035, pv), LINING);
-      // tepi depan berlis biru tipis (lapisan dalam terlipat keluar) mengikuti celah
-      const edge: V3[] = [];
-      const q = new THREE.Vector2();
-      for (let j = 3; j <= 30; j += 3) { const v = j / 30; BELL.getPoint(v, q); const th = sd * gapA(q.y), y = q.y + 0.02 * v * v; edge.push([Math.sin(th) * q.x * 1.04 - pv[0], y - pv[1], -0.015 + Math.cos(th) * q.x * 0.8 - pv[2] + 0.003]); }
-      pb.add(taper(edge, 0.006, 0.006, 40, 5), LINING);
-      // kancing mantel di dada (kancing perak berpermata biru) + kancing kerah kecil
-      if (sd > 0) {
-        BELL.getPoint(0.36, q);
-        const th = gapA(q.y);
-        pb.add(cyl(0.017, 0.017, 0.008, 14), SILVER, [Math.sin(th) * q.x * 1.04 - pv[0] - 0.004, q.y - pv[1], -0.015 + Math.cos(th) * q.x * 0.8 - pv[2] + 0.008], [PI / 2, 0, 0])
-          .add(oct(0.008), 0x4a8fb8, [Math.sin(th) * q.x * 1.04 - pv[0] - 0.004, q.y - pv[1], -0.015 + Math.cos(th) * q.x * 0.8 - pv[2] + 0.014], Z, 1, "glow");
+    const O: V3 = [0, 0, 0];
+    const body = (inset: number) => coatSurf(20, 30, (v) => { const y = -0.02 + v * 0.51; return { y, r: vR(y), zs: 0.8 }; }, (y) => gapT(y), (y) => TAU - gapT(y), () => 0, () => 0, O, inset);
+    const pb = new PB().add(body(0), COAT).add(body(0.006), LINING);
+    // LAPEL: kerah balik berlapis biru, terlipat keluar di kedua sisi celah dada (segitiga meruncing ke kancing)
+    for (const sd of [-1, 1]) {
+      const pts: V3[] = [];
+      for (let j = 0; j <= 8; j++) { const y = 0.12 + j * 0.04, th = sd * (gapT(y) + 0.06), rr = vR(y) + 0.005; pts.push([Math.sin(th) * rr, y, Math.cos(th) * rr * 0.8 + 0.004]); }
+      pb.add(taper(pts, 0.006, 0.03, 30, 5), LINING);
+      pb.add(taper(pts.map(([x, y, z]) => [x + sd * 0.014, y, z + 0.004] as V3), 0.002, 0.0035, 30, 4), SILVER);
+    }
+    // satu kancing perak berpermata di pinggang (titik jas merapat) + 2 kancing hias di dada
+    { const y = 0.1, th = gapT(y), rr = vR(y); pb.add(cyl(0.016, 0.016, 0.008, 14), SILVER, [Math.sin(th) * rr, y, Math.cos(th) * rr * 0.8 + 0.006], [PI / 2, 0, 0]).add(oct(0.007), 0x4a8fb8, [Math.sin(th) * rr, y, Math.cos(th) * rr * 0.8 + 0.013], Z, 1, "glow"); }
+    // jahitan prinsesa di punggung (garis tipis) → kesan jas berpotongan, bukan tabung polos
+    for (const sd of [-1, 1]) { const pts: V3[] = []; for (let j = 0; j <= 6; j++) { const y = 0.0 + j * 0.075, th = PI + sd * (0.42 - 0.1 * Math.sin((j / 6) * PI)), rr = vR(y) + 0.002; pts.push([Math.sin(th) * rr, y, Math.cos(th) * rr * 0.8]); } pb.add(taper(pts, 0.0028, 0.0028, 20, 4), 0x262833); }
+    // sabuk pinggang jas di punggung (half-belt) berkancing 2
+    pb.add(box(0.15, 0.03, 0.01), 0x1b1d26, [0, 0.075, -vR(0.075) * 0.8 - 0.004]).add(sph(0.008, 8, 6), SILVER, [0.06, 0.075, -vR(0.075) * 0.8 - 0.01]).add(sph(0.008, 8, 6), SILVER, [-0.06, 0.075, -vR(0.075) * 0.8 - 0.01]);
+    BASE.push(pb.build(r.torso));
+  }
+  // ---- rok jas 4 panel di pinggul (y 0 = pinggang)
+  const coatFL = grp(r.hips, 0.1, 0, 0.07), coatFR = grp(r.hips, -0.1, 0, 0.07), coatBL = grp(r.hips, 0.09, 0, -0.08), coatBR = grp(r.hips, -0.09, 0, -0.08);
+  const COAT_P = [coatFL, coatFR, coatBL, coatBR];
+  {
+    // jari-jari rok: dari pinggang (pas badan) melebar halus melewati paha sampai sedikit di atas lutut... di bawah lutut
+    const skR = (v: number) => 0.136 + 0.06 * coatSmo(0, 0.3, v) + 0.075 * v;
+    const zsAt = (v: number) => 0.8 + 0.08 * v;
+    const fold = (v: number) => 0.045 * coatSmo(0.1, 1, v);
+    const gapS = (y: number) => 0.3 + 0.5 * coatSmo(-0.02, -0.5, y);
+    const L = 0.56;
+    const prof = (v: number) => ({ y: 0.02 - v * L, r: skR(v), zs: zsAt(v) });
+    /** ujung bawah: bergelombang lembut, belakang 7 cm lebih panjang */
+    const hemY = (th: number, v: number) => v * v * (-0.07 * (1 - Math.cos(th)) / 2 + 0.012 * Math.sin(th * 7.3));
+    const pieces: [THREE.Group, (y: number) => number, (y: number) => number, number][] = [
+      [coatFL, (y) => gapS(y), () => 1.78, 0],
+      [coatFR, () => -1.78, (y) => -gapS(y), 0],
+      [coatBL, () => 1.62, () => PI + 0.035, 0.004],
+      [coatBR, () => -PI - 0.035, () => -1.62, 0.006],
+    ];
+    for (const [cg, lo, hi, out] of pieces) {
+      const pv: V3 = [cg.position.x, cg.position.y, cg.position.z];
+      const pb = new PB()
+        .add(coatSurf(18, 14, (v) => { const P = prof(v); return { ...P, r: P.r + out }; }, lo, hi, fold, hemY, pv), COAT)
+        .add(coatSurf(18, 14, (v) => { const P = prof(v); return { ...P, r: P.r + out }; }, lo, hi, fold, hemY, pv, 0.006), LINING);
+      // lis biru di tepi depan panel depan (lapisan dalam terlipat keluar)
+      if (cg === coatFL || cg === coatFR) {
+        const sd = cg === coatFL ? 1 : -1, edge: V3[] = [];
+        for (let j = 0; j <= 12; j++) { const v = j / 12, P = prof(v), th = sd * gapS(P.y), rr = P.r * (1 + fold(v) * (Math.sin(th * 11 + 0.6) + 0.5 * Math.sin(th * 5 - 1.1))); edge.push([Math.sin(th) * rr - pv[0], P.y + hemY(th, v) - pv[1], Math.cos(th) * rr * P.zs - pv[2] + 0.003]); }
+        pb.add(taper(edge, 0.007, 0.007, 40, 5), LINING);
       }
-      for (const yy of [0.47]) { const th = sd * 0.75, rr = 0.29; pb.add(cyl(0.011, 0.011, 0.006, 12), 0x3a6a8a, [Math.sin(th) * rr * 1.04 - pv[0], yy - pv[1], -0.015 + Math.cos(th) * rr * 0.8 - pv[2] + 0.006], [PI / 2 - 0.5, 0, 0]); }
       pb.build(cg);
     }
   }
-  // ===== lengan: kanan kemeja gembung + manset ruffle; kiri bersarung tangan hitam
-  // REVISI v46: lengan kemeja menggembung lembut & MENYATU dari bahu (tanpa tutup bulat di bahu), siku tertutup kain,
-  //  lengan bawah kanan menggembung lalu terkumpul di manset ruffle; kiri sarung tangan hitam PANJANG sampai siku.
-  const SLV = [[0.0, 0.068], [0.036, 0.062], [0.056, 0.044], [0.065, 0.012], [0.067, -0.05], [0.064, -0.13], [0.058, -0.22], [0.051, -0.29], [0.047, -0.318]] as const;
-  BASE.push(new PB().add(lathe(SLV, 24), SHIRT).build(r.armR));
-  BASE.push(new PB()
-    .add(sph(0.047, 18, 14), SHIRT, [0, 0, 0])
-    .add(lathe([[0.047, 0.0], [0.055, -0.05], [0.061, -0.12], [0.058, -0.18], [0.046, -0.222], [0.031, -0.243]], 24), SHIRT)
-    .add(new THREE.CylinderGeometry(0.03, 0.047, 0.034, 20, 1, true), SHIRT, [0, -0.258, 0])
-    .add(hring(0.032, 0.0045), BOW2, [0, -0.243, 0], [PI / 2, 0, 0])
-    .build(fores[1]!));
-  BASE.push(new PB().add(lathe(SLV, 24), SHIRT).build(r.armL));
-  new PB()
-    .add(lathe([[0.053, 0.03], [0.054, 0.005], [0.047, -0.035], [0.04, -0.1], [0.034, -0.18], [0.029, -0.25], [0.027, -0.272]], 24), GLOVE)
-    .add(hring(0.053, 0.005), 0x2a2c36, [0, 0.026, 0], [PI / 2, 0, 0])
-    .build(fores[0]!);
+  // ---- LENGAN JAS: bahu natural (kubah lembut menyatu ke badan), lengan hitam sedikit longgar, manset biru terlipat,
+  //  ruffle kemeja putih menyembul di pergelangan kanan; kiri sarung tangan hitam (tangan) di bawah manset.
+  const CSLV = [[0.0, 0.074], [0.04, 0.068], [0.062, 0.05], [0.071, 0.015], [0.07, -0.05], [0.066, -0.13], [0.061, -0.22], [0.056, -0.29], [0.053, -0.322]] as const;
+  BASE.push(new PB().add(lathe(CSLV, 24), COAT).add(taper([[0, 0.07, -0.02], [0, 0.03, -0.068], [0, -0.3, -0.055]], 0.0025, 0.0025, 12, 4), 0x262833).build(r.armR));
+  BASE.push(new PB().add(lathe(CSLV, 24), COAT).add(taper([[0, 0.07, -0.02], [0, 0.03, -0.068], [0, -0.3, -0.055]], 0.0025, 0.0025, 12, 4), 0x262833).build(r.armL));
+  for (const [fo, right] of [[fores[1]!, true], [fores[0]!, false]] as const) {
+    const pb = new PB()
+      .add(sph(0.053, 18, 14), COAT, [0, 0, 0])
+      .add(lathe([[0.054, 0.0], [0.057, -0.05], [0.056, -0.11], [0.052, -0.17], [0.049, -0.19]], 24), COAT)
+      // manset biru terlipat keluar + 2 kancing perak
+      .add(lathe([[0.05, -0.17], [0.06, -0.18], [0.061, -0.215], [0.056, -0.226], [0.046, -0.222]], 24), LINING)
+      .add(hring(0.061, 0.004), SILVER, [0, -0.18, 0], [PI / 2, 0, 0])
+      .add(sph(0.0065, 8, 6), SILVER, [0.062, -0.196, 0.01]).add(sph(0.0065, 8, 6), SILVER, [0.062, -0.21, 0.01]);
+    if (right) pb.add(new THREE.CylinderGeometry(0.03, 0.047, 0.04, 20, 1, true), SHIRT, [0, -0.24, 0]).add(hring(0.032, 0.004), BOW2, [0, -0.258, 0], [PI / 2, 0, 0]);
+    else pb.add(lathe([[0.044, -0.215], [0.036, -0.24], [0.03, -0.265], [0.028, -0.275]], 20), GLOVE);
+    BASE.push(pb.build(fo));
+  }
   // ===== REVISI v46 — celana hitam selutut (sedikit longgar, terkumpul TEPAT di bawah lutut — bukan bola hitam di lutut),
   //  SEPATU BOT PUTIH tinggi berlipat atas & berkancing di sisi luar, sepatu hitam ujung runcing berhak kecil.
   //  Telapak di y −0.488 (lokal betis) → tepat menapak tanah saat berdiri (lihat footGround di update).
@@ -3536,7 +3558,8 @@ function firman(): HeroView {
   // ===== REVISI v46 — SELEMPANG PITA (referensi): dulu satu papan kain putih tebal yang jatuh DI DEPAN paha → menembus
   //  kaki saat berjalan ("kain putih di kaki"). Kini simpul kain di pinggang kiri + 3 pita tipis biru-putih berujung
   //  belah-V yang menjuntai di SISI LUAR paha (tidak memotong kaki), melambai bertingkat.
-  const sash = grp(r.hips, 0.12, 0.0, 0.05);
+  // REVISI v47: selempang menempel di LUAR panel depan-kiri rok jas (ikut ayunan kaki, tidak tertembus paha)
+  const sash = grp(coatFL, 0.05, -0.03, -0.028);
   {
     const ribbon = (pts: V3[], w0: number, w1: number, twist: number) => {
       const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
@@ -3828,6 +3851,7 @@ function firman(): HeroView {
   //  tepi baja gelap tipis, alur tengah, pelindung salib hitam lurus, gagang berbalut, pommel. Tanpa nyala biru tebal.
   const shBlade = sg(fores[1]!, 0, -0.3, 0); shBlade.rotation.x = PI / 2;
   const shIn = grp(shBlade); shIn.rotation.y = PI / 2;
+  const wSword = grp(shIn);
   new PB()
     .add(plate([[-0.03, 0.1], [0.03, 0.1], [0.028, 1.5], [0, 1.64], [-0.028, 1.5]], 0.014, 0.003), 0x07080b)
     .add(plate([[0.026, 0.12], [0.031, 0.12], [0.03, 1.5], [0.001, 1.645], [0, 1.62], [0.025, 1.5]], 0.016, 0.001), 0x30343f)
@@ -3839,8 +3863,64 @@ function firman(): HeroView {
     .add(cyl(0.017, 0.019, 0.24, 12), 0x101117, [0, -0.04, 0])
     .add(hring(0.019, 0.0035), 0x2a2d36, [0, 0.0, 0], [PI / 2, 0, 0]).add(hring(0.019, 0.0035), 0x2a2d36, [0, -0.06, 0], [PI / 2, 0, 0]).add(hring(0.02, 0.0035), 0x2a2d36, [0, -0.12, 0], [PI / 2, 0, 0])
     .add(oct(0.03), 0x0b0c10, [0, -0.18, 0])
-    .build(shIn);
+    .build(wSword);
   const shBladeGlow = glowSprite(0x2f6bff, 1.2, 0); shBladeGlow.position.y = 0.9; shIn.add(shBladeGlow);
+  // ===== REVISI v47 — SENJATA SLIME BERUBAH WUJUD: serangan dasar wujud bayangan kini berganti senjata — PEDANG,
+  //  TOMBAK, SABIT (sabit malaikat maut bersayap), dan TONGKAT TOYA. Tiap senjata tumbuh dari kepalan tangan seperti
+  //  slime hitam yang mengalir (skala memanjang dari genggaman + gumpalan slime menggelembung di tangan), senjata lama
+  //  meleleh masuk dulu ke tangan baru senjata baru keluar → transisi mulus, tidak muncul tiba-tiba.
+  //  Sumbu senjata = +Y lokal shIn, genggaman tangan kanan di y = 0; `WGRIP` = titik genggam tangan kiri.
+  const wScythe = grp(shIn), wSpear = grp(shIn), wStaff = grp(shIn);
+  {
+    const BLK = 0x07080b, EDGE = 0x30343f, SHAFT = 0x0d0e13;
+    // ---- SABIT: gagang panjang, cincin rune biru, bilah melengkung panjang di puncak + "sayap" tulang kecil (malaikat)
+    const sc = new PB()
+      .add(cyl(0.017, 0.019, 1.9, 12), SHAFT, [0, 0.2, 0])
+      .add(oct(0.032), BLK, [0, -0.77, 0]).add(hring(0.021, 0.004), EDGE, [0, -0.7, 0], [PI / 2, 0, 0])
+      .add(hring(0.02, 0.004), RUNE, [0, -0.2, 0], [PI / 2, 0, 0], 1, "glow").add(hring(0.02, 0.004), RUNE, [0, 0.45, 0], [PI / 2, 0, 0], 1, "glow")
+      .add(cyl(0.03, 0.024, 0.12, 12), BLK, [0, 1.1, 0]).add(hring(0.03, 0.005), EDGE, [0, 1.05, 0], [PI / 2, 0, 0]);
+    const outer: [number, number][] = [], inner: [number, number][] = [];
+    for (let i = 0; i <= 12; i++) { const u = i / 12, a = mix(0.15, 2.45, u); outer.push([-Math.sin(a) * 0.5 * (1 + 0.25 * u), 1.1 + Math.cos(a) * 0.32 + 0.1 * Math.sin(u * PI)]); }
+    for (let i = 12; i >= 0; i--) { const u = i / 12, a = mix(0.15, 2.45, u), w = 0.11 * (1 - u) + 0.01; inner.push([-Math.sin(a) * (0.5 * (1 + 0.25 * u) - w), 1.1 + Math.cos(a) * (0.32 - w * 0.7) + 0.1 * Math.sin(u * PI)]); }
+    sc.add(plate([...outer, ...inner], 0.012, 0.003), BLK);
+    // tepi tajam bilah berpendar biru tipis
+    sc.add(taper(inner.map(([x, y]) => [x * 0.995, y, 0] as V3), 0.0035, 0.002, 30, 4), RUNE, Z, Z, 1, "glow");
+    // sayap tulang kecil di pangkal bilah (sisi berlawanan)
+    for (let k = 0; k < 3; k++) sc.add(plate([[0, 0], [0.16 - k * 0.03, 0.05 + k * 0.02], [0.2 - k * 0.04, -0.02 + k * 0.02], [0.03, -0.05]], 0.01, 0.002), k ? EDGE : BLK, [0.03, 1.06 - k * 0.07, 0]);
+    sc.build(wScythe);
+    // ---- TOMBAK: gagang panjang, mata tombak daun lebar bertepi perak + jumbai slime biru
+    new PB()
+      .add(cyl(0.016, 0.018, 1.95, 12), SHAFT, [0, 0.33, 0])
+      .add(oct(0.03), BLK, [0, -0.66, 0])
+      .add(hring(0.02, 0.004), RUNE, [0, 0.0, 0], [PI / 2, 0, 0], 1, "glow").add(hring(0.02, 0.004), RUNE, [0, 0.9, 0], [PI / 2, 0, 0], 1, "glow")
+      .add(cyl(0.028, 0.02, 0.1, 12), BLK, [0, 1.33, 0]).add(hring(0.028, 0.005), EDGE, [0, 1.3, 0], [PI / 2, 0, 0])
+      .add(plate([[0, 1.37], [0.065, 1.5], [0.05, 1.68], [0, 1.88], [-0.05, 1.68], [-0.065, 1.5]], 0.016, 0.004), BLK)
+      .add(plate([[0.06, 1.5], [0.068, 1.5], [0.053, 1.68], [0.002, 1.89], [0, 1.86], [0.046, 1.68]], 0.018, 0.001), EDGE)
+      .add(plate([[-0.06, 1.5], [-0.068, 1.5], [-0.053, 1.68], [-0.002, 1.89], [0, 1.86], [-0.046, 1.68]], 0.018, 0.001), EDGE)
+      .add(box(0.006, 0.4, 0.02), RUNE, [0, 1.6, 0], Z, 1, "glow")
+      .add(cone(0.05, 0.14, 8), 0x10131c, [0, 1.24, 0], [PI, 0, 0]).add(cone(0.035, 0.18, 8), RUNE, [0, 1.2, 0], [PI, 0, 0], 1, "glow")
+      .build(wSpear);
+    // ---- TONGKAT TOYA: batang lurus panjang digenggam di tengah, kedua ujung berselubung perak + cincin rune
+    const st = new PB().add(cyl(0.02, 0.02, 1.9, 12), SHAFT, [0, 0.2, 0]);
+    for (const e of [-0.75, 1.15]) st.add(cyl(0.027, 0.027, 0.14, 12), EDGE, [0, e, 0]).add(hring(0.028, 0.005), RUNE, [0, e + (e > 0 ? -0.09 : 0.09), 0], [PI / 2, 0, 0], 1, "glow").add(oct(0.03), BLK, [0, e + (e > 0 ? 0.09 : -0.09), 0]);
+    for (const y of [-0.35, 0.75]) st.add(hring(0.022, 0.004), EDGE, [0, y, 0], [PI / 2, 0, 0]);
+    st.build(wStaff);
+  }
+  const shBlob = sg(fores[1]!, 0, -0.3, 0);
+  new PB().add(sph(0.06, 14, 10), 0x05060b).add(sph(0.068, 14, 10), RUNE, Z, Z, 1, "glow").build(shBlob);
+  shBlob.scale.setScalar(0.001);
+  const WEAPONS = [wSword, wSpear, wScythe, wStaff];
+  /** genggaman tangan kiri (sumbu senjata) per senjata */
+  const WGRIP = [-0.13, -0.42, -0.5, -0.38];
+  /** senjata tiap jurus 8-langkah: pedang · pedang · tombak · sabit · toya · sabit · tombak · pedang */
+  const W_OF_STEP = [0, 0, 1, 2, 3, 2, 1, 0];
+  /** pose tiap jurus: 0 diagonal · 1 sapuan balik · 2 tusukan tombak · 6 sabetan sabit menyapu · 4 putaran toya · 3 sabit naik melompat · 2 tusukan · 5 hujaman pedang */
+  const SH_POSE = [0, 1, 2, 6, 4, 3, 2, 5];
+  wStaff.position.y = -0.2;
+  let wAim = 0;
+  const wK = [1, 0, 0, 0];
+  let wWant = 0, wIdle = 0;
+  for (let i = 1; i < 4; i++) WEAPONS[i]!.scale.set(0.001, 0.001, 0.001);
   // halaman grimoire bayangan: sigil biru menyala di sampul + RANTAI BIRU melingkari kitab (seperti ilustrasi)
   const shBook = sg(book);
   // REVISI v45: sigil bayangan menempel di SAMPUL DEPAN (ikut terbuka bersama sampul) — dulu melayang di depan kitab
@@ -3858,10 +3938,15 @@ function firman(): HeroView {
   // ===== IK dua tangan: tangan kiri ikut memegang gagang pedang
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _h = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _pole = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
   const GRIP = new THREE.Vector3(0, -0.3, -0.13);
+  let gripY: number | null = null;
   const twoHand = (w: number) => {
     if (w <= 0.001) return;
     r.armR.updateMatrix(); fores[1]!.updateMatrix();
-    _p.copy(GRIP).applyMatrix4(_m.multiplyMatrices(r.armR.matrix, fores[1]!.matrix));
+    if (gripY !== null) {
+      // REVISI v47: titik genggam tangan kiri mengikuti senjata slime aktif (gagang tombak/sabit/toya lebih panjang)
+      shBlade.updateMatrix(); shIn.updateMatrix();
+      _p.set(0, gripY, 0).applyMatrix4(shIn.matrix).applyMatrix4(shBlade.matrix).applyMatrix4(_m.multiplyMatrices(r.armR.matrix, fores[1]!.matrix));
+    } else _p.copy(GRIP).applyMatrix4(_m.multiplyMatrices(r.armR.matrix, fores[1]!.matrix));
     _d.copy(_p).sub(r.armL.position);
     const dist = _d.length(); w *= 1 - sm(0.56, 0.7, dist);
     if (w <= 0.001) return;
@@ -3913,7 +3998,8 @@ function firman(): HeroView {
       shK += ((shOn ? 1 : 0) - shK) * (1 - Math.exp(-10 * Math.max(a.dt, 1 / 240)));
       const shVis = shOn ? shT > 0.5 : shK > 0.5;
       for (const gg of SHD) gg.visible = shVis;
-      cape.visible = capeL.visible = capeR.visible = sash.visible = !shVis;
+      for (const cg of COAT_P) cg.visible = !shVis;
+      sash.visible = !shVis;
       hairG.visible = !shVis;
       for (const o of BASE) o.visible = !shVis;
       baseFace.setVisible(!shVis); shFace.setVisible(shVis);
@@ -3964,7 +4050,7 @@ function firman(): HeroView {
         r.head.rotation.x = -0.2;
       } else if (a.k >= 0 && sword) {
         // REVISI 6 jurus pedang: diagonal → sapuan balik → tusukan menerjang → tebasan naik melompat → putaran ganda → hujaman melompat
-        const k = a.k, s = duo ? (a.step % 3) * 2 + 1 : shOn ? ((st.shadow?.odT ?? 0) > 0 ? [0, 1, 2, 5, 4, 3, 2, 5][a.step % 8]! : [0, 1, 4, 2][a.step % 4]!) : a.step % 6, wind = sm(0, 0.25, k), cut = sm(0.18, 0.55, k), rec = sm(0.65, 1, k), hold = 1 - rec;
+        const k = a.k, s = duo ? (a.step % 3) * 2 + 1 : shOn ? SH_POSE[a.step % 8]! : a.step % 6, wind = sm(0, 0.25, k), cut = sm(0.18, 0.55, k), rec = sm(0.65, 1, k), hold = 1 - rec;
         if (s === 0) {
           r.armR.rotation.set(mix(-2.7, -0.55, cut) - wind * 0.15, 0, mix(0.15, 0.8, cut)); fores[1]!.rotation.set(mix(-0.7, -0.45, cut), 0, mix(0.2, 0.5, cut));
           r.torso.rotation.set(mix(-0.15, 0.32, cut), mix(0.55, -0.45, cut), 0); r.hips.rotation.y = mix(0.2, -0.2, cut);
@@ -3995,6 +4081,14 @@ function firman(): HeroView {
           r.torso.rotation.set(0.28, 0.3, 0);
           r.legL.rotation.set(-0.45, 0, 0.3); r.legR.rotation.set(0.45, 0, -0.3); shins[0]!.rotation.x = 0.5; shins[1]!.rotation.x = 0.5;
           r.body.position.y += Math.sin(cut * PI) * 0.18 - 0.06;
+        } else if (s === 6) {
+          // REVISI v47 — SABETAN SABIT: sabit digenggam DUA tangan, ditarik dari belakang-kanan menyapu lebar ke kiri
+          //  setinggi pinggang (gerak menuai malaikat maut), kuda-kuda lebar & rendah, badan memutar penuh
+          r.armR.rotation.set(mix(-0.9, -1.2, cut), 0, mix(1.1, -0.15, cut)); fores[1]!.rotation.set(mix(-1.0, -0.35, cut), 0, mix(0.4, -0.1, cut));
+          r.armL.rotation.set(-1.0, 0, 0.6); fores[0]!.rotation.set(-0.7, 0, 0);
+          r.torso.rotation.set(0.22, mix(1.0, -1.0, cut) - wind * 0.15, 0); r.hips.rotation.y = mix(0.45, -0.45, cut);
+          r.legL.rotation.set(-0.55 * hold, 0, 0.28); r.legR.rotation.set(0.45 * hold, 0, -0.28); shins[0]!.rotation.x = 0.6 * hold; shins[1]!.rotation.x = 0.45 * hold;
+          r.body.position.y -= 0.14 * hold;
         } else {
           // hujaman melompat: pedang terangkat tinggi dua tangan → menghantam tanah
           const up = sm(0, 0.4, k), dn = sm(0.4, 0.6, k);
@@ -4072,14 +4166,6 @@ function firman(): HeroView {
           r.armR.rotation.set(-1.4, 0, -0.6); fores[1]!.rotation.set(-0.2, 0, 0);
           r.head.rotation.x = -0.15; r.torso.rotation.x = -0.1;
           shFree = true; shBook = 3;
-        } else if (a.k >= 0 && a.step % 4 === 3 && SHS.odT <= 0) {
-          // serangan ke-4: Kitab Vanitas didorong ke depan → gelombang energi; pedang diayun ke belakang
-          const k = sm(0.1, 0.45, a.k);
-          r.armL.rotation.set(mix(-0.8, -1.65, k), 0, mix(0.4, 0.1, k)); fores[0]!.rotation.set(mix(-1.0, -0.1, k), 0, 0);
-          r.armR.rotation.set(-0.35, 0, 0.95); fores[1]!.rotation.set(-0.4, 0, 0.4);
-          r.torso.rotation.set(0.12, mix(0.35, -0.3, k), 0);
-          r.legL.rotation.x = -0.55 * k; shins[0]!.rotation.x = 0.5 * k; r.legR.rotation.x = 0.4 * k;
-          shFree = true; shBook = 1;
         } else if (a.k < 0 && !sb && !jet && !grim) {
           // REVISI v42 — sikap SIAGA wujud bayangan (seperti ilustrasi): pedang hitam dipegang SATU tangan di samping,
           //  bilah menunjuk serong ke bawah-depan; tangan kiri terangkat memegang Kitab Vanitas berantai biru.
@@ -4092,7 +4178,36 @@ function firman(): HeroView {
       }
       // pedang siaga: bilah diputar menunjuk serong ke bawah-depan (bukan teracung di depan wajah)
       shDown += (shIdle - shDown) * (1 - Math.exp(-12 * Math.max(a.dt, 1 / 240)));
-      shBlade.rotation.set(PI / 2 + 0.27 * PI * shDown, 0, -0.2 * shDown);
+      // ---- REVISI v47: SENJATA SLIME BERUBAH — tiap jurus memilih senjatanya; senjata lama meleleh masuk ke kepalan
+      //  (skala memendek ke genggaman), gumpalan slime menggelembung di tangan, lalu senjata baru MENGALIR keluar
+      //  dengan sedikit pantulan elastis. Diam ±0,9 dtk → kembali ke pedang (sikap siaga).
+      {
+        const dt = Math.max(a.dt, 1 / 240);
+        if (shOn && a.k >= 0) { wWant = W_OF_STEP[a.step % 8]!; wIdle = 0; }
+        else if ((wIdle += dt) > 0.9) wWant = 0;
+        let others = 0;
+        for (let i = 0; i < 4; i++) {
+          if (i === wWant) continue;
+          wK[i] = Math.max(0, wK[i]! - dt * 11);
+          others = Math.max(others, wK[i]!);
+        }
+        if (others < 0.3) wK[wWant] = Math.min(1, wK[wWant]! + dt * 8);
+        let blob = 0;
+        for (let i = 0; i < 4; i++) {
+          const e = sm3(wK[i]!), W = WEAPONS[i]!;
+          W.visible = e > 0.01;
+          const wob = 1 + 0.14 * Math.sin(e * PI) * (i === wWant ? 1 : 0);
+          W.scale.set(0.3 + 0.7 * e, Math.max(0.001, e * wob), 0.3 + 0.7 * e);
+          blob = Math.max(blob, Math.sin(e * PI));
+        }
+        shBlob.visible = shVis && blob > 0.02;
+        shBlob.scale.setScalar(0.4 + blob * 1.1);
+        // arah senjata: tombak saat menusuk diarahkan sejajar lengan (ke depan), bukan tegak ke atas
+        const sp = shOn && a.k >= 0 ? SH_POSE[a.step % 8]! : -1;
+        const aimT = sp === 2 && wWant === 1 ? 1.25 * sm(0.1, 0.4, a.k) : 0;
+        wAim += (aimT - wAim) * (1 - Math.exp(-18 * dt));
+      }
+      shBlade.rotation.set(PI / 2 + 0.27 * PI * shDown + wAim, 0, -0.2 * shDown);
       // ---- REVISI PENCABUTAN PEDANG: pedang diangkat tinggi ke langit (pilar air meledak), lalu diturunkan ke kuda-kuda
       const drawU = sword && !duo ? FIRMAN.sword.dur - st.swordT : 9;
       if (drawU < 0.85 && a.k < 0 && !jet && !grim && hug <= 0) {
@@ -4132,6 +4247,7 @@ function firman(): HeroView {
       first = false;
       // dua tangan memegang gagang pedang (IK lengan kiri)
       twoW += ((sword && hug <= 0 && !jet && !shFree ? 1 : 0) - twoW) * (1 - Math.exp(-14 * Math.max(a.dt, 1 / 240)));
+      gripY = shOn ? mix(WGRIP[0]!, WGRIP[wWant]!, sm3(wK[wWant]!)) + (wWant === 3 ? -0.2 : 0) * sm3(wK[3]!) : null;
       twoHand(twoW);
       book.position.set(bx, by, bz);
       // REVISI v45: saat tertutup kitab diputar ¼ agar sampul depan menghadap depan; saat membuka putaran itu hilang
@@ -4181,13 +4297,20 @@ function firman(): HeroView {
       // mantel & pita berkibar mengikuti gerak / ayunan pedang
       swingT = a.k >= 0 ? Math.min(1, swingT + a.dt * 6) : Math.max(0, swingT - a.dt * 2);
       const flap = Math.sin(t * 1.5) * 0.05 + Math.sin(t * 3.1 + ph) * 0.04 * mv;
-      cape.rotation.set(0.1 + mv * 0.5 + flap + (jet ? 0.35 : 0) + swingT * 0.3, 0, Math.sin(t * 0.9) * 0.04 - sw * 0.06);
-      capeL.rotation.set(0.04 + mv * 0.35 + flap * 0.8 + swingT * 0.22, 0, 0.05 + mv * 0.08 + swingT * 0.1);
-      capeR.rotation.set(0.04 + mv * 0.35 + flap * 0.8 + swingT * 0.22, 0, -0.05 - mv * 0.08 - swingT * 0.1);
+      // REVISI v47: rok jas — panel depan ikut kaki yang MAJU, panel belakang ikut kaki yang MUNDUR (+ kibaran saat
+      //  berlari/menebas); sedikit mekar ke samping saat kuda-kuda lebar → kain tidak pernah tertembus paha
+      {
+        const kick = 0.85;
+        for (const [cg, leg, front, sd] of [[coatFL, r.legL, true, 1], [coatFR, r.legR, true, -1], [coatBL, r.legL, false, 1], [coatBR, r.legR, false, -1]] as const) {
+          const lx = leg.rotation.x, lz = leg.rotation.z;
+          const rx = front ? Math.min(0, lx) * kick - 0.03 - mv * 0.04 - swingT * 0.04 : Math.max(0, lx) * kick + 0.05 + mv * 0.22 + flap * 0.6 + swingT * 0.12 + (jet ? 0.2 : 0);
+          cg.rotation.set(rx, 0, sd * (Math.max(0, sd * lz) * 0.9 + 0.02 + mv * 0.03));
+        }
+      }
       // REVISI v41: jubah kain utuh — miring sedikit saja (panel depan tidak menembus kaki), sisanya kibaran per-vertex
-      sCape.rotation.set(0.03 + mv * 0.07 + flap * 0.25 + swingT * 0.05, 0, Math.sin(t * 0.9) * 0.02 - sw * 0.03); sCapeL.rotation.copy(capeL.rotation); sCapeR.rotation.copy(capeR.rotation);
+      sCape.rotation.set(0.03 + mv * 0.07 + flap * 0.25 + swingT * 0.05, 0, Math.sin(t * 0.9) * 0.02 - sw * 0.03); sCapeL.rotation.set(0.04 + mv * 0.35 + flap * 0.8 + swingT * 0.22, 0, 0.05 + mv * 0.08 + swingT * 0.1); sCapeR.rotation.set(sCapeL.rotation.x, 0, -sCapeL.rotation.z);
       if (shVis) coat.update(t, mv, swingT, SHS?.atomic ? 1 : SHS && SHS.odT > 0 ? 0.45 : 0);
-      sash.rotation.set(0.1 + mv * 0.7 + Math.sin(t * 2.3) * 0.1 + swingT * 0.4, 0, Math.sin(t * 1.6) * 0.12);
+      sash.rotation.set(0.04 + mv * 0.3 + Math.sin(t * 2.3) * 0.06 + swingT * 0.2, 0, 0.06 + Math.abs(Math.sin(t * 1.6)) * 0.08);
       aura.material.opacity = sword ? 0.18 : grim ? 0.22 : jet ? 0.3 : 0;
       // REVISI v46 — PIJAK TANAH (bug Firman tenggelam, normal & Shadow): pose jongkok/serang/idle menurunkan badan tanpa
       //  menekuk kaki cukup → sol sepatu masuk ke tanah. Setelah semua pose dihitung, ukur titik tumit & ujung sepatu
