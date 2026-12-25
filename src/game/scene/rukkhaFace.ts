@@ -67,13 +67,38 @@ type Ctx = CanvasRenderingContext2D;
 export interface FaceStyle { iris: [string, string, string, string]; ring: string; glow: string; pupil: string; leaf: boolean; lash: string; lash2: string;
   brow: string; brow2: string; blush: number; male: boolean; mouth: string; w: number; h: number;
   /** REVISI v16 (opsional): posisi mata (x, y kepala) & ukuran iris — default = nilai lama (dipakai Firman). */
-  ex?: number; ey?: number; irx?: number; iry?: number }
+  ex?: number; ey?: number; irx?: number; iry?: number;
+  /** REVISI v42 (opsional): warna iris & pendar untuk mata sisi +X (mata KIRI karakter) — beda warna tiap mata. */
+  iris2?: [string, string, string, string]; ring2?: string; glow2?: string; pupil2?: string;
+  /** REVISI v42 (opsional): pendar mata menyala di luar kelopak (sisi −X / +X). */
+  aura?: string; aura2?: string }
 export const RUKKHA_STYLE: FaceStyle = { iris: ["#0b4f31", "#178a4c", "#3fcf6e", "#b8ffc9"], ring: "rgba(6,52,30,0.9)", glow: "rgba(170,255,190,0.55)", pupil: "#03291a", leaf: true,
   lash: "#26332d", lash2: "#4d5d54", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.17, male: false, mouth: "#c97a78", w: 130, h: 134, ex: 0.05, ey: -0.015, irx: 68, iry: 88 }; // REVISI: mata lebih anggun (tidak terlalu besar), rona tipis
 export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff", "#c9f2ff"], ring: "rgba(8,22,70,0.95)", glow: "rgba(150,225,255,0.6)", pupil: "#04112e", leaf: false,
   lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
+/** REVISI v42 — wajah Firman WUJUD BAYANGAN: mata kanan (−X) BIRU MENYALA, mata kiri (+X) MERAH darah, alis tajam. */
+export const FIRMAN_SHADOW_STYLE: FaceStyle = { ...FIRMAN_STYLE,
+  iris: ["#0b3fb8", "#2f8cff", "#8fd6ff", "#f2fbff"], ring: "rgba(10,40,140,0.95)", glow: "rgba(200,240,255,0.9)", pupil: "#0a2a8a",
+  iris2: ["#4a0008", "#a3101e", "#ff3346", "#ffc2c8"], ring2: "rgba(70,0,10,0.95)", glow2: "rgba(255,150,160,0.6)", pupil2: "#2a0004",
+  aura: "rgba(90,170,255,0.55)", aura2: "rgba(255,40,60,0.28)", blush: 0.03 };
 let ST: FaceStyle = RUKKHA_STYLE;
 function eye(x: Ctx, cx: number, cy: number, s: number, closed: boolean) {
+  // REVISI v42: mata sisi +X memakai warna kedua bila ada (heterokromia wujud bayangan)
+  if (s > 0 && ST.iris2 && !closed) {
+    const keep = ST;
+    const { iris2, aura2, ...rest } = keep;
+    ST = { ...rest, iris: iris2!, ring: keep.ring2 ?? keep.ring, glow: keep.glow2 ?? keep.glow, pupil: keep.pupil2 ?? keep.pupil };
+    if (aura2) ST.aura = aura2; else delete ST.aura;
+    eye(x, cx, cy, s, closed);
+    ST = keep;
+    return;
+  }
+  // pendar menyala di sekitar mata (di bawah garis kelopak)
+  if (ST.aura && !closed) {
+    const ag = x.createRadialGradient(cx, cy, 10, cx, cy, ST.w * 1.5);
+    ag.addColorStop(0, ST.aura); ag.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = ag; x.beginPath(); x.ellipse(cx, cy, ST.w * 1.55, ST.h * 1.1, 0, 0, Math.PI * 2); x.fill();
+  }
   // s = +1 mata kanan layar (sisi kiri karakter), −1 kiri; sudut luar = cx + s*w
   const w = ST.w, h = ST.h, LASH = ST.lash, LASH2 = ST.lash2;
   x.save();
@@ -206,7 +231,7 @@ function elfEar() {
   return g;
 }
 
-export interface RukkhaFace { setBlink(open: boolean): void }
+export interface RukkhaFace { setBlink(open: boolean): void; setVisible(v: boolean): void }
 /** Tengkorak HD halus (segmen tinggi) + telinga elf berbentuk daun, ditambahkan ke PB kepala (material toon + garis tinta). */
 export function addRukkhaSkull(hd: PB, skin: number, ears = true, earScale = 0.72, slim = false) {
   hd.add(skullGeometry(slim), skin);
@@ -226,5 +251,9 @@ export function addRukkhaFace(head: THREE.Object3D, st: FaceStyle = RUKKHA_STYLE
     const me = new THREE.Mesh(geo, m); me.renderOrder = 2; me.userData["noOutline"] = true; head.add(me); return me;
   };
   const open = mk(false), shut = mk(true); shut.visible = false;
-  return { setBlink(o: boolean) { open.visible = o; shut.visible = !o; } };
+  let vis = true, op = true;
+  return {
+    setBlink(o: boolean) { op = o; open.visible = vis && o; shut.visible = vis && !o; },
+    setVisible(v: boolean) { vis = v; open.visible = v && op; shut.visible = v && !op; },
+  };
 }
