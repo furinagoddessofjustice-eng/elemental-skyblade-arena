@@ -877,6 +877,7 @@ function Scene({
       const SQ = FIRMAN_SHADOW.ult;
       // langit gelap gulita sesaat sebelum meledak, kilat biru saat meledak
       const darkK = at ? (at.t < SQ.dome ? Math.min(1, at.t / SQ.dome) ** 1.5 : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6) : 0;
+      shadowSky.ult = shCam.current;
       shadowSky.dark += (darkK - shadowSky.dark) * (1 - Math.exp(-6 * dt));
       shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / SQ.blast) : 0;
       if (shCam.current > 0.002) {
@@ -887,10 +888,15 @@ function Scene({
           far = u * u * (3 - 2 * u);
         // REVISI v47: saat meledak kamera menyorot dari ±1,2 km & lebih tinggi → seluruh zona Uruk + kubah gelombang
         //  kejut + berkas cahaya ke langit terlihat utuh (dulu 500 m → ledakan memenuhi satu layar)
-        const D = 170 + 1000 * far,
-          H = 95 + 430 * far;
+        // REVISI v48: kamera ulti DIDEKATKAN & DIRENDAHKAN (dulu 1,17 km / 525 m terlalu jauh & tinggi): sorot dari
+        //  ±900 m setinggi ±140 m menengadah ke awan jamur; ikut naik perlahan mengikuti tudung jamur yang membubung
+        const up = at && at.t > SQ.dome ? Math.min(1, (at.t - SQ.dome) / SQ.blast) : 0,
+          upK = up * up * (3 - 2 * up);
+        const gy0 = at ? Math.max(0, Math.min(at.y, 40)) : 0;
+        const D = 170 + 730 * far,
+          H = gy0 + 95 + 45 * far + 110 * upK;
         shPos.set(ax + Math.sin(ca.yaw) * D, H, az + Math.cos(ca.yaw) * D);
-        shLook.set(ax, 25 + 175 * far, az);
+        shLook.set(ax, gy0 + 25 + 235 * far + 190 * upK, az);
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
         c.lookAt(cineLook);
