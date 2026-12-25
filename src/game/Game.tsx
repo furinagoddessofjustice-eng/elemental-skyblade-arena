@@ -654,6 +654,7 @@ function Scene({
   const xcam = useRef(0);
   /** REVISI v38: kamera Azure Atomic (mundur jauh agar kubah & ledakan seluas Uruk terlihat utuh) */
   const shCam = useRef(0);
+  const shYaw = useRef<number | null>(null);
   const shWarm = useRef(false);
   const shPos = useMemo(() => new THREE.Vector3(), []);
   const shLook = useMemo(() => new THREE.Vector3(), []);
@@ -872,34 +873,62 @@ function Scene({
     // REVISI v38 — I Am... Azure Atomic: kamera naik & mundur jauh; saat meledak menyorot dari jauh (ledakan seluas Uruk)
     {
       const at = game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
-      shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.8 : 2.4) * dt));
+      // REVISI v50: kembali ke Shadow lebih pelan & lembut (2,4 → 1,5) — awan jamur memudar bersamaan
+      shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.8 : 1.5) * dt));
       const moonOn = game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
       shadowSky.k += ((moonOn ? 1 : 0) - shadowSky.k) * (1 - Math.exp(-(moonOn ? 1.4 : 2.2) * dt));
       const SQ = FIRMAN_SHADOW.ult;
-      // langit gelap gulita sesaat sebelum meledak, kilat biru saat meledak
+      // langit gelap sesaat sebelum meledak, kilat biru saat meledak
       const darkK = at ? (at.t < SQ.dome ? Math.min(1, at.t / SQ.dome) ** 1.5 : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6) : 0;
       shadowSky.ult = shCam.current;
       shadowSky.dark += (darkK - shadowSky.dark) * (1 - Math.exp(-6 * dt));
       shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / SQ.blast) : 0;
       if (shCam.current > 0.002) {
         const w = shCam.current * shCam.current * (3 - 2 * shCam.current);
-        const ax = at ? at.x : p.x,
-          az = at ? at.z : p.z;
-        // REVISI v49 — KAMERA ULTI DIATUR ULANG: dulu mundur 170 → 900 m hanya dalam 0,7 dtk (tersentak) & terlalu
-        //  jauh. Kini mundur MULUS 1,5 dtk (mulai 1,2 dtk sebelum DUAR) ke ±520–600 m, kamera RENDAH (±60–90 m di atas
-        //  tanah) & MENENGADAH ±17° → seluruh awan jamur (setinggi ±500 m, selebar barier) + gelombang kejut menyapu
-        //  kota di bawahnya terlihat utuh dalam satu bingkai sinematik (FOV ulti dilebarkan +10°).
-        const sm = (a0: number, a1: number, v: number) => {
-          const k = Math.min(1, Math.max(0, (v - a0) / (a1 - a0)));
-          return k * k * (3 - 2 * k);
-        };
-        const far = at ? sm(SQ.dome - 1.2, SQ.dome + 0.3, at.t) : 1;
-        const upK = at ? sm(SQ.dome, SQ.dome + SQ.blast, at.t) : 0;
-        const gy0 = at ? Math.max(0, Math.min(at.y, 40)) : 0;
-        const D = 150 + 370 * far + 80 * upK,
-          H = gy0 + 60 + 25 * upK;
-        shPos.set(ax + Math.sin(ca.yaw) * D, H, az + Math.cos(ca.yaw) * D);
-        shLook.set(ax, gy0 + 30 + 90 * far + 150 * upK, az);
+        // REVISI v50 — KAMERA ULTI DARI ATAS (dulu rendah & menengadah dari bawah):
+        //  (1) pelepasan barier: sudut atas ±40° dekat Shadow, (2) ±1,2 dtk sebelum DUAR mundur & NAIK mulus ke ±600 m
+        //  di atas tanah menunduk ±38° → kubah barier, awan jamur (±500 m) & gelombang kejut terlihat utuh,
+        //  (3) posisi kamera DIKUNCI di dalam peta (r ≤ 860 m) & arah pandang selalu ke dalam peta → tidak pernah
+        //  melihat tepi dunia, (4) saat skill selesai pose terakhir DIBEKUKAN lalu kamera meluncur mulus kembali
+        //  ke Shadow (dulu titik pandang & jarak melompat seketika = "ceket").
+        if (at) {
+          const sm = (a0: number, a1: number, v: number) => {
+            const k = Math.min(1, Math.max(0, (v - a0) / (a1 - a0)));
+            return k * k * (3 - 2 * k);
+          };
+          const ax = at.x,
+            az = at.z,
+            gy0 = Math.max(0, Math.min(at.y, 40));
+          const far = sm(SQ.dome - 1.3, SQ.dome + 0.35, at.t),
+            upK = sm(SQ.dome, SQ.dome + SQ.blast, at.t),
+            open0 = sm(0, 1.0, at.t);
+          // arah kamera: arah pandang pemain, dibelokkan supaya kamera berada di sisi TEPI peta & menatap ke pusat
+          let yaw = ca.yaw;
+          const rc = Math.hypot(ax, az);
+          if (rc > 120) {
+            const out = Math.atan2(ax, az); // arah keluar dari pusat peta
+            let dy = out - yaw;
+            dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            const pull = Math.min(1, (rc - 120) / 380) * 0.85;
+            yaw += dy * pull;
+          }
+          if (shYaw.current == null) shYaw.current = yaw;
+          let dyw = yaw - shYaw.current;
+          dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
+          shYaw.current += dyw * (1 - Math.exp(-2 * dt));
+          const L = 40 + 100 * open0 + 420 * far + 40 * upK,
+            H = gy0 + 35 + 85 * open0 + 480 * far + 60 * upK;
+          let px = ax + Math.sin(shYaw.current) * L,
+            pz = az + Math.cos(shYaw.current) * L;
+          const rp = Math.hypot(px, pz),
+            RMAX = 860;
+          if (rp > RMAX) {
+            px *= RMAX / rp;
+            pz *= RMAX / rp;
+          }
+          shPos.set(px, H, pz);
+          shLook.set(ax, gy0 + 6 + 40 * far + 170 * upK, az);
+        } else shYaw.current = null;
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
         c.lookAt(cineLook);
