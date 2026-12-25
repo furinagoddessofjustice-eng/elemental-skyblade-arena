@@ -51,6 +51,7 @@ import {
   updateChapterBgm,
   stopGameplayMusic,
   updateUrukAmbience,
+  prepareSfx,
 } from "./audio";
 import { useSettings } from "./settings";
 import { useHud } from "./store";
@@ -870,11 +871,12 @@ function Scene({
         c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
       }
     } else lobS.init = false;
-    // REVISI v38 — I Am... Azure Atomic: kamera naik & mundur jauh; saat meledak menyorot dari jauh (ledakan seluas Uruk)
+    // REVISI v53 — I Am... Obsidian Blue Atomic: kamera rendah dekat Shadow, mendongak saat cahaya menyebar seluas barier
     {
       const at = game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
       // REVISI v50: kembali ke Shadow lebih pelan & lembut (2,4 → 1,5) — awan jamur memudar bersamaan
-      shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.8 : 1.5) * dt));
+      // REVISI v53: masuk ke kamera ulti lebih lembut (1,8 → 1,25) → transisi saat barier mulai keluar tidak tersentak
+      shCam.current += ((at ? 1 : 0) - shCam.current) * (1 - Math.exp(-(at ? 1.25 : 1.5) * dt));
       const moonOn = game.phase === "playing" && game.active === SHADOW_HERO && !!game.firman.shadow?.on;
       shadowSky.k += ((moonOn ? 1 : 0) - shadowSky.k) * (1 - Math.exp(-(moonOn ? 1.4 : 2.2) * dt));
       const SQ = FIRMAN_SHADOW.ult;
@@ -925,7 +927,9 @@ function Scene({
           //  ±115 m di atas kota), (4) pandangan MENDONGAK ke atas mengikuti pilar cahaya yang melesat ke langit.
           const dolly = sm(0.15, 2.2, at.t);
           const orbit = at.t * 0.06 - 0.12;
-          const Lw = mix(9, 75, dolly) + 130 * far + 15 * upK; // ≤ 220 m dari pusat ledakan
+          // REVISI v53 — kamera TETAP DEKAT & RENDAH (≤ ±95 m dari Shadow, dulu ±220 m) lalu MENDONGAK saat DUAR →
+          //  layar terisi kubah cahaya & langit, cakrawala/padang pasir di luar Uruk tidak ikut tersorot.
+          const Lw = mix(9, 58, dolly) + 30 * far + 6 * upK; // ≤ 95 m dari pusat ledakan
           let px = ax + Math.sin(shYaw.current + orbit) * Lw,
             pz = az + Math.cos(shYaw.current + orbit) * Lw;
           // di dalam Uruk: kamera dikunci di dalam tembok kota (tidak pernah keluar ke area kosong)
@@ -945,15 +949,16 @@ function Scene({
           }
           const sy = Math.max(gy0, at.y) + 1.6;
           // tinggi kamera RENDAH dekat tanah sepanjang ulti
-          let H = mix(sy + 0.6, gy0 + 9, dolly) + 5 * far + 3 * upK;
+          let H = mix(sy + 0.6, gy0 + 7, dolly) + 3 * far + 2 * upK;
           // jangan menembus tanah / tembok kota
           const gnd = Math.max(gy0, urukGroundY(px, pz));
           const inCity = Math.hypot(px - URUK_CX, pz - URUK_CZ) < URUK_WALL_R + 25;
           H = Math.max(H, gnd + (inCity ? 6 : 2.2));
           shPos.set(px, H, pz);
           // titik pandang naik mengikuti puncak pilar yang melesat ke langit (kamera mendongak)
-          const pillarUp = sm(SQ.dome, SQ.dome + 0.9, at.t);
-          shLook.set(ax, mix(sy + 0.4, gy0 + 40, dolly) + 30 * far + 420 * pillarUp + 80 * upK, az);
+          // REVISI v53: mendongak MULUS mengikuti cahaya yang menyebar (sudut ±55°, dulu ±80° mengejar pilar ke langit)
+          const lightUp = sm(SQ.dome - 0.2, SQ.dome + 1.1, at.t);
+          shLook.set(ax, mix(sy + 0.4, gy0 + 22, dolly) + 14 * far + 110 * lightUp + 15 * upK, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
@@ -1285,6 +1290,8 @@ function Scene({
     if (!shWarm.current && !lobby && game.active === SHADOW_HERO && game.phase === "playing") {
       shWarm.current = true;
       guard("shadow-warm", () => shadowFx.prewarm((o) => gl.compile(o, c, scene)));
+      // REVISI v53: bunyi barier & DUAR di-render ke buffer dari awal → tidak tersendat saat ulti dipakai
+      guard("shadow-sfx", () => prepareSfx(["shadow_barrier", "shadow_nuke"]));
     }
     // REVISI PERFORMA (audit WebGL): di lobby SELURUH grup entitas tempur (pool monster, rig bos, senjata, efek)
     //  disembunyikan & tidak di-update. Dulu `!lobby || enemies.length === 0` selalu TRUE di lobby → ±500 draw call
