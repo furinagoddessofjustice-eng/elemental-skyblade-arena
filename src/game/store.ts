@@ -79,6 +79,8 @@ export interface Hud {
   shadowCd: number;
   shadowAir: boolean;
   shadowMist: number;
+  /** REVISI v41: jeda skill C (Abyssal Bloodthorn) */
+  shadowCCd: number;
   gameHour: number;
   plunge: boolean;
   envLabel: string;
@@ -156,6 +158,7 @@ export const useHud = create<Hud>(() => ({
   shadowCd: 0,
   shadowAir: false,
   shadowMist: 0,
+  shadowCCd: 0,
   gameHour: -1,
   plunge: false,
   envLabel: "",
