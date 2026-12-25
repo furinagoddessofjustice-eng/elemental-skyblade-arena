@@ -127,6 +127,12 @@ export interface BodyLook {
   armW?: number;
   /** REVISI (opsional): pengali lebar pinggang badan perempuan (default 1) → pinggang ramping. */
   waist?: number;
+  /** REVISI v46 (opsional, dipakai Firman): ANATOMI NATURAL — tanpa bola sendi menonjol. Bahu, lengan atas, siku,
+   *  lengan bawah, paha, lutut & betis dibuat dari profil putar yang menyambung mulus (deltoid → lengan → siku → pergelangan,
+   *  paha → lutut → betis → mata kaki), tangan bertelapak + jari, kaki tanpa sepatu bawaan (sepatu dibuat pemakai). */
+  natural?: boolean;
+  /** REVISI v46 (opsional): warna tangan KIRI (mis. sarung tangan hitam) — default = hand */
+  handL?: number;
 }
 /** Sendi tambahan bila `jointed`: lengan bawah (pangkal di siku, y −0.3) & betis (pangkal di lutut, y −0.43). Urutan [kiri, kanan]. */
 export interface Joints { fore: THREE.Group[]; shin: THREE.Group[] }
@@ -149,13 +155,47 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
   const ap = r.armL.position, sx = Math.abs(ap.x) || 0.2, sy = ap.y || 0.44;
   const sh = new PB();
   for (const s of [-1, 1]) {
+    if (c.natural) {
+      // REVISI v46: trapezius melandai halus dari leher → bahu (tanpa bola bahu); deltoid ikut lengan (lihat di bawah)
+      sh.add(taper([[s * 0.03, sy + 0.07, -0.006], [s * (sx * 0.5), sy + 0.045, -0.006], [s * (sx * 0.86), sy + 0.02, -0.002]], 0.04 * w, 0.044 * w, 14, 14), arm);
+      continue;
+    }
     sh.add(taper([[s * 0.035, sy + 0.06, -0.004], [s * (sx * 0.55), sy + 0.035, -0.004], [s * (sx * 0.92), sy + 0.005, 0]], 0.042 * w, 0.05 * w, 12, 14), arm)
       .add(sph(0.06 * w, 18, 14), arm, [s * (sx * 0.84), sy - 0.004, 0], Z, [1.15, 0.92, f ? 0.82 : 0.88]);
   }
   sh.build(r.torso as THREE.Group);
   tp.build(r.torso as THREE.Group);
   const joints: Joints = { fore: [], shin: [] };
+  /** REVISI v46: tangan alami — telapak pipih, 4 jari sedikit menekuk, ibu jari di depan (bukan bola) */
+  const handPB = (pb: PB, col: number, sd: number, y: number) => {
+    pb.add(sph(0.03, 16, 12), col, [0, y, 0.002], Z, [0.62, 1.3, 1.05])
+      .add(sph(0.026, 12, 10), col, [0, y + 0.03, 0.0], Z, [0.7, 0.8, 1.0]);
+    for (let i = 0; i < 4; i++) {
+      const zz = 0.019 - i * 0.0125, ln = i === 1 ? 0.03 : i === 3 ? 0.022 : 0.027;
+      pb.add(capsule(0.0072, ln, 6), col, [-sd * 0.004, y - 0.045 - ln * 0.35, zz], [0.06 - i * 0.04, 0, -sd * 0.22]);
+    }
+    pb.add(capsule(0.0085, 0.024, 6), col, [-sd * 0.012, y - 0.008, 0.026], [0.7, 0, -sd * 0.5]);
+    return pb;
+  };
   for (const a of [r.armL, r.armR]) {
+    if (c.jointed && c.natural) {
+      const sd = a === r.armL ? 1 : -1;
+      // lengan atas: deltoid membulat lembut menyatu ke lengan, menyempit ke siku
+      new PB()
+        .add(lathe([[0.0, 0.06], [0.03, 0.054], [0.046, 0.036], [0.053, 0.008], [0.052, -0.04], [0.047, -0.12], [0.041, -0.21], [0.037, -0.28], [0.036, -0.31]].map((p) => [p[0]! * w, p[1]!] as [number, number]), 22), arm)
+        .build(a as THREE.Group);
+      const fore = new THREE.Group();
+      fore.position.set(0, -0.3, 0);
+      a.add(fore);
+      // lengan bawah: siku seukuran lengan (tidak menonjol), otot lengan bawah, pergelangan ramping, tangan bertelapak
+      handPB(new PB()
+        .add(sph(0.0365 * w, 18, 14), arm, [0, 0, 0])
+        .add(lathe([[0.0365, 0.0], [0.038, -0.035], [0.037, -0.08], [0.032, -0.16], [0.026, -0.24], [0.024, -0.265]].map((p) => [p[0]! * w, p[1]!] as [number, number]), 22), arm),
+        a === r.armL && c.handL !== undefined ? c.handL : hand, sd, -0.3)
+        .build(fore);
+      joints.fore.push(fore);
+      continue;
+    }
     if (c.jointed) {
       new PB()
         .add(sph(0.06 * w, 18, 14), arm, [0, -0.01, 0])
@@ -189,6 +229,23 @@ export function animeBody(r: { torso: THREE.Object3D; armL: THREE.Object3D; armR
   }
   w = w0;
   for (const l of [r.legL, r.legR]) {
+    if (c.jointed && c.natural) {
+      // paha: pangkal menyatu ke pinggul, menyempit halus ke lutut; lutut seukuran paha/betis (tidak menonjol)
+      new PB()
+        .add(lathe([[0.0, 0.05], [0.05, 0.042], [0.075, 0.02], [0.081, -0.02], [0.078, -0.12], [0.068, -0.26], [0.058, -0.38], [0.054, -0.43]].map((p) => [p[0]! * w, p[1]!] as [number, number]), 22), c.leg)
+        .add(sph(0.054 * w, 16, 12), c.leg, [0, -0.43, 0.006])
+        .build(l as THREE.Group);
+      const shin = new THREE.Group();
+      shin.position.set(0, -0.43, 0.006);
+      l.add(shin);
+      // betis: otot betis di belakang, menyempit ke mata kaki (sepatu dibuat oleh hero pemakai)
+      new PB()
+        .add(lathe([[0.054, 0.0], [0.055, -0.05], [0.056, -0.11], [0.05, -0.2], [0.041, -0.31], [0.035, -0.39], [0.034, -0.42]].map((p) => [p[0]! * w, p[1]!] as [number, number]), 22), c.leg, [0, 0, -0.004])
+        .add(sph(0.035, 12, 10), c.boot, [0, -0.42, 0])
+        .build(shin);
+      joints.shin.push(shin);
+      continue;
+    }
     if (c.jointed) {
       new PB()
         .add(new THREE.CylinderGeometry(0.078 * w, 0.058 * w, 0.42, 16), c.leg, [0, -0.21, 0])
