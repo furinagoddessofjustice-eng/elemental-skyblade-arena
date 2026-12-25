@@ -3961,6 +3961,8 @@ function firman(): HeroView {
   new PB().add(tor(0.07, 0.006, TAU, 24), RUNE, [-0.1, 0, 0.03], Z, 1, "glow").add(tor(0.04, 0.005, TAU, 18), RUNE2, [-0.1, 0, 0.032], Z, 1, "glow")
     .add(tor(0.09, 0.005, TAU, 4), GTRIM, [-0.1, 0, 0.028], [0, 0, PI / 4], [1.2, 1.4, 1]).add(gem(0.014, 0.03), RUNE2, [-0.1, 0, 0.036], Z, 1, "glow")
     .build(sg(coverL));
+  const bookChain = sg(bookIn);
+  const bookChainSpin: THREE.Object3D[] = [];
   // REVISI v50 — RANTAI KITAB TERSAMBUNG: dulu 36 cincin acak di grup `book` (tidak ikut miring/berputar bersama
   //  kitab & tiap mata rantai menghadap sembarang → tampak putus-putus). Kini RANTAI SEJATI: mata rantai lonjong
   //  berjarak tetap di sepanjang lintasan, bergantian datar/tegak 90° (saling mengait), menempel di `bookIn`
@@ -3969,7 +3971,7 @@ function firman(): HeroView {
     const cp = new PB();
     const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eu = new THREE.Euler(), ZA = new THREE.Vector3(0, 0, 1), YA = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3();
     const LINK = () => { const g = tor(0.0105, 0.0032, TAU, 10); g.scale(1, 1.55, 1); return g; };
-    const chainAlong = (pts: V3[], pitch: number, ph = 0) => {
+    const chainAlong = (pts: V3[], pitch: number, ph = 0, pb: PB = cp) => {
       // panjang lintasan & sampel berjarak tetap
       const L: number[] = [0];
       for (let i = 1; i < pts.length; i++) L.push(L[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1], pts[i]![2] - pts[i - 1]![2]));
@@ -3985,13 +3987,25 @@ function firman(): HeroView {
         qB.setFromAxisAngle(YA, (i + ph) % 2 ? PI / 2 : 0);  // bergantian 90° di sekitar sumbunya → saling mengait
         qA.multiply(qB);
         eu.setFromQuaternion(qA, "XYZ");
-        cp.add(LINK(), (i + ph) % 2 ? RUNE2 : RUNE, pos, [eu.x, eu.y, eu.z], 1, "glow");
+        pb.add(LINK(), (i + ph) % 2 ? RUNE2 : RUNE, pos, [eu.x, eu.y, eu.z], 1, "glow");
       }
     };
     void ZA;
+    // REVISI v51 — RANTAI MENGELILINGI KITAB (dulu satu lingkar datar di BELAKANG kitab, seperti lingkaran cahaya):
+    //  kini 2 lingkar rantai miring bersilang yang MELILIT kitab — lewat depan & belakang halaman, berputar pelan
+    //  (mata rantai mengalir di lintasannya) dan baru mengembang saat kitab TERBUKA (lihat bookChainK di update).
     const ring: V3[] = [];
-    for (let i = 0; i <= 96; i++) { const a = (i / 96) * TAU; ring.push([Math.cos(a) * 0.245, Math.sin(a) * 0.17, -0.05 + Math.sin(a * 2) * 0.012]); }
-    chainAlong(ring, 0.026);
+    for (let i = 0; i <= 120; i++) { const a = (i / 120) * TAU; ring.push([Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3]); }
+    for (const [k, tilt] of [[0, 0.5], [1, -0.5]] as const) {
+      const orbit = grp(bookChain);
+      orbit.rotation.set(0.12, 0, tilt);
+      orbit.scale.set(1, 1, 0.62);
+      const spin = grp(orbit);
+      const lp = new PB();
+      chainAlong(ring, 0.026, k, lp);
+      lp.build(spin);
+      bookChainSpin.push(spin);
+    }
     for (const sd of [-1, 1]) {
       const tail: V3[] = [];
       for (let i = 0; i <= 20; i++) { const u = i / 20; tail.push([sd * (0.2 + 0.07 * u + 0.025 * Math.sin(u * PI)), -0.12 - 0.3 * u, -0.05 + 0.03 * Math.sin(u * PI)]); }
@@ -4425,6 +4439,13 @@ function firman(): HeroView {
       // REVISI v45 BUKA SIMETRIS: kedua sampul bergerak bersamaan 90° ke arah berlawanan (kiri & kanan), sisi dalam
       //  bertulisan mantra menghadap depan; halaman ikut membentang dua arah lalu 2 halaman membalik bergantian
       const OPEN_V = 0.22;
+      // REVISI v51: rantai biru melilit kitab mengembang mulus saat kitab terbuka & berputar mengalir
+      {
+        const ck = Math.max(0.001, ok);
+        // (visibilitas tetap diatur daftar SHD = hanya wujud Shadow; saat kitab tertutup rantai menyusut habis)
+        bookChain.scale.setScalar(ck < 0.02 ? 0.001 : 0.25 + 0.75 * ck);
+        bookChainSpin.forEach((sp, i) => { sp.rotation.y = t * (i ? -0.9 : 0.75); });
+      }
       coverR.rotation.y = PI / 2 + (PI / 2 - OPEN_V) * ok; coverR.position.set(0.02 * (1 - ok), 0, 0);
       coverL.rotation.y = -PI / 2 - (PI / 2 - OPEN_V) * ok; coverL.position.set(-0.02 * (1 - ok), 0, 0);
       pagesBlock.visible = ok < 0.3;
