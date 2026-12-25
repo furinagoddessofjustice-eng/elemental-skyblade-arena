@@ -18,26 +18,26 @@ describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", 
     expect(cam).toContain("shYaw");
   });
   // REVISI v52 — "I Am Atomic" pilar lurus
-  it("pilar lurus ke langit + 4 gelombang radiasi, shader plasma ringan", () => {
-    expect(fx).toContain("RADIASI BERGELOMBANG");
-    expect(fx).toMatch(/for \(let w = 0; w < 4; w\+\+\)/);
+  it("kubah cahaya seluas barier + riak cahaya berhenti di tepi barier, shader ringan tanpa noise", () => {
+    expect(fx).toMatch(/for \(let w = 0; w < 3; w\+\+\)/);
     expect(fx).toContain("const waveEdge");
-    expect(fx).toContain('u2["uW"]!.value = 0.85'); // inti putih pillar2
+    expect(fx).toContain("o.scale.setScalar(R * (0.08 + 0.92 * e))");
     expect(fx).not.toContain("fbm5");
-    expect(fx).toContain("float fbm2(");
+    expect(fx).not.toContain("float fbm2(");
     expect(fx).not.toMatch(/IcosahedronGeometry\(1, [56]\)/);
   });
-  it("kamera ulti dekat di dalam Uruk, rendah, mendongak mengikuti pilar", () => {
-    expect(cam).toContain("mix(9, 75, dolly) + 130 * far + 15 * upK");
-    expect(75 + 130 + 15).toBeLessThanOrEqual(240);
+  it("kamera ulti dekat di dalam Uruk, rendah, mendongak mengikuti cahaya", () => {
+    expect(cam).toContain("mix(9, 58, dolly) + 30 * far + 6 * upK");
+    expect(58 + 30 + 6).toBeLessThanOrEqual(100);
     expect(cam).toContain("URUK_WALL_R - 18");
     expect(cam).not.toContain("far > 0.3 ? 115");
-    expect(cam).toContain("420 * pillarUp");
+    expect(cam).toContain("110 * lightUp");
+    expect(cam).not.toContain("420 * pillarUp");
   });
   it("ledakan memudar mulus, tanpa bulan gerhana, ada pecahan kristal", () => {
     expect(fx).toContain("const LINGER = 1.8");
     expect(fx).toContain("eclipse.visible = false");
-    expect(fx).toContain("PECAHAN kristal");
+    expect(fx).toContain("PECAHAN KRISTAL barier");
   });
   it("bulan biru permanen kembali tampil", () => {
     expect(oas).toContain("blueMoon.visible = blueMoon.material.opacity > 0.01");
