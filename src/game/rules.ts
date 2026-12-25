@@ -1428,8 +1428,9 @@ export const FIRMAN_SHADOW = {
   /** durasi animasi berubah wujud (grimoire terbuka) */
   morph: 1.2,
   toggleCd: 3,
-  /** serang biasa: 3 tebasan + gelombang Kitab Vanitas (hit ke-4) */
-  atk: { dmg: [210, 225, 245, 460] as const, dur: [0.27, 0.27, 0.3, 0.5] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.8 },
+  /** serang biasa: 8 jurus senjata slime berganti; gelombang Kitab Vanitas + Dual Gaze di jurus 4 & 8 */
+  //  REVISI v47: 8 jurus senjata slime berganti (pedang·pedang·tombak·sabit+gelombang·toya·sabit·tombak·pedang+gelombang)
+  atk: { dmg: [210, 220, 240, 420, 300, 260, 250, 520] as const, dur: [0.27, 0.27, 0.3, 0.36, 0.36, 0.3, 0.28, 0.48] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.8 },
   /** pasif Dual Gaze (tiap serangan ke-4): api biru dingin (slow) + api biru pekat (damage berkala) */
   gaze: { slow: 3, burnDur: 4, burnDps: 150, tick: 0.5 },
   /** E Blink: Backstab — `delay` = lama kedipan (menghilang) sebelum muncul di belakang */
