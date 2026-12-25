@@ -40,7 +40,7 @@ import {
   ZONE_NAME_SHORT,
 } from "./engine";
 import { createFrameProbe } from "./performance";
-import { CANAL, HOME_Y, MARKET_AVE, MARKET_GATE, RIVER_HALF_W, homeAt, riverDist, toLocal as urukToLocal } from "./urukWorld";
+import { CANAL, CX as URUK_CX, CZ as URUK_CZ, HOME_Y, MARKET_AVE, MARKET_GATE, RIVER_HALF_W, WALL_R as URUK_WALL_R, groundY as urukGroundY, homeAt, riverDist, toLocal as urukToLocal } from "./urukWorld";
 import { civicView, crowdNear } from "./urukCivic";
 import { cam, held, input, joy, keys, PINCH_MAX, PINCH_MIN } from "./input";
 import {
@@ -885,6 +885,7 @@ function Scene({
       shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / SQ.blast) : 0;
       if (shCam.current > 0.002) {
         const w = shCam.current * shCam.current * (3 - 2 * shCam.current);
+        // (REVISI v51 mengganti sudut atas v50 di bawah dengan kamera sinematik rendah — lihat blok posisi kamera)
         // REVISI v50 — KAMERA ULTI DARI ATAS (dulu rendah & menengadah dari bawah):
         //  (1) pelepasan barier: sudut atas ±40° dekat Shadow, (2) ±1,2 dtk sebelum DUAR mundur & NAIK mulus ke ±600 m
         //  di atas tanah menunduk ±38° → kubah barier, awan jamur (±500 m) & gelombang kejut terlihat utuh,
@@ -900,8 +901,8 @@ function Scene({
             az = at.z,
             gy0 = Math.max(0, Math.min(at.y, 40));
           const far = sm(SQ.dome - 1.3, SQ.dome + 0.35, at.t),
-            upK = sm(SQ.dome, SQ.dome + SQ.blast, at.t),
-            open0 = sm(0, 1.0, at.t);
+            upK = sm(SQ.dome, SQ.dome + SQ.blast, at.t);
+          const mix = (a0: number, a1: number, k: number) => a0 + (a1 - a0) * k;
           // arah kamera: arah pandang pemain, dibelokkan supaya kamera berada di sisi TEPI peta & menatap ke pusat
           let yaw = ca.yaw;
           const rc = Math.hypot(ax, az);
@@ -916,18 +917,33 @@ function Scene({
           let dyw = yaw - shYaw.current;
           dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
           shYaw.current += dyw * (1 - Math.exp(-2 * dt));
-          const L = 40 + 100 * open0 + 420 * far + 40 * upK,
-            H = gy0 + 35 + 85 * open0 + 480 * far + 60 * upK;
-          let px = ax + Math.sin(shYaw.current) * L,
-            pz = az + Math.cos(shYaw.current) * L;
+          // REVISI v51 — KAMERA SINEMATIK RENDAH (dulu naik ±600 m menunduk → seluruh peta, tepi dunia & area yang
+          //  tak dirender ikut terlihat). Kini seperti film: (1) close-up rendah menengadah ke Shadow, (2) dolly mundur
+          //  pelan sambil mengorbit tipis saat barier naik, (3) sebelum DUAR mundur ±520 m tetapi tetap RENDAH (±40 m)
+          //  menengadah → kubah & awan jamur memenuhi layar dengan langit sebagai latar, (4) crane naik sedikit
+          //  mengikuti tudung jamur. Kabut menelan cakrawala jauh sehingga tepi peta tidak pernah tampak.
+          const dolly = sm(0.15, 2.2, at.t);
+          const orbit = at.t * 0.06 - 0.12;
+          const Lw = mix(9, 75, dolly) + 445 * far + 60 * upK;
+          let px = ax + Math.sin(shYaw.current + orbit) * Lw,
+            pz = az + Math.cos(shYaw.current + orbit) * Lw;
           const rp = Math.hypot(px, pz),
             RMAX = 860;
+          let lost = 0;
           if (rp > RMAX) {
             px *= RMAX / rp;
             pz *= RMAX / rp;
+            lost = Math.max(0, Lw - Math.hypot(px - ax, pz - az));
           }
+          const sy = Math.max(gy0, at.y) + 1.6;
+          // jarak yang hilang karena dibatasi tepi peta diganti sedikit ketinggian agar kubah tetap muat di layar
+          let H = mix(sy + 0.6, gy0 + 24, dolly) + 24 * far + 34 * upK + lost * 0.35;
+          // jangan menembus tanah / bangunan kota Uruk (istana ±100 m di pusat kota)
+          const gnd = Math.max(gy0, urukGroundY(px, pz));
+          const inCity = Math.hypot(px - URUK_CX, pz - URUK_CZ) < URUK_WALL_R + 25;
+          H = Math.max(H, gnd + (inCity ? (far > 0.3 ? 115 : 24) : far > 0.3 ? 26 : 2.2));
           shPos.set(px, H, pz);
-          shLook.set(ax, gy0 + 6 + 40 * far + 170 * upK, az);
+          shLook.set(ax, mix(sy + 0.4, gy0 + 48, dolly) + 70 * far + 165 * upK, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
@@ -1244,8 +1260,10 @@ function Scene({
     //  tetap terlihat (dulu kabut 330 m menelan kota jadi dataran pucat)
     if (shCam.current > 0.002 && scene.fog instanceof THREE.Fog) {
       const w = shCam.current;
-      scene.fog.near = Math.max(scene.fog.near, 60 + 650 * w);
-      scene.fog.far = Math.max(scene.fog.far, 330 + 2300 * w);
+      // REVISI v51: kamera ulti kini rendah & ±520 m dari ledakan → kabut cukup didorong sampai ±1,7 km sehingga
+      //  ledakan & kota tetap jelas, sedangkan cakrawala/tepi peta di belakangnya tertelan kabut (tidak "bolong").
+      scene.fog.near = Math.max(scene.fog.near, 60 + 520 * w);
+      scene.fog.far = Math.max(scene.fog.far, 330 + 1400 * w);
     }
     // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
     guard("compile", () => {
