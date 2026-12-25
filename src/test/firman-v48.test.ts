@@ -14,9 +14,13 @@ describe("REVISI v48: Shadow Firman", () => {
   it("Dual Gaze tidak lagi memunculkan damage kuning berkala", () => {
     expect(FIRMAN_SHADOW.gaze.burnDps).toBe(0);
   });
-  it("ulti: awan jamur nuklir, barier menempel tanah, bulan ikut kamera, kamera lebih dekat", () => {
-    expect(fx).toContain("const capRing");
-    expect(fx).toContain("const stem");
+  // REVISI v52: awan jamur diganti PILAR LURUS ke langit ala "I Am Atomic"
+  it("ulti: pilar lurus tanpa awan jamur, barier menempel tanah, kamera dekat", () => {
+    expect(fx).not.toContain("const capRing");
+    expect(fx).not.toContain("const stem");
+    expect(fx).not.toContain("const capTop");
+    expect(fx).not.toContain("const skirt");
+    expect(fx).toContain("pillar.scale.set(pw, PH, pw)");
     expect(fx).toContain("PI / 2 + DOME_SKIRT");
     expect(fx).toContain("applyQuaternion(camQ)");
     expect(cam).toContain("RMAX = 860"); // REVISI v50: kamera dari atas, tetap di dalam batas peta
