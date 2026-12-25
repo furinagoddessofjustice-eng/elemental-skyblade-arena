@@ -10,8 +10,10 @@ const fx = rd("game/scene/shadowFx.ts"),
   sail = rd("game/scene/urukSailors.ts");
 
 describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", () => {
-  it("kamera ulti dari atas & tetap di dalam peta", () => {
-    expect(cam).toContain("H = gy0 + 35 + 85 * open0 + 480 * far + 60 * upK");
+  // REVISI v51: sudut atas v50 diganti kamera sinematik rendah (permintaan pemain) — tetap dikunci di dalam peta
+  it("kamera ulti sinematik rendah & tetap di dalam peta", () => {
+    expect(cam).toContain("KAMERA SINEMATIK RENDAH");
+    expect(cam).not.toContain("480 * far");
     expect(cam).toContain("RMAX = 860");
     expect(cam).toContain("shYaw");
   });
