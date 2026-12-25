@@ -6605,7 +6605,7 @@ function shadowAtomic(g: Game, h: Game["heroes"][number]) {
   p.iframe = Math.max(p.iframe, p.castT + 0.3);
   p.atkStep = 0;
   p.atkT = 0;
-  g.banner = { text: "I AM... — BARIER BAYANGAN MENELAN SELURUH URUK", t: Q.dome };
+  g.banner = { text: "I AM... OBSIDIAN BLUE ATOMIC", t: Q.dome };
   sfx(g, "shadow_barrier");
   sfx(g, "firman_page");
 }
