@@ -3636,12 +3636,12 @@ function firman(): HeroView {
   // ---- TUDUNG KAIN + rambut HD + kerah tinggi (shadowCoat.ts)
   buildShadowHood(sg(r.head), sg(r.torso), { cloth: CLK, cloth2: CLK2, lining: PURP, gold: GTRIM, rune: RUNE, rune2: RUNE2, hair: 0x08080d, hair2: 0x151a2c, inner: 0x07060d, chain: CHAIN, gem: VGEM });
   // ---- MATA: pendar kecil saja (wajah tetap terlihat) + lidah API BIRU tipis meliuk naik ke samping dari mata kanan
-  const eyeGlowL = glowSprite(0xff2a3a, 0.045, 0), eyeGlowR = glowSprite(0x6fc0ff, 0.075, 0), eyeAura = glowSprite(0x2f7dff, 0.12, 0);
+  const eyeGlowL = glowSprite(0xff2a3a, 0.045, 0), eyeGlowR = glowSprite(0x1f63ff, 0.05, 0), eyeAura = glowSprite(0x2f7dff, 0.12, 0);
   eyeGlowL.position.set(0.056, -0.004, 0.165); eyeGlowR.position.set(-0.056, -0.004, 0.165); eyeAura.position.set(-0.085, 0.01, 0.14);
   r.head.add(eyeGlowL); r.head.add(eyeGlowR); r.head.add(eyeAura);
   for (const sp of [eyeGlowL, eyeGlowR, eyeAura]) sp.visible = false;
   const eyeFlame: THREE.Sprite[] = [];
-  for (let i = 0; i < 12; i++) { const sp = glowSprite(i % 4 === 0 ? 0xcfeeff : i % 2 ? 0x2f7dff : 0x5fb0ff, 0.04, 0); sp.visible = false; r.head.add(sp); eyeFlame.push(sp); }
+  for (let i = 0; i < 12; i++) { const sp = glowSprite(i % 4 === 0 ? 0x6fb6ff : i % 2 ? 0x1f5fff : 0x3f8cff, 0.04, 0); sp.visible = false; r.head.add(sp); eyeFlame.push(sp); }
   // ---- JUBAH PANJANG + JUBAH BAHU (shadowCoat.ts), berkibar per-vertex
   const sCape = sg(r.torso, 0, 0.46, -0.07);
   const coat = buildShadowCoat(sCape, { cloth: CLK, cloth2: CLK2, lining: PURP, gold: GTRIM, rune: RUNE, rune2: RUNE2 });
@@ -3782,7 +3782,7 @@ function firman(): HeroView {
       // REVISI v42: pendar mata kecil (tidak menutupi wajah) + lidah API BIRU tipis meliuk naik ke samping-atas dari mata kanan
       for (const sp of [eyeGlowL, eyeGlowR, eyeAura]) sp.visible = shVis;
       eyeGlowL.material.opacity = shVis ? 0.55 + Math.sin(t * 3) * 0.12 : 0;
-      eyeGlowR.material.opacity = shVis ? 0.85 + shMist * 0.15 : 0;
+      eyeGlowR.material.opacity = shVis ? 0.42 + shMist * 0.15 : 0; // REVISI v43: pendar lebih lembut agar iris biru terlihat jelas
       eyeAura.material.opacity = shVis ? 0.22 + Math.sin(t * 5) * 0.06 + shMist * 0.15 : 0;
       eyeAura.scale.setScalar(0.12 + Math.sin(t * 4.3) * 0.015 + shMist * 0.05);
       eyeFlame.forEach((sp, i) => {
