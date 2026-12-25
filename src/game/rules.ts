@@ -1451,7 +1451,8 @@ export const FIRMAN_SHADOW = {
   },
   /** ULTIMATE I Am... Obsidian Blue Atomic — barier `dome` dtk lalu ledakan; r > tembok Uruk (230) */
   //  REVISI v45: ledakan lebih SINGKAT & padat (blast 4,6 → 2,8; ekor 1,2 → 0,6) — total pasca-DUAR 5,8 → 3,4 dtk
-  ult: { dome: 3, blast: 2.8, tail: 0.6, dmg: 100_000_000, r: 360 },
+  //  REVISI v46: ledakan dikurangi 1 dtk lagi (blast 2,8 → 1,8) — total pasca-DUAR 3,4 → 2,4 dtk; FX tetap utuh & mulus
+  ult: { dome: 3, blast: 1.8, tail: 0.6, dmg: 100_000_000, r: 360 },
   /** REVISI v41 — C (Skill 5) "Abyssal Bloodthorn": genangan slime HITAM + sigil biru di tanah → DURI-DURI slime hitam
    *  menusuk TINGGI dari tanah (gelombang 1 di dalam `r`, gelombang 2 cincin luar sampai `r2`), darah menyembur, STUN. */
   /** REVISI v42: area LEBIH LUAS (11 → 19) + duri raksasa di tengah & 6 duri besar bermahkota */
