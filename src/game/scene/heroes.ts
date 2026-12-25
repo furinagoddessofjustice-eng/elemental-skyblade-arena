@@ -3623,13 +3623,13 @@ function firman(): HeroView {
       const x = sd * 0.105, y = 0.4;
       pb.add(plate([[0, 0.026], [0.018, 0], [0, -0.026], [-0.018, 0]], 0.01, 0.003), GTRIM, [x, y, zF(x, y, 0.02)])
         .add(oct(0.007), RUNE2, [x, y, zF(x, y, 0.03)], Z, 1, "glow");
-      for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7, cx = mix(x, sd * 0.2, u), cy = y + 0.03 * u - Math.sin(u * PI) * 0.02; pb.add(tor(0.009, 0.0028, TAU, 8), CHAIN, [cx, cy, zF(cx, cy, 0.03) - u * 0.04], [i % 2 ? PI / 2 : 0, sd * 0.4, 0]); }
+      for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7, cx = mix(x, sd * 0.2, u), cy = y + 0.03 * u - Math.sin(u * PI) * 0.02; pb.add(tor(0.009, 0.0028, TAU, 14), CHAIN, [cx, cy, zF(cx, cy, 0.03) - u * 0.04], [i % 2 ? PI / 2 : 0, sd * 0.4, 0]); }
     }
     for (const [sag, n] of [[0.05, 16], [0.09, 20]] as const)
-      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, cx = mix(-0.105, 0.105, u), cy = 0.4 - Math.sin(u * PI) * sag; pb.add(tor(0.0095, 0.003, TAU, 8), CHAIN, [cx, cy, zF(cx, cy, 0.026)], [i % 2 ? PI / 2 : 0, 0, 0]); }
+      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, cx = mix(-0.105, 0.105, u), cy = 0.4 - Math.sin(u * PI) * sag; pb.add(tor(0.0095, 0.003, TAU, 14), CHAIN, [cx, cy, zF(cx, cy, 0.026)], [i % 2 ? PI / 2 : 0, 0, 0]); }
     // PUNGGUNG: rantai emas melintang antar bahu dengan dua bros, sabuk emas bergesper belah ketupat
     for (const sd of [-1, 1]) pb.add(plate([[0, 0.024], [0.017, 0], [0, -0.024], [-0.017, 0]], 0.01, 0.003), GTRIM, [sd * 0.12, 0.41, -0.135], [0, PI, 0]);
-    for (let i = 0; i < 20; i++) { const u = (i + 0.5) / 20, cx = mix(-0.12, 0.12, u), cy = 0.41 - Math.sin(u * PI) * 0.05; pb.add(tor(0.0095, 0.003, TAU, 8), CHAIN, [cx, cy, -0.14 + Math.sin(u * PI) * 0.004], [i % 2 ? PI / 2 : 0, 0, 0]); }
+    for (let i = 0; i < 20; i++) { const u = (i + 0.5) / 20, cx = mix(-0.12, 0.12, u), cy = 0.41 - Math.sin(u * PI) * 0.05; pb.add(tor(0.0095, 0.003, TAU, 14), CHAIN, [cx, cy, -0.14 + Math.sin(u * PI) * 0.004], [i % 2 ? PI / 2 : 0, 0, 0]); }
     pb.add(plate([[0, 0.03], [0.024, 0], [0, -0.03], [-0.024, 0]], 0.012, 0.003), GTRIM, [0, 0.03, -0.11], [0, PI, 0]);
     pb.build(sg(r.torso));
   }
