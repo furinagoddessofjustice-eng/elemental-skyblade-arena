@@ -885,10 +885,12 @@ function Scene({
           az = at ? at.z : p.z;
         const u = at ? Math.min(1, Math.max(0, (at.t - (SQ.dome - 0.5)) / 0.7)) : 1,
           far = u * u * (3 - 2 * u);
-        const D = 170 + 330 * far,
-          H = 95 + 175 * far;
+        // REVISI v47: saat meledak kamera menyorot dari ±1,2 km & lebih tinggi → seluruh zona Uruk + kubah gelombang
+        //  kejut + berkas cahaya ke langit terlihat utuh (dulu 500 m → ledakan memenuhi satu layar)
+        const D = 170 + 1000 * far,
+          H = 95 + 430 * far;
         shPos.set(ax + Math.sin(ca.yaw) * D, H, az + Math.cos(ca.yaw) * D);
-        shLook.set(ax, 25 + 70 * far, az);
+        shLook.set(ax, 25 + 175 * far, az);
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
         c.lookAt(cineLook);
@@ -1199,6 +1201,13 @@ function Scene({
             !!game.rukkha.akasha && game.phase !== "menu",
           ),
     );
+    // REVISI v47: saat kamera ultimate Shadow mundur ±1,2 km, kabut didorong jauh → kota Uruk & ledakan seluas zona
+    //  tetap terlihat (dulu kabut 330 m menelan kota jadi dataran pucat)
+    if (shCam.current > 0.002 && scene.fog instanceof THREE.Fog) {
+      const w = shCam.current;
+      scene.fog.near = Math.max(scene.fog.near, 60 + 650 * w);
+      scene.fog.far = Math.max(scene.fog.far, 330 + 2300 * w);
+    }
     // arena chapter baru: kompilasi shader di depan (sekali) agar tidak tersendat saat arena/boss pertama muncul
     guard("compile", () => {
       const cg = world.takeCompile();
