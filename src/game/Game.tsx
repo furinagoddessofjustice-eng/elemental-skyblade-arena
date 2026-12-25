@@ -546,6 +546,7 @@ function syncHud() {
     shadowCd: g.firman.shadow?.cd ?? 0,
     shadowAir: !!g.firman.shadow?.air,
     shadowMist: g.firman.shadow?.odT ?? 0,
+    shadowCCd: g.firman.shadow?.cCd ?? 0,
     gameHour: g.hour ?? -1,
     dashCd: g.p.dashCd,
     boss: boss
@@ -1229,6 +1230,7 @@ function Scene({
       !!input.skill2 ||
       !!input.skill3 ||
       !!input.skill4 ||
+      !!input.skill5 ||
       input.burst ||
       game.heroes.some((h) => h.eT > 0 || h.qT > 0) ||
       heroFxLive(game);
@@ -1241,6 +1243,7 @@ function Scene({
       !!input.skill2 ||
       !!input.skill3 ||
       !!input.skill4 ||
+      !!input.skill5 ||
       input.burst ||
       !!game.exSkill ||
       game.heroes.some((h) => h.eT > 0 || h.qT > 0) ||
@@ -1500,6 +1503,7 @@ export default function GameScreen() {
       else if (c === "KeyV") input.shadow = true;
       else if (c === "KeyT") input.skill3 = true;
       else if (c === "KeyF") input.skill4 = true;
+      else if (c === "KeyC") input.skill5 = true; // REVISI v41: Firman wujud bayangan — Abyssal Bloodthorn
       else if (c === "KeyQ") input.burst = true;
       else if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dash = true;
       else if (c === "KeyJ") held.key = true;
