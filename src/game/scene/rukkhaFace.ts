@@ -78,7 +78,7 @@ export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff",
   lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
 /** REVISI v42 — wajah Firman WUJUD BAYANGAN: mata kanan (−X) BIRU MENYALA, mata kiri (+X) MERAH darah, alis tajam. */
 export const FIRMAN_SHADOW_STYLE: FaceStyle = { ...FIRMAN_STYLE,
-  iris: ["#0b3fb8", "#2f8cff", "#8fd6ff", "#f2fbff"], ring: "rgba(10,40,140,0.95)", glow: "rgba(200,240,255,0.9)", pupil: "#0a2a8a",
+  iris: ["#041a66", "#0f47d8", "#2f8dff", "#9fd4ff"], ring: "rgba(4,18,90,0.98)", glow: "rgba(110,190,255,0.75)", pupil: "#020b3a",
   iris2: ["#4a0008", "#a3101e", "#ff3346", "#ffc2c8"], ring2: "rgba(70,0,10,0.95)", glow2: "rgba(255,150,160,0.6)", pupil2: "#2a0004",
   aura: "rgba(90,170,255,0.55)", aura2: "rgba(255,40,60,0.28)", blush: 0.03 };
 let ST: FaceStyle = RUKKHA_STYLE;
