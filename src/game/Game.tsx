@@ -42,7 +42,7 @@ import {
 import { createFrameProbe } from "./performance";
 import { CANAL, HOME_Y, MARKET_AVE, MARKET_GATE, RIVER_HALF_W, homeAt, riverDist, toLocal as urukToLocal } from "./urukWorld";
 import { civicView, crowdNear } from "./urukCivic";
-import { cam, held, input, joy, keys } from "./input";
+import { cam, held, input, joy, keys, PINCH_MAX, PINCH_MIN } from "./input";
 import {
   initAudio,
   play,
@@ -817,7 +817,9 @@ function Scene({
       // Heracles 1,45× lebih tinggi: kamera sedikit mundur agar tubuh & senjatanya tetap utuh di layar
       (game.active === HERC_HERO ? 1.14 : 1) *
       // REVISI v28: di dalam rumah kamera lebih dekat agar ruangan terasa lega & tidak menembus dinding
-      (homeIn ? 0.62 : 1);
+      (homeIn ? 0.62 : 1) *
+      // REVISI v44: zoom cubit 2 jari / roda mouse — dekatkan kamera untuk melihat karakter & NPC dari dekat
+      cam.pinch;
     const cp = Math.cos(ca.pitch);
     const sh = game.shake * 0.35;
     c.position.set(
@@ -1552,6 +1554,17 @@ export default function GameScreen() {
       }
       const l = touches.get(e.pointerId);
       if (!l) return;
+      // REVISI v44: dua jari di layar = CUBIT untuk zoom (jarak jari melebar → kamera mendekat), bukan memutar kamera
+      if (touches.size >= 2) {
+        const [a, b] = [...touches.values()];
+        const d0 = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+        l.x = e.clientX;
+        l.y = e.clientY;
+        const d1 = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+        if (d0 > 20 && d1 > 20)
+          cam.pinch = Math.min(PINCH_MAX, Math.max(PINCH_MIN, (cam.pinch * d0) / d1));
+        return;
+      }
       look(e.clientX - l.x, e.clientY - l.y, LOOK_SENS_TOUCH);
       l.x = e.clientX;
       l.y = e.clientY;
@@ -1561,6 +1574,12 @@ export default function GameScreen() {
       else touches.delete(e.pointerId);
     };
     const ctx = (e: Event) => e.preventDefault();
+    // REVISI v44: roda mouse = zoom kamera (PC)
+    const wh = (e: WheelEvent) => {
+      e.preventDefault();
+      cam.pinch = Math.min(PINCH_MAX, Math.max(PINCH_MIN, cam.pinch * Math.exp(e.deltaY * 0.0012)));
+    };
+    el.addEventListener("wheel", wh, { passive: false });
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
@@ -1578,6 +1597,7 @@ export default function GameScreen() {
       window.removeEventListener("pointerup", pu);
       window.removeEventListener("pointercancel", pu);
       el.removeEventListener("contextmenu", ctx);
+      el.removeEventListener("wheel", wh);
     };
   }, []);
 
