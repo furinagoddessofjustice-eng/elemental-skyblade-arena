@@ -1450,7 +1450,8 @@ export const FIRMAN_SHADOW = {
     morph: 0.55,
     dmg: [260, 260, 300, 290, 320, 300, 340, 330, 360, 680] as const,
     dur10: [0.3, 0.28, 0.32, 0.3, 0.34, 0.3, 0.32, 0.34, 0.36, 0.52] as const,
-    range: 7.6, half: 1.5, waveLen: 14, waveW: 1.6, waveMul: 0.7,
+    // REVISI v49: jangkauan sabit diperluas mengikuti efek tebasan yang lebih lebar (7,6 → 8,6 m, sudut 1,5 → 1,65)
+    range: 8.6, half: 1.65, waveLen: 14, waveW: 1.6, waveMul: 0.7,
   },
   /** ULTIMATE I Am... Obsidian Blue Atomic — barier `dome` dtk lalu ledakan; r > tembok Uruk (230) */
   //  REVISI v45: ledakan lebih SINGKAT & padat (blast 4,6 → 2,8; ekor 1,2 → 0,6) — total pasca-DUAR 5,8 → 3,4 dtk
