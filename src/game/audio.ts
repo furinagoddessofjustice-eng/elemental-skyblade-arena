@@ -38,7 +38,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.8, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: 3.05, shadow_nuke: 5.0, shadow_spike_pool: 0.6, shadow_spike: 1.25, shadow_spike2: 0.85, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.8, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: 3.0, shadow_nuke: 6.4, shadow_spike_pool: 0.6, shadow_spike: 1.25, shadow_spike2: 0.85, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -569,31 +569,46 @@ const SOUNDS: Record<string, () => void> = {
   },
   shadow_pierce: () => { crackle(80, 0.35, 0.09, 1500, 5200); noise(0.4, 0.24, "bandpass", 2400, 700, 1.4); tone(80, 0.4, "sine", 0.24, 40, 0.02); noise(0.3, 0.14, "lowpass", 1300, 200, 1, 0.05); },
   shadow_sovereign: () => { tone(46, 1.4, "sawtooth", 0.07, 38); tone(92, 1.2, "sine", 0.1, 69, 0.05); noise(1.3, 0.16, "lowpass", 260, 900, 0.8); tone(740, 1.0, "sine", 0.03, 555, 0.2); },
-  /** REVISI v41 — "I AM...": barier ±3 dtk. Detak jantung makin cepat + paduan suara disonan naik + hisapan udara
-   *  (reverse swell) yang MEMUNCAK tepat di detik ke-3 lalu terputus → langsung disambut DOOOM shadow_nuke. */
+  /** REVISI v42 — "I AM...": barier sihir air ±3 dtk. Dengung air bergelombang + detak jantung makin cepat + paduan
+   *  suara disonan naik; detik 2,4–2,95 barier MENGERUT → hisapan udara (reverse swell) memuncak lalu SUNYI 50 ms
+   *  tepat sebelum DOOOM (kontras ini yang bikin ledakannya terasa gahar). */
   shadow_barrier: () => {
-    voice({ f: 33, f2: 52, dur: 3.0, type: "sawtooth", vol: 0.2, ff: 200, ff2: 1500, drive: 4, att: 0.3, rel: 0.12, trem: 2, trem2: 16, depth: 0.5 });
-    voice({ f: 41, f2: 62, dur: 3.0, type: "sine", vol: 0.3, att: 0.2, rel: 0.1 });
-    [196, 233, 277, 311].forEach((f, i) => voice({ f, f2: f * 1.5, dur: 2.95, type: "triangle", vol: 0.035, ff: 3000, att: 1.0, rel: 0.1, det: i % 2 ? 14 : -14, trem: 5 + i, depth: 0.25 }));
-    voice({ f: 600, f2: 2600, dur: 2.95, type: "sine", vol: 0.03, ff: 6000, att: 2.4, rel: 0.08 });
-    nz({ dur: 2.98, vol: 0.34, type: "lowpass", f: 180, f2: 5200, q: 0.9, att: 2.85, rel: 0.06 });
-    nz({ dur: 2.9, vol: 0.1, type: "bandpass", f: 400, f2: 3000, q: 1, att: 0.4, rel: 0.2, trem: 4, trem2: 22, depth: 0.5 });
-    [0.0, 0.85, 1.5, 2.0, 2.38, 2.64, 2.82].forEach((d, i) => { tone(56, 0.32, "sine", 0.3 + i * 0.04, 34, d); noise(0.08, 0.08 + i * 0.015, "lowpass", 600, 120, 1, d); });
-    zap(14, 2.8, 0.05, 0.2);
+    voice({ f: 33, f2: 49, dur: 2.9, type: "sawtooth", vol: 0.2, ff: 200, ff2: 1300, drive: 4, att: 0.3, rel: 0.1, trem: 2, trem2: 14, depth: 0.5 });
+    voice({ f: 41, f2: 58, dur: 2.9, type: "sine", vol: 0.3, att: 0.2, rel: 0.08 });
+    // gemericik/arus air sirkuit
+    nz({ dur: 2.4, vol: 0.12, type: "bandpass", f: 700, f2: 1800, q: 2.5, att: 0.5, rel: 0.4, trem: 6, trem2: 11, depth: 0.6 });
+    for (let i = 0; i < 14; i++) { const d = 0.2 + Math.random() * 2.0, f = 500 + Math.random() * 900; tone(f, 0.12, "sine", 0.05, f * 1.9, d); }
+    [196, 233, 277, 311].forEach((f, i) => voice({ f, f2: f * 1.5, dur: 2.85, type: "triangle", vol: 0.035, ff: 3000, att: 1.0, rel: 0.08, det: i % 2 ? 14 : -14, trem: 5 + i, depth: 0.25 }));
+    // KERUTAN barier: sapuan naik tajam + hisapan udara besar yang terputus mendadak di 2,95 dtk
+    voice({ f: 120, f2: 1800, dur: 0.55, type: "sawtooth", vol: 0.1, ff: 600, ff2: 7000, drive: 3, att: 0.5, rel: 0.01, delay: 2.4 });
+    voice({ f: 60, f2: 240, dur: 0.55, type: "sine", vol: 0.35, att: 0.5, rel: 0.01, delay: 2.4 });
+    nz({ dur: 0.9, vol: 0.5, type: "lowpass", f: 200, f2: 9000, q: 1.2, att: 0.88, rel: 0.012, delay: 2.06 });
+    [0.0, 0.8, 1.4, 1.85, 2.2, 2.45, 2.62, 2.76, 2.86].forEach((d, i) => { tone(56, 0.28, "sine", 0.28 + i * 0.04, 34, d); noise(0.07, 0.08 + i * 0.015, "lowpass", 600, 120, 1, d); });
+    zap(14, 2.7, 0.05, 0.2);
   },
-  /** REVISI v41 — "...ATOMIC" DOOOM: retakan kilat → hantaman SUB sangat dalam & panjang → gema kedua → gemuruh bergulung */
+  /** REVISI v42 — "...ATOMIC" DOOOM: retakan putih → hantaman SUB 16–60 Hz sangat dalam & terdistorsi → dentum gelombang
+   *  kejut kedua (0,35 dtk) → raungan api → gemuruh bergulung panjang 6 dtk (gaya "I Am Atomic"). */
   shadow_nuke: () => {
-    noise(0.14, 0.6, "highpass", 1500, 8000, 0.7);
-    tone(130, 0.12, "square", 0.14, 40);
-    voice({ f: 58, f2: 22, dur: 4.8, type: "sine", vol: 0.85, ff: 300, att: 0.003, rel: 4.3 });
-    voice({ f: 46, f2: 21, dur: 4.0, type: "sawtooth", vol: 0.3, ff: 950, ff2: 60, drive: 7, att: 0.005, rel: 3.5 });
-    voice({ f: 29, f2: 18, dur: 4.2, type: "square", vol: 0.16, ff: 160, ff2: 70, att: 0.01, rel: 3.6 });
-    nz({ dur: 4.8, vol: 0.72, type: "lowpass", f: 3000, f2: 45, q: 0.7, att: 0.005, rel: 4.3, trem: 12, trem2: 2, depth: 0.5 });
-    nz({ dur: 1.8, vol: 0.34, type: "bandpass", f: 1800, f2: 250, q: 0.8, delay: 0.02, att: 0.005, rel: 1.5 });
-    voice({ f: 44, f2: 22, dur: 3.5, type: "sine", vol: 0.42, ff: 260, att: 0.02, rel: 3.0, delay: 0.45 });
-    nz({ dur: 3.0, vol: 0.3, type: "lowpass", f: 900, f2: 60, q: 0.8, delay: 0.45, att: 0.02, rel: 2.6, trem: 7, trem2: 2, depth: 0.5 });
-    voice({ f: 1600, f2: 420, dur: 2.4, type: "sine", vol: 0.04, ff: 6000, att: 0.01, rel: 2.0, trem: 9, depth: 0.4 });
-    crackle(60, 4.0, 0.08, 120, 900, 0.3);
+    // transien: retakan & pukulan
+    noise(0.08, 0.9, "highpass", 900, 9000, 0.6);
+    noise(0.25, 0.7, "lowpass", 9000, 500, 0.7);
+    tone(160, 0.1, "square", 0.3, 38);
+    voice({ f: 90, f2: 30, dur: 0.5, type: "square", vol: 0.45, ff: 900, ff2: 100, drive: 9, att: 0.001, rel: 0.45 });
+    // SUB utama (DOOOM) — panjang & berat
+    voice({ f: 60, f2: 16, dur: 6.2, type: "sine", vol: 1.0, ff: 300, att: 0.002, rel: 5.6 });
+    voice({ f: 48, f2: 18, dur: 5.0, type: "sawtooth", vol: 0.42, ff: 1400, ff2: 50, drive: 9, att: 0.003, rel: 4.5 });
+    voice({ f: 31, f2: 17, dur: 5.6, type: "square", vol: 0.2, ff: 180, ff2: 60, att: 0.005, rel: 5.0 });
+    nz({ dur: 6.0, vol: 0.85, type: "lowpass", f: 4200, f2: 40, q: 0.8, att: 0.002, rel: 5.6, trem: 14, trem2: 2, depth: 0.55 });
+    // raungan api (mid) yang menyapu turun
+    nz({ dur: 2.6, vol: 0.45, type: "bandpass", f: 2200, f2: 220, q: 0.7, delay: 0.02, att: 0.01, rel: 2.2 });
+    voice({ f: 180, f2: 55, dur: 2.4, type: "sawtooth", vol: 0.12, ff: 1500, ff2: 200, drive: 6, att: 0.02, rel: 2.0, trem: 17, depth: 0.4 });
+    // gelombang kejut kedua
+    voice({ f: 52, f2: 20, dur: 4.0, type: "sine", vol: 0.6, ff: 260, att: 0.005, rel: 3.6, delay: 0.35 });
+    noise(0.3, 0.5, "lowpass", 3500, 200, 0.8, 0.35);
+    // gemuruh bergulung & retakan puing
+    nz({ dur: 4.6, vol: 0.38, type: "lowpass", f: 900, f2: 50, q: 0.8, delay: 0.8, att: 0.05, rel: 4.0, trem: 6, trem2: 1.5, depth: 0.6 });
+    voice({ f: 1500, f2: 380, dur: 2.6, type: "sine", vol: 0.04, ff: 6000, att: 0.01, rel: 2.2, trem: 9, depth: 0.4 });
+    crackle(90, 4.8, 0.09, 120, 1100, 0.25);
   },
   /** REVISI v41 — C Abyssal Bloodthorn: genangan slime hitam menggelegak di tanah */
   shadow_spike_pool: () => {
@@ -695,6 +710,8 @@ export function play(name: string) {
   const fr = Math.floor(performance.now() / 16);
   if (fr !== sfxFrameT) { sfxFrameT = fr; sfxFrame = 0; }
   const bufs = sfxCache.get(name);
+  // REVISI v42: DOOOM disiapkan (di-render ke buffer) saat barier mulai → 3 dtk kemudian ledakan berbunyi TEPAT waktu, utuh
+  if (name === "shadow_barrier") renderSfx("shadow_nuke");
   // sampel jauh lebih ringan dari synth langsung → boleh lebih banyak suara bersamaan
   // REVISI v41: bunyi PUNCAK (barier & DOOOM ulti Firman, duri) tidak boleh terbuang oleh batas suara
   if (!PRIORITY_SFX.has(name) && (sfxFrame >= 6 || liveVoices >= (bufs ? MAX_VOICES + 10 : MAX_VOICES))) return;
