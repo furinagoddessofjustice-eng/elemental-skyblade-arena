@@ -37,8 +37,10 @@ describe("REVISI v44: Shadow Firman", () => {
     run(g, input, FIRMAN_SHADOW.ult.dome + 0.1);
     expect(g.banner?.text).toBe("I AM... OBSIDIAN BLUE ATOMIC");
   });
-  it("ledakan ke atas bertahan lebih lama", () => {
-    expect(FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail).toBeGreaterThanOrEqual(5.5);
+  it("ledakan ke atas padat & tidak berlarut (REVISI v45)", () => {
+    const total = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail;
+    expect(total).toBeGreaterThanOrEqual(3);
+    expect(total).toBeLessThanOrEqual(4);
   });
   it("zoom cubit punya batas dekat & jauh yang wajar", () => {
     expect(cam.pinch).toBe(1);
