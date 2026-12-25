@@ -3402,19 +3402,20 @@ function firman(): HeroView {
     .add(lathe([[0.117, 0.0], [0.118, 0.1], [0.131, 0.2], [0.147, 0.3], [0.148, 0.37], [0.128, 0.42]], 48), VEST, Z, Z, [1.012, 1, 0.725]);
   for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.026; tp.add(box(0.003, 0.38, 0.003), STRIPE, [x, 0.21, Math.sqrt(Math.max(0, 0.138 * 0.138 - x * x)) * 0.735 + 0.002]); }
   for (let i = 0; i < 4; i++) tp.add(oct(0.008), SILVER, [0, 0.07 + i * 0.08, 0.1 + i * 0.004]);
-  tp.add(lathe([[0.05, 0.47], [0.056, 0.51], [0.064, 0.55], [0.07, 0.57]], 28, 0.7, TAU - 1.4), SHIRT, Z, Z, [1, 1, 0.92])
+  // REVISI v45: kerah kemeja DIRENDAHKAN (dulu menutupi leher sampai dagu) → leher terlihat sedikit seperti ilustrasi
+  tp.add(lathe([[0.047, 0.468], [0.05, 0.49], [0.056, 0.512], [0.064, 0.526]], 28, 0.85, TAU - 1.7), SHIRT, Z, Z, [1, 1, 0.92])
     .add(sph(0.026, 14, 12), BOW2, [0, 0.47, 0.085], Z, [1, 0.8, 0.75])
     .add(plate([[0, 0], [0.06, 0.05], [0.12, 0.04], [0.13, -0.03], [0.07, -0.04], [0.02, -0.01]], 0.03, 0.008), BOW, [0.012, 0.47, 0.078], [0, 0.25, -0.05])
     .add(plate([[0, 0], [-0.06, 0.05], [-0.12, 0.04], [-0.13, -0.03], [-0.07, -0.04], [-0.02, -0.01]], 0.03, 0.008), BOW, [-0.012, 0.47, 0.078], [0, -0.25, 0.05])
     .add(plate([[0, 0], [0.04, -0.22], [0.012, -0.21], [-0.006, -0.03]], 0.012, 0.004), BOW, [0.006, 0.455, 0.092], [0.12, 0, 0.08])
     .add(plate([[0, 0], [-0.05, -0.17], [-0.026, -0.17], [0.004, -0.02]], 0.012, 0.004), BOW2, [-0.006, 0.455, 0.09], [0.12, 0, -0.06])
     .add(gem(0.011, 0.028), GEM, [0, 0.47, 0.104], Z, 1, "glow")
-    // bahu mantel membungkus (jubah di atas bahu)
-    .add(sph(0.11, 22, 16), COAT, [0.17, 0.43, -0.01], Z, [1.25, 0.62, 1.15]).add(sph(0.11, 22, 16), COAT, [-0.17, 0.43, -0.01], Z, [1.25, 0.62, 1.15])
-    .add(lathe([[0.17, 0.36], [0.16, 0.42], [0.12, 0.47], [0.08, 0.5]], 40, 1.0, TAU - 2.0), COAT, Z, Z, [1.12, 1, 0.9])
-    // kerah tinggi berdiri: luar hitam, dalam biru
-    .add(lathe([[0.085, 0.47], [0.1, 0.55], [0.125, 0.64], [0.14, 0.69]], 36, 1.15, TAU - 2.3), COAT, Z, Z, [1, 1, 0.9])
-    .add(lathe([[0.135, 0.685], [0.12, 0.635], [0.096, 0.55], [0.082, 0.475]], 36, 1.15, TAU - 2.3), LINING, Z, Z, [0.97, 1, 0.87])
+    // REVISI v45: BAHU MANTEL MELANDAI halus dari pangkal leher ke ujung bahu (dulu dua bola hitam bulat "engsel")
+    .add(lathe([[0.232, 0.33], [0.236, 0.37], [0.226, 0.405], [0.2, 0.435], [0.16, 0.462], [0.115, 0.484], [0.078, 0.498]], 48, 0.95, TAU - 1.9), COAT, Z, Z, [1, 1, 0.74])
+    .add(lathe([[0.075, 0.493], [0.112, 0.479], [0.156, 0.457], [0.195, 0.43], [0.22, 0.4], [0.228, 0.368], [0.224, 0.332]], 48, 0.95, TAU - 1.9), LINING, Z, Z, [0.985, 1, 0.725])
+    // kerah tinggi berdiri: luar hitam, dalam biru — dibuka lebih lebar di depan agar leher & pita tidak tertutup
+    .add(lathe([[0.088, 0.48], [0.104, 0.55], [0.128, 0.635], [0.145, 0.685]], 36, 1.35, TAU - 2.7), COAT, Z, Z, [1, 1, 0.9])
+    .add(lathe([[0.14, 0.68], [0.123, 0.63], [0.1, 0.55], [0.085, 0.485]], 36, 1.35, TAU - 2.7), LINING, Z, Z, [0.97, 1, 0.87])
     .add(oct(0.012), 0x4a8fb8, [0.13, 0.4, 0.09], Z, 1, "glow").add(oct(0.012), 0x4a8fb8, [-0.13, 0.4, 0.09], Z, 1, "glow");
   // REVISI v42: pakaian dasar disimpan → disembunyikan saat wujud bayangan (kerah putih & pita tidak lagi menembus jubah)
   const BASE: THREE.Object3D[] = [];
@@ -3439,11 +3440,13 @@ function firman(): HeroView {
     .add(cloth(0.19, 0.4, 0.98, 0.055, 0.09, 8, 12), LINING, [sd * 0.035, -0.01, -0.012], [0, sd * 1.25, 0])
     .build(cg);
   // ===== lengan: kanan kemeja gembung + manset ruffle; kiri bersarung tangan hitam
-  BASE.push(new PB().add(sph(0.062, 18, 14), SHIRT, [0, -0.2, 0], Z, [1, 1.5, 1]).build(r.armR));
+  // REVISI v45: lengan kemeja menggembung LEMBUT (profil lonceng) — bukan bola lonjong yang membuat sendi bahu tampak bulat
+  const SLV = [[0.044, -0.31], [0.056, -0.285], [0.066, -0.23], [0.069, -0.15], [0.065, -0.07], [0.058, -0.01], [0.05, 0.03]] as const;
+  BASE.push(new PB().add(lathe(SLV, 24), SHIRT).build(r.armR));
   BASE.push(new PB().add(sph(0.056, 18, 14), SHIRT, [0, -0.1, 0.004], Z, [1.05, 1.4, 1.05])
     .add(new THREE.CylinderGeometry(0.05, 0.06, 0.05, 16, 1, true), SHIRT, [0, -0.23, 0]).add(hring(0.055, 0.005), BOW2, [0, -0.21, 0], [PI / 2, 0, 0])
     .build(fores[1]!));
-  BASE.push(new PB().add(sph(0.06, 18, 14), SHIRT, [0, -0.2, 0], Z, [1, 1.45, 1]).build(r.armL));
+  BASE.push(new PB().add(lathe(SLV, 24), SHIRT).build(r.armL));
   new PB()
     .add(new THREE.CylinderGeometry(0.045, 0.036, 0.26, 16), GLOVE, [0, -0.15, 0])
     .add(sph(0.045, 16, 12), GLOVE, [0, -0.3, 0.004], Z, [0.86, 1.18, 0.66])
@@ -3452,7 +3455,12 @@ function firman(): HeroView {
     .build(fores[0]!);
   // ===== celana hitam selutut gembung + sepatu bot putih tinggi berkancing + sepatu hitam berhak
   for (const [leg, sd, si] of [[r.legL, 1, 0], [r.legR, -1, 1]] as const) {
-    BASE.push(new PB().add(sph(0.072, 16, 12), PANTS, [0, -0.42, 0.004], Z, [1.05, 0.9, 1.05]).build(leg));
+    // REVISI v45: celana selutut berakhir dengan MANSET terkumpul (dulu bola hitam besar di lutut)
+    BASE.push(new PB()
+      .add(lathe([[0.058, -0.465], [0.07, -0.445], [0.076, -0.41], [0.077, -0.36], [0.075, -0.3]], 22), PANTS, [0, 0, 0.004])
+      .add(hring(0.064, 0.007), 0x262a36, [0, -0.455, 0.004], [PI / 2, 0, 0])
+      .add(sph(0.006, 8, 6), SILVER, [sd * 0.064, -0.45, 0.02])
+      .build(leg));
     const Y = 0.43, Zo = -0.006;
     const lp = new PB()
       .add(new THREE.CylinderGeometry(0.063, 0.052, 0.36, 18), BOOT, [0, -0.66 + Y, Zo])
@@ -3463,6 +3471,13 @@ function firman(): HeroView {
     for (let i = 0; i < 6; i++) lp.add(sph(0.0065, 8, 6), 0x3a3e4c, [sd * 0.058, -0.54 - i * 0.045 + Y, 0.012 + Zo]);
     BASE.push(lp.build(shins[si]!));
   }
+  // ===== REVISI v45: PINGGUL alami — panggul celana menyatu dari pinggang ke pangkal paha (dulu dua tabung kaki
+  //  menancap langsung di bawah rompi sehingga pinggul tampak patah) + ikat pinggang tipis
+  BASE.push(new PB()
+    .add(lathe([[0.03, -0.17], [0.075, -0.158], [0.112, -0.13], [0.128, -0.085], [0.13, -0.04], [0.124, 0.0], [0.118, 0.035]], 40), PANTS, Z, Z, [1, 1, 0.76])
+    .add(lathe([[0.121, -0.002], [0.124, 0.012], [0.123, 0.03]], 40), 0x1c1f2a, Z, Z, [1.01, 1, 0.77])
+    .add(box(0.022, 0.026, 0.008), SILVER, [0.0, 0.014, 0.095])
+    .build(r.hips));
   // ===== selempang pita putih-biru menjuntai dari pinggang kiri (berkibar)
   const sash = grp(r.hips, 0.09, 0.02, 0.07);
   new PB()
@@ -3476,45 +3491,79 @@ function firman(): HeroView {
   // REVISI v42: TENGKORAK dibangun TERPISAH dari rambut — dulu ikut tersembunyi bersama rambut saat wujud bayangan
   //  sehingga wajah Firman "hilang" (yang tampak hanya decal wajah di atas lapisan dalam tudung).
   addRukkhaSkull(new PB(), SKIN, false).build(r.head);
+  // REVISI v45 RAMBUT DIROMBAK (dulu: poni lurus seperti tirai berujung rata & kepala seperti helm). Kini helai PIPIH
+  //  berbentuk jumput runcing yang menempel di kepala (penampang elips, bukan tabung bulat): mahkota berjumbai mencuat
+  //  ke belakang, poni asimetris jatuh di antara mata, helai samping membingkai pipi, kuncir panjang lewat bahu kiri.
   const hd = new PB();
-  hd.add(sph(0.163, 48, 32), HAIR, [0, 0.045, -0.025], Z, [1.03, 0.93, 1.05]);
-  const lock = (pts: V3[], r0: number, c = HAIR) => hd.add(taper(pts, r0, 0.004, 18, 10), c);
-  // REVISI v32 RAMBUT HD (Vanitas): rambut hitam bervolume berlapis — tiap helai TUMBUH dari kulit kepala lalu melengkung
-  //  keluar & meruncing; poni runcing berbentuk V di dahi, helai samping membingkai pipi sampai rahang, tengkuk berjumbai.
-  const scalp = (ax: number, el: number, rr: number): V3 => [Math.sin(ax) * Math.cos(el) * rr * 1.03, 0.045 + Math.sin(el) * rr * 0.93, -0.025 + Math.cos(ax) * Math.cos(el) * rr * 1.05];
-  // lapisan mahkota & belakang (3 cincin, setengah belakang + samping) → volume tanpa celah
-  const RINGS = [[1.3, 6, 1.0], [0.95, 9, 1.3], [0.55, 11, 1.5]] as const;
-  RINGS.forEach(([el, n, spread], ri) => {
+  hd.add(sph(0.161, 48, 32), HAIR, [0, 0.05, -0.028], Z, [1.03, 0.94, 1.05]);
+  const HC = new THREE.Vector3(0, 0.04, -0.03);
+  /** jumput rambut pipih: lebar w0 → w1 (runcing), tebal = lebar × flat; sisi pipih menghadap keluar dari pusat kepala */
+  const clump = (pts: V3[], w0: number, w1: number, flat = 0.38, c = HAIR, ctr = HC, seg = 16) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+    const sides = 8, pos: number[] = [], idx: number[] = [];
+    const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3();
+    for (let i = 0; i <= seg; i++) {
+      const u = i / seg;
+      curve.getPointAt(u, P); curve.getTangentAt(u, T);
+      N.copy(P).sub(ctr); N.addScaledVector(T, -N.dot(T)); if (N.lengthSq() < 1e-8) N.set(0, 0, 1); N.normalize();
+      B.crossVectors(T, N).normalize();
+      // ujung meruncing tajam (kurva ease) — pangkal agak lebar & tebal
+      const w = w0 + (w1 - w0) * Math.pow(u, 0.8);
+      for (let j = 0; j < sides; j++) {
+        const a = (j / sides) * TAU, cx = Math.cos(a) * w, cy = Math.sin(a) * w * flat;
+        pos.push(P.x + B.x * cx + N.x * cy, P.y + B.y * cx + N.y * cy, P.z + B.z * cx + N.z * cy);
+      }
+    }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < sides; j++) {
+      const a0 = i * sides + j, a1 = i * sides + ((j + 1) % sides), b0 = a0 + sides, b1 = a1 + sides;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    hd.add(g, c);
+  };
+  const scalp = (ax: number, el: number, rr = 0.164): V3 => [Math.sin(ax) * Math.cos(el) * rr * 1.03, 0.05 + Math.sin(el) * rr * 0.94, -0.028 + Math.cos(ax) * Math.cos(el) * rr * 1.05];
+  const out = (ax: number, el: number, rr: number, dy = 0): V3 => { const q = scalp(ax, el, rr); return [q[0], q[1] + dy, q[2]]; };
+  // mahkota & belakang: 3 lapis jumput berujung mencuat ke luar-bawah (berantakan tapi rapi di puncak)
+  const LAY = [[1.32, 7, 0.95, 0.07], [0.92, 11, 1.32, 0.085], [0.5, 13, 1.55, 0.09]] as const;
+  LAY.forEach(([el, n, spread, len], li) => {
     for (let i = 0; i < n; i++) {
-      const u = i / (n - 1) - 0.5, ax = PI + u * spread * 2, jt = (R(i * 7 + ri * 31) - 0.5) * 0.12;
-      lock([scalp(ax, el, 0.164), scalp(ax + jt * 0.5, el - 0.22, 0.188 + ri * 0.006), scalp(ax + jt, el - 0.42 - R(i + ri) * 0.08, 0.222 + ri * 0.01)], 0.05 - ri * 0.004, (i + ri) % 2 ? HAIR : HAIR2);
+      const u = i / (n - 1) - 0.5, ax = PI + u * spread * 2, j = (R(i * 13 + li * 7) - 0.5);
+      const flick = 0.02 + R(i + li * 5) * 0.025;
+      clump([scalp(ax, el, 0.158), out(ax + j * 0.08, el - 0.25, 0.185), out(ax + j * 0.2, el - 0.48 - len, 0.2 + flick, -0.01)], 0.078 - li * 0.006, 0.004, 0.34, (i + li) % 3 ? HAIR : HAIR2);
     }
   });
-  // poni: 13 helai runcing, tengah sedikit lebih panjang (jatuh di antara mata), ujung bergantian miring kiri/kanan
-  for (let i = 0; i < 13; i++) {
-    const u = (i - 6) / 6, ax = u * 0.82, x = Math.sin(ax) * 0.17, len = 0.035 + (1 - Math.abs(u)) * 0.045 + R(i + 11) * 0.015;
-    const tipX = x * 1.12 + (i % 2 ? 0.016 : -0.016) * (1 - Math.abs(u) * 0.5);
-    lock([scalp(ax, 1.05, 0.166), [x * 1.02, 0.13, 0.155 + (1 - Math.abs(u)) * 0.016], [tipX, 0.1 - len, 0.17 + (1 - Math.abs(u)) * 0.008]], 0.032, i % 3 ? HAIR : HAIR2);
-  }
+  // poni: 9 jumput berukuran beda, ujung menyapu ke kanan karakter (−X); jumput tengah panjang jatuh DI ANTARA mata
+  const BANG = [[-0.85, 0.055, 0.03], [-0.62, 0.075, 0.02], [-0.4, 0.06, 0.03], [-0.2, 0.09, 0.02], [0.0, 0.118, -0.006], [0.18, 0.075, -0.02], [0.38, 0.09, -0.024], [0.6, 0.065, -0.02], [0.84, 0.08, -0.012]] as const;
+  BANG.forEach(([ax, len, sweep], i) => {
+    const x = Math.sin(ax) * 0.17, fz = 0.158 + (1 - Math.abs(ax)) * 0.016;
+    clump([scalp(ax * 0.9, 1.02, 0.16), [x * 1.02, 0.135, fz], [x * 1.06 + sweep * 0.5, 0.11 - len * 0.45, fz + 0.012], [x * 1.08 + sweep, 0.1 - len, fz + 0.004]], 0.05 + (i % 2) * 0.008, 0.003, 0.3, i % 3 === 1 ? HAIR2 : HAIR);
+  });
   for (const sd of [-1, 1]) {
-    // helai samping panjang membingkai wajah (sampai garis rahang) + lapisan kedua di depan telinga
-    lock([scalp(sd * 1.0, 0.75, 0.168), [sd * 0.158, 0.0, 0.085], [sd * 0.15, -0.11, 0.08], [sd * 0.138, -0.19, 0.07]], 0.03);
-    lock([scalp(sd * 1.25, 0.6, 0.168), [sd * 0.175, -0.03, 0.03], [sd * 0.168, -0.14, 0.02]], 0.029, HAIR2);
-    lock([scalp(sd * 1.6, 0.55, 0.168), [sd * 0.185, -0.02, -0.04], [sd * 0.18, -0.13, -0.06]], 0.03);
+    // helai samping membingkai wajah sampai rahang + lapisan di depan & belakang telinga
+    clump([scalp(sd * 1.02, 0.78, 0.16), [sd * 0.163, 0.02, 0.09], [sd * 0.155, -0.09, 0.085], [sd * 0.137, -0.18, 0.072]], 0.042, 0.003, 0.36);
+    clump([scalp(sd * 1.3, 0.62, 0.16), [sd * 0.18, -0.02, 0.03], [sd * 0.172, -0.13, 0.018]], 0.046, 0.003, 0.36, HAIR2);
+    clump([scalp(sd * 1.62, 0.55, 0.16), [sd * 0.19, -0.03, -0.045], [sd * 0.186, -0.14, -0.07]], 0.05, 0.003, 0.36);
   }
-  // jumbai tengkuk (menutupi leher belakang, ujung mencuat keluar)
+  // jumbai tengkuk pendek, ujung mencuat
   for (let i = 0; i < 7; i++) {
     const ax = PI + (i - 3) * 0.3;
-    lock([scalp(ax, 0.15, 0.168), [Math.sin(ax) * 0.17, -0.1, Math.cos(ax) * 0.17 - 0.05], [Math.sin(ax) * 0.2 + (R(i + 5) - 0.5) * 0.04, -0.15 - R(i) * 0.03, Math.cos(ax) * 0.19 - 0.11]], 0.042, i % 2 ? HAIR2 : HAIR);
+    clump([scalp(ax, 0.12, 0.158), [Math.sin(ax) * 0.175, -0.09, Math.cos(ax) * 0.175 - 0.04], [Math.sin(ax) * 0.2 + (R(i + 5) - 0.5) * 0.03, -0.14 - R(i) * 0.03, Math.cos(ax) * 0.19 - 0.1]], 0.058, 0.003, 0.34, i % 2 ? HAIR2 : HAIR);
   }
-  // kilau rambut biru tipis (tanpa ahoge — rambut Vanitas berantakan tapi rapi di puncak)
-  for (let i = 0; i < 4; i++) hd.add(taper([[(i - 1.5) * 0.05, 0.17, 0.1], [(i - 1.5) * 0.062, 0.13, 0.145]], 0.005, 0.002, 6, 4), 0x34477e);
-  // kuncir kecil di tengkuk + ikatan biru
-  hd.add(hring(0.018, 0.006), BOW2, [0, -0.12, -0.15], [0.3, 0, 0]);
-  lock([[0, -0.12, -0.155], [0.01, -0.25, -0.17], [-0.005, -0.4, -0.16], [0.01, -0.52, -0.14]], 0.024, HAIR);
-  // anting perak (telinga kanan)
-  hd.add(taper([[-0.15, -0.04, 0.0], [-0.152, -0.08, 0.0]], 0.003, 0.003, 4, 4), SILVER).add(gem(0.008, 0.03), 0xbfe8ff, [-0.152, -0.1, 0.0], Z, 1, "glow");
+  // pita biru pengikat kuncir di belakang telinga kiri (kuncirnya dibangun di badan → tidak menembus bahu)
+  hd.add(hring(0.017, 0.006), BOW2, [0.11, -0.07, -0.11], [0.3, 0.6, 0]);
+  // anting perak (telinga KIRI seperti ilustrasi)
+  hd.add(taper([[0.16, -0.04, 0.0], [0.162, -0.08, 0.0]], 0.003, 0.003, 4, 4), SILVER).add(gem(0.008, 0.03), 0xbfe8ff, [0.162, -0.1, 0.0], Z, 1, "glow");
   const hairG = hd.build(r.head);
+  // REVISI v45: KUNCIR PANJANG dari belakang telinga kiri melewati bahu kiri lalu menjuntai di dada (ilustrasi Vanitas)
+  {
+    const lp = new PB();
+    const vz = (x: number, y: number) => { const rr = y > 0.3 ? 0.147 : 0.128 + (y - 0.18) * 0.16; return Math.sqrt(Math.max(0, rr * rr - x * x)) * 0.725 + 0.022; };
+    lp.add(taper([[0.1, 0.6, -0.1], [0.16, 0.53, -0.04], [0.17, 0.48, 0.03], [0.135, 0.43, vz(0.135, 0.43)], [0.115, 0.33, vz(0.115, 0.33)], [0.108, 0.22, vz(0.108, 0.22)], [0.112, 0.15, vz(0.112, 0.15) + 0.004]], 0.026, 0.004, 40, 10), HAIR);
+    lp.add(taper([[0.112, 0.52, 0.0], [0.15, 0.46, 0.06], [0.125, 0.36, vz(0.125, 0.36) + 0.006], [0.12, 0.27, vz(0.12, 0.27) + 0.008]], 0.012, 0.003, 24, 8), HAIR2);
+    BASE.push(lp.build(r.torso));
+  }
   // MATA BIRU terang berlapis (iris biru, bawah cyan bercahaya, pita atas biru tua)
   // REVISI HD: wajah Vanitas — mata biru langit berlapis tajam, alis hitam tegas, senyum miring percaya diri
   const baseFace = addRukkhaFace(r.head, FIRMAN_STYLE);
@@ -3534,16 +3583,26 @@ function firman(): HeroView {
     for (const [cx, cy] of [[0.18, 0.12], [0.18, -0.12], [0.02, 0.12], [0.02, -0.12]] as const) pb.add(box(0.035, 0.035, 0.03), SILVER, [sd * cx, cy, 0.004]);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pb.add(box(0.012, 0.012, 0.01), SILVER, [sd * 0.1 + Math.cos(a) * 0.065, Math.sin(a) * 0.065, 0.018]); }
     pb.add(box(0.18, 0.25, 0.03), 0x07080c, [sd * 0.095, 0, -0.024]);
-    pb.add(box(0.15, 0.002, 0.002), 0x4aa0ff, [sd * 0.095, 0.05, -0.04], Z, 1, "glow").add(box(0.13, 0.002, 0.002), 0x4aa0ff, [sd * 0.095, -0.02, -0.04], Z, 1, "glow");
     return pb;
   };
   cover(1).build(coverR); cover(-1).build(coverL);
+  // REVISI v45: tulisan MANTRA samar di kertas hitam (dulu cuma garis lurus biru). Tekstur kanvas dibuat sekali & dipakai
+  //  bersama semua halaman; ditaruh pada bidang tipis di sisi dalam sampul + kedua muka setiap halaman.
+  const spellTex = firmanSpellTexture();
+  const spellMat = new THREE.MeshBasicMaterial({ map: spellTex, color: 0x8fc8ff, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+  const SPELL_G = new THREE.PlaneGeometry(0.16, 0.225);
+  const spell = (parent: THREE.Object3D, x: number, z: number, back: boolean) => {
+    const m = new THREE.Mesh(SPELL_G, spellMat); m.position.set(x, 0, z); m.rotation.y = back ? PI : 0;
+    m.renderOrder = 4; parent.add(m); return m;
+  };
+  spell(coverR, 0.095, -0.0405, true); spell(coverL, -0.095, -0.0405, true);
   const spine = new PB().add(cyl(0.022, 0.022, 0.28, 12), SILVER).add(tor(0.035, 0.008, TAU, 16), SILVER, [0, 0.09, 0], [PI / 2, 0, 0]).add(tor(0.035, 0.008, TAU, 16), SILVER, [0, -0.09, 0], [PI / 2, 0, 0]);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; spine.add(box(0.012, 0.012, 0.012), SILVER, [Math.cos(a) * 0.045, 0.09, Math.sin(a) * 0.045]); }
   // REVISI v32: buku biasa — tanpa rantai/permata menjuntai; balok halaman krem terlihat di tepi saat TERTUTUP
   spine.build(bookIn);
   const pagesBlock = grp(bookIn);
-  new PB().add(box(0.186, 0.25, 0.036), 0xe9e2cf, [0.1, 0, 0]).add(box(0.187, 0.002, 0.037), 0xcfc6ae, [0.1, 0.06, 0]).add(box(0.187, 0.002, 0.037), 0xcfc6ae, [0.1, -0.05, 0]).build(pagesBlock);
+  new PB().add(box(0.186, 0.25, 0.036), 0x15161f, [0.1, 0, 0]).add(box(0.187, 0.002, 0.037), 0x2a3650, [0.1, 0.06, 0]).add(box(0.187, 0.002, 0.037), 0x2a3650, [0.1, -0.05, 0]).build(pagesBlock);
+  pagesBlock.rotation.y = PI / 2;
   const bookGlow = glowSprite(0x4aa0ff, 0.9, 0.25); book.add(bookGlow);
   // ===== PEDANG HITAM GRIMOIRE — DIPERBESAR + arus air biru melilit bilah
   const swordG = grp(fores[1]!, 0, -0.3, 0); swordG.rotation.x = PI / 2;
@@ -3578,7 +3637,12 @@ function firman(): HeroView {
   book.add(bookDark); book.add(bookBlue);
   // halaman hitam yang berkibar saat buku terbuka
   const pageG: THREE.Group[] = [];
-  for (let i = 0; i < 4; i++) { const pg = grp(bookIn); new PB().add(box(0.17, 0.23, 0.003), i % 2 ? 0x0a0b12 : 0x11131d, [0.09, 0, 0]).add(box(0.12, 0.002, 0.002), 0x4aa0ff, [0.09, 0.03 - i * 0.02, 0.003], Z, 1, "glow").build(pg); pageG.push(pg); }
+  // REVISI v45: 6 halaman — 2 bertumpuk di KIRI, 2 di KANAN, 2 halaman membalik bergantian (kedua muka bertulisan)
+  for (let i = 0; i < 6; i++) {
+    const pg = grp(bookIn); new PB().add(box(0.17, 0.23, 0.003), i % 2 ? 0x0a0b12 : 0x11131d, [0.09, 0, 0]).build(pg);
+    spell(pg, 0.09, 0.0018, false); spell(pg, 0.09, -0.0018, true);
+    pageG.push(pg);
+  }
   // ===== REVISI v39 — WUJUD BAYANGAN "SHADOW OF VANITAS" (Cid Kagenou × Vanitas) — DESAIN ULANG sesuai referensi:
   //  (v40: HITAM & BIRU saja) jubah bertudung kain HITAM, rune BIRU menyala, lapisan dalam BIRU tua, permata biru di dada, rantai perak
   //  di bahu & dada, mantel koyak dengan api biru di ujungnya (efek di shadowFx), mata kanan API BIRU & mata kiri MERAH,
@@ -3701,9 +3765,11 @@ function firman(): HeroView {
   const shBladeGlow = glowSprite(0x2f6bff, 1.2, 0); shBladeGlow.position.y = 0.9; shIn.add(shBladeGlow);
   // halaman grimoire bayangan: sigil biru menyala di sampul + RANTAI BIRU melingkari kitab (seperti ilustrasi)
   const shBook = sg(book);
-  new PB().add(tor(0.07, 0.006, TAU, 24), RUNE, [0, 0, 0.03], Z, 1, "glow").add(tor(0.04, 0.005, TAU, 18), RUNE2, [0, 0, 0.032], Z, 1, "glow")
-    .add(tor(0.09, 0.005, TAU, 4), GTRIM, [0, 0, 0.028], [0, 0, PI / 4], [1.2, 1.4, 1]).add(gem(0.014, 0.03), RUNE2, [0, 0, 0.036], Z, 1, "glow")
-    .build(shBook);
+  // REVISI v45: sigil bayangan menempel di SAMPUL DEPAN (ikut terbuka bersama sampul) — dulu melayang di depan kitab
+  //  sehingga menutupi halaman yang kini menghadap depan
+  new PB().add(tor(0.07, 0.006, TAU, 24), RUNE, [-0.1, 0, 0.03], Z, 1, "glow").add(tor(0.04, 0.005, TAU, 18), RUNE2, [-0.1, 0, 0.032], Z, 1, "glow")
+    .add(tor(0.09, 0.005, TAU, 4), GTRIM, [-0.1, 0, 0.028], [0, 0, PI / 4], [1.2, 1.4, 1]).add(gem(0.014, 0.03), RUNE2, [-0.1, 0, 0.036], Z, 1, "glow")
+    .build(sg(coverL));
   {
     const cp = new PB();
     for (let j = 0; j < 2; j++) for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; cp.add(tor(0.016, 0.0042, TAU, 8), j ? RUNE2 : RUNE, [Math.cos(a) * (0.2 + j * 0.03), Math.sin(a) * (0.17 + j * 0.03), Math.sin(a * 2 + j) * 0.05], [a * 0.5, i % 2 ? PI / 2 : 0, a], 1, "glow"); }
@@ -3990,15 +4056,31 @@ function firman(): HeroView {
       twoW += ((sword && hug <= 0 && !jet && !shFree ? 1 : 0) - twoW) * (1 - Math.exp(-14 * Math.max(a.dt, 1 / 240)));
       twoHand(twoW);
       book.position.set(bx, by, bz);
-      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 - 0.35 * (1 - bookK), Math.sin(t * 1.1) * 0.08);
+      // REVISI v45: saat tertutup kitab diputar ¼ agar sampul depan menghadap depan; saat membuka putaran itu hilang
+      //  bersamaan kedua sampul membentang ke KIRI & KANAN → halaman menghadap DEPAN (+Z kitab), tidak terbalik lagi
+      const okY = bookK * bookK * (3 - 2 * bookK);
+      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 * okY + (PI / 2) * (1 - okY), Math.sin(t * 1.1) * 0.08);
       // REVISI v32 BUKU TERTUTUP: dulu kedua sampul berjajar datar (open = 0) sehingga buku TAMPAK TERBUKA terus.
       //  Kini sampul belakang terlipat 180° di balik sampul depan (buku biasa tertutup) dan baru membuka mulus saat Pedang Hitam
       bookK += ((open > 0.5 ? 1 : 0) - bookK) * (1 - Math.exp(-6 * Math.max(a.dt, 1 / 240)));
       const ok = bookK * bookK * (3 - 2 * bookK);
-      coverR.rotation.y = -0.75 * ok; coverR.position.z = 0.02 * (1 - ok);
-      coverL.rotation.y = PI - (PI - 0.75) * ok; coverL.position.z = -0.02 * (1 - ok);
-      pagesBlock.visible = ok < 0.35;
-      pageG.forEach((pg, i) => { pg.visible = ok > 0.35; pg.rotation.y = -0.75 * ok + (i + 0.5) / 4 * 1.5 * ok + Math.sin(t * 9 + i * 1.7) * 0.18 * ok; pg.position.z = -0.012; });
+      // REVISI v45 BUKA SIMETRIS: kedua sampul bergerak bersamaan 90° ke arah berlawanan (kiri & kanan), sisi dalam
+      //  bertulisan mantra menghadap depan; halaman ikut membentang dua arah lalu 2 halaman membalik bergantian
+      const OPEN_V = 0.22;
+      coverR.rotation.y = PI / 2 + (PI / 2 - OPEN_V) * ok; coverR.position.set(0.02 * (1 - ok), 0, 0);
+      coverL.rotation.y = -PI / 2 - (PI / 2 - OPEN_V) * ok; coverL.position.set(-0.02 * (1 - ok), 0, 0);
+      pagesBlock.visible = ok < 0.3;
+      pageG.forEach((pg, i) => {
+        pg.visible = ok > 0.3;
+        let th: number;
+        if (i < 2) th = OPEN_V + 0.02 - i * 0.05;                       // tumpukan kanan
+        else if (i < 4) th = PI - OPEN_V - 0.02 + (i - 2) * 0.05;        // tumpukan kiri
+        else { const u = (t * 0.55 + (i - 4) * 0.5) % 1, e = u * u * (3 - 2 * u); th = OPEN_V - e * PI; } // membalik lewat depan
+        th += Math.sin(t * 3 + i * 1.7) * 0.03;
+        const closed = PI / 2;
+        pg.rotation.y = closed + (th - closed) * ok;
+        pg.position.set(0, 0, 0);
+      });
       bookGlow.material.opacity = bookK * (0.35 + Math.sin(t * 5) * 0.1);
       const darkOn = sword && hug <= 0 ? 1 : 0;
       bookDark.material.opacity = darkOn * (0.55 + Math.sin(t * 4) * 0.1); bookDark.scale.setScalar(1.1 + Math.sin(t * 3) * 0.12);
@@ -5097,4 +5179,62 @@ export function buildHeroes(): HeroView[] {
   fineInk(all[9]!.root, 0x1a1d2c);
   fineInk(all[11]!.root, 0x0a0606);
   return all;
+}
+
+/** REVISI v45 — tekstur "tulisan mantra" samar untuk kertas hitam grimoire Firman: baris aksara karangan (lengkung,
+ *  titik, kait seperti rune air), lingkaran sigil kecil di atas, tinta biru pucat yang memudar di tepi. Dibuat sekali. */
+let _spellTex: THREE.CanvasTexture | null = null;
+function firmanSpellTexture() {
+  if (_spellTex) return _spellTex;
+  const W = 256, H = 360, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  if (!x) return (_spellTex = new THREE.CanvasTexture(c)); // lingkungan tanpa kanvas 2D (tes) → tekstur kosong
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  x.clearRect(0, 0, W, H);
+  x.lineCap = "round"; x.lineJoin = "round";
+  // sigil lingkar di atas halaman
+  const cx = W / 2, cy = 62;
+  x.strokeStyle = "rgba(170,215,255,0.75)"; x.lineWidth = 2.2;
+  x.beginPath(); x.arc(cx, cy, 40, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, 32, 0, Math.PI * 2); x.stroke();
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.moveTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32); x.lineTo(cx + Math.cos(a + 2.094) * 32, cy + Math.sin(a + 2.094) * 32); x.stroke(); }
+  for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; x.save(); x.translate(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36); x.rotate(a); x.beginPath(); x.moveTo(-2, 0); x.lineTo(2, -2); x.lineTo(2, 2); x.closePath(); x.stroke(); x.restore(); }
+  x.fillStyle = "rgba(200,235,255,0.9)"; x.beginPath(); x.arc(cx, cy, 4, 0, Math.PI * 2); x.fill();
+  // baris aksara mantra (huruf karangan)
+  const glyph = (gx: number, gy: number, s: number) => {
+    x.beginPath();
+    const kind = Math.floor(rnd() * 7);
+    if (kind === 0) { x.moveTo(gx, gy + s); x.quadraticCurveTo(gx + s * 0.5, gy - s * 0.6, gx + s, gy + s * 0.4); }
+    else if (kind === 1) { x.arc(gx + s * 0.45, gy + s * 0.35, s * 0.38, Math.PI * 0.2, Math.PI * 1.7); x.moveTo(gx + s * 0.45, gy - s * 0.2); x.lineTo(gx + s * 0.45, gy + s); }
+    else if (kind === 2) { x.moveTo(gx, gy); x.lineTo(gx + s * 0.5, gy + s); x.lineTo(gx + s, gy); x.moveTo(gx + s * 0.25, gy + s * 0.45); x.lineTo(gx + s * 0.8, gy + s * 0.45); }
+    else if (kind === 3) { x.moveTo(gx + s * 0.1, gy + s * 0.9); x.bezierCurveTo(gx + s * 0.1, gy - s * 0.3, gx + s, gy - s * 0.1, gx + s * 0.6, gy + s * 0.6); x.lineTo(gx + s, gy + s); }
+    else if (kind === 4) { x.moveTo(gx + s * 0.5, gy - s * 0.1); x.lineTo(gx + s * 0.5, gy + s); x.moveTo(gx, gy + s * 0.3); x.quadraticCurveTo(gx + s * 0.5, gy + s * 0.75, gx + s, gy + s * 0.3); }
+    else if (kind === 5) { x.ellipse(gx + s * 0.5, gy + s * 0.5, s * 0.45, s * 0.25, 0.5, 0, Math.PI * 2); }
+    else { x.moveTo(gx, gy + s * 0.5); x.lineTo(gx + s * 0.35, gy); x.lineTo(gx + s * 0.65, gy + s); x.lineTo(gx + s, gy + s * 0.5); }
+    x.stroke();
+    if (rnd() < 0.3) { x.beginPath(); x.arc(gx + s * (0.2 + rnd() * 0.6), gy - s * 0.35, 1.3, 0, Math.PI * 2); x.fill(); }
+  };
+  for (let row = 0; row < 11; row++) {
+    const gy = 122 + row * 20, fade = 1 - row / 14;
+    x.strokeStyle = `rgba(150,200,255,${(0.34 + rnd() * 0.2) * fade})`; x.fillStyle = x.strokeStyle; x.lineWidth = 1.5;
+    let gx = 22 + (row % 3) * 4;
+    const end = W - 22 - (row === 10 ? 90 : rnd() * 18);
+    while (gx < end) {
+      const s = 7 + rnd() * 4;
+      glyph(gx, gy, s);
+      gx += s + 3 + (rnd() < 0.18 ? 9 : 0);
+    }
+  }
+  // lingkaran kecil & garis penanda di kaki halaman
+  x.strokeStyle = "rgba(150,200,255,0.45)"; x.lineWidth = 1.2;
+  x.beginPath(); x.moveTo(40, H - 26); x.lineTo(W - 40, H - 26); x.stroke();
+  x.beginPath(); x.arc(cx, H - 26, 7, 0, Math.PI * 2); x.stroke();
+  // pudarkan tepi agar tinta tampak samar meresap di kertas
+  x.globalCompositeOperation = "destination-in";
+  const gr = x.createRadialGradient(cx, H / 2, 40, cx, H / 2, H * 0.62);
+  gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(0.75, "rgba(0,0,0,0.85)"); gr.addColorStop(1, "rgba(0,0,0,0.15)");
+  x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  return (_spellTex = tx);
 }
