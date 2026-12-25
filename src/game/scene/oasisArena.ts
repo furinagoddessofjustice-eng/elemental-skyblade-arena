@@ -1424,7 +1424,7 @@ export function createOasisArena(R: number) {
       const shK = shadowSky.k, shD = shadowSky.dark, shF = shadowSky.flash;
       if (shK > 0.002 || shD > 0.002 || shF > 0.002) {
         moon.material.opacity *= 1 - shK; moon.visible = moon.material.opacity > 0.01;
-        blueMoon.material.opacity = shK * (1 - Q.rain * 0.6) * (1 - shD * 0.85); blueMoon.visible = blueMoon.material.opacity > 0.01; blueHalo.material.opacity = blueMoon.material.opacity * (0.75 + 0.08 * Math.sin(performance.now() * 0.0006)); blueHalo.visible = blueMoon.visible;
+        blueMoon.material.opacity = shK * (1 - Q.rain * 0.6) * (1 - shD * 0.85) * (1 - shadowSky.ult); // REVISI v48: saat ulti diganti bulan gerhana yang ikut kamera blueMoon.visible = blueMoon.material.opacity > 0.01; blueHalo.material.opacity = blueMoon.material.opacity * (0.75 + 0.08 * Math.sin(performance.now() * 0.0006)); blueHalo.visible = blueMoon.visible;
         SU.uTop.value.lerp(SH_TOP, shK * 0.75); SU.uMid.value.lerp(SH_MID, shK * 0.65); SU.uBot.value.lerp(SH_BOT, shK * 0.55);
         SU.uTop.value.lerp(SH_BLK, shD * 0.9); SU.uMid.value.lerp(SH_BLK, shD * 0.85); SU.uBot.value.lerp(SH_BLK, shD * 0.75);
         moonLight.color.setHex(0xb8c8ff).lerp(SH_DL, shK); moonLight.intensity = (0.55 + 0.2 * shK) * Q.night * (1 - Q.rain * 0.7) * (1 - shD * 0.8) + shF * 3;
