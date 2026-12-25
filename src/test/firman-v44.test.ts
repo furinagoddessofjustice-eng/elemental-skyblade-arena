@@ -39,8 +39,9 @@ describe("REVISI v44: Shadow Firman", () => {
   });
   it("ledakan ke atas padat & tidak berlarut (REVISI v45)", () => {
     const total = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail;
-    expect(total).toBeGreaterThanOrEqual(3);
-    expect(total).toBeLessThanOrEqual(4);
+    // REVISI v46: dipersingkat 1 dtk lagi (3,4 → 2,4 dtk)
+    expect(total).toBeGreaterThanOrEqual(2);
+    expect(total).toBeLessThanOrEqual(3);
   });
   it("zoom cubit punya batas dekat & jauh yang wajar", () => {
     expect(cam.pinch).toBe(1);
