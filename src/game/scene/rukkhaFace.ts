@@ -75,7 +75,7 @@ export interface FaceStyle { iris: [string, string, string, string]; ring: strin
 export const RUKKHA_STYLE: FaceStyle = { iris: ["#0b4f31", "#178a4c", "#3fcf6e", "#b8ffc9"], ring: "rgba(6,52,30,0.9)", glow: "rgba(170,255,190,0.55)", pupil: "#03291a", leaf: true,
   lash: "#26332d", lash2: "#4d5d54", brow: "#b9c7bf", brow2: "rgba(140,160,150,0.6)", blush: 0.17, male: false, mouth: "#c97a78", w: 130, h: 134, ex: 0.05, ey: -0.015, irx: 68, iry: 88 }; // REVISI: mata lebih anggun (tidak terlalu besar), rona tipis
 export const FIRMAN_STYLE: FaceStyle = { iris: ["#0a2a6e", "#1f64d6", "#4fb4ff", "#c9f2ff"], ring: "rgba(8,22,70,0.95)", glow: "rgba(150,225,255,0.6)", pupil: "#04112e", leaf: false,
-  lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 120, h: 112 };
+  lash: "#0d0f18", lash2: "#2a2f44", brow: "#14161f", brow2: "rgba(40,46,70,0.8)", blush: 0.06, male: true, mouth: "#a8625a", w: 124, h: 98 };
 /** REVISI v42 — wajah Firman WUJUD BAYANGAN: mata kanan (−X) BIRU MENYALA, mata kiri (+X) MERAH darah, alis tajam. */
 export const FIRMAN_SHADOW_STYLE: FaceStyle = { ...FIRMAN_STYLE,
   iris: ["#041a66", "#0f47d8", "#2f8dff", "#9fd4ff"], ring: "rgba(4,18,90,0.98)", glow: "rgba(110,190,255,0.75)", pupil: "#020b3a",
