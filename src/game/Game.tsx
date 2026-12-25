@@ -654,6 +654,7 @@ function Scene({
   const xcam = useRef(0);
   /** REVISI v38: kamera Azure Atomic (mundur jauh agar kubah & ledakan seluas Uruk terlihat utuh) */
   const shCam = useRef(0);
+  const shWarm = useRef(false);
   const shPos = useMemo(() => new THREE.Vector3(), []);
   const shLook = useMemo(() => new THREE.Vector3(), []);
   // REVISI v22: kamera MULUS — dt diratakan (HP sering memberi jarak frame tak rata → sorot "ceket-ceket") &
@@ -884,19 +885,21 @@ function Scene({
         const w = shCam.current * shCam.current * (3 - 2 * shCam.current);
         const ax = at ? at.x : p.x,
           az = at ? at.z : p.z;
-        const u = at ? Math.min(1, Math.max(0, (at.t - (SQ.dome - 0.5)) / 0.7)) : 1,
-          far = u * u * (3 - 2 * u);
-        // REVISI v47: saat meledak kamera menyorot dari ±1,2 km & lebih tinggi → seluruh zona Uruk + kubah gelombang
-        //  kejut + berkas cahaya ke langit terlihat utuh (dulu 500 m → ledakan memenuhi satu layar)
-        // REVISI v48: kamera ulti DIDEKATKAN & DIRENDAHKAN (dulu 1,17 km / 525 m terlalu jauh & tinggi): sorot dari
-        //  ±900 m setinggi ±140 m menengadah ke awan jamur; ikut naik perlahan mengikuti tudung jamur yang membubung
-        const up = at && at.t > SQ.dome ? Math.min(1, (at.t - SQ.dome) / SQ.blast) : 0,
-          upK = up * up * (3 - 2 * up);
+        // REVISI v49 — KAMERA ULTI DIATUR ULANG: dulu mundur 170 → 900 m hanya dalam 0,7 dtk (tersentak) & terlalu
+        //  jauh. Kini mundur MULUS 1,5 dtk (mulai 1,2 dtk sebelum DUAR) ke ±520–600 m, kamera RENDAH (±60–90 m di atas
+        //  tanah) & MENENGADAH ±17° → seluruh awan jamur (setinggi ±500 m, selebar barier) + gelombang kejut menyapu
+        //  kota di bawahnya terlihat utuh dalam satu bingkai sinematik (FOV ulti dilebarkan +10°).
+        const sm = (a0: number, a1: number, v: number) => {
+          const k = Math.min(1, Math.max(0, (v - a0) / (a1 - a0)));
+          return k * k * (3 - 2 * k);
+        };
+        const far = at ? sm(SQ.dome - 1.2, SQ.dome + 0.3, at.t) : 1;
+        const upK = at ? sm(SQ.dome, SQ.dome + SQ.blast, at.t) : 0;
         const gy0 = at ? Math.max(0, Math.min(at.y, 40)) : 0;
-        const D = 170 + 730 * far,
-          H = gy0 + 95 + 45 * far + 110 * upK;
+        const D = 150 + 370 * far + 80 * upK,
+          H = gy0 + 60 + 25 * upK;
         shPos.set(ax + Math.sin(ca.yaw) * D, H, az + Math.cos(ca.yaw) * D);
-        shLook.set(ax, gy0 + 25 + 235 * far + 190 * upK, az);
+        shLook.set(ax, gy0 + 30 + 90 * far + 150 * upK, az);
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
         c.lookAt(cineLook);
@@ -1151,6 +1154,7 @@ function Scene({
     const wantFov =
       55 +
       clashCam.current * 10 +
+      shCam.current * 10 +
       exCam.current * (1 - cine.current) * 8 +
       cine.current * (14 + (ken && ken.t >= KING.enuma.charge ? 6 : 0)) +
       rideCine.current * (1 - cine.current) * 8 +
@@ -1219,6 +1223,12 @@ function Scene({
       const cg = world.takeCompile();
       if (cg) for (const g of cg) gl.compile(g, c, scene);
     });
+    // REVISI v49: shader ultimate Shadow dikompilasi sekali saat Shadow pertama kali dipakai bertarung → ledakan tidak
+    //  lagi tersendat di frame DUAR karena kompilasi shader mendadak
+    if (!shWarm.current && !lobby && game.active === SHADOW_HERO && game.phase === "playing") {
+      shWarm.current = true;
+      guard("shadow-warm", () => shadowFx.prewarm((o) => gl.compile(o, c, scene)));
+    }
     // REVISI PERFORMA (audit WebGL): di lobby SELURUH grup entitas tempur (pool monster, rig bos, senjata, efek)
     //  disembunyikan & tidak di-update. Dulu `!lobby || enemies.length === 0` selalu TRUE di lobby → ±500 draw call
     //  dan ±2 juta segitiga tersembunyi ikut digambar di belakang pemandangan Uruk.
