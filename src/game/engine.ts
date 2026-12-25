@@ -80,6 +80,7 @@ import {
   FIRMAN_HERO,
   FIRMAN_SHADOW,
   shadowHourOk,
+  shadowThreadAngle,
   REACTION_LABEL,
   XBAL,
   XBAL_HERO,
@@ -464,6 +465,8 @@ export interface Input {
   skill3?: boolean;
   /** Skill ke-4 (tombol F) — Gilgamesh: Tembok Raja. */
   skill4?: boolean;
+  /** REVISI v41: Skill ke-5 (tombol C) — Firman wujud bayangan: Abyssal Bloodthorn. */
+  skill5?: boolean;
   /** tombol khusus Firman × Rukkhadevata (tombol G). */
   lovers?: boolean;
   /** REVISI v38: tombol khusus wujud bayangan Firman (tombol V). */
@@ -970,7 +973,11 @@ export interface ShadowState {
   /** E Blink: Backstab — menghilang di (ox,oz) → muncul di belakang target (bx,bz) → tebas punggung */
   blink: { t: number; tid: number; ox: number; oz: number; bx: number; bz: number; yaw: number; done: boolean } | null;
   /** Q Hundred Azure Threads: ratusan benang biru dari titik (x,z) */
-  threads: { t: number; x: number; z: number; ids: number[]; tick: number; hit: boolean } | null;
+  threads: { t: number; x: number; z: number; ids: number[]; tick: number; hit: boolean; a0?: number } | null;
+  /** REVISI v41 — C Abyssal Bloodthorn: duri slime hitam dari tanah di (x,z); w1/w2 = gelombang sudah mengenai */
+  spikes?: { t: number; x: number; z: number; ids: number[]; w1: boolean; w2: boolean; seed: number } | null;
+  /** jeda skill C */
+  cCd?: number;
   /** R Shadow Blink Thrust: n = tusukan yang sudah keluar, win = sisa jendela tekan; t = detik sejak tusukan terakhir */
   stab: { n: number; win: number; t: number; x: number; z: number; ox: number; oz: number; yaw: number; tid: number; q?: boolean } | null;
   /** jejak kedipan teleport (afterimage bayangan) dari (ox,oz) ke (x,z) */
@@ -6150,6 +6157,8 @@ function newShadow(g: Game): ShadowState {
     odT: 0,
     blink: null,
     threads: null,
+    spikes: null,
+    cCd: 0,
     stab: null,
     tele: [],
     atomic: null,
@@ -6268,6 +6277,7 @@ function shadowDispatch(
   skill3: boolean,
   skill4: boolean,
   burst: boolean,
+  skill5 = false,
 ) {
   const S = g.firman.shadow!,
     p = g.p;
@@ -6288,6 +6298,7 @@ function shadowDispatch(
     S.stab = { n: 0, win: SH.stab.window, t: 9, x: p.x, z: p.z, ox: p.x, oz: p.z, yaw: p.yaw, tid: -1 };
     shadowThrust(g);
   } else if (skill3 && (h.tCd ?? 0) <= 0) shadowSovereign(g, h);
+  else if (skill5 && (S.cCd ?? 0) <= 0 && !S.spikes) shadowSpikes(g);
   else if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g);
 }
 /** titik di jalur lurus yang masih bisa dipijak (Uruk: berhenti sebelum tembok/rumah kecuali sedang terbang) */
@@ -6451,25 +6462,52 @@ function shadowBlink(g: Game, h: Game["heroes"][number]) {
   p.atkStep = 0;
   sfx(g, "shadow_blink");
 }
-/** Q "Hundred Azure Threads": ratusan benang slime biru menusuk & mengikat musuh, DEF −70%. */
+/** Q "Hundred Azure Threads" (REVISI v41): benang LASER biru tipis & panjang memancar ke SEGALA ARAH dari Firman —
+ *  musuh yang tersentuh benang mana pun terjerat (root/bind), DEF −70%, darah. */
 function shadowThreads(g: Game, h: Game["heroes"][number]) {
   const S = g.firman.shadow!,
-    p = g.p,
-    Q = SH.thread;
+    p = g.p;
   h.qCd = SH.cd.q;
-  const tgt = lockTarget(g, Q.aim + Q.r);
-  let x = tgt ? tgt.x : p.x + Math.sin(p.yaw) * Q.aim * 0.6,
-    z = tgt ? tgt.z : p.z + Math.cos(p.yaw) * Q.aim * 0.6;
+  S.threads = { t: 0, x: p.x, z: p.z, ids: [], tick: 0, hit: false, a0: Math.random() * Math.PI * 2 };
+  p.castT = Math.max(p.castT, 0.55);
+  sfx(g, "firman_page");
+  sfx(g, "shadow_thread");
+}
+/** jarak terdekat musuh ke salah satu benang (garis lurus dari pusat sepanjang `len`) */
+function threadDist(b: NonNullable<ShadowState["threads"]>, x: number, z: number) {
+  const Q = SH.thread,
+    dx = x - b.x,
+    dz = z - b.z;
+  let best = 1e9;
+  for (let i = 0; i < Q.n; i++) {
+    const a = shadowThreadAngle(b.a0 ?? 0, i),
+      ux = Math.sin(a),
+      uz = Math.cos(a);
+    const t = Math.max(0, Math.min(Q.len, dx * ux + dz * uz));
+    const d = Math.hypot(dx - ux * t, dz - uz * t);
+    if (d < best) best = d;
+  }
+  return best;
+}
+/** C "Abyssal Bloodthorn" (REVISI v41): duri-duri slime hitam menusuk tinggi dari tanah di titik target. */
+function shadowSpikes(g: Game) {
+  const S = g.firman.shadow!,
+    p = g.p,
+    K = SH.spike;
+  S.cCd = SH.cd.c;
+  const tgt = lockTarget(g, K.aim + K.r);
+  let x = tgt ? tgt.x : p.x + Math.sin(p.yaw) * K.aim * 0.5,
+    z = tgt ? tgt.z : p.z + Math.cos(p.yaw) * K.aim * 0.5;
   if (!tgt && !g.explore) {
     const c = constrainTerrain(g.wave, x, z);
     x = c.x;
     z = c.z;
   }
-  S.threads = { t: 0, x, z, ids: [], tick: 0, hit: false };
-  p.castT = Math.max(p.castT, 0.55);
   if (tgt) p.yaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
-  sfx(g, "firman_page");
-  sfx(g, "shadow_thread");
+  S.spikes = { t: 0, x, z, ids: [], w1: false, w2: false, seed: Math.random() * 100 };
+  p.castT = Math.max(p.castT, 0.5);
+  p.atkStep = 0;
+  sfx(g, "shadow_spike_pool");
 }
 /** R "Shadow Blink Thrust": SATU tekan = SATU teleport + tusukan bayangan. Tusukan ke-10 paling kuat. */
 function shadowThrust(g: Game) {
@@ -6607,7 +6645,7 @@ function shadowUpdate(g: Game, dt: number) {
     if (!b.hit && b.t >= Q.rise) {
       b.hit = true;
       for (const e of g.enemies) {
-        if (e.dead || e.spawnT > 0 || d2(b.x, b.z, e.x, e.z) > (Q.r + e.r) ** 2) continue;
+        if (e.dead || e.spawnT > 0 || d2(b.x, b.z, e.x, e.z) > (Q.len + e.r) ** 2 || threadDist(b, e.x, e.z) > Q.w + e.r) continue;
         b.ids.push(e.id);
         e.bindT = Math.max(e.bindT, Q.bind);
         e.wind = 0;
@@ -6635,6 +6673,48 @@ function shadowUpdate(g: Game, dt: number) {
       }
     }
     if (b.t >= Q.rise + Q.bind) S.threads = null;
+  }
+  // C: duri slime hitam — 2 gelombang (dalam lalu cincin luar), tetap selesai walau wujud dilepas
+  S.cCd = max0((S.cCd ?? 0) - dt);
+  if (S.spikes) {
+    const k = S.spikes,
+      K = SH.spike;
+    k.t += dt;
+    const wave = (r0: number, r1: number, dmg: number, big: boolean) => {
+      let n = 0;
+      for (const e of g.enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        const d = Math.hypot(e.x - k.x, e.z - k.z);
+        if (d < r0 - e.r || d > r1 + e.r) continue;
+        n++;
+        if (!k.ids.includes(e.id)) k.ids.push(e.id);
+        damage(g, e, dmg, SHADOW_HIT);
+        e.bindT = Math.max(e.bindT, K.stun);
+        e.wind = 0;
+        if (e.kind !== 2) {
+          e.rootT = Math.max(e.rootT ?? 0, K.stun);
+          e.rootX = e.x;
+          e.rootZ = e.z;
+        }
+        shadowBleed(g, e, Math.atan2(e.x - k.x, e.z - k.z) + Math.PI, big ? 20 : 12, big || e.kind === 2);
+      }
+      return n;
+    };
+    if (!k.w1 && k.t >= K.rise) {
+      k.w1 = true;
+      const n = wave(0, K.r, K.dmg, true);
+      g.shake = Math.max(g.shake, 0.55);
+      g.hitstop = Math.max(g.hitstop, n ? 0.06 : 0);
+      g.banner = { text: `ABYSSAL BLOODTHORN — ${n} MUSUH TERTUSUK`, t: 1.4 };
+      sfx(g, "shadow_spike");
+    }
+    if (!k.w2 && k.t >= K.rise2) {
+      k.w2 = true;
+      wave(K.r, K.r2, K.dmg2, false);
+      g.shake = Math.max(g.shake, 0.35);
+      sfx(g, "shadow_spike2");
+    }
+    if (k.t >= K.life) S.spikes = null;
   }
   if (!S.on) {
     S.stab = null;
@@ -12885,17 +12965,19 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
   const skill2 = inp.skill2 && !stunnedByQin;
   const skill3 = !!inp.skill3 && !stunnedByQin;
   const skill4 = !!inp.skill4 && !stunnedByQin;
+  const skill5 = !!inp.skill5 && !stunnedByQin;
   const loversIn = !!inp.lovers && !stunnedByQin;
   const shadowIn = !!inp.shadow && !stunnedByQin;
   const dash = inp.dash && !stunnedByQin;
   if (stunnedByQin) inp.attack = false;
-  g.exSkill = !!g.explore && (skill || burst || skill2 || skill3 || skill4);
+  g.exSkill = !!g.explore && (skill || burst || skill2 || skill3 || skill4 || skill5);
   g.civicAtk = !!g.explore && inp.attack;
   let sw = inp.switchTo;
   inp.skill = inp.burst = inp.dash = false;
   inp.skill2 = false;
   inp.skill3 = false;
   inp.skill4 = false;
+  inp.skill5 = false;
   inp.lovers = false;
   inp.shadow = false;
   inp.switchTo = -1;
@@ -13214,7 +13296,7 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
         t: 0.9,
       };
     if (g.active === FIRMAN_HERO && g.firman.shadow?.on)
-      shadowDispatch(g, h, inp, skill, skill2, skill3, skill4, burst);
+      shadowDispatch(g, h, inp, skill, skill2, skill3, skill4, burst, skill5);
     else if (firmanLock) {
       if (inp.attack && p.atkT <= 0 && p.castT <= 0) doAttack(g);
     } else if (g.active === RUKKHA_HERO && skill2 && h.rCd <= 0) {
