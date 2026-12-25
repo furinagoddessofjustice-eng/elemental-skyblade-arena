@@ -66,55 +66,109 @@ function gridGeo(nu: number, nv: number, f: (u: number, v: number, out: THREE.Ve
 }
 
 // ------------------------------------------------------------------ JUBAH
-/** Tinggi jubah (dari puncak bahu ke ujung bawah) dalam koordinat grup jubah. */
+/** REVISI v42: jubah PANJANG kini PAS BADAN di dada (berlengan, bukan tenda di atas bahu) lalu MELEBAR dari pinggang
+ *  sampai betis, seperti ilustrasi. Siluet lebar & dramatis datang dari JUBAH BAHU (cape) terpisah di bawah. */
 const H = 1.34;
-const YOKE = 0.1;
+const YOKE = 0.08;
+/** profil jubah: [y grup, rx, rz] dari bahu ke ujung bawah */
+const PROF: readonly (readonly [number, number, number])[] = [
+  [0.0, 0.205, 0.152],
+  [-0.08, 0.19, 0.146],
+  [-0.2, 0.176, 0.138],
+  [-0.32, 0.165, 0.13],
+  [-0.42, 0.158, 0.126],
+  [-0.52, 0.19, 0.15],
+  [-0.68, 0.25, 0.19],
+  [-0.9, 0.32, 0.235],
+  [-1.12, 0.38, 0.27],
+  [-1.34, 0.43, 0.3],
+];
+function prof(y: number) {
+  for (let i = 1; i < PROF.length; i++) {
+    const a = PROF[i - 1]!,
+      b = PROF[i]!;
+    if (y >= b[0] || i === PROF.length - 1) {
+      const k = clamp01((a[0] - y) / (a[0] - b[0])),
+        e = k * k * (3 - 2 * k) * 0.35 + k * 0.65;
+      return [mix(a[1], b[1], e), mix(a[2], b[2], e)] as const;
+    }
+  }
+  return [PROF[0]![1], PROF[0]![2]] as const;
+}
 /** ujung koyak: gigi runcing tak beraturan, per sisi */
-function tatter(u: number, sd: number) {
-  const n = 7,
-    f = u * n + (sd > 0 ? 0.35 : 0.8),
+function tatter(u: number, sd: number, n = 8, big = 0.09) {
+  const f = u * n + (sd > 0 ? 0.35 : 0.8),
     i = Math.floor(f),
     fr = f - i;
   const tri = 1 - Math.abs(fr * 2 - 1);
-  const amp = 0.03 + 0.11 * hash(i * 3.1 + sd * 17);
-  const edge = sm(0, 0.06, u) * (1 - 0.4 * sm(0.94, 1, u));
-  return amp * Math.pow(tri, 1.6) * edge;
+  const amp = 0.02 + big * hash(i * 3.1 + sd * 17);
+  const edge = sm(0, 0.05, u) * (1 - 0.35 * sm(0.95, 1, u));
+  return amp * Math.pow(tri, 1.7) * edge;
 }
 /** titik permukaan jubah. sd = sisi (+1 kiri karakter / +x), u: 0 tepi depan → 1 belahan punggung, s: 0 kerah → 1 ujung. */
 export function coatPoint(sd: number, u: number, s: number, out: THREE.Vector3, inset = 0) {
-  let y: number, rx: number, rz: number, cz: number, v: number;
+  let y: number, rx: number, rz: number, v: number;
+  const cz = 0.07;
   if (s < YOKE) {
-    // pundak: dari leher melengkung turun ke ujung bahu
+    // pundak: dari pangkal kerah melengkung turun ke ujung bahu
     const w = Math.sin((s / YOKE) * PI * 0.5);
     v = 0;
-    y = mix(0.14, 0.03, s / YOKE);
-    rx = mix(0.11, 0.335, w);
-    rz = mix(0.1, 0.172, w);
-    cz = 0.065;
+    y = mix(0.085, 0.0, w);
+    rx = mix(0.095, 0.205, w);
+    rz = mix(0.085, 0.152, w);
   } else {
     v = (s - YOKE) / (1 - YOKE);
-    y = 0.03 - v * H - tatter(u, sd) * sm(0.8, 1, v);
-    rx = 0.335 + 0.03 * v + 0.27 * Math.pow(v, 1.6);
-    rz = 0.172 + 0.04 * v + 0.2 * Math.pow(v, 1.5);
-    cz = 0.065 - 0.07 * v;
+    y = -v * H - tatter(u, sd) * sm(0.85, 1, v);
+    [rx, rz] = prof(-v * H);
   }
-  const phiF = 0.4 + 0.46 * sm(0.0, 0.42, v) + 0.06 * sm(0.6, 1, v);
-  const phiB = PI - (0.012 + 0.12 * sm(0.5, 1, v));
+  // tepi depan: rapat di dada (rompi terlihat sedikit), terbuka lebar dari pinggang ke bawah
+  const phiF = 0.36 + 0.06 * sm(0.0, 0.25, v) + 0.36 * sm(0.3, 0.55, v) + 0.1 * sm(0.7, 1, v);
+  const phiB = PI - (0.004 + 0.1 * sm(0.55, 1, v));
   const phi = mix(phiF, phiB, u);
-  // lipatan kain lembar besar (makin dalam ke bawah), tidak di tepi depan
-  const pleat = (0.022 * Math.pow(v, 0.85) * Math.sin(u * TAU * 3.5 + sd * 0.7) + 0.008 * v * Math.sin(u * TAU * 9.0 + 1.3)) * sm(0.02, 0.12, u);
+  // lipatan kain (hanya di bagian rok yang melebar)
+  const pleat = (0.02 * Math.pow(sm(0.3, 1, v), 0.9) * Math.sin(u * TAU * 3.5 + sd * 0.7) + 0.007 * sm(0.3, 1, v) * Math.sin(u * TAU * 9.0 + 1.3)) * sm(0.02, 0.12, u);
   const k = 1 + (pleat - inset) / ((rx + rz) * 0.5);
   out.set(sd * Math.sin(phi) * rx * k, y, cz + Math.cos(phi) * rz * k);
   return out;
 }
+// ------------------------------------------------------------------ JUBAH BAHU (CAPE)
+/** REVISI v42: cape lebar dari bahu yang jatuh di BELAKANG lengan dan mengembang ke samping sampai lutut — ujung koyak
+ *  besar, lis emas, lapisan dalam ungu, sirkuit biru; dari belakang bagian tengah punggung jubah tetap terlihat. */
+const HC = 0.98;
+const CYOKE = 0.12;
+export function capePoint(sd: number, u: number, s: number, out: THREE.Vector3, inset = 0) {
+  let y: number, rx: number, rz: number, v: number;
+  if (s < CYOKE) {
+    const w = Math.sin((s / CYOKE) * PI * 0.5);
+    v = 0;
+    y = mix(0.07, 0.035, w);
+    rx = mix(0.16, 0.255, w);
+    rz = mix(0.15, 0.2, w);
+  } else {
+    v = (s - CYOKE) / (1 - CYOKE);
+    y = 0.035 - v * HC - tatter(u, sd, 6, 0.2) * sm(0.7, 1, v) - 0.1 * Math.pow(sm(0.55, 1, u), 1.5) * v;
+    rx = 0.255 + 0.08 * v + 0.42 * Math.pow(v, 1.3);
+    rz = 0.2 + 0.06 * v + 0.16 * Math.pow(v, 1.35);
+  }
+  // tepi depan: di depan bahu di atas, lalu di BELAKANG lengan, ujung bawah sedikit maju (sudut runcing dari depan)
+  const phiF = 0.85 + 0.62 * sm(0.0, 0.3, v) - 0.3 * sm(0.55, 1, v);
+  const phiB = 2.2 + 0.25 * v;
+  const phi = mix(phiF, phiB, u);
+  const pleat = 0.025 * Math.pow(v, 0.9) * Math.sin(u * TAU * 2.5 + sd) * sm(0.05, 0.2, u) * (1 - sm(0.85, 1, u));
+  const k = 1 + (pleat - inset) / ((rx + rz) * 0.5);
+  out.set(sd * Math.sin(phi) * rx * k, y, 0.05 + Math.cos(phi) * rz * k);
+  return out;
+}
+type SurfFn = (sd: number, u: number, s: number, out: THREE.Vector3, inset?: number) => THREE.Vector3;
+let SURF: SurfFn = coatPoint;
 /** normal kasar permukaan (ke luar) di (u,s) */
 function coatFrame(sd: number, u: number, s: number) {
-  const p = coatPoint(sd, u, s, new THREE.Vector3());
-  const du = coatPoint(sd, Math.min(1, u + 0.01), s, new THREE.Vector3()).sub(coatPoint(sd, Math.max(0, u - 0.01), s, new THREE.Vector3())).normalize();
-  const ds = coatPoint(sd, u, Math.min(1, s + 0.01), new THREE.Vector3()).sub(coatPoint(sd, u, Math.max(0, s - 0.01), new THREE.Vector3())).normalize();
+  const p = SURF(sd, u, s, new THREE.Vector3());
+  const du = SURF(sd, Math.min(1, u + 0.01), s, new THREE.Vector3()).sub(SURF(sd, Math.max(0, u - 0.01), s, new THREE.Vector3())).normalize();
+  const ds = SURF(sd, u, Math.min(1, s + 0.01), new THREE.Vector3()).sub(SURF(sd, u, Math.max(0, s - 0.01), new THREE.Vector3())).normalize();
   const n = new THREE.Vector3().crossVectors(ds, du).normalize();
   // pastikan menghadap keluar (menjauhi sumbu tubuh)
-  const out = new THREE.Vector3(p.x, 0, p.z - 0.03);
+  const out = new THREE.Vector3(p.x, 0, p.z - 0.06);
   if (n.dot(out) < 0) n.negate();
   return { p, du, ds, n };
 }
@@ -169,115 +223,157 @@ export interface CoatRig {
 export function buildShadowCoat(parent: THREE.Object3D, C: CoatColors): CoatRig {
   const group = new THREE.Group();
   parent.add(group);
+  // ================= JUBAH PANJANG
+  SURF = coatPoint;
   const pb = new PB();
   const NU = 40,
-    NV = 30;
+    NV = 34;
   for (const sd of [-1, 1]) {
     // kain luar hitam + lapisan dalam ungu tua (sedikit masuk ke dalam)
     pb.add(gridGeo(NU, NV, (u, s, o) => coatPoint(sd, u, s, o)), C.cloth);
-    pb.add(gridGeo(NU, NV, (u, s, o) => coatPoint(sd, u, s, o, 0.007)), C.lining);
+    pb.add(gridGeo(NU, NV, (u, s, o) => coatPoint(sd, u, s, o, 0.006)), C.lining);
     // LIS EMAS: tepi depan (kerah → ujung), ujung koyak, tepi belahan punggung
     const front: V3[] = [],
       hemL: V3[] = [],
-      slit: V3[] = [],
-      band: V3[] = [];
-    for (let i = 0; i <= 40; i++) {
-      const s = i / 40,
-        f = coatFrame(sd, 0.004, s);
+      slit: V3[] = [];
+    for (let i = 0; i <= 48; i++) {
+      const f = coatFrame(sd, 0.004, i / 48);
       front.push([f.p.x + f.n.x * 0.004, f.p.y, f.p.z + f.n.z * 0.004]);
     }
     for (let i = 0; i <= 120; i++) {
-      const u = i / 120,
-        f = coatFrame(sd, u, 0.997);
+      const f = coatFrame(sd, i / 120, 0.997);
       hemL.push([f.p.x + f.n.x * 0.004, f.p.y + 0.004, f.p.z + f.n.z * 0.004]);
     }
     for (let i = 0; i <= 16; i++) {
-      const s = sOf(0.5 + (i / 16) * 0.5),
-        f = coatFrame(sd, 0.996, s);
+      const f = coatFrame(sd, 0.996, sOf(0.55 + (i / 16) * 0.45));
       slit.push([f.p.x + f.n.x * 0.004, f.p.y, f.p.z + f.n.z * 0.004]);
     }
-    for (let i = 0; i <= 40; i++) {
-      const u = 0.02 + (i / 40) * 0.96,
-        f = coatFrame(sd, u, sOf(0.82));
-      band.push([f.p.x + f.n.x * 0.006, f.p.y, f.p.z + f.n.z * 0.006]);
-    }
-    pb.add(taper(front, 0.011, 0.011, 80, 6), C.gold);
+    pb.add(taper(front, 0.0105, 0.0105, 96, 6), C.gold);
     pb.add(taper(hemL, 0.008, 0.008, 240, 5), C.gold);
     pb.add(taper(slit, 0.007, 0.007, 32, 5), C.gold);
-    pb.add(taper(band, 0.0055, 0.0055, 80, 5), C.gold);
-    // garis emas kedua di dalam tepi depan (bawah)
-    trace(pb, [[0.045, sOf(0.3)], [0.045, sOf(0.95)]], sd, 0.0045, C.gold, "lit", 0.006, 24);
-    // ORNAMEN EMAS geometris (belah ketupat & mata panah) di bawah, dekat tepi depan & belahan punggung
+    // garis emas kedua di dalam tepi depan (rok) + garis rune biru sejajar
+    trace(pb, [[0.05, sOf(0.42)], [0.05, sOf(0.96)]], sd, 0.0042, C.gold, "lit", 0.006, 24);
+    trace(pb, [[0.025, sOf(0.05)], [0.025, sOf(0.96)]], sd, 0.0032, C.rune, "glow", 0.007, 30);
+    // pita emas di atas ujung bawah
+    const band: V3[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const f = coatFrame(sd, 0.02 + (i / 40) * 0.96, sOf(0.86));
+      band.push([f.p.x + f.n.x * 0.006, f.p.y, f.p.z + f.n.z * 0.006]);
+    }
+    pb.add(taper(band, 0.005, 0.005, 80, 5), C.gold);
+    // ORNAMEN EMAS geometris (belah ketupat bertingkat + mata panah) di rok bawah, depan & punggung
     for (const [u, v, sc] of [
-      [0.1, 0.9, 1],
-      [0.2, 0.92, 0.8],
-      [0.86, 0.9, 1],
-      [0.93, 0.76, 0.75],
-      [0.1, 0.74, 0.7],
+      [0.12, 0.93, 1],
+      [0.86, 0.93, 1],
+      [0.94, 0.8, 0.8],
+      [0.12, 0.77, 0.75],
     ] as const) {
       stick(pb, plate([[0, 0.05], [0.032, 0], [0, -0.05], [-0.032, 0]], 0.004, 0.0015), C.gold, sd, u, sOf(v), 0.007, "lit", 0, sc);
-      stick(pb, plate([[0, 0.028], [0.017, 0], [0, -0.028], [-0.017, 0]], 0.004, 0.001), C.cloth, sd, u, sOf(v), 0.011, "lit", 0, sc);
-      stick(pb, plate([[0, 0.012], [0.007, 0], [0, -0.012], [-0.007, 0]], 0.004, 0.001), C.rune2, sd, u, sOf(v), 0.013, "glow", 0, sc);
-      // mata panah di atas & bawah belah ketupat
+      stick(pb, plate([[0, 0.03], [0.018, 0], [0, -0.03], [-0.018, 0]], 0.004, 0.001), C.cloth, sd, u, sOf(v), 0.011, "lit", 0, sc);
+      stick(pb, plate([[0, 0.013], [0.008, 0], [0, -0.013], [-0.008, 0]], 0.004, 0.001), C.rune2, sd, u, sOf(v), 0.013, "glow", 0, sc);
       stick(pb, plate([[-0.03, 0], [0, 0.03], [0.03, 0], [0.024, 0.0], [0, 0.022], [-0.024, 0]], 0.004, 0.001), C.gold, sd, u, sOf(v - 0.05 * sc), 0.007, "lit", 0, sc);
-      stick(pb, plate([[-0.03, 0], [0, -0.03], [0.03, 0], [0.024, 0.0], [0, -0.022], [-0.024, 0]], 0.004, 0.001), C.gold, sd, u, sOf(v + 0.05 * sc), 0.007, "lit", 0, sc);
     }
-    // POLA SIRKUIT BIRU menyala: jalur vertikal bercabang + simpul bulat
+    // POLA SIRKUIT BIRU menyala (rok & punggung): jalur vertikal bercabang siku + simpul bulat
     for (let i = 0; i < 6; i++) {
-      const u0 = 0.12 + i * 0.145 + (hash(i + sd * 9) - 0.5) * 0.04,
-        v0 = 0.28 + hash(i * 2 + sd) * 0.18,
-        v1 = v0 + 0.16 + hash(i + 4) * 0.12,
+      const u0 = 0.14 + i * 0.14 + (hash(i + sd * 9) - 0.5) * 0.04,
+        v0 = 0.12 + hash(i * 2 + sd) * 0.2,
+        v1 = v0 + 0.18 + hash(i + 4) * 0.14,
         du = (hash(i + 7 + sd) > 0.5 ? 1 : -1) * 0.05,
-        v2 = Math.min(0.78, v1 + 0.12 + hash(i + 11) * 0.08);
-      trace(pb, [[u0, sOf(v0)], [u0, sOf(v1)]], sd, 0.0042, C.rune, "glow", 0.007, 10);
-      trace(pb, [[u0, sOf(v1)], [u0 + du, sOf(v1 + 0.04)]], sd, 0.0042, C.rune, "glow", 0.007, 5);
-      trace(pb, [[u0 + du, sOf(v1 + 0.04)], [u0 + du, sOf(v2)]], sd, 0.0042, C.rune, "glow", 0.007, 8);
-      stick(pb, tor(0.014, 0.0035, TAU, 14), C.rune2, sd, u0 + du, sOf(v2 + 0.012), 0.008, "glow");
-      stick(pb, tor(0.011, 0.0032, TAU, 12), C.rune2, sd, u0, sOf(v0 - 0.01), 0.008, "glow");
+        v2 = Math.min(0.8, v1 + 0.14 + hash(i + 11) * 0.1);
+      trace(pb, [[u0, sOf(v0)], [u0, sOf(v1)]], sd, 0.0038, C.rune, "glow", 0.007, 12);
+      trace(pb, [[u0, sOf(v1)], [u0 + du, sOf(v1 + 0.04)]], sd, 0.0038, C.rune, "glow", 0.007, 5);
+      trace(pb, [[u0 + du, sOf(v1 + 0.04)], [u0 + du, sOf(v2)]], sd, 0.0038, C.rune, "glow", 0.007, 8);
+      stick(pb, tor(0.012, 0.0032, TAU, 14), C.rune2, sd, u0 + du, sOf(v2 + 0.012), 0.008, "glow");
     }
-    // garis rune biru sejajar lis emas (tepi depan & bawah) seperti referensi
-    trace(pb, [[0.022, sOf(0.08)], [0.022, sOf(0.96)]], sd, 0.0035, C.rune, "glow", 0.007, 30);
-    const rl: V3[] = [];
-    for (let i = 0; i <= 40; i++) {
-      const f = coatFrame(sd, 0.02 + (i / 40) * 0.96, sOf(0.8));
-      rl.push([f.p.x + f.n.x * 0.007, f.p.y, f.p.z + f.n.z * 0.007]);
-    }
-    pb.add(taper(rl, 0.0032, 0.0032, 80, 5), C.rune, Z, Z, 1, "glow");
   }
-  const built = pb.build(group);
-  // ---------- animasi kain per-vertex
-  type Anim = { geo: THREE.BufferGeometry; base: Float32Array; w: Float32Array; rx: Float32Array; rz: Float32Array; ph: Float32Array; fr: Float32Array };
-  const anims: Anim[] = [];
-  built.traverse((o) => {
-    const me = o as THREE.Mesh;
-    if (!me.isMesh) return;
-    me.frustumCulled = false;
-    const geo = me.geometry,
-      pa = geo.getAttribute("position") as THREE.BufferAttribute;
-    pa.setUsage(THREE.DynamicDrawUsage);
-    const base = new Float32Array(pa.array as Float32Array),
-      n = pa.count;
-    const w = new Float32Array(n),
-      rx = new Float32Array(n),
-      rz = new Float32Array(n),
-      ph = new Float32Array(n),
-      fr = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = base[i * 3]!,
-        y = base[i * 3 + 1]!,
-        z = base[i * 3 + 2]!;
-      const v = clamp01((0.03 - y) / H);
-      w[i] = v * v;
-      const dx = x,
-        dz = z - 0.03,
-        L = Math.hypot(dx, dz) || 1;
-      rx[i] = dx / L;
-      rz[i] = dz / L;
-      ph[i] = Math.atan2(dx, dz);
-      fr[i] = Math.max(0, dz / L); // 1 = panel depan
+  const coatMesh = pb.build(group);
+  // ================= JUBAH BAHU (CAPE)
+  SURF = capePoint;
+  const cb = new PB();
+  for (const sd of [-1, 1]) {
+    cb.add(gridGeo(36, 30, (u, s, o) => capePoint(sd, u, s, o)), C.cloth);
+    cb.add(gridGeo(36, 30, (u, s, o) => capePoint(sd, u, s, o, 0.008)), C.lining);
+    // lis emas tebal: tepi depan, ujung koyak, tepi belakang + garis emas kedua di dalam
+    const fr: V3[] = [],
+      hem: V3[] = [],
+      bk: V3[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const f = coatFrame(sd, 0.004, i / 40);
+      fr.push([f.p.x + f.n.x * 0.005, f.p.y, f.p.z + f.n.z * 0.005]);
     }
-    anims.push({ geo, base, w, rx, rz, ph, fr });
-  });
+    for (let i = 0; i <= 140; i++) {
+      const f = coatFrame(sd, i / 140, 0.996);
+      hem.push([f.p.x + f.n.x * 0.005, f.p.y + 0.004, f.p.z + f.n.z * 0.005]);
+    }
+    for (let i = 0; i <= 40; i++) {
+      const f = coatFrame(sd, 0.996, i / 40);
+      bk.push([f.p.x + f.n.x * 0.005, f.p.y, f.p.z + f.n.z * 0.005]);
+    }
+    cb.add(taper(fr, 0.012, 0.012, 80, 6), C.gold);
+    cb.add(taper(hem, 0.01, 0.01, 280, 6), C.gold);
+    cb.add(taper(bk, 0.01, 0.01, 80, 6), C.gold);
+    trace(cb, [[0.06, 0.2], [0.06, 0.9]], sd, 0.0045, C.gold, "lit", 0.007, 24);
+    // ornamen emas di dekat ujung (seperti ilustrasi) + permata biru
+    for (const [u, v, sc] of [
+      [0.2, 0.86, 1.1],
+      [0.62, 0.82, 1],
+    ] as const) {
+      stick(cb, plate([[0, 0.06], [0.036, 0], [0, -0.06], [-0.036, 0]], 0.004, 0.0015), C.gold, sd, u, v, 0.008, "lit", 0, sc);
+      stick(cb, plate([[0, 0.036], [0.02, 0], [0, -0.036], [-0.02, 0]], 0.004, 0.001), C.cloth, sd, u, v, 0.012, "lit", 0, sc);
+      stick(cb, plate([[0, 0.014], [0.008, 0], [0, -0.014], [-0.008, 0]], 0.004, 0.001), C.rune2, sd, u, v, 0.014, "glow", 0, sc);
+      stick(cb, plate([[-0.034, 0], [0, 0.034], [0.034, 0], [0.027, 0.0], [0, 0.025], [-0.027, 0]], 0.004, 0.001), C.gold, sd, u, v - 0.07 * sc, 0.008, "lit", 0, sc);
+    }
+    // sirkuit biru di permukaan cape
+    for (let i = 0; i < 4; i++) {
+      const u0 = 0.15 + i * 0.22 + (hash(i * 5 + sd) - 0.5) * 0.05,
+        v0 = 0.3 + hash(i + 2 * sd) * 0.15,
+        v1 = v0 + 0.2 + hash(i + 9) * 0.12,
+        du = (i % 2 ? 1 : -1) * 0.06;
+      trace(cb, [[u0, v0], [u0, v1]], sd, 0.0038, C.rune, "glow", 0.008, 10);
+      trace(cb, [[u0, v1], [u0 + du, v1 + 0.05]], sd, 0.0038, C.rune, "glow", 0.008, 5);
+      trace(cb, [[u0 + du, v1 + 0.05], [u0 + du, Math.min(0.78, v1 + 0.2)]], sd, 0.0038, C.rune, "glow", 0.008, 8);
+      stick(cb, tor(0.012, 0.0032, TAU, 14), C.rune2, sd, u0 + du, Math.min(0.79, v1 + 0.21), 0.009, "glow");
+    }
+  }
+  const capeMesh = cb.build(group);
+  SURF = coatPoint;
+  // ---------- animasi kain per-vertex
+  type Anim = { geo: THREE.BufferGeometry; base: Float32Array; w: Float32Array; rx: Float32Array; rz: Float32Array; ph: Float32Array; fr: Float32Array; amp: number };
+  const anims: Anim[] = [];
+  const rig = (root: THREE.Object3D, HH: number, amp: number, top: number) =>
+    root.traverse((o) => {
+      const me = o as THREE.Mesh;
+      if (!me.isMesh) return;
+      me.frustumCulled = false;
+      const geo = me.geometry,
+        pa = geo.getAttribute("position") as THREE.BufferAttribute;
+      pa.setUsage(THREE.DynamicDrawUsage);
+      const base = new Float32Array(pa.array as Float32Array),
+        n = pa.count;
+      const w = new Float32Array(n),
+        rx = new Float32Array(n),
+        rz = new Float32Array(n),
+        ph = new Float32Array(n),
+        fr = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = base[i * 3]!,
+          y = base[i * 3 + 1]!,
+          z = base[i * 3 + 2]!;
+        // jubah panjang: bagian dada diam (pas badan), hanya rok yang berkibar
+        const v = clamp01((top - y) / (HH - (top < -0.1 ? -top : 0)));
+        w[i] = v * v;
+        const dx = x,
+          dz = z - 0.05,
+          L = Math.hypot(dx, dz) || 1;
+        rx[i] = dx / L;
+        rz[i] = dz / L;
+        ph[i] = Math.atan2(dx, dz);
+        fr[i] = Math.max(0, dz / L); // 1 = panel depan
+      }
+      anims.push({ geo, base, w, rx, rz, ph, fr, amp });
+    });
+  rig(coatMesh, H, 0.8, -0.45);
+  rig(capeMesh, HC, 1.25, 0.0);
   let lastT = -1;
   return {
     group,
@@ -285,8 +381,8 @@ export function buildShadowCoat(parent: THREE.Object3D, C: CoatColors): CoatRig 
       if (!group.visible || t === lastT) return;
       lastT = t;
       const drag = mv * 0.16 + swing * 0.07 + gust * 0.14;
-      const amp = 1 + mv * 0.8 + gust * 2.2;
       for (const A of anims) {
+        const amp = (1 + mv * 0.8 + gust * 2.2) * A.amp;
         const pa = A.geo.getAttribute("position") as THREE.BufferAttribute,
           arr = pa.array as Float32Array,
           b = A.base;
@@ -309,120 +405,157 @@ export function buildShadowCoat(parent: THREE.Object3D, C: CoatColors): CoatRig 
 }
 
 // ------------------------------------------------------------------ TUDUNG
-const HC = new THREE.Vector3(0, 0.035, -0.02);
-const PEAK = new THREE.Vector3(0, 0.78, -0.62).normalize();
+/** REVISI v42: tudung KAIN lebih besar & lemas (tidak lagi seperti helm): kain jatuh dari puncak lancip ke belakang,
+ *  tepi depan bergulung tebal berlis emas yang membingkai wajah sampai rahang, lalu melebar menjadi kerudung yang
+ *  menutupi leher & bahu di balik kerah tinggi. Bukaan wajah dilebarkan → wajah, poni & mata terlihat jelas. */
+const HCN = new THREE.Vector3(0, 0.03, -0.028);
+const PEAK = new THREE.Vector3(0, 0.66, -0.75).normalize();
 /** titik tudung. c: 0..1 mengelilingi kepala (mulai dari tepi bukaan kanan), s: 0 puncak → 1 ujung juntaian */
 function hoodPoint(c: number, s: number, out: THREE.Vector3, inset = 0) {
-  const SE = 0.6,
-    thEq = 0.56 * PI;
-  const rx = 0.2 - inset,
-    ry = 0.208 - inset,
-    rz = 0.218 - inset;
+  const SE = 0.58,
+    thEq = 0.6 * PI;
+  const rx = 0.212 - inset,
+    ry = 0.222 - inset,
+    rz = 0.232 - inset;
+  // setengah lebar bukaan wajah (radian) sebagai fungsi sudut dari puncak
+  const open = (th: number) => 1.12 * sm(0.13 * PI, 0.4 * PI, th);
   if (s < SE) {
     const th = (s / SE) * thEq;
-    const w = 1.02 * sm(0.17 * PI, 0.46 * PI, th);
+    const w = open(th);
     const phi = w + c * (TAU - 2 * w);
     out.set(Math.sin(th) * Math.sin(phi) * rx, Math.cos(th) * ry, Math.sin(th) * Math.cos(phi) * rz);
-    // lipatan halus kain
-    const wr = 1 + (0.035 * Math.sin(phi * 7 + th * 5) * Math.sin(th) * (1 - Math.max(0, Math.cos(phi))) ) * 0.2;
-    out.multiplyScalar(wr);
-    // tepi depan menjorok ke depan menaungi dahi
+    // lipatan kain lembut: gelombang menurun dari puncak ke sisi & belakang (bukan permukaan bola licin)
+    const back = 1 - Math.max(0, Math.cos(phi));
+    const fold = 1 + 0.03 * Math.sin(phi * 6 + th * 4) * Math.sin(th) * back + 0.018 * Math.sin(phi * 11 - th * 3) * Math.sin(th) * back;
+    out.multiplyScalar(fold);
+    // kain mengendur di samping kepala (menggembung keluar) & tepi depan menjorok menaungi dahi
+    out.x *= 1 + 0.06 * sm(0.25 * PI, 0.55 * PI, th) * back;
     const cf = Math.max(0, Math.cos(phi));
-    out.z += 0.04 * cf * cf * sm(0.1 * PI, 0.32 * PI, th) * (1 - sm(0.42 * PI, 0.56 * PI, th));
-    out.y -= 0.012 * cf * sm(0.15 * PI, 0.3 * PI, th);
+    out.z += 0.05 * cf * cf * sm(0.08 * PI, 0.3 * PI, th) * (1 - sm(0.38 * PI, 0.55 * PI, th));
+    out.y -= 0.02 * cf * sm(0.12 * PI, 0.3 * PI, th);
   } else {
+    // kerudung: jatuh dari bawah telinga melebar menutup leher & bahu
     const k = (s - SE) / (1 - SE);
-    const w = 1.02 + 0.32 * k;
+    const w = open(thEq) + 0.45 * k;
     const phi = w + c * (TAU - 2 * w);
     const se = Math.sin(thEq);
-    const fold = 1 + 0.06 * k * Math.sin(phi * 5 + 0.5);
+    const fold = 1 + 0.07 * k * Math.sin(phi * 5 + 0.5) + 0.03 * k * Math.sin(phi * 12);
     out.set(
-      Math.sin(phi) * (rx * se + 0.1 * k + 0.07 * k * k) * fold,
-      Math.cos(thEq) * ry - k * 0.3,
-      Math.cos(phi) * (rz * se + 0.08 * k + 0.05 * k * k) * fold - 0.035 * k,
+      Math.sin(phi) * (rx * se + 0.09 * k + 0.1 * k * k) * fold,
+      Math.cos(thEq) * ry - k * 0.27,
+      Math.cos(phi) * (rz * se + 0.06 * k + 0.07 * k * k) * fold - 0.05 * k,
     );
   }
   // ujung lancip tudung jatuh melengkung ke belakang (kain lemas)
   const n = out.clone().normalize(),
     dd = n.dot(PEAK);
-  if (dd > 0.5) {
-    const q = (dd - 0.5) / 0.5;
-    out.addScaledVector(PEAK, 0.15 * Math.pow(q, 2.4));
-    out.y -= 0.05 * Math.pow(q, 5);
-    out.z -= 0.05 * Math.pow(q, 4);
+  if (dd > 0.45) {
+    const q = (dd - 0.45) / 0.55;
+    out.addScaledVector(PEAK, 0.12 * Math.pow(q, 2.6));
+    out.y -= 0.06 * Math.pow(q, 5);
+    out.z -= 0.07 * Math.pow(q, 4);
   }
-  out.add(HC);
+  out.add(HCN);
   return out;
 }
-export function buildShadowHood(head: THREE.Object3D, torso: THREE.Object3D, C: CoatColors & { hair: number; inner: number; chain: number }) {
+/** helai rambut runcing: tumbuh dari (a) melengkung ke ujung (b) */
+function lock(pb: PB, pts: V3[], r0: number, col: number) {
+  pb.add(taper(pts, r0, 0.0025, 16, 8), col);
+}
+export function buildShadowHood(head: THREE.Object3D, torso: THREE.Object3D, C: CoatColors & { hair: number; hair2: number; inner: number; chain: number; gem: number }) {
   const hood = new THREE.Group();
   head.add(hood);
   const pb = new PB();
-  pb.add(gridGeo(64, 40, (c, s, o) => hoodPoint(c, s, o)), C.cloth);
-  pb.add(gridGeo(64, 40, (c, s, o) => hoodPoint(c, s, o, 0.008)), C.inner);
-  // lis emas tipis di bukaan wajah (kanan naik → puncak dahi → kiri turun)
-  const edge: V3[] = [];
-  for (let i = 0; i <= 60; i++) {
-    const k = i / 60,
-      s = k < 0.5 ? mix(1, 0.2, k * 2) : mix(0.2, 1, (k - 0.5) * 2),
-      c = k < 0.5 ? 0.0 : 1.0;
-    const p = hoodPoint(c, s, new THREE.Vector3(), -0.004);
-    edge.push([p.x, p.y, p.z]);
+  pb.add(gridGeo(72, 44, (c, s, o) => hoodPoint(c, s, o)), C.cloth);
+  pb.add(gridGeo(72, 44, (c, s, o) => hoodPoint(c, s, o, 0.007)), C.inner);
+  // tepi depan BERGULUNG tebal (kain dilipat) + lis EMAS di atasnya, membingkai wajah sampai ke kerudung
+  const edge = (off: number): V3[] => {
+    const E: V3[] = [];
+    for (let i = 0; i <= 80; i++) {
+      const k = i / 80,
+        s = k < 0.5 ? mix(1, 0.14, k * 2) : mix(0.14, 1, (k - 0.5) * 2),
+        c = k < 0.5 ? 0.0 : 1.0;
+      const p = hoodPoint(c, s, new THREE.Vector3(), off);
+      E.push([p.x, p.y, p.z]);
+    }
+    return E;
+  };
+  pb.add(taper(edge(-0.002), 0.013, 0.013, 160, 8), C.cloth);
+  pb.add(taper(edge(-0.012), 0.0065, 0.0065, 160, 6), C.gold);
+  pb.add(taper(edge(0.004), 0.0045, 0.0045, 160, 6), C.gold);
+  // rune biru tipis sejajar lis di sisi tudung
+  {
+    const R: V3[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const p = hoodPoint(0.07, mix(0.3, 0.95, i / 40), new THREE.Vector3(), -0.003);
+      R.push([p.x, p.y, p.z]);
+    }
+    pb.add(taper(R, 0.0028, 0.0028, 60, 5), C.rune, Z, Z, 1, "glow");
+    const L: V3[] = R.map(([x, y, z]) => [-x, y, z]);
+    pb.add(taper(L, 0.0028, 0.0028, 60, 5), C.rune, Z, Z, 1, "glow");
   }
-  pb.add(taper(edge, 0.007, 0.007, 120, 6), C.gold);
-  // rambut HITAM di bawah tudung: tudung kepala + poni menutup dahi + helai samping
-  pb.add(new THREE.SphereGeometry(0.166, 28, 14, 0, TAU, 0, 0.42 * PI), C.hair, [0, 0.03, -0.03], [-0.5, 0, 0], [1.0, 0.95, 1.0]);
-  // poni tipis menutup dahi saja (tidak menutupi mata)
-  for (const [x, y, rz, len] of [
-    [0.07, 0.115, 0.3, 0.075],
-    [0.035, 0.125, 0.12, 0.085],
-    [0.0, 0.128, 0.0, 0.08],
-    [-0.035, 0.125, -0.12, 0.085],
-    [-0.07, 0.115, -0.3, 0.075],
-    [0.11, 0.08, 0.55, 0.09],
-    [-0.11, 0.08, -0.55, 0.09],
-  ] as const)
-    pb.add(cone(0.024, len, 6), C.hair, [x, y, 0.135], [-2.98, 0, rz]);
-  // helai panjang keluar dari sisi tudung
-  pb.add(taper([[0.15, -0.02, 0.06], [0.165, -0.12, 0.07], [0.16, -0.22, 0.05]], 0.026, 0.004, 8, 5), C.hair);
-  pb.add(taper([[-0.15, -0.02, 0.06], [-0.165, -0.12, 0.07], [-0.16, -0.22, 0.05]], 0.026, 0.004, 8, 5), C.hair);
-  // anting kristal biru menjuntai (telinga kanan)
-  pb.add(taper([[-0.152, -0.06, 0.0], [-0.152, -0.11, 0.0]], 0.003, 0.003, 4, 3), C.chain).add(gem(0.011, 0.045), C.rune2, [-0.152, -0.135, 0.0], Z, 1, "glow");
   pb.build(hood);
-  // KERAH TINGGI berdiri melebar (luar hitam, dalam ungu, bibir emas) — seperti referensi
+  // ===== RAMBUT HITAM HD di bawah tudung: poni berhelai runcing menutup dahi + helai samping membingkai pipi
+  const hp = new PB();
+  hp.add(new THREE.SphereGeometry(0.168, 32, 16, 0, TAU, 0, 0.5 * PI), C.hair, [0, 0.035, -0.028], [-0.35, 0, 0], [1.0, 0.95, 1.02]);
+  const scalp = (ax: number, el: number, rr: number): V3 => [Math.sin(ax) * Math.cos(el) * rr, 0.04 + Math.sin(el) * rr * 0.95, -0.02 + Math.cos(ax) * Math.cos(el) * rr];
+  for (let i = 0; i < 11; i++) {
+    const u = (i - 5) / 5,
+      ax = u * 0.78,
+      x = Math.sin(ax) * 0.16,
+      len = 0.05 + (1 - Math.abs(u)) * 0.05 + hash(i + 3) * 0.018;
+    const tipX = x * 1.08 + (i % 2 ? 0.018 : -0.018) * (1 - Math.abs(u) * 0.4);
+    lock(hp, [scalp(ax, 1.0, 0.168), [x * 1.03, 0.115, 0.152 + (1 - Math.abs(u)) * 0.014], [tipX, 0.105 - len, 0.163 + (1 - Math.abs(u)) * 0.008]], 0.03, i % 3 ? C.hair : C.hair2);
+  }
+  for (const sd of [-1, 1]) {
+    lock(hp, [scalp(sd * 1.0, 0.7, 0.17), [sd * 0.158, 0.0, 0.09], [sd * 0.15, -0.1, 0.085], [sd * 0.14, -0.17, 0.075]], 0.028, C.hair);
+    lock(hp, [scalp(sd * 1.28, 0.6, 0.17), [sd * 0.172, -0.03, 0.035], [sd * 0.166, -0.13, 0.03]], 0.026, C.hair2);
+  }
+  // kilau rambut biru tipis
+  for (let i = 0; i < 4; i++) hp.add(taper([[(i - 1.5) * 0.045, 0.12, 0.15], [(i - 1.5) * 0.05, 0.085, 0.168]], 0.004, 0.0015, 6, 4), 0x34477e);
+  // anting kristal biru menjuntai (telinga kanan)
+  hp.add(taper([[-0.152, -0.06, 0.0], [-0.152, -0.105, 0.0]], 0.0028, 0.0028, 4, 3), C.chain).add(gem(0.011, 0.045), C.rune2, [-0.152, -0.13, 0.0], Z, 1, "glow");
+  hp.build(hood);
+  // ===== KERAH TINGGI berdiri melebar (luar hitam, dalam UNGU, bibir emas) — terbuka di depan seperti ilustrasi
   const collar = new THREE.Group();
   torso.add(collar);
   const cp = new PB();
   const colPt = (c: number, s: number, o: THREE.Vector3, inset = 0) => {
-    const ph0 = 0.95,
+    const ph0 = 0.62,
       phi = ph0 + c * (TAU - 2 * ph0);
-    const r = mix(0.1, 0.19, Math.pow(s, 1.3)) - inset,
-      y = 0.47 + s * 0.22;
     const back = Math.max(0, -Math.cos(phi));
-    o.set(Math.sin(phi) * r * 1.08, y + 0.04 * back * s, Math.cos(phi) * r * 0.95 - 0.01 - 0.03 * s * back);
+    const r = mix(0.098, 0.2 - 0.06 * back, Math.pow(s, 1.25)) - inset,
+      y = 0.455 + s * (0.2 - 0.1 * back);
+    o.set(Math.sin(phi) * r * 1.1, y, Math.cos(phi) * r * 0.95 - 0.012 - 0.04 * s * back);
     return o;
   };
-  cp.add(gridGeo(40, 8, (c, s, o) => colPt(c, s, o)), C.cloth);
-  cp.add(gridGeo(40, 8, (c, s, o) => colPt(c, s, o, 0.008)), C.lining);
+  cp.add(gridGeo(48, 10, (c, s, o) => colPt(c, s, o)), C.cloth);
+  cp.add(gridGeo(48, 10, (c, s, o) => colPt(c, s, o, 0.008)), C.lining);
   const lip: V3[] = [];
-  for (let i = 0; i <= 50; i++) {
-    const p = colPt(i / 50, 1, new THREE.Vector3(), -0.002);
+  for (let i = 0; i <= 60; i++) {
+    const p = colPt(i / 60, 1, new THREE.Vector3(), -0.002);
     lip.push([p.x, p.y, p.z]);
   }
-  cp.add(taper(lip, 0.01, 0.01, 100, 6), C.gold);
+  cp.add(taper(lip, 0.0105, 0.0105, 120, 6), C.gold);
   for (const sd of [-1, 1]) {
     const f: V3[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const p = colPt(sd > 0 ? 0 : 1, i / 10, new THREE.Vector3(), -0.002);
+    for (let i = 0; i <= 12; i++) {
+      const p = colPt(sd > 0 ? 0 : 1, i / 12, new THREE.Vector3(), -0.002);
       f.push([p.x, p.y, p.z]);
     }
-    cp.add(taper(f, 0.009, 0.009, 20, 6), C.gold);
+    cp.add(taper(f, 0.0095, 0.0095, 24, 6), C.gold);
   }
-  // permata biru berbingkai emas di dada (bros kerah)
-  cp.add(plate([[0, 0.045], [0.03, 0], [0, -0.045], [-0.03, 0]], 0.01, 0.003), C.gold, [0, 0.43, 0.135], [0.12, 0, 0])
-    .add(gem(0.018, 0.06, 0.5), C.rune2, [0, 0.43, 0.145], Z, 1, "glow")
-    .add(oct(0.008), C.gold, [0, 0.475, 0.13]);
+  // kemeja hitam berkerah tinggi di bawahnya (menutup leher)
+  cp.add(new THREE.CylinderGeometry(0.066, 0.078, 0.13, 24, 1, true), 0x0c0d12, [0, 0.52, 0.0])
+    .add(tor(0.068, 0.006, TAU, 24), C.gold, [0, 0.585, 0.0], [PI / 2, 0, 0], [1, 1, 1]);
+  // BROS: permata ungu-biru berbingkai emas di leher
+  cp.add(plate([[0, 0.05], [0.032, 0], [0, -0.05], [-0.032, 0]], 0.01, 0.003), C.gold, [0, 0.47, 0.128], [0.1, 0, 0])
+    .add(plate([[0, 0.036], [0.022, 0], [0, -0.036], [-0.022, 0]], 0.008, 0.002), 0x0a0a10, [0, 0.47, 0.135], [0.1, 0, 0])
+    .add(gem(0.017, 0.058, 0.5), C.gem, [0, 0.47, 0.142], Z, 1, "glow");
   cp.build(collar);
   void box;
+  void cone;
+  void sph;
+  void oct;
   return { hood, collar };
 }
