@@ -652,6 +652,9 @@ function floorMaterial(runeTex: THREE.Texture) {
 /** REVISI v43: PLASMA ATOM — bola energi biru kobalt-ungu bergolak (bukan jamur): filamen petir putih, inti putih panas,
  *  tepi ungu. Dipakai untuk bola ledakan yang memenuhi kurungan barier. */
 function fireMaterial() {
+  // REVISI v51 — PLASMA HD: tekstur ledakan lebih rapat & tajam (5 oktaf + lapisan detail halus), gulungan konveksi
+  //  naik yang memutar di sekitar sumbu jamur, kontras gelap–terang lebih dalam, butir percikan panas yang berkelip,
+  //  dan siluet lebih bergolak (displacement 2 frekuensi). Biaya tetap ringan (± sama dengan versi lama + 1 lapisan).
   return new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uK: { value: 0 }, uHot: { value: 1 } },
     vertexShader: /* glsl */ `
@@ -659,7 +662,8 @@ function fireMaterial() {
       void main(){
         vP = position;
         float w = sin(position.x * 4.0 + uT * 3.1) * sin(position.y * 5.0 - uT * 2.6) * sin(position.z * 4.5 + uT * 2.2);
-        vec3 pos = position * (1.0 + 0.035 * w);
+        float w2 = sin(position.x * 11.0 - uT * 4.3) * sin(position.y * 9.0 + uT * 3.7) * sin(position.z * 10.0 - uT * 2.9);
+        vec3 pos = position * (1.0 + 0.04 * w + 0.014 * w2);
         vec4 wp = modelMatrix * vec4(pos, 1.0);
         vN = normalize(mat3(modelMatrix) * normal);
         vV = normalize(cameraPosition - wp.xyz);
@@ -673,19 +677,28 @@ function fireMaterial() {
         return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
                    mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
       }
-      float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
+      float fbm5(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
+      float fbm3(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { s += a * vn(p); p = p * 2.07 + 3.1; a *= 0.5; } return s / 0.875; }
       void main(){
         float f = abs(dot(normalize(vN), normalize(vV)));
-        vec3 q = vP * 3.2 + vec3(0.0, -uT * 0.9, uT * 0.35);
-        float n = fbm(q + fbm(q * 0.7 + uT * 0.3) * 1.6);
-        float rid = pow(1.0 - abs(n * 2.0 - 1.0), 7.0);          // filamen petir
-        float rid2 = pow(1.0 - abs(fbm(q * 2.4 - uT * 0.6) * 2.0 - 1.0), 10.0);
-        vec3 deep = vec3(0.04, 0.08, 0.42), az = vec3(0.12, 0.36, 1.0), vio = vec3(0.45, 0.2, 1.0), hot = vec3(0.86, 0.93, 1.0);
-        vec3 col = mix(deep, az, smoothstep(0.25, 0.75, n));
-        col = mix(col, vio, pow(1.0 - f, 2.0) * 0.8);
-        col = mix(col, hot, clamp(pow(f, 3.0) * uHot + rid * 0.9 + rid2 * 0.6, 0.0, 1.0));
-        float al = (0.28 + 0.55 * n) * (0.35 + 0.65 * f) + rid * 0.6 + pow(1.0 - f, 3.0) * 0.5;
-        gl_FragColor = vec4(col * (0.8 + 0.8 * uHot), clamp(al, 0.0, 1.0) * uK);
+        // gulungan konveksi: titik sampel berputar mengitari sumbu tegak & naik terus (asap bergulung, bukan bergeser)
+        float ang = uT * 0.35 + vP.y * 1.4;
+        float ca = cos(ang), sa = sin(ang);
+        vec3 pr = vec3(vP.x * ca - vP.z * sa, vP.y, vP.x * sa + vP.z * ca);
+        vec3 q = pr * 3.4 + vec3(0.0, -uT * 0.95, uT * 0.3);
+        float warp = fbm3(q * 0.7 + uT * 0.3);
+        float n = fbm5(q + warp * 1.7);
+        float fine = fbm3(q * 4.2 + vec3(0.0, -uT * 1.6, 0.0));
+        float rid = pow(1.0 - abs(n * 2.0 - 1.0), 8.0);            // filamen petir utama
+        float rid2 = pow(1.0 - abs(fine * 2.0 - 1.0), 12.0);       // filamen halus (detail HD)
+        float spark = pow(vn(q * 13.0 + uT * 2.0), 22.0) * (0.6 + 0.4 * sin(uT * 17.0 + n * 30.0));
+        vec3 deep = vec3(0.015, 0.03, 0.22), az = vec3(0.1, 0.34, 1.0), vio = vec3(0.48, 0.2, 1.0), hot = vec3(0.88, 0.95, 1.0);
+        float dens = smoothstep(0.22, 0.8, n) * (0.75 + 0.25 * fine);
+        vec3 col = mix(deep, az, dens);
+        col = mix(col, vio, pow(1.0 - f, 2.0) * 0.75);
+        col = mix(col, hot, clamp(pow(f, 3.0) * uHot + rid * 0.95 + rid2 * 0.55 + spark * 1.5, 0.0, 1.0));
+        float al = (0.2 + 0.62 * dens) * (0.35 + 0.65 * f) + rid * 0.62 + rid2 * 0.3 + spark + pow(1.0 - f, 3.0) * 0.55;
+        gl_FragColor = vec4(col * (0.8 + 0.85 * uHot), clamp(al, 0.0, 1.0) * uK);
       }`,
     transparent: true,
     depthWrite: false,
