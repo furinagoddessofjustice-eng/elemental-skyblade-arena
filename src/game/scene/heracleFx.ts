@@ -79,10 +79,18 @@ function runeTexture() {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU, r = C - 22;
     x.save(); x.translate(C + Math.cos(a) * r, C + Math.sin(a) * r); x.rotate(a + PI / 2);
-    x.fillRect(-3, -9, 6, 18); x.fillRect(-9, -3, 18, 6); x.restore();
+    // REVISI v49: daun zaitun/laurel Yunani (dulu salib + bintang 6 bersilang = kesan simbol satanic)
+    x.beginPath(); x.ellipse(0, 0, 4.5, 11, 0, 0, TAU); x.fill(); x.restore();
   }
+  // pita meander Yunani (pola kunci) di cincin dalam — lambang Heracles, bukan bintang/segitiga
   x.lineWidth = 4;
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; x.beginPath(); x.moveTo(C + Math.cos(a) * C * 0.52, C + Math.sin(a) * C * 0.52); x.lineTo(C + Math.cos(a + 2.1) * C * 0.52, C + Math.sin(a + 2.1) * C * 0.52); x.stroke(); }
+  for (let i = 0; i < 24; i++) {
+    const a0 = (i / 24) * TAU, a1 = ((i + 0.5) / 24) * TAU, r0 = C * 0.42, r1 = C * 0.5;
+    x.beginPath();
+    x.moveTo(C + Math.cos(a0) * r0, C + Math.sin(a0) * r0); x.lineTo(C + Math.cos(a0) * r1, C + Math.sin(a0) * r1);
+    x.arc(C, C, r1, a0, a1); x.lineTo(C + Math.cos(a1) * r0, C + Math.sin(a1) * r0);
+    x.stroke();
+  }
   return new THREE.CanvasTexture(c);
 }
 /** Busur tebasan: pita melengkung dengan uv.x = sepanjang busur (0 ekor → 1 kepala), uv.y = dalam → luar. */
