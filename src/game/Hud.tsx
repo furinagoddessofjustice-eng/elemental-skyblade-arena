@@ -1674,7 +1674,7 @@ export function Hud() {
         )}
         {/* REVISI v41: C khusus wujud bayangan Firman — Abyssal Bloodthorn (duri slime hitam dari tanah) */}
         {sh && (
-          <Btn label={`Skill: ${SHN.c}`} hint="C" size="size-12" pos="right-[11.4rem] bottom-[9.4rem]" ring="border-sky-400/90" cd={s.shadowCCd} max={SHC.c} onPress={() => (input.skill5 = true)}>
+          <Btn label={`Skill: ${SHN.c}`} hint="C" size="size-12" pos="right-[16rem] bottom-[11.2rem]" ring="border-sky-400/90" cd={s.shadowCCd} max={SHC.c} onPress={() => (input.skill5 = true)}>
             <Droplets className="size-5 fill-red-700/60 text-sky-300 drop-shadow-[0_0_6px_rgba(90,160,255,0.9)]" />
           </Btn>
         )}
