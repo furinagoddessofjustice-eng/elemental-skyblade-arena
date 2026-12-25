@@ -66,27 +66,121 @@ function smokeTexture() {
   }
   return new THREE.CanvasTexture(c);
 }
-/** sabit tebasan: inti putih-biru, badan hitam (dikalikan warna), ekor memudar */
-function crescentTexture() {
-  const S = 256,
+/** REVISI v49 — cipratan darah HD: genangan inti bertepi tegas + bercak satelit + garis semprot runcing + kilau
+ *  basah tipis. Putih→merah lewat warna instans (tekstur menyimpan pencahayaan, RGB tetap terang). */
+function bloodSplatTexture() {
+  const S = 512,
     { c, x } = canvas(S);
   x.translate(S / 2, S / 2);
-  for (let i = 0; i < 40; i++) {
-    const k = i / 39,
-      a0 = -PI * 0.5,
-      a1 = -PI * 0.5 + PI * (0.25 + 0.75 * k);
-    x.strokeStyle = `rgba(255,255,255,${0.04 + 0.5 * k * k})`;
-    x.lineWidth = 2 + 16 * (1 - Math.abs(k - 0.85) * 1.6);
+  let sd = 11;
+  const r = () => {
+    sd = (sd * 16807) % 2147483647;
+    return sd / 2147483647;
+  };
+  const C = S / 2;
+  const blob = (cx: number, cy: number, rad: number, a: number) => {
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, `rgba(205,205,205,${a})`);
+    g.addColorStop(0.82, `rgba(255,255,255,${a})`);
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
     x.beginPath();
-    x.arc(0, 0, S * 0.42 - (1 - k) * 18, a0, a1);
-    x.stroke();
-  }
-  x.strokeStyle = "rgba(255,255,255,1)";
-  x.lineWidth = 3;
+    x.arc(cx, cy, rad, 0, TAU);
+    x.fill();
+  };
+  // genangan inti berlekuk
+  x.fillStyle = "rgba(230,230,230,1)";
   x.beginPath();
-  x.arc(0, 0, S * 0.43, -PI * 0.5, PI * 0.5);
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * TAU,
+      rr = C * (0.34 + 0.06 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 11));
+    if (i) x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  x.fill();
+  for (let i = 0; i < 12; i++) {
+    const a = r() * TAU,
+      d = C * (0.3 + r() * 0.2);
+    blob(Math.cos(a) * d, Math.sin(a) * d, C * (0.07 + r() * 0.08), 1);
+  }
+  // garis semprot runcing (lancip di ujung) + tetes di ujungnya
+  for (let i = 0; i < 14; i++) {
+    const a = r() * TAU,
+      d0 = C * 0.3,
+      d1 = C * (0.6 + r() * 0.32),
+      w = C * (0.015 + r() * 0.02);
+    const nx = -Math.sin(a),
+      nz = Math.cos(a);
+    x.fillStyle = "rgba(240,240,240,0.95)";
+    x.beginPath();
+    x.moveTo(Math.cos(a) * d0 + nx * w, Math.sin(a) * d0 + nz * w);
+    x.lineTo(Math.cos(a) * d1, Math.sin(a) * d1);
+    x.lineTo(Math.cos(a) * d0 - nx * w, Math.sin(a) * d0 - nz * w);
+    x.fill();
+    blob(Math.cos(a) * (d1 + w), Math.sin(a) * (d1 + w), w * 1.4, 1);
+  }
+  for (let i = 0; i < 46; i++) {
+    const a = r() * TAU,
+      d = C * (0.45 + r() * 0.5);
+    blob(Math.cos(a) * d, Math.sin(a) * d, C * (0.008 + r() * 0.022), 1);
+  }
+  // kilau basah: busur terang tipis di sisi atas-kiri genangan
+  x.strokeStyle = "rgba(255,255,255,0.9)";
+  x.lineWidth = C * 0.018;
+  x.lineCap = "round";
+  x.beginPath();
+  x.arc(-C * 0.05, -C * 0.05, C * 0.22, PI * 1.05, PI * 1.45);
   x.stroke();
-  return new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** REVISI v49 — sabit tebasan HD (1024², dihitung per piksel, anti-alias): bentuk BULAN SABIT SEJATI — irisan dua
+ *  lingkaran → KEDUA UJUNG LANCIP (dulu tumpukan busur bertepi "butt" → ujung tumpul). Tepi luar berupa garis inti
+ *  menyilaukan tipis, badan bergradasi halus ke tepi dalam, ekor memudar ke arah awal sapuan (u=0 atas → 1 kepala bawah). */
+function crescentTexture() {
+  const S = 1024,
+    { c, x } = canvas(S);
+  const img = x.createImageData(S, S),
+    D = img.data;
+  const Ro = 0.9,
+    dIn = 0.27,
+    Ri = Math.sqrt(dIn * dIn + Ro * Ro);
+  const px = 2 / S;
+  const ss = (a: number, b: number, v: number) => {
+    const u = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  for (let j = 0; j < S; j++) {
+    const yy = (j + 0.5) / S * 2 - 1;
+    for (let i = S >> 1; i < S; i++) {
+      const xx = (i + 0.5) / S * 2 - 1;
+      const r = Math.hypot(xx, yy);
+      const outer = Ro - r; // >0 di dalam lingkar luar
+      const inner = Math.hypot(xx + dIn, yy) - Ri; // >0 di luar lingkar dalam
+      if (outer < -px || inner < -px) continue;
+      const cover = ss(-px, px, outer) * ss(-px, px, inner);
+      if (cover <= 0) continue;
+      const thick = Math.max(1e-4, outer + inner);
+      const v = outer / thick; // 0 tepi luar → 1 tepi dalam
+      const u = (Math.atan2(yy, xx) + Math.PI / 2) / Math.PI; // 0 ekor (atas) → 1 kepala (bawah)
+      const along = Math.pow(ss(0, 0.85, u), 1.3) * (1 - 0.25 * ss(0.92, 1, u));
+      const core = Math.exp(-Math.pow(outer / 0.01, 2));
+      const body = Math.pow(1 - v, 1.8) * 0.55 + 0.12;
+      const a = Math.min(1, (body + core * 0.95) * along) * cover;
+      const k = (j * S + i) * 4;
+      D[k] = D[k + 1] = D[k + 2] = 255;
+      D[k + 3] = Math.round(a * 255);
+    }
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
 }
 /** korona gerhana: cincin terang + sinar memancar (tengah transparan) */
 function coronaTexture() {
@@ -186,26 +280,27 @@ function runeTexture(S = 1024) {
       x.restore();
     }
   }
-  // heksagram + segitiga bertumpuk
+  // REVISI v49: TANPA heksagram/segitiga bertumpuk (tidak boleh ada simbol satanic) → bunga teratai 12 kelopak
+  //  + cincin ombak air (lambang bayangan-air Firman)
   x.lineWidth = S / 300;
-  for (let k = 0; k < 2; k++) {
-    x.beginPath();
-    for (let i = 0; i <= 3; i++) {
-      const a = (i / 3) * TAU + (k * PI) / 3 - PI / 2;
-      const px = Math.cos(a) * C * 0.78,
-        py = Math.sin(a) * C * 0.78;
-      if (i) x.lineTo(px, py);
-      else x.moveTo(px, py);
-    }
-    x.stroke();
-  }
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
+    x.save();
+    x.rotate((i / 12) * TAU);
     x.beginPath();
-    x.moveTo(Math.cos(a) * C * 0.22, Math.sin(a) * C * 0.22);
-    x.lineTo(Math.cos(a) * C * 0.5, Math.sin(a) * C * 0.5);
+    x.moveTo(0, -C * 0.24);
+    x.quadraticCurveTo(C * 0.085, -C * 0.5, 0, -C * 0.74);
+    x.quadraticCurveTo(-C * 0.085, -C * 0.5, 0, -C * 0.24);
     x.stroke();
+    x.restore();
   }
+  x.beginPath();
+  for (let i = 0; i <= 360; i++) {
+    const a = (i / 360) * TAU,
+      rr = C * (0.36 + 0.02 * Math.sin(a * 18));
+    if (i) x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  x.stroke();
   // mata bulan sabit di pusat
   x.beginPath();
   x.arc(0, 0, C * 0.12, 0, TAU);
@@ -298,25 +393,26 @@ function circuitCircle(S = 2048) {
     x.stroke();
     x.restore();
   }
-  // heksagram & bintang 12 di pusat
+  // REVISI v49: TANPA heksagram/bintang runcing (tidak boleh ada simbol satanic) → pusaran air spiral ganda
+  //  + mahkota tetes air bulat di pusat lingkaran sirkuit
   x.lineWidth = S / 320;
   for (let k = 0; k < 2; k++) {
     x.beginPath();
-    for (let i = 0; i <= 3; i++) {
-      const a = (i / 3) * TAU + (k * PI) / 3 - PI / 2;
-      if (i) x.lineTo(Math.cos(a) * C * 0.44, Math.sin(a) * C * 0.44);
-      else x.moveTo(Math.cos(a) * C * 0.44, Math.sin(a) * C * 0.44);
+    for (let i = 0; i <= 200; i++) {
+      const u = i / 200,
+        a = u * TAU * 1.5 + k * PI,
+        rr = C * (0.05 + 0.37 * u);
+      if (i) x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
     }
     x.stroke();
   }
-  x.beginPath();
-  for (let i = 0; i <= 24; i++) {
-    const a = (i / 24) * TAU,
-      r = C * (i % 2 ? 0.16 : 0.29);
-    if (i) x.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else x.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
+    x.beginPath();
+    x.arc(Math.cos(a) * C * 0.4, Math.sin(a) * C * 0.4, C * 0.018, 0, TAU);
+    x.fill();
   }
-  x.stroke();
   // aksara di pita terluar
   x.lineWidth = S / 520;
   for (let i = 0; i < 120; i++) {
@@ -765,8 +861,9 @@ export function createShadowFx() {
     4,
   );
   // darah: tetes (bola kecil, blending normal) + genangan di tanah
+  // REVISI v49: tetes darah HD — bola halus (bukan ikosahedron bersudut) yang diregangkan searah lajunya (tetes lonjong)
   const drop = inst(
-    new THREE.IcosahedronGeometry(1, 1),
+    new THREE.SphereGeometry(1, 12, 9),
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
@@ -793,6 +890,14 @@ export function createShadowFx() {
     new THREE.CircleGeometry(1, 22).rotateX(-PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     700,
+    5,
+  );
+  // REVISI v49: decal cipratan darah HD (512², tepi tegas, bercak satelit & garis semprot + kilau basah) — setara
+  //  noda darah HD Firman mode biasa; menggantikan lingkaran bertekstur kabut yang buram
+  const bloodDecal = inst(
+    new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, map: bloodSplatTexture(), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    160,
     5,
   );
   // cincin simpul ikatan benang di tubuh musuh
@@ -1006,8 +1111,6 @@ export function createShadowFx() {
   const cam = new THREE.Vector3(),
     camQ = new THREE.Quaternion();
   // REVISI v47: riwayat lintasan terbang Shadow (jejak kabut halus)
-  const FLY_N = 14, flyH = new Float32Array(FLY_N * 3);
-  let flyN = 0, flyT = 0, flyLast = 0;
   /** billboard menghadap kamera */
   const bb = (x: number, y: number, z: number, s: number, sy = s) => {
     o.position.set(x, y, z);
@@ -1125,8 +1228,10 @@ export function createShadowFx() {
         );
         put(smoke, VOID, (0.3 + od * 0.15) * mk * Math.sin(u * PI) * (1 - u * 0.35));
       }
+      // REVISI v49: saat TERBANG sulur bahu & lidah api kaki tidak digambar (terbaca seperti "ekor" yang menjuntai)
+      const gnd = S.air ? 0 : 1;
       // sulur bayangan tipis dari bahu & punggung, mengalir naik ke belakang
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 12 * gnd; i++) {
         const u = (t * 0.85 + i / 12) % 1,
           sd = i % 2 ? 1 : -1,
           w = Math.sin(t * 3 + i) * 0.12;
@@ -1142,7 +1247,7 @@ export function createShadowFx() {
       bb(p.x + bx * 0.6, py + 1.2, p.z + bz * 0.6, 2.4 + od * 0.8, 3.0 + od);
       put(glow, AZD, (0.35 + od * 0.2) * mk);
       // lidah api biru menjilat dari ujung jubah — makin besar & pekat saat Sovereign (T)
-      const nF = 12 + od * 10;
+      const nF = (12 + od * 10) * gnd;
       for (let i = 0; i < nF; i++) {
         const ph = (t * 1.6 + hash(i) * 5) % 1,
           a = (i / nF) * TAU + Math.sin(t * 0.7 + i) * 0.3;
@@ -1303,38 +1408,8 @@ export function createShadowFx() {
       //  yang posisinya diacak ULANG tiap frame (hash(i + t)) → tampak seperti ekor hitam bergetar/berkedip. Kini:
       //  (1) jejak lembut mengikuti LINTASAN terbang (riwayat posisi), mengecil & memudar halus, bertepi biru;
       //  (2) beberapa sulur tipis menjuntai di bawah lingkaran, mengalir turun & bergoyang pelan (tetap "berjalan").
-      if (S.air) {
-        flyT += Math.max(0, Math.min(0.1, t - flyLast));
-        flyLast = t;
-        if (flyN === 0 || flyT >= 0.035) {
-          flyT = 0;
-          for (let k = FLY_N - 1; k > 0; k--) { flyH[k * 3] = flyH[(k - 1) * 3]!; flyH[k * 3 + 1] = flyH[(k - 1) * 3 + 1]!; flyH[k * 3 + 2] = flyH[(k - 1) * 3 + 2]!; }
-          flyH[0] = p.x; flyH[1] = py - 0.32; flyH[2] = p.z;
-          if (flyN === 0) for (let k = 1; k < FLY_N; k++) { flyH[k * 3] = p.x; flyH[k * 3 + 1] = py - 0.32; flyH[k * 3 + 2] = p.z; }
-          flyN = Math.min(FLY_N, flyN + 1);
-        }
-        for (let k = 0; k < flyN; k++) {
-          const f = k / FLY_N, fade = (1 - f) * (1 - f);
-          const x = flyH[k * 3]!, y = flyH[k * 3 + 1]! - f * 0.25, z = flyH[k * 3 + 2]!;
-          bb(x, y, z, 0.62 * (1 - f) + 0.1);
-          put(smoke, VOID, 0.42 * fade);
-          if (k % 2 === 0) {
-            bb(x, y, z, 0.42 * (1 - f) + 0.08);
-            put(glow, k % 4 ? AZ : AZL, 0.32 * fade);
-          }
-        }
-        for (let i = 0; i < 6; i++) {
-          const u = (t * 0.55 + i / 6) % 1,
-            a = (i / 6) * TAU + t * 0.4,
-            rr = 0.16 + u * 0.22;
-          const x = p.x + Math.cos(a) * rr + Math.sin(t * 2 + i) * 0.08 * u,
-            z = p.z + Math.sin(a) * rr + Math.cos(t * 1.7 + i) * 0.08 * u;
-          bb(x, py - 0.3 - u * 1.1, z, 0.34 * (1 - u) + 0.1, (0.5 + 0.4 * u) * (1 - u * 0.5));
-          put(smoke, VOID, 0.38 * Math.sin(u * PI));
-          bb(x, py - 0.3 - u * 1.1, z, 0.12 * (1 - u) + 0.04);
-          put(glow, AZL, 0.45 * Math.sin(u * PI));
-        }
-      } else flyN = 0;
+      // REVISI v49: aura "ekor" saat terbang (jejak kabut lintasan + sulur menjuntai) DIHAPUS sesuai permintaan —
+      //  terbang kini bersih, hanya aura tubuh biasa. Riwayat lintasan tidak lagi dihitung.
       // Dual Gaze: kilat kedua mata BIRU saat serangan ke-4
       if (S.gazeT >= 0) {
         const k = 1 - clamp01(S.gazeT / 0.8),
@@ -1354,7 +1429,8 @@ export function createShadowFx() {
       const life = s.k === 3 ? 0.4 : s.k === 4 ? 0.5 : s.k === 5 ? 0.28 : s.k >= 20 ? 0.46 : s.k >= 10 ? 0.38 : 0.32,
         u = clamp01(s.t / life);
       if (u >= 1) continue;
-      const k = (1 - u) * (1 - u);
+      // REVISI v49: muncul mulus (bukan langsung penuh di frame pertama) lalu memudar halus → tebasan tidak "kedip"
+      const k = sstep(0, 0.07, u) * Math.pow(1 - u, 1.6);
       const fx = Math.sin(s.yaw),
         fz = Math.cos(s.yaw);
       if (s.k === 5) {
@@ -1388,7 +1464,8 @@ export function createShadowFx() {
           m = s.k - (scy ? 20 : 10);
         const tilts = scy ? [0.85, 0.05, 0.02, -1.1, 0, 0.3, 0.08, 1.2, 0, 1.45] : [-0.75, 0.6, 0.05, 0.08, 0, -1.0, 0.1, 1.3];
         const sw = (scy ? m === 1 : m % 2 === 1) ? -1 : 1,
-          rr = s.r * (scy ? (m === 9 ? 1.25 : 1.05) : m === 7 ? 1.05 : 0.85);
+          // REVISI v49: sabit jauh LEBIH LUAS (1,05 → 1,3; hujaman 1,25 → 1,55)
+          rr = s.r * (scy ? (m === 9 ? 1.55 : 1.3) : m === 7 ? 1.05 : 0.85);
         const ax = me && u < 0.6 ? p.x : s.x,
           az = me && u < 0.6 ? p.z : s.z,
           ay = me && u < 0.6 ? py + 1.1 : s.y;
@@ -1397,13 +1474,13 @@ export function createShadowFx() {
           // putaran sabit: cincin bulan sabit penuh (rendah untuk sabetan kaki, ganda untuk 720°)
           const n = m === 8 ? 6 : 4, yy = m === 2 ? -0.75 : -0.2;
           for (let j = 0; j < n; j++)
-            crescent(ax, ay + yy + (m === 8 ? (j % 2) * 0.35 : 0), az, s.yaw + (j * TAU) / n + u * (m === 8 ? 5 : 3), rr * 0.85, m === 2 ? 0.02 : 0.08, 1, j % 2 ? AZ : AZL, k, 1.35);
-          crescent(ax, ay + yy, az, s.yaw + u * 4, rr * 0.92, 0.04, 1, WHITE, k * 0.55, 0.3);
+            crescent(ax, ay + yy + (m === 8 ? (j % 2) * 0.35 : 0), az, s.yaw + (j * TAU) / n + u * (m === 8 ? 5 : 3), rr * 0.95, m === 2 ? 0.02 : 0.08, 1, j % 2 ? AZ : AZL, k, 1.35);
+          crescent(ax, ay + yy, az, s.yaw + u * 4, rr * 1.02, 0.04, 1, WHITE, k * 0.55, 0.3);
           continue;
         }
         if (scy) {
           // sabit tebal hitam pekat + tepi cyan + garis inti putih tipis (tebasan HD tajam), jurus 9 raksasa
-          const R2 = rr * (m === 5 ? 0.9 : 1.15);
+          const R2 = rr * (m === 5 ? 1.0 : 1.2);
           crescent(ax + fx * 0.3, ay - 0.1, az + fz * 0.3, s.yaw - sweep - 0.22 * sw, R2 * 1.08, (tilts[m] ?? 0) * sw, sw, AZD, k * 0.85, 1.45);
           crescent(ax + fx * 0.45, ay, az + fz * 0.45, s.yaw - sweep, R2, (tilts[m] ?? 0) * sw, sw, AZL, k * 1.15, 1.3);
           crescent(ax + fx * 0.5, ay + 0.03, az + fz * 0.5, s.yaw - sweep + 0.05 * sw, R2 * 0.97, (tilts[m] ?? 0) * sw, sw, WHITE, k * 0.7, 0.25);
@@ -1968,10 +2045,21 @@ export function createShadowFx() {
         const y = gb + bl.y + vy * tt - 4.9 * tt * tt;
         if (y > gb + 0.03) {
           if (fly <= 0) continue;
+          // REVISI v49: tetes lonjong searah laju (hukum jatuh) → semburan darah terbaca HD, bukan butiran bola
+          const vyy = vy - 9.8 * tt,
+            spd = Math.hypot(sp, vyy) || 1;
+          v.set((Math.sin(a) * sp) / spd, vyy / spd, (Math.cos(a) * sp) / spd);
+          q.setFromUnitVectors(Y1, v);
+          const ds = (bl.big ? 0.085 : 0.064) * (0.6 + hash(i + 5) * 0.8);
           o.position.set(bl.x + Math.sin(a) * sp * tt, y, bl.z + Math.cos(a) * sp * tt);
-          o.rotation.set(0, 0, 0);
-          o.scale.setScalar((bl.big ? 0.1 : 0.075) * (0.6 + hash(i + 5) * 0.8));
+          o.quaternion.copy(q);
+          o.scale.set(ds, ds * (1.6 + Math.min(2.2, spd * 0.28)), ds);
           put(drop, i % 3 ? BLOOD : BLOODD, fly);
+          if (i % 4 === 0) {
+            o.scale.set(ds * 0.35, ds * 0.9, ds * 0.35);
+            o.position.set(o.position.x, o.position.y + ds * 0.4, o.position.z);
+            put(drop, 0xff6a6a, fly * 0.8);
+          }
         } else {
           // noda tetes di lantai: muncul memercik (sedikit melebar) lalu menetap
           const land = (vy + Math.sqrt(vy * vy + 2 * 4.9 * bl.y)) / 9.8,
@@ -2004,10 +2092,11 @@ export function createShadowFx() {
         o.scale.set(rr, 1, rr * (0.75 + hash(j + 4) * 0.4));
         putB(splatH, BLOODD, 0.95, stay);
       }
-      o.position.set(px, gb + 0.04, pz);
-      o.rotation.set(0, bl.yaw, 0);
-      o.scale.set(pr * 1.3, 1, pr * 1.15);
-      putB(splat, BLOOD, 0.55, stay);
+      // REVISI v49: decal cipratan HD (tepi tegas + bercak satelit + semprot runcing) menggantikan noda kabut buram
+      o.position.set(px, gb + 0.05, pz);
+      o.rotation.set(0, bl.yaw + hash(bl.x) * TAU, 0);
+      o.scale.set(pr * 2.6, 1, pr * 2.4);
+      putB(bloodDecal, BLOOD, 1, stay);
       // cipratan MEMANJANG searah tebasan (seperti disemprot)
       const ns = bl.big ? 7 : 4;
       for (let j = 0; j < ns; j++) {
@@ -2252,12 +2341,15 @@ export function createShadowFx() {
         //  (5) ANGIN RADIASI: garis angin & partikel biru menyembur keluar, kabut radiasi biru berpendar luas.
         const blT = Q.blast,
           bk = 1 - sstep(blT - 0.35, T2, bt),
-          ign = sstep(0, 0.1, bt),
+          ign = sstep(0, 0.18, bt),
           hot = 1 - sstep(0.05, 1.3, bt);
-        const riseK = 1 - Math.pow(1 - sstep(0.04, blT * 0.82, bt), 2.2);
-        const capY = gy + R * (0.42 + 1.0 * riseK),
-          capRx = R * (0.97 + 0.33 * riseK),
-          capRy = R * (0.8 - 0.36 * riseK),
+        // REVISI v49 — JAMUR SEUKURAN BARIER (dulu tudung melebar 1,3× barier & membubung 1,42 R → terlalu raksasa).
+        //  Bola cahaya yang mengisi barier (akhir tahap kubah: 0,97 R × 0,8 R) kini TERSAMBUNG MULUS: ukuran & intensitas
+        //  awal ledakan = ukuran & intensitas akhir tahap kubah, lalu naik memipih jadi tudung selebar barier (≤ 1,0 R).
+        const riseK = 1 - Math.pow(1 - sstep(0.04, blT * 0.85, bt), 2.2);
+        const capY = gy + R * (0.4 * riseK + 0.62 * riseK * riseK),
+          capRx = R * (0.97 + 0.03 * riseK),
+          capRy = R * (0.8 - 0.42 * riseK),
           yBall = mix(gy, capY, riseK);
         fire2.visible = false;
         pillar.visible = pillar2.visible = false;
@@ -2268,8 +2360,9 @@ export function createShadowFx() {
         fire.position.set(cx, yBall, cz);
         fire.scale.set(capRx, capRy, capRx);
         fireMat.uniforms["uT"]!.value = t * 0.8;
-        fireMat.uniforms["uK"]!.value = bk * (0.5 + 0.4 * hot);
-        fireMat.uniforms["uHot"]!.value = 0.18 + 0.9 * hot;
+        // sambung mulus dari nilai akhir tahap kubah (uK 0,7 · uHot 1,4) → nilai ledakan
+        fireMat.uniforms["uK"]!.value = mix(0.7, bk * (0.5 + 0.4 * hot), ign);
+        fireMat.uniforms["uHot"]!.value = mix(1.4, 0.18 + 0.9 * hot, ign);
         // kubah atas tudung (lapisan kedua, sedikit lebih besar & lebih lembut)
         capTop.position.set(cx, yBall + capRy * 0.12, cz);
         capTop.scale.set(capRx * 1.04, capRy * 0.92, capRx * 1.04);
@@ -2296,7 +2389,7 @@ export function createShadowFx() {
         const surge = 1 - Math.pow(1 - sstep(0.05, blT, bt), 2);
         skirt.position.set(cx, gy + R * 0.05, cz);
         skirt.rotation.y = t * 0.2;
-        skirt.scale.set(R * (0.55 + 1.25 * surge), R * (0.22 + 0.1 * surge), R * (0.55 + 1.25 * surge));
+        skirt.scale.set(R * (0.55 + 0.75 * surge), R * (0.2 + 0.08 * surge), R * (0.55 + 0.75 * surge));
         fireK(skirt, t * 0.9 + 7, bk * 0.6 * sstep(0.05, 0.4, bt) * (1 - 0.5 * surge));
         skirtMat.uniforms["uHot"]!.value = 0.3 + 0.5 * hot;
         // inti putih panas di dalam tudung
@@ -2306,7 +2399,8 @@ export function createShadowFx() {
         // (0) kilat: layar memutih sekejap, bintang hiposentrum + kilau anamorfik melintang cakrawala
         flash.position.copy(cam);
         flash.scale.setScalar(20);
-        (flash.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - sstep(0, 0.28, bt));
+        // kilat naik 2–3 frame lalu turun lembut (dulu langsung 0,75 di frame pertama → terasa "tersentak")
+        (flash.material as THREE.MeshBasicMaterial).opacity = 0.7 * sstep(0, 0.05, bt) * (1 - sstep(0.05, 0.45, bt));
         const fk = 1 - sstep(0.02, 1.0, bt);
         if (fk > 0.01) {
           bb(cx, yBall, cz, R * (2.2 + 1.5 * (1 - fk)));
@@ -2320,7 +2414,7 @@ export function createShadowFx() {
         }
         // pecahan kristal barier: terlempar keluar & berputar, berkilau (pecah megah)
         if (bt < 2.6)
-          for (let i = 0; i < 240; i++) {
+          for (let i = 0; i < 160; i++) {
             const a = hash(i + 900) * TAU,
               el = hash(i + 901) * 1.45,
               sp2 = 0.5 + hash(i + 902) * 0.9,
@@ -2334,18 +2428,64 @@ export function createShadowFx() {
           }
         // asap biru tua bergolak di tudung (blending normal → bentuk jamur bervolume, tidak sekadar cahaya)
         const smK = bk * sstep(0.15, 0.9, bt);
-        for (let i = 0; i < 84; i++) {
-          const a = (i / 84) * TAU + t * 0.12 + hash(i + 40) * 0.1,
+        for (let i = 0; i < 56; i++) {
+          const a = (i / 56) * TAU + t * 0.12 + hash(i + 40) * 0.1,
             roll = hash(i + 41) * TAU + t * 1.1,
             rr = capRx * (0.82 + 0.16 * Math.cos(roll)),
             yy = yBall - capRy * 0.3 + Math.sin(roll) * capRy * 0.32;
-          bb(cx + Math.cos(a) * rr, yy, cz + Math.sin(a) * rr, R * (0.3 + hash(i + 42) * 0.2));
+          bb(cx + Math.cos(a) * rr, yy, cz + Math.sin(a) * rr, R * (0.26 + hash(i + 42) * 0.16));
           put(smoke, i % 3 ? 0x1b2a66 : i % 2 ? 0x24408f : 0x3a5fc0, 0.55 * smK);
         }
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 24; i++) {
           const a = hash(i + 60) * TAU, rr = capRx * Math.sqrt(hash(i + 61)) * 0.8;
-          bb(cx + Math.cos(a) * rr, yBall + capRy * (0.35 + hash(i + 62) * 0.4), cz + Math.sin(a) * rr, R * (0.35 + hash(i + 63) * 0.25));
+          bb(cx + Math.cos(a) * rr, yBall + capRy * (0.35 + hash(i + 62) * 0.4), cz + Math.sin(a) * rr, R * (0.28 + hash(i + 63) * 0.18));
           put(smoke, i % 2 ? 0x22388a : 0x2f4fae, 0.4 * smK);
+        }
+        // REVISI v49 — KEMEWAHAN: (a) mahkota cahaya tipis berlapis menyala di tepi tudung, (b) tirai aurora biru-ungu
+        //  bergelombang turun dari bibir tudung, (c) bintang kilau bersudut empat berkelip di permukaan tudung,
+        //  (d) cincin halo raksasa miring di atas tudung (berputar pelan) — elegan, tanpa simbol apa pun.
+        {
+          const lux = bk * sstep(0.12, 0.7, bt);
+          if (lux > 0.01) {
+            for (let i = 0; i < 3; i++) {
+              o.position.set(cx, yBall - capRy * (0.12 + i * 0.12), cz);
+              o.rotation.set(PI / 2, 0, t * (0.08 + i * 0.05));
+              o.scale.setScalar(capRx * (1.02 + i * 0.05));
+              put(thinRing, i === 1 ? 0xb8a6ff : i ? AZL : WHITE, (1.3 - i * 0.3) * lux * (0.85 + 0.15 * Math.sin(t * 3 + i)));
+            }
+            o.position.set(cx, yBall + capRy * 0.95, cz);
+            o.rotation.set(PI / 2 + 0.22 * Math.sin(t * 0.4), 0.18, t * 0.12);
+            o.scale.setScalar(capRx * 0.82);
+            put(thinRing, AZL, 1.1 * lux);
+            o.scale.setScalar(capRx * 0.86);
+            put(ring, 0x7a5cff, 0.35 * lux);
+            for (let i = 0; i < 28; i++) {
+              const a = (i / 28) * TAU + t * 0.06,
+                wv = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 0.9),
+                L = capRy * (0.6 + 0.7 * wv) * sstep(0.2, 0.9, bt);
+              if (L < 1) continue;
+              o.position.set(cx + Math.cos(a) * capRx * 0.95, yBall - capRy * 0.3 - L, cz + Math.sin(a) * capRx * 0.95);
+              o.rotation.set(0, 0, 0);
+              o.scale.set(3.5 + wv * 3, L, 3.5 + wv * 3);
+              put(beam, i % 3 ? 0x4f7dff : i % 2 ? 0x9a7bff : AZL, 0.32 * lux * wv);
+            }
+            for (let i = 0; i < 22; i++) {
+              const a = hash(i + 1500) * TAU + t * 0.05,
+                el = 0.1 + hash(i + 1501) * 1.2,
+                tw = Math.max(0, Math.sin(t * (3 + hash(i + 1502) * 4) + i * 1.7));
+              if (tw < 0.2) continue;
+              const x0 = cx + Math.cos(a) * Math.cos(el) * capRx * 1.01,
+                y0 = yBall + Math.sin(el) * capRy * 1.02,
+                z0 = cz + Math.sin(a) * Math.cos(el) * capRx * 1.01;
+              const sz = (14 + hash(i + 1503) * 22) * tw;
+              bb(x0, y0, z0, sz * 2.6, sz * 0.12);
+              put(glow, WHITE, 1.2 * lux * tw);
+              bb(x0, y0, z0, sz * 0.12, sz * 2.6);
+              put(glow, WHITE, 1.2 * lux * tw);
+              bb(x0, y0, z0, sz * 0.9);
+              put(glow, AZL, 0.8 * lux * tw);
+            }
+          }
         }
         // asap batang
         for (let i = 0; i < 36; i++) {
@@ -2355,7 +2495,7 @@ export function createShadowFx() {
           put(smoke, i % 2 ? 0x1a2a6a : 0x274796, 0.5 * bk * sk * Math.sin(u * PI));
         }
         // arus cahaya: naik di batang → menyebar di bawah tudung → bergulung naik ke atas tudung → kembali ke pusat
-        for (let i = 0; i < 180; i++) {
+        for (let i = 0; i < 120; i++) {
           const a = hash(i + 100) * TAU + t * 0.25,
             ph = (t * (0.18 + hash(i + 101) * 0.14) + hash(i + 102)) % 1;
           let px: number, py2: number;
@@ -2377,32 +2517,32 @@ export function createShadowFx() {
         }
         // gelombang kejut tanah & lantai kota berpendar biru
         const sw = 1 - Math.pow(1 - sstep(0, 2.2, bt), 2);
-        const Rs = R * (1 + 1.6 * sw),
+        const Rs = R * (1 + 1.1 * sw),
           swK = bk * (1 - sstep(0.7, 1, sw));
         shock.position.set(cx, gy + 0.3, cz);
         shock.scale.setScalar(Rs);
         tint(shock, 0x6f9bff, 1.4 * swK);
         shock2.position.set(cx, gy + 0.5, cz);
-        shock2.scale.setScalar(R * (0.9 + 2.0 * sstep(0.1, 2.6, bt)));
+        shock2.scale.setScalar(R * (0.9 + 1.4 * sstep(0.1, 2.6, bt)));
         tint(shock2, 0x4f7dff, 1.2 * (1 - sstep(2.0, 3.0, bt)));
         scorch.position.set(cx, gy + 0.02, cz);
         scorch.rotation.y = at * 0.1;
         scorch.scale.setScalar(Rs * 0.97);
         tint(scorch, 0x2d5bff, 0.5 * bk);
         // dinding debu biru rendah di muka gelombang
-        for (let i = 0; i < 72; i++) {
-          const a = (i / 72) * TAU + hash(i + 1300) * 0.08,
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * TAU + hash(i + 1300) * 0.08,
             d = Rs * (0.93 + hash(i + 1301) * 0.09);
           bb(cx + Math.cos(a) * d, gy + 10 + hash(i + 1302) * 14, cz + Math.sin(a) * d, 46 + hash(i + 1303) * 34, 24 + hash(i + 1304) * 16);
           put(smoke, i % 3 ? 0x2f4c95 : i % 2 ? 0x22356f : 0x6f8cc8, 0.6 * swK);
         }
         // (5) ANGIN RADIASI: garis angin biru menyembur keluar dari pusat (rendah & di bawah tudung)
-        for (let i = 0; i < 140; i++) {
+        for (let i = 0; i < 90; i++) {
           const a = hash(i + 1200) * TAU,
             off = hash(i + 1201) * 0.6,
             w = sstep(off, off + 1.8, bt);
           if (w <= 0.001 || w >= 0.999) continue;
-          const d = R * (0.5 + 1.9 * w),
+          const d = R * (0.5 + 1.4 * w),
             L = 50 + hash(i + 1202) * 110,
             yy = gy + 2 + hash(i + 1203) * (i % 3 ? 14 : stH * 0.8);
           o.position.set(cx + Math.cos(a) * d, yy, cz + Math.sin(a) * d);
@@ -2413,7 +2553,7 @@ export function createShadowFx() {
           put(thread, i % 4 ? AZL : WHITE, 0.9 * Math.sin(w * PI) * bk);
         }
         // partikel radiasi biru melayang keluar + kabut radiasi luas berpendar
-        for (let i = 0; i < 90; i++) {
+        for (let i = 0; i < 60; i++) {
           const a = hash(i + 1400) * TAU, u = (bt * (0.25 + hash(i + 1401) * 0.3) + hash(i + 1402) * 0.3) % 1;
           bb(cx + Math.cos(a) * R * (0.4 + 2 * u), gy + 20 + hash(i + 1403) * capY * 0.9, cz + Math.sin(a) * R * (0.4 + 2 * u), 5 + hash(i + 1404) * 8);
           put(glow, i % 2 ? AZL : 0x6f9bff, 0.9 * bk * Math.sin(u * PI));
@@ -2464,5 +2604,19 @@ export function createShadowFx() {
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
-  return { root, update };
+  /** REVISI v49 — PRA-KOMPILASI shader ultimate: semua mesh raksasa (kubah, jamur, batang, gelombang kejut, kilat)
+   *  dulu baru pertama kali tampil TEPAT saat DUAR → GPU mengompilasi belasan shader di frame itu = "ceket"/tersendat.
+   *  Kini dikompilasi sekali di awal pertarungan Shadow (selagi tersembunyi kembali sesudahnya). */
+  function prewarm(compile: (o: THREE.Object3D) => void) {
+    const rv = root.visible;
+    root.visible = true;
+    for (const m of big) m.visible = true;
+    try {
+      compile(root);
+    } finally {
+      hideBig();
+      root.visible = rv;
+    }
+  }
+  return { root, update, prewarm };
 }
