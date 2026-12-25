@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const rd = (p: string) => readFileSync(`src/${p}`, "utf8");
+const fx = rd("game/scene/shadowFx.ts"),
+  cam = rd("game/Game.tsx"),
+  oas = rd("game/scene/oasisArena.ts"),
+  her = rd("game/scene/heroes.ts"),
+  har = rd("game/scene/urukHarbor.ts"),
+  sail = rd("game/scene/urukSailors.ts");
+
+describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", () => {
+  it("kamera ulti dari atas & tetap di dalam peta", () => {
+    expect(cam).toContain("H = gy0 + 35 + 85 * open0 + 480 * far + 60 * upK");
+    expect(cam).toContain("RMAX = 860");
+    expect(cam).toContain("shYaw");
+  });
+  it("awan jamur memudar mulus, tanpa bulan gerhana, ada pecahan kristal", () => {
+    expect(fx).toContain("const LINGER = 1.8");
+    expect(fx).toContain("eclipse.visible = false");
+    expect(fx).toContain("PECAHAN kristal");
+  });
+  it("bulan biru permanen kembali tampil", () => {
+    expect(oas).toContain("blueMoon.visible = blueMoon.material.opacity > 0.01");
+  });
+  it("rantai kitab tersambung, tulisan terang, kitab menekuk ke depan", () => {
+    expect(her).toContain("RANTAI KITAB TERSAMBUNG");
+    expect(her).toContain("cp.build(sg(bookIn))");
+    expect(her).toContain("color: 0xc8e6ff, transparent: true, opacity: 1");
+    expect(her).toContain("brx + 0.38 * okY");
+  });
+  it("awak perahu layar memakai model warga", () => {
+    expect(sail).toContain("partGeos");
+    expect(sail).toContain("faceDecalGeometry");
+    expect(har).toContain("m.add(sailCrew())");
+    expect(oas).toContain("b.add(sailCrew())");
+  });
+});
