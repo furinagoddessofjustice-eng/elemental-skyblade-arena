@@ -105,6 +105,35 @@ describe("Firman Shadow of Vanitas", () => {
     expect(withDown / normal).toBeGreaterThan(2.8);
     expect(g.firman.shadow!.blood.length).toBeGreaterThan(0);
   });
+  it("Q threads (v41) are long radial lasers: enemies on every side get bound, not just one", () => {
+    const { g, input } = arena();
+    const es = g.enemies.slice(0, 4);
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    es.forEach((e, i) => { e.x = g.p.x + dirs[i]![0]! * 20; e.z = g.p.z + dirs[i]![1]! * 20; e.freezeT = 0; e.r = Math.max(e.r, 1.2); });
+    press(g, input, "shadow");
+    run(g, input, FIRMAN_SHADOW.morph + 0.1);
+    press(g, input, "burst");
+    run(g, input, FIRMAN_SHADOW.thread.rise + 0.1);
+    const ids = g.firman.shadow!.threads!.ids;
+    expect(es.filter((e) => ids.includes(e.id)).length).toBeGreaterThanOrEqual(3);
+    expect(FIRMAN_SHADOW.thread.len).toBeGreaterThanOrEqual(25);
+  });
+  it("C Abyssal Bloodthorn: dark slime spikes erupt in an AoE, damage + root enemies, then cooldown", () => {
+    const { g, input } = arena();
+    const e = g.enemies[0]!;
+    e.x = g.p.x; e.z = g.p.z + 8; e.freezeT = 0;
+    press(g, input, "shadow");
+    run(g, input, FIRMAN_SHADOW.morph + 0.1);
+    press(g, input, "skill5");
+    expect(g.firman.shadow!.spikes).not.toBeNull();
+    const h0 = e.hp;
+    run(g, input, FIRMAN_SHADOW.spike.rise2 + 0.1);
+    expect(e.hp).toBeLessThan(h0);
+    expect(e.bindT).toBeGreaterThan(0);
+    expect(g.firman.shadow!.cCd ?? 0).toBeGreaterThan(0);
+    run(g, input, FIRMAN_SHADOW.spike.life);
+    expect(g.firman.shadow!.spikes).toBeNull();
+  });
   it("R Shadow Blink Thrust is MANUAL: one press = one teleport stab, up to 10, then cooldown", () => {
     const { g, input } = arena();
     const e = g.enemies[0]!;
