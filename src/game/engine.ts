@@ -2574,7 +2574,9 @@ function doAttack(g: Game) {
         ? GIL_EA.steps
         : GIL_ATK.steps
       : g.active === FIRMAN_HERO && !!g.firman.shadow?.on
-        ? 8
+        ? g.firman.shadow.odT > 0
+          ? 10
+          : 8
         : g.active === FIRMAN_HERO && g.firman.swordT > 0
         ? FIRMAN.sword.steps
         : g.active === XBAL_HERO && g.xbal.auraT > 0
@@ -6360,18 +6362,34 @@ function shadowAttack(g: Game, s: number) {
     A = SH.atk,
     O = SH.od;
   if (S.odT > 0) {
-    const k = s % 8;
+    // REVISI v48 — SABIT BESAR HITAM: 10 jurus (0 tebas diagonal turun · 1 sapuan balik · 2 sabetan rendah memutar ·
+    //  3 tebas naik · 4 putaran 360° · 5 tarikan kait (sabit menarik musuh) · 6 sapuan lebar ganda · 7 tebas melompat
+    //  · 8 putaran ganda · 9 hujaman menuai raksasa + gelombang). Jangkauan lebih panjang dari pedang.
+    const k = s % 10;
     const dmg = (O.dmg[k as 0] ?? O.dmg[0]) * O.atkMul;
     faceTarget(g, O.range + 3);
     const fx = Math.sin(p.yaw),
       fz = Math.cos(p.yaw);
     const hit = { ...SHADOW_HIT, crit: true };
     const before = g.enemies.map((e) => e.hitT);
-    if (k === 4) areaDamage(g, p.x, p.z, O.range * 0.85, dmg, hit); // putaran
-    else meleeArc(g, O.range, k === 2 || k === 6 ? 0.55 : O.half, dmg, hit);
-    if (k === 3 || k === 7) {
-      // tebasan gelombang hitam terbang jauh (jurus 4 & 8)
-      const len = O.waveLen * (k === 7 ? 1.4 : 1);
+    const spin = k === 4 || k === 8;
+    if (spin) areaDamage(g, p.x, p.z, O.range * 0.9, dmg, hit);
+    else meleeArc(g, O.range, k === 2 || k === 6 ? O.half * 1.25 : O.half, dmg, hit);
+    if (k === 5) {
+      // tarikan kait: musuh di depan ditarik mendekat ke ujung sabit
+      for (const e of g.enemies) {
+        if (e.dead || e.kind === 2 || e.spawnT > 0) continue;
+        const dx = e.x - p.x,
+          dz = e.z - p.z,
+          d = Math.hypot(dx, dz);
+        if (d < 2.2 || d > O.range + e.r || (dx * fx + dz * fz) / (d || 1) < 0.3) continue;
+        const pull = Math.min(2.2, d - 2);
+        e.x -= (dx / d) * pull;
+        e.z -= (dz / d) * pull;
+      }
+    }
+    if (k === 9) {
+      const len = O.waveLen * 1.4;
       lineDamage(g, p.x + fx * O.range * 0.6, p.z + fz * O.range * 0.6, p.x + fx * len, p.z + fz * len, O.waveW, dmg * O.waveMul, {
         ...hit,
         reaction: false,
@@ -6379,18 +6397,20 @@ function shadowAttack(g: Game, s: number) {
       S.waves.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, len, od: true });
     }
     g.enemies.forEach((e, i) => {
-      if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, k === 7 ? 16 : 9, k === 7);
+      if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, k === 9 ? 18 : 10, k === 9);
     });
-    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 10 + k, r: O.range });
-    if (!g.explore && k !== 4) {
-      p.x += fx * (k === 2 || k === 6 ? 1.1 : 0.5);
-      p.z += fz * (k === 2 || k === 6 ? 1.1 : 0.5);
+    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 20 + k, r: O.range });
+    if (!g.explore && !spin) {
+      const st = k === 7 || k === 9 ? 1.2 : k === 2 || k === 6 ? 0.8 : 0.45;
+      p.x += fx * st;
+      p.z += fz * st;
     }
-    if (k === 7) g.shake = Math.max(g.shake, 0.35);
-    sfx(g, k === 7 ? "shadow_heavy" : "shadow_slash");
+    if (k === 9) g.shake = Math.max(g.shake, 0.4);
+    else if (spin) g.shake = Math.max(g.shake, 0.18);
+    sfx(g, k === 9 ? "shadow_heavy" : "shadow_slash");
     if (S.waves.length > 10) S.waves.shift();
     if (S.slashes.length > 24) S.slashes.shift();
-    return O.dur8[k as 0] ?? 0.28;
+    return O.dur10[k as 0] ?? 0.3;
   }
   // REVISI v47 — serangan dasar wujud bayangan DIROMBAK seperti jurus Sovereign (mode aura): 8 jurus dengan senjata
   //  slime yang berganti — pedang (1–2), tombak menusuk (3), SABIT menuai + gelombang Kitab Vanitas & Dual Gaze (4),
@@ -6403,8 +6423,9 @@ function shadowAttack(g: Game, s: number) {
   const fx = Math.sin(p.yaw),
     fz = Math.cos(p.yaw);
   const before = g.enemies.map((e) => e.hitT);
-  if (k === 4) areaDamage(g, p.x, p.z, A.range * 0.85, dmg, SHADOW_HIT); // putaran toya
-  else meleeArc(g, k === 2 || k === 6 ? A.range * 1.15 : A.range, k === 2 || k === 6 ? 0.5 : k === 3 ? A.half * 1.25 : A.half, dmg, SHADOW_HIT);
+  // REVISI v48: SEMUA jurus memakai PEDANG — 2 & 6 tusukan menerjang (jangkauan sedikit lebih jauh), 4 tebasan putar
+  if (k === 4) areaDamage(g, p.x, p.z, A.range * 0.85, dmg, SHADOW_HIT);
+  else meleeArc(g, k === 2 || k === 6 ? A.range * 1.12 : A.range, k === 2 || k === 6 ? 0.55 : k === 3 ? A.half * 1.25 : A.half, dmg, SHADOW_HIT);
   if (wave) {
     const len = A.waveLen * (k === 7 ? 1.25 : 1);
     const ex = p.x + fx * len,
@@ -6638,8 +6659,9 @@ function shadowUpdate(g: Game, dt: number) {
     if (m.tick <= 0 && m.t > 0) {
       m.tick += G.tick;
       const e = g.enemies.find((q) => q.id === m.id && !q.dead);
-      if (e) damage(g, e, G.burnDps * G.tick, { ...SHADOW_HIT, c: 1, reaction: false });
-      else m.t = 0;
+      // REVISI v48: tanpa damage berkala (dulu angka kuning emas beruntun seperti tembakan) — hanya slow + api biru
+      if (!e) m.t = 0;
+      else if (G.burnDps > 0) damage(g, e, G.burnDps * G.tick, { ...SHADOW_HIT, reaction: false });
     }
   }
   if (S.gaze.some((m) => m.t <= 0)) S.gaze = S.gaze.filter((m) => m.t > 0);
