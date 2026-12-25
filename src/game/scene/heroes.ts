@@ -3733,7 +3733,8 @@ function firman(): HeroView {
   // REVISI v45: tulisan MANTRA samar di kertas hitam (dulu cuma garis lurus biru). Tekstur kanvas dibuat sekali & dipakai
   //  bersama semua halaman; ditaruh pada bidang tipis di sisi dalam sampul + kedua muka setiap halaman.
   const spellTex = firmanSpellTexture();
-  const spellMat = new THREE.MeshBasicMaterial({ map: spellTex, color: 0x8fc8ff, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+  // REVISI v50: tulisan lebih terang di kertas hitam (0x8fc8ff · 0,85 → 0xc8e6ff · 1)
+  const spellMat = new THREE.MeshBasicMaterial({ map: spellTex, color: 0xc8e6ff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
   const SPELL_G = new THREE.PlaneGeometry(0.16, 0.225);
   const spell = (parent: THREE.Object3D, x: number, z: number, back: boolean) => {
     const m = new THREE.Mesh(SPELL_G, spellMat); m.position.set(x, 0, z); m.rotation.y = back ? PI : 0;
@@ -3960,10 +3961,44 @@ function firman(): HeroView {
   new PB().add(tor(0.07, 0.006, TAU, 24), RUNE, [-0.1, 0, 0.03], Z, 1, "glow").add(tor(0.04, 0.005, TAU, 18), RUNE2, [-0.1, 0, 0.032], Z, 1, "glow")
     .add(tor(0.09, 0.005, TAU, 4), GTRIM, [-0.1, 0, 0.028], [0, 0, PI / 4], [1.2, 1.4, 1]).add(gem(0.014, 0.03), RUNE2, [-0.1, 0, 0.036], Z, 1, "glow")
     .build(sg(coverL));
+  // REVISI v50 — RANTAI KITAB TERSAMBUNG: dulu 36 cincin acak di grup `book` (tidak ikut miring/berputar bersama
+  //  kitab & tiap mata rantai menghadap sembarang → tampak putus-putus). Kini RANTAI SEJATI: mata rantai lonjong
+  //  berjarak tetap di sepanjang lintasan, bergantian datar/tegak 90° (saling mengait), menempel di `bookIn`
+  //  (ikut buka-tutup & miring kitab) — satu lingkar membingkai kitab + 2 juntaian dari sudut bawah.
   {
     const cp = new PB();
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; cp.add(tor(0.016, 0.0042, TAU, 8), j ? RUNE2 : RUNE, [Math.cos(a) * (0.2 + j * 0.03), Math.sin(a) * (0.17 + j * 0.03), Math.sin(a * 2 + j) * 0.05], [a * 0.5, i % 2 ? PI / 2 : 0, a], 1, "glow"); }
-    cp.build(shBook);
+    const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eu = new THREE.Euler(), ZA = new THREE.Vector3(0, 0, 1), YA = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3();
+    const LINK = () => { const g = tor(0.0105, 0.0032, TAU, 10); g.scale(1, 1.55, 1); return g; };
+    const chainAlong = (pts: V3[], pitch: number, ph = 0) => {
+      // panjang lintasan & sampel berjarak tetap
+      const L: number[] = [0];
+      for (let i = 1; i < pts.length; i++) L.push(L[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1], pts[i]![2] - pts[i - 1]![2]));
+      const tot = L[L.length - 1]!, n = Math.max(2, Math.round(tot / pitch));
+      let k = 0;
+      for (let i = 0; i < n; i++) {
+        const d = (i / n) * tot;
+        while (k < L.length - 2 && L[k + 1]! < d) k++;
+        const a = pts[k]!, b = pts[k + 1]!, u = (d - L[k]!) / Math.max(1e-6, L[k + 1]! - L[k]!);
+        const pos: V3 = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+        tg.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+        qA.setFromUnitVectors(YA, tg);                       // sumbu panjang mata rantai searah lintasan
+        qB.setFromAxisAngle(YA, (i + ph) % 2 ? PI / 2 : 0);  // bergantian 90° di sekitar sumbunya → saling mengait
+        qA.multiply(qB);
+        eu.setFromQuaternion(qA, "XYZ");
+        cp.add(LINK(), (i + ph) % 2 ? RUNE2 : RUNE, pos, [eu.x, eu.y, eu.z], 1, "glow");
+      }
+    };
+    void ZA;
+    const ring: V3[] = [];
+    for (let i = 0; i <= 96; i++) { const a = (i / 96) * TAU; ring.push([Math.cos(a) * 0.245, Math.sin(a) * 0.17, -0.05 + Math.sin(a * 2) * 0.012]); }
+    chainAlong(ring, 0.026);
+    for (const sd of [-1, 1]) {
+      const tail: V3[] = [];
+      for (let i = 0; i <= 20; i++) { const u = i / 20; tail.push([sd * (0.2 + 0.07 * u + 0.025 * Math.sin(u * PI)), -0.12 - 0.3 * u, -0.05 + 0.03 * Math.sin(u * PI)]); }
+      chainAlong(tail, 0.026, 1);
+      cp.add(gem(0.016, 0.034), RUNE2, [sd * 0.27, -0.44, -0.04], Z, 1, "glow");
+    }
+    cp.build(sg(bookIn));
   }
   const shBookGlow = glowSprite(0x3f8cff, 1.0, 0); book.add(shBookGlow);
   let shK = 0, shDown = 0, shCarry = 0;
@@ -4380,7 +4415,9 @@ function firman(): HeroView {
       // REVISI v45: saat tertutup kitab diputar ¼ agar sampul depan menghadap depan; saat membuka putaran itu hilang
       //  bersamaan kedua sampul membentang ke KIRI & KANAN → halaman menghadap DEPAN (+Z kitab), tidak terbalik lagi
       const okY = bookK * bookK * (3 - 2 * bookK);
-      bookIn.rotation.set(brx, Math.sin(t * 0.8) * 0.15 * okY + (PI / 2) * (1 - okY), Math.sin(t * 1.1) * 0.08);
+      // REVISI v50: kitab yang TERBUKA lebih menekuk ke depan (+0,38 rad) & sedikit maju — Firman biasa maupun Shadow
+      bookIn.rotation.set(brx + 0.38 * okY, Math.sin(t * 0.8) * 0.15 * okY + (PI / 2) * (1 - okY), Math.sin(t * 1.1) * 0.08);
+      book.position.z += 0.06 * okY;
       // REVISI v32 BUKU TERTUTUP: dulu kedua sampul berjajar datar (open = 0) sehingga buku TAMPAK TERBUKA terus.
       //  Kini sampul belakang terlipat 180° di balik sampul depan (buku biasa tertutup) dan baru membuka mulus saat Pedang Hitam
       bookK += ((open > 0.5 ? 1 : 0) - bookK) * (1 - Math.exp(-6 * Math.max(a.dt, 1 / 240)));
@@ -5535,7 +5572,8 @@ function firmanSpellTexture() {
   x.strokeStyle = "rgba(170,215,255,0.75)"; x.lineWidth = 2.2;
   x.beginPath(); x.arc(cx, cy, 40, 0, Math.PI * 2); x.stroke();
   x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, 32, 0, Math.PI * 2); x.stroke();
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.moveTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32); x.lineTo(cx + Math.cos(a + 2.094) * 32, cy + Math.sin(a + 2.094) * 32); x.stroke(); }
+  // REVISI v50: jari-jari 6 (bukan bintang segi-enam) — tanpa simbol bintang
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.moveTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8); x.lineTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); x.stroke(); }
   for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; x.save(); x.translate(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36); x.rotate(a); x.beginPath(); x.moveTo(-2, 0); x.lineTo(2, -2); x.lineTo(2, 2); x.closePath(); x.stroke(); x.restore(); }
   x.fillStyle = "rgba(200,235,255,0.9)"; x.beginPath(); x.arc(cx, cy, 4, 0, Math.PI * 2); x.fill();
   // baris aksara mantra (huruf karangan)
@@ -5554,7 +5592,7 @@ function firmanSpellTexture() {
   };
   for (let row = 0; row < 11; row++) {
     const gy = 122 + row * 20, fade = 1 - row / 14;
-    x.strokeStyle = `rgba(150,200,255,${(0.34 + rnd() * 0.2) * fade})`; x.fillStyle = x.strokeStyle; x.lineWidth = 1.5;
+    x.strokeStyle = `rgba(175,220,255,${(0.62 + rnd() * 0.2) * (0.55 + 0.45 * fade)})`; x.fillStyle = x.strokeStyle; x.lineWidth = 1.8;
     let gx = 22 + (row % 3) * 4;
     const end = W - 22 - (row === 10 ? 90 : rnd() * 18);
     while (gx < end) {
