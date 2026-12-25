@@ -4054,13 +4054,20 @@ function firman(): HeroView {
   let poseAim = 0, poseTw = 0;
   const comboPose = (k: number, step: number, scythe: boolean) => {
     const P = scythe ? SC[step % 10]! : SW[step % 8]!;
-    const wind = sm(0, 0.22, k), cut = sm(0.16, 0.56, k), rec = sm(0.7, 1, k), hold = 1 - rec;
+    // REVISI v49 — TEKNIK AYUNAN: ancang-ancang ditahan sebentar → tebasan MELEDAK cepat (ease-out kubik, bukan
+    //  smoothstep yang lambat di awal) → follow-through melewati pose akhir sedikit lalu kembali. Pinggul memimpin
+    //  (mulai lebih dulu) baru badan & lengan menyusul = ayunan berenergi dari pinggul, sabit menuai lebih dalam.
+    const cl = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const wind = sm(0, 0.2, k), cut = 1 - (1 - cl((k - 0.18) / 0.3)) ** 3, rec = sm(0.72, 1, k), hold = 1 - rec;
+    const hipCut = 1 - (1 - cl((k - 0.12) / 0.28)) ** 3, follow = Math.sin(cl((k - 0.42) / 0.32) * PI) * (scythe ? 0.12 : 0.08);
     // ancang-ancang → (puncak) → akhir tebasan; dua tusukan: maju-mundur-maju
     let q: number[];
     if (P.M) { const u1 = sm(0, 0.45, cut), u2 = sm(0.45, 1, cut); q = P.A.map((v, i) => mix(mix(v, P.M![i]!, u1), P.B[i]!, u2)); }
     else { const c = P.twice ? (cut < 0.5 ? sm(0, 0.5, cut) : 1 - 0.55 * Math.sin(((cut - 0.5) / 0.5) * PI)) : cut; q = P.A.map((v, i) => mix(v, P.B[i]!, c)); }
     r.armR.rotation.set(q[0]! - wind * (1 - cut) * 0.12, 0, q[1]!); fores[1]!.rotation.set(q[2]!, 0, q[3]!);
-    r.torso.rotation.set(q[4]!, q[5]!, q[6]!); r.hips.rotation.set(0, q[7]!, 0);
+    if (!P.M && !P.twice) for (let i = 0; i < 8; i++) q[i] = q[i]! + (P.B[i]! - P.A[i]!) * follow;
+    const hipY = mix(P.A[7]!, P.B[7]!, hipCut) * (scythe ? 1.25 : 1);
+    r.torso.rotation.set(q[4]!, q[5]!, q[6]!); r.hips.rotation.set(0, hipY, 0);
     r.legL.rotation.set(q[8]! * hold, 0, 0.08); shins[0]!.rotation.x = q[9]! * hold;
     r.legR.rotation.set(q[10]! * hold, 0, -0.08); shins[1]!.rotation.x = q[11]! * hold;
     r.body.position.y += q[12]! * hold + (P.jump ?? 0) * Math.sin(Math.min(1, cut * 1.05) * PI);
