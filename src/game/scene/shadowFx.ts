@@ -1177,13 +1177,21 @@ export function createShadowFx() {
     put(cresc, cEdge, k * 1.25);
   };
 
+  // REVISI v50 — AWAN JAMUR MEMUDAR MULUS: dulu jamur langsung hilang (hideBig) saat skill selesai — tepat ketika
+  //  kamera mulai kembali ke Shadow → terasa "ceket". Kini ledakan terakhir disimpan & terus dianimasikan LINGER dtk
+  //  lagi sambil memudar halus selama kamera kembali.
+  const LINGER = 1.8;
+  let lastAtom: { t: number; x: number; z: number; y: number } | null = null,
+    lastAtomAt = -1;
   function update(g: Game, t: number, camera: THREE.Camera) {
     for (const m of pools) m.count = 0;
     const S = g.firman?.shadow;
+    const lingerOn = !!lastAtom && !S?.atomic && t - lastAtomAt < LINGER && t >= lastAtomAt;
     if (
       !S ||
       (!S.on &&
         !S.atomic &&
+        !lingerOn &&
         !S.threads &&
         !spikeOn(S) &&
         !S.tele.length &&
@@ -2120,7 +2128,12 @@ export function createShadowFx() {
     //  ke puncak → (3) "MAU MELEDAK": arus cahaya BERBALIK tersedot ke Shadow, inti mengecil jadi bintang menyilaukan,
     //  barier memanas & retak, pilar cahaya tipis menembus langit → (4) DOOOM: plasma biru-ungu memenuhi KURUNGAN barier,
     //  pilar cahaya raksasa menembus awan, cincin mahkota & gelombang kejut → (5) barier PECAH jadi kristal, plasma meredup.
-    const A = S.atomic;
+    let A: { t: number; x: number; z: number; y: number } | null = S.atomic;
+    if (A) {
+      lastAtom = { t: A.t, x: A.x, z: A.z, y: A.y };
+      lastAtomAt = t;
+    } else if (lingerOn && lastAtom && lastAtom.t >= FIRMAN_SHADOW.ult.dome) A = { ...lastAtom, t: lastAtom.t + (t - lastAtomAt) };
+    else lastAtom = null;
     if (!A) hideBig();
     else {
       const Q = FIRMAN_SHADOW.ult,
@@ -2136,8 +2149,9 @@ export function createShadowFx() {
       // --- gerhana bulan biru di langit di balik kota (searah pandangan kamera)
       // REVISI v48: bulan gerhana biru IKUT KAMERA ulti — dipasang pada arah pandang kamera (kiri-atas layar, jauh di
       //  belakang jamur) sehingga selalu tampak dan bergerak bersama sorotan kamera, tidak diam di satu titik langit
-      const ek = sstep(0.2, 1.6, at) * (1 - sstep(Q.dome + Q.blast * 0.8, Q.dome + T2, at));
-      eclipse.visible = ek > 0.01;
+      // REVISI v50: bulan gerhana ("lubang hitam") DIHAPUS — langit memakai bulan biru permanen yang diam (oasisArena)
+      const ek = 0;
+      eclipse.visible = false;
       if (eclipse.visible) {
         const MD = 1650;
         v.set(-0.52, 0.3, -1).normalize().applyQuaternion(camQ);
@@ -2340,7 +2354,8 @@ export function createShadowFx() {
         //  (4) rok dasar + gelombang kejut tanah + dinding debu menyapu keluar, cincin kondensasi (Wilson) di batang,
         //  (5) ANGIN RADIASI: garis angin & partikel biru menyembur keluar, kabut radiasi biru berpendar luas.
         const blT = Q.blast,
-          bk = 1 - sstep(blT - 0.35, T2, bt),
+          // REVISI v50: memudar perlahan sampai akhir LINGER (bukan putus di akhir skill)
+          bk = 1 - sstep(blT * 0.75, T2 + LINGER, bt),
           ign = sstep(0, 0.18, bt),
           hot = 1 - sstep(0.05, 1.3, bt);
         // REVISI v49 — JAMUR SEUKURAN BARIER (dulu tudung melebar 1,3× barier & membubung 1,42 R → terlalu raksasa).
@@ -2413,7 +2428,7 @@ export function createShadowFx() {
           put(glow, WHITE, 1.4 * fk);
         }
         // pecahan kristal barier: terlempar keluar & berputar, berkilau (pecah megah)
-        if (bt < 2.6)
+        if (bt < T2 + LINGER)
           for (let i = 0; i < 160; i++) {
             const a = hash(i + 900) * TAU,
               el = hash(i + 901) * 1.45,
@@ -2426,6 +2441,22 @@ export function createShadowFx() {
             o.scale.setScalar(R * (0.025 + hash(i + 904) * 0.06));
             put(shard, i % 3 ? 0x5f8cff : i % 2 ? AZL : WHITE, (1 - sstep(0.9, 2.5, tt)) * 1.6);
           }
+        // REVISI v50: PECAHAN kristal halus melayang mengitari tudung jamur (pengganti cincin) — berkilau, ringan (60 instans)
+        {
+          const pk2 = bk * sstep(0.35, 1.0, bt);
+          if (pk2 > 0.01)
+            for (let i = 0; i < 60; i++) {
+              const a = hash(i + 2100) * TAU + t * (0.05 + hash(i + 2101) * 0.08),
+                el = -0.25 + hash(i + 2102) * 1.3,
+                rr = capRx * (1.05 + hash(i + 2103) * 0.35),
+                bob = Math.sin(t * (0.6 + hash(i + 2104)) + i) * capRy * 0.06;
+              o.position.set(cx + Math.cos(a) * Math.cos(el) * rr, yBall + Math.sin(el) * capRy * 1.15 + bob, cz + Math.sin(a) * Math.cos(el) * rr);
+              o.rotation.set(t * (0.4 + hash(i) * 1.2), t * (0.7 + hash(i + 1)), hash(i + 2) * TAU);
+              o.scale.setScalar(R * (0.012 + hash(i + 2105) * 0.03));
+              const tw = 0.6 + 0.4 * Math.sin(t * (2 + hash(i + 2106) * 3) + i * 1.3);
+              put(shard, i % 4 ? 0x7fa8ff : i % 3 ? WHITE : 0xa996ff, 1.3 * pk2 * tw);
+            }
+        }
         // asap biru tua bergolak di tudung (blending normal → bentuk jamur bervolume, tidak sekadar cahaya)
         const smK = bk * sstep(0.15, 0.9, bt);
         for (let i = 0; i < 56; i++) {
@@ -2447,20 +2478,10 @@ export function createShadowFx() {
         {
           const lux = bk * sstep(0.12, 0.7, bt);
           if (lux > 0.01) {
-            for (let i = 0; i < 3; i++) {
-              o.position.set(cx, yBall - capRy * (0.12 + i * 0.12), cz);
-              o.rotation.set(PI / 2, 0, t * (0.08 + i * 0.05));
-              o.scale.setScalar(capRx * (1.02 + i * 0.05));
-              put(thinRing, i === 1 ? 0xb8a6ff : i ? AZL : WHITE, (1.3 - i * 0.3) * lux * (0.85 + 0.15 * Math.sin(t * 3 + i)));
-            }
-            o.position.set(cx, yBall + capRy * 0.95, cz);
-            o.rotation.set(PI / 2 + 0.22 * Math.sin(t * 0.4), 0.18, t * 0.12);
-            o.scale.setScalar(capRx * 0.82);
-            put(thinRing, AZL, 1.1 * lux);
-            o.scale.setScalar(capRx * 0.86);
-            put(ring, 0x7a5cff, 0.35 * lux);
-            for (let i = 0; i < 28; i++) {
-              const a = (i / 28) * TAU + t * 0.06,
+            // REVISI v50: cincin mahkota & halo miring di atas tudung DIHAPUS (berat & mengganggu) — diganti pecahan
+            //  kristal berkilau yang melayang pelan mengitari tudung (lihat "pecahan" di bawah)
+            for (let i = 0; i < 18; i++) {
+              const a = (i / 18) * TAU + t * 0.06,
                 wv = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 0.9),
                 L = capRy * (0.6 + 0.7 * wv) * sstep(0.2, 0.9, bt);
               if (L < 1) continue;
@@ -2469,7 +2490,7 @@ export function createShadowFx() {
               o.scale.set(3.5 + wv * 3, L, 3.5 + wv * 3);
               put(beam, i % 3 ? 0x4f7dff : i % 2 ? 0x9a7bff : AZL, 0.32 * lux * wv);
             }
-            for (let i = 0; i < 22; i++) {
+            for (let i = 0; i < 14; i++) {
               const a = hash(i + 1500) * TAU + t * 0.05,
                 el = 0.1 + hash(i + 1501) * 1.2,
                 tw = Math.max(0, Math.sin(t * (3 + hash(i + 1502) * 4) + i * 1.7));
@@ -2505,7 +2526,7 @@ export function createShadowFx() {
           put(glow, i % 4 ? AZL : i % 3 ? WHITE : 0x6f9bff, 0.8 * bk * sk);
         }
         // cincin kondensasi (Wilson) mengembang di sekitar batang + cincin di tepi tudung
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 0; i++) { // REVISI v50: cincin kondensasi dihapus (tanpa cincin di jamur)
           const u = sstep(0.25 + i * 0.35, 1.6 + i * 0.4, bt);
           if (u <= 0.001 || u >= 0.999) continue;
           o.position.set(cx, gy + stH * (0.35 + i * 0.2), cz);
@@ -2566,10 +2587,10 @@ export function createShadowFx() {
         // petir biru menjalar di permukaan tudung & tanah (berkedip)
         {
           const fl8 = Math.floor(t * 14);
-          for (let b = 0; b < 16; b++) {
-            const a0 = (b / 16) * TAU + hash(b + 700) * 0.3, flick = 0.5 + 0.5 * Math.sin(t * 31 + b * 2.1);
+          for (let b = 0; b < 10; b++) {
+            const a0 = (b / 10) * TAU + hash(b + 700) * 0.3, flick = 0.5 + 0.5 * Math.sin(t * 31 + b * 2.1);
             let px = cx + Math.cos(a0) * stR, pz = cz + Math.sin(a0) * stR, pa = a0;
-            const SEG = 8, segL = (Rs * 0.8 - stR) / SEG;
+            const SEG = 6, segL = (Rs * 0.8 - stR) / SEG;
             for (let s2 = 0; s2 < SEG; s2++) {
               pa = a0 + (hash(b * 31 + s2 + fl8 * 7) - 0.5) * 0.6;
               const nx = px + Math.cos(pa) * segL, nz = pz + Math.sin(pa) * segL;
@@ -2583,7 +2604,7 @@ export function createShadowFx() {
               px = nx; pz = nz;
             }
           }
-          for (let i = 0; i < 20; i++) {
+          for (let i = 0; i < 12; i++) {
             const a = hash(i + 50) * TAU + Math.floor(t * 9 + i) * 0.7, el = 0.15 + hash(i + 51 + Math.floor(t * 9)) * 1.2;
             const x0 = cx + Math.cos(a) * Math.cos(el) * capRx, y0 = yBall + Math.sin(el) * capRy, z0 = cz + Math.sin(a) * Math.cos(el) * capRx;
             const a2 = a + (hash(i + 52) - 0.5) * 0.4, el2 = Math.max(0, el + (hash(i + 53) - 0.5) * 0.5);
