@@ -906,7 +906,8 @@ function Scene({
           // arah kamera: arah pandang pemain, dibelokkan supaya kamera berada di sisi TEPI peta & menatap ke pusat
           let yaw = ca.yaw;
           const rc = Math.hypot(ax, az);
-          if (rc > 120) {
+          // REVISI v52: di dalam Uruk kamera tidak lagi dibelokkan ke tepi peta (tetap di dalam kota)
+          if (rc > 120 && Math.hypot(ax - URUK_CX, az - URUK_CZ) >= URUK_WALL_R) {
             const out = Math.atan2(ax, az); // arah keluar dari pusat peta
             let dy = out - yaw;
             dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -917,33 +918,42 @@ function Scene({
           let dyw = yaw - shYaw.current;
           dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
           shYaw.current += dyw * (1 - Math.exp(-2 * dt));
-          // REVISI v51 — KAMERA SINEMATIK RENDAH (dulu naik ±600 m menunduk → seluruh peta, tepi dunia & area yang
-          //  tak dirender ikut terlihat). Kini seperti film: (1) close-up rendah menengadah ke Shadow, (2) dolly mundur
-          //  pelan sambil mengorbit tipis saat barier naik, (3) sebelum DUAR mundur ±520 m tetapi tetap RENDAH (±40 m)
-          //  menengadah → kubah & awan jamur memenuhi layar dengan langit sebagai latar, (4) crane naik sedikit
-          //  mengikuti tudung jamur. Kabut menelan cakrawala jauh sehingga tepi peta tidak pernah tampak.
+          // REVISI v51 — KAMERA SINEMATIK RENDAH (dulu naik ±600 m menunduk → seluruh peta & tepi dunia terlihat).
+          // REVISI v52 — "I AM ATOMIC" PILAR LURUS: (1) close-up rendah menengadah ke Shadow, (2) dolly mundur pelan
+          //  sambil mengorbit tipis saat barier naik, (3) sebelum DUAR mundur hanya ke ±160–240 m (dulu ±520 m →
+          //  keluar Uruk & menyorot area kosong di luar peta), posisi TETAP RENDAH dekat tanah (tidak lagi dipaksa naik
+          //  ±115 m di atas kota), (4) pandangan MENDONGAK ke atas mengikuti pilar cahaya yang melesat ke langit.
           const dolly = sm(0.15, 2.2, at.t);
           const orbit = at.t * 0.06 - 0.12;
-          const Lw = mix(9, 75, dolly) + 445 * far + 60 * upK;
+          const Lw = mix(9, 75, dolly) + 130 * far + 15 * upK; // ≤ 220 m dari pusat ledakan
           let px = ax + Math.sin(shYaw.current + orbit) * Lw,
             pz = az + Math.cos(shYaw.current + orbit) * Lw;
+          // di dalam Uruk: kamera dikunci di dalam tembok kota (tidak pernah keluar ke area kosong)
+          const shIn = Math.hypot(ax - URUK_CX, az - URUK_CZ) < URUK_WALL_R;
+          if (shIn) {
+            const ux = px - URUK_CX, uz = pz - URUK_CZ, ur = Math.hypot(ux, uz), UMAX = URUK_WALL_R - 18;
+            if (ur > UMAX) {
+              px = URUK_CX + (ux * UMAX) / ur;
+              pz = URUK_CZ + (uz * UMAX) / ur;
+            }
+          }
           const rp = Math.hypot(px, pz),
             RMAX = 860;
-          let lost = 0;
           if (rp > RMAX) {
             px *= RMAX / rp;
             pz *= RMAX / rp;
-            lost = Math.max(0, Lw - Math.hypot(px - ax, pz - az));
           }
           const sy = Math.max(gy0, at.y) + 1.6;
-          // jarak yang hilang karena dibatasi tepi peta diganti sedikit ketinggian agar kubah tetap muat di layar
-          let H = mix(sy + 0.6, gy0 + 24, dolly) + 24 * far + 34 * upK + lost * 0.35;
-          // jangan menembus tanah / bangunan kota Uruk (istana ±100 m di pusat kota)
+          // tinggi kamera RENDAH dekat tanah sepanjang ulti
+          let H = mix(sy + 0.6, gy0 + 9, dolly) + 5 * far + 3 * upK;
+          // jangan menembus tanah / tembok kota
           const gnd = Math.max(gy0, urukGroundY(px, pz));
           const inCity = Math.hypot(px - URUK_CX, pz - URUK_CZ) < URUK_WALL_R + 25;
-          H = Math.max(H, gnd + (inCity ? (far > 0.3 ? 115 : 24) : far > 0.3 ? 26 : 2.2));
+          H = Math.max(H, gnd + (inCity ? 6 : 2.2));
           shPos.set(px, H, pz);
-          shLook.set(ax, mix(sy + 0.4, gy0 + 48, dolly) + 70 * far + 165 * upK, az);
+          // titik pandang naik mengikuti puncak pilar yang melesat ke langit (kamera mendongak)
+          const pillarUp = sm(SQ.dome, SQ.dome + 0.9, at.t);
+          shLook.set(ax, mix(sy + 0.4, gy0 + 40, dolly) + 30 * far + 420 * pillarUp + 80 * upK, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
