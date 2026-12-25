@@ -1428,11 +1428,10 @@ export const FIRMAN_SHADOW = {
   /** durasi animasi berubah wujud (grimoire terbuka) */
   morph: 1.2,
   toggleCd: 3,
-  /** serang biasa: 8 jurus senjata slime berganti; gelombang Kitab Vanitas + Dual Gaze di jurus 4 & 8 */
-  //  REVISI v47: 8 jurus senjata slime berganti (pedang·pedang·tombak·sabit+gelombang·toya·sabit·tombak·pedang+gelombang)
-  atk: { dmg: [210, 220, 240, 420, 300, 260, 250, 520] as const, dur: [0.27, 0.27, 0.3, 0.36, 0.36, 0.3, 0.28, 0.48] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.8 },
-  /** pasif Dual Gaze (tiap serangan ke-4): api biru dingin (slow) + api biru pekat (damage berkala) */
-  gaze: { slow: 3, burnDur: 4, burnDps: 150, tick: 0.5 },
+  /** serang biasa: 8 jurus PEDANG (REVISI v48: tanpa ganti senjata) — gelombang Kitab Vanitas + Dual Gaze di jurus 4 & 8 */
+  atk: { dmg: [210, 220, 240, 420, 300, 260, 250, 520] as const, dur: [0.27, 0.26, 0.3, 0.36, 0.34, 0.3, 0.3, 0.48] as const, range: 6.4, half: 1.25, waveLen: 16, waveW: 1.8 },
+  /** pasif Dual Gaze (tiap serangan ke-4): api biru dingin (slow). REVISI v48: damage berkala (angka kuning emas beruntun) DIHAPUS */
+  gaze: { slow: 3, burnDur: 4, burnDps: 0, tick: 0.5 },
   /** E Blink: Backstab — `delay` = lama kedipan (menghilang) sebelum muncul di belakang */
   blink: { range: 22, delay: 0.1, back: 1.7, dmg: 1600, knock: 9, knockBoss: 2.5, stun: 1, iframe: 0.6, cleave: 3.2, rec: 0.42 },
   /** Q Hundred Azure Threads — `n` benang digambar; DEF −70% selama `defDur` */
@@ -1443,17 +1442,22 @@ export const FIRMAN_SHADOW = {
   thread: { aim: 14, r: 30, n: 22, len: 16, w: 0.5, rise: 0.6, bind: 3, dmg: 520, dps: 160, tick: 0.5, defDown: 0.7, defDur: 8 },
   /** R Shadow Blink Thrust — tekan manual hingga `max`× dalam jendela `window` dtk sejak tusukan terakhir */
   stab: { max: 10, window: 2.4, range: 22, dmg: 420, last: 1500, gap: 0.12, iframe: 0.25 },
-  /** T Sovereign of the Obsidian Night — `blink` = jarak dash-teleport; 8 jurus tebasan */
+  /** T Sovereign of the Obsidian Night — `blink` = jarak dash-teleport.
+   *  REVISI v48: pedang berubah (slime) jadi SABIT BESAR HITAM → 10 jurus tebasan sabit (auto kritikal). */
   od: {
     dur: 15, move: 1.3, blink: 10, atkMul: 1.6,
-    dmg: [260, 260, 290, 320, 300, 340, 360, 620] as const,
-    dur8: [0.24, 0.24, 0.27, 0.3, 0.3, 0.32, 0.27, 0.45] as const,
-    range: 7.2, half: 1.4, waveLen: 14, waveW: 1.6, waveMul: 0.7,
+    /** detik transisi slime pedang ⇄ sabit */
+    morph: 0.55,
+    dmg: [260, 260, 300, 290, 320, 300, 340, 330, 360, 680] as const,
+    dur10: [0.3, 0.28, 0.32, 0.3, 0.34, 0.3, 0.32, 0.34, 0.36, 0.52] as const,
+    range: 7.6, half: 1.5, waveLen: 14, waveW: 1.6, waveMul: 0.7,
   },
   /** ULTIMATE I Am... Obsidian Blue Atomic — barier `dome` dtk lalu ledakan; r > tembok Uruk (230) */
   //  REVISI v45: ledakan lebih SINGKAT & padat (blast 4,6 → 2,8; ekor 1,2 → 0,6) — total pasca-DUAR 5,8 → 3,4 dtk
   //  REVISI v46: ledakan dikurangi 1 dtk lagi (blast 2,8 → 1,8) — total pasca-DUAR 3,4 → 2,4 dtk; FX tetap utuh & mulus
-  ult: { dome: 3, blast: 1.8, tail: 0.6, dmg: 100_000_000, r: 360 },
+  //  REVISI v48: LEDAKAN NUKLIR dirombak (jamur biru seluas barier) → kubah 3,4 dtk (cahaya merambat dari Firman memenuhi
+  //  barier di akhir), ledakan 2,8 dtk + ekor 0,6 dtk (awan jamur perlu waktu naik; masih lebih singkat dari v44)
+  ult: { dome: 3.4, blast: 1.8, tail: 0.6, dmg: 100_000_000, r: 360 },
   /** REVISI v41 — C (Skill 5) "Abyssal Bloodthorn": genangan slime HITAM + sigil biru di tanah → DURI-DURI slime hitam
    *  menusuk TINGGI dari tanah (gelombang 1 di dalam `r`, gelombang 2 cincin luar sampai `r2`), darah menyembur, STUN. */
   /** REVISI v42: area LEBIH LUAS (11 → 19) + duri raksasa di tengah & 6 duri besar bermahkota */
