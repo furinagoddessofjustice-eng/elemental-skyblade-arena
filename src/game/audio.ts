@@ -38,7 +38,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.8, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: 3.0, shadow_nuke: 6.4, shadow_spike_pool: 0.6, shadow_spike: 1.25, shadow_spike2: 0.85, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.8, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: 3.0, shadow_nuke: 3.9, shadow_spike_pool: 0.6, shadow_spike: 1.25, shadow_spike2: 0.85, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -569,46 +569,61 @@ const SOUNDS: Record<string, () => void> = {
   },
   shadow_pierce: () => { crackle(80, 0.35, 0.09, 1500, 5200); noise(0.4, 0.24, "bandpass", 2400, 700, 1.4); tone(80, 0.4, "sine", 0.24, 40, 0.02); noise(0.3, 0.14, "lowpass", 1300, 200, 1, 0.05); },
   shadow_sovereign: () => { tone(46, 1.4, "sawtooth", 0.07, 38); tone(92, 1.2, "sine", 0.1, 69, 0.05); noise(1.3, 0.16, "lowpass", 260, 900, 0.8); tone(740, 1.0, "sine", 0.03, 555, 0.2); },
-  /** REVISI v42 — "I AM...": barier sihir air ±3 dtk. Dengung air bergelombang + detak jantung makin cepat + paduan
-   *  suara disonan naik; detik 2,4–2,95 barier MENGERUT → hisapan udara (reverse swell) memuncak lalu SUNYI 50 ms
-   *  tepat sebelum DOOOM (kontras ini yang bikin ledakannya terasa gahar). */
+  /** REVISI v45 — "I AM...": barier sihir ±3 dtk DIPERBAGUS. Lapisan: dengung bumi dalam yang membesar, kaca/kristal
+   *  barier berkilau (akor triangle berdetune + tremolo cepat = "shimmer" dinding sihir), arus air sirkuit merambat naik,
+   *  paduan suara gelap yang memanjat 3 nada, denyut jantung makin rapat, desis energi; 2,35–2,95 barier MENGERUT →
+   *  hisapan udara (reverse swell) & lengkingan naik memuncak lalu SUNYI ±50 ms tepat sebelum DUAR. */
   shadow_barrier: () => {
-    voice({ f: 33, f2: 49, dur: 2.9, type: "sawtooth", vol: 0.2, ff: 200, ff2: 1300, drive: 4, att: 0.3, rel: 0.1, trem: 2, trem2: 14, depth: 0.5 });
-    voice({ f: 41, f2: 58, dur: 2.9, type: "sine", vol: 0.3, att: 0.2, rel: 0.08 });
-    // gemericik/arus air sirkuit
-    nz({ dur: 2.4, vol: 0.12, type: "bandpass", f: 700, f2: 1800, q: 2.5, att: 0.5, rel: 0.4, trem: 6, trem2: 11, depth: 0.6 });
-    for (let i = 0; i < 14; i++) { const d = 0.2 + Math.random() * 2.0, f = 500 + Math.random() * 900; tone(f, 0.12, "sine", 0.05, f * 1.9, d); }
-    [196, 233, 277, 311].forEach((f, i) => voice({ f, f2: f * 1.5, dur: 2.85, type: "triangle", vol: 0.035, ff: 3000, att: 1.0, rel: 0.08, det: i % 2 ? 14 : -14, trem: 5 + i, depth: 0.25 }));
-    // KERUTAN barier: sapuan naik tajam + hisapan udara besar yang terputus mendadak di 2,95 dtk
-    voice({ f: 120, f2: 1800, dur: 0.55, type: "sawtooth", vol: 0.1, ff: 600, ff2: 7000, drive: 3, att: 0.5, rel: 0.01, delay: 2.4 });
-    voice({ f: 60, f2: 240, dur: 0.55, type: "sine", vol: 0.35, att: 0.5, rel: 0.01, delay: 2.4 });
-    nz({ dur: 0.9, vol: 0.5, type: "lowpass", f: 200, f2: 9000, q: 1.2, att: 0.88, rel: 0.012, delay: 2.06 });
-    [0.0, 0.8, 1.4, 1.85, 2.2, 2.45, 2.62, 2.76, 2.86].forEach((d, i) => { tone(56, 0.28, "sine", 0.28 + i * 0.04, 34, d); noise(0.07, 0.08 + i * 0.015, "lowpass", 600, 120, 1, d); });
-    zap(14, 2.7, 0.05, 0.2);
+    // dengung bumi & tekanan udara
+    voice({ f: 31, f2: 47, dur: 2.92, type: "sawtooth", vol: 0.2, ff: 160, ff2: 1100, drive: 4, att: 0.35, rel: 0.06, trem: 2, trem2: 13, depth: 0.45 });
+    voice({ f: 39, f2: 55, dur: 2.92, type: "sine", vol: 0.32, att: 0.25, rel: 0.05 });
+    voice({ f: 62, f2: 92, dur: 2.9, type: "triangle", vol: 0.08, ff: 700, att: 0.6, rel: 0.05, trem: 4, trem2: 9, depth: 0.4 });
+    // dinding kristal berkilau: akor kaca berdetune naik pelan + gemerincing kristal acak
+    [523, 659, 784, 988, 1175].forEach((f, i) => voice({ f, f2: f * 1.26, dur: 2.85, type: "triangle", vol: 0.022, ff: 7000, att: 0.9 + i * 0.12, rel: 0.05, det: i % 2 ? 11 : -11, trem: 9 + i * 1.7, trem2: 16 + i, depth: 0.55 }));
+    for (let i = 0; i < 22; i++) { const d = 0.25 + Math.random() * 2.2, f = 1800 + Math.random() * 3200; tone(f, 0.18, "sine", 0.028, f * 1.02, d); }
+    // arus air sirkuit merambat dari lantai ke puncak
+    nz({ dur: 2.5, vol: 0.13, type: "bandpass", f: 500, f2: 2600, q: 2.2, att: 0.6, rel: 0.3, trem: 5, trem2: 12, depth: 0.6 });
+    nz({ dur: 2.2, vol: 0.07, type: "highpass", f: 3500, f2: 8000, q: 0.7, att: 1.2, rel: 0.2, delay: 0.3, trem: 18, depth: 0.5 });
+    // paduan suara gelap memanjat (vokal "aah" bandpass) — 3 tingkat
+    [[147, 0.0], [175, 0.8], [208, 1.6]].forEach(([f, d]) => {
+      [1, 1.5, 2].forEach((m, j) => voice({ f: f! * m, f2: f! * m * 1.06, dur: 2.9 - d!, type: "sawtooth", vol: 0.03 - j * 0.006, filt: "bandpass", ff: 800 + j * 400, q: 2.4, att: 0.4, rel: 0.05, det: j % 2 ? 9 : -9, trem: 5.5, depth: 0.2, delay: d! }));
+    });
+    // KERUTAN barier: lengkingan naik tajam + hisapan udara besar yang terputus mendadak di 2,95 dtk
+    voice({ f: 140, f2: 2400, dur: 0.6, type: "sawtooth", vol: 0.1, ff: 600, ff2: 8000, drive: 3, att: 0.55, rel: 0.01, delay: 2.35 });
+    voice({ f: 55, f2: 260, dur: 0.6, type: "sine", vol: 0.38, att: 0.55, rel: 0.01, delay: 2.35 });
+    nz({ dur: 0.95, vol: 0.55, type: "lowpass", f: 180, f2: 11000, q: 1.3, att: 0.93, rel: 0.012, delay: 2.0 });
+    nz({ dur: 0.6, vol: 0.22, type: "bandpass", f: 900, f2: 6000, q: 3, att: 0.58, rel: 0.01, delay: 2.35 });
+    // denyut jantung makin rapat
+    [0.0, 0.75, 1.3, 1.75, 2.1, 2.36, 2.56, 2.71, 2.82, 2.9].forEach((d, i) => { tone(58, 0.26, "sine", 0.3 + i * 0.04, 33, d); noise(0.07, 0.08 + i * 0.015, "lowpass", 650, 120, 1, d); });
+    zap(16, 2.6, 0.045, 0.25);
   },
-  /** REVISI v42 — "...ATOMIC" DOOOM: retakan putih → hantaman SUB 16–60 Hz sangat dalam & terdistorsi → dentum gelombang
-   *  kejut kedua (0,35 dtk) → raungan api → gemuruh bergulung panjang 6 dtk (gaya "I Am Atomic"). */
+  /** REVISI v45 — "...ATOMIC" DUAR MENGGELEGAR: retakan langit berlapis (seperti petir menyambar dekat) → hantaman SUB
+   *  16–60 Hz terdistorsi → dentum gelombang kejut kedua → DESAU ANGIN RADIASI menyapu keluar → gemuruh petir bergulung.
+   *  Dipadatkan ±3,8 dtk mengikuti ledakan visual yang dipersingkat. */
   shadow_nuke: () => {
-    // transien: retakan & pukulan
-    noise(0.08, 0.9, "highpass", 900, 9000, 0.6);
-    noise(0.25, 0.7, "lowpass", 9000, 500, 0.7);
-    tone(160, 0.1, "square", 0.3, 38);
-    voice({ f: 90, f2: 30, dur: 0.5, type: "square", vol: 0.45, ff: 900, ff2: 100, drive: 9, att: 0.001, rel: 0.45 });
-    // SUB utama (DOOOM) — panjang & berat
-    voice({ f: 60, f2: 16, dur: 6.2, type: "sine", vol: 1.0, ff: 300, att: 0.002, rel: 5.6 });
-    voice({ f: 48, f2: 18, dur: 5.0, type: "sawtooth", vol: 0.42, ff: 1400, ff2: 50, drive: 9, att: 0.003, rel: 4.5 });
-    voice({ f: 31, f2: 17, dur: 5.6, type: "square", vol: 0.2, ff: 180, ff2: 60, att: 0.005, rel: 5.0 });
-    nz({ dur: 6.0, vol: 0.85, type: "lowpass", f: 4200, f2: 40, q: 0.8, att: 0.002, rel: 5.6, trem: 14, trem2: 2, depth: 0.55 });
-    // raungan api (mid) yang menyapu turun
-    nz({ dur: 2.6, vol: 0.45, type: "bandpass", f: 2200, f2: 220, q: 0.7, delay: 0.02, att: 0.01, rel: 2.2 });
-    voice({ f: 180, f2: 55, dur: 2.4, type: "sawtooth", vol: 0.12, ff: 1500, ff2: 200, drive: 6, att: 0.02, rel: 2.0, trem: 17, depth: 0.4 });
+    // retakan langit berlapis (transien tajam = kesan "menggelegar")
+    [0, 0.025, 0.06, 0.11].forEach((d, i) => noise(0.07 + i * 0.02, 0.85 - i * 0.15, "highpass", 1100 + i * 300, 9500, 0.6, d));
+    noise(0.3, 0.75, "bandpass", 3200, 450, 0.9, 0.01);
+    tone(170, 0.12, "square", 0.3, 36);
+    voice({ f: 95, f2: 28, dur: 0.55, type: "square", vol: 0.48, ff: 1000, ff2: 90, drive: 10, att: 0.001, rel: 0.5 });
+    // SUB utama — DOOOM berat
+    voice({ f: 62, f2: 16, dur: 3.7, type: "sine", vol: 1.0, ff: 300, att: 0.002, rel: 3.3 });
+    voice({ f: 49, f2: 18, dur: 3.0, type: "sawtooth", vol: 0.42, ff: 1500, ff2: 50, drive: 9, att: 0.003, rel: 2.7 });
+    voice({ f: 32, f2: 17, dur: 3.4, type: "square", vol: 0.2, ff: 190, ff2: 60, att: 0.005, rel: 3.0 });
+    nz({ dur: 3.6, vol: 0.85, type: "lowpass", f: 4800, f2: 40, q: 0.8, att: 0.002, rel: 3.3, trem: 15, trem2: 3, depth: 0.5 });
+    // raungan plasma menyembur ke atas
+    nz({ dur: 1.8, vol: 0.45, type: "bandpass", f: 2600, f2: 260, q: 0.7, delay: 0.02, att: 0.01, rel: 1.5 });
+    voice({ f: 190, f2: 58, dur: 1.7, type: "sawtooth", vol: 0.13, ff: 1600, ff2: 220, drive: 6, att: 0.02, rel: 1.4, trem: 18, depth: 0.4 });
     // gelombang kejut kedua
-    voice({ f: 52, f2: 20, dur: 4.0, type: "sine", vol: 0.6, ff: 260, att: 0.005, rel: 3.6, delay: 0.35 });
-    noise(0.3, 0.5, "lowpass", 3500, 200, 0.8, 0.35);
-    // gemuruh bergulung & retakan puing
-    nz({ dur: 4.6, vol: 0.38, type: "lowpass", f: 900, f2: 50, q: 0.8, delay: 0.8, att: 0.05, rel: 4.0, trem: 6, trem2: 1.5, depth: 0.6 });
-    voice({ f: 1500, f2: 380, dur: 2.6, type: "sine", vol: 0.04, ff: 6000, att: 0.01, rel: 2.2, trem: 9, depth: 0.4 });
-    crackle(90, 4.8, 0.09, 120, 1100, 0.25);
+    voice({ f: 54, f2: 20, dur: 2.6, type: "sine", vol: 0.62, ff: 260, att: 0.005, rel: 2.3, delay: 0.3 });
+    noise(0.3, 0.55, "lowpass", 3800, 200, 0.8, 0.3);
+    // DESAU ANGIN RADIASI: semburan angin kencang melesat menjauh (sapuan pita tinggi → rendah, berputar)
+    nz({ dur: 2.2, vol: 0.34, type: "bandpass", f: 5200, f2: 380, q: 1.1, delay: 0.18, att: 0.12, rel: 1.6, trem: 9, trem2: 3, depth: 0.55 });
+    nz({ dur: 1.9, vol: 0.2, type: "highpass", f: 2600, f2: 900, q: 0.6, delay: 0.25, att: 0.08, rel: 1.4, trem: 23, trem2: 7, depth: 0.45 });
+    // gemuruh petir bergulung panjang & puing berjatuhan
+    thunderRoll(0.55, 3.0, 0.45);
+    voice({ f: 1600, f2: 400, dur: 1.6, type: "sine", vol: 0.035, ff: 6000, att: 0.01, rel: 1.3, trem: 9, depth: 0.4 });
+    crackle(80, 2.8, 0.085, 120, 1200, 0.2);
   },
   /** REVISI v41 — C Abyssal Bloodthorn: genangan slime hitam menggelegak di tanah */
   shadow_spike_pool: () => {
