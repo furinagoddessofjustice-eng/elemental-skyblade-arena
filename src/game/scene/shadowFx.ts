@@ -7,9 +7,12 @@
 //  · R Shadow Blink Thrust: siluet bayangan tertinggal tiap kedipan, tusukan garis tajam + DARAH.
 //  · T Sovereign of the Obsidian Night: aura bayangan pekat, 8 jurus sabit hitam pekat + aura biru, DARAH.
 //  · F I Am... Obsidian Blue Atomic: gerhana bulan biru, barier biru-hitam melebihi Uruk, ledakan nuklir biru.
+//  REVISI v41: aura bayangan lebih pekat tapi di BELAKANG tubuh (tidak menutupi model) · Q benang LASER biru panjang
+//   memancar 360° · C "Abyssal Bloodthorn" duri slime hitam dari tanah · F barier SATU lapis kristal heksagonal yang indah
+//   → ledakan atom biru-ungu TERKURUNG di dalam barier, barier retak & pecah, pilar cahaya + cincin kejut (gaya "I Am Atomic").
 import * as THREE from "three";
 import type { Game } from "../engine";
-import { FIRMAN_HERO, FIRMAN_SHADOW } from "../rules";
+import { FIRMAN_HERO, FIRMAN_SHADOW, shadowThreadAngle } from "../rules";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -226,43 +229,56 @@ function additive(map: THREE.Texture | null, opacity = 1) {
     fog: false,
   });
 }
-/** kubah runik: fresnel tepi + pita aksara bergulir + kisi heksagonal berdenyut */
+/** REVISI v41: barier SATU lapis — perisai kristal heksagonal: fresnel tepi, garis heksa tipis, sel menyala acak,
+ *  cincin pindai naik, tirai aurora vertikal, pita rune di kaki kubah; uCrack = retak putih-panas sebelum pecah. */
 function domeMaterial(runeTex: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uK: { value: 0 }, uRune: { value: runeTex }, uCol: { value: new THREE.Color(AZ) }, uHot: { value: 0 } },
+    uniforms: {
+      uT: { value: 0 },
+      uK: { value: 0 },
+      uRune: { value: runeTex },
+      uCol: { value: new THREE.Color(AZ) },
+      uCol2: { value: new THREE.Color(0x6a3dff) },
+      uHot: { value: 0 },
+      uCrack: { value: 0 },
+    },
     vertexShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vY;
+      uniform float uT; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){
-        vUv = uv; vY = position.y;
-        vec4 wp = modelMatrix * vec4(position,1.0);
+        vUv = uv;
+        vec3 pos = position + normal * sin(position.y * 18.0 - uT * 2.5) * 0.004;
+        vec4 wp = modelMatrix * vec4(pos,1.0);
         vN = normalize(mat3(modelMatrix) * normal);
         vV = normalize(cameraPosition - wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uT; uniform float uK; uniform float uHot; uniform sampler2D uRune; uniform vec3 uCol;
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vY;
-      float hexGrid(vec2 p){
-        p *= vec2(1.0, 1.1547);
-        vec2 q = vec2(p.x + p.y*0.5, p.y);
-        vec2 f = fract(q) - 0.5;
-        return smoothstep(0.42, 0.5, max(abs(f.x), abs(f.y)));
-      }
+      uniform float uT; uniform float uK; uniform float uHot; uniform float uCrack; uniform sampler2D uRune; uniform vec3 uCol; uniform vec3 uCol2;
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){
-        float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
-        vec2 ru = vec2(vUv.x * 10.0 - uT * 0.05, vUv.y * 4.0 + uT * 0.12);
-        float rune = texture2D(uRune, fract(ru)).r;
-        float band = smoothstep(0.0, 0.03, abs(fract(vUv.y * 6.0 - uT * 0.35) - 0.5) - 0.44);
-        float hex = hexGrid(vUv * vec2(90.0, 30.0));
-        float pulse = 0.55 + 0.45 * sin(uT * 6.0 - vUv.y * 30.0);
-        // kisi BIRU: garis bujur & lintang tipis + simpul bercahaya
-        float mer = smoothstep(0.035, 0.0, abs(fract(vUv.x * 24.0) - 0.5) - 0.465);
-        float lat = smoothstep(0.03, 0.0, abs(fract(vUv.y * 7.0 + 0.5) - 0.5) - 0.47);
-        float gold = max(mer, lat) * (0.55 + 0.45 * sin(uT * 2.0 + vUv.y * 12.0));
-        float a = fr * 0.8 + rune * 0.5 + band * 0.35 + hex * 0.2 * pulse + gold * 0.75;
-        vec3 col = mix(uCol, vec3(0.85, 0.94, 1.0), clamp(rune * 0.6 + fr * 0.3 + uHot, 0.0, 1.0));
-        col = mix(col, vec3(0.3, 0.55, 1.0), gold * (1.0 - uHot * 0.5));
-        gl_FragColor = vec4(col * (1.0 + uHot * 2.0), clamp(a, 0.0, 1.0) * uK);
+        float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
+        // kisi HEKSAGONAL
+        vec2 p = vUv * vec2(150.0, 48.0);
+        vec2 r = vec2(1.0, 1.7320508), h = r * 0.5;
+        vec2 a = mod(p, r) - h, b = mod(p - h, r) - h;
+        vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+        vec2 id = p - gv;
+        float hd = max(dot(abs(gv), normalize(r)), abs(gv.x));
+        float line = smoothstep(0.05, 0.0, 0.5 - hd);
+        float cr = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+        float lit = smoothstep(0.975, 1.0, sin(uT * 1.2 + cr * 60.0) * 0.5 + 0.5) * (1.0 - smoothstep(0.38, 0.5, hd));
+        // cincin pindai naik + tirai aurora + pita rune di kaki + mahkota cahaya di puncak
+        float scan = exp(-pow((vUv.y - fract(uT * 0.2)) * 14.0, 2.0));
+        float baseBand = smoothstep(0.09, 0.0, vUv.y);
+        float rune = texture2D(uRune, fract(vec2(vUv.x * 16.0 - uT * 0.03, vUv.y * 11.0))).r * baseBand;
+        float streak = pow(0.5 + 0.5 * sin(vUv.x * 6.2831 * 40.0 + sin(vUv.y * 7.0 + uT * 0.8) * 2.0), 10.0) * (1.0 - vUv.y) * 0.6;
+        float top = smoothstep(0.86, 1.0, vUv.y) * 0.35;
+        float al = fr * 0.85 + line * (0.16 + 0.55 * scan + 0.3 * fr) + lit * 0.4 + scan * 0.18 + rune * 0.9 + streak * 0.28 + top + 0.025;
+        vec3 col = mix(uCol, uCol2, smoothstep(0.1, 1.0, vUv.y) * 0.55 + fr * 0.15);
+        col = mix(col, vec3(0.86, 0.95, 1.0), clamp(scan * 0.55 + lit * 0.6 + rune * 0.5 + uHot * 0.7, 0.0, 1.0));
+        al += uCrack * line * 1.6;
+        col = mix(col, vec3(1.0, 0.98, 1.0), clamp(uCrack * line * 1.2, 0.0, 1.0));
+        gl_FragColor = vec4(col * (1.0 + uHot * 1.4), clamp(al, 0.0, 1.0) * uK);
       }`,
     transparent: true,
     depthWrite: false,
@@ -291,8 +307,8 @@ function fireMaterial() {
       void main(){
         float f = abs(dot(normalize(vN), normalize(vV)));
         float tur = 0.5 + 0.5 * sin(vP.x*9.0 + uT*4.0) * sin(vP.y*11.0 - uT*5.0) * sin(vP.z*8.0 + uT*3.0);
-        vec3 hot = vec3(0.93, 0.97, 1.0), mid = vec3(0.35, 0.62, 1.0), rim = vec3(0.08, 0.2, 0.75);
-        vec3 col = mix(rim, mix(mid, hot, smoothstep(0.55, 0.95, f)), smoothstep(0.1, 0.6, f + tur * 0.25));
+        vec3 hot = vec3(0.62, 0.82, 1.0), mid = vec3(0.22, 0.42, 1.0), rim = vec3(0.36, 0.1, 0.85);
+        vec3 col = mix(rim, mix(mid, hot, smoothstep(0.7, 1.0, f)), smoothstep(0.1, 0.6, f + tur * 0.25));
         float ring = smoothstep(0.25, 0.0, abs(f - 0.55 - 0.1 * sin(uT * 2.0)));
         col = mix(col, vec3(0.05, 0.12, 0.55), (1.0 - tur) * 0.45 * (1.0 - f));
         gl_FragColor = vec4(col * (0.55 + tur * 0.85 + ring * 0.3), uK * (0.2 + 0.5 * f + 0.15 * tur));
@@ -363,7 +379,25 @@ export function createShadowFx() {
   const floorSigil = inst(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), additive(runeSm), 40, 5);
   const beam = inst(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, 0.5, 0), additive(glowTex, 0.9), 220, 6);
   // REVISI v40: benang slime biru tipis (Q) — silinder 4 sisi, aditif terang
-  const thread = inst(new THREE.CylinderGeometry(1, 1, 1, 4, 1, true).translate(0, 0.5, 0), additive(null, 0.95), FIRMAN_SHADOW.thread.n + 20, 6);
+  const thread = inst(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0), additive(null, 0.95), FIRMAN_SHADOW.thread.n * 4 + 120, 6);
+  // REVISI v41: duri slime HITAM (C) — badan hitam melengkung + selubung biru (sisi belakang, aditif) = tepi aura biru
+  const spikeGeo = (() => {
+    const pts: THREE.Vector2[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const y = i / 14;
+      pts.push(new THREE.Vector2(Math.max(0.002, Math.pow(1 - y, 1.25) * (1 + 0.14 * Math.sin(y * 15))), y));
+    }
+    const g0 = new THREE.LatheGeometry(pts, 7);
+    const pa = g0.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < pa.count; i++) {
+      const y = pa.getY(i);
+      pa.setX(i, pa.getX(i) + 0.22 * y * y);
+    }
+    g0.computeVertexNormals();
+    return g0;
+  })();
+  const spike = inst(spikeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 110, 5);
+  const spikeRim = inst(spikeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, fog: false }), 110, 4);
   // darah: tetes (bola kecil, blending normal) + genangan di tanah
   const drop = inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false }), 520, 6);
   const splat = inst(new THREE.CircleGeometry(1, 12).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, map: smokeTex, transparent: true, depthWrite: false, fog: false }), 260, 5);
@@ -456,6 +490,7 @@ export function createShadowFx() {
   flash.frustumCulled = false;
   root.add(flash);
   const big: THREE.Object3D[] = [dome, dome2, floor, floor2, halo, halo2, eclipse, fire, core, stem, cap, capRing, shock, shock2, scorch, flash];
+  const spikeOn = (S: NonNullable<Game["firman"]["shadow"]>) => !!S.spikes;
   const hideBig = () => big.forEach((m) => (m.visible = false));
   hideBig();
   const tint = (m: THREE.Mesh, c: number, k: number) => (m.material as THREE.MeshBasicMaterial).color.set(c).multiplyScalar(Math.max(0, k));
@@ -513,7 +548,7 @@ export function createShadowFx() {
   function update(g: Game, t: number, camera: THREE.Camera) {
     for (const m of pools) m.count = 0;
     const S = g.firman?.shadow;
-    if (!S || (!S.on && !S.atomic && !S.threads && !S.tele.length && !S.slashes.length && !S.blood.length && !S.gaze.length)) {
+    if (!S || (!S.on && !S.atomic && !S.threads && !spikeOn(S) && !S.tele.length && !S.slashes.length && !S.blood.length && !S.gaze.length)) {
       hideBig();
       for (const m of pools) m.instanceMatrix.needsUpdate = true;
       return;
@@ -527,14 +562,33 @@ export function createShadowFx() {
     // ---------------- aura tubuh: kabut HITAM pekat + API BIRU di ujung jubah + sigil biru di kaki
     if (S.on && me) {
       const mk = sstep(0, FIRMAN_SHADOW.morph, S.morph);
-      const nS = 10 + od * 14;
+      // REVISI v41: AURA BAYANGAN lebih pekat & bergulung, tapi digeser ke BELAKANG tubuh (menjauhi kamera) → tidak menutupi model
+      let bx = p.x - cam.x,
+        bz = p.z - cam.z;
+      const bl = Math.hypot(bx, bz) || 1;
+      bx /= bl;
+      bz /= bl;
+      const lx = bz,
+        lz = -bx;
+      const nS = 16 + od * 12;
       for (let i = 0; i < nS; i++) {
-        const a = t * 0.7 + i * 0.63,
-          r = 0.55 + 0.25 * Math.sin(t * 1.3 + i) + od * 0.25;
-        const u = (t * (0.6 + od * 0.3) + i * 0.17) % 1;
-        bb(p.x + Math.cos(a) * (r + 0.25), py + 0.1 + u * (1.2 + od * 1.1), p.z + Math.sin(a) * (r + 0.25), 0.8 * (1 + od * 0.6));
-        put(smoke, VOID, (0.3 + od * 0.35) * mk * Math.sin(u * PI));
+        const u = (t * (0.42 + od * 0.25) + i * 0.137) % 1,
+          sd = Math.sin(hash(i) * TAU + t * 0.6),
+          rr = 0.3 + 0.3 * hash(i + 1) + u * 0.55;
+        bb(p.x + bx * (0.55 + u * 0.45) + lx * sd * rr, py + 0.15 + u * (2.5 + od * 1.0), p.z + bz * (0.55 + u * 0.45) + lz * sd * rr, (0.6 + u * 0.9) * (1 + od * 0.4));
+        put(smoke, VOID, (0.46 + od * 0.24) * mk * Math.sin(u * PI));
       }
+      // sulur bayangan tipis dari bahu & punggung, mengalir naik ke belakang
+      for (let i = 0; i < 12; i++) {
+        const u = (t * 0.85 + i / 12) % 1,
+          sd = i % 2 ? 1 : -1,
+          w = Math.sin(t * 3 + i) * 0.12;
+        bb(p.x + bx * (0.3 + u * 0.7) + lx * sd * (0.3 + w), py + 1.35 + u * 1.5, p.z + bz * (0.3 + u * 0.7) + lz * sd * (0.3 + w), 0.32 - u * 0.18);
+        put(smoke, VOID, 0.7 * mk * (1 - u));
+      }
+      // pendar biru lembut di balik tubuh (siluet menyala, bukan kabut di depan)
+      bb(p.x + bx * 0.6, py + 1.2, p.z + bz * 0.6, 2.4 + od * 0.8, 3.0 + od);
+      put(glow, AZD, (0.35 + od * 0.2) * mk);
       // lidah api biru menjilat dari ujung jubah — makin besar & pekat saat Sovereign (T)
       const nF = 12 + od * 10;
       for (let i = 0; i < nF; i++) {
@@ -752,60 +806,197 @@ export function createShadowFx() {
         put(smoke, VOID, 0.85);
       }
     }
-    // ---------------- Q: RATUSAN BENANG SLIME BIRU — melesat dari tanah & udara, menusuk & mengikat musuh
+    // ---------------- Q (REVISI v41): BENANG LASER BIRU — tipis, PANJANG, memancar ke SEGALA ARAH dari Firman (AoE 360°),
+    //  musuh yang tersentuh terjerat: benang cabang melilit tubuhnya + simpul cincin bercahaya
     if (S.threads) {
       const b = S.threads,
         Q = FIRMAN_SHADOW.thread,
-        end = 1 - sstep(Q.rise + Q.bind - 0.5, Q.rise + Q.bind, b.t);
-      const tg = b.hit ? g.enemies.filter((e) => !e.dead && b.ids.includes(e.id)).slice(0, 24) : [];
-      o.position.set(b.x, 0.06, b.z);
-      o.rotation.set(0, -t * 0.6, 0);
-      o.scale.setScalar(Q.r * 2 * (0.4 + 0.6 * sstep(0, Q.rise, b.t)));
-      put(floorSigil, AZ, 0.7 * end);
-      const N = Q.n;
-      for (let i = 0; i < N; i++) {
-        // pangkal: lingkaran di tanah, sebagian dari udara di atas (menghujam miring)
-        const a = hash(i * 1.7) * TAU,
-          rr = Q.r * (0.7 + hash(i + 11) * 0.5),
-          air = i % 4 === 0;
-        const sx = b.x + Math.cos(a) * rr,
-          sz = b.z + Math.sin(a) * rr,
-          sy = air ? 6 + hash(i + 5) * 6 : 0.05;
-        // ujung: tubuh musuh (tertusuk) atau titik acak dalam lingkaran (bila tak ada musuh)
-        const e = tg.length ? tg[i % tg.length] : null;
-        const ex = e ? e.x + (hash(i + 3) - 0.5) * e.r * 1.2 : b.x + Math.cos(a + 2.4) * Q.r * hash(i + 21) * 0.8,
-          ez = e ? e.z + (hash(i + 4) - 0.5) * e.r * 1.2 : b.z + Math.sin(a + 2.4) * Q.r * hash(i + 21) * 0.8,
-          ey = e ? (e.kind === 2 ? 1.2 : 0.4) + hash(i + 6) * (e.kind === 2 ? 3 : 1.2) : 0.2 + hash(i + 6) * 1.2;
-        // melesat bertahap (stagger) — tiap benang memanjang dari pangkal ke ujung
-        const st = hash(i + 9) * 0.25,
+        a0 = b.a0 ?? 0,
+        end = 1 - sstep(Q.rise + Q.bind - 0.45, Q.rise + Q.bind, b.t),
+        by = (g.explore ? g.exploreY ?? 0 : 0) + 0.05;
+      const tg = b.hit ? g.enemies.filter((e) => !e.dead && b.ids.includes(e.id)).slice(0, 40) : [];
+      o.position.set(b.x, by + 0.02, b.z);
+      o.rotation.set(0, t * 0.8, 0);
+      o.scale.setScalar(5 * sstep(0, 0.25, b.t));
+      put(floorSigil, AZ, 0.8 * end);
+      bb(b.x, by + 1.0, b.z, 3.2 * (1 - sstep(0, 0.5, b.t)) + 0.4);
+      put(glow, AZL, end);
+      for (let i = 0; i < Q.n; i++) {
+        const a = shadowThreadAngle(a0, i),
+          ux = Math.sin(a),
+          uz = Math.cos(a);
+        const st = hash(i + 9) * 0.12,
           grow = sstep(st, st + Q.rise * 0.7, b.t);
         if (grow <= 0.01) continue;
-        const dx = ex - sx,
-          dy = ey - sy,
-          dz = ez - sz,
-          L = Math.hypot(dx, dy, dz) || 1;
-        v.set(dx / L, dy / L, dz / L);
-        q.setFromUnitVectors(Y1, v);
-        // getar halus benang yang tegang
-        const wob = b.hit ? Math.sin(t * 30 + i) * 0.01 : 0;
-        o.position.set(sx, sy + wob, sz);
-        o.quaternion.copy(q);
-        o.scale.set(0.012 + hash(i + 2) * 0.01, L * grow, 0.012 + hash(i + 2) * 0.01);
-        put(thread, i % 7 === 0 ? AZL : AZ, end * (0.75 + 0.25 * Math.sin(t * 9 + i)));
-        // titik tusuk berkilau
-        if (grow >= 0.99 && i % 3 === 0) {
-          bb(ex, ey, ez, 0.22);
-          put(glow, AZL, end);
+        const L = Q.len * grow,
+          h0 = by + 0.9 + (hash(i + 3) - 0.5) * 0.9,
+          h1 = by + 0.2 + hash(i + 5) * 1.6;
+        // 2 ruas dengan lengkung halus (benang slime tegang) — inti putih-biru tipis + selubung biru tipis = laser
+        const mx = b.x + ux * L * 0.5 + uz * Math.sin(t * 3 + i) * 0.15,
+          mz = b.z + uz * L * 0.5 - ux * Math.sin(t * 3 + i) * 0.15,
+          my = (h0 + h1) * 0.5 + 0.25 + Math.sin(t * 5 + i * 1.7) * 0.06;
+        const segs: [number, number, number, number, number, number][] = [
+          [b.x + ux * 0.4, h0, b.z + uz * 0.4, mx, my, mz],
+          [mx, my, mz, b.x + ux * L, h0 + (h1 - h0) * grow, b.z + uz * L],
+        ];
+        const flick = 0.8 + 0.2 * Math.sin(t * 23 + i * 3.1);
+        for (const [sx, sy, sz, ex, ey, ez] of segs) {
+          const dx = ex - sx,
+            dy = ey - sy,
+            dz = ez - sz,
+            SL = Math.hypot(dx, dy, dz) || 1;
+          v.set(dx / SL, dy / SL, dz / SL);
+          q.setFromUnitVectors(Y1, v);
+          o.position.set(sx, sy, sz);
+          o.quaternion.copy(q);
+          o.scale.set(0.014, SL, 0.014);
+          put(thread, AZL, end * 1.2 * flick);
+          o.scale.set(0.055, SL, 0.055);
+          put(thread, AZ, end * 0.35 * flick);
+        }
+        // ujung benang berkilau
+        bb(b.x + ux * L, h0 + (h1 - h0) * grow, b.z + uz * L, 0.35 + (1 - grow) * 0.6);
+        put(glow, AZL, end * 0.9);
+      }
+      // musuh terjerat: benang cabang dari titik terdekat benang ke tubuh + lilitan cincin
+      for (const e of tg) {
+        const dx = e.x - b.x,
+          dz = e.z - b.z,
+          ey = (e.kind === 2 ? 1.4 : 0.6) + by;
+        let bi = 0,
+          bd = 1e9;
+        for (let i = 0; i < Q.n; i++) {
+          const a = shadowThreadAngle(a0, i),
+            ux = Math.sin(a),
+            uz = Math.cos(a),
+            tt2 = Math.max(0, Math.min(Q.len, dx * ux + dz * uz)),
+            d = Math.hypot(dx - ux * tt2, dz - uz * tt2);
+          if (d < bd) {
+            bd = d;
+            bi = i;
+          }
+        }
+        const a = shadowThreadAngle(a0, bi),
+          ux = Math.sin(a),
+          uz = Math.cos(a),
+          tt2 = Math.max(0, Math.min(Q.len, dx * ux + dz * uz));
+        for (let j = 0; j < 3; j++) {
+          const sx = b.x + ux * (tt2 - 1.5 + j * 1.5),
+            sz = b.z + uz * (tt2 - 1.5 + j * 1.5),
+            sy = by + 0.9;
+          const ddx = e.x - sx + (hash(j + e.id) - 0.5) * e.r,
+            ddy = ey + j * 0.3 - sy,
+            ddz = e.z - sz + (hash(j + e.id + 3) - 0.5) * e.r,
+            SL = Math.hypot(ddx, ddy, ddz) || 1;
+          v.set(ddx / SL, ddy / SL, ddz / SL);
+          q.setFromUnitVectors(Y1, v);
+          o.position.set(sx, sy, sz);
+          o.quaternion.copy(q);
+          o.scale.set(0.012, SL, 0.012);
+          put(thread, AZL, end);
+        }
+        for (let j = 0; j < 3; j++) {
+          o.position.set(e.x, ey + j * (e.kind === 2 ? 1.1 : 0.42) - 0.2, e.z);
+          o.rotation.set(PI / 2 + Math.sin(t * 2 + j) * 0.25, 0, t * (j % 2 ? 1 : -1));
+          o.scale.setScalar(e.r * 1.05 + 0.25);
+          put(ring, AZ, end * 0.95);
         }
       }
-      // simpul ikatan bercahaya pada tiap musuh
-      for (const e of tg) {
-        for (let j = 0; j < 3; j++) {
-          o.position.set(e.x, (e.kind === 2 ? 1.2 : 0.4) + j * (e.kind === 2 ? 1.1 : 0.45), e.z);
-          o.rotation.set(PI / 2 + Math.sin(t * 2 + j) * 0.2, 0, t * (j % 2 ? 1 : -1));
-          o.scale.setScalar(e.r * 1.1 + 0.3);
-          put(ring, AZ, end * 0.9);
+    }
+    // ---------------- C (REVISI v41): ABYSSAL BLOODTHORN — genangan slime hitam + sigil biru → duri hitam menusuk TINGGI
+    if (S.spikes) {
+      const k = S.spikes,
+        K = FIRMAN_SHADOW.spike,
+        tt = k.t,
+        gy0 = (g.explore ? g.exploreY ?? 0 : 0) + 0.04;
+      const pool = sstep(0, K.rise, tt),
+        fade = 1 - sstep(K.life - 0.5, K.life, tt),
+        sink = sstep(K.life - 0.75, K.life - 0.1, tt);
+      // genangan slime hitam meluas + sigil biru berputar (dalam & luar)
+      o.position.set(k.x, gy0, k.z);
+      o.rotation.set(0, k.seed, 0);
+      o.scale.setScalar(K.r * 1.25 * pool + sstep(K.rise2 - 0.2, K.rise2, tt) * (K.r2 - K.r) * 1.1);
+      put(splat, VOID, 0.95 * fade);
+      o.position.set(k.x, gy0 + 0.03, k.z);
+      o.rotation.set(0, t * 0.9, 0);
+      o.scale.setScalar(K.r * 2.2 * pool);
+      put(floorSigil, AZ, 0.85 * fade);
+      o.rotation.set(0, -t * 0.6, 0);
+      o.scale.setScalar(K.r2 * 2.1 * sstep(K.rise, K.rise2, tt));
+      put(floorSigil, AZD, 0.6 * fade);
+      // gelembung slime & nyala biru sebelum meletus
+      if (tt < K.rise + 0.1)
+        for (let i = 0; i < 16; i++) {
+          const a = hash(i + k.seed) * TAU,
+            rr = Math.sqrt(hash(i + 2 + k.seed)) * K.r * pool,
+            u = (tt * 2.2 + hash(i + 5)) % 1;
+          bb(k.x + Math.cos(a) * rr, gy0 + u * 0.8, k.z + Math.sin(a) * rr, 0.35 * (1 - u));
+          put(glow, i % 3 ? AZ : AZL, pool);
         }
+      const NT = K.n + K.n2;
+      for (let i = 0; i < NT; i++) {
+        const w1 = i < K.n,
+          hs = i + k.seed * 7,
+          a = hash(hs) * TAU,
+          rr = w1 ? Math.sqrt(hash(hs + 1)) * K.r * 0.95 : K.r + hash(hs + 1) * (K.r2 - K.r),
+          st = (w1 ? K.rise : K.rise2) + hash(hs + 2) * 0.12,
+          e = sstep(st, st + 0.1, tt);
+        if (e <= 0.01) continue;
+        const H = K.h * (0.45 + 0.55 * hash(hs + 3)) * (w1 ? 1 : 0.6) * e * (1 - sink * 0.95),
+          W = (w1 ? 0.32 : 0.24) + hash(hs + 4) * 0.3,
+          lean = 0.12 + hash(hs + 5) * 0.32;
+        const sx = k.x + Math.cos(a) * rr,
+          sz = k.z + Math.sin(a) * rr;
+        // jangan menembus tubuh Firman sendiri
+        if (me && (sx - p.x) ** 2 + (sz - p.z) ** 2 < 2.2 * 2.2) continue;
+        v.set(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize();
+        q.setFromUnitVectors(Y1, v);
+        o.position.set(sx, gy0 - 0.1, sz);
+        o.quaternion.copy(q);
+        o.rotateY(hash(hs + 6) * TAU);
+        o.scale.set(W, H, W);
+        put(spike, 0x05060d, 1);
+        o.scale.set(W * 1.18, H * 1.03, W * 1.18);
+        put(spikeRim, i % 4 ? AZ : AZL, (0.75 + 0.25 * Math.sin(t * 8 + i)) * fade);
+        // darah mengalir turun dari ujung duri + kabut darah di ujung saat menusuk
+        const tipx = sx + v.x * H,
+          tipy = gy0 + v.y * H,
+          tipz = sz + v.z * H;
+        if (i % 2 === 0) {
+          for (let j = 0; j < 3; j++) {
+            const u = ((tt - st) * 0.8 + j / 3 + hash(hs + 7)) % 1;
+            o.position.set(tipx - v.x * H * u, tipy - v.y * H * u, tipz - v.z * H * u);
+            o.rotation.set(0, 0, 0);
+            o.scale.set(0.07, 0.12, 0.07);
+            put(drop, j % 2 ? BLOOD : BLOODD, fade * (1 - sink));
+          }
+        }
+        const burst = 1 - sstep(st, st + 0.35, tt);
+        if (burst > 0.02) {
+          bb(tipx, tipy, tipz, 0.9 * W + 0.4);
+          put(smoke, BLOODD, 0.7 * burst);
+          bb(sx, gy0 + 0.3, sz, 1.4 * W + 0.6);
+          put(smoke, VOID, 0.8 * burst);
+        }
+        // api biru menjilat di kaki duri (aura)
+        if (i % 3 === 0) {
+          const ph = (t * 1.8 + hash(hs + 8)) % 1;
+          fl(sx, gy0, sz, 0.45 * (1 - ph * 0.4), (1.0 + H * 0.12) * (1 - ph * 0.3));
+          put(flame, i % 2 ? AZ : AZL, 0.75 * fade * Math.sin((1 - ph) * PI * 0.9 + 0.1));
+        }
+      }
+      // kilat biru saat meletus
+      const f1 = 1 - sstep(K.rise, K.rise + 0.35, tt),
+        f2 = 1 - sstep(K.rise2, K.rise2 + 0.35, tt);
+      if (tt >= K.rise) {
+        bb(k.x, gy0 + 2, k.z, K.r * 2.2);
+        put(glow, AZ, f1 * 0.9);
+      }
+      if (tt >= K.rise2) {
+        o.position.set(k.x, gy0 + 0.1, k.z);
+        o.rotation.set(-PI / 2, 0, 0);
+        o.scale.setScalar(K.r2 * (0.8 + 0.4 * (1 - f2)));
+        put(ring, AZL, f2);
       }
     }
     // ---------------- cipratan DARAH (tetes balistik + genangan di tanah)
@@ -873,63 +1064,52 @@ export function createShadowFx() {
         tint(rimRune, AZL, ek * 0.7);
         rimRune.rotation.z = -t * 0.12;
       }
-      floor.visible = floor2.visible = dome.visible = dome2.visible = halo.visible = halo2.visible = fadeOut > 0.01;
+      // REVISI v41: SATU lapis barier saja (dome2/floor2/halo2 & pilar "jeruji" dihapus) — perisai kristal heksagonal
+      dome2.visible = floor2.visible = halo2.visible = false;
+      const bt = at - Q.dome;
+      // barier menahan ledakan 0–0.55 dtk (putih panas), retak 0.25–0.9, lalu PECAH & memudar 0.9–1.7
+      const crack = pre ? 0 : sstep(0.25, 0.9, bt),
+        shatter = pre ? 0 : sstep(0.9, 1.7, bt);
+      const domeK = (pre ? 1 : 1 - shatter) * (1 - sstep(Q.dome + Q.blast, Q.dome + Q.blast + Q.tail, at));
+      floor.visible = dome.visible = halo.visible = domeK > 0.01;
       floor.position.set(cx, gy, cz);
       floor.scale.setScalar(R * open);
       floor.rotation.y = at * 0.12;
-      tint(floor, AZ, 0.9 * fadeOut);
-      floor2.position.set(cx, gy + 0.05, cz);
-      floor2.scale.setScalar(R * 0.55 * open);
-      floor2.rotation.y = -at * 0.25;
-      tint(floor2, AZD, 0.9 * fadeOut);
-      const squeeze = pre ? 1 - 0.06 * sstep(Q.dome * 0.72, Q.dome, at) : 1 - 0.1 * sstep(Q.dome, Q.dome + 0.3, at);
+      tint(floor, AZ, 0.8 * domeK);
+      // tarikan napas terakhir: barier mengerut & makin terang 0.4 dtk sebelum DOOOM, lalu menggembung menahan ledakan
+      const suck = pre ? sstep(Q.dome - 0.45, Q.dome, at) : 0,
+        bulge = pre ? 0 : sstep(0, 0.25, bt) * (1 - shatter);
+      const sq = 1 - 0.07 * suck + 0.05 * bulge;
       dome.position.set(cx, gy, cz);
-      dome.scale.set(R * squeeze, R * 0.82 * rise * squeeze, R * squeeze);
+      dome.scale.set(R * sq, R * 0.82 * rise * sq, R * sq);
       domeMat.uniforms["uT"]!.value = t;
-      const throb = pre ? 0.75 + 0.25 * Math.sin(at * (6 + at * 5)) : 1;
-      domeMat.uniforms["uK"]!.value = rise * throb * fadeOut;
-      domeMat.uniforms["uHot"]!.value = pre ? sstep(Q.dome * 0.7, Q.dome, at) * 0.6 : 1;
-      // kubah dalam biru tua (lebih kecil, berputar balik) → kedalaman berlapis
-      dome2.position.set(cx, gy, cz);
-      dome2.scale.set(R * 0.62 * squeeze, R * 0.55 * rise * squeeze, R * 0.62 * squeeze);
-      dome2.rotation.y = -at * 0.2;
-      domeMat2.uniforms["uT"]!.value = t * 1.3;
-      domeMat2.uniforms["uK"]!.value = rise * 0.8 * fadeOut;
-      domeMat2.uniforms["uHot"]!.value = pre ? sstep(Q.dome * 0.76, Q.dome, at) * 0.5 : 1;
-      halo.position.set(cx, gy + R * 0.35 * rise, cz);
-      halo.rotation.set(PI / 2 + Math.sin(at * 0.7) * 0.3, at * 0.5, 0);
-      halo.scale.setScalar(R * 0.95 * rise);
-      tint(halo, AZL, 1.2 * fadeOut);
-      halo2.position.set(cx, gy + R * 0.45 * rise, cz);
-      halo2.rotation.set(0.4, -at * 0.4, Math.cos(at * 0.6) * 0.4 + PI / 2);
-      halo2.scale.setScalar(R * 0.78 * rise);
-      tint(halo2, AZL, 1.0 * fadeOut);
+      domeMat.uniforms["uK"]!.value = rise * domeK * (pre ? 0.85 + 0.15 * Math.sin(at * (5 + at * 6)) : 1.0);
+      domeMat.uniforms["uHot"]!.value = pre ? suck * 0.6 : 0.45 * (1 - crack);
+      domeMat.uniforms["uCrack"]!.value = crack;
+      // cincin cahaya tunggal tempat barier menyentuh tanah
+      halo.position.set(cx, gy + 0.6, cz);
+      halo.rotation.set(PI / 2, 0, 0);
+      halo.scale.setScalar(R * sq * open);
+      tint(halo, AZL, 1.4 * domeK);
       if (pre) {
-        // pilar cahaya biru di tepi barier + AURA HITAM pekat bergulung + inti energi di atas Firman
-        const nP = 28;
-        for (let i = 0; i < nP; i++) {
-          const a = (i / nP) * TAU + at * 0.2;
-          o.position.set(cx + Math.cos(a) * R * 0.98, gy, cz + Math.sin(a) * R * 0.98);
-          o.rotation.set(0, 0, 0);
-          o.scale.set(2.5, 120 * rise, 2.5);
-          put(beam, i % 2 ? AZ : AZD, 0.8 * rise);
-        }
-        const cK = sstep(1, Q.dome, at);
-        bb(cx, A.y + 6 + cK * 30, cz, 4 + cK * 26);
-        put(glow, WHITE, 0.6 + cK);
-        bb(cx, A.y + 6 + cK * 30, cz, 10 + cK * 60);
+        const cK = sstep(1, Q.dome, at),
+          coreY = A.y + 6 + cK * 30;
+        // inti energi di atas Firman — mengecil jadi satu titik putih tepat sebelum meledak (implosi)
+        const imp = 1 - suck * 0.85;
+        bb(cx, coreY, cz, (4 + cK * 26) * imp);
+        put(glow, WHITE, 0.6 + cK + suck);
+        bb(cx, coreY, cz, (10 + cK * 60) * imp);
         put(glow, AZ, 0.5 + cK * 0.5);
-        bb(cx, A.y + 6 + cK * 30, cz, 6 + cK * 40);
-        put(glow, AZD, 0.35 + cK * 0.4);
-        // berkas cahaya dari gerhana turun ke inti
-        if (eclipse.visible) chain(eclipse.position.x, eclipse.position.y - 40, eclipse.position.z, cx, A.y + 8 + cK * 30, cz, AZL, ek * 0.5 * cK, 0, t, AZD);
-        // aura HITAM menyeramkan: gumpalan asap gelap raksasa bergulung di sepanjang dinding barier & di sekitar Firman
-        for (let i = 0; i < 90; i++) {
+        bb(cx, coreY, cz, (6 + cK * 40) * imp);
+        put(glow, 0x6a3dff, 0.35 + cK * 0.4);
+        if (eclipse.visible) chain(eclipse.position.x, eclipse.position.y - 40, eclipse.position.z, cx, coreY + 2, cz, AZL, ek * 0.5 * cK, 0, t, AZD);
+        // aura HITAM bergulung di sepanjang dinding barier & di sekitar Firman
+        for (let i = 0; i < 70; i++) {
           const a = hash(i + 50) * TAU + at * 0.15 * (i % 2 ? 1 : -1),
             ph = (at * 0.35 + hash(i + 51)) % 1,
-            rr = R * (0.55 + hash(i + 52) * 0.45);
-          bb(cx + Math.cos(a) * rr, gy + ph * R * 0.5 * rise, cz + Math.sin(a) * rr, 30 + hash(i + 53) * 40);
-          put(smoke, VOID, 0.55 * rise * Math.sin(ph * PI));
+            rr = R * (0.6 + hash(i + 52) * 0.38);
+          bb(cx + Math.cos(a) * rr, gy + ph * R * 0.45 * rise, cz + Math.sin(a) * rr, 30 + hash(i + 53) * 40);
+          put(smoke, VOID, 0.5 * rise * Math.sin(ph * PI));
         }
         for (let i = 0; i < 18; i++) {
           const a = (i / 18) * TAU + at * 1.2,
@@ -937,74 +1117,81 @@ export function createShadowFx() {
           bb(cx + Math.cos(a) * rr, A.y + 0.5 + ((at * 0.9 + i / 18) % 1) * 4, cz + Math.sin(a) * rr, 1.6);
           put(smoke, VOID, 0.85 * rise);
         }
-        // partikel tersedot ke inti dari seluruh kota
+        // partikel cahaya tersedot ke inti dari seluruh kota (makin cepat menjelang ledakan)
         for (let i = 0; i < 100; i++) {
           const a = hash(i) * TAU,
-            ph = (at * 0.5 + hash(i + 4)) % 1,
+            ph = (at * (0.5 + suck * 1.5) + hash(i + 4)) % 1,
             r = R * (1 - ph) * hash(i + 8);
-          bb(cx + Math.cos(a) * r, A.y + 6 + cK * 30 + (1 - ph) * hash(i + 2) * 60, cz + Math.sin(a) * r, 2.2);
+          bb(cx + Math.cos(a) * r, coreY + (1 - ph) * hash(i + 2) * 60, cz + Math.sin(a) * r, 2.2);
           put(glow, i % 3 ? AZ : AZL, ph * rise);
         }
         fire.visible = core.visible = stem.visible = cap.visible = capRing.visible = shock.visible = shock2.visible = scorch.visible = flash.visible = false;
       } else {
-        // setelah barier: ledakan NUKLIR biru berlapis
-        const bt = at - Q.dome,
-          bk = 1 - sstep(Q.blast - 0.6, Q.blast + Q.tail, bt);
+        // ===== DOOOM — ledakan atom biru-ungu TERKURUNG di dalam barier (gaya "I Am Atomic")
+        const bk = 1 - sstep(Q.blast - 0.6, Q.blast + Q.tail, bt);
         fire.visible = core.visible = shock.visible = shock2.visible = scorch.visible = flash.visible = true;
-        const fr = R * (0.15 + 0.85 * sstep(0, 0.9, bt));
-        fire.position.set(cx, gy + fr * 0.25 + bt * 18, cz);
+        cap.visible = false;
+        // bola api mengembang cepat memenuhi kubah, lalu tertahan dinding barier (tidak keluar sebelum barier pecah)
+        const fr = R * (0.06 + 0.86 * sstep(0, 0.55, bt) + 0.12 * shatter);
+        fire.position.set(cx, gy, cz);
         fire.scale.set(fr, fr * 0.8, fr);
         fireMat.uniforms["uT"]!.value = t;
-        fireMat.uniforms["uK"]!.value = bk;
-        // inti putih panas berdenyut
-        core.position.copy(fire.position);
-        core.scale.setScalar(fr * (0.38 + 0.05 * Math.sin(t * 20)));
-        (core.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - sstep(0.4, 2.2, bt));
-        const sh = Math.max(0, sstep(0.6, 2.4, bt));
+        fireMat.uniforms["uK"]!.value = bk * (0.75 - 0.3 * shatter);
+        core.position.set(cx, gy + fr * 0.12, cz);
+        core.scale.setScalar(fr * (0.42 + 0.05 * Math.sin(t * 22)));
+        (core.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - sstep(0.15, 1.2, bt));
+        // PILAR CAHAYA menembus langit dari pusat
+        const pil = sstep(0.0, 0.35, bt) * (1 - sstep(1.4, Q.blast + Q.tail, bt));
+        stem.visible = pil > 0.01;
         stem.position.set(cx, gy, cz);
-        stem.scale.set(R * 0.18, (60 + 200 * sh) * Math.max(0.01, sh), R * 0.18);
-        fireK(stem, t, sh * bk);
-        stem.visible = sh > 0.01;
-        cap.position.set(cx, gy + 60 + 200 * sh, cz);
-        cap.scale.setScalar(R * 0.55 * Math.max(0.01, sh));
-        fireK(cap, t, sh * bk);
-        cap.visible = sh > 0.01;
-        capRing.position.set(cx, gy + 40 + 150 * sh, cz);
-        capRing.scale.setScalar(R * (0.3 + 0.5 * sh));
-        fireK(capRing, t, sh * bk * 0.8);
-        capRing.visible = sh > 0.01;
-        const sr = R * (0.3 + 2.4 * sstep(0, 2.2, bt));
+        stem.scale.set(R * 0.07 * (1 + 0.3 * Math.sin(t * 9)), 900 * sstep(0, 0.4, bt) + 1, R * 0.07 * (1 + 0.3 * Math.sin(t * 9)));
+        fireK(stem, t, pil * 0.8);
+        // cincin api horizontal mengembang (Saturnus) di pinggang ledakan
+        const rk = sstep(0.05, 1.6, bt);
+        capRing.visible = rk > 0.01 && bk > 0.01;
+        capRing.position.set(cx, gy + R * 0.22, cz);
+        capRing.scale.setScalar(R * (0.4 + 1.4 * rk));
+        fireK(capRing, t, bk * (1 - rk) * 1.2);
+        // gelombang kejut di tanah — keluar dari barier begitu barier pecah
+        const sr = R * (0.85 + 1.9 * sstep(0.85, 2.6, bt));
         shock.position.set(cx, gy + 0.3, cz);
         shock.scale.setScalar(sr);
-        tint(shock, AZL, 1.4 * (1 - sstep(0.6, 2.6, bt)));
-        // cincin kejut biru tua kedua, sedikit tertinggal
-        const sr2 = R * (0.2 + 1.8 * sstep(0.15, 2.4, bt));
+        tint(shock, AZL, 1.5 * sstep(0.8, 1.0, bt) * (1 - sstep(1.6, 3.0, bt)));
+        const sr2 = R * (0.9 * sstep(0, 0.5, bt) + 1.4 * sstep(0.9, 2.9, bt));
         shock2.position.set(cx, gy + 0.5, cz);
-        shock2.scale.setScalar(sr2);
-        tint(shock2, AZ, 1.2 * (1 - sstep(0.8, 2.8, bt)));
-        // bekas mantra terbakar di tanah
+        shock2.scale.setScalar(Math.max(1, sr2));
+        tint(shock2, 0x6a3dff, 1.2 * (1 - sstep(1.2, 3.0, bt)));
         scorch.position.set(cx, gy + 0.02, cz);
         scorch.rotation.y = at * 0.1;
-        scorch.scale.setScalar(R * 0.7);
+        scorch.scale.setScalar(R * 0.75);
         tint(scorch, AZ, 0.6 * bk);
-        // kilat putih menyelimuti kamera sesaat
+        // kilat putih menyelimuti kamera tepat saat DOOOM
         flash.position.copy(cam);
         flash.scale.setScalar(20);
-        (flash.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - sstep(0, 0.45, bt));
-        // puing cahaya, percikan biru & sambaran ke atas
+        (flash.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - sstep(0, 0.28, bt));
+        // pecahan kristal barier beterbangan ke luar saat barier pecah
+        if (shatter > 0 && shatter < 1)
+          for (let i = 0; i < 120; i++) {
+            const a = hash(i + 200) * TAU,
+              el = hash(i + 201) * PI * 0.45,
+              d = R * (1 + shatter * (0.2 + hash(i + 202) * 0.5));
+            bb(cx + Math.cos(a) * Math.cos(el) * d, gy + Math.sin(el) * d * 0.82 - shatter * shatter * 40, cz + Math.sin(a) * Math.cos(el) * d, 5 + hash(i + 203) * 7);
+            put(glow, i % 3 ? AZL : 0x8f6dff, (1 - shatter) * 1.2);
+          }
+        // percikan & sambaran cahaya di dalam kubah
         for (let i = 0; i < 80; i++) {
           const a = hash(i) * TAU,
             sp = 0.4 + hash(i + 3) * 0.6,
-            d = fr * (0.6 + sp * 1.2 * sstep(0, 1.5, bt));
-          bb(cx + Math.cos(a) * d, gy + hash(i + 6) * fr * 1.2 + bt * 10, cz + Math.sin(a) * d, 6 + hash(i + 1) * 10);
-          put(glow, i % 4 ? AZ : WHITE, bk * 0.9);
+            d = fr * (0.5 + sp * 0.5 * sstep(0, 1.5, bt));
+          bb(cx + Math.cos(a) * d, gy + hash(i + 6) * fr * 0.7 + bt * 8, cz + Math.sin(a) * d, 6 + hash(i + 1) * 10);
+          put(glow, i % 4 ? AZ : 0x8f6dff, bk * 0.55);
         }
-        for (let i = 0; i < 24; i++) {
-          const a = (i / 24) * TAU;
-          o.position.set(cx + Math.cos(a) * fr * 0.5, gy, cz + Math.sin(a) * fr * 0.5);
-          o.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
-          o.scale.set(3, 260 * sstep(0, 0.6, bt), 3);
-          put(beam, i % 3 ? AZL : AZ, bk * (1 - sstep(0.4, 1.6, bt)));
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * TAU + bt * 0.3;
+          o.position.set(cx + Math.cos(a) * fr * 0.35, gy, cz + Math.sin(a) * fr * 0.35);
+          o.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3);
+          o.scale.set(3, 300 * sstep(0, 0.5, bt), 3);
+          put(beam, i % 3 ? AZL : 0x6a3dff, bk * (1 - sstep(0.3, 1.4, bt)));
         }
       }
     }
