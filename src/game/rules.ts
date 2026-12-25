@@ -1437,7 +1437,9 @@ export const FIRMAN_SHADOW = {
   /** Q Hundred Azure Threads — `n` benang digambar; DEF −70% selama `defDur` */
   //  REVISI v41: benang kini LASER biru tipis & PANJANG yang memancar ke SEGALA ARAH dari Firman (AoE 360°), jumlah
   //  dikurangi (`n` benang, panjang `len`); musuh yang tersentuh benang mana pun (lebar `w`) TERJERAT. `r` = jangkauan hit.
-  thread: { aim: 14, r: 30, n: 30, len: 30, w: 1.1, rise: 0.4, bind: 3, dmg: 520, dps: 160, tick: 0.5, defDown: 0.7, defDur: 8 },
+  /** REVISI v42: benang turun dari portal di LANGIT & naik dari sigil di TANAH (seperti rantai Firman) tersebar di area
+   *  radius r → AoE ke SEGALA SISI. len = tinggi portal langit. n = jumlah benang (dikurangi, lebih panjang & tipis). */
+  thread: { aim: 14, r: 30, n: 22, len: 16, w: 0.5, rise: 0.6, bind: 3, dmg: 520, dps: 160, tick: 0.5, defDown: 0.7, defDur: 8 },
   /** R Shadow Blink Thrust — tekan manual hingga `max`× dalam jendela `window` dtk sejak tusukan terakhir */
   stab: { max: 10, window: 2.4, range: 22, dmg: 420, last: 1500, gap: 0.12, iframe: 0.25 },
   /** T Sovereign of the Obsidian Night — `blink` = jarak dash-teleport; 8 jurus tebasan */
@@ -1451,7 +1453,8 @@ export const FIRMAN_SHADOW = {
   ult: { dome: 3, blast: 3.2, tail: 0.8, dmg: 100_000_000, r: 360 },
   /** REVISI v41 — C (Skill 5) "Abyssal Bloodthorn": genangan slime HITAM + sigil biru di tanah → DURI-DURI slime hitam
    *  menusuk TINGGI dari tanah (gelombang 1 di dalam `r`, gelombang 2 cincin luar sampai `r2`), darah menyembur, STUN. */
-  spike: { aim: 18, r: 8, r2: 13, rise: 0.5, rise2: 0.9, life: 2.4, dmg: 1800, dmg2: 900, stun: 1.4, n: 40, n2: 30, h: 7 },
+  /** REVISI v42: area LEBIH LUAS (11 → 19) + duri raksasa di tengah & 6 duri besar bermahkota */
+  spike: { aim: 18, r: 11, r2: 19, rise: 0.5, rise2: 0.85, life: 2.8, dmg: 1800, dmg2: 900, stun: 1.4, n: 60, n2: 70, h: 9 },
   cd: { e: 6, q: 14, r: 12, t: 22, f: 30, c: 10 },
   fly: { climb: 14, max: 140, roofPad: 0.05 },
 };
