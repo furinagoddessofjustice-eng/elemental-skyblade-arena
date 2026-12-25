@@ -1907,8 +1907,9 @@ export function createShadowFx() {
         climb = sstep(D * 0.3, D * 0.78, at), // corak merambat ke puncak
         charge = sstep(D * 0.62, D - 0.05, at), // "mau meledak"
         // REVISI v44: barier PECAH SEKETIKA saat DUAR (dulu bertahan ±2 dtk sampai ledakan selesai)
-        hold = pre ? 1 : 1 - sstep(0, 0.22, bt),
-        brk = pre ? 0 : sstep(0, 0.22, bt);
+        // REVISI v46: pecah barier sedikit lebih LEMBUT (0,22 → 0,32 dtk) → transisi kubah → ledakan mulus, tidak "tersentak"
+        hold = pre ? 1 : 1 - sstep(0, 0.32, bt),
+        brk = pre ? 0 : sstep(0, 0.32, bt);
       const front = pre ? Math.min(2.1, spread * 1.02 + climb * 1.08) : 2.1;
       // pembengkakan kecil kubah saat plasma menekan dari dalam
       const bulge = pre ? 1 - 0.015 * charge : 1 + 0.05 * sstep(0, 0.5, bt);
@@ -2066,9 +2067,12 @@ export function createShadowFx() {
         // ===== DOOOM — plasma memenuhi kurungan barier, pilar cahaya raksasa, barier pecah
         // REVISI v45: ledakan DIPERSINGKAT (5,8 → 3,4 dtk) — seluruh kurva lama berjalan di waktu ternormalisasi `bs`
         //  sehingga urutannya sama tapi lebih padat & bertenaga; ekor redup setelah ledakan jauh lebih singkat
+        //  REVISI v46: ledakan dipersingkat LAGI 1 dtk (3,4 → 2,4 dtk). Supaya tetap mulus: pengembangan plasma memakai
+        //  kurva ease-out lebih panjang, kilat & pecah barier dihitung dengan waktu NYATA (tidak ikut dipercepat), dan
+        //  peredupan akhir memakai rentang lebih lebar sehingga ledakan memudar lembut, bukan hilang mendadak.
         const bs = bt * (5.8 / T2);
-        const bk = 1 - sstep(4.9, 5.8, bs);
-        const eo = 1 - Math.pow(1 - sstep(0, 0.6, bs), 3);
+        const bk = 1 - sstep(4.3, 5.8, bs);
+        const eo = 1 - Math.pow(1 - sstep(0, 0.95, bs), 3);
         // plasma tertahan di dalam kubah (bentuk kubah, bukan jamur); setelah barier pecah sedikit mengembang & meredup
         const pr = R * (0.06 + 0.9 * eo + 0.12 * brk);
         // REVISI v45: SATU lapis ledakan saja — gumpalan plasma kedua (lebih kecil, melayang di tengah kolom) dihapus
@@ -2084,9 +2088,10 @@ export function createShadowFx() {
         // REVISI v44: barier pecah → plasma MENJULANG KE ATAS selebar barier (kolom nuklir), bukan tertahan di kubah
         const upK = 1 - Math.pow(1 - sstep(0, 2.6, bs), 2);
         fire.position.set(cx, gy, cz);
-        fire.scale.set(pr * (1 - 0.15 * upK), pr * (0.8 + 2.6 * upK), pr * (1 - 0.15 * upK));
+        // REVISI v46: kolom plasma lebih TEBAL & PADAT (lebih lebar, lebih terang)
+        fire.scale.set(pr * (1.14 - 0.1 * upK), pr * (0.85 + 2.7 * upK), pr * (1.14 - 0.1 * upK));
         fireMat.uniforms["uT"]!.value = t;
-        fireMat.uniforms["uK"]!.value = bk * (0.9 - 0.25 * brk);
+        fireMat.uniforms["uK"]!.value = bk * (1.08 - 0.2 * brk);
         fireMat.uniforms["uHot"]!.value = 0.8 - 0.45 * sstep(0.3, 2.6, bs);
         core.position.set(cx, gy + pr * 0.18, cz);
         core.scale.setScalar(pr * (0.12 + 0.01 * Math.sin(t * 22)));
@@ -2096,7 +2101,7 @@ export function createShadowFx() {
         pillar2.visible = false; // REVISI v45: inti tipis kedua dihapus → satu kolom cahaya utuh
         // REVISI v44: LEDAKAN KE ATAS SELUAS BARIER — kolom cahaya lebar = jari-jari barier, menjulang dari tanah ke langit
         //  (tinggi tumbuh cepat), inti terang di tengah; bertahan lebih lama lalu meredup
-        const pw = R * (0.25 + 0.72 * eo) * (1 - 0.18 * sstep(2.5, T2, bs));
+        const pw = R * (0.3 + 0.8 * eo) * (1 - 0.18 * sstep(2.5, 5.8, bs));
         const ph = 80 + 2700 * (1 - Math.pow(1 - sstep(0, 1.1, bs), 3));
         pillar.position.set(cx, gy, cz);
         pillar.scale.set(pw, ph, pw);
@@ -2121,7 +2126,8 @@ export function createShadowFx() {
         // KILAT PUTIH membutakan tepat saat DOOOM
         flash.position.copy(cam);
         flash.scale.setScalar(20);
-        (flash.material as THREE.MeshBasicMaterial).opacity = 1.0 * (1 - sstep(0, 0.45, bs));
+        // REVISI v46: kilat memudar dalam 0,42 dtk nyata (dulu ±0,19 dtk) → tidak menyilaukan-lalu-hilang mendadak
+        (flash.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - sstep(0, 0.42, bt));
         // petir plasma menjalar di permukaan kurungan
         if (hold > 0.05)
           for (let i = 0; i < 26; i++) {
@@ -2180,8 +2186,8 @@ export function createShadowFx() {
           );
           put(smoke, i % 3 ? 0x2a3f8a : 0x1a2a6a, 0.85 * bk * sstep(0.05, 0.5, bs));
         }
-        // pendar volume di dalam kurungan (biru kobalt & ungu)
-        for (let i = 0; i < 50; i++) {
+        // pendar volume di dalam kurungan (biru kobalt & ungu) — REVISI v46: 50 → 110 gumpalan, lebih pekat & tebal
+        for (let i = 0; i < 110; i++) {
           const a = hash(i + 300) * TAU,
             el = hash(i + 301) * 1.3,
             d = pr * (0.4 + hash(i + 302) * 0.55);
@@ -2189,9 +2195,9 @@ export function createShadowFx() {
             cx + Math.cos(a) * Math.cos(el) * d,
             gy + Math.sin(el) * d * 0.8,
             cz + Math.sin(a) * Math.cos(el) * d,
-            50 + hash(i + 304) * 60,
+            60 + hash(i + 304) * 75,
           );
-          put(glow, i % 3 ? 0x2d5bff : 0x7a4dff, 0.28 * bk);
+          put(glow, i % 3 ? 0x2d5bff : i % 2 ? 0x7a4dff : AZL, 0.38 * bk);
         }
         // REVISI v44: semburan cahaya MELESAT KE ATAS di seluruh luas barier (garis panjang tegak) + percikan
         for (let i = 0; i < 160; i++) {
@@ -2216,29 +2222,49 @@ export function createShadowFx() {
           o.scale.setScalar(R * (0.9 + 0.35 * u));
           put(ring, i % 2 ? AZL : 0x5f8cff, 1.6 * Math.sin(u * PI) * bk);
         }
-        // REVISI v45: ANGIN RADIASI — sapuan angin mendatar yang melesat keluar dari kaki ledakan (garis-garis angin
-        //  memanjang searah radial), dinding debu rendah yang terdorong jauh, dan 3 cincin gelombang udara tipis berurutan
-        for (let i = 0; i < 120; i++) {
+        // REVISI v46: HEMBUSAN ANGIN DI KAKI LEDAKAN (dipertegas) — (1) ratusan garis angin mendatar menyapu RENDAH
+        //  menyusuri tanah keluar dari pangkal kolom, (2) pusaran angin: sapuan melengkung yang berputar sambil melebar,
+        //  (3) dinding debu-angin rendah bergulung didorong menjauh. Semuanya lahir SEKETIKA saat DUAR → terasa dorongannya.
+        for (let i = 0; i < 220; i++) {
           const a = hash(i + 1200) * TAU,
-            off = hash(i + 1201) * 0.9,
-            w = sstep(off, off + 1.5, bs);
+            off = hash(i + 1201) * 0.7,
+            w = sstep(off, off + 1.6, bs);
           if (w <= 0.001 || w >= 0.999) continue;
-          const d = R * (0.85 + 2.6 * w),
-            L = 40 + hash(i + 1202) * 110,
-            yy = gy + 2 + hash(i + 1203) * 26 * (1 - w * 0.6);
+          const d = R * (0.7 + 2.8 * w),
+            L = 60 + hash(i + 1202) * 150,
+            yy = gy + 0.8 + hash(i + 1203) * (i % 3 ? 7 : 20) * (1 - w * 0.5);
           o.position.set(cx + Math.cos(a) * d, yy, cz + Math.sin(a) * d);
-          v.set(Math.cos(a), 0, Math.sin(a));
-          q.setFromUnitVectors(Y1, v);
+          v.set(Math.cos(a), 0.04, Math.sin(a));
+          q.setFromUnitVectors(Y1, v.normalize());
           o.quaternion.copy(q);
-          o.scale.set(1.6 + hash(i + 1204) * 2.4, L, 1.6 + hash(i + 1204) * 2.4);
-          put(thread, i % 3 ? AZL : WHITE, 0.7 * Math.sin(w * PI) * bk);
+          o.scale.set(1.4 + hash(i + 1204) * 2.6, L, 1.4 + hash(i + 1204) * 2.6);
+          put(thread, i % 4 ? AZL : WHITE, 0.95 * Math.sin(w * PI) * bk);
         }
-        for (let i = 0; i < 64; i++) {
-          const a = (i / 64) * TAU + hash(i + 1300) * 0.1,
-            w = sstep(0.05, 1.9, bs),
-            d = R * (1 + 2.3 * w) * (0.92 + hash(i + 1301) * 0.16);
-          bb(cx + Math.cos(a) * d, gy + 8 + hash(i + 1302) * 14, cz + Math.sin(a) * d, 70 + hash(i + 1303) * 60, 30 + hash(i + 1304) * 25);
-          put(smoke, i % 2 ? 0x22356f : 0x2f4c95, 0.7 * Math.sin(w * PI) * bk);
+        for (let i = 0; i < 40; i++) {
+          const off = hash(i + 1250) * 0.6,
+            w = sstep(off, off + 1.9, bs);
+          if (w <= 0.001 || w >= 0.999) continue;
+          const a0 = hash(i + 1251) * TAU + w * 1.3,
+            rr = R * (0.85 + 2.2 * w) * (0.9 + hash(i + 1252) * 0.2),
+            yy = gy + 1.5 + hash(i + 1253) * 9;
+          for (let k = 0; k < 5; k++) {
+            const a1 = a0 + k * 0.07, a2 = a1 + 0.07, r1 = rr * (1 + k * 0.012), r2 = rr * (1 + (k + 1) * 0.012);
+            const x0 = cx + Math.cos(a1) * r1, z0 = cz + Math.sin(a1) * r1, x1 = cx + Math.cos(a2) * r2, z1 = cz + Math.sin(a2) * r2;
+            const dx = x1 - x0, dz = z1 - z0, SL = Math.hypot(dx, dz) || 1;
+            v.set(dx / SL, 0, dz / SL);
+            q.setFromUnitVectors(Y1, v);
+            o.position.set(x0, yy, z0);
+            o.quaternion.copy(q);
+            o.scale.set(2.2 * (1 - k * 0.15), SL * 1.05, 2.2 * (1 - k * 0.15));
+            put(thread, k % 2 ? AZL : WHITE, 0.8 * Math.sin(w * PI) * bk * (1 - k * 0.12));
+          }
+        }
+        for (let i = 0; i < 110; i++) {
+          const a = (i / 110) * TAU + hash(i + 1300) * 0.08,
+            w = sstep(0.02, 2.0, bs),
+            d = R * (0.95 + 2.4 * w) * (0.9 + hash(i + 1301) * 0.2);
+          bb(cx + Math.cos(a) * d, gy + 5 + hash(i + 1302) * 10, cz + Math.sin(a) * d, 80 + hash(i + 1303) * 70, 26 + hash(i + 1304) * 22);
+          put(smoke, i % 3 ? 0x2f4c95 : i % 2 ? 0x22356f : 0x6f8cc8, 0.75 * Math.sin(w * PI) * bk);
         }
         for (let i = 0; i < 3; i++) {
           const u = sstep(i * 0.35, i * 0.35 + 1.7, bs);
