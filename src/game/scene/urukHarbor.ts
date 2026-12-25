@@ -16,6 +16,7 @@ import { addFire, merge, put, rng, triGeo } from "./oasisKit";
 import * as W from "../urukWorld";
 import { civicView } from "../urukCivic";
 import { jobOpen, lightsOn } from "../urukSchedule";
+import { sailCrew } from "./urukSailors";
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -214,6 +215,7 @@ export function fishingBoatGeo(withCargo = true, deck = false) {
 
 /** REVISI v35: PERAHU LAYAR (felucca) Eufrat — lambung papan 2 lapis + tiang + layar segitiga + 2 awak (juru mudi di
  *  buritan memegang kemudi, awak di tiang memegang tali layar) + lentera buritan. Sumbu panjang = z (haluan +z). */
+const SAIL_CREW_LEGACY = false;
 export function sailBoatGeo(crew = true) {
   const L: THREE.BufferGeometry[] = [];
   const HULL = 0x6a4428;
@@ -241,7 +243,8 @@ export function sailBoatGeo(crew = true) {
   // lentera buritan
   put(L, cyl(0.05, 0.05, 1.6, 5), 0x3a2a1a, [0.5, 1.2, -3.3]);
   put(L, cyl(0.15, 0.12, 0.32, 8), 0xd89a3a, [0.5, 2.1, -3.3]);
-  if (crew) {
+  // REVISI v50: awak berbentuk orang kini dipasang terpisah lewat sailCrew() (urukSailors.ts) — model lama dimatikan
+  if (crew && SAIL_CREW_LEGACY) {
     crewInto(L, [0, 0.45, -3.2], 0, 2, 0x8a5a38, 0xe8dcc0, 0xa83a2a); // juru mudi memegang kemudi
     crewInto(L, [0.45, 0.45, 1.3], -0.5, 2, 0x9a6a44, 0xd8c8a0, 0x2a5aa0); // awak menarik tali layar
     crewInto(L, [-0.45, 0.45, -0.8], PI / 2, 1, 0xa87850, 0xc8b890, 0x2a5aa0); // penumpang duduk
@@ -522,6 +525,7 @@ export function buildHarbor(group: THREE.Group, anim: ((t: number) => void)[]) {
     { u: H.rb + 9.5, t: 22.8, yaw: YAW + PI, sail: true },
   ].map((b, i) => {
     const m = new THREE.Mesh(b.sail ? sg : bg, bm);
+    if (b.sail) m.add(sailCrew()); // REVISI v50: awak perahu layar berbentuk orang
     const [x, , z] = Q(b.u, b.t, 0);
     m.position.set(x, -0.62, z);
     m.rotation.y = b.yaw;
