@@ -105,7 +105,7 @@ describe("Firman Shadow of Vanitas", () => {
     expect(withDown / normal).toBeGreaterThan(2.8);
     expect(g.firman.shadow!.blood.length).toBeGreaterThan(0);
   });
-  it("Q threads (v41) are long radial lasers: enemies on every side get bound, not just one", () => {
+  it("Q threads (v42) fall from the sky & rise from the ground across the whole area: enemies on every side get bound", () => {
     const { g, input } = arena();
     const es = g.enemies.slice(0, 4);
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -115,13 +115,18 @@ describe("Firman Shadow of Vanitas", () => {
     press(g, input, "burst");
     run(g, input, FIRMAN_SHADOW.thread.rise + 0.1);
     const ids = g.firman.shadow!.threads!.ids;
-    expect(es.filter((e) => ids.includes(e.id)).length).toBeGreaterThanOrEqual(3);
-    expect(FIRMAN_SHADOW.thread.len).toBeGreaterThanOrEqual(25);
+    expect(es.filter((e) => ids.includes(e.id)).length).toBe(4);
+    const pts = g.firman.shadow!.threads!.pts!;
+    expect(pts.length).toBe(FIRMAN_SHADOW.thread.n);
+    expect(pts.some((q) => q.up) && pts.some((q) => !q.up)).toBe(true);
+    // benang diarahkan tepat ke musuh
+    for (const e of es) expect(pts.some((q) => Math.hypot(q.x - e.x, q.z - e.z) < 1.5)).toBe(true);
   });
   it("C Abyssal Bloodthorn: dark slime spikes erupt in an AoE, damage + root enemies, then cooldown", () => {
     const { g, input } = arena();
     const e = g.enemies[0]!;
     e.x = g.p.x; e.z = g.p.z + 8; e.freezeT = 0;
+    expect(FIRMAN_SHADOW.spike.r2).toBeGreaterThanOrEqual(18);
     press(g, input, "shadow");
     run(g, input, FIRMAN_SHADOW.morph + 0.1);
     press(g, input, "skill5");
