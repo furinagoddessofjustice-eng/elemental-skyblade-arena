@@ -574,29 +574,56 @@ function mapRiver(sc: (x: number, z: number) => [number, number]) {
 /** REVISI v27: dialog NPC & judul zona hanya tampil SEKILAS (±1.6 dtk lalu memudar & hilang). Kalimat dari NPC yang
  *  sama (nama sebelum ":") tidak muncul lagi sebelum 30 dtk — dulu kalimat berganti tiap 6 dtk sehingga teks terus
  *  muncul ulang selama pemain berdiri di dekat NPC. */
-function useBriefTalk(text: string | null | undefined, hold = 1600, again = 30000) {
+/** REVISI v46 — BUG DIALOG NYANGKUT: dulu timer "sembunyikan" dibatalkan oleh cleanup efek setiap kali teks BERGANTI
+ *  (kalimat NPC berganti tiap 6 dtk) atau KOSONG (pemain menjauh). Kalimat baru dari pembicara yang sama lalu ditolak
+ *  oleh jeda ulang 30 dtk → dialog lama tidak pernah disembunyikan dan terus menempel di layar walau NPC ditinggal pergi.
+ *  Kini timer disimpan di ref (tidak ikut dibatalkan saat teks berganti), dialog LANGSUNG memudar saat pemain keluar
+ *  jangkauan bicara / teks berganti ke kalimat yang sedang jeda, dan tetap selalu hilang sendiri setelah `hold`. */
+export function useBriefTalk(text: string | null | undefined, hold = 1600, again = 30000) {
   const [shown, setShown] = useState<{ text: string; on: boolean } | null>(null);
   const last = useRef<Map<string, number>>(new Map());
+  const timers = useRef<number[]>([]);
+  const clear = () => {
+    for (const id of timers.current) window.clearTimeout(id);
+    timers.current = [];
+  };
+  /** pudarkan dialog yang sedang tampil lalu lepas dari DOM */
+  const fadeOut = () => {
+    clear();
+    setShown((v) => (v ? { text: v.text, on: false } : v));
+    timers.current.push(window.setTimeout(() => setShown(null), 500));
+  };
+  useEffect(() => () => clear(), []);
   useEffect(() => {
-    if (!text) return;
+    if (!text) {
+      // pemain menjauh / pembicara hilang → dialog ikut hilang
+      fadeOut();
+      return;
+    }
     const key = text.split(":")[0]!.slice(0, 40);
     const now = performance.now();
     const prev = last.current.get(key);
-    if (prev !== undefined && now - prev < again) return;
+    if (prev !== undefined && now - prev < again) {
+      // kalimat ini sedang jeda: jangan tampilkan ulang, dan jangan biarkan kalimat lama menempel
+      setShown((v) => {
+        if (v && v.text !== text && v.on) {
+          clear();
+          timers.current.push(window.setTimeout(() => setShown(null), 500));
+          return { text: v.text, on: false };
+        }
+        return v;
+      });
+      return;
+    }
     last.current.set(key, now);
+    clear();
     setShown({ text, on: true });
-    const a = window.setTimeout(
-      () => setShown((v) => (v && v.text === text ? { text, on: false } : v)),
-      hold,
+    timers.current.push(
+      window.setTimeout(() => setShown((v) => (v && v.text === text ? { text, on: false } : v)), hold),
+      window.setTimeout(() => setShown((v) => (v && v.text === text ? null : v)), hold + 500),
     );
-    const b = window.setTimeout(
-      () => setShown((v) => (v && v.text === text ? null : v)),
-      hold + 500,
-    );
-    return () => {
-      window.clearTimeout(a);
-      window.clearTimeout(b);
-    };
+    // sengaja TANPA cleanup di sini: timer sembunyi harus tetap berjalan walau teks berganti
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, hold, again]);
   return shown;
 }
