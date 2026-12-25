@@ -80,7 +80,6 @@ import {
   FIRMAN_HERO,
   FIRMAN_SHADOW,
   shadowHourOk,
-  shadowThreadAngle,
   REACTION_LABEL,
   XBAL,
   XBAL_HERO,
@@ -973,7 +972,7 @@ export interface ShadowState {
   /** E Blink: Backstab — menghilang di (ox,oz) → muncul di belakang target (bx,bz) → tebas punggung */
   blink: { t: number; tid: number; ox: number; oz: number; bx: number; bz: number; yaw: number; done: boolean } | null;
   /** Q Hundred Azure Threads: ratusan benang biru dari titik (x,z) */
-  threads: { t: number; x: number; z: number; ids: number[]; tick: number; hit: boolean; a0?: number } | null;
+  threads: { t: number; x: number; z: number; ids: number[]; tick: number; hit: boolean; a0?: number; pts?: { x: number; z: number; up: boolean; d: number }[] } | null;
   /** REVISI v41 — C Abyssal Bloodthorn: duri slime hitam dari tanah di (x,z); w1/w2 = gelombang sudah mengenai */
   spikes?: { t: number; x: number; z: number; ids: number[]; w1: boolean; w2: boolean; seed: number } | null;
   /** jeda skill C */
@@ -6466,28 +6465,30 @@ function shadowBlink(g: Game, h: Game["heroes"][number]) {
  *  musuh yang tersentuh benang mana pun terjerat (root/bind), DEF −70%, darah. */
 function shadowThreads(g: Game, h: Game["heroes"][number]) {
   const S = g.firman.shadow!,
-    p = g.p;
+    p = g.p,
+    Q = SH.thread;
   h.qCd = SH.cd.q;
-  S.threads = { t: 0, x: p.x, z: p.z, ids: [], tick: 0, hit: false, a0: Math.random() * Math.PI * 2 };
+  // REVISI v42: titik benang — diutamakan TEPAT di musuh (dekat dulu), sisanya menyebar merata (spiral emas) di area
+  const a0 = Math.random() * Math.PI * 2;
+  const foes = g.enemies
+    .filter((e) => !e.dead && e.spawnT <= 0 && d2(p.x, p.z, e.x, e.z) <= (Q.r + e.r) ** 2)
+    .sort((a, b) => d2(p.x, p.z, a.x, a.z) - d2(p.x, p.z, b.x, b.z))
+    .slice(0, Math.floor(Q.n * 0.6));
+  const pts: { x: number; z: number; up: boolean; d: number }[] = foes.map((e, i) => ({
+    x: e.x + (Math.random() - 0.5) * e.r * 0.5,
+    z: e.z + (Math.random() - 0.5) * e.r * 0.5,
+    up: i % 2 === 1,
+    d: 0.04 + i * 0.018,
+  }));
+  for (let i = pts.length; i < Q.n; i++) {
+    const a = a0 + i * 2.39996,
+      rr = Q.r * (0.12 + 0.85 * Math.sqrt((i + 0.5) / Q.n));
+    pts.push({ x: p.x + Math.sin(a) * rr, z: p.z + Math.cos(a) * rr, up: i % 2 === 1, d: 0.05 + Math.random() * 0.3 });
+  }
+  S.threads = { t: 0, x: p.x, z: p.z, ids: [], tick: 0, hit: false, a0, pts };
   p.castT = Math.max(p.castT, 0.55);
   sfx(g, "firman_page");
   sfx(g, "shadow_thread");
-}
-/** jarak terdekat musuh ke salah satu benang (garis lurus dari pusat sepanjang `len`) */
-function threadDist(b: NonNullable<ShadowState["threads"]>, x: number, z: number) {
-  const Q = SH.thread,
-    dx = x - b.x,
-    dz = z - b.z;
-  let best = 1e9;
-  for (let i = 0; i < Q.n; i++) {
-    const a = shadowThreadAngle(b.a0 ?? 0, i),
-      ux = Math.sin(a),
-      uz = Math.cos(a);
-    const t = Math.max(0, Math.min(Q.len, dx * ux + dz * uz));
-    const d = Math.hypot(dx - ux * t, dz - uz * t);
-    if (d < best) best = d;
-  }
-  return best;
 }
 /** C "Abyssal Bloodthorn" (REVISI v41): duri-duri slime hitam menusuk tinggi dari tanah di titik target. */
 function shadowSpikes(g: Game) {
@@ -6645,7 +6646,7 @@ function shadowUpdate(g: Game, dt: number) {
     if (!b.hit && b.t >= Q.rise) {
       b.hit = true;
       for (const e of g.enemies) {
-        if (e.dead || e.spawnT > 0 || d2(b.x, b.z, e.x, e.z) > (Q.len + e.r) ** 2 || threadDist(b, e.x, e.z) > Q.w + e.r) continue;
+        if (e.dead || e.spawnT > 0 || d2(b.x, b.z, e.x, e.z) > (Q.r + e.r) ** 2) continue; // v42: AoE seluruh area
         b.ids.push(e.id);
         e.bindT = Math.max(e.bindT, Q.bind);
         e.wind = 0;
