@@ -1418,6 +1418,7 @@ export const FIRMAN = {
  *  - R (Skill 3) "Shadow Blink Thrust": tusukan bayangan — tiap TEKAN = 1 teleport + tusukan (MANUAL, maks 10×).
  *  - T (Skill 4) "Sovereign of the Obsidian Night": 15 dtk — dash jadi TELEPORT, aura bayangan, tebasan menguat &
  *    PASTI KRITIKAL, 8 jurus tebasan baru (hitam pekat + aura biru), darah.
+ *  - C (Skill 5) "Abyssal Bloodthorn": duri slime hitam menusuk tinggi dari tanah (AoE), aura biru, darah, stun.
  *  - F ULTIMATE "I Am... Obsidian Blue Atomic": barier biru-hitam MELEBIHI LUAS Uruk (3 dtk, dengung barier raksasa)
  *    → ledakan nuklir biru (BOOM), 100.000.000 TRUE DAMAGE.
  */
@@ -1434,7 +1435,9 @@ export const FIRMAN_SHADOW = {
   /** E Blink: Backstab — `delay` = lama kedipan (menghilang) sebelum muncul di belakang */
   blink: { range: 22, delay: 0.1, back: 1.7, dmg: 1600, knock: 9, knockBoss: 2.5, stun: 1, iframe: 0.6, cleave: 3.2, rec: 0.42 },
   /** Q Hundred Azure Threads — `n` benang digambar; DEF −70% selama `defDur` */
-  thread: { aim: 14, r: 9, n: 220, rise: 0.4, bind: 3, dmg: 520, dps: 160, tick: 0.5, defDown: 0.7, defDur: 8 },
+  //  REVISI v41: benang kini LASER biru tipis & PANJANG yang memancar ke SEGALA ARAH dari Firman (AoE 360°), jumlah
+  //  dikurangi (`n` benang, panjang `len`); musuh yang tersentuh benang mana pun (lebar `w`) TERJERAT. `r` = jangkauan hit.
+  thread: { aim: 14, r: 30, n: 30, len: 30, w: 1.1, rise: 0.4, bind: 3, dmg: 520, dps: 160, tick: 0.5, defDown: 0.7, defDur: 8 },
   /** R Shadow Blink Thrust — tekan manual hingga `max`× dalam jendela `window` dtk sejak tusukan terakhir */
   stab: { max: 10, window: 2.4, range: 22, dmg: 420, last: 1500, gap: 0.12, iframe: 0.25 },
   /** T Sovereign of the Obsidian Night — `blink` = jarak dash-teleport; 8 jurus tebasan */
@@ -1446,10 +1449,13 @@ export const FIRMAN_SHADOW = {
   },
   /** ULTIMATE I Am... Obsidian Blue Atomic — barier `dome` dtk lalu ledakan; r > tembok Uruk (230) */
   ult: { dome: 3, blast: 3.2, tail: 0.8, dmg: 100_000_000, r: 360 },
-  cd: { e: 6, q: 14, r: 12, t: 22, f: 30 },
+  /** REVISI v41 — C (Skill 5) "Abyssal Bloodthorn": genangan slime HITAM + sigil biru di tanah → DURI-DURI slime hitam
+   *  menusuk TINGGI dari tanah (gelombang 1 di dalam `r`, gelombang 2 cincin luar sampai `r2`), darah menyembur, STUN. */
+  spike: { aim: 18, r: 8, r2: 13, rise: 0.5, rise2: 0.9, life: 2.4, dmg: 1800, dmg2: 900, stun: 1.4, n: 40, n2: 30, h: 7 },
+  cd: { e: 6, q: 14, r: 12, t: 22, f: 30, c: 10 },
   fly: { climb: 14, max: 140, roofPad: 0.05 },
 };
-/** nama skill per TOMBOL (E · Q · R · T · F) */
+/** nama skill per TOMBOL (E · Q · R · T · C · F) */
 export const FIRMAN_SHADOW_NAMES = {
   atk: "Obsidian Shadow Arts",
   passive: "Dual Gaze",
@@ -1457,8 +1463,15 @@ export const FIRMAN_SHADOW_NAMES = {
   q: "Hundred Azure Threads",
   r: "Shadow Blink Thrust",
   t: "Sovereign of the Obsidian Night",
+  c: "Abyssal Bloodthorn",
   f: "I Am... Obsidian Blue Atomic",
 };
+/** REVISI v41: sudut benang Q ke-i (bidang XZ) — dipakai engine (hit) & shadowFx (gambar) supaya selalu sama */
+export function shadowThreadAngle(a0: number, i: number) {
+  const n = FIRMAN_SHADOW.thread.n,
+    j = Math.sin(i * 91.7 + 7.3) * 43758.5453;
+  return a0 + (i / n) * Math.PI * 2 + (j - Math.floor(j) - 0.5) * ((Math.PI * 2) / n) * 0.7;
+}
 /** jam game boleh berubah wujud? (17.00–05.00) */
 export function shadowHourOk(hour: number) {
   const h = ((hour % 24) + 24) % 24;
