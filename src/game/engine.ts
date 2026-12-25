@@ -2573,7 +2573,7 @@ function doAttack(g: Game) {
       ? g.gilEaKey
         ? GIL_EA.steps
         : GIL_ATK.steps
-      : g.active === FIRMAN_HERO && !!g.firman.shadow?.on && g.firman.shadow.odT > 0
+      : g.active === FIRMAN_HERO && !!g.firman.shadow?.on
         ? 8
         : g.active === FIRMAN_HERO && g.firman.swordT > 0
         ? FIRMAN.sword.steps
@@ -6335,7 +6335,7 @@ function shadowSpot(g: Game, x: number, z: number, fx: number, fz: number) {
 function shadowBleed(g: Game, e: Enemy, yaw: number, n: number, big = false) {
   const S = g.firman.shadow!;
   S.blood.push({ x: e.x, y: e.kind === 2 ? 2.2 : 1.1, z: e.z, yaw, t: 0, n, big });
-  if (S.blood.length > 28) S.blood.splice(0, S.blood.length - 28);
+  if (S.blood.length > 36) S.blood.splice(0, S.blood.length - 36);
 }
 function shadowTele(g: Game, ox: number, oz: number, x: number, z: number) {
   const S = g.firman.shadow!;
@@ -6392,26 +6392,23 @@ function shadowAttack(g: Game, s: number) {
     if (S.slashes.length > 24) S.slashes.shift();
     return O.dur8[k as 0] ?? 0.28;
   }
-  const k = s % 4;
-  const dmg = A.dmg[k as 0 | 1 | 2 | 3] ?? A.dmg[0];
-  const reach = k === 3 ? A.waveLen : A.range;
-  faceTarget(g, reach + 2);
+  // REVISI v47 — serangan dasar wujud bayangan DIROMBAK seperti jurus Sovereign (mode aura): 8 jurus dengan senjata
+  //  slime yang berganti — pedang (1–2), tombak menusuk (3), SABIT menuai + gelombang Kitab Vanitas & Dual Gaze (4),
+  //  putaran TOYA (5), sabit naik (6), tusukan tombak (7), hujaman pedang + gelombang + Dual Gaze (8).
+  //  Lebih lemah dari mode Sovereign (tanpa kritikal pasti & pengali), darah memercik di tiap kena.
+  const k = s % 8;
+  const dmg = A.dmg[k as 0] ?? A.dmg[0];
+  const wave = k === 3 || k === 7;
+  faceTarget(g, (wave ? A.waveLen : A.range) + 2);
   const fx = Math.sin(p.yaw),
     fz = Math.cos(p.yaw);
-  if (k < 3) {
-    meleeArc(g, A.range, A.half, dmg, SHADOW_HIT);
-    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k, r: A.range });
-    if (!g.explore) {
-      p.x += fx * 0.45;
-      p.z += fz * 0.45;
-    }
-    sfx(g, "shadow_slash");
-  } else {
-    // gelombang energi dari Kitab Vanitas + mata menyala biru
-    const len = A.waveLen;
+  const before = g.enemies.map((e) => e.hitT);
+  if (k === 4) areaDamage(g, p.x, p.z, A.range * 0.85, dmg, SHADOW_HIT); // putaran toya
+  else meleeArc(g, k === 2 || k === 6 ? A.range * 1.15 : A.range, k === 2 || k === 6 ? 0.5 : k === 3 ? A.half * 1.25 : A.half, dmg, SHADOW_HIT);
+  if (wave) {
+    const len = A.waveLen * (k === 7 ? 1.25 : 1);
     const ex = p.x + fx * len,
       ez = p.z + fz * len;
-    meleeArc(g, A.range, 0.5, dmg, SHADOW_HIT);
     lineDamage(g, p.x, p.z, ex, ez, A.waveW, dmg * 0.85, { ...SHADOW_HIT, reaction: false });
     for (const e of g.enemies) {
       if (e.dead || e.hitT < 0.1499) continue;
@@ -6420,14 +6417,21 @@ function shadowAttack(g: Game, s: number) {
     }
     S.gazeT = 0;
     S.waves.push({ x: p.x, z: p.z, yaw: p.yaw, t: 0, len, od: false });
-    S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 3, r: len });
-    g.shake = Math.max(g.shake, 0.22);
     sfx(g, "firman_page");
-    sfx(g, "shadow_slash");
+    g.shake = Math.max(g.shake, k === 7 ? 0.3 : 0.2);
   }
+  g.enemies.forEach((e, i) => {
+    if (!e.dead && e.hitT > (before[i] ?? 0) + 1e-6) shadowBleed(g, e, p.yaw, k === 7 ? 12 : 7, k === 7);
+  });
+  S.slashes.push({ x: p.x, y: p.y + 1.1, z: p.z, yaw: p.yaw, t: 0, k: 10 + k, r: wave ? A.range * 1.05 : A.range });
+  if (!g.explore && k !== 4) {
+    p.x += fx * (k === 2 || k === 6 ? 0.9 : 0.4);
+    p.z += fz * (k === 2 || k === 6 ? 0.9 : 0.4);
+  }
+  sfx(g, k === 7 ? "shadow_heavy" : "shadow_slash");
   if (S.waves.length > 10) S.waves.shift();
   if (S.slashes.length > 24) S.slashes.shift();
-  return A.dur[k as 0 | 1 | 2 | 3] ?? 0.3;
+  return A.dur[k as 0] ?? 0.3;
 }
 /** E "Blink: Backstab": menghilang secepat kedipan mata → muncul di BELAKANG musuh → tebas punggung (darah),
  *  musuh terpental jauh & STUN 1 detik. */
@@ -6621,7 +6625,8 @@ function shadowUpdate(g: Game, dt: number) {
   for (const q of S.waves) q.t += dt;
   if (S.waves.some((q) => q.t > 0.7)) S.waves = S.waves.filter((q) => q.t <= 0.7);
   for (const q of S.blood) q.t += dt;
-  if (S.blood.some((q) => q.t > 1.1)) S.blood = S.blood.filter((q) => q.t <= 1.1);
+  // REVISI v47: noda darah di lantai bertahan ±6 dtk (dulu 1,1 dtk)
+  if (S.blood.some((q) => q.t > 6)) S.blood = S.blood.filter((q) => q.t <= 6);
   for (const q of S.tele) q.t += dt;
   if (S.tele.some((q) => q.t > 0.5)) S.tele = S.tele.filter((q) => q.t <= 0.5);
   for (const e of g.enemies) if (e.shDefT) e.shDefT = max0(e.shDefT - dt);
