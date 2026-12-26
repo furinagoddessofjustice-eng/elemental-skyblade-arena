@@ -1621,7 +1621,12 @@ export const HERC = {
    *  + life steal ekstra `lastLs`. */
   /** kekuatan awal (12 nyawa penuh) hanya `base` (70%) dari damage dasar, naik +`atkPer` (6%) per
    *  nyawa hilang → 11 nyawa hilang = 136%. Bonus kritikal per nyawa juga dikecilkan (10% → 5% rate, 20% → 10% DMG). */
-  god: { lives: 12, hp: 0.5, res: 0.15, resMax: 0.75, revive: 1.6, iframe: 2.2, base: 0.7, atkPer: 0.06, crPer: 0.05, cdPer: 0.1, lsBase: 0.004, lsPer: 0.0035, lastLs: 0.015 },
+  /** REVISI v66 — NERF KETAHANAN BESAR-BESARAN (terlalu keras): bangkit hanya 25% HP (dulu 50%), resistansi per kematian
+   *  4% maks 16% (dulu 15% maks 75%), life steal dipangkas ±60%, dan Heracles kini LEBIH RAPUH dari hero biasa:
+   *  damage yang ia terima ×`taken` (+35%). KOMPENSASI — buff hanya tumbuh tiap nyawa HABIS: Crit Rate +8% (dulu 5%) &
+   *  Crit DMG +25% (dulu 10%) per nyawa hilang. NYAWA TINGGAL 1 = MODE MENGAMUK: aura jauh lebih mencekam, Crit Rate
+   *  +`lastCr` & Crit DMG +`lastCd` ekstra, dan DASH berubah jadi TELEPORT sejauh `blink` m. */
+  god: { lives: 12, hp: 0.25, res: 0.04, resMax: 0.16, revive: 1.6, iframe: 2.2, base: 0.7, atkPer: 0.06, crPer: 0.08, cdPer: 0.25, lsBase: 0.0015, lsPer: 0.0012, lastLs: 0.006, taken: 1.35, lastCr: 0.15, lastCd: 0.5, blink: 10 },
 };
 /** Jari-jari tepi arena lantai ini (dipakai untuk menaruh Pohon Irminsul tepat di luar tepi arena). */
 export function arenaEdgeR(stage: number) {
