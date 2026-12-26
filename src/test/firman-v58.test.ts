@@ -21,7 +21,7 @@ describe("REVISI v58: ulti Shadow biru megah & lebih lama", () => {
     for (const c of ["0xc23cf0", "0xe04ad8", "0xf2dcff", "0xff5ccf", "0xb84cff", "0xd94cff"])
       expect(fx).not.toContain(c);
     expect(auraSrc).not.toContain("mag =");
-    expect(auraSrc).toContain("vec3 ice = vec3(0.55, 0.85, 1.0)");
+    expect(auraSrc).toContain("vec3 ice = vec3(0.62, 0.88, 1.0)");
   });
   it("angin radiasi di tanah lebih luas (melewati tepi barier)", () => {
     expect(fx).toContain("float rr = uR * (0.4 + 2.2 * ph)");
@@ -31,16 +31,15 @@ describe("REVISI v58: ulti Shadow biru megah & lebih lama", () => {
     expect(fx).toContain("R * (0.3 + 2.3 * sw)");
   });
   it("ledakan bertahan penuh ±3,4 dtk & ulti pasca-DUAR 4 dtk", () => {
-    expect(fx).toContain("bk = 1 - sstep(3.4, T2 + LINGER, bt)");
-    expect(FIRMAN_SHADOW.ult.blast).toBeCloseTo(3.0, 5);
-    expect(FIRMAN_SHADOW.ult.tail).toBeCloseTo(1.0, 5);
+    expect(fx).toContain("bk = 1 - sstep(T2 + 0.15, T2 + LINGER, bt)");
+    // REVISI v63: diperlama sedikit (3,0 + 1,0 → 3,8 + 1,4)
+    expect(FIRMAN_SHADOW.ult.blast).toBeCloseTo(3.8, 5);
+    expect(FIRMAN_SHADOW.ult.tail).toBeCloseTo(1.4, 5);
     expect(cam).toContain("(at.t - SQ.dome) / 1.8");
   });
-  it("audio: sreeeng diperpanjang + dengung mesin baling-baling halus yang memudar panjang", () => {
-    expect(au).toContain("shadow_nuke: 5.8,");
-    expect(nukeSrc).toContain("DENGUNG MESIN BALING-BALING");
-    expect(nukeSrc).toContain("const H0 = 0.5, HD = 5.2;");
-    expect(nukeSrc).toContain("trem: 15, trem2: 7");
-    expect(0.5 + 5.2).toBeLessThanOrEqual(5.8);
+  it("audio: sreeeng mengikuti panjang ledakan (REVISI v63: dengung baling-baling bertremolo diganti gemuruh halus)", () => {
+    expect(au).toContain("shadow_nuke: FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail + 2.0,");
+    expect(nukeSrc).toContain("SREEEENGGGG");
+    expect(nukeSrc).not.toContain("trem: 15, trem2: 7");
   });
 });
