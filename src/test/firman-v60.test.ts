@@ -9,10 +9,10 @@ const fx = readFileSync("src/game/scene/shadowFx.ts", "utf8");
 describe("REVISI v60: kolom ledakan Shadow", () => {
   it("transisi: muncul ramping dari Shadow lalu melebar mulus", () => {
     expect(fx).toContain("const widen = 1 - Math.pow(1 - sstep(0.12, 1.15, bt), 3)");
-    expect(fx).toContain("const pw = mix(2.2, PW_END, widen)");
+    expect(fx).toContain("const pw = mix(mix(mix(2.2, PW_END, widen), 2.6, shK), 0.9, thin)");
   });
   it("rok asap satu mesh mengikuti lebar kolom; aura tidak menutupi kaki", () => {
-    expect(fx).toContain("atomRok.scale.set(sr, pw * 0.3"); // REVISI v62: asap hitam mengepul naik
+    expect(fx).toContain("atomRok.scale.set(sr, SH, sr)"); // REVISI v63: asap menempel kolom
     expect(fx).toContain('auraMat.uniforms["uB"]!.value');
   });
   it("efek tanah & angin v59 tetap", () => {
