@@ -36,11 +36,13 @@ describe("REVISI v53–v56: ulti Shadow", () => {
   it("ledakan v56: satu kolom (1 lapis) ala referensi Cid, bibir asap hitam, tanpa petir tanah", () => {
     expect(fx).toContain("function atomicColumnMaterial(");
     expect(fx).toContain("column.scale.set(pw, PH, pw)");
-    expect(fx).toContain("ROK TANAH/DEBU BERGERIGI");
+    expect(fx).toContain("ROK ASAP HITAM PEKAT"); // REVISI v62: tanah cokelat v61 diganti asap hitam
     expect(fx).not.toContain("petir biru menjalar di tanah");
     expect(fx).not.toContain("ANGIN RADIASI");
     expect(fx).not.toContain("PETIR BIRU merambat NAIK");
-    expect(fx).toContain("pillar2.visible = crown.visible = scorch.visible = false");
+    // REVISI v62: pilar tipis kini memudar ±0,3 dtk sesudah DUAR (transisi mulus), sisanya tetap tersembunyi
+    expect(fx).toContain("fire2.visible = crown.visible = scorch.visible = false");
+    expect(fx).toContain("pillar.visible = pillar2.visible = preK > 0.01");
   });
   it("kamera v56: stabil saat meledak (tanpa guncang/putar) & mundur sedikit", () => {
     expect(cam).toContain("if (at.t < SQ.dome) shYaw.current +=");
