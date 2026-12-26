@@ -38,7 +38,7 @@ const SOUND_LEN: Record<string, number> = {
   ice_e: 0.8, holy_e: 0.9, chariot_roll: 0.6, break: 0.6, gamelan_gong: 3.2, stone_fall: 0.7, teppo: 0.6, taiko: 0.6,
   arthur_holy_boom: 0.8, arthur_air: 0.7, arthur_air_burst: 0.8, arthur_seal: 0.9, arthur_seal_break: 1.0, excal_unseal: 2.0, excal_charge: 1.8,
   excal_beam: 1.3, excal_shine: 1.0, excal_boom: 3.0, ghost_heavy: 0.8, ghost_wail: 1.4, ghost_curse: 2.3, ghost_blood_burst: 1.1, ghost_swap: 0.5,
-  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.8, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: FIRMAN_SHADOW.ult.dome, shadow_nuke: 3.9, shadow_spike_pool: 0.6, shadow_spike: 1.25, shadow_spike2: 0.85, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
+  ali_heavy: 0.8, ana_e: 0.9, ana_q: 2.1, rinne_e: 1.0, rinne_q: 2.2, cap_e: 0.9, cap_q: 2.1, pierro_e: 1.0, pierro_q: 2.4, gil_e: 0.9, gil_q: 2.2, ghost_haunt: 1.3, ali_shield: 1.0, ali_roar: 1.3, rukkha_e: 1.7, rukkha_q: 3.4, rukkha_creak: 0.6, rukkha_root: 0.7, rukkha_needle: 0.7, rukkha_chime: 1.0, rukkha_grove: 2.2, rukkha_chain: 0.5, rukkha_grass: 1.6, lunar_bloom: 1.4, firman_page: 2.2, firman_jet: 2.4, firman_chain: 1.2, firman_draw: 1.0, firman_pierce: 0.9, firman_spout: 0.9, xbal_aura: 1.1, xbal_beam: 2.0, xbal_crack: 0.6, xbal_boom: 0.9, xbal_launch: 1.2, xbal_meteor: 2.1, xbal_nuke: 2.4, xbal_heavy: 0.5, xbal_dash: 0.4, xbal_flame: 2.6, xbal_dive: 1.4, xbal_inferno: 3.6, herc_slam: 0.9, herc_roar: 1.2, herc_mad: 1.6, herc_bellow: 2.3, herc_war: 1.0, herc_ram: 1.0, herc_blink: 0.2, herc_rage: 1.4, herc_nine: 0.9, herc_nine_fin: 2.2, herc_revive: 1.8, shadow_slash: 0.3, shadow_heavy: 0.5, shadow_blink: 0.2, shadow_stab: 0.2, shadow_thread: 0.8, shadow_pierce: 0.6, shadow_sovereign: 1.5, shadow_barrier: FIRMAN_SHADOW.ult.dome, shadow_nuke: 5.8, shadow_spike_pool: 0.6, shadow_spike: 1.25, shadow_spike2: 0.85, enk_weave: 1.4, enk_forge: 1.4, enk_tip: 1.0, oda_volley: 1.3, oda_blast: 1.0, oda_iai: 0.8, oda_rift: 0.7, honnoji: 3.0,
 };
 
 export function initAudio() {
@@ -622,10 +622,22 @@ const SOUNDS: Record<string, () => void> = {
     crackle(30, 2.4, 0.07, 160, 1200, 0.3);
     // REVISI v57 — "SREEEENGGGG": dengung cahaya kolom yang TERUS menyala ±2,4 dtk selama ledakan bertahan
     //  (bukan cuma DOOM lalu selesai): akor logam terang berdetune + desis pita tinggi bergetar, naik tipis lalu memudar
-    [1046, 1568, 2093].forEach((f, i) => voice({ f, f2: f * 1.08, dur: 2.5, type: "sawtooth", vol: 0.045 - i * 0.01, ff: 2600, ff2: 6200, att: 0.08, rel: 0.7, det: i % 2 ? 14 : -14, trem: 28 + i * 6, depth: 0.25, delay: 0.05 }));
-    voice({ f: 3136, f2: 3520, dur: 2.4, type: "sine", vol: 0.03, att: 0.1, rel: 0.8, trem: 40, depth: 0.35, delay: 0.08 });
-    nz({ dur: 2.5, vol: 0.24, type: "bandpass", f: 3000, f2: 4600, q: 3.2, att: 0.06, rel: 0.8, trem: 24, trem2: 32, depth: 0.3, delay: 0.05 });
-    nz({ dur: 2.3, vol: 0.12, type: "highpass", f: 7000, f2: 9000, q: 0.7, att: 0.1, rel: 0.7, trem: 36, depth: 0.4, delay: 0.1 });
+    //  REVISI v58: diperpanjang ±3,6 dtk dengan rilis panjang → menyatu mulus ke dengung mesin di bawah
+    [1046, 1568, 2093].forEach((f, i) => voice({ f, f2: f * 1.06, dur: 3.6, type: "sawtooth", vol: 0.04 - i * 0.009, ff: 2600, ff2: 5200, att: 0.08, rel: 1.8, det: i % 2 ? 14 : -14, trem: 28 + i * 6, trem2: 18 + i * 4, depth: 0.25, delay: 0.05 }));
+    voice({ f: 3136, f2: 3400, dur: 3.4, type: "sine", vol: 0.026, att: 0.1, rel: 1.8, trem: 40, trem2: 26, depth: 0.35, delay: 0.08 });
+    nz({ dur: 3.6, vol: 0.22, type: "bandpass", f: 3000, f2: 3800, q: 3.2, att: 0.06, rel: 1.9, trem: 24, trem2: 16, depth: 0.3, delay: 0.05 });
+    nz({ dur: 3.2, vol: 0.1, type: "highpass", f: 7000, f2: 8000, q: 0.7, att: 0.1, rel: 1.6, trem: 36, trem2: 22, depth: 0.4, delay: 0.1 });
+    // REVISI v58 — DENGUNG MESIN BALING-BALING yang HALUS & MEWAH setelah DOOM (±5 dtk): nada dasar hangat
+    //  + harmonik lembut dengan denyut "wub-wub" baling-baling yang melambat pelan (mesin berputar turun),
+    //  desau udara baling-baling ikut berdenyut. Masuk pelan (tanpa hentakan) & keluar panjang → transisi mulus
+    //  ke kamera kembali ke Shadow.
+    const H0 = 0.5, HD = 5.2;
+    voice({ f: 82, f2: 66, dur: HD, type: "triangle", vol: 0.2, ff: 520, ff2: 300, att: 1.1, rel: 2.4, trem: 15, trem2: 7, depth: 0.5, delay: H0 });
+    voice({ f: 164, f2: 132, dur: HD, type: "sawtooth", vol: 0.05, ff: 900, ff2: 420, att: 1.3, rel: 2.4, det: 6, trem: 15, trem2: 7, depth: 0.55, delay: H0 });
+    voice({ f: 246, f2: 198, dur: HD - 0.3, type: "sine", vol: 0.04, att: 1.4, rel: 2.2, det: -7, trem: 15, trem2: 7, depth: 0.45, delay: H0 + 0.1 });
+    voice({ f: 41, f2: 33, dur: HD, type: "sine", vol: 0.22, att: 1.2, rel: 2.6, trem: 7.5, trem2: 3.5, depth: 0.3, delay: H0 });
+    nz({ dur: HD, vol: 0.16, type: "bandpass", f: 900, f2: 520, q: 1.4, att: 1.2, rel: 2.4, trem: 15, trem2: 7, depth: 0.6, delay: H0 });
+    nz({ dur: HD - 0.4, vol: 0.06, type: "highpass", f: 2600, f2: 1800, q: 0.6, att: 1.5, rel: 2.0, trem: 30, trem2: 14, depth: 0.5, delay: H0 + 0.2 });
   },
   /** REVISI v41 — C Abyssal Bloodthorn: genangan slime hitam menggelegak di tanah */
   shadow_spike_pool: () => {
