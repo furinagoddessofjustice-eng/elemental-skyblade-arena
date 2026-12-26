@@ -620,6 +620,12 @@ const SOUNDS: Record<string, () => void> = {
     thunderRoll(0.4, 3.0, 0.6);
     for (let i = 0; i < 14; i++) { const d = 0.1 + Math.random() * 1.6, f = 2400 + Math.random() * 3000; tone(f, 0.25, "sine", 0.02, f * 0.96, d); }
     crackle(30, 2.4, 0.07, 160, 1200, 0.3);
+    // REVISI v57 — "SREEEENGGGG": dengung cahaya kolom yang TERUS menyala ±2,4 dtk selama ledakan bertahan
+    //  (bukan cuma DOOM lalu selesai): akor logam terang berdetune + desis pita tinggi bergetar, naik tipis lalu memudar
+    [1046, 1568, 2093].forEach((f, i) => voice({ f, f2: f * 1.08, dur: 2.5, type: "sawtooth", vol: 0.045 - i * 0.01, ff: 2600, ff2: 6200, att: 0.08, rel: 0.7, det: i % 2 ? 14 : -14, trem: 28 + i * 6, depth: 0.25, delay: 0.05 }));
+    voice({ f: 3136, f2: 3520, dur: 2.4, type: "sine", vol: 0.03, att: 0.1, rel: 0.8, trem: 40, depth: 0.35, delay: 0.08 });
+    nz({ dur: 2.5, vol: 0.24, type: "bandpass", f: 3000, f2: 4600, q: 3.2, att: 0.06, rel: 0.8, trem: 24, trem2: 32, depth: 0.3, delay: 0.05 });
+    nz({ dur: 2.3, vol: 0.12, type: "highpass", f: 7000, f2: 9000, q: 0.7, att: 0.1, rel: 0.7, trem: 36, depth: 0.4, delay: 0.1 });
   },
   /** REVISI v41 — C Abyssal Bloodthorn: genangan slime hitam menggelegak di tanah */
   shadow_spike_pool: () => {
