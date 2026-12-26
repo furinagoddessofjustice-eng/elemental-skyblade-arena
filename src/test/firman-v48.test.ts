@@ -24,6 +24,6 @@ describe("REVISI v48: Shadow Firman", () => {
     expect(fx).toContain("PI / 2 + DOME_SKIRT");
     expect(fx).toContain("applyQuaternion(camQ)");
     expect(cam).toContain("RMAX = 860"); // REVISI v50: kamera dari atas, tetap di dalam batas peta
-    expect(FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail).toBeCloseTo(4.0, 5); // REVISI v58
+    expect(FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail).toBeCloseTo(5.2, 5); // REVISI v63
   });
 });
