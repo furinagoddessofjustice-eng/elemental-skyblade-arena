@@ -20,7 +20,7 @@ describe("REVISI v48: Shadow Firman", () => {
     expect(fx).not.toContain("const stem");
     expect(fx).not.toContain("const capTop");
     expect(fx).not.toContain("const skirt");
-    expect(fx).toContain("pillar.scale.set(pw, PH, pw)"); // REVISI v54: kolom ledakan ke atas selebar barier
+    expect(fx).toContain("column.scale.set(pw, PH, pw)"); // REVISI v56: satu kolom ledakan selebar barier
     expect(fx).toContain("PI / 2 + DOME_SKIRT");
     expect(fx).toContain("applyQuaternion(camQ)");
     expect(cam).toContain("RMAX = 860"); // REVISI v50: kamera dari atas, tetap di dalam batas peta
