@@ -5,19 +5,20 @@ import { RES_MUL, useSettings } from "./settings";
 export const TARGET_RESOLUTION = 900;
 /** Render tajam tapi tetap lancar: sisi terpendek ±900px,
  *  Sedang sampai DPR perangkat (maks 2.75), Tinggi sampai 1.25× DPR (maks 3). */
-export function resolutionRatio(width: number, height: number, tier = 1, quality: 0 | 1 | 2 = 1) {
+export function resolutionRatio(width: number, height: number, tier = 1, quality: 0 | 1 | 2 | 3 = 1) {
   const shortest = Math.max(1, Math.min(width, height));
   const floor = Math.max(1, Math.ceil((TARGET_RESOLUTION / shortest) * 10000) / 10000);
   const dpr = typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 2;
   // REVISI v51 (GRAFIS "TIBA-TIBA BURIK"): di Sedang/Tinggi resolusi TIDAK PERNAH turun di bawah ±860p (dulu 740p) —
   //  penurunan otomatis karena HP berat kini nyaris tak terlihat, bukan lompatan buram mendadak di tengah main.
-  const minRatio = Math.ceil(((quality === 2 ? 900 : 860) / shortest) * 10000) / 10000;
+  // REVISI v60: Ultra (PC) — minimal 1080p di sisi terpendek
+  const minRatio = Math.ceil(((quality === 3 ? 1080 : quality === 2 ? 900 : 860) / shortest) * 10000) / 10000;
   const q = RES_MUL[quality];
   // Rendah: boleh di bawah 740p (HP lemah lancar).
   if (quality === 0) {
     return Math.max(0.6, Math.min(floor * q * ([0.85, 1, 1.1][tier] ?? 1), Math.max(1, dpr)));
   }
-  const maxRatio = quality === 2 ? Math.min(3, Math.max(1, dpr) * 1.25) : Math.min(2.75, Math.max(1, dpr));
+  const maxRatio = quality === 3 ? Math.min(3, Math.max(1.5, dpr * 1.5)) : quality === 2 ? Math.min(3, Math.max(1, dpr) * 1.25) : Math.min(2.75, Math.max(1, dpr));
   const tierMul = [0.9, 1, 1.15][tier] ?? 1;
   return Math.max(1, minRatio, Math.min(floor * q * tierMul, maxRatio));
 }
