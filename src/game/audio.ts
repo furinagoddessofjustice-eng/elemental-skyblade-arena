@@ -600,59 +600,30 @@ const SOUNDS: Record<string, () => void> = {
     voice({ f: 55, f2: 240, dur: 0.8 + X, type: "sine", vol: 0.3, att: 0.8, rel: X, delay: D - 0.8 });
     nz({ dur: 1.2 + X, vol: 0.42, type: "lowpass", f: 180, f2: 10000, q: 1.0, att: 1.15, rel: X, delay: D - 1.2 });
   },
-  /** REVISI v63 — "...ATOMIC" MENGIKUTI PANJANG LEDAKAN (blast + tail + ±1,8 dtk memudar): kilau putih → hantaman SUB →
-   *  gelombang kedua → dengung kolom cahaya "sreeeng" yang menyala kontinu SELAMA kolom bertahan → saat kolom MENGECIL
-   *  nadanya naik & menipis, desau udara tersedot ke berkas → kilau berkas tipis memudar halus saat kamera kembali.
-   *  Dengung "baling-baling" bertremolo (wub-wub, terasa putus-putus) DIHAPUS, diganti gemuruh halus. */
+  /** REVISI v65 — "...ATOMIC" ala cuplikan I AM ATOMIC (Cid Kagenou): LEMBUT & TERUSAN seperti mesin jet Boeing
+   *  "sssngiiiinggggsssss" — desis udara naik → dengung turbin melengking halus yang naik pelan & menyala kontinu
+   *  selama kolom bertahan → desis panjang memudar saat kolom mengecil. DIHAPUS (penyebab bunyi "terompet keras"):
+   *  hantaman square/gergaji terdistorsi, akor nada 1046/1568/2093 berlapis, gemuruh petir, kerikil & denting kristal. */
   shadow_nuke: () => {
     const B = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail, H = Math.min(2.8, B * 0.55), END = B + 1.8;
-    // kilau cahaya menyebar: nada kaca tinggi yang mekar + desis terang
-    [1320, 1760, 2640].forEach((f, i) => voice({ f, f2: f * 0.5, dur: 1.6, type: "sine", vol: 0.05 - i * 0.012, att: 0.01, rel: 1.4 }));
-    nz({ dur: 1.4, vol: 0.3, type: "bandpass", f: 4200, f2: 1600, q: 0.7, att: 0.03, rel: 1.2 }); // REVISI v64: desis kilau dilembutkan
-    // hantaman awal: satu retakan tegas + bodi
-    noise(0.12, 0.7, "highpass", 1200, 8000, 0.6);
-    voice({ f: 95, f2: 28, dur: 0.6, type: "square", vol: 0.4, ff: 900, ff2: 90, drive: 7, att: 0.002, rel: 0.55 });
-    // SUB utama — DOOOM berat panjang
-    voice({ f: 60, f2: 16, dur: 3.9, type: "sine", vol: 1.0, ff: 300, att: 0.004, rel: 3.6 });
-    voice({ f: 47, f2: 18, dur: 3.2, type: "sawtooth", vol: 0.34, ff: 1300, ff2: 50, drive: 6, att: 0.005, rel: 3.0 });
-    nz({ dur: 3.8, vol: 0.7, type: "lowpass", f: 4200, f2: 40, q: 0.8, att: 0.004, rel: 3.6 });
-    // gelombang kedua TERTUNDA (datang dari tepi barier)
-    voice({ f: 52, f2: 20, dur: 2.6, type: "sine", vol: 0.6, ff: 260, att: 0.02, rel: 2.4, delay: 0.45 });
-    noise(0.35, 0.45, "lowpass", 3200, 200, 0.8, 0.45);
-    // desau angin cahaya menyapu keluar (pusaran angin di tanah)
-    nz({ dur: 2.6, vol: 0.28, type: "bandpass", f: 4800, f2: 360, q: 1.0, delay: 0.15, att: 0.25, rel: 2.0 });
-    nz({ dur: H + 0.8, vol: 0.12, type: "bandpass", f: 700, f2: 420, q: 0.9, delay: 0.3, att: 0.6, rel: 1.2 });
-    // gemuruh bergulung & kristal barier berjatuhan
-    thunderRoll(0.4, 3.0, 0.55);
-    for (let i = 0; i < 10; i++) { const d = 0.1 + Math.random() * 1.6, f = 2400 + Math.random() * 3000; tone(f, 0.25, "sine", 0.018, f * 0.96, d); }
-    crackle(24, 2.2, 0.06, 160, 1200, 0.3);
-    // "SREEEENGGGG": dengung kolom cahaya KONTINU selama kolom menyala, nadanya naik & menipis saat kolom mengecil
-    // REVISI v64: tetap nyaring & megah tapi DILEMBUTKAN (bukan dikecilkan): gergaji tajam → segitiga + sinus
-    //  berlapis (chorus detune), filter lebih hangat, ditambah pad oktaf bawah & kilau harmonik sinus yang berkilau
-    [1046, 1568, 2093].forEach((f, i) => {
-      const v0 = 0.05 - i * 0.011, dt2 = i % 2 ? 9 : -9;
-      voice({ f, f2: f * 1.06, dur: H, type: "triangle", vol: v0, ff: 2200, ff2: 3400, att: 0.12, rel: 0.2, det: dt2, delay: 0.05 });
-      voice({ f, f2: f * 1.06, dur: H, type: "sine", vol: v0 * 0.9, att: 0.1, rel: 0.2, det: -dt2 * 0.6, delay: 0.05 });
-      voice({ f: f * 1.06, f2: f * 1.5, dur: B - H + 0.6, type: "triangle", vol: v0, ff: 3400, ff2: 5200, att: 0.2, rel: 1.0, det: dt2, delay: 0.05 + H - 0.14 });
-      voice({ f: f * 1.06, f2: f * 1.5, dur: B - H + 0.6, type: "sine", vol: v0 * 0.9, att: 0.2, rel: 1.0, det: -dt2 * 0.6, delay: 0.05 + H - 0.14 });
+    // "sss" — udara tersedot naik (swell lembut, tanpa retakan)
+    nz({ dur: 1.8, vol: 0.2, type: "bandpass", f: 1400, f2: 5200, q: 0.6, att: 0.35, rel: 1.1 });
+    // badan ledakan lembut: sub halus + gemuruh udara rendah yang panjang (tanpa distorsi)
+    voice({ f: 52, f2: 26, dur: 3.6, type: "sine", vol: 0.5, att: 0.12, rel: 3.0 });
+    nz({ dur: 4.0, vol: 0.3, type: "lowpass", f: 900, f2: 90, q: 0.6, att: 0.15, rel: 3.2 });
+    // "SREEEENGGGG" → "ngiiiinggg": dengung TURBIN — sinus murni (pasangan detune lembut) naik pelan & kontinu sepanjang ledakan
+    [[1180, 2650, 0.034], [1770, 3980, 0.016], [590, 1325, 0.026]].forEach(([f, f2, v]) => {
+      voice({ f: f!, f2: f2!, dur: B + 0.6, type: "sine", vol: v!, att: 0.9, rel: 1.6, det: 6, delay: 0.2 });
+      voice({ f: f!, f2: f2!, dur: B + 0.6, type: "sine", vol: v!, att: 0.9, rel: 1.6, det: -6, delay: 0.2 });
     });
-    // pad hangat oktaf bawah (badan suara "sreeng" jadi penuh & lembut)
-    voice({ f: 523, f2: 555, dur: H, type: "sine", vol: 0.07, att: 0.25, rel: 0.3, det: 6, delay: 0.05 });
-    voice({ f: 523, f2: 555, dur: H, type: "sine", vol: 0.07, att: 0.25, rel: 0.3, det: -6, delay: 0.05 });
-    voice({ f: 555, f2: 785, dur: B - H + 0.6, type: "sine", vol: 0.06, att: 0.3, rel: 1.0, delay: 0.05 + H - 0.14 });
-    // kilau harmonik tinggi (berkilau halus, bukan desis)
-    [3136, 4186].forEach((f, i) => voice({ f, f2: f * 1.04, dur: B, type: "sine", vol: 0.014 - i * 0.004, att: 0.4, rel: 1.2, det: i ? 7 : -7, delay: 0.1 }));
-    nz({ dur: B, vol: 0.16, type: "bandpass", f: 2200, f2: 3400, q: 1.2, att: 0.15, rel: 1.2, delay: 0.05 });
-    // gemuruh halus di bawah kolom (menggantikan dengung baling-baling bertremolo), meredup saat kolom mengecil
-    voice({ f: 82, f2: 70, dur: B + 0.4, type: "triangle", vol: 0.16, ff: 520, ff2: 260, att: 1.1, rel: B - H + 0.4, delay: 0.5 });
-    voice({ f: 41, f2: 35, dur: B + 0.4, type: "sine", vol: 0.2, att: 1.2, rel: B - H + 0.4, delay: 0.5 });
-    // MENGECIL: udara tersedot ke berkas (desau naik) → "ting" lembut saat jadi berkas tipis
-    nz({ dur: B - H + 0.2, vol: 0.16, type: "bandpass", f: 400, f2: 3200, q: 1.4, att: (B - H) * 0.8, rel: 0.4, delay: H });
-    voice({ f: 2637, f2: 2637, dur: 1.4, type: "sine", vol: 0.03, att: 0.02, rel: 1.3, delay: B - 0.05 });
-    // berkas cahaya tipis memudar halus sampai kamera kembali ke Shadow
-    voice({ f: 2093, f2: 2350, dur: END - B + 0.3, type: "sine", vol: 0.022, att: 0.3, rel: END - B, delay: B - 0.3, det: 5 });
-    voice({ f: 2093, f2: 2350, dur: END - B + 0.3, type: "sine", vol: 0.022, att: 0.3, rel: END - B, delay: B - 0.3, det: -5 });
-    nz({ dur: END - B + 0.3, vol: 0.05, type: "highpass", f: 6000, f2: 9000, q: 0.7, att: 0.3, rel: END - B, delay: B - 0.3 });
+    // desau mesin jet (noise lebar, halus, terus menerus) — "sshhhh" di bawah dengung
+    nz({ dur: B + 0.8, vol: 0.16, type: "bandpass", f: 700, f2: 1500, q: 0.6, att: 0.7, rel: 1.8, delay: 0.1 });
+    nz({ dur: B + 0.8, vol: 0.07, type: "highpass", f: 3800, f2: 6500, q: 0.6, att: 1.0, rel: 1.8, delay: 0.2 });
+    voice({ f: 74, f2: 66, dur: B + 0.4, type: "triangle", vol: 0.1, ff: 420, att: 1.0, rel: B - H + 0.4, delay: 0.4 });
+    // "sssss" — saat kolom mengecil: desis udara panjang & dengung tipis memudar halus sampai kamera kembali
+    nz({ dur: END - H + 0.4, vol: 0.12, type: "highpass", f: 2600, f2: 7200, q: 0.6, att: (B - H) * 0.7, rel: END - B + 0.6, delay: H });
+    voice({ f: 2650, f2: 3000, dur: END - B + 0.6, type: "sine", vol: 0.016, att: 0.4, rel: END - B, delay: B - 0.4, det: 5 });
+    voice({ f: 2650, f2: 3000, dur: END - B + 0.6, type: "sine", vol: 0.016, att: 0.4, rel: END - B, delay: B - 0.4, det: -5 });
   },
   /** REVISI v41 — C Abyssal Bloodthorn: genangan slime hitam menggelegak di tanah */
   shadow_spike_pool: () => {
