@@ -6630,7 +6630,8 @@ function shadowAtomic(g: Game, h: Game["heroes"][number]) {
   p.iframe = Math.max(p.iframe, p.castT + 0.3);
   p.atkStep = 0;
   p.atkT = 0;
-  g.banner = { text: "I AM... OBSIDIAN BLUE ATOMIC", t: Q.dome };
+  // REVISI v64: kalimat ulti HANYA tampil sesaat di awal melancarkan (tidak lagi sampai ledakan selesai)
+  g.banner = { text: "I AM... OBSIDIAN BLUE ATOMIC", t: 2.2 };
   sfx(g, "shadow_barrier");
   sfx(g, "firman_page");
 }
@@ -6845,7 +6846,6 @@ function shadowUpdate(g: Game, dt: number) {
         damage(g, e, Q.dmg, { ...SHADOW_HIT, pure: true, reaction: false });
         a.n++;
       }
-      g.banner = { text: "I AM... OBSIDIAN BLUE ATOMIC", t: 3 };
       g.shake = Math.max(g.shake, 1.6);
       sfx(g, "shadow_nuke");
     } else if (a.t < Q.dome + Q.blast) g.shake = Math.max(g.shake, 0.6);
