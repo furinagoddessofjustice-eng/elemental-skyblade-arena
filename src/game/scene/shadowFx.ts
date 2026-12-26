@@ -776,9 +776,10 @@ function atomicColumnMaterial() {
     fog: false,
   });
 }
-/** REVISI v60 — ROK ASAP HITAM BERGERIGI di kaki kolom (persis referensi): pita kerucut mengembang di sekeliling kaki,
- *  tepi atas bergelombang bulat-bulat (gumpalan asap) dengan pinggir lembut; biru-hitam pekat, sedikit tepi biru.
- *  Satu mesh (1 draw call) menggantikan 64 billboard asap. Sisi belakang tertutup kolom (kolom menulis depth). */
+/** REVISI v61 — ROK TANAH/DEBU BERGERIGI di kaki kolom (persis referensi): BUKAN bayangan hitam, melainkan
+ *  gumpalan TANAH & DEBU terangkat ledakan — pita rendah menempel kaki kolom, tepi atas berupa gumpalan bulat
+ *  bergerigi (seperti kepulan tanah), warna tanah gelap kecokelatan-abu bertekstur bintik/kerikil, pinggir atas
+ *  disinari biru dari kolom. Satu mesh (1 draw call). */
 function atomicSkirtMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uK: { value: 0 } },
@@ -788,16 +789,30 @@ function atomicSkirtMaterial() {
     fragmentShader: /* glsl */ `
       uniform float uT; uniform float uK; varying vec2 vUv;
       float h11(float x){ return fract(sin(x * 91.3) * 43758.5453); }
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main(){
-        float ax = vUv.x * 34.0, id = floor(ax), fx = fract(ax) - 0.5;
-        float hgt = 0.62 + 0.36 * h11(id) + 0.05 * sin(uT * 1.5 + id);
-        float bump = hgt * pow(max(0.0, 1.0 - fx * fx * 4.0), 0.35);           // gumpalan asap BULAT (puncak tumpul)
-        float sm = 0.38 + 0.12 * sin(vUv.x * 6.2831853 * 9.0 + uT * 0.8);       // dasar bergelombang di antara gumpalan
-        float top = max(bump, sm);
-        float aw = fwidth(vUv.y) * 2.0 + 0.03;
-        float al = (1.0 - smoothstep(top - aw - 0.06, top + aw, vUv.y)) * smoothstep(0.0, 0.12, vUv.y);
-        vec3 col = mix(vec3(0.02, 0.03, 0.1), vec3(0.05, 0.08, 0.24), smoothstep(top - 0.25, top, vUv.y));
-        gl_FragColor = vec4(col, al * 0.97 * uK);
+        // gumpalan tanah: 32 kepulan bulat dengan tinggi acak + kepulan kecil di sela → tepi atas bergerigi lembut
+        float ax = vUv.x * 32.0, id = floor(ax), fx = fract(ax) - 0.5;
+        float hgt = 0.55 + 0.4 * h11(id) + 0.04 * sin(uT * 1.2 + id * 1.7);
+        float bump = hgt * sqrt(max(0.0, 1.0 - fx * fx * 4.4));
+        float ax2 = vUv.x * 32.0 + 0.5, id2 = floor(ax2), fx2 = fract(ax2) - 0.5;
+        float bump2 = (0.32 + 0.22 * h11(id2 + 40.0)) * sqrt(max(0.0, 1.0 - fx2 * fx2 * 5.0));
+        float top = max(max(bump, bump2), 0.3);
+        // tepi gumpalan sedikit berbulu (debu) memakai noise
+        vec2 q = vec2(vUv.x * 260.0, vUv.y * 9.0 - uT * 0.25);
+        float nz = vn(q) * 0.6 + vn(q * 2.3) * 0.4;
+        top += (nz - 0.5) * 0.07;
+        float aw = fwidth(vUv.y) * 1.6 + 0.02;
+        float al = (1.0 - smoothstep(top - aw - 0.05, top + aw, vUv.y)) * smoothstep(0.0, 0.06, vUv.y);
+        // warna TANAH: cokelat-abu gelap bertekstur bintik/kerikil, bawah lebih pekat, puncak gumpalan disinari biru
+        float grit = vn(vec2(vUv.x * 900.0, vUv.y * 40.0));
+        vec3 soilD = vec3(0.13, 0.105, 0.1), soilL = vec3(0.33, 0.27, 0.25);
+        vec3 col = mix(soilD, soilL, nz * 0.7 + grit * 0.3);
+        col *= 0.75 + 0.35 * smoothstep(0.0, top, vUv.y);
+        col = mix(col, vec3(0.32, 0.42, 0.75), smoothstep(top - 0.16, top, vUv.y) * 0.45);
+        gl_FragColor = vec4(col, al * uK);
       }`,
     transparent: true,
     depthWrite: false,
@@ -917,7 +932,9 @@ function columnAuraMaterial() {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.FrontSide,
+    // REVISI v61: hanya SISI BELAKANG tabung aura → selalu di belakang kolom solid (tertutup depth kolom),
+    //  jadi aura murni berpendar di KIRI–KANAN kolom seperti referensi, tidak lagi menimpa kaki kolom jadi "V" putih
+    side: THREE.BackSide,
     fog: false,
   });
 }
@@ -1299,7 +1316,7 @@ export function createShadowFx() {
   // REVISI v60: rok asap hitam bergerigi di kaki kolom (pita kerucut: bawah lebar → atas menempel kolom)
   const rokMat = atomicSkirtMaterial();
   const atomRok = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.0, 1.22, 1, 128, 1, true).translate(0, 0.5, 0),
+    new THREE.CylinderGeometry(1.0, 1.1, 1, 160, 1, true).translate(0, 0.5, 0),
     rokMat,
   );
   atomRok.frustumCulled = false;
@@ -2823,7 +2840,7 @@ export function createShadowFx() {
         const PH = mix(HB * 0.6, R * 3.8, shoot);
         const collapse = sstep(0, 0.6, bt);
         const widen = 1 - Math.pow(1 - sstep(0.12, 1.15, bt), 3);
-        const PW_END = R * 0.55;
+        const PW_END = R * 0.85; // REVISI v61: kolom jauh lebih lebar (± selebar barier) persis referensi
         const pw = mix(2.2, PW_END, widen) * (0.92 + 0.08 * bk);
         const pK = sstep(0, 0.12, bt) * bk;
         const yC = gy + R * 0.35;
@@ -2880,15 +2897,15 @@ export function createShadowFx() {
           bb(cx, yC, cz, R * 2.2 * (0.6 + 0.4 * fk), R * 0.03);
           put(glow, CYN, 1.2 * fk);
         }
-        // (2) ROK ASAP HITAM BERGERIGI di kaki kolom — REVISI v60: satu mesh kerucut (gumpalan bulat, persis referensi)
+        // (2) ROK TANAH/DEBU BERGERIGI di kaki kolom — REVISI v61: gumpalan tanah terangkat (bukan bayangan hitam), satu mesh
         //  mengikuti lebar kolom saat melebar; tinggi ±0,3 lebar kolom
         {
           const rk = sstep(0.25, 0.8, bt) * bk;
           atomRok.visible = rk > 0.01;
           if (atomRok.visible) {
-            const sr = pw * 1.04;
-            atomRok.position.set(cx, gy - pw * 0.03, cz);
-            atomRok.scale.set(sr, pw * 0.4 * (0.6 + 0.4 * rk), sr);
+            const sr = pw * 1.07; // REVISI v61: pita tanah rendah menempel kaki kolom (± 0,26 lebar kolom)
+            atomRok.position.set(cx, gy - pw * 0.02, cz);
+            atomRok.scale.set(sr, pw * 0.26 * (0.5 + 0.5 * rk), sr);
             rokMat.uniforms["uT"]!.value = t;
             rokMat.uniforms["uK"]!.value = rk;
           }
