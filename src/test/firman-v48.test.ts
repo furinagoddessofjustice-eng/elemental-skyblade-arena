@@ -15,12 +15,12 @@ describe("REVISI v48: Shadow Firman", () => {
     expect(FIRMAN_SHADOW.gaze.burnDps).toBe(0);
   });
   // REVISI v52: awan jamur diganti PILAR LURUS ke langit ala "I Am Atomic"
-  it("ulti: tanpa pilar & tanpa awan jamur, barier menempel tanah, kamera dekat", () => {
+  it("ulti: ledakan ke atas tanpa awan jamur, barier menempel tanah, kamera dekat", () => {
     expect(fx).not.toContain("const capRing");
     expect(fx).not.toContain("const stem");
     expect(fx).not.toContain("const capTop");
     expect(fx).not.toContain("const skirt");
-    expect(fx).toContain("pillar.visible = pillar2.visible = false"); // REVISI v53: tanpa pilar, kubah cahaya seluas barier
+    expect(fx).toContain("pillar.scale.set(pw, PH, pw)"); // REVISI v54: kolom ledakan ke atas selebar barier
     expect(fx).toContain("PI / 2 + DOME_SKIRT");
     expect(fx).toContain("applyQuaternion(camQ)");
     expect(cam).toContain("RMAX = 860"); // REVISI v50: kamera dari atas, tetap di dalam batas peta
