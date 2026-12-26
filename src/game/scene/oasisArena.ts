@@ -1098,15 +1098,38 @@ export function createOasisArena(R: number) {
       const yaw = T.yaw, c = Math.cos(yaw), sn = Math.sin(yaw), col = TENT[i % 3]!, stc = STRIPE[i % 3]!, trc = TRIM[i % 3]!;
       const at = (lx: number, ly: number, lz: number): V3 => [tx + c * lx + sn * lz, ty + ly, tz - sn * lx + c * lz];
       const HW = T.hw, HL = T.hl - 0.05, RY = 1.78, EY = 0.42;
-      // alas: permadani bergaris + tepi rumbai (sedikit di atas tanah, tidak sebidang)
-      put(L, new THREE.BoxGeometry(HW * 2 + 0.3, 0.04, HL * 2 + 0.5), 0x7a2a1e, at(0, 0.03, 0.15), [0, yaw, 0]);
-      for (let k = -2; k <= 2; k++) put(L, new THREE.BoxGeometry(0.16, 0.045, HL * 2 + 0.4), k % 2 ? 0xe0b048 : 0x2456b8, at(k * 0.42, 0.035, 0.15), [0, yaw, 0]);
-      // atap pelana kain: 2 bidang miring + garis-garis tenun + rumbai di sisi bawah
-      const slope = Math.atan2(RY - EY, HW), pw = Math.hypot(RY - EY, HW);
+      // REVISI v63 — KEMAH HD TANPA GLITCH: dulu alas, garis atap & permadani adalah kotak-kotak tipis yang SALING
+      //  MENUMPUK sebidang (selisih 4–5 mm) → berkedip (z-fighting) saat kamera bergerak. Kini tiap warna adalah
+      //  bidang SENDIRI yang bersebelahan (tidak menumpuk), dan atap kain berupa jaring lengkung yang melendut alami.
+      // alas permadani: lajur-lajur bersebelahan (merah · emas · biru) setebal 4 cm, 5 cm di atas tanah
+      {
+        const W2 = HW + 0.15, L0 = -HL + 0.15 - 0.25, L1 = HL + 0.15 + 0.25, xs = [-W2, -0.96, -0.9, -0.48, -0.36, 0.36, 0.48, 0.9, 0.96, W2];
+        const cs = [0x7a2a1e, 0xe0b048, 0x7a2a1e, 0x2456b8, 0x7a2a1e, 0x2456b8, 0x7a2a1e, 0xe0b048, 0x7a2a1e];
+        for (let k = 0; k < cs.length; k++) {
+          const a0 = xs[k]!, a1 = xs[k + 1]!;
+          put(L, new THREE.BoxGeometry(a1 - a0, 0.04, L1 - L0), cs[k]!, at((a0 + a1) / 2, 0.05, (L0 + L1) / 2), [0, yaw, 0]);
+        }
+      }
+      // atap pelana KAIN HD: jaring 14×10 per sisi, melendut di antara bubungan & tepi (dan di tengah panjangnya),
+      //  garis tenun = lajur warna pada jaring itu sendiri (bukan kotak ditumpuk) + rumbai di sisi bawah
       for (const sd of [-1, 1]) {
-        put(L, new THREE.BoxGeometry(pw + 0.06, 0.04, HL * 2), col, at(sd * HW / 2, (RY + EY) / 2, 0), [0, yaw, -sd * slope]);
-        for (let k = 0; k < 3; k++) put(L, new THREE.BoxGeometry(0.16, 0.045, HL * 2 + 0.02), stc, at(sd * (0.25 + k * 0.33), RY - (0.25 + k * 0.33) * ((RY - EY) / HW) + 0.004, 0), [0, yaw, -sd * slope]);
-        for (let k = 0; k < 9; k++) put(L, new THREE.BoxGeometry(0.05, 0.16, 0.12), k % 2 ? trc : 0xeadcc0, at(sd * (HW + 0.03), EY - 0.08, -HL + 0.15 + k * ((HL * 2 - 0.3) / 8)), [0, yaw, 0]);
+        const NU = 14, NV = 10, P: number[] = [], C: number[] = [], cA = new THREE.Color(col), cS = new THREE.Color(stc), cD = new THREE.Color(col).multiplyScalar(0.82);
+        const pt = (u: number, v: number): V3 => {
+          const lz = -HL + v * HL * 2,
+            sag = 0.09 * Math.sin(PI * u) + 0.05 * Math.sin(PI * v) * (0.4 + 0.6 * u);
+          return at(sd * HW * u * 1.03, RY - (RY - EY) * u - sag, lz);
+        };
+        for (let i = 0; i < NU; i++)
+          for (let j = 0; j < NV; j++) {
+            const u0 = i / NU, u1 = (i + 1) / NU, v0 = j / NV, v1 = (j + 1) / NV, um = (u0 + u1) / 2;
+            const stripe = (um > 0.2 && um < 0.27) || (um > 0.5 && um < 0.57) || (um > 0.8 && um < 0.87);
+            const cc = stripe ? cS : (i + j) % 2 ? cA : cA.clone().lerp(cD, 0.35);
+            const a = pt(u0, v0), b = pt(u1, v0), c2 = pt(u1, v1), d = pt(u0, v1);
+            P.push(...a, ...b, ...c2, ...a, ...c2, ...d);
+            for (let q = 0; q < 6; q++) C.push(cc.r, cc.g, cc.b);
+          }
+        put(L, triGeo(P, C), 0);
+        for (let k = 0; k < 9; k++) put(L, new THREE.BoxGeometry(0.05, 0.16, 0.12), k % 2 ? trc : 0xeadcc0, at(sd * (HW * 1.03 + 0.03), EY - 0.08, -HL + 0.15 + k * ((HL * 2 - 0.3) / 8)), [0, yaw, 0]);
       }
       // dinding belakang (segitiga + dinding rendah) — kain lebih gelap
       {
@@ -1146,9 +1169,14 @@ export function createOasisArena(R: number) {
     // bantal duduk para pengelana (NPC duduk begadang di urukLife) + cangkir & kendi di depan masing-masing
     CAMP.seats.forEach((S, i) => {
       const y = surf(S.x, S.z);
-      put(L, sph(0.36, 10, 6), [0x9a2a2a, 0x2456b8, 0xc89a48][i % 3]!, [S.x, y + 0.08, S.z], [0, -S.yaw, 0], [1.25, 0.32, 1.1]);
+      // REVISI v63: bantal HD (bulat lebih halus + jumbai emas di 4 sudut), duduk di atas permadani (bukan menembusnya)
+      put(L, sph(0.36, 16, 10), [0x9a2a2a, 0x2456b8, 0xc89a48][i % 3]!, [S.x, y + 0.13, S.z], [0, -S.yaw, 0], [1.25, 0.3, 1.1]);
+      for (let q = 0; q < 4; q++) {
+        const qa = -S.yaw + PI / 4 + (q * PI) / 2;
+        put(L, sph(0.045, 6, 4), 0xe0b048, [S.x + Math.cos(qa) * 0.42, y + 0.12, S.z - Math.sin(qa) * 0.38]);
+      }
       const fx = S.x + Math.sin(S.yaw) * 0.6, fz = S.z + Math.cos(S.yaw) * 0.6;
-      put(L, cyl(0.05, 0.04, 0.09, 8), 0xc89a48, [fx + Math.cos(S.yaw) * 0.25, y + 0.05, fz - Math.sin(S.yaw) * 0.25]);
+      put(L, cyl(0.05, 0.04, 0.09, 8), 0xc89a48, [fx + Math.cos(S.yaw) * 0.25, y + 0.105, fz - Math.sin(S.yaw) * 0.25]); // REVISI v63: di atas permadani
     });
     // unta berbaring (badan, punuk, leher melengkung, kepala, kaki terlipat) + pelana & kantong bawaan
     for (const K of CAMP.camels) {
@@ -1183,20 +1211,25 @@ export function createOasisArena(R: number) {
     // REVISI v37: KEMAH LEBIH HD — permadani bundar bermotif di sekeliling api (tempat duduk bersila), tiang lentera di sela
     //  tenda (menyala 17.00–05.00 bersama api unggun), pelana, kantong air kulit & karung rempah di dekat unta, tikar kecil
     {
-      const ringAt = (r0: number, r1: number, col: number, y: number) => {
-        const g = new THREE.RingGeometry(r0, r1, 48);
+      // REVISI v63: permadani bundar = cincin-cincin BERSEBELAHAN (tidak menumpuk → tidak berkedip), 6 cm di atas
+      //  tanah dengan bingkai tepi setebal kain; motif belah ketupat berupa ubin timbul 2 cm (bukan stiker sebidang)
+      const RUG = 0.06;
+      const ringAt = (r0: number, r1: number, col: number) => {
+        const g = new THREE.RingGeometry(r0, r1, 64);
         g.rotateX(-PI / 2);
-        put(L, g, col, [cx0, fy + y, cz0]);
+        put(L, g, col, [cx0, fy + RUG, cz0]);
       };
-      ringAt(1.2, 3.35, 0x8a2a22, 0.03);
-      ringAt(1.32, 1.5, 0xe0b048, 0.034);
-      ringAt(2.0, 2.12, 0x2456b8, 0.034);
-      ringAt(2.55, 2.68, 0xe0b048, 0.034);
-      ringAt(3.15, 3.35, 0xeadcc0, 0.036);
-      // motif belah ketupat di cincin tengah
+      const bands: [number, number, number][] = [
+        [1.2, 1.32, 0x8a2a22], [1.32, 1.5, 0xe0b048], [1.5, 2.0, 0x8a2a22], [2.0, 2.12, 0x2456b8], [2.12, 2.55, 0x8a2a22],
+        [2.55, 2.68, 0xe0b048], [2.68, 3.15, 0x8a2a22], [3.15, 3.35, 0xeadcc0],
+      ];
+      for (const [a0, a1, c0] of bands) ringAt(a0, a1, c0);
+      put(L, new THREE.CylinderGeometry(3.35, 3.37, RUG, 64, 1, true), 0x6a2018, [cx0, fy + RUG / 2, cz0]);
+      put(L, new THREE.CylinderGeometry(1.2, 1.2, RUG, 48, 1, true), 0x6a2018, [cx0, fy + RUG / 2, cz0]);
+      // motif belah ketupat di cincin tengah (ubin timbul)
       for (let k = 0; k < 16; k++) {
         const aa = (k / 16) * TAU;
-        put(L, new THREE.BoxGeometry(0.22, 0.012, 0.22), k % 2 ? 0xeadcc0 : 0x2a3e6a, [cx0 + Math.cos(aa) * 2.34, fy + 0.04, cz0 + Math.sin(aa) * 2.34], [0, aa + PI / 4, 0]);
+        put(L, new THREE.BoxGeometry(0.22, 0.02, 0.22), k % 2 ? 0xeadcc0 : 0x2a3e6a, [cx0 + Math.cos(aa) * 2.34, fy + RUG + 0.01, cz0 + Math.sin(aa) * 2.34], [0, aa + PI / 4, 0]);
       }
       // tiang lentera di 2 sela tenda (bukan di sisi jalan masuk)
       const ta = CAMP.tents.map((T) => Math.atan2(T.z - cz0, T.x - cx0)).sort((a, b) => a - b);
@@ -1221,7 +1254,7 @@ export function createOasisArena(R: number) {
         put(L, sph(0.22, 8, 6), 0x6a4a2a, [bx + 0.45, uy + 0.18, bz + 0.25], [0, K.yaw, 0], [1.3, 0.8, 0.9]);
         put(L, cyl(0.2, 0.26, 0.5, 9), 0xd8c49c, [bx - 0.35, uy + 0.25, bz - 0.4]);
         put(L, cyl(0.21, 0.21, 0.05, 9), 0xa0582a, [bx - 0.35, uy + 0.52, bz - 0.4]);
-        put(L, new THREE.BoxGeometry(1.1, 0.03, 0.7), 0x2a3e6a, [bx, uy + 0.02, bz], [0, K.yaw, 0]);
+        put(L, new THREE.BoxGeometry(1.1, 0.04, 0.7), 0x2a3e6a, [bx, uy + 0.05, bz], [0, K.yaw, 0]); // REVISI v63: tikar tidak sebidang tanah
       }
     }
     addFire(group, anim, cx0, fy + 0.42, cz0, 1.6);
