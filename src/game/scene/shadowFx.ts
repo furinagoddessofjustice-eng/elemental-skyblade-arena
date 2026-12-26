@@ -761,7 +761,8 @@ function atomicColumnMaterial() {
         float lineFade = 1.0 - smoothstep(0.35, 0.9, fwidth(cx));   // jauh/kecil di layar → arsiran memudar halus
         hatch *= lineFade;
         // --- WARNA (biru) ---
-        vec3 ice = vec3(0.93, 0.97, 1.0), pale = vec3(0.6, 0.78, 1.0), mid = vec3(0.4, 0.62, 1.0), elec = vec3(0.16, 0.42, 1.0);
+        // REVISI v64: biru LEBIH BIRU & TERANG (dulu condong putih pucat) — inti biru es menyala, pita biru langit
+        vec3 ice = vec3(0.72, 0.88, 1.0), pale = vec3(0.42, 0.66, 1.0), mid = vec3(0.2, 0.48, 1.0), elec = vec3(0.1, 0.34, 1.0);
         vec3 col = mix(mid, ice, smoothstep(0.08, 0.7, f));                 // tepi biru → inti putih-es
         col = mix(col, pale, band * (0.55 + 0.3 * f));                       // pita biru pucat
         col = mix(col, pale * 0.8, hatch * band * 0.55);                     // goresan lebih gelap di dalam pita
@@ -769,6 +770,13 @@ function atomicColumnMaterial() {
         float up = smoothstep(uPW * 1.2, uPH * 0.55, yw);
         col = mix(col, elec, up * (0.35 + 0.45 * (1.0 - f)));                // makin tinggi makin biru elektrik
         col += vec3(0.18, 0.22, 0.3) * (1.0 - smoothstep(0.0, uPW * 0.5, yw)) * uH; // kaki menyilaukan saat DUAR
+        // REVISI v64: KAKI & TENGAH kolom bercahaya biru indah (seperti referensi): pendar biru es di kaki,
+        //  sabuk cahaya biru berdenyut di tengah tinggi kolom, dan garis sumbu tengah yang menyala
+        float foot = 1.0 - smoothstep(0.0, uPW * 0.9, yw);
+        float midB = exp(-pow((yw - uPH * 0.22) / (uPW * 0.9 + 1.0), 2.0)) * (0.85 + 0.15 * sin(uT * 2.4));
+        col = mix(col, vec3(0.62, 0.86, 1.0), foot * 0.55);
+        col = mix(col, vec3(0.45, 0.74, 1.0), midB * 0.45 * (1.0 - uThin));
+        col = mix(col, vec3(0.85, 0.95, 1.0), pow(f, 10.0) * 0.5);
         // REVISI v63: saat ledakan MENGECIL jadi berkas tipis → cahaya biru es terang bersih (corak memudar)
         col = mix(col, mix(vec3(0.55, 0.8, 1.0), vec3(0.92, 0.97, 1.0), f), uThin * 0.85);
         float fade = smoothstep(0.0, 0.004, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
@@ -977,11 +985,11 @@ function columnAuraMaterial() {
         float g = smoothstep(1.0, uX0, x) * step(uX0 * 0.97, x); // hanya di luar siluet kolom
         float hy = vUv.y;
         // REVISI v58: aura BIRU MEGAH — biru es-sian di dekat kolom → biru elektrik → kobalt pekat di langit
-        vec3 ice = vec3(0.62, 0.88, 1.0), elec = vec3(0.2, 0.5, 1.0), cob = vec3(0.04, 0.1, 0.62); // REVISI v63: biru terang
+        vec3 ice = vec3(0.5, 0.82, 1.0), elec = vec3(0.16, 0.48, 1.0), cob = vec3(0.05, 0.14, 0.75); // REVISI v64: biru lebih pekat & terang
         vec3 col = mix(ice, elec, smoothstep(0.0, 0.25, hy));
         col = mix(col, cob, smoothstep(0.25, 0.8, hy));
         float pul = 0.85 + 0.15 * sin(uT * 3.0 + hy * 20.0);
-        float al = 1.5 * g * g * pul * (1.0 - smoothstep(0.65, 1.0, hy)) * smoothstep(uB * 0.35, uB, hy); // REVISI v60: kaki aura memudar → tidak membentuk "V" putih menutupi rok asap
+        float al = 1.9 * g * g * pul * (1.0 - smoothstep(0.65, 1.0, hy)) * smoothstep(uB * 0.35, uB, hy); // REVISI v60: kaki aura memudar → tidak membentuk "V" putih menutupi rok asap
         gl_FragColor = vec4(col * al, 1.0) * uK;
       }`,
     transparent: true,
@@ -1378,6 +1386,17 @@ export function createShadowFx() {
   atomRok.frustumCulled = false;
   atomRok.renderOrder = 10;
   root.add(atomRok);
+  // REVISI v64: pendar biru & gumpalan asap 3D yang digambar SETELAH kolom (kolom menulis depth → efek yang
+  //  dulu berada di balik dinding kolom tertutup). glowTop = cahaya di depan kaki/tengah kolom; smokeTop = asap
+  //  bergumpal bervolume yang menutupi kaki kolom (menempel, bukan pita tipis terpisah)
+  const glowTop = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 90, 12);
+  const smokeTop = inst(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, map: smokeTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    260,
+    13,
+  );
+  const rimTop = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 140, 14);
   // REVISI v52 — AWAN JAMUR DIHAPUS (tanpa capTop/capRing/stem/atomRok). Ledakan kini PILAR LURUS KE ATAS ala
   //  "I Am Atomic" + RADIASI BERGELOMBANG di tanah: 4 cincin energi biru-ungu (instanced, 1 draw call per lapis)
   // REVISI v58: 6 cincin radiasi BIRU megah (biru elektrik + garis inti putih-es + pinggir sian) menyapu JAUH
@@ -3014,6 +3033,59 @@ export function createShadowFx() {
             rokMat.uniforms["uT"]!.value = t;
             rokMat.uniforms["uK"]!.value = Math.min(1, rk * 4);
           }
+        }
+        // REVISI v64 — ASAP OBSIDIAN BERVOLUME menempel di kaki kolom + CAHAYA BIRU di kaki & tengah kolom
+        {
+          const rk2 = sstep(0.2, 0.7, bt) * bk * (1 - sstep(0.45, 0.85, shK));
+          v.set(cam.x - cx, 0, cam.z - cz);
+          const cl = Math.hypot(v.x, v.z) || 1;
+          const tx = v.x / cl, tz = v.z / cl;
+          // cahaya biru di depan kolom (kaki menyilaukan, sabuk tengah, pendar tanah melebar di luar asap)
+          const fx2 = cx + tx * pw * 1.02, fz2 = cz + tz * pw * 1.02;
+          bb(fx2, gy + pw * 0.28, fz2, pw * 2.5, pw * 0.75);
+          put(glowTop, 0x3f8cff, 0.55 * pK * (1 - 0.5 * shK));
+          bb(fx2, gy + pw * 0.18, fz2, pw * 1.8, pw * 0.32);
+          put(glowTop, 0xa8dcff, 0.5 * pK * (1 - 0.6 * shK));
+          bb(fx2, gy + PH * 0.22, fz2, pw * 2.1, pw * 1.3);
+          put(glowTop, 0x2f74ff, 0.32 * pK * (1 - 0.6 * shK));
+          bb(fx2, gy + PH * 0.22, fz2, pw * 1.2, pw * 0.5);
+          put(glowTop, 0x8fc8ff, 0.22 * pK * (1 - 0.6 * shK));
+          bb(cx + tx * pw * 1.35, gy + 2, cz + tz * pw * 1.35, pw * 3.6, pw * 0.4);
+          put(glowTop, 0x4f9bff, 0.6 * pK * (1 - 0.6 * shK));
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * TAU + t * 0.05, dd = pw * (1.3 + 0.12 * Math.sin(t * 1.3 + i));
+            bb(cx + Math.cos(a) * dd, gy + 3, cz + Math.sin(a) * dd, pw * 0.9, pw * 0.22);
+            put(glowTop, i % 2 ? 0x3f8cff : 0x7ab8ff, 0.35 * pK * (1 - 0.6 * shK));
+          }
+          // gumpalan asap: 3 baris bertumpuk tepat di dinding kolom (sisi yang menghadap kamera), mendidih & bergulung
+          if (rk2 > 0.01)
+            for (let row = 0; row < 3; row++) {
+              const N = 64 - row * 12;
+              for (let i = 0; i < N; i++) {
+                const h0 = hash(i * 7 + row * 131 + 5000);
+                const a = (i / N) * TAU + row * 0.37 + t * (row % 2 ? 0.018 : -0.014) + h0 * 0.05;
+                const dx = Math.cos(a), dz = Math.sin(a);
+                const facing = dx * tx + dz * tz;
+                if (facing < -0.25) continue; // sisi di balik kolom tak terlihat
+                const boil = Math.sin(t * (1.2 + h0 * 1.4) + h0 * 9);
+                const life = (t * (0.12 + 0.08 * h0) + h0) % 1;
+                const rr = pw * (1.05 + 0.03 * row + 0.04 * h0);
+                const sz = pw * (0.5 - 0.1 * row) * (0.85 + 0.3 * h0) * (1 + 0.08 * boil) * (row === 2 ? 0.75 + 0.4 * life : 1);
+                const yy = gy + pw * (0.07 + 0.09 * row) + (row === 2 ? life * pw * 0.08 : boil * pw * 0.01);
+                const kk = rk2 * Math.min(1, (facing + 0.25) * 3) * (row === 2 ? Math.sin(life * PI) : 1);
+                const sc0 = row === 0 ? 0x03050f : row === 1 ? (i % 3 ? 0x060a1c : 0x0d1640) : 0x121e50;
+                bb(cx + dx * rr, yy, cz + dz * rr, sz, sz * 0.8);
+                put(smokeTop, sc0, kk);
+                // lapis kedua sedikit bergeser → gumpalan padat, tidak tembus pandang
+                bb(cx + dx * rr * 1.01, yy - sz * 0.08, cz + dz * rr * 1.01, sz * 0.8, sz * 0.62);
+                put(smokeTop, sc0, kk);
+                // pinggir atas gumpalan disinari biru dari kolom (memberi bentuk 3D)
+                if (row > 0 && i % 2 === 0) {
+                  bb(cx + dx * rr * 0.99, yy + sz * 0.3, cz + dz * rr * 0.99, sz * 0.7, sz * 0.25);
+                  put(rimTop, 0x2f6cff, 0.28 * kk);
+                }
+              }
+            }
         }
         // percik cahaya halus naik di dalam kolom (kecil, murah)
         for (let i = 0; i < 50; i++) {
