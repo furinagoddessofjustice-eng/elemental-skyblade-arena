@@ -835,8 +835,8 @@ function SettingsPanel() {
   const st = useSettings();
   const { t } = useT();
   const now = useLobby((l) => l.track);
-  const QL = [t("qLow"), t("qMid"), t("qHigh")];
-  const QH = [t("qHint0"), t("qHint1"), t("qHint2")];
+  const QL = [t("qLow"), t("qMid"), t("qHigh"), t("qUltra")];
+  const QH = [t("qHint0"), t("qHint1"), t("qHint2"), t("qHint3")];
   const pick = (i: number) => { st.set({ lobbyTrack: i }); if (i >= 0) { initAudio(); playLobbyTrack(i); } };
   return (
     <div className="flex w-full flex-col gap-4">
@@ -853,7 +853,7 @@ function SettingsPanel() {
       </div>
       <div className="flex flex-col gap-1.5 text-start">
         <SectionTitle icon={<Monitor className="size-3.5" />}>{t("gfx")}</SectionTitle>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5">
           {QL.map((q, i) => (
             <button key={i} type="button" onClick={() => st.set({ quality: i as Quality })}
               className={`rounded-lg border py-2 font-display text-[11px] font-black tracking-wider active:scale-95 ${st.quality === i ? "border-holy bg-holy text-ink" : "border-primary-foreground/25 bg-ink/70 text-primary-foreground/80"}`}>
