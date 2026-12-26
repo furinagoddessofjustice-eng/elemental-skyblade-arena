@@ -12,12 +12,18 @@ describe("REVISI v60: kolom ledakan Shadow", () => {
     expect(fx).toContain("const pw = mix(2.2, PW_END, widen)");
   });
   it("rok asap satu mesh mengikuti lebar kolom; aura tidak menutupi kaki", () => {
-    expect(fx).toContain("atomRok.scale.set(sr, pw * 0.4");
+    expect(fx).toContain("atomRok.scale.set(sr, pw * 0.26");
     expect(fx).toContain('auraMat.uniforms["uB"]!.value');
   });
   it("efek tanah & angin v59 tetap", () => {
     expect(fx).toContain("float rr = uR * (0.4 + 2.2 * ph)");
     expect(fx).toContain("gfBuild(cx, cz, gy, 3)");
     expect(FIRMAN_SHADOW.ult.dome).toBe(3.4);
+  });
+  it("REVISI v61: aura hanya sisi belakang (tanpa V putih), rok = tanah/debu, kolom lebih lebar", () => {
+    const aura = fx.slice(fx.indexOf("function columnAuraMaterial("), fx.indexOf("function pillarMaterial("));
+    expect(aura).toContain("side: THREE.BackSide");
+    expect(fx).toContain("ROK TANAH/DEBU BERGERIGI");
+    expect(fx).toContain("const PW_END = R * 0.85;");
   });
 });
