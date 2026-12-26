@@ -40,6 +40,7 @@ import {
   ZONE_NAME_SHORT,
 } from "./engine";
 import { createFrameProbe } from "./performance";
+import { createUltra } from "./scene/ultraGfx";
 import { CANAL, CX as URUK_CX, CZ as URUK_CZ, HOME_Y, MARKET_AVE, MARKET_GATE, RIVER_HALF_W, WALL_R as URUK_WALL_R, groundY as urukGroundY, homeAt, riverDist, toLocal as urukToLocal } from "./urukWorld";
 import { civicView, crowdNear } from "./urukCivic";
 import { cam, held, input, joy, keys, PINCH_MAX, PINCH_MIN } from "./input";
@@ -353,6 +354,28 @@ function FrameDriver({ idle }: { idle: boolean }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [idle, advance, setFrameloop]);
+  return null;
+}
+/** REVISI v60: GRAFIK ULTRA (PC) — mengambil alih penggambaran (prioritas 1, setelah useFrame utama Scene)
+ *  dan menggambar lewat pipeline pasca-proses: bayangan dinamis, AO, bloom, color grading. Hanya terpasang di Ultra. */
+function UltraRender() {
+  const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  // dibuat di effect (bukan useMemo) agar StrictMode tidak membuat salinan ganda yang bocor
+  const ultra = useRef<ReturnType<typeof createUltra> | null>(null);
+  useEffect(() => {
+    const u = createUltra(gl, scene, camera);
+    ultra.current = u;
+    return () => {
+      u.dispose();
+      if (ultra.current === u) ultra.current = null;
+    };
+  }, [gl, scene, camera]);
+  useFrame((st, delta) => {
+    if (ultra.current) ultra.current.render(st.camera, Math.min(0.1, delta));
+    else st.gl.render(st.scene, st.camera);
+  }, 1);
   return null;
 }
 function RecoverScreen({ text }: { text: string }) {
@@ -1554,6 +1577,7 @@ export default function GameScreen() {
   // Diganti hanya dari lobby — Canvas dibuat ulang sekali.
   const quality = useSettings((st) => st.quality);
   const aa = quality >= 1;
+  const ultra = quality === 3;
   const showFps = useSettings((st) => st.showFps);
   const volume = useSettings((st) => st.volume);
   useEffect(() => {
@@ -1708,6 +1732,7 @@ export default function GameScreen() {
             }}
           >
             <FrameDriver idle={idle} />
+            {ultra && <UltraRender />}
             <Scene
               numsEl={nums}
               onReady={() => wrap.current?.setAttribute("data-scene-ready", "1")}
