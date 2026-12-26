@@ -1,0 +1,23 @@
+// REVISI v60 — ledakan "I Am Atomic" persis referensi (versi biru): kolom solid tebal, pita bergelombang + arsiran,
+// rok asap hitam bergerigi; transisi berkas ramping dari Shadow lalu melebar; efek angin/tanah v59 tetap
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { FIRMAN_SHADOW } from "../game/rules";
+
+const fx = readFileSync("src/game/scene/shadowFx.ts", "utf8");
+
+describe("REVISI v60: kolom ledakan Shadow", () => {
+  it("transisi: muncul ramping dari Shadow lalu melebar mulus", () => {
+    expect(fx).toContain("const widen = 1 - Math.pow(1 - sstep(0.12, 1.15, bt), 3)");
+    expect(fx).toContain("const pw = mix(2.2, PW_END, widen)");
+  });
+  it("rok asap satu mesh mengikuti lebar kolom; aura tidak menutupi kaki", () => {
+    expect(fx).toContain("atomRok.scale.set(sr, pw * 0.4");
+    expect(fx).toContain('auraMat.uniforms["uB"]!.value');
+  });
+  it("efek tanah & angin v59 tetap", () => {
+    expect(fx).toContain("float rr = uR * (0.4 + 2.2 * ph)");
+    expect(fx).toContain("gfBuild(cx, cz, gy, 3)");
+    expect(FIRMAN_SHADOW.ult.dome).toBe(3.4);
+  });
+});
