@@ -28,6 +28,10 @@ const hash = (i: number) => {
 };
 const AZ = 0x3f8cff,
   AZL = 0x9fd0ff,
+  // REVISI v55: palet ledakan HD — biru elektrik, safir, biru laut dalam (bukan sekadar putih kebiruan)
+  CYN = 0x38b6ff,
+  SAPH = 0x1a3dff,
+  ABYSS = 0x0b1d7a,
   AZD = 0x1638a8,
   VOID = 0x0a0c1c,
   WHITE = 0xeaf4ff,
@@ -683,7 +687,7 @@ function fireMaterial() {
         vec3 q = vP * 3.4 + vec3(0.0, -uT * 0.95, uT * 0.3);
         float n = fbm2(q);
         float rid = pow(1.0 - abs(n * 2.0 - 1.0), 8.0);            // filamen petir
-        vec3 deep = vec3(0.015, 0.03, 0.22), az = vec3(0.1, 0.34, 1.0), vio = vec3(0.12, 0.26, 0.95), hot = vec3(0.88, 0.95, 1.0);
+        vec3 deep = vec3(0.015, 0.03, 0.22), az = vec3(0.1, 0.34, 1.0), vio = vec3(0.12, 0.26, 0.95), hot = vec3(0.62, 0.86, 1.0); // REVISI v55: panas biru elektrik (dulu nyaris putih)
         float dens = smoothstep(0.22, 0.8, n);
         vec3 col = mix(deep, az, dens);
         col = mix(col, vio, pow(1.0 - f, 2.0) * 0.75);
@@ -718,11 +722,17 @@ function pillarMaterial() {
         float st2 = pow(0.5 + 0.5 * sin(vUv.x * 6.2831 * 23.0 - uT * 3.0 + vUv.y * 30.0), 12.0);
         float up = pow(0.5 + 0.5 * sin(vUv.y * 40.0 - uT * 22.0), 4.0);
         float fade = smoothstep(0.0, 0.03, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
-        vec3 col = mix(vec3(0.16, 0.36, 1.0), vec3(0.86, 0.93, 1.0), pow(f, 2.0));
-        col = mix(col, vec3(0.25, 0.45, 1.0), (1.0 - f) * 0.5);
-        col = mix(col, vec3(0.1, 0.3, 1.0), (1.0 - f) * (1.0 - f) * 0.45 * (1.0 - uW)); // tepi biru tua
-        col = mix(col, vec3(1.0), uW);                                                     // inti putih
-        float al = (pow(f, 1.6) * 0.9 + st * 0.5 + st2 * 0.4 + up * 0.25 * f) * fade;
+        // REVISI v55 — PALET HD: gradasi TINGGI (biru elektrik di kaki → safir → biru laut dalam di puncak),
+        //  tepi gelap biru tua, inti putih HANYA di garis tengah tipis; badan lebih transparan supaya garis arus,
+        //  petir & asap obsidian di belakangnya terlihat (tidak lagi blok putih kebiruan rata).
+        float hy = clamp(vUv.y / 0.7, 0.0, 1.0);
+        vec3 base = mix(vec3(0.2, 0.72, 1.0), vec3(0.08, 0.26, 1.0), smoothstep(0.0, 0.45, hy));
+        base = mix(base, vec3(0.03, 0.08, 0.5), smoothstep(0.4, 1.0, hy));
+        vec3 col = mix(base * 0.7, base, pow(f, 1.5));
+        col = mix(col, vec3(0.02, 0.05, 0.35), (1.0 - f) * (1.0 - f) * 0.6 * (1.0 - uW)); // tepi biru tua
+        col = mix(col, vec3(0.82, 0.93, 1.0), pow(f, 6.0) * (0.25 + 0.75 * uW));         // inti putih tipis
+        col += vec3(0.25, 0.6, 1.0) * st2 * 0.6;                                             // kilau arus elektrik
+        float al = (pow(f, 1.8) * 0.62 + st * 0.55 + st2 * 0.45 + up * 0.22 * f) * fade;
         gl_FragColor = vec4(col, clamp(al, 0.0, 1.0) * uK);
       }`,
     transparent: true,
@@ -2376,7 +2386,7 @@ export function createShadowFx() {
           fire.scale.set(fr, R * 0.8 * (1 + 0.6 * collapse), fr);
           fireMat.uniforms["uT"]!.value = t * 0.8;
           fireMat.uniforms["uK"]!.value = 0.7 * (1 - collapse);
-          fireMat.uniforms["uHot"]!.value = mix(1.4, 2.0, collapse);
+          fireMat.uniforms["uHot"]!.value = mix(1.4, 1.6, collapse);
         }
         // (1b) PILAR CAHAYA lurus ke langit
         if (pillar.visible) {
@@ -2399,33 +2409,35 @@ export function createShadowFx() {
         // (0) kilat singkat: layar memutih sekejap + bintang hiposentrum + kilau anamorfik melintang cakrawala
         flash.position.copy(cam);
         flash.scale.setScalar(20);
-        (flash.material as THREE.MeshBasicMaterial).opacity = 0.7 * sstep(0, 0.05, bt) * (1 - sstep(0.05, 0.45, bt));
+        // REVISI v55: kilat layar lebih singkat & berwarna biru (dulu putih 0,7 → layar memutih rata)
+        (flash.material as THREE.MeshBasicMaterial).color.setHex(0x5f9dff);
+        (flash.material as THREE.MeshBasicMaterial).opacity = 0.42 * sstep(0, 0.04, bt) * (1 - sstep(0.04, 0.32, bt));
         const fk = 1 - sstep(0.02, 1.0, bt);
         if (fk > 0.01) {
-          bb(cx, yC, cz, R * (1.4 + 0.6 * (1 - fk)));
-          put(glow, WHITE, 1.1 * fk);
-          bb(cx, yC, cz, R * 2.1);
-          put(glow, 0x3f6dff, 0.7 * fk);
-          bb(cx, yC, cz, R * 2.2 * (0.6 + 0.4 * fk), R * 0.06);
-          put(glow, AZL, 1.4 * fk);
-          bb(cx, yC, cz, R * 2.1, R * 0.02);
-          put(glow, WHITE, 1.4 * fk);
+          // REVISI v55 (ringan + HD): 4 billboard raksasa putih → inti putih KECIL + halo safir + kilau anamorfik
+          //  (dulu dua lapis putih/biru seukuran 1,4–2,1× barier menumpuk di seluruh layar = berat & putih rata)
+          bb(cx, yC, cz, R * 0.42 * (1 + 0.5 * (1 - fk)));
+          put(glow, WHITE, 0.9 * fk);
+          bb(cx, yC, cz, R * 1.5);
+          put(glow, SAPH, 0.55 * fk);
+          bb(cx, yC, cz, R * 2.2 * (0.6 + 0.4 * fk), R * 0.035);
+          put(glow, CYN, 1.3 * fk);
         }
         // pendar lembut sepanjang pilar (beberapa billboard, murah) + kilau di kaki
-        for (let i = 0; i < 6; i++) {
-          const yy = gy + (i + 0.5) / 6 * PH * 0.6;
-          bb(cx, yy, cz, pw * 2.1, pw * 2.1);
-          put(glow, i % 2 ? 0x1f4dff : 0x2d5bff, 0.28 * pK * (1 - i / 7));
-        }
-        bb(cx, gy + 4, cz, pw * 2.1, pw * 0.7);
-        put(glow, AZL, 0.9 * pK);
+        // REVISI v55: 6 → 2 billboard selebar layar (overdraw GPU turun ±3×), warna bergradasi safir → biru laut dalam
+        bb(cx, gy + PH * 0.22, cz, pw * 2.0, PH * 0.55);
+        put(glow, SAPH, 0.34 * pK);
+        bb(cx, gy + PH * 0.6, cz, pw * 1.7, PH * 0.6);
+        put(glow, ABYSS, 0.42 * pK);
+        bb(cx, gy + 4, cz, pw * 2.1, pw * 0.5);
+        put(glow, CYN, 0.8 * pK);
         // arus partikel cahaya melesat ke atas di dalam pilar (spiral)
         for (let i = 0; i < 90; i++) {
           const ph = (t * (0.45 + hash(i + 3000) * 0.5) + hash(i + 3001)) % 1,
             a = hash(i + 3002) * TAU + ph * 3,
             rr = pw * (0.1 + 0.85 * hash(i + 3003));
           bb(cx + Math.cos(a) * rr, gy + ph * PH * 0.9, cz + Math.sin(a) * rr, 10 + hash(i + 3004) * 16);
-          put(glow, i % 4 ? AZL : i % 3 ? WHITE : 0x2d6bff, 0.9 * Math.sin(ph * PI) * pK);
+          put(glow, i % 4 ? CYN : i % 3 ? AZL : SAPH, 0.9 * Math.sin(ph * PI) * pK);
         }
         // garis arus tegak naik menyusuri kulit pilar
         for (let i = 0; i < 28; i++) {
@@ -2474,6 +2486,48 @@ export function createShadowFx() {
               put(shard, i % 4 ? 0x7fa8ff : i % 3 ? WHITE : 0x9fc4ff, 1.3 * pk2 * tw * Math.sin(ph * PI));
             }
         }
+        // REVISI v55 — ASAP OBSIDIAN: gumpalan HITAM (blending normal) berputar di kaki & kulit kolom → kontras
+        //  hitam-biru ala Shadow; cahaya biru kolom tergambar DI ATASNYA (renderOrder lebih tinggi) → terlihat HD.
+        {
+          const sk = sstep(0.05, 0.5, bt) * bk;
+          if (sk > 0.01)
+            for (let i = 0; i < 36; i++) {
+              const ph = (t * (0.05 + hash(i + 3400) * 0.05) + hash(i + 3401)) % 1,
+                a = hash(i + 3402) * TAU + t * (0.12 + hash(i + 3403) * 0.1) * (i % 2 ? 1 : -1),
+                rr = pw * (0.9 + hash(i + 3404) * 0.14);
+              const s0 = R * (0.12 + hash(i + 3405) * 0.1) * sk * (0.6 + 0.4 * Math.sin(ph * PI));
+              bb(cx + Math.cos(a) * rr, gy + 8 + ph * PH * 0.45, cz + Math.sin(a) * rr, s0);
+              put(smoke, i % 3 ? VOID : 0x101a40, 1);
+            }
+        }
+        // REVISI v55 — PETIR BIRU merambat NAIK di kulit kolom (6 sambaran zig-zag, berkedip) → detail tajam
+        {
+          const lk = bk * sstep(0.1, 0.4, bt);
+          if (lk > 0.01) {
+            const fl9 = Math.floor(t * 12);
+            for (let b = 0; b < 6; b++) {
+              const flick = 0.45 + 0.55 * Math.max(0, Math.sin(t * 23 + b * 1.7));
+              let pa = (b / 6) * TAU + hash(b + 3500 + fl9) * 0.8,
+                py = gy + 6 + hash(b + 3510 + fl9) * PH * 0.15;
+              let px = cx + Math.cos(pa) * pw * 0.98,
+                pz = cz + Math.sin(pa) * pw * 0.98;
+              for (let s2 = 0; s2 < 8; s2++) {
+                pa += (hash(b * 17 + s2 + fl9 * 5) - 0.5) * 0.09;
+                const ny = py + PH * (0.05 + 0.03 * hash(b * 13 + s2 + fl9)),
+                  nx = cx + Math.cos(pa) * pw * 0.98,
+                  nz = cz + Math.sin(pa) * pw * 0.98;
+                const dx = nx - px, dy = ny - py, dz = nz - pz, SL = Math.hypot(dx, dy, dz) || 1;
+                v.set(dx / SL, dy / SL, dz / SL);
+                q.setFromUnitVectors(Y1, v);
+                o.position.set(px, py, pz);
+                o.quaternion.copy(q);
+                o.scale.set(2.6 * (1 - s2 / 10), SL, 2.6 * (1 - s2 / 10));
+                put(thread, s2 % 3 ? CYN : WHITE, 1.2 * flick * lk);
+                px = nx; py = ny; pz = nz;
+              }
+            }
+          }
+        }
         // (2) RADIASI BERGELOMBANG: 4 gelombang kejut biru-ungu berurutan dari pusat ledakan
         for (let w = 0; w < 4; w++) {
           const s0 = 0.08 + w * 0.5,
@@ -2482,16 +2536,16 @@ export function createShadowFx() {
           const e = 1 - (1 - u) * (1 - u),
             rad = R * (0.15 + 0.83 * e), // REVISI v54: berhenti di tepi barier
             k = Math.pow(1 - u, 1.2) * sstep(s0, s0 + 0.1, bt) * (0.6 + 0.4 * bk);
-          const cS = w % 2 ? 0x1f4dff : 0x3f6dff,
-            cE = w % 2 ? 0x8fb4ff : 0x9fc4ff;
+          const cS = w % 2 ? ABYSS : SAPH,
+            cE = w % 2 ? CYN : 0x7fc8ff;
           o.position.set(cx, gy + 0.4 + w * 0.12, cz);
           o.rotation.set(0, w * 0.7, 0);
           o.scale.setScalar(rad);
           put(waveSoft, cS, 0.9 * k);
           put(waveEdge, cE, 1.7 * k);
           // kabut energi rendah di muka gelombang
-          for (let i = 0; i < 20; i++) {
-            const a = (i / 20) * TAU + w * 0.4 + hash(i + 3200 + w * 50) * 0.1,
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * TAU + w * 0.4 + hash(i + 3200 + w * 50) * 0.1,
               d = rad * (0.96 + hash(i + 3201 + w * 50) * 0.06);
             bb(cx + Math.cos(a) * d, gy + 6 + hash(i + 3202 + w * 50) * 8, cz + Math.sin(a) * d, 24 + hash(i + 3203) * 14, 12);
             put(glow, i % 2 ? cS : cE, 0.5 * k);
