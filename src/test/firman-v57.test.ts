@@ -8,15 +8,18 @@ const fx = rd("game/scene/shadowFx.ts"),
   cam = rd("game/Game.tsx"),
   au = rd("game/audio.ts"),
   her = rd("game/scene/heroes.ts");
-const colSrc = fx.slice(fx.indexOf("function atomicColumnMaterial("), fx.indexOf("function columnAuraMaterial("));
+const colSrc = fx.slice(
+  fx.indexOf("function atomicColumnMaterial("),
+  fx.indexOf("function columnAuraMaterial("),
+);
 
 describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
-  it("kolom solid (normal blending, depthWrite), tanpa fade dini di 0,45", () => {
-    expect(colSrc).toContain("blending: THREE.NormalBlending");
-    expect(colSrc).not.toContain("AdditiveBlending");
-    expect(colSrc).toContain("depthWrite: true");
+  it("kolom (REVISI v59: aditif tembus, tanpa pita putih), tanpa fade dini di 0,45", () => {
+    expect(colSrc).toContain("blending: THREE.AdditiveBlending");
+    expect(colSrc).not.toContain("NormalBlending");
+    expect(colSrc).toContain("depthWrite: false");
     expect(colSrc).not.toContain("smoothstep(0.45, 1.0, vUv.y)");
-    expect(colSrc).toContain("vUv.y * 30.0"); // pita horizontal rapat
+    expect(colSrc).not.toContain("vUv.y * 30.0"); // pita horizontal putih dihapus
     expect(colSrc).toContain("vUv.x * 420.0"); // garis hujan cahaya rapat
   });
   it("aura di sisi kolom + bibir asap di atas kolom", () => {
@@ -26,10 +29,10 @@ describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
     expect(fx).toMatch(/rimSmoke = inst\([\s\S]*?64,\s*10,/);
   });
   it("cincin radiasi berlapis (REVISI v58: kini biru)", () => {
-    expect(fx).toContain("const waveBlue");
-    expect(fx).toContain("put(waveSoft, w % 2 ? 0x2f6bff : 0x3f8cff");
-    expect(fx).toContain("put(waveEdge, 0xe6f4ff");
-    expect(fx).toContain("tint(shock, 0x5fb4ff");
+    expect(fx).toContain("uRing[6]");
+    expect(fx).toContain("vec3(0.184, 0.42, 1.0) : vec3(0.247, 0.55, 1.0)");
+    expect(fx).toContain("vec3(0.9, 0.96, 1.0) * bnd(r, rad * 0.955, rad * 0.99, aa)");
+    expect(fx).toContain("vec3(0.37, 0.7, 1.0) * g");
     expect(fx).not.toContain("const capTop");
   });
   it("kamera saat meledak: mundur ±2 R, tinggi ±1,05 R, titik pandang 0,4 R, Dutch tilt 13° kembali ke 0", () => {
@@ -45,7 +48,7 @@ describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
     expect(au).toContain("SREEEENGGGG");
   });
   it("barier biru lebih jernih & lapisan dalam jubah Shadow biru", () => {
-    expect(fx).toContain("new THREE.Color(0x1e6bff)");
+    expect(fx).toContain("new THREE.Color(0x1a58ff)");
     expect(fx).not.toContain("0x3a1fb0");
     expect(her).toContain("PURP = 0x142c78");
     expect(her).not.toContain("0x2c1850");
