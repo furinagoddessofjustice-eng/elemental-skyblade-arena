@@ -15,7 +15,7 @@ const press = (g: Game, input: Input, k: keyof Input) => {
 };
 
 describe("REVISI v44: Shadow Firman", () => {
-  it("ulti hanya menampilkan kalimat 'I AM... OBSIDIAN BLUE ATOMIC' (barier & ledakan)", () => {
+  it("ulti hanya menampilkan kalimat 'I AM... OBSIDIAN BLUE ATOMIC' (hanya di awal)", () => {
     const g = createGame();
     startGame(g);
     const input = idle();
@@ -34,8 +34,9 @@ describe("REVISI v44: Shadow Firman", () => {
     run(g, input, FIRMAN_SHADOW.morph + 0.1);
     press(g, input, "skill4");
     expect(g.banner?.text).toBe("I AM... OBSIDIAN BLUE ATOMIC");
+    // REVISI v64: kalimat hanya sesaat di awal — saat ledakan sudah hilang
     run(g, input, FIRMAN_SHADOW.ult.dome + 0.1);
-    expect(g.banner?.text).toBe("I AM... OBSIDIAN BLUE ATOMIC");
+    expect(g.banner?.text === "I AM... OBSIDIAN BLUE ATOMIC" ? g.banner.t : 0).toBe(0);
   });
   it("ledakan ke atas padat & tidak berlarut (REVISI v45)", () => {
     const total = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail;
