@@ -25,7 +25,7 @@ describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
   it("aura di sisi kolom + bibir asap di atas kolom", () => {
     expect(fx).toContain("function columnAuraMaterial(");
     expect(fx).toContain("columnAura.renderOrder = 11");
-    expect(fx).toContain("ROK TANAH/DEBU BERGERIGI");
+    expect(fx).toContain("ROK ASAP HITAM PEKAT"); // REVISI v62: tanah cokelat v61 diganti asap hitam
     expect(fx).toContain("atomRok.renderOrder = 10");
   });
   it("cincin radiasi berlapis (REVISI v58: kini biru)", () => {
