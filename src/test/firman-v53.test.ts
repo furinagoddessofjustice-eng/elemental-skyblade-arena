@@ -12,7 +12,7 @@ describe("REVISI v53–v56: ulti Shadow", () => {
   // REVISI v57: kolom ramping (≈ 0,45 R) & tinggi penuh (3,8 R) setelah barier pecah
   it("kolom ramping & tinggi penuh, gelombang menyapu jauh (REVISI v58)", () => {
     // REVISI v60: berkas ramping dari Shadow → melebar ke kolom tebal 0,85 R (REVISI v61); tinggi penuh 3,8 R
-    expect(fx).toContain("const pw = mix(2.2, PW_END, widen)");
+    expect(fx).toContain("const pw = mix(mix(mix(2.2, PW_END, widen), 2.6, shK), 0.9, thin)");
     expect(fx).toContain("const PW_END = R * 0.85;");
     expect(fx).toContain("const PH = mix(HB * 0.6, R * 3.8, shoot)");
     expect(fx).toContain("R * (0.3 + 2.3 * sw)");
