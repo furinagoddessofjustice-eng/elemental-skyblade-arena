@@ -7,8 +7,8 @@ import { useBriefTalk } from "../game/PracticeHud";
 afterEach(() => vi.useRealTimers());
 
 describe("REVISI v46: ulti Firman", () => {
-  it("ledakan pasca-DUAR 2,4 dtk (3,4 − 1 dtk)", () => {
-    expect(FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail).toBeCloseTo(2.4, 5);
+  it("ledakan pasca-DUAR 4,0 dtk (REVISI v58)", () => {
+    expect(FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail).toBeCloseTo(4.0, 5); // REVISI v58: 2,4 → 4,0 dtk
   });
 });
 
