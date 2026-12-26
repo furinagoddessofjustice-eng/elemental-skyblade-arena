@@ -656,6 +656,7 @@ function Scene({
   /** REVISI v38: kamera Azure Atomic (mundur jauh agar kubah & ledakan seluas Uruk terlihat utuh) */
   const shCam = useRef(0);
   const shYaw = useRef<number | null>(null);
+  const shRoll = useRef(0); // REVISI v57: Dutch tilt saat ledakan
   const shWarm = useRef(false);
   const shPos = useMemo(() => new THREE.Vector3(), []);
   const shLook = useMemo(() => new THREE.Vector3(), []);
@@ -930,8 +931,10 @@ function Scene({
             boomK = sm(SQ.dome, SQ.dome + 1.2, at.t); // REVISI v56: mundur sedikit lebih jauh saat ledakan, mulus
           const orbit = Math.min(at.t, SQ.dome) * 0.05 - 0.1; // REVISI v56: putaran berhenti saat meledak
           // jarak horizontal & tinggi (interpolasi kutub → kamera melengkung mulus, tidak memotong lurus)
-          const Lw = mix(6.5, R * 0.84, toSide) * (1 + 0.3 * boomK);
-          let H = mix(sy - 1.1, gy0 + R * 0.6, toSide) * (1 + 0.12 * boomK);
+          // REVISI v57 — SOROT "I AM ATOMIC": saat barier pecah kamera MUNDUR ke ±2 R & NAIK ke ±1,05 R menunduk
+          //  → kota, kaki kolom, bibir asap hitam & 2–3 cincin radiasi di separuh bawah layar, kolom menjulang keluar atas
+          const Lw = mix(mix(6.5, R * 0.84, toSide), R * 1.95, boomK);
+          let H = mix(mix(sy - 1.1, gy0 + R * 0.6, toSide), gy0 + R * 1.05, boomK);
           let px = ax + Math.sin(shYaw.current + orbit) * Lw,
             pz = az + Math.cos(shYaw.current + orbit) * Lw;
           const rp = Math.hypot(px, pz),
@@ -946,13 +949,17 @@ function Scene({
           // REVISI v56: TANPA guncangan — kamera diam stabil saat ledakan
           shPos.set(px, H, pz);
           // titik pandang: tubuh Firman (dari bawah) → tengah kubah barier (DITAHAN sampai akhir ledakan)
-          const lookY = mix(sy + 1.2, gy0 + R * 0.3, toSide) + R * 0.08 * boomK;
+          const lookY = mix(mix(sy + 1.2, gy0 + R * 0.3, toSide), gy0 + R * 0.4, boomK);
           shLook.set(ax, lookY, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
         c.lookAt(cineLook);
-      }
+        // REVISI v57: DUTCH TILT ±13° masuk mulus saat ledakan, kembali tepat ke 0 saat ulti selesai (tanpa guncang)
+        const rollT = at && at.t >= SQ.dome ? (13 * Math.PI) / 180 : 0;
+        shRoll.current += (rollT - shRoll.current) * (1 - Math.exp(-(at ? 2.6 : 3.2) * dt));
+        c.rotateZ(shRoll.current * w);
+      } else shRoll.current = 0;
     }
     // 4b. Enuma Elish (boss Gilgamesh): kamera TIDAK dikunci ke Gilgamesh. Arah kamera tetap dikendalikan pemain
     // (geser/putar seperti biasa) agar mudah mencari zona aman; kamera mundur, naik JAUH LEBIH TINGGI dan
