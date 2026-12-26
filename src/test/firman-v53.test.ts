@@ -11,9 +11,9 @@ const fx = rd("game/scene/shadowFx.ts"),
 describe("REVISI v53–v56: ulti Shadow", () => {
   // REVISI v57: kolom ramping (≈ 0,45 R) & tinggi penuh (3,8 R) setelah barier pecah
   it("kolom ramping & tinggi penuh, gelombang menyapu jauh (REVISI v58)", () => {
-    // REVISI v60: berkas ramping dari Shadow → melebar ke kolom tebal 0,55 R; tinggi penuh 3,8 R
+    // REVISI v60: berkas ramping dari Shadow → melebar ke kolom tebal 0,85 R (REVISI v61); tinggi penuh 3,8 R
     expect(fx).toContain("const pw = mix(2.2, PW_END, widen)");
-    expect(fx).toContain("const PW_END = R * 0.55;");
+    expect(fx).toContain("const PW_END = R * 0.85;");
     expect(fx).toContain("const PH = mix(HB * 0.6, R * 3.8, shoot)");
     expect(fx).toContain("R * (0.3 + 2.3 * sw)");
     expect(fx).not.toContain("const capTop");
@@ -36,7 +36,7 @@ describe("REVISI v53–v56: ulti Shadow", () => {
   it("ledakan v56: satu kolom (1 lapis) ala referensi Cid, bibir asap hitam, tanpa petir tanah", () => {
     expect(fx).toContain("function atomicColumnMaterial(");
     expect(fx).toContain("column.scale.set(pw, PH, pw)");
-    expect(fx).toContain("ROK ASAP HITAM BERGERIGI");
+    expect(fx).toContain("ROK TANAH/DEBU BERGERIGI");
     expect(fx).not.toContain("petir biru menjalar di tanah");
     expect(fx).not.toContain("ANGIN RADIASI");
     expect(fx).not.toContain("PETIR BIRU merambat NAIK");
