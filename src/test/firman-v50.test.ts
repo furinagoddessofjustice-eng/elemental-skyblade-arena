@@ -20,8 +20,8 @@ describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", 
   // REVISI v52 — "I Am Atomic" pilar lurus
   it("kolom ledakan ke atas + gelombang radiasi menyapu jauh (REVISI v58: 6 cincin), shader plasma ringan", () => {
     expect(fx).toMatch(/for \(let w = 0; w < 6; w\+\+\)/);
-    expect(fx).toContain("const waveEdge");
-    expect(fx).toContain("rad = R * (0.15 + 2.25 * e)");
+    expect(fx).toContain("const groundFx = new THREE.Mesh(gfGeo, gfMat)");
+    expect(fx).toContain("R * (0.15 + 2.25 * e)");
     expect(fx).not.toContain("fbm5");
     expect(fx).toContain("float fbm2(");
     expect(fx).not.toMatch(/IcosahedronGeometry\(1, [56]\)/);
