@@ -10,12 +10,12 @@ const fx = rd("game/scene/shadowFx.ts"),
 
 describe("REVISI v53–v56: ulti Shadow", () => {
   // REVISI v57: kolom ramping (≈ 0,45 R) & tinggi penuh (3,8 R) setelah barier pecah
-  it("kolom ramping & tinggi penuh, gelombang berhenti di tepi barier", () => {
+  it("kolom ramping & tinggi penuh, gelombang menyapu jauh (REVISI v58)", () => {
     expect(fx).toContain("const pw = R * (0.97 - 0.52 * collapse)");
     expect(0.97 - 0.52).toBeGreaterThanOrEqual(0.42);
     expect(0.97 - 0.52).toBeLessThanOrEqual(0.48);
     expect(fx).toContain("const PH = mix(R * 0.8, R * 3.8, shoot)");
-    expect(fx).toContain("const Rs = R * (0.3 + 0.68 * sw)");
+    expect(fx).toContain("const Rs = R * (0.3 + 2.3 * sw)");
     expect(fx).not.toContain("const capTop");
   });
   // REVISI v57: ungu-pink neon hanya di aura kolom & cincin radiasi (permintaan referensi); palet ungu lama tetap tidak dipakai
