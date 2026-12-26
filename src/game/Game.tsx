@@ -871,7 +871,7 @@ function Scene({
         c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
       }
     } else lobS.init = false;
-    // REVISI v53 — I Am... Obsidian Blue Atomic: kamera rendah dekat Shadow, mendongak saat cahaya menyebar seluas barier
+    // REVISI v54 — I Am... Obsidian Blue Atomic: dari bawah ke Firman → atas-samping barier → menunduk dari atas saat ledakan
     {
       const at = game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
       // REVISI v50: kembali ke Shadow lebih pelan & lembut (2,4 → 1,5) — awan jamur memudar bersamaan
@@ -902,8 +902,6 @@ function Scene({
           const ax = at.x,
             az = at.z,
             gy0 = Math.max(0, Math.min(at.y, 40));
-          const far = sm(SQ.dome - 1.3, SQ.dome + 0.35, at.t),
-            upK = sm(SQ.dome, SQ.dome + SQ.blast, at.t);
           const mix = (a0: number, a1: number, k: number) => a0 + (a1 - a0) * k;
           // arah kamera: arah pandang pemain, dibelokkan supaya kamera berada di sisi TEPI peta & menatap ke pusat
           let yaw = ca.yaw;
@@ -920,45 +918,36 @@ function Scene({
           let dyw = yaw - shYaw.current;
           dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
           shYaw.current += dyw * (1 - Math.exp(-2 * dt));
-          // REVISI v51 — KAMERA SINEMATIK RENDAH (dulu naik ±600 m menunduk → seluruh peta & tepi dunia terlihat).
-          // REVISI v52 — "I AM ATOMIC" PILAR LURUS: (1) close-up rendah menengadah ke Shadow, (2) dolly mundur pelan
-          //  sambil mengorbit tipis saat barier naik, (3) sebelum DUAR mundur hanya ke ±160–240 m (dulu ±520 m →
-          //  keluar Uruk & menyorot area kosong di luar peta), posisi TETAP RENDAH dekat tanah (tidak lagi dipaksa naik
-          //  ±115 m di atas kota), (4) pandangan MENDONGAK ke atas mengikuti pilar cahaya yang melesat ke langit.
-          const dolly = sm(0.15, 2.2, at.t);
-          const orbit = at.t * 0.06 - 0.12;
-          // REVISI v53 — kamera TETAP DEKAT & RENDAH (≤ ±95 m dari Shadow, dulu ±220 m) lalu MENDONGAK saat DUAR →
-          //  layar terisi kubah cahaya & langit, cakrawala/padang pasir di luar Uruk tidak ikut tersorot.
-          const Lw = mix(9, 58, dolly) + 30 * far + 6 * upK; // ≤ 95 m dari pusat ledakan
+          // REVISI v54 — KAMERA 3 BABAK (pengganti kamera rendah-mendongak v51–v53):
+          //  (1) 0–1,1 dtk: dekat & RENDAH di kaki Firman, menyorot dari bawah ke tubuh Firman saat barier mulai keluar,
+          //  (2) sampai barier pecah: bergerak melengkung mulus ke ATAS-SAMPING barier (±300 m, ±220 m tinggi) menatap
+          //      kubah barier → kubah menutupi latar, padang pasir tidak tersorot,
+          //  (3) DUAR: kolom cahaya melesat ke atas (pandangan ikut naik sebentar), lalu kamera naik ke ATAS ledakan dan
+          //      MENUNDUK ±78° ke bawah → Uruk & arena di dalam/sekitar barier terlihat, cakrawala & gurun luar tidak.
+          const R = SQ.r;
+          const sy = Math.max(gy0, at.y) + 1.6;
+          const toSide = sm(1.1, SQ.dome - 0.25, at.t), // babak 1 → 2
+            shootK = sm(SQ.dome, SQ.dome + 0.7, at.t), // pandangan ikut kolom cahaya naik
+            toTop = sm(SQ.dome + 0.55, SQ.dome + 1.6, at.t); // babak 2 → 3
+          const orbit = at.t * 0.05 - 0.1;
+          // jarak horizontal & tinggi (interpolasi kutub → kamera melengkung mulus, tidak memotong lurus)
+          const Lw = mix(mix(6.5, R * 0.84, toSide), R * 0.36, toTop);
+          let H = mix(mix(sy - 1.1, gy0 + R * 0.6, toSide), gy0 + R * 1.95, toTop);
           let px = ax + Math.sin(shYaw.current + orbit) * Lw,
             pz = az + Math.cos(shYaw.current + orbit) * Lw;
-          // di dalam Uruk: kamera dikunci di dalam tembok kota (tidak pernah keluar ke area kosong)
-          const shIn = Math.hypot(ax - URUK_CX, az - URUK_CZ) < URUK_WALL_R;
-          if (shIn) {
-            const ux = px - URUK_CX, uz = pz - URUK_CZ, ur = Math.hypot(ux, uz), UMAX = URUK_WALL_R - 18;
-            if (ur > UMAX) {
-              px = URUK_CX + (ux * UMAX) / ur;
-              pz = URUK_CZ + (uz * UMAX) / ur;
-            }
-          }
           const rp = Math.hypot(px, pz),
             RMAX = 860;
           if (rp > RMAX) {
             px *= RMAX / rp;
             pz *= RMAX / rp;
           }
-          const sy = Math.max(gy0, at.y) + 1.6;
-          // tinggi kamera RENDAH dekat tanah sepanjang ulti
-          let H = mix(sy + 0.6, gy0 + 7, dolly) + 3 * far + 2 * upK;
-          // jangan menembus tanah / tembok kota
+          // babak 1 di dalam kota: jangan menembus tanah/tembok; babak 2–3 sudah jauh di atas atap
           const gnd = Math.max(gy0, urukGroundY(px, pz));
-          const inCity = Math.hypot(px - URUK_CX, pz - URUK_CZ) < URUK_WALL_R + 25;
-          H = Math.max(H, gnd + (inCity ? 6 : 2.2));
+          H = Math.max(H, gnd + mix(0.35, 6, toSide));
           shPos.set(px, H, pz);
-          // titik pandang naik mengikuti puncak pilar yang melesat ke langit (kamera mendongak)
-          // REVISI v53: mendongak MULUS mengikuti cahaya yang menyebar (sudut ±55°, dulu ±80° mengejar pilar ke langit)
-          const lightUp = sm(SQ.dome - 0.2, SQ.dome + 1.1, at.t);
-          shLook.set(ax, mix(sy + 0.4, gy0 + 22, dolly) + 14 * far + 110 * lightUp + 15 * upK, az);
+          // titik pandang: tubuh Firman (dari bawah) → tengah kubah barier → ikut kolom cahaya → pusat ledakan di tanah
+          const lookY = mix(mix(sy + 1.2, gy0 + R * 0.3, toSide) + R * 0.45 * shootK, gy0 + 4, toTop);
+          shLook.set(ax, lookY, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
         cineLook.copy(tgt.current).lerp(shLook, w);
