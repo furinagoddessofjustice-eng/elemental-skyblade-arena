@@ -139,6 +139,7 @@ GILGAMESH STAGGER BREAK!|GILGAMESH STAGGER BREAK!|吉尔伽美什破韧！|ギ�
 GILGAMESH TERKUNCI — TAKLUKKAN LANTAI {0}|GILGAMESH LOCKED — CONQUER FLOOR {0}|吉尔伽美什未解锁——征服第 {0} 层|ギルガメッシュ未解放——{0}階を制覇せよ|جلجامش مقفل — اقهر الطابق {0}
 GILGAMESH — BAR NYAWA {0}|GILGAMESH — LIFE BAR {0}|吉尔伽美什——生命条 {0}|ギルガメッシュ——ライフバー {0}|جلجامش — شريط الحياة {0}
 GOD HAND — BANGKIT (sisa {0}) · RESIST {1}|GOD HAND — REVIVED ({0} left) · RESIST {1}|十二试炼——复活（剩余 {0}）· 抗性 {1}|ゴッド・ハンド——蘇生（残り {0}）· 耐性 {1}|اليد الإلهية — نهوض (المتبقي {0}) · مقاومة {1}
+MAD ENHANCEMENT — MENGAMUK! · DASH → TELEPORT|MAD ENHANCEMENT — BERSERK! · DASH → TELEPORT|狂化——暴走！· 冲刺 → 瞬移|狂化——暴走！· ダッシュ → テレポート|التعزيز المجنون — هياج! · الاندفاع ← انتقال فوري
 GRIMOIRE BINTANG BIRU — {0} MUSUH SALING MENYERANG · DEF −40%|BLUE STAR GRIMOIRE — {0} ENEMIES TURN ON EACH OTHER · DEF −40%|蓝星魔导书——{0} 名敌人互相攻击 · 防御 −40%|青星の魔導書——敵 {0}体が同士討ち · 防御−40%|غريموار النجم الأزرق — {0} أعداء يهاجمون بعضهم · الدفاع −40%
 GRIMOIRE BINTANG BIRU — DEF WORLD BOSS −40%|BLUE STAR GRIMOIRE — WORLD BOSS DEF −40%|蓝星魔导书——世界首领防御 −40%|青星の魔導書——ワールドボス防御−40%|غريموار النجم الأزرق — دفاع زعيم العالم −40%
 GYM MODE — ENKIDU, SENJATA PARA DEWA|GYM MODE — ENKIDU, WEAPON OF THE GODS|训练模式——恩奇都，众神之兵|ジムモード——エルキドゥ、神々の兵器|وضع التدريب — إنكيدو، سلاح الآلهة
