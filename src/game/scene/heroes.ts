@@ -10,7 +10,7 @@ const FIRMAN_Q_AIM = FIRMAN.q.aim;
 const FIRMAN_SHADOW_BLINK = FIRMAN_SHADOW.blink.delay;
 import type { Game } from "../engine";
 import { clashPlayableEa } from "./clashPlayable";
-import { addRukkhaFace, addRukkhaSkull, FIRMAN_SHADOW_STYLE, FIRMAN_STYLE } from "./rukkhaFace";
+import { addRukkhaSkull, FIRMAN_SHADOW_STYLE, FIRMAN_STYLE } from "./rukkhaFace";
 import { buildSkinned, boneChain, chainWeights, grad, gradTube, Spring, type SkinPart } from "./skinRig";
 import { PB, mats, box, cone, crystal, cyl, gem, glowSprite, oct, outline, shard, sph, tor, tube, type Kind, type V3 } from "./builders";
 import { buildShadowCoat, buildShadowHood } from "./shadowCoat";
@@ -98,9 +98,12 @@ function buildFace(pb: PB, parent: THREE.Object3D) {
  *  bibir tipis + senyum sinis) yang BISA BERKEDIP: kelompok mata terbuka & kelopak terpejam dibangun terpisah lalu
  *  ditukar. `L` = warna mata sisi +X (mata KIRI karakter) bila beda (heterokromia wujud bayangan). */
 interface EyeLook { eye: number; eye2: number; iris3: number; pupil: number; glow: boolean }
-function sharpFace(head: THREE.Object3D, o: { skin: number; lash: number; brow: number; lip: number; R: EyeLook; L?: EyeLook }) {
+/** REVISI v66: `female` = versi wanita dari wajah tajam yang sama (dipakai Anastasya & Rukkhadevata): bentuk mata almond
+ *  berlapis Gilgamesh/Firman tetap, tetapi bulu mata lebih tebal & lentik ke atas, alis tipis melengkung lembut, bibir
+ *  kecil tanpa senyum sinis, rona pipi tipis. `lowZ` = geser kedalaman bibir (tengkorak berdagu ramping). */
+function sharpFace(head: THREE.Object3D, o: { skin: number; lash: number; brow: number; lip: number; R: EyeLook; L?: EyeLook; female?: boolean; blush?: number; lowZ?: number }) {
   const RR = 0.155, zOn = (x: number, y: number, k = 0.985) => Math.sqrt(Math.max(0, RR * RR - x * x - y * y)) * k;
-  const sharp = 0.9, eh = 0.031 * (1 - sharp * 0.3), ew = 0.029;
+  const F = !!o.female, sharp = F ? 0.62 : 0.9, eh = (F ? 0.033 : 0.031) * (1 - sharp * 0.3), ew = 0.029;
   const base = new PB(), open = new PB(), shut = new PB();
   for (const s of [-1, 1]) {
     const E = s > 0 && o.L ? o.L : o.R;
@@ -114,22 +117,33 @@ function sharpFace(head: THREE.Object3D, o: { skin: number; lash: number; brow: 
       .add(sph(0.0036, 8, 6), 0xffffff, [x - s * 0.01, y - 0.014, z + 0.003], Z, [1, 1, 0.4], "glow")
       .add(sph(0.0048, 8, 6), 0xffffff, [x - s * 0.006, y - 0.006, z + 0.0035], Z, [1, 1, 0.4], "glow")
       // bulu mata atas tebal & tajam, ujung luar meruncing; garis bawah tipis
-      .add(box(0.066, 0.009, 0.01), o.lash, [x - s * 0.001, y + eh * 0.95, z - 0.002], [0, ry, s * (-0.14 + sharp * 0.18)])
-      .add(box(0.026, 0.008, 0.009), o.lash, [x + s * 0.034, y + eh * 0.8, z - 0.01], [0, ry, s * -0.35])
+      .add(box(0.066, F ? 0.011 : 0.009, 0.01), o.lash, [x - s * 0.001, y + eh * 0.95, z - 0.002], [0, ry, s * (-0.14 + sharp * 0.18)])
+      .add(box(0.026, 0.008, 0.009), o.lash, [x + s * 0.034, y + eh * (F ? 0.95 : 0.8), z - 0.01], [0, ry, s * (F ? -0.62 : -0.35)])
       .add(box(0.04, 0.004, 0.006), o.lash, [x + s * 0.004, y - eh * 0.95, z - 0.004], [0, ry, s * 0.08]);
+    // wanita: sayap bulu mata lentik di sudut luar + kilau lembut tambahan
+    if (F) open.add(box(0.018, 0.006, 0.008), o.lash, [x + s * 0.044, y + eh * 1.25, z - 0.014], [0, ry, s * -0.95]);
     // kelopak terpejam: kulit menutup bola mata + garis bulu mata melengkung turun
     shut.add(sph(ew * 1.1, 20, 14), o.skin, [x, y, z - 0.006], [0, ry, 0], [1, (eh / ew) * 1.12, 0.36])
       .add(box(0.062, 0.007, 0.009), o.lash, [x, y - eh * 0.12, z + 0.003], [0, ry, s * 0.05])
       .add(box(0.022, 0.006, 0.008), o.lash, [x + s * 0.033, y - eh * 0.02, z - 0.006], [0, ry, s * -0.45]);
-    // alis tegas menukik ke dalam (sama seperti Gilgamesh)
-    base.add(box(0.05, 0.01, 0.008), o.brow, [x + s * 0.002, y + 0.062 - sharp * 0.008, zOn(x, 0.06) - 0.002], [0, ry, s * (0.06 + sharp * 0.22)]);
+    // alis tegas menukik ke dalam (sama seperti Gilgamesh) — wanita: tipis & melengkung lembut
+    if (F) base.add(box(0.046, 0.0055, 0.007), o.brow, [x + s * 0.004, y + 0.064, zOn(x, 0.06) - 0.002], [0, ry, s * -0.06])
+      .add(box(0.016, 0.005, 0.007), o.brow, [x + s * 0.029, y + 0.058, zOn(x + s * 0.029, 0.058) - 0.004], [0, ry, s * -0.42]);
+    else base.add(box(0.05, 0.01, 0.008), o.brow, [x + s * 0.002, y + 0.062 - sharp * 0.008, zOn(x, 0.06) - 0.002], [0, ry, s * (0.06 + sharp * 0.22)]);
+    if (F && (o.blush ?? 0) > 0) base.add(sph(0.016, 12, 8), 0xf7c3c3, [s * 0.072, -0.042, zOn(s * 0.072, -0.042) - 0.004], [0, s * 0.45, 0], [1.3, 0.5, 0.25]);
   }
-  base.aim(cone(0.008, 0.024, 8), 0xd9a48c, [0, -0.04, zOn(0, -0.04) + 0.004], [0, -1, 0.5])
+  const lz = o.lowZ ?? 0;
+  if (F) {
+    base.aim(cone(0.0065, 0.019, 8), 0xe8b4a0, [0, -0.038, zOn(0, -0.038) + 0.003 + lz * 0.4], [0, -1, 0.5])
+      .add(box(0.019, 0.004, 0.006), o.lip, [0, -0.082, zOn(0, -0.082, 0.95) + 0.01 + lz])
+      .add(box(0.012, 0.0032, 0.005), 0xf0a8ac, [0, -0.0875, zOn(0, -0.0875, 0.95) + 0.009 + lz]);
+  } else base.aim(cone(0.008, 0.024, 8), 0xd9a48c, [0, -0.04, zOn(0, -0.04) + 0.004], [0, -1, 0.5])
     .add(box(0.026, 0.0045, 0.006), o.lip, [0, -0.083, zOn(0, -0.083, 0.95) + 0.01])
     .add(box(0.012, 0.004, 0.006), o.lip, [0.017, -0.079, 0.137], [0, 0.3, 0.45]); // sudut senyum sinis
   const gb = base.build(head), go = open.build(head), gs = shut.build(head);
   for (const gg of [gb, go, gs]) gg.traverse((m) => { const me = m as THREE.Mesh; if (me.isMesh && me.material === mats().lit) me.material = (faceMat ??= mats().lit.clone()); });
   gs.traverse((m) => (m.userData["noOutline"] = true)); // kelopak tanpa garis tinta (tidak tampak seperti lingkaran)
+  if (F) gb.traverse((m) => (m.userData["noOutline"] = true)); // wanita: alis tipis, hidung, bibir & rona tanpa garis tinta tebal
   gs.visible = false;
   let vis = true, op = true;
   const sync = () => { gb.visible = vis; go.visible = vis && op; gs.visible = vis && !op; };
@@ -237,7 +251,9 @@ function anastasya(): HeroView {
   const SK = 0xffe9df, HAIR = 0xd6d9ee, HAIR2 = 0xbcc0de, WH = 0xf7f9ff, BL = 0x3f63d6, LB = 0xa9d0ff, ICE = 0xcfeeff, GOLD = 0xf0d48a, GLW = 0xf4fbff;
 
   // ===== Anastasya HD: tubuh & wajah anime halus (leher terlihat), telinga runcing, mata biru es
-  animeBody(r, { skin: SK, top: WH, arm: SK, hand: WH, leg: WH, boot: WH, female: true, w: 0.95 });
+  // REVISI v66: tubuh ANATOMI NATURAL tanpa bola sendi (seperti Rukkhadevata/Firman) — bahu landai menyatu, lengan &
+  //  kaki dari profil putar yang menyambung mulus (tidak ada bulatan di bahu, siku, lutut)
+  animeBody(r, { skin: SK, top: WH, arm: SK, hand: WH, leg: WH, boot: WH, female: true, w: 0.95, jointed: true, natural: true });
   new PB()
     .add(hring(0.047, 0.008), BL, [0, 0.5, 0], [PI / 2, 0, 0])
     .add(gem(0.018, 0.05), GOLD, [0, 0.47, 0.05], Z, 1, "glow")
@@ -245,11 +261,14 @@ function anastasya(): HeroView {
     .build(r.torso);
   for (const leg of [r.legL, r.legR]) new PB().add(gem(0.022, 0.07), 0x7fb8ff, [0, -0.8, 0.05], Z, 1, "glow").add(hring(0.05, 0.007), LB, [0, -0.76, 0], [PI / 2, 0, 0]).build(leg);
   for (const arm of [r.armL, r.armR]) new PB().add(new THREE.CylinderGeometry(0.04, 0.034, 0.28, 16), WH, [0, -0.45, 0]).add(hring(0.04, 0.007), LB, [0, -0.32, 0], [PI / 2, 0, 0]).build(arm);
-  const hd = animeSkull(new PB(), SK, true);
+  // REVISI v66: tengkorak & WAJAH seperti model Gilgamesh/Firman (dagu 0.93, mata almond tajam berlapis) versi wanita + kedip
+  const hd = animeSkull(new PB(), SK, true, 0.93);
   for (const s of [-1, 1]) hd.add(gem(0.012, 0.07), 0x9fd0ff, [s * 0.165, -0.1, 0.0], Z, 1, "glow");
-  buildFace(animeFace(new PB(), { eye: 0x3f73e8, eye2: 0xa9d6ff, lash: 0x4a4f78, brow: HAIR2, female: true, lip: 0xd88f95 }), r.head);
+  const anaFace = sharpFace(r.head, { skin: SK, lash: 0x2a2f5a, brow: HAIR2, lip: 0xd88f95, female: true, blush: 1, R: { eye: 0x3f73e8, eye2: 0xa9d6ff, iris3: 0x1c3a9a, pupil: 0x0c1640, glow: true } });
+  let aBlinkT = 2.6, aBlinkOn = 0;
   // rambut perak panjang bergelombang (helai halus, bukan kristal)
-  hd.add(sph(0.172, 26, 18), HAIR, [0, 0.026, -0.02], Z, [1.02, 0.96, 1.04]);
+  // REVISI v66: tempurung rambut digeser ke belakang — dulu menonjol DI DEPAN dahi sehingga menutupi bulu mata & alis
+  hd.add(sph(0.172, 26, 18), HAIR, [0, 0.026, -0.04], Z, [1.02, 0.96, 1.0]);
   const lock = (pts: V3[], r0: number, c = HAIR) => hd.add(taper(pts, r0, 0.006, 18, 10), c);
   // poni menyamping tipis — berhenti di atas mata agar wajah cantiknya terlihat
   for (let i = 0; i < 7; i++) { const u = (i - 3) / 3; lock([[u * 0.1, 0.15, 0.11], [u * 0.125 + 0.02, 0.1, 0.158], [u * 0.15 + 0.035, 0.045 - Math.abs(u) * 0.05, 0.166]], 0.024, i % 2 ? HAIR2 : HAIR); }
@@ -511,6 +530,10 @@ function anastasya(): HeroView {
       for (const o of baseParts) o.visible = !fly;
       for (const o of eParts) o.visible = fly;
       walkPose(r, a, fly ? 0 : 0.6, fly ? 0 : 0.4);
+      // REVISI v66: kedip mata alami
+      aBlinkT -= Math.max(a.dt, 0); if (aBlinkT <= 0) { aBlinkOn = 0.12; aBlinkT = 2.6 + Math.random() * 3; if (Math.random() < 0.2) aBlinkT = 0.28; }
+      if (aBlinkOn > 0) aBlinkOn -= a.dt;
+      anaFace.setBlink(!(aBlinkOn > 0 || (a.hug ?? 0) > 0.6));
       const p = g.p;
       // pita panjang berkibar (lebih ke belakang saat mode es karena gaunnya lebih lebar)
       tails.forEach((tg, i) => {
@@ -3211,7 +3234,8 @@ function rukkhadevata(): HeroView {
     .add(taper([[0.14, 0.09, -0.04], [0.18, -0.03, -0.12], [0.18, -0.21, -0.17]], 0.006, 0.002, 12, 4), 0xbff7e6, Z, Z, 1, "glow");
   hd.build(r.head);
   // wajah HD (tekstur 1024²: mata zamrud berlapis, bulu mata lentik, senyum lembut)
-  const face = addRukkhaFace(r.head);
+  // REVISI v66: wajah dengan bentuk seperti model Gilgamesh/Firman (mata almond tajam berlapis) versi wanita, mata zamrud
+  const face = sharpFace(r.head, { skin: SK, lash: 0x26332d, brow: 0xb9c7bf, lip: 0xc97a78, female: true, blush: 1, lowZ: -0.006, R: { eye: 0x178a4c, eye2: 0x7dffa8, iris3: 0x0b4f31, pupil: 0x03291a, glow: true } });
   void SK2;
   let blinkT = 2.5, blinkOn = 0;
 
