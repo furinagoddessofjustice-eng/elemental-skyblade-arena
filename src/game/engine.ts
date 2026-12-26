@@ -1575,13 +1575,17 @@ export function damage(g: Game, e: Enemy, base: number, o: HitOpt = {}) {
   }
   // tiap nyawa Heracles yang hilang → Crit Rate +10% & Crit DMG +20%
   if (source === HERC_HERO) {
-    const lost = hercLost(g);
+    const lost = hercLost(g),
+      // REVISI v66: nyawa tinggal 1 (mode mengamuk) → bonus kritikal ekstra
+      last = g.herc.lives <= 1;
     if (lost > 0) {
-      if (!hit.crit && rnd() < lost * HERC.god.crPer) {
+      if (!hit.crit && rnd() < lost * HERC.god.crPer + (last ? HERC.god.lastCr : 0)) {
         hit.damage *= 1 + CRIT.damage;
         hit.crit = true;
       }
-      if (hit.crit) hit.damage *= (1 + CRIT.damage + lost * HERC.god.cdPer) / (1 + CRIT.damage);
+      if (hit.crit)
+        hit.damage *=
+          (1 + CRIT.damage + lost * HERC.god.cdPer + (last ? HERC.god.lastCd : 0)) / (1 + CRIT.damage);
     }
   }
   // kuda-kuda counter menyerap SEMUA serangan hero (termasuk ultimate) → damage 0, lalu dibalikkan 2x.
@@ -13213,7 +13217,8 @@ function stepInner(g: Game, inp: Input, dtRaw: number) {
     p.iframe = Math.max(p.iframe, DASH.iframe);
     p.atkT = 0;
     // REVISI v40: Sovereign of the Obsidian Night (T) aktif → dash jadi TELEPORT bayangan
-    if (!shadowDashBlink(g)) {
+    // REVISI v66: Heracles nyawa tinggal 1 (mode mengamuk) → dash jadi TELEPORT
+    if (!shadowDashBlink(g) && !hercDashBlink(g)) {
       puff(g, 6, p.x, p.y + 1, p.z, 14, 3);
       sfx(g, "dash");
     }
@@ -20352,7 +20357,8 @@ function hercZone(g: Game) {
 }
 function hercTakenMul(g: Game) {
   const X = g.herc;
-  return (1 - (X.res[hercZone(g)] ?? 0)) * (X.rageT > 0 ? 1 - HERC.t.armor : 1);
+  // REVISI v66: Heracles lebih rapuh dari hero biasa (×HERC.god.taken)
+  return HERC.god.taken * (1 - (X.res[hercZone(g)] ?? 0)) * (X.rageT > 0 ? 1 - HERC.t.armor : 1);
 }
 function hercPush<T>(arr: T[], v: T, cap: number) {
   arr.push(v);
@@ -20962,6 +20968,46 @@ function hercUpdate(g: Game, dt: number) {
   }
   if (X.rageT > 0 && rnd() < dt * 6) puff(g, 12, p.x, p.y + 1.6, p.z, 1, 2);
 }
+/** REVISI v66 — MODE MENGAMUK (nyawa God Hand tinggal 1): dash diganti TELEPORT. Heracles lenyap dalam ledakan asap
+ *  hitam-merah dan muncul `HERC.god.blink` m di depan (arena: dibatasi tepi medan · Uruk: berhenti sebelum tembok/bangunan). */
+function hercDashBlink(g: Game) {
+  const X = g.herc,
+    p = g.p;
+  if (g.active !== HERC_HERO || X.lives > 1 || X.reviveT > 0 || g.practice?.auto) return false;
+  const ox = p.x,
+    oz = p.z,
+    yaw = Math.atan2(p.dx, p.dz),
+    fx = Math.sin(yaw),
+    fz = Math.cos(yaw),
+    L = HERC.god.blink;
+  let x = ox,
+    z = oz;
+  if (!g.explore) {
+    const q = constrainTerrain(g.wave, ox + fx * L, oz + fz * L);
+    x = q.x;
+    z = q.z;
+  } else {
+    const n = Math.ceil(L / 0.5);
+    for (let i = 1; i <= n; i++) {
+      const nx = ox + (fx * L * i) / n,
+        nz = oz + (fz * L * i) / n,
+        fl = exploreFloor(nx, nz);
+      if (fl >= 1e3 || fl - (g.exploreY ?? 0) > 0.9) break;
+      x = nx;
+      z = nz;
+    }
+  }
+  p.x = x;
+  p.z = z;
+  p.dashT = 0;
+  hercPush(X.streaks, { x1: ox, z1: oz, x2: x, z2: z, y: 1.6, t: 0 }, 12);
+  puff(g, 12, ox, p.y + 1.4, oz, 1, 4);
+  puff(g, 12, x, p.y + 1.4, z, 1, 4);
+  hercCrack(g, x, z, 2.2, 0.6);
+  g.shake = Math.max(g.shake, 0.25);
+  sfx(g, "herc_blink");
+  return true;
+}
 /** PASIF God Hand: dipanggil saat tim baru saja kalah. Heracles aktif & nyawa masih ada → bangkit. */
 function hercGodHand(g: Game) {
   const X = g.herc,
@@ -20999,7 +21045,11 @@ function hercGodHand(g: Game) {
   hercPush(X.cracks, { x: p.x, z: p.z, t: 0, r: 6, yaw: rnd() * TAU }, HERC_CAP.cracks);
   g.shake = Math.max(g.shake, 1.2);
   g.banner = {
-    text: `GOD HAND — BANGKIT (sisa ${X.lives - 1}/${G.lives - 1}) · RESIST ${ZONE_NAME_SHORT[z] ?? ""} +${Math.round((X.res[z] ?? 0) * 100)}%`,
+    // REVISI v66: nyawa terakhir → umumkan MODE MENGAMUK (dash = teleport)
+    text:
+      X.lives <= 1
+        ? "MAD ENHANCEMENT — MENGAMUK! · DASH → TELEPORT"
+        : `GOD HAND — BANGKIT (sisa ${X.lives - 1}/${G.lives - 1}) · RESIST ${ZONE_NAME_SHORT[z] ?? ""} +${Math.round((X.res[z] ?? 0) * 100)}%`,
     t: 2.4,
   };
   sfx(g, "herc_revive");
