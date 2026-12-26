@@ -33,7 +33,7 @@ describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", 
   });
   it("ledakan memudar mulus, tanpa bulan gerhana, ada pecahan kristal", () => {
     expect(fx).toContain("const LINGER = 1.8");
-    expect(fx).toContain("bk = 1 - sstep(3.4, T2 + LINGER, bt)"); // REVISI v58: bertahan penuh ±3,4 dtk
+    expect(fx).toContain("bk = 1 - sstep(T2 + 0.15, T2 + LINGER, bt)"); // REVISI v63: mengecil dulu, lalu memudar
     expect(fx).toContain("eclipse.visible = false");
     expect(fx).toContain("PECAHAN KRISTAL barier");
   });
