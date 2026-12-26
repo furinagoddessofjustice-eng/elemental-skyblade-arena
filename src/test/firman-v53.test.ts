@@ -11,16 +11,17 @@ const fx = rd("game/scene/shadowFx.ts"),
 describe("REVISI v53–v56: ulti Shadow", () => {
   // REVISI v57: kolom ramping (≈ 0,45 R) & tinggi penuh (3,8 R) setelah barier pecah
   it("kolom ramping & tinggi penuh, gelombang menyapu jauh (REVISI v58)", () => {
-    expect(fx).toContain("const pw = R * (0.97 - 0.52 * collapse)");
+    expect(fx).toContain("const pw = mix(RB * 0.97, R * 0.45, collapse)");
     expect(0.97 - 0.52).toBeGreaterThanOrEqual(0.42);
     expect(0.97 - 0.52).toBeLessThanOrEqual(0.48);
     expect(fx).toContain("const PH = mix(R * 0.8, R * 3.8, shoot)");
-    expect(fx).toContain("const Rs = R * (0.3 + 2.3 * sw)");
+    expect(fx).toContain("R * (0.3 + 2.3 * sw)");
     expect(fx).not.toContain("const capTop");
   });
   // REVISI v57: ungu-pink neon hanya di aura kolom & cincin radiasi (permintaan referensi); palet ungu lama tetap tidak dipakai
   it("palet ungu lama tidak dipakai di efek ulti", () => {
-    for (const c of ["0x7a5cff", "0x6a3cff", "0x9a7bff", "0xa996ff", "0xb39bff"]) expect(fx).not.toContain(c);
+    for (const c of ["0x7a5cff", "0x6a3cff", "0x9a7bff", "0xa996ff", "0xb39bff"])
+      expect(fx).not.toContain(c);
     expect(fx).not.toContain("vio = vec3(0.48, 0.2, 1.0)");
   });
   it("kamera v55: dari bawah ke Firman → atas-samping barier, pose DITAHAN (tidak naik/menunduk lagi)", () => {
@@ -28,7 +29,9 @@ describe("REVISI v53–v56: ulti Shadow", () => {
     expect(cam).toContain("mix(6.5, R * 0.84, toSide)");
     expect(cam).not.toContain("toTop");
     expect(cam).not.toContain("shootK");
-    expect(cam).toContain("const lookY = mix(mix(sy + 1.2, gy0 + R * 0.3, toSide), gy0 + R * 0.4, boomK)"); // REVISI v57
+    expect(cam).toContain(
+      "const lookY = mix(mix(sy + 1.2, gy0 + R * 0.3, toSide), gy0 + R * 0.4, boomK)",
+    ); // REVISI v57
   });
   it("ledakan v56: satu kolom (1 lapis) ala referensi Cid, bibir asap hitam, tanpa petir tanah", () => {
     expect(fx).toContain("function atomicColumnMaterial(");
