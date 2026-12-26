@@ -885,7 +885,7 @@ function Scene({
       const darkK = at ? (at.t < SQ.dome ? Math.min(1, at.t / SQ.dome) ** 1.5 : Math.max(0, 1 - (at.t - SQ.dome) / 0.5) * 0.6) : 0;
       shadowSky.ult = shCam.current;
       shadowSky.dark += (darkK - shadowSky.dark) * (1 - Math.exp(-6 * dt));
-      shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / SQ.blast) : 0;
+      shadowSky.flash = at && at.t >= SQ.dome ? Math.max(0, 1 - (at.t - SQ.dome) / 1.8) : 0; // REVISI v58: kilat tetap ±1,8 dtk
       if (shCam.current > 0.002) {
         const w = shCam.current * shCam.current * (3 - 2 * shCam.current);
         // (REVISI v51 mengganti sudut atas v50 di bawah dengan kamera sinematik rendah — lihat blok posisi kamera)
