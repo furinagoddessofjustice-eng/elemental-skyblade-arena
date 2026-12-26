@@ -1458,7 +1458,8 @@ export const FIRMAN_SHADOW = {
   //  REVISI v46: ledakan dikurangi 1 dtk lagi (blast 2,8 → 1,8) — total pasca-DUAR 3,4 → 2,4 dtk; FX tetap utuh & mulus
   //  REVISI v48: LEDAKAN NUKLIR dirombak (jamur biru seluas barier) → kubah 3,4 dtk (cahaya merambat dari Firman memenuhi
   //  barier di akhir), ledakan 2,8 dtk + ekor 0,6 dtk (awan jamur perlu waktu naik; masih lebih singkat dari v44)
-  ult: { dome: 3.4, blast: 1.8, tail: 0.6, dmg: 100_000_000, r: 360 },
+  //  REVISI v58: ledakan kolom biru diperpanjang (blast 1,8 → 3,0, ekor 0,6 → 1,0) → total pasca-DUAR 2,4 → 4,0 dtk
+  ult: { dome: 3.4, blast: 3.0, tail: 1.0, dmg: 100_000_000, r: 360 },
   /** REVISI v41 — C (Skill 5) "Abyssal Bloodthorn": genangan slime HITAM + sigil biru di tanah → DURI-DURI slime hitam
    *  menusuk TINGGI dari tanah (gelombang 1 di dalam `r`, gelombang 2 cincin luar sampai `r2`), darah menyembur, STUN. */
   /** REVISI v42: area LEBIH LUAS (11 → 19) + duri raksasa di tengah & 6 duri besar bermahkota */
