@@ -9,13 +9,17 @@ const fx = rd("game/scene/shadowFx.ts"),
   au = rd("game/audio.ts");
 
 describe("REVISI v53–v56: ulti Shadow", () => {
-  it("ledakan ke atas selebar barier, gelombang berhenti di tepi barier", () => {
-    expect(fx).toContain("const pw = R * (0.97 - 0.05 * collapse)");
-    expect(fx).toContain("const PH = mix(R * 0.8, R * 1.55, shoot)");
+  // REVISI v57: kolom ramping (≈ 0,45 R) & tinggi penuh (3,8 R) setelah barier pecah
+  it("kolom ramping & tinggi penuh, gelombang berhenti di tepi barier", () => {
+    expect(fx).toContain("const pw = R * (0.97 - 0.52 * collapse)");
+    expect(0.97 - 0.52).toBeGreaterThanOrEqual(0.42);
+    expect(0.97 - 0.52).toBeLessThanOrEqual(0.48);
+    expect(fx).toContain("const PH = mix(R * 0.8, R * 3.8, shoot)");
     expect(fx).toContain("const Rs = R * (0.3 + 0.68 * sw)");
     expect(fx).not.toContain("const capTop");
   });
-  it("hanya hitam & biru (tanpa ungu) di efek ulti", () => {
+  // REVISI v57: ungu-pink neon hanya di aura kolom & cincin radiasi (permintaan referensi); palet ungu lama tetap tidak dipakai
+  it("palet ungu lama tidak dipakai di efek ulti", () => {
     for (const c of ["0x7a5cff", "0x6a3cff", "0x9a7bff", "0xa996ff", "0xb39bff"]) expect(fx).not.toContain(c);
     expect(fx).not.toContain("vio = vec3(0.48, 0.2, 1.0)");
   });
@@ -24,7 +28,7 @@ describe("REVISI v53–v56: ulti Shadow", () => {
     expect(cam).toContain("mix(6.5, R * 0.84, toSide)");
     expect(cam).not.toContain("toTop");
     expect(cam).not.toContain("shootK");
-    expect(cam).toContain("const lookY = mix(sy + 1.2, gy0 + R * 0.3, toSide)");
+    expect(cam).toContain("const lookY = mix(mix(sy + 1.2, gy0 + R * 0.3, toSide), gy0 + R * 0.4, boomK)"); // REVISI v57
   });
   it("ledakan v56: satu kolom (1 lapis) ala referensi Cid, bibir asap hitam, tanpa petir tanah", () => {
     expect(fx).toContain("function atomicColumnMaterial(");
@@ -38,7 +42,7 @@ describe("REVISI v53–v56: ulti Shadow", () => {
   it("kamera v56: stabil saat meledak (tanpa guncang/putar) & mundur sedikit", () => {
     expect(cam).toContain("if (at.t < SQ.dome) shYaw.current +=");
     expect(cam).toContain("Math.min(at.t, SQ.dome) * 0.05 - 0.1");
-    expect(cam).toContain("(1 + 0.3 * boomK)");
+    expect(cam).toContain("R * 1.95, boomK)");
     expect(cam).toContain("shPos.set(px, H, pz)");
   });
   it("bunyi barier mengikuti durasi kubah & bunyi ulti disiapkan di awal", () => {
