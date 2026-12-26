@@ -1059,7 +1059,7 @@ export function createUrukLife(detail: number): UrukLife {
     const fl = W.exploreFloor(S.x, S.z);
     // REVISI v37: pengelana DATANG MALAM SAJA (17.00–05.00) & duduk BERSILA di bantal (pinggul ±0.2 m di atas tanah)
     const gy = Math.max(W.urukSurfaceY(S.x, S.z), fl >= W.BLOCK ? -1e3 : fl);
-    const n = base(9, S.x, S.z, gy - 0.36, S.yaw);
+    const n = base(9, S.x, S.z, gy - 0.31, S.yaw); // REVISI v63: bantal kini 5 cm lebih tinggi (di atas permadani)
     n.sit = true;
     n.cross = true;
     n.job = "camp";
