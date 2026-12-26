@@ -432,6 +432,33 @@ export function createHeracleFx() {
           }
           bill(p.x, p.y + 1.8, p.z, 7.5 * pulse); put(glow, 0x7a0008, 0.5);
           bill(p.x, p.y + 1.8, p.z, 12 * pulse); put(dust, 0x050001, 0.35);
+          // REVISI v66 MODE MENGAMUK — lebih MENCEKAM: pilar asap hitam pekat berpusar jauh di atas kepala,
+          // lidah api merah darah menjilat naik dari tubuh, kabut merah gelap merayap di kaki, dan
+          // duri cahaya merah memancar di tanah yang berdenyut mengikuti detak jantung.
+          for (let i = 0; i < 30; i++) {
+            const u = (t * 0.32 + i / 30) % 1, a = i * 2.39 + t * 0.9 + u * 2.2, rr = 0.5 + u * 1.6;
+            bill(p.x + Math.sin(a) * rr, p.y + 0.6 + u * 10, p.z + Math.cos(a) * rr, 2.2 + u * 4);
+            put(dust, i % 5 ? 0x020000 : 0x1a0003, 0.72 * Math.sin(u * PI));
+          }
+          for (let i = 0; i < 18; i++) {
+            const u = (t * 1.6 + i / 18) % 1, a = i * 1.93 - t * 0.7, rr = 0.6 + Math.sin(i * 3.1) * 0.25;
+            bill(p.x + Math.sin(a) * rr, p.y + 0.6 + u * 4.6, p.z + Math.cos(a) * rr, 1);
+            o.scale.set((0.55 + (1 - u) * 0.45) * pulse, 1.6 + u * 1.4, 1);
+            put(tongue, i % 3 ? 0xb0000c : 0xff2416, 0.6 * (1 - u) * Math.min(1, u * 6));
+          }
+          for (let i = 0; i < 16; i++) {
+            const a = i * (TAU / 16) + t * 0.15, u = (t * 0.4 + i * 0.29) % 1, rr = 2 + u * 3.5;
+            bill(p.x + Math.sin(a) * rr, 0.35 + u * 0.4, p.z + Math.cos(a) * rr, 2.6 + u * 2);
+            put(mist, i % 2 ? 0x2a0004 : 0x120001, 0.55 * Math.sin(u * PI));
+          }
+          for (let i = 0; i < 12; i++) {
+            const a = i * (TAU / 12) + Math.sin(i * 7.3) * 0.2, L = 2.6 + beat * 2.4 + Math.sin(i * 4.1) * 0.6;
+            for (let j = 0; j < 6; j++) {
+              const k = j / 6;
+              bill(p.x + Math.sin(a) * (1.1 + k * L), 0.12, p.z + Math.cos(a) * (1.1 + k * L), 0.45 * (1 - k) + 0.15);
+              put(glow, j < 2 ? 0xff3020 : 0xa0000a, (0.45 + beat * 0.45) * (1 - k));
+            }
+          }
           o.position.set(p.x, 0.07, p.z); o.rotation.set(0, -t * 0.5, 0); o.scale.set(7.5 * pulse, 1, 7.5 * pulse);
           put(rune, 0x9a0008, 0.6 + beat * 0.3);
           o.position.set(p.x, 0.08, p.z); o.rotation.set(0, t * 0.9, 0); o.scale.set(4.8, 1, 4.8);
