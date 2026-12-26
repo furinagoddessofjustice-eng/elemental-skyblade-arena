@@ -19,17 +19,17 @@ describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
     expect(colSrc).toContain("vUv.y * 30.0"); // pita horizontal rapat
     expect(colSrc).toContain("vUv.x * 420.0"); // garis hujan cahaya rapat
   });
-  it("aura neon magenta–violet di sisi kolom + bibir asap di atas kolom", () => {
+  it("aura di sisi kolom + bibir asap di atas kolom", () => {
     expect(fx).toContain("function columnAuraMaterial(");
     expect(fx).toContain("columnAura.renderOrder = 11");
     expect(fx).toContain("BIBIR ASAP HITAM BERGERIGI");
     expect(fx).toMatch(/rimSmoke = inst\([\s\S]*?64,\s*10,/);
   });
-  it("cincin radiasi pink-magenta + inti putih-ungu + pinggir biru", () => {
+  it("cincin radiasi berlapis (REVISI v58: kini biru)", () => {
     expect(fx).toContain("const waveBlue");
-    expect(fx).toContain("put(waveSoft, w % 2 ? 0xc23cf0 : 0xe04ad8");
-    expect(fx).toContain("put(waveEdge, 0xf2dcff");
-    expect(fx).toContain("tint(shock, 0xff5ccf");
+    expect(fx).toContain("put(waveSoft, w % 2 ? 0x2f6bff : 0x3f8cff");
+    expect(fx).toContain("put(waveEdge, 0xe6f4ff");
+    expect(fx).toContain("tint(shock, 0x5fb4ff");
     expect(fx).not.toContain("const capTop");
   });
   it("kamera saat meledak: mundur ±2 R, tinggi ±1,05 R, titik pandang 0,4 R, Dutch tilt 13° kembali ke 0", () => {
@@ -40,7 +40,7 @@ describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
     expect(cam).toContain("} else shRoll.current = 0;");
     expect(cam).toContain("RMAX = 860");
   });
-  it("ledakan bertahan 2 dtk + bunyi sreeeng panjang", () => {
+  it("ledakan bertahan ≥ 2 dtk + bunyi sreeeng panjang", () => {
     expect(FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail).toBeGreaterThanOrEqual(2);
     expect(au).toContain("SREEEENGGGG");
   });
