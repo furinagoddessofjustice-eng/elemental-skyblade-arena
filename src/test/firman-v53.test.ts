@@ -1,4 +1,4 @@
-// REVISI v53–v55 — Ulti Shadow "I Am... Obsidian Blue Atomic": barier → pecah → ledakan ke atas SELEBAR barier
+// REVISI v53–v56 — Ulti Shadow "I Am... Obsidian Blue Atomic": barier → pecah → ledakan ke atas SELEBAR barier
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FIRMAN_SHADOW } from "../game/rules";
@@ -8,7 +8,7 @@ const fx = rd("game/scene/shadowFx.ts"),
   cam = rd("game/Game.tsx"),
   au = rd("game/audio.ts");
 
-describe("REVISI v53–v55: ulti Shadow", () => {
+describe("REVISI v53–v56: ulti Shadow", () => {
   it("ledakan ke atas selebar barier, gelombang berhenti di tepi barier", () => {
     expect(fx).toContain("const pw = R * (0.97 - 0.05 * collapse)");
     expect(fx).toContain("const PH = mix(R * 0.8, R * 1.55, shoot)");
@@ -26,12 +26,20 @@ describe("REVISI v53–v55: ulti Shadow", () => {
     expect(cam).not.toContain("shootK");
     expect(cam).toContain("const lookY = mix(sy + 1.2, gy0 + R * 0.3, toSide)");
   });
-  it("ledakan v55: palet HD biru-hitam, asap obsidian, petir naik, overdraw dipangkas", () => {
-    expect(fx).toContain("ASAP OBSIDIAN");
-    expect(fx).toContain("PETIR BIRU merambat NAIK");
-    expect(fx).toContain("PALET HD");
-    expect(fx).not.toMatch(/for \(let i = 0; i < 6; i\+\+\) \{\n\s+const yy = gy/);
-    expect(fx).not.toContain("put(glow, WHITE, 1.1 * fk)");
+  it("ledakan v56: satu kolom (1 lapis) ala referensi Cid, bibir asap hitam, tanpa petir tanah", () => {
+    expect(fx).toContain("function atomicColumnMaterial(");
+    expect(fx).toContain("column.scale.set(pw, PH, pw)");
+    expect(fx).toContain("BIBIR ASAP HITAM BERGERIGI");
+    expect(fx).not.toContain("petir biru menjalar di tanah");
+    expect(fx).not.toContain("ANGIN RADIASI");
+    expect(fx).not.toContain("PETIR BIRU merambat NAIK");
+    expect(fx).toContain("pillar2.visible = crown.visible = scorch.visible = false");
+  });
+  it("kamera v56: stabil saat meledak (tanpa guncang/putar) & mundur sedikit", () => {
+    expect(cam).toContain("if (at.t < SQ.dome) shYaw.current +=");
+    expect(cam).toContain("Math.min(at.t, SQ.dome) * 0.05 - 0.1");
+    expect(cam).toContain("(1 + 0.3 * boomK)");
+    expect(cam).toContain("shPos.set(px, H, pz)");
   });
   it("bunyi barier mengikuti durasi kubah & bunyi ulti disiapkan di awal", () => {
     expect(au).toContain("shadow_barrier: FIRMAN_SHADOW.ult.dome");
