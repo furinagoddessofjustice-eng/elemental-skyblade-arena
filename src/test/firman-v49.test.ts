@@ -17,7 +17,7 @@ describe("REVISI v49: Shadow Firman — ulti, tebasan, darah, tanpa simbol satan
   // REVISI v52: jamur diganti pilar — cahaya barier tetap tersambung mulus (uK 0,7 · uHot 1,4) lalu memadat jadi pilar
   it("cahaya barier tersambung mulus ke kolom ledakan & shader dipra-kompilasi", () => {
     expect(fx).toContain('fireMat.uniforms["uK"]!.value = 0.7 * (1 - collapse)');
-    expect(fx).toContain("mix(1.4, 1.6, collapse)");
+    expect(fx).toContain("mix(1.1, 1.25, collapse)");
     expect(fx).toContain("function prewarm(");
     expect(cam).toContain("shadowFx.prewarm(");
   });
