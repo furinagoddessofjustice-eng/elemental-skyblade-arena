@@ -14,19 +14,19 @@ const colSrc = fx.slice(
 );
 
 describe("REVISI v57: ledakan & kamera ulti Shadow", () => {
-  it("kolom (REVISI v59: aditif tembus, tanpa pita putih), tanpa fade dini di 0,45", () => {
-    expect(colSrc).toContain("blending: THREE.AdditiveBlending");
-    expect(colSrc).not.toContain("NormalBlending");
-    expect(colSrc).toContain("depthWrite: false");
-    expect(colSrc).not.toContain("smoothstep(0.45, 1.0, vUv.y)");
-    expect(colSrc).not.toContain("vUv.y * 30.0"); // pita horizontal putih dihapus
-    expect(colSrc).toContain("vUv.x * 420.0"); // garis hujan cahaya rapat
+  it("kolom (REVISI v60: SOLID lagi persis referensi — pita bergelombang + arsiran), tanpa fade dini di 0,45", () => {
+    const col = colSrc.slice(0, colSrc.indexOf("function atomicSkirtMaterial("));
+    expect(col).toContain("blending: THREE.NormalBlending");
+    expect(col).toContain("depthWrite: true");
+    expect(col).not.toContain("smoothstep(0.45, 1.0, vUv.y)");
+    expect(col).toContain("float band ="); // pita bergelombang
+    expect(col).toContain("vUv.x * 520.0"); // arsiran garis tegak rapat
   });
   it("aura di sisi kolom + bibir asap di atas kolom", () => {
     expect(fx).toContain("function columnAuraMaterial(");
     expect(fx).toContain("columnAura.renderOrder = 11");
-    expect(fx).toContain("BIBIR ASAP HITAM BERGERIGI");
-    expect(fx).toMatch(/rimSmoke = inst\([\s\S]*?64,\s*10,/);
+    expect(fx).toContain("ROK ASAP HITAM BERGERIGI");
+    expect(fx).toContain("atomRok.renderOrder = 10");
   });
   it("cincin radiasi berlapis (REVISI v58: kini biru)", () => {
     expect(fx).toContain("uRing[6]");
