@@ -714,15 +714,15 @@ function fireMaterial() {
     fog: false,
   });
 }
-/** REVISI v57 — KOLOM "I AM ATOMIC" SOLID persis referensi Cid Kagenou: blending NORMAL (pekat, tidak tembus),
- *  inti putih-biru es sangat terang, pita horizontal bergelombang rapat + garis hujan cahaya tegak rapat yang mengalir
- *  NAIK, tepi biru terang → biru elektrik di bagian atas. Tanpa fade dini: batang lurus penuh sampai keluar layar. */
+/** REVISI v60 — KOLOM "I AM ATOMIC" persis referensi (Cid Kagenou), versi BIRU: batang cahaya SOLID & tebal
+ *  (blending normal, pekat — seperti v58 yang sudah benar, bukan tabung aditif tipis v59), inti putih-es,
+ *  PITA BERGELOMBANG lebar bergerigi lembut (puncak-lembah seperti sisik awan) berwarna biru pucat yang naik pelan,
+ *  ARSIRAN garis tegak rapat di dalam pita (goresan cahaya), makin ke atas makin biru elektrik.
+ *  Pita & arsiran dihitung dalam METER dunia (uPH/uPW) → kepadatan tetap sama saat kolom melesat & melebar.
+ *  Garis halus memakai fwidth → tidak berkedip/aliasing di layar HP. */
 function atomicColumnMaterial() {
-  // REVISI v59: kolom BUKAN lagi tabung putih pekat (blending normal + pita bergelombang putih menutupi ledakan).
-  //  Kini cahaya ADITIF tembus: tepi sian terang (menyambung aura), tengah biru bercahaya tembus pandang, garis hujan
-  //  cahaya tegak tetap mengalir naik → ledakan di baliknya terlihat, tidak ada "lapisan tabung" di depannya.
   return new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uK: { value: 0 }, uH: { value: 1 } },
+    uniforms: { uT: { value: 0 }, uK: { value: 0 }, uH: { value: 1 }, uPH: { value: 1 }, uPW: { value: 1 } },
     vertexShader: /* glsl */ `
       varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){
@@ -733,29 +733,76 @@ function atomicColumnMaterial() {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uT; uniform float uK; uniform float uH; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+      uniform float uT; uniform float uK; uniform float uH; uniform float uPH; uniform float uPW;
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       float h11(float x){ return fract(sin(x * 127.1) * 43758.5453); }
       void main(){
-        float f = abs(dot(normalize(vN), normalize(vV)));
-        float e = 1.0 - f;                                   // 0 = tengah kolom → 1 = tepi siluet
-        float cx = vUv.x * 420.0, id = floor(cx), fx = fract(cx);
-        float r = h11(id);
-        float thin = 1.0 - smoothstep(0.0, 0.14 + 0.16 * r, abs(fx - 0.5));
-        float dash = smoothstep(0.45, 1.0, fract(vUv.y * (38.0 + r * 30.0) - uT * (1.4 + r * 1.2) + r * 9.0));
-        float rain = thin * dash * step(0.25, r);
-        vec3 cyan = vec3(0.5, 0.88, 1.0), elec = vec3(0.24, 0.58, 1.0), cob = vec3(0.12, 0.34, 1.0);
-        vec3 col = mix(elec, cyan, smoothstep(0.3, 0.95, e));
-        col = mix(col, cob, smoothstep(0.2, 0.9, vUv.y) * 0.45);
-        col += vec3(0.45, 0.75, 1.0) * rain * 0.55;
-        col += vec3(0.3, 0.55, 0.9) * (1.0 - smoothstep(0.0, 0.08, vUv.y)) * uH * 0.6;
-        float al = 0.5 + 0.75 * pow(e, 1.6) + rain * 0.3;
-        float fade = smoothstep(0.0, 0.01, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
-        gl_FragColor = vec4(col * al * fade * uK, 1.0);
+        float f = abs(dot(normalize(vN), normalize(vV)));     // 1 = tengah kolom → 0 = tepi siluet
+        float yw = vUv.y * uPH;                                // tinggi dalam meter
+        float ax = vUv.x * 6.2831853;                          // sudut keliling
+        // --- PITA BERGELOMBANG (jarak ±0,34 lebar kolom, naik pelan) ---
+        float bandH = max(uPW * 0.4, 8.0);
+        float wav = 0.16 * sin(ax * 14.0 + uT * 0.35) + 0.09 * abs(sin(ax * 33.0 + 1.3)) + 0.05 * sin(ax * 61.0 - uT * 0.6);
+        float wv = yw / bandH - uT * 0.32 + wav;
+        float sb = fract(wv);
+        float aw = fwidth(wv) * 1.5 + 0.02;
+        // bentuk pita: tepi bawah bergerigi tegas, tepi atas lembut memudar (seperti sapuan kuas)
+        float band = smoothstep(0.08 - aw, 0.08 + aw, sb) * (1.0 - smoothstep(0.42, 0.78, sb));
+        // --- ARSIRAN GARIS TEGAK rapat (goresan) — paling kuat di dalam pita ---
+        float cx = vUv.x * 520.0, id = floor(cx), fx = fract(cx);
+        float r = h11(id), r2 = h11(id + 71.0);
+        float lw = fwidth(cx) * 0.9 + 0.08 + 0.1 * r;
+        float line = 1.0 - smoothstep(0.0, lw, abs(fx - 0.5));
+        float seg = smoothstep(0.25, 0.6, fract(yw / (bandH * (0.18 + 0.2 * r2)) - uT * (0.5 + r) + r * 7.0));
+        float hatch = line * seg * step(0.3, r);
+        float lineFade = 1.0 - smoothstep(0.35, 0.9, fwidth(cx));   // jauh/kecil di layar → arsiran memudar halus
+        hatch *= lineFade;
+        // --- WARNA (biru) ---
+        vec3 ice = vec3(0.93, 0.97, 1.0), pale = vec3(0.6, 0.78, 1.0), mid = vec3(0.4, 0.62, 1.0), elec = vec3(0.16, 0.42, 1.0);
+        vec3 col = mix(mid, ice, smoothstep(0.08, 0.7, f));                 // tepi biru → inti putih-es
+        col = mix(col, pale, band * (0.55 + 0.3 * f));                       // pita biru pucat
+        col = mix(col, pale * 0.8, hatch * band * 0.55);                     // goresan lebih gelap di dalam pita
+        col = mix(col, vec3(1.0), hatch * (1.0 - band) * 0.35);              // goresan terang di sela pita
+        float up = smoothstep(uPW * 1.2, uPH * 0.55, yw);
+        col = mix(col, elec, up * (0.35 + 0.45 * (1.0 - f)));                // makin tinggi makin biru elektrik
+        col += vec3(0.18, 0.22, 0.3) * (1.0 - smoothstep(0.0, uPW * 0.5, yw)) * uH; // kaki menyilaukan saat DUAR
+        float fade = smoothstep(0.0, 0.004, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
+        gl_FragColor = vec4(col, (0.93 + 0.07 * f) * fade * uK);
+      }`,
+    transparent: true,
+    depthWrite: true,
+    blending: THREE.NormalBlending,
+    side: THREE.FrontSide,
+    fog: false,
+  });
+}
+/** REVISI v60 — ROK ASAP HITAM BERGERIGI di kaki kolom (persis referensi): pita kerucut mengembang di sekeliling kaki,
+ *  tepi atas bergelombang bulat-bulat (gumpalan asap) dengan pinggir lembut; biru-hitam pekat, sedikit tepi biru.
+ *  Satu mesh (1 draw call) menggantikan 64 billboard asap. Sisi belakang tertutup kolom (kolom menulis depth). */
+function atomicSkirtMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uK: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uT; uniform float uK; varying vec2 vUv;
+      float h11(float x){ return fract(sin(x * 91.3) * 43758.5453); }
+      void main(){
+        float ax = vUv.x * 34.0, id = floor(ax), fx = fract(ax) - 0.5;
+        float hgt = 0.62 + 0.36 * h11(id) + 0.05 * sin(uT * 1.5 + id);
+        float bump = hgt * pow(max(0.0, 1.0 - fx * fx * 4.0), 0.35);           // gumpalan asap BULAT (puncak tumpul)
+        float sm = 0.38 + 0.12 * sin(vUv.x * 6.2831853 * 9.0 + uT * 0.8);       // dasar bergelombang di antara gumpalan
+        float top = max(bump, sm);
+        float aw = fwidth(vUv.y) * 2.0 + 0.03;
+        float al = (1.0 - smoothstep(top - aw - 0.06, top + aw, vUv.y)) * smoothstep(0.0, 0.12, vUv.y);
+        vec3 col = mix(vec3(0.02, 0.03, 0.1), vec3(0.05, 0.08, 0.24), smoothstep(top - 0.25, top, vUv.y));
+        gl_FragColor = vec4(col, al * 0.97 * uK);
       }`,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.FrontSide,
+    blending: THREE.NormalBlending,
+    side: THREE.DoubleSide,
     fog: false,
   });
 }
@@ -842,7 +889,7 @@ function groundFxMaterial() {
  *  biru kobalt pekat di langit. Tabung lebih lebar; hanya bagian di LUAR siluet kolom yang menyala. */
 function columnAuraMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uK: { value: 0 }, uX0: { value: 0.62 } },
+    uniforms: { uT: { value: 0 }, uK: { value: 0 }, uX0: { value: 0.62 }, uB: { value: 0.02 } },
     vertexShader: /* glsl */ `
       varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){
@@ -853,7 +900,7 @@ function columnAuraMaterial() {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uT; uniform float uK; uniform float uX0; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+      uniform float uT; uniform float uK; uniform float uX0; uniform float uB; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){
         float f = abs(dot(normalize(vN), normalize(vV)));
         float x = sqrt(max(0.0, 1.0 - f * f));               // jarak layar dari sumbu (0 tengah → 1 tepi aura)
@@ -864,7 +911,7 @@ function columnAuraMaterial() {
         vec3 col = mix(ice, elec, smoothstep(0.0, 0.25, hy));
         col = mix(col, cob, smoothstep(0.25, 0.8, hy));
         float pul = 0.85 + 0.15 * sin(uT * 3.0 + hy * 20.0);
-        float al = 1.25 * g * g * pul * (1.0 - smoothstep(0.65, 1.0, hy)) * smoothstep(0.0, 0.02, hy);
+        float al = 1.25 * g * g * pul * (1.0 - smoothstep(0.65, 1.0, hy)) * smoothstep(uB * 0.35, uB, hy); // REVISI v60: kaki aura memudar → tidak membentuk "V" putih menutupi rok asap
         gl_FragColor = vec4(col * al, 1.0) * uK;
       }`,
     transparent: true,
@@ -1249,21 +1296,16 @@ export function createShadowFx() {
   columnAura.frustumCulled = false;
   columnAura.renderOrder = 11;
   root.add(columnAura);
-  // bibir asap hitam di kaki kolom: blending normal, digambar SESUDAH kolom (renderOrder 10)
-  const rimSmoke = inst(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      map: smokeTex,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      fog: false,
-    }),
-    64,
-    10,
+  // REVISI v60: rok asap hitam bergerigi di kaki kolom (pita kerucut: bawah lebar → atas menempel kolom)
+  const rokMat = atomicSkirtMaterial();
+  const atomRok = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.0, 1.22, 1, 128, 1, true).translate(0, 0.5, 0),
+    rokMat,
   );
-  // REVISI v52 — AWAN JAMUR DIHAPUS (tanpa capTop/capRing/stem/skirt). Ledakan kini PILAR LURUS KE ATAS ala
+  atomRok.frustumCulled = false;
+  atomRok.renderOrder = 10;
+  root.add(atomRok);
+  // REVISI v52 — AWAN JAMUR DIHAPUS (tanpa capTop/capRing/stem/atomRok). Ledakan kini PILAR LURUS KE ATAS ala
   //  "I Am Atomic" + RADIASI BERGELOMBANG di tanah: 4 cincin energi biru-ungu (instanced, 1 draw call per lapis)
   // REVISI v58: 6 cincin radiasi BIRU megah (biru elektrik + garis inti putih-es + pinggir sian) menyapu JAUH
   //  melewati tepi barier, ditambah ANGIN CAHAYA TANAH: garis-garis cahaya pipih di tanah melesat keluar dari kaki kolom
@@ -1390,6 +1432,7 @@ export function createShadowFx() {
     pillar,
     pillar2,
     column,
+    atomRok,
     columnAura,
     shock,
     shock2,
@@ -2774,13 +2817,15 @@ export function createShadowFx() {
           // REVISI v58: ledakan BERTAHAN PENUH ±3,4 dtk (dulu 2 dtk), lalu memudar halus sampai akhir LINGER
           bk = 1 - sstep(3.4, T2 + LINGER, bt),
           hot = 1 - sstep(0.05, 1.3, bt);
-        // kolom melesat naik (ease-out) dari tinggi kubah sampai menembus langit
-        const shoot = 1 - Math.pow(1 - sstep(0, 0.75, bt), 3);
-        const PH = mix(R * 0.8, R * 3.8, shoot); // REVISI v57: tinggi penuh, keluar atas layar
-        const collapse = sstep(0, 0.5, bt); // REVISI v59: menyusut halus bersama barier yang pecah
-        // REVISI v57: ramping setelah barier pecah (≈ 0,45 R) → kota & cincin di kaki kolom terlihat
-        const pw = mix(RB * 0.97, R * 0.45, collapse) * (0.9 + 0.1 * bk);
-        const pK = sstep(0, 0.3, bt) * bk; // REVISI v59: kolom muncul halus dari plasma (dulu 0,06 dtk = sentakan)
+        // REVISI v60 — TRANSISI: berkas cahaya keluar dari TUBUH SHADOW dulu (ramping, melesat ke atas menembus langit),
+        //  lalu MELEBAR mulus (ease-out) sampai kolom tebal persis referensi; barier yang penuh cahaya menyusut bersamaan
+        const shoot = 1 - Math.pow(1 - sstep(0, 0.55, bt), 3);
+        const PH = mix(HB * 0.6, R * 3.8, shoot);
+        const collapse = sstep(0, 0.6, bt);
+        const widen = 1 - Math.pow(1 - sstep(0.12, 1.15, bt), 3);
+        const PW_END = R * 0.55;
+        const pw = mix(2.2, PW_END, widen) * (0.92 + 0.08 * bk);
+        const pK = sstep(0, 0.12, bt) * bk;
         const yC = gy + R * 0.35;
         fire2.visible = pillar2.visible = crown.visible = scorch.visible = false;
         pillar.visible = false;
@@ -2803,16 +2848,20 @@ export function createShadowFx() {
           colMat.uniforms["uT"]!.value = t;
           colMat.uniforms["uK"]!.value = pK;
           colMat.uniforms["uH"]!.value = hot;
+          colMat.uniforms["uPH"]!.value = PH;
+          colMat.uniforms["uPW"]!.value = PW_END;
           columnAura.position.set(cx, gy, cz);
           columnAura.scale.set(pw * 1.9, PH, pw * 1.9);
           auraMat.uniforms["uT"]!.value = t;
           auraMat.uniforms["uK"]!.value = pK;
           auraMat.uniforms["uX0"]!.value = 1 / 1.9;
+          auraMat.uniforms["uB"]!.value = Math.min(0.3, (pw * 2.4) / PH);
           // REVISI v58: kabut BIRU megah di kiri–kanan kaki kolom, memudar ke langit kobalt
-          bb(cx, gy + pw * 0.9, cz, pw * 5.2, pw * 2.6);
-          put(glow, 0x3f9cff, 0.4 * pK);
-          bb(cx, gy + pw * 2.8, cz, pw * 6, pw * 3.8);
-          put(glow, 0x1f46e0, 0.32 * pK);
+          // REVISI v60: kabut sisi diredam & dinaikkan → tidak lagi memutihkan kaki kolom jadi bentuk "V"
+          bb(cx, gy + pw * 1.6, cz, pw * 5.2, pw * 2.4);
+          put(glow, 0x2f7cff, 0.16 * pK);
+          bb(cx, gy + pw * 3.2, cz, pw * 6, pw * 3.8);
+          put(glow, 0x1f46e0, 0.22 * pK);
         }
         // inti panas di kaki kolom (memudar cepat)
         core.position.set(cx, gy + pw * 0.3, cz);
@@ -2831,26 +2880,17 @@ export function createShadowFx() {
           bb(cx, yC, cz, R * 2.2 * (0.6 + 0.4 * fk), R * 0.03);
           put(glow, CYN, 1.2 * fk);
         }
-        // (2) BIBIR ASAP HITAM BERGERIGI di kaki kolom (seperti referensi) — hanya sisi yang menghadap kamera
-        //  (sisi belakang tertutup cahaya kolom), digambar DI ATAS kolom → siluet hitam tegas
+        // (2) ROK ASAP HITAM BERGERIGI di kaki kolom — REVISI v60: satu mesh kerucut (gumpalan bulat, persis referensi)
+        //  mengikuti lebar kolom saat melebar; tinggi ±0,3 lebar kolom
         {
-          const rk = sstep(0.12, 0.55, bt) * bk;
-          if (rk > 0.01) {
-            const ca0 = Math.atan2(cam.z - cz, cam.x - cx);
-            for (let i = 0; i < 64; i++) {
-              const a = ca0 + ((i + 0.5) / 64 - 0.5) * PI * 1.25;
-              const jit = hash(i + 3600);
-              const rr = pw * (1.05 + 0.03 * jit); // sedikit di DEPAN permukaan kolom solid
-              const s0 = R * (0.07 + 0.06 * jit) * rk * (0.9 + 0.1 * Math.sin(t * 2 + i));
-              bb(
-                cx + Math.cos(a) * rr,
-                gy + s0 * (0.25 + 0.35 * hash(i + 3601)),
-                cz + Math.sin(a) * rr,
-                s0,
-                s0 * 1.2,
-              );
-              put(rimSmoke, i % 4 ? VOID : 0x0d1638, 1);
-            }
+          const rk = sstep(0.25, 0.8, bt) * bk;
+          atomRok.visible = rk > 0.01;
+          if (atomRok.visible) {
+            const sr = pw * 1.04;
+            atomRok.position.set(cx, gy - pw * 0.03, cz);
+            atomRok.scale.set(sr, pw * 0.4 * (0.6 + 0.4 * rk), sr);
+            rokMat.uniforms["uT"]!.value = t;
+            rokMat.uniforms["uK"]!.value = rk;
           }
         }
         // percik cahaya halus naik di dalam kolom (kecil, murah)
