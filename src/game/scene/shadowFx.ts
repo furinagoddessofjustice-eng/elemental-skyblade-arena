@@ -776,10 +776,11 @@ function atomicColumnMaterial() {
     fog: false,
   });
 }
-/** REVISI v61 — ROK TANAH/DEBU BERGERIGI di kaki kolom (persis referensi): BUKAN bayangan hitam, melainkan
- *  gumpalan TANAH & DEBU terangkat ledakan — pita rendah menempel kaki kolom, tepi atas berupa gumpalan bulat
- *  bergerigi (seperti kepulan tanah), warna tanah gelap kecokelatan-abu bertekstur bintik/kerikil, pinggir atas
- *  disinari biru dari kolom. Satu mesh (1 draw call). */
+/** REVISI v62 — ROK ASAP HITAM PEKAT di kaki kolom (persis referensi ke-2): tanah cokelat v61 DIHAPUS, diganti
+ *  kepulan asap HITAM PEKAT bergerigi yang BERGERAK — gumpalan bulat naik-turun seperti mendidih, seluruh rok
+ *  berputar pelan mengelilingi kolom, tepi atas berbulu halus (noise 2 lapis) dan isi asap bergulung naik;
+ *  pinggir atas hanya disinari tipis biru gelap dari kolom. HD tapi ringan: 1 mesh, noise 2D murah, hanya sisi
+ *  DEPAN tabung yang digambar (sisi belakang tidak menumpuk di balik kolom). */
 function atomicSkirtMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uK: { value: 0 } },
@@ -792,32 +793,35 @@ function atomicSkirtMaterial() {
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float puff(float u, float n, float seed, float base, float amp, float sp){
+        float ax = u * n, id = floor(ax), fx = fract(ax) - 0.5;
+        float hh = base + amp * h11(id + seed) + 0.09 * sin(uT * sp + id * 2.3 + seed);   // mendidih naik-turun
+        return hh * sqrt(max(0.0, 1.0 - fx * fx * (4.0 + 1.2 * h11(id + seed + 9.0))));
+      }
       void main(){
-        // gumpalan tanah: 32 kepulan bulat dengan tinggi acak + kepulan kecil di sela → tepi atas bergerigi lembut
-        float ax = vUv.x * 32.0, id = floor(ax), fx = fract(ax) - 0.5;
-        float hgt = 0.55 + 0.4 * h11(id) + 0.04 * sin(uT * 1.2 + id * 1.7);
-        float bump = hgt * sqrt(max(0.0, 1.0 - fx * fx * 4.4));
-        float ax2 = vUv.x * 32.0 + 0.5, id2 = floor(ax2), fx2 = fract(ax2) - 0.5;
-        float bump2 = (0.32 + 0.22 * h11(id2 + 40.0)) * sqrt(max(0.0, 1.0 - fx2 * fx2 * 5.0));
-        float top = max(max(bump, bump2), 0.3);
-        // tepi gumpalan sedikit berbulu (debu) memakai noise
-        vec2 q = vec2(vUv.x * 260.0, vUv.y * 9.0 - uT * 0.25);
-        float nz = vn(q) * 0.6 + vn(q * 2.3) * 0.4;
-        top += (nz - 0.5) * 0.07;
-        float aw = fwidth(vUv.y) * 1.6 + 0.02;
-        float al = (1.0 - smoothstep(top - aw - 0.05, top + aw, vUv.y)) * smoothstep(0.0, 0.06, vUv.y);
-        // warna TANAH: cokelat-abu gelap bertekstur bintik/kerikil, bawah lebih pekat, puncak gumpalan disinari biru
-        float grit = vn(vec2(vUv.x * 900.0, vUv.y * 40.0));
-        vec3 soilD = vec3(0.13, 0.105, 0.1), soilL = vec3(0.33, 0.27, 0.25);
-        vec3 col = mix(soilD, soilL, nz * 0.7 + grit * 0.3);
-        col *= 0.75 + 0.35 * smoothstep(0.0, top, vUv.y);
-        col = mix(col, vec3(0.32, 0.42, 0.75), smoothstep(top - 0.16, top, vUv.y) * 0.45);
+        // seluruh rok berputar pelan; dua lapis gumpalan berputar dengan kecepatan berbeda → asap terlihat hidup
+        float u1 = fract(vUv.x + uT * 0.012), u2 = fract(vUv.x - uT * 0.008 + 0.37);
+        float top = max(puff(u1, 36.0, 0.0, 0.5, 0.42, 1.7), puff(u2, 36.0, 40.0, 0.3, 0.28, 2.3));
+        top = max(top, 0.26);
+        // tepi atas berbulu: noise 2 lapis yang ikut naik (asap terlepas ke atas)
+        vec2 q = vec2(vUv.x * 220.0, vUv.y * 10.0 - uT * 0.6);
+        float nz = vn(q) * 0.62 + vn(q * 2.4 + 3.1) * 0.38;
+        top += (nz - 0.5) * 0.09;
+        float aw = fwidth(vUv.y) * 1.5 + 0.018;
+        float al = (1.0 - smoothstep(top - aw - 0.04, top + aw, vUv.y)) * smoothstep(0.0, 0.05, vUv.y);
+        // isi asap: gulungan pekat yang naik (sedikit lebih terang/gelap bergantian) — tetap HITAM PEKAT
+        vec2 r = vec2(vUv.x * 90.0 + uT * 0.4, vUv.y * 5.0 - uT * 0.35);
+        float roll = vn(r) * 0.6 + vn(r * 2.1 + 7.7) * 0.4;
+        vec3 col = mix(vec3(0.004, 0.005, 0.012), vec3(0.035, 0.04, 0.07), roll * roll);
+        // pinggir atas disinari tipis biru gelap dari kolom (bukan cokelat, bukan terang)
+        float rim = smoothstep(top - 0.12, top, vUv.y);
+        col = mix(col, vec3(0.07, 0.11, 0.3), rim * 0.4);
         gl_FragColor = vec4(col, al * uK);
       }`,
     transparent: true,
     depthWrite: false,
     blending: THREE.NormalBlending,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     fog: false,
   });
 }
@@ -888,6 +892,9 @@ function groundFxMaterial() {
           }
         }
         float edge = 1.0 - smoothstep(uR * 2.55, uR * 2.72, r);
+        // REVISI v62: tanah tepat di bawah/sekitar kaki kolom BERSIH dari cincin biru (yang ada hanya rok asap hitam);
+        //  cincin radiasi baru menyala setelah melewati rok asap
+        edge *= uBase.x > 0.0 ? smoothstep(uBase.x * 1.08, uBase.x * 1.9, r) : 1.0;
         gl_FragColor = vec4(col * edge, 1.0);
       }`,
     transparent: true,
@@ -1313,7 +1320,7 @@ export function createShadowFx() {
   columnAura.frustumCulled = false;
   columnAura.renderOrder = 11;
   root.add(columnAura);
-  // REVISI v60: rok asap hitam bergerigi di kaki kolom (pita kerucut: bawah lebar → atas menempel kolom)
+  // REVISI v60/v62: rok asap HITAM PEKAT bergerigi di kaki kolom (pita kerucut: bawah lebar → atas menempel kolom)
   const rokMat = atomicSkirtMaterial();
   const atomRok = new THREE.Mesh(
     new THREE.CylinderGeometry(1.0, 1.1, 1, 160, 1, true).translate(0, 0.5, 0),
@@ -2664,14 +2671,17 @@ export function createShadowFx() {
       const domeOn = hold > 0.01;
       dome.visible = dome2.visible = floor.visible = domeOn;
       floor2.visible = pre || bt < 0.4;
-      halo.visible = halo2.visible = pre && rise > 0.02;
+      // REVISI v62: cincin mantra tidak lenyap seketika saat DUAR — memudar bersama barier (hold)
+      halo.visible = halo2.visible = rise > 0.02 && (pre || bt < 0.5);
       const setU = (m: THREE.ShaderMaterial, k: number) => {
         const u = m.uniforms;
         u["uT"]!.value = t;
         u["uK"]!.value = k;
         u["uFront"]!.value = front;
-        u["uIn"]!.value = pre ? sstep(D * 0.62, D * 0.72, at) : 0;
-        u["uHot"]!.value = pre ? charge * 0.7 : 0.35 * (1 - brk);
+        // REVISI v62 (TRANSISI MULUS): nilai sesudah DUAR berangkat dari nilai akhir fase barier lalu meluncur
+        //  (dulu melompat seketika: arus masuk 1 → 0, panas 0,7 → 0,35 = barier "berkedip"/ceket)
+        u["uIn"]!.value = pre ? sstep(D * 0.62, D * 0.72, at) : 1 - sstep(0, 0.25, bt);
+        u["uHot"]!.value = pre ? charge * 0.7 : mix(0.7, 0.35, sstep(0, 0.25, bt)) * (1 - brk);
         u["uCrack"]!.value = pre ? sstep(D * 0.8, D, at) * 0.7 : 0.7 + 1.3 * sstep(0, 0.12, bt);
       };
       if (domeOn) {
@@ -2680,17 +2690,17 @@ export function createShadowFx() {
           hR = RB * bulge * gR;
         floor.position.set(cx, gy, cz);
         floor.scale.setScalar(RB); // corak lantai tetap ukuran penuh; menyebar dari kaki lewat uFront
-        setU(floorMat, (pre ? 1 : 0.8) * hold);
+        setU(floorMat, (pre ? 1 : 1 - 0.2 * sstep(0, 0.3, bt)) * hold);
         dome.position.set(cx, gy, cz);
         dome.scale.set(hR, HB * bulge * Math.max(0.002, rise * gR), hR);
         setU(
           domeMat,
-          (0.9 + 0.1 * Math.sin(at * 11)) * hold * (0.25 + 0.75 * rise) * domeIn * (pre ? 1 : 0.5),
+          (0.9 + 0.1 * Math.sin(at * 11)) * hold * (0.25 + 0.75 * rise) * domeIn * (pre ? 1 : 1 - 0.5 * sstep(0, 0.3, bt)),
         );
         dome2.position.copy(dome.position);
         dome2.scale.set(hR * 1.012, HB * 1.012 * bulge * Math.max(0.002, rise * gR), hR * 1.012);
         // REVISI v59: lapis kedua memudar saat "mau meledak" (kurangi tumpukan layar penuh → tidak tersendat)
-        setU(domeMat2, 0.45 * hold * rise * (pre ? 1 - 0.85 * charge : 0.25));
+        setU(domeMat2, 0.45 * hold * rise * (pre ? 1 - 0.85 * charge : mix(0.15, 0.25, sstep(0, 0.3, bt))));
         dome2.visible = domeMat2.uniforms["uK"]!.value > 0.01;
         // cincin mantra naik menyusuri dinding kubah
         for (const [hm, ph] of [
@@ -2844,14 +2854,41 @@ export function createShadowFx() {
         const pw = mix(2.2, PW_END, widen) * (0.92 + 0.08 * bk);
         const pK = sstep(0, 0.12, bt) * bk;
         const yC = gy + R * 0.35;
-        fire2.visible = pillar2.visible = crown.visible = scorch.visible = false;
-        pillar.visible = false;
+        fire2.visible = crown.visible = scorch.visible = false;
+        // REVISI v62: pilar tipis & percik cahaya fase barier MEMUDAR ±0,3 dtk (dulu lenyap di frame DUAR = ceket)
+        const preK = 1 - sstep(0, 0.3, bt);
+        pillar.visible = pillar2.visible = preK > 0.01;
+        if (pillar.visible) {
+          pillar.position.set(cx, gy, cz);
+          pillar.scale.set(3.2, 1400, 3.2);
+          pillarMat.uniforms["uT"]!.value = t;
+          pillarMat.uniforms["uK"]!.value = preK;
+          pillar2.position.set(cx, gy, cz);
+          pillar2.scale.set(0.5, 1400, 0.5);
+          (pillar2.material as THREE.ShaderMaterial).uniforms["uT"]!.value = t * 1.3;
+          (pillar2.material as THREE.ShaderMaterial).uniforms["uK"]!.value = preK * 1.4;
+          for (let i = 0; i < 200; i += 2) {
+            const a = hash(i) * TAU,
+              spd = 0.35 + hash(i + 4) * 0.5 + 1.6,
+              ph = (at * spd + hash(i + 8)) % 1,
+              u = 1 - ph,
+              r = RB * u * 0.98;
+            const elv = hash(i + 2) < 0.5 ? 0 : Math.min(1, Math.max(0, (u - 0.2) * 1.2)) * hash(i + 3) * 0.6;
+            bb(
+              cx + Math.cos(a) * r * Math.cos(elv),
+              gy + 0.5 + Math.sin(elv) * HB + (1 - u) * (sy + 1.5 - gy),
+              cz + Math.sin(a) * r * Math.cos(elv),
+              4.9,
+            );
+            put(glow, i % 3 ? 0x3f6dff : i % 2 ? AZL : 0x2d5bff, Math.sin(ph * PI) * 1.6 * preK);
+          }
+        }
         fire.visible = collapse < 0.999;
         core.visible = flash.visible = true;
         column.visible = columnAura.visible = pK > 0.01;
         // (0) cahaya yang memenuhi barier → tersedot jadi kolom (sambung mulus dari uK 0,7 · uHot 1,4)
         if (fire.visible) {
-          const fr = RB * 0.97;
+          const fr = RB * 0.97 + 2 * (1 - collapse); // REVISI v62: sambung persis ukuran akhir fase barier
           fire.position.set(cx, gy + R * 0.25 * collapse, cz);
           fire.scale.set(fr, HB * 0.98 * (1 + 0.6 * collapse), fr);
           fireMat.uniforms["uT"]!.value = t * 0.8;
@@ -2888,16 +2925,17 @@ export function createShadowFx() {
         (flash.material as THREE.MeshBasicMaterial).color.setHex(0x5f9dff);
         flash.position.copy(cam);
         flash.scale.setScalar(20);
+        // REVISI v62: kilat & pendar DUAR naik dalam ±0,1 dtk (dulu muncul penuh di 1 frame = sentakan)
         (flash.material as THREE.MeshBasicMaterial).opacity =
-          0.4 * sstep(0, 0.04, bt) * (1 - sstep(0.04, 0.3, bt));
-        const fk = 1 - sstep(0.02, 0.8, bt);
+          0.32 * sstep(0, 0.08, bt) * (1 - sstep(0.08, 0.45, bt));
+        const fk = sstep(0, 0.12, bt) * (1 - sstep(0.12, 0.9, bt));
         if (fk > 0.01) {
           bb(cx, yC, cz, R * 0.4 * (1 + 0.5 * (1 - fk)));
           put(glow, WHITE, 0.8 * fk);
           bb(cx, yC, cz, R * 2.2 * (0.6 + 0.4 * fk), R * 0.03);
           put(glow, CYN, 1.2 * fk);
         }
-        // (2) ROK TANAH/DEBU BERGERIGI di kaki kolom — REVISI v61: gumpalan tanah terangkat (bukan bayangan hitam), satu mesh
+        // (2) ROK ASAP HITAM PEKAT bergerigi di kaki kolom — REVISI v62 (dulu v61 tanah cokelat), satu mesh
         //  mengikuti lebar kolom saat melebar; tinggi ±0,3 lebar kolom
         {
           const rk = sstep(0.25, 0.8, bt) * bk;
@@ -2905,9 +2943,11 @@ export function createShadowFx() {
           if (atomRok.visible) {
             const sr = pw * 1.07; // REVISI v61: pita tanah rendah menempel kaki kolom (± 0,26 lebar kolom)
             atomRok.position.set(cx, gy - pw * 0.02, cz);
-            atomRok.scale.set(sr, pw * 0.26 * (0.5 + 0.5 * rk), sr);
+            // REVISI v62: asap hitam MENGEPUL NAIK dari tanah (tinggi tumbuh) dengan cepat pekat — bukan pita abu-abu
+            //  transparan yang melayang saat memudar masuk
+            atomRok.scale.set(sr, pw * 0.3 * Math.max(0.05, rk), sr);
             rokMat.uniforms["uT"]!.value = t;
-            rokMat.uniforms["uK"]!.value = rk;
+            rokMat.uniforms["uK"]!.value = Math.min(1, rk * 4);
           }
         }
         // percik cahaya halus naik di dalam kolom (kecil, murah)
@@ -2966,9 +3006,10 @@ export function createShadowFx() {
         const sw = 1 - Math.pow(1 - sstep(0, 2.8, bt), 2);
         (gu["uShock"]!.value as THREE.Vector2).set(
           R * (0.3 + 2.3 * sw),
-          bk * (1 - sstep(0.7, 1, sw)),
+          bk * (1 - sstep(0.7, 1, sw)) * sstep(0, 0.15, bt), // REVISI v62: tidak muncul penuh seketika
         );
-        (gu["uBase"]!.value as THREE.Vector2).set(pw * 1.12, pK);
+        // REVISI v62: cincin biru di kaki kolom DIHAPUS (diganti rok asap hitam)
+        (gu["uBase"]!.value as THREE.Vector2).set(pw * 1.12, 0);
         shock.visible = shock2.visible = false;
         // percik cahaya kecil di tanah dalam barier
         for (let i = 0; i < 40; i++) {
