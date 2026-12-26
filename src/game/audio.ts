@@ -600,25 +600,34 @@ const SOUNDS: Record<string, () => void> = {
     voice({ f: 55, f2: 240, dur: 0.8 + X, type: "sine", vol: 0.3, att: 0.8, rel: X, delay: D - 0.8 });
     nz({ dur: 1.2 + X, vol: 0.42, type: "lowpass", f: 180, f2: 10000, q: 1.0, att: 1.15, rel: X, delay: D - 1.2 });
   },
-  /** REVISI v65 — "...ATOMIC" ala cuplikan I AM ATOMIC (Cid Kagenou): LEMBUT & TERUSAN seperti mesin jet Boeing
+  /** REVISI v66: diawali "DOOMM" dalam lalu menyambung halus ke dengung turbin (lihat di bawah).
+   *  REVISI v65 — "...ATOMIC" ala cuplikan I AM ATOMIC (Cid Kagenou): LEMBUT & TERUSAN seperti mesin jet Boeing
    *  "sssngiiiinggggsssss" — desis udara naik → dengung turbin melengking halus yang naik pelan & menyala kontinu
    *  selama kolom bertahan → desis panjang memudar saat kolom mengecil. DIHAPUS (penyebab bunyi "terompet keras"):
    *  hantaman square/gergaji terdistorsi, akor nada 1046/1568/2093 berlapis, gemuruh petir, kerikil & denting kristal. */
   shadow_nuke: () => {
     const B = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail, H = Math.min(2.8, B * 0.55), END = B + 1.8;
-    // "sss" — udara tersedot naik (swell lembut, tanpa retakan)
-    nz({ dur: 1.8, vol: 0.2, type: "bandpass", f: 1400, f2: 5200, q: 0.6, att: 0.35, rel: 1.1 });
-    // badan ledakan lembut: sub halus + gemuruh udara rendah yang panjang (tanpa distorsi)
-    voice({ f: 52, f2: 26, dur: 3.6, type: "sine", vol: 0.5, att: 0.12, rel: 3.0 });
-    nz({ dur: 4.0, vol: 0.3, type: "lowpass", f: 900, f2: 90, q: 0.6, att: 0.15, rel: 3.2 });
+    // REVISI v66 — "DOOMM" DI AWAL: satu dentuman dalam & bulat (sub sinus + badan rendah + udara terdorong), TANPA
+    //  distorsi/retakan. Ekornya meluruh pelan ±1,6 dtk sementara "sreeengg" turbin & desis naik DI BAWAHNYA
+    //  (crossfade) → doom menyambung halus ke sreeengg, tidak ada jeda maupun lonjakan.
+    voice({ f: 62, f2: 28, dur: 2.4, type: "sine", vol: 0.62, att: 0.01, rel: 2.2 });
+    voice({ f: 124, f2: 50, dur: 1.1, type: "triangle", vol: 0.2, ff: 460, ff2: 160, att: 0.008, rel: 1.0 });
+    nz({ dur: 1.7, vol: 0.4, type: "lowpass", f: 620, f2: 70, q: 0.7, att: 0.012, rel: 1.5 });
+    // jembatan doom → sreeengg: udara yang terdorong dentuman berubah jadi desau yang makin tinggi
+    nz({ dur: 1.6, vol: 0.14, type: "bandpass", f: 260, f2: 1500, q: 0.6, att: 0.55, rel: 0.9, delay: 0.12 });
+    // "sss" — udara tersedot naik (swell lembut, tanpa retakan) — kini muncul dari ekor doom
+    nz({ dur: 1.8, vol: 0.2, type: "bandpass", f: 1400, f2: 5200, q: 0.6, att: 0.6, rel: 1.1, delay: 0.3 });
+    // badan ledakan lembut: gemuruh udara rendah yang panjang (tanpa distorsi) — sub-nya kini bagian dari doom
+    nz({ dur: 4.0, vol: 0.26, type: "lowpass", f: 900, f2: 90, q: 0.6, att: 0.4, rel: 3.2, delay: 0.15 });
     // "SREEEENGGGG" → "ngiiiinggg": dengung TURBIN — sinus murni (pasangan detune lembut) naik pelan & kontinu sepanjang ledakan
+    //  (masuk sedikit lebih lambat & lebih landai agar tumbuh dari ekor doom)
     [[1180, 2650, 0.034], [1770, 3980, 0.016], [590, 1325, 0.026]].forEach(([f, f2, v]) => {
-      voice({ f: f!, f2: f2!, dur: B + 0.6, type: "sine", vol: v!, att: 0.9, rel: 1.6, det: 6, delay: 0.2 });
-      voice({ f: f!, f2: f2!, dur: B + 0.6, type: "sine", vol: v!, att: 0.9, rel: 1.6, det: -6, delay: 0.2 });
+      voice({ f: f!, f2: f2!, dur: B + 0.4, type: "sine", vol: v!, att: 1.1, rel: 1.6, det: 6, delay: 0.4 });
+      voice({ f: f!, f2: f2!, dur: B + 0.4, type: "sine", vol: v!, att: 1.1, rel: 1.6, det: -6, delay: 0.4 });
     });
     // desau mesin jet (noise lebar, halus, terus menerus) — "sshhhh" di bawah dengung
-    nz({ dur: B + 0.8, vol: 0.16, type: "bandpass", f: 700, f2: 1500, q: 0.6, att: 0.7, rel: 1.8, delay: 0.1 });
-    nz({ dur: B + 0.8, vol: 0.07, type: "highpass", f: 3800, f2: 6500, q: 0.6, att: 1.0, rel: 1.8, delay: 0.2 });
+    nz({ dur: B + 0.6, vol: 0.16, type: "bandpass", f: 700, f2: 1500, q: 0.6, att: 0.9, rel: 1.8, delay: 0.3 });
+    nz({ dur: B + 0.6, vol: 0.07, type: "highpass", f: 3800, f2: 6500, q: 0.6, att: 1.1, rel: 1.8, delay: 0.4 });
     voice({ f: 74, f2: 66, dur: B + 0.4, type: "triangle", vol: 0.1, ff: 420, att: 1.0, rel: B - H + 0.4, delay: 0.4 });
     // "sssss" — saat kolom mengecil: desis udara panjang & dengung tipis memudar halus sampai kamera kembali
     nz({ dur: END - H + 0.4, vol: 0.12, type: "highpass", f: 2600, f2: 7200, q: 0.6, att: (B - H) * 0.7, rel: END - B + 0.6, delay: H });
