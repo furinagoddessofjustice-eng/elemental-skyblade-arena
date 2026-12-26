@@ -18,10 +18,10 @@ describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", 
     expect(cam).toContain("shYaw");
   });
   // REVISI v52 — "I Am Atomic" pilar lurus
-  it("kolom ledakan ke atas + 4 gelombang radiasi berhenti di tepi barier, shader plasma ringan", () => {
-    expect(fx).toMatch(/for \(let w = 0; w < 4; w\+\+\)/);
+  it("kolom ledakan ke atas + gelombang radiasi menyapu jauh (REVISI v58: 6 cincin), shader plasma ringan", () => {
+    expect(fx).toMatch(/for \(let w = 0; w < 6; w\+\+\)/);
     expect(fx).toContain("const waveEdge");
-    expect(fx).toContain("rad = R * (0.15 + 0.83 * e)");
+    expect(fx).toContain("rad = R * (0.15 + 2.25 * e)");
     expect(fx).not.toContain("fbm5");
     expect(fx).toContain("float fbm2(");
     expect(fx).not.toMatch(/IcosahedronGeometry\(1, [56]\)/);
@@ -33,7 +33,7 @@ describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", 
   });
   it("ledakan memudar mulus, tanpa bulan gerhana, ada pecahan kristal", () => {
     expect(fx).toContain("const LINGER = 1.8");
-    expect(fx).toContain("bk = 1 - sstep(2.0, T2 + LINGER, bt)"); // REVISI v57: bertahan penuh 2 dtk
+    expect(fx).toContain("bk = 1 - sstep(3.4, T2 + LINGER, bt)"); // REVISI v58: bertahan penuh ±3,4 dtk
     expect(fx).toContain("eclipse.visible = false");
     expect(fx).toContain("PECAHAN KRISTAL barier");
   });
