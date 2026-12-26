@@ -12,7 +12,7 @@ const fx = rd("game/scene/shadowFx.ts"),
 describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", () => {
   // REVISI v51: sudut atas v50 diganti kamera sinematik rendah (permintaan pemain) — tetap dikunci di dalam peta
   it("kamera ulti 3 babak & tetap di dalam peta", () => {
-    expect(cam).toContain("KAMERA 3 BABAK");
+    expect(cam).toContain("KAMERA 2 BABAK");
     expect(cam).not.toContain("480 * far");
     expect(cam).toContain("RMAX = 860");
     expect(cam).toContain("shYaw");
@@ -27,7 +27,7 @@ describe("REVISI v50: Shadow Firman, kitab Oas, bulan biru, awak perahu layar", 
     expect(fx).not.toMatch(/IcosahedronGeometry\(1, [56]\)/);
   });
   it("kamera ulti: bawah → atas-samping barier → menunduk dari atas", () => {
-    expect(cam).toContain("gy0 + R * 1.95, toTop");
+    expect(cam).not.toContain("toTop");
     expect(cam).not.toContain("far > 0.3 ? 115");
     expect(cam).not.toContain("420 * pillarUp");
   });
