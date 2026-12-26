@@ -3799,7 +3799,7 @@ function firman(): HeroView {
   //  chevron + sabuk emas menyilang; dua bros emas berantai di dada; celana hitam polos + bot tinggi berlis emas;
   //  pedang HITAM ramping polos (tanpa nyala biru tebal); wajah Firman tetap terlihat — mata kanan biru menyala
   //  berapi tipis, mata kiri merah.
-  const CLK = 0x0b0b10, CLK2 = 0x14151c, RUNE = 0x3f8cff, RUNE2 = 0x8fd0ff, CHAIN = 0xc9a54e, GTRIM = 0xd4a843, GDARK = 0x9c7a2c, PURP = 0x2c1850, PURP2 = 0x3a2266, VGEM = 0x6a5cff;
+  const CLK = 0x0b0b10, CLK2 = 0x14151c, RUNE = 0x3f8cff, RUNE2 = 0x8fd0ff, CHAIN = 0xc9a54e, GTRIM = 0xd4a843, GDARK = 0x9c7a2c, PURP = 0x142c78, PURP2 = 0x1d3d9c, VGEM = 0x3f8cff; // REVISI v57: lapisan dalam jubah biru royal (dulu ungu)
   // ---- ROMPI & KEMEJA HITAM (depan: chevron, sabuk emas menyilang, dua bros + rantai; belakang: rantai bahu + sabuk emas)
   {
     const zF = (x: number, y: number, d = 0.004) => {
