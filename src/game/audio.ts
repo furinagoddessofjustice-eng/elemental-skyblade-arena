@@ -608,7 +608,7 @@ const SOUNDS: Record<string, () => void> = {
     const B = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail, H = Math.min(2.8, B * 0.55), END = B + 1.8;
     // kilau cahaya menyebar: nada kaca tinggi yang mekar + desis terang
     [1320, 1760, 2640].forEach((f, i) => voice({ f, f2: f * 0.5, dur: 1.6, type: "sine", vol: 0.05 - i * 0.012, att: 0.01, rel: 1.4 }));
-    nz({ dur: 1.4, vol: 0.32, type: "highpass", f: 6000, f2: 1800, q: 0.6, att: 0.01, rel: 1.2 });
+    nz({ dur: 1.4, vol: 0.3, type: "bandpass", f: 4200, f2: 1600, q: 0.7, att: 0.03, rel: 1.2 }); // REVISI v64: desis kilau dilembutkan
     // hantaman awal: satu retakan tegas + bodi
     noise(0.12, 0.7, "highpass", 1200, 8000, 0.6);
     voice({ f: 95, f2: 28, dur: 0.6, type: "square", vol: 0.4, ff: 900, ff2: 90, drive: 7, att: 0.002, rel: 0.55 });
@@ -627,11 +627,22 @@ const SOUNDS: Record<string, () => void> = {
     for (let i = 0; i < 10; i++) { const d = 0.1 + Math.random() * 1.6, f = 2400 + Math.random() * 3000; tone(f, 0.25, "sine", 0.018, f * 0.96, d); }
     crackle(24, 2.2, 0.06, 160, 1200, 0.3);
     // "SREEEENGGGG": dengung kolom cahaya KONTINU selama kolom menyala, nadanya naik & menipis saat kolom mengecil
+    // REVISI v64: tetap nyaring & megah tapi DILEMBUTKAN (bukan dikecilkan): gergaji tajam → segitiga + sinus
+    //  berlapis (chorus detune), filter lebih hangat, ditambah pad oktaf bawah & kilau harmonik sinus yang berkilau
     [1046, 1568, 2093].forEach((f, i) => {
-      voice({ f, f2: f * 1.06, dur: H, type: "sawtooth", vol: 0.036 - i * 0.008, ff: 2600, ff2: 4600, att: 0.08, rel: 0.16, det: i % 2 ? 12 : -12, delay: 0.05 });
-      voice({ f: f * 1.06, f2: f * 1.5, dur: B - H + 0.6, type: "sawtooth", vol: 0.036 - i * 0.008, ff: 4600, ff2: 7000, att: 0.16, rel: 0.9, det: i % 2 ? 12 : -12, delay: 0.05 + H - 0.14 });
+      const v0 = 0.05 - i * 0.011, dt2 = i % 2 ? 9 : -9;
+      voice({ f, f2: f * 1.06, dur: H, type: "triangle", vol: v0, ff: 2200, ff2: 3400, att: 0.12, rel: 0.2, det: dt2, delay: 0.05 });
+      voice({ f, f2: f * 1.06, dur: H, type: "sine", vol: v0 * 0.9, att: 0.1, rel: 0.2, det: -dt2 * 0.6, delay: 0.05 });
+      voice({ f: f * 1.06, f2: f * 1.5, dur: B - H + 0.6, type: "triangle", vol: v0, ff: 3400, ff2: 5200, att: 0.2, rel: 1.0, det: dt2, delay: 0.05 + H - 0.14 });
+      voice({ f: f * 1.06, f2: f * 1.5, dur: B - H + 0.6, type: "sine", vol: v0 * 0.9, att: 0.2, rel: 1.0, det: -dt2 * 0.6, delay: 0.05 + H - 0.14 });
     });
-    nz({ dur: B, vol: 0.18, type: "bandpass", f: 3000, f2: 5200, q: 3.0, att: 0.06, rel: 1.0, delay: 0.05 });
+    // pad hangat oktaf bawah (badan suara "sreeng" jadi penuh & lembut)
+    voice({ f: 523, f2: 555, dur: H, type: "sine", vol: 0.07, att: 0.25, rel: 0.3, det: 6, delay: 0.05 });
+    voice({ f: 523, f2: 555, dur: H, type: "sine", vol: 0.07, att: 0.25, rel: 0.3, det: -6, delay: 0.05 });
+    voice({ f: 555, f2: 785, dur: B - H + 0.6, type: "sine", vol: 0.06, att: 0.3, rel: 1.0, delay: 0.05 + H - 0.14 });
+    // kilau harmonik tinggi (berkilau halus, bukan desis)
+    [3136, 4186].forEach((f, i) => voice({ f, f2: f * 1.04, dur: B, type: "sine", vol: 0.014 - i * 0.004, att: 0.4, rel: 1.2, det: i ? 7 : -7, delay: 0.1 }));
+    nz({ dur: B, vol: 0.16, type: "bandpass", f: 2200, f2: 3400, q: 1.2, att: 0.15, rel: 1.2, delay: 0.05 });
     // gemuruh halus di bawah kolom (menggantikan dengung baling-baling bertremolo), meredup saat kolom mengecil
     voice({ f: 82, f2: 70, dur: B + 0.4, type: "triangle", vol: 0.16, ff: 520, ff2: 260, att: 1.1, rel: B - H + 0.4, delay: 0.5 });
     voice({ f: 41, f2: 35, dur: B + 0.4, type: "sine", vol: 0.2, att: 1.2, rel: B - H + 0.4, delay: 0.5 });
