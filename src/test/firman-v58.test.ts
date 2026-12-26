@@ -21,7 +21,7 @@ describe("REVISI v58: ulti Shadow biru megah & lebih lama", () => {
     for (const c of ["0xc23cf0", "0xe04ad8", "0xf2dcff", "0xff5ccf", "0xb84cff", "0xd94cff"])
       expect(fx).not.toContain(c);
     expect(auraSrc).not.toContain("mag =");
-    expect(auraSrc).toContain("vec3 ice = vec3(0.62, 0.88, 1.0)");
+    expect(auraSrc).toContain("vec3 ice = vec3(0.5, 0.82, 1.0)"); // REVISI v64: biru lebih pekat & terang
   });
   it("angin radiasi di tanah lebih luas (melewati tepi barier)", () => {
     expect(fx).toContain("float rr = uR * (0.4 + 2.2 * ph)");
