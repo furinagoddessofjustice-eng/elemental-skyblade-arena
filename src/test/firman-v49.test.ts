@@ -10,7 +10,7 @@ const heroes = readFileSync("src/game/scene/heroes.ts", "utf8");
 describe("REVISI v49: Shadow Firman — ulti, tebasan, darah, tanpa simbol satanic", () => {
   it("kamera ulti: dekat (≤ 600 m), rendah & menengadah, mundur mulus 1,5 dtk, FOV dilebarkan", () => {
     // REVISI v50: kamera ulti kini dari ATAS (lihat firman-v50.test.ts)
-    expect(cam).toContain("boomK = sm(SQ.dome, SQ.dome + 0.9, at.t)"); // REVISI v55
+    expect(cam).toContain("boomK = sm(SQ.dome, SQ.dome + 1.2, at.t)"); // REVISI v56
     expect(cam).toContain("shCam.current * 10 +");
     expect(150 + 370 + 80).toBeLessThanOrEqual(600);
   });
