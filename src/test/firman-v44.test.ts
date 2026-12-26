@@ -41,7 +41,7 @@ describe("REVISI v44: Shadow Firman", () => {
     const total = FIRMAN_SHADOW.ult.blast + FIRMAN_SHADOW.ult.tail;
     // REVISI v46: dipersingkat 1 dtk lagi (3,4 → 2,4 dtk)
     expect(total).toBeGreaterThanOrEqual(2);
-    expect(total).toBeLessThanOrEqual(4.5); // REVISI v58: diperpanjang jadi 4 dtk
+    expect(total).toBeLessThanOrEqual(5.5); // REVISI v63: diperlama sedikit jadi 5,2 dtk
   });
   it("zoom cubit punya batas dekat & jauh yang wajar", () => {
     expect(cam.pinch).toBe(1);
