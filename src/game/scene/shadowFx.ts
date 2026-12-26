@@ -772,10 +772,12 @@ function atomicColumnMaterial() {
         col += vec3(0.18, 0.22, 0.3) * (1.0 - smoothstep(0.0, uPW * 0.5, yw)) * uH; // kaki menyilaukan saat DUAR
         // REVISI v64: KAKI & TENGAH kolom bercahaya biru indah (seperti referensi): pendar biru es di kaki,
         //  sabuk cahaya biru berdenyut di tengah tinggi kolom, dan garis sumbu tengah yang menyala
-        float foot = 1.0 - smoothstep(0.0, uPW * 0.9, yw);
-        float midB = exp(-pow((yw - uPH * 0.22) / (uPW * 0.9 + 1.0), 2.0)) * (0.85 + 0.15 * sin(uT * 2.4));
-        col = mix(col, vec3(0.62, 0.86, 1.0), foot * 0.55);
-        col = mix(col, vec3(0.45, 0.74, 1.0), midB * 0.45 * (1.0 - uThin));
+        // REVISI v65: sabuk cahaya DIAM di tengah kolom DIHAPUS (terlihat tidak bergerak). Gantinya kaki kolom
+        //  berpendar biru indah yang MENGALIR naik (berkilau mengikuti waktu) & tetap biru saat kolom mengecil
+        float foot = 1.0 - smoothstep(0.0, uPW * 1.1, yw);
+        float shim = 0.72 + 0.28 * sin(yw / max(uPW * 0.12, 2.0) - uT * 3.2 + ax * 2.0 + 1.3 * sin(ax * 5.0 + uT));
+        col = mix(col, vec3(0.32, 0.62, 1.0), foot * 0.6 * shim);
+        col += vec3(0.05, 0.16, 0.45) * foot * foot * shim;
         col = mix(col, vec3(0.85, 0.95, 1.0), pow(f, 10.0) * 0.5);
         // REVISI v63: saat ledakan MENGECIL jadi berkas tipis → cahaya biru es terang bersih (corak memudar)
         col = mix(col, mix(vec3(0.55, 0.8, 1.0), vec3(0.92, 0.97, 1.0), f), uThin * 0.85);
@@ -843,10 +845,10 @@ function atomicSkirtMaterial() {
         // isi asap bergulung naik (gelap-terang bergantian), BIRU gelap pekat
         vec2 r = vec2(vUv.x * 110.0 + uT * 0.7, y * 6.0 - uT * 0.8);
         float roll = vn(r) * 0.6 + vn(r * 2.1 + 7.7) * 0.4;
-        vec3 col = mix(vec3(0.012, 0.018, 0.06), vec3(0.05, 0.075, 0.19), roll * roll);
+        vec3 col = mix(vec3(0.004, 0.005, 0.014), vec3(0.018, 0.024, 0.06), roll * roll); // REVISI v65: HITAM pekat
         // bayang bulat tiap gumpalan (lebih gelap di bawah, sedikit terang dekat puncak) → terasa bervolume
         float rim = smoothstep(top - 0.16, top, y);
-        col = mix(col, vec3(0.13, 0.24, 0.62), rim * 0.42);
+        col = mix(col, vec3(0.13, 0.24, 0.62), rim * 0.14); // REVISI v65: kilau puncak tipis saja (tetap hitam)
         col *= 0.75 + 0.25 * smoothstep(-0.1, 0.6, y);
         al *= smoothstep(-0.3, 0.05, vSide);
         if (al * uK < 0.03) discard;
@@ -911,8 +913,10 @@ function groundFxMaterial() {
         //  (spiral) yang berputar menjauh dari kolom + kilau butir cahaya. Lembut, tidak memutihkan layar.
         if (uSwirl.y > 0.002) {
           float r0 = uSwirl.x, x = max(0.0, r - r0 * 0.98) / r0;
-          float halo = exp(-x * 2.6) * smoothstep(r0 * 0.96, r0 * 1.02, r);
-          col += mix(vec3(0.2, 0.48, 1.0), vec3(0.72, 0.9, 1.0), exp(-x * 7.0)) * halo * 0.75 * uSwirl.y;
+          // REVISI v65: aura biru terang di kaki LEBIH KUAT & lebar (seperti referensi), tetap biru (bukan putih)
+          float halo = exp(-x * 1.9) * smoothstep(r0 * 0.96, r0 * 1.02, r);
+          col += mix(vec3(0.16, 0.4, 1.0), vec3(0.5, 0.8, 1.0), exp(-x * 6.0)) * halo * 1.15 * uSwirl.y;
+          col += vec3(0.1, 0.22, 0.85) * exp(-x * 0.7) * smoothstep(r0 * 0.96, r0 * 1.02, r) * 0.25 * uSwirl.y;
           float lr = log(max(r, 1.0) / r0);
           float s1 = ang * 4.0 + lr * 5.5 - uBt * 1.6;
           float s2 = ang * 7.0 - lr * 8.0 - uBt * 2.3 + 1.7;
@@ -1396,7 +1400,6 @@ export function createShadowFx() {
     260,
     13,
   );
-  const rimTop = inst(new THREE.PlaneGeometry(1, 1), additive(glowTex), 140, 14);
   // REVISI v52 — AWAN JAMUR DIHAPUS (tanpa capTop/capRing/stem/atomRok). Ledakan kini PILAR LURUS KE ATAS ala
   //  "I Am Atomic" + RADIASI BERGELOMBANG di tanah: 4 cincin energi biru-ungu (instanced, 1 draw call per lapis)
   // REVISI v58: 6 cincin radiasi BIRU megah (biru elektrik + garis inti putih-es + pinggir sian) menyapu JAUH
@@ -2987,7 +2990,9 @@ export function createShadowFx() {
           auraMat.uniforms["uT"]!.value = t;
           auraMat.uniforms["uK"]!.value = pK;
           auraMat.uniforms["uX0"]!.value = 1 / AW;
-          auraMat.uniforms["uB"]!.value = Math.min(0.3, (pw * 2.4) / PH);
+          // REVISI v65: aura biru MENYALA SAMPAI KE TANAH (dulu 30% bawah kolom kosong → kaki tidak biru, terutama saat mengecil).
+          //  Aura (sisi belakang) tertutup depth rok asap → tidak lagi memutihkan asap.
+          auraMat.uniforms["uB"]!.value = 0.012;
           // REVISI v58: kabut BIRU megah di kiri–kanan kaki kolom, memudar ke langit kobalt
           // REVISI v60: kabut sisi diredam & dinaikkan → tidak lagi memutihkan kaki kolom jadi bentuk "V"
           bb(cx, gy + pw * 1.6, cz, pw * 5.2, pw * 2.4);
@@ -3021,7 +3026,8 @@ export function createShadowFx() {
         // (2) ROK ASAP HITAM PEKAT bergerigi di kaki kolom — REVISI v62 (dulu v61 tanah cokelat), satu mesh
         //  mengikuti lebar kolom saat melebar; tinggi ±0,3 lebar kolom
         {
-          const rk = sstep(0.25, 0.8, bt) * bk * (1 - sstep(0.45, 0.85, shK)); // REVISI v63: asap menipis saat kolom mengecil
+          // REVISI v65: asap TIDAK hilang saat kolom mengecil — ikut MENGECIL bersama kolom, baru memudar saat jadi berkas tipis
+          const rk = sstep(0.25, 0.8, bt) * bk * (1 - sstep(0.0, 0.5, thin));
           atomRok.visible = rk > 0.01;
           if (atomRok.visible) {
             // REVISI v63: atas pita TEPAT di dinding kolom (dulu 1,07 × → ada celah tanah di kiri-kanan kolom),
@@ -3036,30 +3042,22 @@ export function createShadowFx() {
         }
         // REVISI v64 — ASAP OBSIDIAN BERVOLUME menempel di kaki kolom + CAHAYA BIRU di kaki & tengah kolom
         {
-          const rk2 = sstep(0.2, 0.7, bt) * bk * (1 - sstep(0.45, 0.85, shK));
+          const rk2 = sstep(0.2, 0.7, bt) * bk * (1 - sstep(0.0, 0.5, thin)); // REVISI v65: ikut mengecil
           v.set(cam.x - cx, 0, cam.z - cz);
           const cl = Math.hypot(v.x, v.z) || 1;
           const tx = v.x / cl, tz = v.z / cl;
-          // cahaya biru di depan kolom (kaki menyilaukan, sabuk tengah, pendar tanah melebar di luar asap)
-          const fx2 = cx + tx * pw * 1.02, fz2 = cz + tz * pw * 1.02;
-          bb(fx2, gy + pw * 0.28, fz2, pw * 2.5, pw * 0.75);
-          put(glowTop, 0x3f8cff, 0.55 * pK * (1 - 0.5 * shK));
-          bb(fx2, gy + pw * 0.18, fz2, pw * 1.8, pw * 0.32);
-          put(glowTop, 0xa8dcff, 0.5 * pK * (1 - 0.6 * shK));
-          bb(fx2, gy + PH * 0.22, fz2, pw * 2.1, pw * 1.3);
-          put(glowTop, 0x2f74ff, 0.32 * pK * (1 - 0.6 * shK));
-          bb(fx2, gy + PH * 0.22, fz2, pw * 1.2, pw * 0.5);
-          put(glowTop, 0x8fc8ff, 0.22 * pK * (1 - 0.6 * shK));
-          bb(cx + tx * pw * 1.35, gy + 2, cz + tz * pw * 1.35, pw * 3.6, pw * 0.4);
-          put(glowTop, 0x4f9bff, 0.6 * pK * (1 - 0.6 * shK));
-          for (let i = 0; i < 14; i++) {
-            const a = (i / 14) * TAU + t * 0.05, dd = pw * (1.3 + 0.12 * Math.sin(t * 1.3 + i));
-            bb(cx + Math.cos(a) * dd, gy + 3, cz + Math.sin(a) * dd, pw * 0.9, pw * 0.22);
-            put(glowTop, i % 2 ? 0x3f8cff : 0x7ab8ff, 0.35 * pK * (1 - 0.6 * shK));
-          }
+          // REVISI v65: billboard cahaya DIAM di depan kolom (sabuk tengah & bulatan terang yang tidak bergerak) DIHAPUS.
+          //  Cahaya biru di kaki kini dari shader kolom (mengalir), aura sisi sampai tanah & pendar tanah di LUAR asap
+          //  (pendar tidak lagi ditaruh di atas asap → asap tetap hitam pekat). Hanya pendar rendah di belakang asap.
+          const lowK = pK * (1 - 0.5 * sstep(0.0, 1.0, thin));
+          bb(cx - tx * pw * 0.2, gy + pw * 0.55, cz - tz * pw * 0.2, pw * 3.4, pw * 1.1);
+          put(glowTop, 0x2f74ff, 0.42 * lowK);
           // gumpalan asap: 3 baris bertumpuk tepat di dinding kolom (sisi yang menghadap kamera), mendidih & bergulung
+          // REVISI v65: gumpalan sprite lembut DIMATIKAN (membuat kaki kolom tampak buram/berasap) → bibir ledakan kini
+          //  murni rok bergerigi hitam yang TEGAS seperti referensi (rok shader di atas). Kode disimpan bila diperlukan lagi.
+          const PUFF_ROWS: number = 0;
           if (rk2 > 0.01)
-            for (let row = 0; row < 3; row++) {
+            for (let row = 0; row < PUFF_ROWS; row++) {
               const N = 64 - row * 12;
               for (let i = 0; i < N; i++) {
                 const h0 = hash(i * 7 + row * 131 + 5000);
@@ -3073,17 +3071,14 @@ export function createShadowFx() {
                 const sz = pw * (0.5 - 0.1 * row) * (0.85 + 0.3 * h0) * (1 + 0.08 * boil) * (row === 2 ? 0.75 + 0.4 * life : 1);
                 const yy = gy + pw * (0.07 + 0.09 * row) + (row === 2 ? life * pw * 0.08 : boil * pw * 0.01);
                 const kk = rk2 * Math.min(1, (facing + 0.25) * 3) * (row === 2 ? Math.sin(life * PI) : 1);
-                const sc0 = row === 0 ? 0x03050f : row === 1 ? (i % 3 ? 0x060a1c : 0x0d1640) : 0x121e50;
+                const sc0 = row === 0 ? 0x010205 : row === 1 ? (i % 3 ? 0x020308 : 0x04060f) : 0x060914; // REVISI v65: hitam pekat
                 bb(cx + dx * rr, yy, cz + dz * rr, sz, sz * 0.8);
                 put(smokeTop, sc0, kk);
                 // lapis kedua sedikit bergeser → gumpalan padat, tidak tembus pandang
                 bb(cx + dx * rr * 1.01, yy - sz * 0.08, cz + dz * rr * 1.01, sz * 0.8, sz * 0.62);
                 put(smokeTop, sc0, kk);
                 // pinggir atas gumpalan disinari biru dari kolom (memberi bentuk 3D)
-                if (row > 0 && i % 2 === 0) {
-                  bb(cx + dx * rr * 0.99, yy + sz * 0.3, cz + dz * rr * 0.99, sz * 0.7, sz * 0.25);
-                  put(rimTop, 0x2f6cff, 0.28 * kk);
-                }
+                // REVISI v65: titik-titik biru di pinggir asap DIHAPUS (membuat asap berbintik biru, tidak natural)
               }
             }
         }
@@ -3141,7 +3136,7 @@ export function createShadowFx() {
         }
         gu["uWK"]!.value = sstep(0.05, 0.3, bt) * bk * (1 - 0.7 * shK);
         // REVISI v63: aura biru & pusaran angin mulai TEPAT dari dinding kolom (di depan tertutup rok asap) → tanpa jeda tanah gelap
-        (gu["uSwirl"]!.value as THREE.Vector2).set(pw, sstep(0.1, 0.6, bt) * bk * (1 - sstep(0.2, 0.9, shK)));
+        (gu["uSwirl"]!.value as THREE.Vector2).set(pw, sstep(0.1, 0.6, bt) * bk * (1 - sstep(0.0, 0.7, thin))); // REVISI v65: tetap biru saat mengecil
         const sw = 1 - Math.pow(1 - sstep(0, 2.8, bt), 2);
         (gu["uShock"]!.value as THREE.Vector2).set(
           R * (0.3 + 2.3 * sw),
