@@ -917,20 +917,21 @@ function Scene({
           if (shYaw.current == null) shYaw.current = yaw;
           let dyw = yaw - shYaw.current;
           dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
-          shYaw.current += dyw * (1 - Math.exp(-2 * dt));
-          // REVISI v55 — KAMERA 2 BABAK (babak "menunduk dari atas" v54 DIHAPUS — terlalu tinggi):
+          // REVISI v56: setelah barier pecah arah kamera DIKUNCI (tidak ikut geser/putar) → stabil
+          if (at.t < SQ.dome) shYaw.current += dyw * (1 - Math.exp(-2 * dt));
+          // REVISI v55 — KAMERA 2 BABAK v56 (babak "menunduk dari atas" v54 DIHAPUS — terlalu tinggi):
           //  (1) 0–1,1 dtk: dekat & RENDAH di kaki Firman, menyorot dari bawah ke tubuh Firman saat barier mulai keluar,
           //  (2) melengkung mulus ke ATAS-SAMPING barier (±300 m, ±220 m tinggi) menatap kubah, lalu POSE INI DITAHAN
           //      sampai barier pecah & ledakan selesai → kamera tidak naik lagi, tidak mendongak, gurun luar tak tersorot.
-          //      Saat DUAR hanya ada mundur halus ±6% + guncangan kecil agar kolom ledakan selebar barier muat di layar.
+          //      Saat DUAR kamera mundur halus ±30% lalu DIAM (tanpa guncang/putar) agar kolom ledakan utuh terlihat.
           const R = SQ.r;
           const sy = Math.max(gy0, at.y) + 1.6;
           const toSide = sm(1.1, SQ.dome - 0.25, at.t), // babak 1 → 2
-            boomK = sm(SQ.dome, SQ.dome + 0.9, at.t); // mundur halus saat ledakan
-          const orbit = at.t * 0.05 - 0.1;
+            boomK = sm(SQ.dome, SQ.dome + 1.2, at.t); // REVISI v56: mundur sedikit lebih jauh saat ledakan, mulus
+          const orbit = Math.min(at.t, SQ.dome) * 0.05 - 0.1; // REVISI v56: putaran berhenti saat meledak
           // jarak horizontal & tinggi (interpolasi kutub → kamera melengkung mulus, tidak memotong lurus)
-          const Lw = mix(6.5, R * 0.84, toSide) * (1 + 0.06 * boomK);
-          let H = mix(sy - 1.1, gy0 + R * 0.6, toSide) * (1 + 0.04 * boomK);
+          const Lw = mix(6.5, R * 0.84, toSide) * (1 + 0.3 * boomK);
+          let H = mix(sy - 1.1, gy0 + R * 0.6, toSide) * (1 + 0.12 * boomK);
           let px = ax + Math.sin(shYaw.current + orbit) * Lw,
             pz = az + Math.cos(shYaw.current + orbit) * Lw;
           const rp = Math.hypot(px, pz),
@@ -942,11 +943,10 @@ function Scene({
           // babak 1 di dalam kota: jangan menembus tanah/tembok; babak 2 sudah jauh di atas atap
           const gnd = Math.max(gy0, urukGroundY(px, pz));
           H = Math.max(H, gnd + mix(0.35, 6, toSide));
-          // guncangan ringan saat DUAR (deterministik, tanpa Math.random → tidak bergetar kasar)
-          const qk = boomK * (1 - sm(SQ.dome + 0.9, SQ.dome + 2.4, at.t)) * 1.6;
-          shPos.set(px + Math.sin(at.t * 47) * qk, H + Math.sin(at.t * 59 + 1.3) * qk, pz + Math.cos(at.t * 53) * qk);
+          // REVISI v56: TANPA guncangan — kamera diam stabil saat ledakan
+          shPos.set(px, H, pz);
           // titik pandang: tubuh Firman (dari bawah) → tengah kubah barier (DITAHAN sampai akhir ledakan)
-          const lookY = mix(sy + 1.2, gy0 + R * 0.3, toSide);
+          const lookY = mix(sy + 1.2, gy0 + R * 0.3, toSide) + R * 0.08 * boomK;
           shLook.set(ax, lookY, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
