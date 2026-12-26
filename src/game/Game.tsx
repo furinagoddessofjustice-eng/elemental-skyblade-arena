@@ -871,7 +871,7 @@ function Scene({
         c.lookAt(-Math.sin(ly) * lc.far, lc.lookH, -Math.cos(ly) * lc.far);
       }
     } else lobS.init = false;
-    // REVISI v54 — I Am... Obsidian Blue Atomic: dari bawah ke Firman → atas-samping barier → menunduk dari atas saat ledakan
+    // REVISI v55 — I Am... Obsidian Blue Atomic: dari bawah ke Firman → atas-samping barier (ditahan sampai ledakan selesai)
     {
       const at = game.active === SHADOW_HERO && game.phase === "playing" ? game.firman.shadow?.atomic : null;
       // REVISI v50: kembali ke Shadow lebih pelan & lembut (2,4 → 1,5) — awan jamur memudar bersamaan
@@ -918,21 +918,19 @@ function Scene({
           let dyw = yaw - shYaw.current;
           dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
           shYaw.current += dyw * (1 - Math.exp(-2 * dt));
-          // REVISI v54 — KAMERA 3 BABAK (pengganti kamera rendah-mendongak v51–v53):
+          // REVISI v55 — KAMERA 2 BABAK (babak "menunduk dari atas" v54 DIHAPUS — terlalu tinggi):
           //  (1) 0–1,1 dtk: dekat & RENDAH di kaki Firman, menyorot dari bawah ke tubuh Firman saat barier mulai keluar,
-          //  (2) sampai barier pecah: bergerak melengkung mulus ke ATAS-SAMPING barier (±300 m, ±220 m tinggi) menatap
-          //      kubah barier → kubah menutupi latar, padang pasir tidak tersorot,
-          //  (3) DUAR: kolom cahaya melesat ke atas (pandangan ikut naik sebentar), lalu kamera naik ke ATAS ledakan dan
-          //      MENUNDUK ±78° ke bawah → Uruk & arena di dalam/sekitar barier terlihat, cakrawala & gurun luar tidak.
+          //  (2) melengkung mulus ke ATAS-SAMPING barier (±300 m, ±220 m tinggi) menatap kubah, lalu POSE INI DITAHAN
+          //      sampai barier pecah & ledakan selesai → kamera tidak naik lagi, tidak mendongak, gurun luar tak tersorot.
+          //      Saat DUAR hanya ada mundur halus ±6% + guncangan kecil agar kolom ledakan selebar barier muat di layar.
           const R = SQ.r;
           const sy = Math.max(gy0, at.y) + 1.6;
           const toSide = sm(1.1, SQ.dome - 0.25, at.t), // babak 1 → 2
-            shootK = sm(SQ.dome, SQ.dome + 0.7, at.t), // pandangan ikut kolom cahaya naik
-            toTop = sm(SQ.dome + 0.55, SQ.dome + 1.6, at.t); // babak 2 → 3
+            boomK = sm(SQ.dome, SQ.dome + 0.9, at.t); // mundur halus saat ledakan
           const orbit = at.t * 0.05 - 0.1;
           // jarak horizontal & tinggi (interpolasi kutub → kamera melengkung mulus, tidak memotong lurus)
-          const Lw = mix(mix(6.5, R * 0.84, toSide), R * 0.36, toTop);
-          let H = mix(mix(sy - 1.1, gy0 + R * 0.6, toSide), gy0 + R * 1.95, toTop);
+          const Lw = mix(6.5, R * 0.84, toSide) * (1 + 0.06 * boomK);
+          let H = mix(sy - 1.1, gy0 + R * 0.6, toSide) * (1 + 0.04 * boomK);
           let px = ax + Math.sin(shYaw.current + orbit) * Lw,
             pz = az + Math.cos(shYaw.current + orbit) * Lw;
           const rp = Math.hypot(px, pz),
@@ -941,12 +939,14 @@ function Scene({
             px *= RMAX / rp;
             pz *= RMAX / rp;
           }
-          // babak 1 di dalam kota: jangan menembus tanah/tembok; babak 2–3 sudah jauh di atas atap
+          // babak 1 di dalam kota: jangan menembus tanah/tembok; babak 2 sudah jauh di atas atap
           const gnd = Math.max(gy0, urukGroundY(px, pz));
           H = Math.max(H, gnd + mix(0.35, 6, toSide));
-          shPos.set(px, H, pz);
-          // titik pandang: tubuh Firman (dari bawah) → tengah kubah barier → ikut kolom cahaya → pusat ledakan di tanah
-          const lookY = mix(mix(sy + 1.2, gy0 + R * 0.3, toSide) + R * 0.45 * shootK, gy0 + 4, toTop);
+          // guncangan ringan saat DUAR (deterministik, tanpa Math.random → tidak bergetar kasar)
+          const qk = boomK * (1 - sm(SQ.dome + 0.9, SQ.dome + 2.4, at.t)) * 1.6;
+          shPos.set(px + Math.sin(at.t * 47) * qk, H + Math.sin(at.t * 59 + 1.3) * qk, pz + Math.cos(at.t * 53) * qk);
+          // titik pandang: tubuh Firman (dari bawah) → tengah kubah barier (DITAHAN sampai akhir ledakan)
+          const lookY = mix(sy + 1.2, gy0 + R * 0.3, toSide);
           shLook.set(ax, lookY, az);
         } else shYaw.current = null;
         c.position.lerp(shPos, w);
